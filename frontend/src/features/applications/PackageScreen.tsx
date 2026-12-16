@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Check, ExternalLink, FolderOpen, Loader2, Send, Sparkles, Download, Undo2 } from "lucide-react";
+import { ArrowLeft, Building2, Check, ExternalLink, FolderOpen, Loader2, MessageSquareText, Send, Sparkles, Download, Undo2 } from "lucide-react";
 import { Events } from "@wailsio/runtime";
 import { ApplyProgress, ApplyService, JobService, SystemService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -14,6 +14,8 @@ import { LetterTab } from "./LetterTab";
 import { AnswersTab } from "./AnswersTab";
 import { KeywordsTab } from "./KeywordsTab";
 import { AtsTab } from "./AtsTab";
+import { InterviewDialog } from "../insights/InterviewDialog";
+import { CompanyDialog } from "../insights/CompanyDialog";
 
 type Tab = "cv" | "letter" | "answers" | "keywords" | "ats";
 
@@ -54,6 +56,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   const [msg, setMsg] = useState("");
   const [lang, setLang] = useState("");
   const [note, setNote] = useState("");
+  const [dialog, setDialog] = useState<"interview" | "company" | null>(null);
   const progress = useApplyProgress(jobId);
 
   useEffect(() => {
@@ -131,6 +134,20 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         {view?.stale && <Badge tone="warning">Profil değişti</Badge>}
         {view && view.flagErrors > 0 && <Badge tone="danger">{view.flagErrors} doğrulanmamış</Badge>}
         {view && view.flagWarns > 0 && <Badge tone="warning">{view.flagWarns} uyarı</Badge>}
+        {job && (
+          <>
+            <Button size="sm" variant="outline" onClick={() => setDialog("interview")} title="Olası sorular ve profiline dayalı cevap taslakları">
+              <MessageSquareText size={12} />
+              Mülakat hazırlığı
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setDialog("company")} title="Şirketin havuzdaki ilanları, geçmişin ve notların">
+              <Building2 size={12} />
+              Şirket
+            </Button>
+            <InterviewDialog jobId={jobId} title={title} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
+            <CompanyDialog jobId={jobId} open={dialog === "company"} onClose={() => setDialog(null)} />
+          </>
+        )}
       </div>
       {view && (
         <div className="flex shrink-0 items-center gap-1.5" style={noDragStyle}>

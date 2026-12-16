@@ -39,8 +39,9 @@ func TestMigrationsIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 		v, err := s.SchemaVersion(ctx)
-		if err != nil || v != 4 {
-			t.Fatalf("version = %d, %v", v, err)
+		migs, merr := loadMigrations()
+		if merr != nil || err != nil || v != migs[len(migs)-1].version {
+			t.Fatalf("version = %d, %v (latest migration %v)", v, err, merr)
 		}
 		s.Close()
 	}
