@@ -1,0 +1,92 @@
+import { useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Dialog } from "../../components/ui/dialog";
+import { Input } from "../../components/ui/input";
+import { Select } from "../../components/ui/select";
+import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
+import { ProgramsService, ProgramType, monthLongNames, typeLabels } from "./api";
+
+const typeOptions = Object.entries(typeLabels).map(([value, label]) => ({ value, label }));
+const monthOptions = [{ value: "0", label: "Bilinmiyor" }, ...monthLongNames.map((l, i) => ({ value: String(i + 1), label: l }))];
+
+/** "Program ekle": from a Youthall page URL or by hand. */
+export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (id: number) => void }) {
+  const [url, setUrl] = useState("");
+  const [company, setCompany] = useState("");
+  const [name, setName] = useState("");
+  const [type, setType] = useState("summer_internship");
+  const [month, setMonth] = useState("0");
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const done = (id: number) => {
+    onAdded(id);
+    setUrl("");
+    setCompany("");
+    setName("");
+    setLink("");
+    onClose();
+  };
+  const run = (fn: () => Promise<number>) => {
+    setBusy(true);
+    setError("");
+    fn()
+      .then((id) => {
+        toast("Program eklendi", "success");
+        done(id);
+      })
+      .catch((e) => setError(errText(e)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <Dialog open={open} title="Program ekle" onClose={onClose}>
+      <div className="space-y-4 text-[13px]">
+        <div className="space-y-1.5">
+          <label className="text-[12px] text-muted">Youthall yetenek programı adresi</label>
+          <div className="flex gap-2">
+            <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youthall.com/tr/yetenek-programlari/…" className="flex-1" />
+            <Button variant="primary" disabled={busy || !url.trim()} onClick={() => run(() => ProgramsService.AddFromURL(url))}>
+              Ekle
+            </Button>
+          </div>
+        </div>
+        <div className="border-t border-border pt-3 space-y-2">
+          <div className="text-[12px] text-muted">Ya da elle ekle</div>
+          <Input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Şirket" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Program adı" />
+          <div className="flex gap-2">
+            <Select className="flex-1" value={type} onValueChange={setType} options={typeOptions} />
+            <Select className="flex-1" value={month} onValueChange={setMonth} options={monthOptions} title="Tipik başvuru ayı" />
+          </div>
+          <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Resmi sayfa (isteğe bağlı)" />
+          <Button
+            variant="primary"
+            disabled={busy || !company.trim() || !name.trim()}
+            onClick={() =>
+              run(() =>
+                ProgramsService.Add({
+                  company,
+                  name,
+                  type: type as ProgramType,
+                  classes: [],
+                  newGradOk: false,
+                  location: "",
+                  startMonth: Number(month),
+                  endMonth: Number(month),
+                  url: link,
+                  notes: "",
+                }),
+              )
+            }
+          >
+            Kaydet
+          </Button>
+        </div>
+        {error && <p className="text-[12px] text-danger">{error}</p>}
+      </div>
+    </Dialog>
+  );
+}

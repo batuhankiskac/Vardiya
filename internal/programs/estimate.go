@@ -1,0 +1,118 @@
+package programs
+
+import (
+	"sort"
+	"time"
+)
+
+// Resolve returns the application window of p for year, in order of trust:
+//  1. a stored window of that year (keeps its own confidence);
+//  2. the most recent earlier window shifted into year (estimated);
+//  3. the program's typical month range (estimated);
+//  4. the zero Window (nothing known).
+//
+// Shifting keeps month and day and the span between open and close, so a
+// window that wraps over New Year stays wrapped.
+func Resolve(p Program, year int, loc *time.Location) Window {
+	if loc == nil {
+		loc = time.Local
+	}
+	for _, w := range p.Windows {
+		if w.Year == year && (w.Open != "" || w.Close != "") {
+			return w
+		}
+	}
+	prev := append([]Window(nil), p.Windows...)
+	sort.Slice(prev, func(i, j int) bool { return prev[i].Year > prev[j].Year })
+	for _, w := range prev {
+		if w.Year >= year || (w.Open == "" && w.Close == "") {
+			continue
+		}
+		delta := year - w.Year
+		return Window{Year: year, Open: shift(w.Open, delta, loc), Close: shift(w.Close, delta, loc), Confidence: Estimated, Source: "geçen yıl"}
+	}
+	if p.StartMonth >= 1 && p.StartMonth <= 12 {
+		end := p.EndMonth
+		if end < 1 || end > 12 {
+			end = p.StartMonth
+		}
+		closeYear := year
+		if end < p.StartMonth {
+			closeYear++
+		}
+		open := time.Date(year, time.Month(p.StartMonth), 1, 0, 0, 0, 0, loc)
+		// Day 0 of the next month is the last day of end month.
+		cl := time.Date(closeYear, time.Month(end)+1, 0, 0, 0, 0, 0, loc)
+		return Window{Year: year, Open: open.Format(DateLayout), Close: cl.Format(DateLayout), Confidence: Estimated, Source: "tipik dönem"}
+	}
+	return Window{}
+}
+
+// shift moves a date string delta years forward; "" stays "".
+func shift(s string, delta int, loc *time.Location) string {
+	t := parseDate(s, loc)
+	if t.IsZero() {
+		return ""
+	}
+	return time.Date(t.Year()+delta, t.Month(), t.Day(), 0, 0, 0, 0, loc).Format(DateLayout)
+}
+
+// ends reports the last day the window is relevant (close, else open).
+func (w Window) end(loc *time.Location) time.Time {
+	if t := parseDate(w.Close, loc); !t.IsZero() {
+		return t
+	}
+	return parseDate(w.Open, loc)
+}
+
+// NextWindow returns the window that is current or next relative to now: this
+// year's unless it already ended, then next year's. The zero Window means
+// nothing is known.
+func NextWindow(p Program, now time.Time) Window {
+	loc := now.Location()
+	today := dayStart(now)
+	w := Resolve(p, now.Year(), loc)
+	if e := w.end(loc); !e.IsZero() && e.Before(today) {
+		w = Resolve(p, now.Year()+1, loc)
+	}
+	// A window that wrapped from last year may still be running.
+	if w.Open == "" && w.Close == "" {
+		return w
+	}
+	if lastYear := Resolve(p, now.Year()-1, loc); lastYear.Close != "" {
+		if e := lastYear.end(loc); !e.Before(today) {
+			if o := parseDate(lastYear.Open, loc); !o.After(today) {
+				return lastYear
+			}
+		}
+	}
+	return w
+}
+
+// State places today relative to a window.
+type State string
+
+const (
+	StateUnknown  State = "unknown"
+	StateUpcoming State = "upcoming"
+	StateOpen     State = "open"
+	StateClosed   State = "closed"
+)
+
+// StateAt reports where today falls relative to w. A window with only an open
+// date is "open" from that day on until it is replaced by a later year's.
+func (w Window) StateAt(now time.Time) State {
+	loc := now.Location()
+	today := dayStart(now)
+	o, c := parseDate(w.Open, loc), parseDate(w.Close, loc)
+	switch {
+	case o.IsZero() && c.IsZero():
+		return StateUnknown
+	case !o.IsZero() && today.Before(o):
+		return StateUpcoming
+	case !c.IsZero() && today.After(c):
+		return StateClosed
+	default:
+		return StateOpen
+	}
+}

@@ -1,0 +1,77 @@
+package programs
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/tracker"
+)
+
+// CloseWarnDays is how many days before a window closes the closing reminder
+// fires.
+const CloseWarnDays = 3
+
+// Tracked is a program together with the user's tracking state.
+type Tracked struct {
+	Program  Program
+	Tracking Tracking
+}
+
+// Reminders returns the notices due at now for tracked programs:
+//   - lead: from LeadDays before the window opens until it opens;
+//   - open: while the window runs (skipped once a live check saw it open,
+//     because that sends its own, more certain, notice);
+//   - close: during the last CloseWarnDays days of a running window.
+//
+// Keys embed the window date, so a corrected window notifies again while a
+// repeated check of the same window never does (the tracker Checker's
+// Notified/MarkNotified table provides the de-duplication).
+func Reminders(items []Tracked, now time.Time) []tracker.Notice {
+	var out []tracker.Notice
+	today := dayStart(now)
+	for _, it := range items {
+		if !it.Tracking.Tracked {
+			continue
+		}
+		w := NextWindow(it.Program, now)
+		label := it.Program.Company + " · " + it.Program.Name
+		est := ""
+		if w.Confidence != Verified {
+			est = " (tahmini)"
+		}
+		open, cl := parseDate(w.Open, now.Location()), parseDate(w.Close, now.Location())
+		lead := it.Tracking.LeadDays
+		if lead <= 0 {
+			lead = DefaultLeadDays
+		}
+		if !open.IsZero() && today.Before(open) && !today.Before(open.AddDate(0, 0, -lead)) {
+			days := int(open.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
+			out = append(out, tracker.Notice{
+				Key:   fmt.Sprintf("program:lead:%d:%s", it.Program.ID, w.Open),
+				Title: "Program başvurusu yaklaşıyor",
+				Body:  fmt.Sprintf("%s · %d gün sonra açılması bekleniyor%s", label, days, est),
+			})
+		}
+		state := w.StateAt(now)
+		if state == StateOpen && !open.IsZero() && it.Tracking.Status != StatusOpen {
+			out = append(out, tracker.Notice{
+				Key:   fmt.Sprintf("program:open:%d:%s", it.Program.ID, w.Open),
+				Title: "Program başvuru dönemi başladı",
+				Body:  fmt.Sprintf("%s · başvuru dönemi başlamış olabilir%s, resmi sayfayı kontrol et", label, est),
+			})
+		}
+		if state == StateOpen && !cl.IsZero() && !today.After(cl) && cl.Sub(today) <= CloseWarnDays*24*time.Hour {
+			days := int(cl.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
+			when := fmt.Sprintf("%d gün içinde", days)
+			if days == 0 {
+				when = "bugün"
+			}
+			out = append(out, tracker.Notice{
+				Key:   fmt.Sprintf("program:close:%d:%s", it.Program.ID, w.Close),
+				Title: "Program başvurusu kapanıyor",
+				Body:  fmt.Sprintf("%s · başvuru %s kapanıyor%s", label, when, est),
+			})
+		}
+	}
+	return out
+}

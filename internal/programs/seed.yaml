@@ -1,0 +1,144 @@
+# Curated Turkish talent programs. Every entry's Youthall page was opened and
+# returned 200 on 2026-12-16 (title and hero tags read from it). The page has no
+# machine-readable application dates, so no window is stored as verified:
+# start_month/end_month come from the page's month tag (or its own text where
+# noted) and are shown as "tahmini". Add real dates only from an official
+# announcement, in `windows`. Fields left out are unknown, not "none".
+- key: aselsan-a-yetenek-yaz
+  company: ASELSAN
+  name: A Yetenek Yaz Stajı Programı
+  type: summer_internship
+  classes: [3, 4]
+  location: Ankara
+  start_month: 3
+  url: https://www.youthall.com/tr/yetenek-programlari/aselsan-a-yetenek-yaz-staji-programi
+  notes: Youthall ay etiketi Mart. Sayfa, staj dönemini Haziran/Temmuz/Ağustos arasından seçmeyi söylüyor.
+- key: tusas-sky-discover-yaz
+  company: TUSAŞ
+  name: SKY Discover Yaz Stajı Programı
+  type: summer_internship
+  classes: [3, 4]
+  location: Birden fazla şehir
+  start_month: 3
+  url: https://www.youthall.com/tr/yetenek-programlari/tusas-turk-havacilik-ve-uzay-sanayii-sky-discover-yaz-staji-programi
+  notes: Youthall ay etiketi Mart.
+- key: garanti-bbva-teknoloji-yaz
+  company: Garanti BBVA Teknoloji
+  name: Yaz Stajı Programı
+  type: summer_internship
+  classes: [2, 3]
+  location: İstanbul
+  start_month: 3
+  url: https://www.youthall.com/tr/yetenek-programlari/garanti-bbva-teknoloji-yaz-staji-programi
+  notes: Youthall ay etiketi Mart.
+- key: turkcell-gncytnk-talent-camp
+  company: Turkcell
+  name: GNÇYTNK Talent Camp
+  type: term_internship
+  classes: [3]
+  departments: [Elektrik, Elektrik-Elektronik, Makine, Enerji]
+  location: İstanbul ve diğer
+  start_month: 1
+  url: https://www.youthall.com/tr/yetenek-programlari/turkcell-gncytnk-talent-camp-2026
+  notes: Veri merkezleri için 3. sınıf elektrik, elektrik-elektronik, makine ve enerji mühendisliği öğrencilerine. Youthall ay etiketi Ocak.
+- key: vodafone-long-term-internship
+  company: Vodafone
+  name: Long Term Internship Program
+  type: long_internship
+  classes: [4]
+  new_grad_ok: true
+  location: Bursa ve diğer
+  start_month: 10
+  url: https://www.youthall.com/tr/yetenek-programlari/vodafone-long-term-internship-program
+  notes: Sayfaya göre staj Ocak-Temmuz arası. Youthall ay etiketi Ekim.
+- key: tupras-nextremers
+  company: Tüpraş
+  name: Nextremers Talent Program
+  type: long_internship
+  classes: [3, 4]
+  location: Birden fazla şehir
+  start_month: 3
+  url: https://www.youthall.com/tr/yetenek-programlari/tupras-nextremers-talent-program-2026
+  notes: 2026 programı Eylül 2026 - Temmuz 2027. Youthall ay etiketi Mart.
+- key: aygaz-key-yaz
+  company: Aygaz
+  name: KEY Yaz Staj Programı
+  type: summer_internship
+  classes: [3, 4]
+  location: İstanbul ve diğer
+  start_month: 3
+  url: https://www.youthall.com/tr/yetenek-programlari/aygaz-aygaz-key-yaz-staj-programi
+  notes: Youthall ay etiketi Mart.
+- key: sisecam-first-step-yaz
+  company: Şişecam
+  name: First Step Yaz Staj Programı
+  type: summer_internship
+  classes: [3, 4]
+  location: İstanbul ve diğer
+  start_month: 2
+  end_month: 3
+  url: https://www.youthall.com/tr/yetenek-programlari/sisecam-sisecam-first-step-yaz-staj-programi
+  notes: Sayfa "başvurular her yıl Şubat ve Mart ayında açılıyor" diyor.
+- key: oyak-renault-orville-summer
+  company: Oyak Renault
+  name: Orville Summer Yaz Stajı Programı
+  type: summer_internship
+  classes: [3]
+  location: Bursa
+  start_month: 2
+  url: https://www.youthall.com/tr/yetenek-programlari/oyak-renault-orville-summer-yaz-staji-programi
+  notes: Youthall ay etiketi Şubat.
+- key: mercedes-benz-turk-pep
+  company: Mercedes-Benz Türk
+  name: PEP (Professional Experience Program) Uzun Dönem Staj Programı
+  type: long_internship
+  classes: [4]
+  new_grad_ok: true
+  start_month: 1
+  url: https://www.youthall.com/tr/yetenek-programlari/mercedes-benz-turk-pep-professional-experience-program-uzun-donem-staj-programi
+  notes: Youthall ay etiketi Ocak.
+- key: migros-smart-tech
+  company: Migros
+  name: Smart Tech Uzun Dönem Staj Programı (BT)
+  type: long_internship
+  classes: [3, 4]
+  location: İstanbul
+  start_month: 6
+  url: https://www.youthall.com/tr/yetenek-programlari/migros-smart-tech-uzun-donem-staj-programi-bt
+  notes: Youthall ay etiketi Haziran.
+- key: unilever-uflp
+  company: Unilever
+  name: Future Leaders Programme (UFLP)
+  type: management_trainee
+  new_grad_ok: true
+  location: İstanbul
+  start_month: 2
+  url: https://www.youthall.com/tr/yetenek-programlari/unilever-future-leaders-programme-uflp
+  notes: Yeni mezunlara yönelik küresel liderlik programı. Youthall ay etiketi Şubat.
+- key: borusan-alpha-internship
+  company: Borusan Grubu
+  name: Alpha Internship Program
+  type: term_internship
+  classes: [3, 4]
+  start_month: 2
+  url: https://www.youthall.com/tr/yetenek-programlari/borusan-grubu-alpha-internship-program-2026
+  notes: 2026-2027 eğitim yılı için lisans 3-4. sınıf ve yüksek lisans 1. sınıf. Youthall ay etiketi Şubat.
+- key: henkel-step-up
+  company: Henkel
+  name: Step Up Program
+  type: long_internship
+  classes: [3, 4]
+  location: İstanbul ve diğer
+  start_month: 7
+  url: https://www.youthall.com/tr/yetenek-programlari/henkel-step-up-program
+  notes: 12 ay taahhüt, haftada en az 3 gün. Youthall ay etiketi Temmuz.
+- key: enerjisa-enter
+  company: Enerjisa Enerji
+  name: ENTER Genç Yetenek Programı
+  type: new_grad
+  classes: [4]
+  new_grad_ok: true
+  location: İstanbul ve diğer
+  start_month: 4
+  url: https://www.youthall.com/tr/yetenek-programlari/enerjisa-enerji-enter-genc-yetenek-programi
+  notes: 4. sınıf ve yüksek lisans öğrencileri için rotasyonlu program. Youthall ay etiketi Nisan.
