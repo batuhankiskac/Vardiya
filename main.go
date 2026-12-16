@@ -17,6 +17,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/data"
 	"github.com/batuhankiskac/vardiya/internal/apply"
+	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/backup"
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/insights"
@@ -159,7 +160,31 @@ func main() {
 			app.Event.Emit(services.EventCollectProgress, p)
 		}
 	}
-	sourceSvc.AfterRun = func(since string) { pipeSvc.ExtractNewSince(context.Background(), since) }
+
+	// Autopilot: filters, extracts and reranks only the jobs a fetch brought
+	// in, within daily budgets. It owns extraction of new jobs while it is on.
+	ap := autopilot.New(st, profFile.Load, pipe, engine)
+	ap.Busy = func() string {
+		switch {
+		case collector.Progress().Running:
+			return "kaynak çekimi sürüyor"
+		case engine.Active():
+			return "eşleştirme sürüyor"
+		}
+		if yt, err := sourceSvc.YouthallStatus(context.Background()); err == nil && yt.Running {
+			return "Youthall çekimi sürüyor"
+		}
+		return ""
+	}
+	autopilotSvc := services.NewAutopilotService(ap, st)
+	todaySvc := services.NewTodayService(st, ap)
+	sourceSvc.AfterRun = func(since string) {
+		if autopilotSvc.Enabled(context.Background()) {
+			autopilotSvc.Kick("fetch")
+			return
+		}
+		pipeSvc.ExtractNewSince(context.Background(), since)
+	}
 
 	trackerSvc := services.NewTrackerService(st)
 	// macOS notifications need a bundle identifier: a bare binary (go run,
@@ -169,6 +194,10 @@ func main() {
 		notifier = notifications.New()
 		trackerSvc.Send = func(n tracker.Notice) error {
 			return notifier.SendNotification(notifications.NotificationOptions{ID: n.Key, Title: n.Title, Body: n.Body})
+		}
+		ap.Notify = func(title, body string) error {
+			return notifier.SendNotification(notifications.NotificationOptions{
+				ID: "autopilot:" + time.Now().Format(time.RFC3339Nano), Title: title, Body: body})
 		}
 	}
 
@@ -181,6 +210,8 @@ func main() {
 		application.NewService(services.NewMatchService(engine, st, profFile)),
 		application.NewService(applySvc),
 		application.NewService(trackerSvc),
+		application.NewService(autopilotSvc),
+		application.NewService(todaySvc),
 		application.NewService(insightsSvc),
 		application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		application.NewService(services.NewSavedSearchService(st)),

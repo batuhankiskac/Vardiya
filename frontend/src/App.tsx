@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
+  CalendarCheck,
   Database,
   Download,
   FileText,
@@ -32,6 +33,7 @@ import { StatusBar } from "./components/StatusBar";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { ShortcutsOverlay, mod } from "./components/ShortcutsOverlay";
 import { dragStyle, isMac } from "./lib/platform";
+import { TodayPage } from "./features/today/TodayPage";
 import { InboxPage } from "./features/inbox/InboxPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
@@ -44,9 +46,10 @@ import { SavedViewsNav } from "./features/saved/SavedViewsNav";
 import { useSavedSearches } from "./features/saved/useSavedSearches";
 import { defaultFilter } from "./features/saved/viewFilter";
 
-type Screen = "inbox" | "applications" | "tracker" | "insights" | "profile" | "sources" | "settings";
+type Screen = "today" | "inbox" | "applications" | "tracker" | "insights" | "profile" | "sources" | "settings";
 
 const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
+  { id: "today", label: "Bugün", icon: CalendarCheck },
   { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
   { id: "applications", label: "Başvurular", icon: FileText },
   { id: "tracker", label: "Takip", icon: Kanban },
@@ -65,7 +68,7 @@ function isTyping(e: KeyboardEvent): boolean {
 }
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("inbox");
+  const [screen, setScreen] = useState<Screen>("today");
   const [packageJobId, setPackageJobId] = useState<number | null>(null);
   const [inboxRefresh, setInboxRefresh] = useState(0);
   const progress = useFetchProgress();
@@ -88,11 +91,9 @@ export default function App() {
   const { views, refresh: refreshViews } = useSavedSearches(activeViewId, screen === "inbox", tick);
   const activeView = views.find((v) => v.id === activeViewId) ?? null;
 
-  // Restore the last screen, and show the wizard on a fresh setup.
+  // The app always lands on "Bugün" (the last screen is still stored, but no longer restored);
+  // show the wizard on a fresh setup.
   useEffect(() => {
-    AppService.GetUIState(SCREEN_KEY)
-      .then((v) => screenIds.includes(v as Screen) && setScreen(v as Screen))
-      .catch(() => {});
     AppService.Onboarding()
       .then((o) => o.show && setWizardOpen(true))
       .catch(() => {});
@@ -187,7 +188,7 @@ export default function App() {
       hint: "Ekrana git",
       shortcut: [mod, String(i + 1)],
       icon: <Icon size={14} />,
-      keywords: id === "inbox" ? "ilanlar inbox" : id === "settings" ? "ayarlar sağlayıcı veri yedek" : id,
+      keywords: id === "today" ? "bugün özet pano otomatik pilot haftalık" : id === "inbox" ? "ilanlar inbox" : id === "settings" ? "ayarlar sağlayıcı veri yedek" : id,
       run: () => (id === "inbox" ? showAllInbox() : go(id)),
     }));
     const actions: PaletteItem[] = [
@@ -267,6 +268,23 @@ export default function App() {
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">
         {/* All screens stay mounted so the inbox keeps filters and scroll. */}
+        <div className={cn("min-h-0 flex-1", screen === "today" ? "flex" : "hidden")}>
+          <TodayPage
+            active={screen === "today" && !paletteOpen && !wizardOpen}
+            refreshKey={tick}
+            onOpenJob={(id, title, userState) => {
+              go("inbox");
+              setActiveViewId(null);
+              setFocusJob({ id, title, userState: userState as model.UserState });
+            }}
+            onPrepare={(id) => {
+              setPackageJobId(id);
+              go("applications");
+            }}
+            onOpenSettings={() => go("settings")}
+            onOpenTracker={() => go("tracker")}
+          />
+        </div>
         <div className={cn("min-h-0 flex-1", screen === "inbox" ? "flex" : "hidden")}>
           <InboxPage
             progress={progress}

@@ -1,0 +1,103 @@
+package autopilot
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/match"
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+// Usage is one budget line: calls used today against the cap.
+type Usage struct {
+	Used int `json:"used"`
+	Cap  int `json:"cap"`
+	Left int `json:"left"`
+}
+
+// Funnel counts jobs per stage. Unfinished stages count everything; the
+// finished ones only what happened today (Istanbul day).
+type Funnel struct {
+	Candidate  int `json:"candidate"`
+	Extracting int `json:"extracting"`
+	Ready      int `json:"ready"`
+	RankedDay  int `json:"rankedToday"`
+	SkippedDay int `json:"skippedToday"`
+}
+
+// RunRecord is one logged run.
+type RunRecord struct {
+	ID           int64  `json:"id"`
+	StartedAt    string `json:"startedAt"`
+	FinishedAt   string `json:"finishedAt"`
+	Trigger      string `json:"trigger"`
+	NewJobs      int    `json:"newJobs"`
+	Plausible    int    `json:"plausible"`
+	Skipped      int    `json:"skipped"`
+	ExtractCalls int    `json:"extractCalls"`
+	RerankCalls  int    `json:"rerankCalls"`
+	Notified     int    `json:"notified"`
+	Summary      string `json:"summary"`
+	Error        string `json:"error"`
+}
+
+// Status is the autopilot card on "Bugün" and in Settings.
+type Status struct {
+	Enabled   bool       `json:"enabled"`
+	Running   bool       `json:"running"`
+	Day       string     `json:"day"`
+	Extract   Usage      `json:"extract"`
+	Rerank    Usage      `json:"rerank"`
+	Threshold int        `json:"threshold"`
+	Funnel    Funnel     `json:"funnel"`
+	LastRun   *RunRecord `json:"lastRun"`
+	// Waiting explains why queued work is not moving ("" = nothing waits).
+	Waiting string `json:"waiting"`
+}
+
+func usage(used, limit int) Usage { return Usage{Used: used, Cap: limit, Left: max(0, limit-used)} }
+
+// Status assembles the current state.
+func (r *Runner) Status(ctx context.Context) Status {
+	cfg := LoadSettings(ctx, r.Store)
+	now := r.Now()
+	b := r.budget()
+	ue, _ := b.Used(ctx, ClassExtract, now)
+	ur, _ := b.Used(ctx, ClassRerank, now)
+	st := Status{Enabled: cfg.Enabled, Running: r.Running(), Day: DayKey(now),
+		Extract: usage(ue, cfg.MaxExtractPerDay), Rerank: usage(ur, cfg.MaxRerankPerDay),
+		Threshold: match.LoadSettings(ctx, r.Store).Threshold}
+	dayStart := dayStartUTC(now)
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT
+		COALESCE(SUM(stage = 'candidate'), 0), COALESCE(SUM(stage = 'extracting'), 0), COALESCE(SUM(stage = 'ready'), 0),
+		COALESCE(SUM(stage = 'ranked' AND updated_at >= ?), 0), COALESCE(SUM(stage = 'skipped' AND updated_at >= ?), 0)
+		FROM autopilot_jobs`, dayStart, dayStart).Scan(&st.Funnel.Candidate, &st.Funnel.Extracting, &st.Funnel.Ready, &st.Funnel.RankedDay, &st.Funnel.SkippedDay)
+	st.LastRun = r.lastRun(ctx)
+	switch {
+	case !cfg.Enabled:
+	case st.Funnel.Candidate > 0 && st.Extract.Left == 0:
+		st.Waiting = "Günlük ayrıştırma sınırı doldu; kalan ilanlar yarın işlenir"
+	case st.Funnel.Ready > 0 && st.Rerank.Left == 0:
+		st.Waiting = "Günlük puanlama sınırı doldu; kalan ilanlar yarın işlenir"
+	}
+	return st
+}
+
+// dayStartUTC is the start of the current Istanbul day as a TimeFormat string.
+func dayStartUTC(t time.Time) string {
+	y, m, d := t.In(Istanbul).Date()
+	return model.FormatTime(time.Date(y, m, d, 0, 0, 0, 0, Istanbul))
+}
+
+func (r *Runner) lastRun(ctx context.Context) *RunRecord {
+	var rr RunRecord
+	err := r.Store.DB().QueryRowContext(ctx, `SELECT id, started_at, finished_at, trigger, new_jobs, plausible, skipped,
+		extract_calls, rerank_calls, notified, summary, error FROM autopilot_runs ORDER BY id DESC LIMIT 1`).Scan(
+		&rr.ID, &rr.StartedAt, &rr.FinishedAt, &rr.Trigger, &rr.NewJobs, &rr.Plausible, &rr.Skipped,
+		&rr.ExtractCalls, &rr.RerankCalls, &rr.Notified, &rr.Summary, &rr.Error)
+	if err == sql.ErrNoRows || err != nil {
+		return nil
+	}
+	return &rr
+}

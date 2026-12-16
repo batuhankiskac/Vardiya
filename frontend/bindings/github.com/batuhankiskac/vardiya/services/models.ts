@@ -60,6 +60,14 @@ export interface DataInfo {
 }
 
 /**
+ * DigestExport is the outcome of "Haftalık özet". Path is empty when the user cancelled.
+ */
+export interface DigestExport {
+    "path": string;
+    "bytes": number;
+}
+
+/**
  * ExportResult is the outcome of "Dışa aktar". Path is empty when the user cancelled.
  */
 export interface ExportResult {

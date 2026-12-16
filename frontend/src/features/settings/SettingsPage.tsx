@@ -13,6 +13,7 @@ import { cn } from "../../lib/cn";
 import { ProviderForm } from "./ProviderForm";
 import { TypstSection } from "./TypstSection";
 import { DataSection } from "./DataSection";
+import { AutopilotSection } from "./AutopilotSection";
 
 const customPreset: llm.Preset = {
   id: "",
@@ -159,6 +160,10 @@ export function SettingsPage() {
 
           <Section title="Uygulama">
             <BackgroundSetting />
+          </Section>
+
+          <Section title="Otomatik pilot" hint="Yeni ilanları günlük bütçe içinde eleyip puanlar ve uygun olanları bildirir.">
+            <AutopilotSection />
           </Section>
 
           <Section title="Sağlayıcılar">

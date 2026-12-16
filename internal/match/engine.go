@@ -118,6 +118,9 @@ type RunRequest struct {
 	Selected bool
 	// Force recomputes results that are still fresh.
 	Force bool
+	// Limit caps the LLM reranks of this run (0 = Settings.TopN). The
+	// autopilot sets it so its daily budget is never exceeded.
+	Limit int
 }
 
 // Result summarises a run.
@@ -154,7 +157,7 @@ func (e *Engine) Start(ctx context.Context, req RunRequest) error {
 	e.mu.Lock()
 	if e.running {
 		e.mu.Unlock()
-		return errors.New("eşleştirme zaten sürüyor")
+		return ErrBusy
 	}
 	e.running = true
 	rctx, cancel := context.WithCancel(ctx)
@@ -186,6 +189,45 @@ func (e *Engine) Start(ctx context.Context, req RunRequest) error {
 	}()
 	return nil
 }
+
+// RunExclusive runs matching synchronously, but only when no other run is
+// active (Start or another RunExclusive); it fails otherwise. Background
+// callers such as the autopilot use it so they never overlap a user's run.
+func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, error) {
+	e.mu.Lock()
+	if e.running {
+		e.mu.Unlock()
+		return Result{}, ErrBusy
+	}
+	e.running = true
+	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
+	e.mu.Unlock()
+	defer func() {
+		e.mu.Lock()
+		e.running = false
+		e.mu.Unlock()
+	}()
+	res, err := e.Execute(ctx, req)
+	e.publish(func(p *model.MatchProgress) {
+		p.Active, p.Phase, p.Current = false, "done", ""
+		if err != nil {
+			p.LastError, p.Summary = err.Error(), "Eşleştirme başarısız: "+err.Error()
+		} else {
+			p.Summary = res.Summary()
+		}
+	})
+	return res, err
+}
+
+// Active reports whether a run is in progress.
+func (e *Engine) Active() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.running
+}
+
+// ErrBusy is returned by RunExclusive while another run is active.
+var ErrBusy = errors.New("eşleştirme zaten sürüyor")
 
 // Cancel stops an active run.
 func (e *Engine) Cancel() {
@@ -308,8 +350,12 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	// Choose who goes to the LLM.
 	sort.SliceStable(cands, func(i, j int) bool { return cands[i].pre > cands[j].pre })
 	top := cands
-	if !req.Selected && len(top) > cfg.TopN {
-		top = top[:cfg.TopN]
+	topN := cfg.TopN
+	if req.Limit > 0 {
+		topN = req.Limit
+	}
+	if !req.Selected && len(top) > topN {
+		top = top[:topN]
 	}
 	if req.Selected && len(top) > 60 {
 		top = top[:60]
