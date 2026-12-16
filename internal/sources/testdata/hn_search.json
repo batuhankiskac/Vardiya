@@ -1,0 +1,49 @@
+{
+ "exhaustive": {
+  "nbHits": true,
+  "typo": true
+ },
+ "exhaustiveNbHits": true,
+ "exhaustiveTypo": true,
+ "hits": [
+  {
+   "objectID": "50716606",
+   "title": "Ask HN: Who is hiring? (December 2026)",
+   "created_at": "2026-12-01T16:01:40Z"
+  },
+  {
+   "objectID": "50338728",
+   "title": "Ask HN: Who is hiring? (November 2026)",
+   "created_at": "2026-11-02T16:01:37Z"
+  },
+  {
+   "objectID": "49922569",
+   "title": "Ask HN: Who is hiring? (October 2026)",
+   "created_at": "2026-10-01T15:02:07Z"
+  }
+ ],
+ "hitsPerPage": 5,
+ "nbHits": 187,
+ "nbPages": 38,
+ "page": 0,
+ "params": "query=%22Ask+HN%3A+Who+is+hiring%22&tags=story%2Cauthor_whoishiring&hitsPerPage=5&advancedSyntax=true&analyticsTags=backend",
+ "processingTimeMS": 6,
+ "processingTimingsMS": {
+  "_request": {
+   "queue": 19,
+   "roundTrip": 20
+  },
+  "afterFetch": {
+   "format": {
+    "total": 1
+   }
+  },
+  "fetch": {
+   "scanning": 4,
+   "total": 5
+  },
+  "total": 6
+ },
+ "query": "\"Ask HN: Who is hiring\"",
+ "serverTimeMS": 27
+}

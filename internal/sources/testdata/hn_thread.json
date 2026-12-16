@@ -1,0 +1,68 @@
+{
+ "id": 50716606,
+ "title": "Ask HN: Who is hiring? (December 2026)",
+ "children": [
+  {
+   "id": 50716612,
+   "author": "aradulescu",
+   "text": "Tasig | Founding engineer, as an owner | REMOTE (US; East Coast time preferred) | Starting when our first funding closes, likely 2027<p>AI agent launching in small-business financing. One founder (me), a working proof of concept, pre-revenue and pre-funding. I&#x27;m looking for two engineers to build it with me as owners: cash pay below market, the gap driving your ownership, under a formula-based ownership model. Not stock options.<p><a href=\"https:&#x2F;&#x2F;tasig.ai\" rel=\"nofollow\">https:&#x2F;&#x2F;tasig.ai</a> shows our agent&#x27;s first job: sales in small-business lending, written for the lenders and brokers who&#x27;d buy it. The agent is designed for a broad class of jobs; this i",
+   "created_at": "2026-12-01T16:02:00.000Z",
+   "children": []
+  },
+  {
+   "id": 50716634,
+   "author": "shepherd-eng",
+   "text": "Shepherd (Series B) | ONSITE | San Francisco, CA &amp; New York City, NY<p>At Shepherd, we&#x27;re pursuing the most ambitious technical vision in commercial insurance: fully autonomous underwriting. Shepherd is an AI-native commercial insurance platform transforming how high-hazard industries get covered.<p>The infrastructure behind the AI boom (data centers, semiconductor fabs, renewable energy assets) has to be built and insured, but traditional carriers weren&#x27;t built for this speed. We built Shepherd to solve that.<p>We announced our $42M Series B earlier this year! That brings our total funding to over $60M — led by Intact Private Capital, the investment arm of one of the largest i",
+   "created_at": "2026-12-01T16:02:49.000Z",
+   "children": []
+  },
+  {
+   "id": 50716636,
+   "author": "offscript",
+   "text": "We The Flywheel | Agentic QA Engineer | REMOTE (worldwide) | Contract, hourly, 10-20 h&#x2F;week<p>We run a portfolio of 500+ sites and products, built and maintained with a team of AI agents. We need someone to check that what the agents ship actually works and feels right.<p>You&#x27;ll write the prompts that drive agent-run tests, run end-to-end checks of real user journeys (sign-up, sign-in, forms, checkout), confirm real issues, throw out false alarms, and say plainly when a page looks or feels off. You should be comfortable prompting AI tools for testing and know the difference between unit, integration and end-to-end tests.<p>Everyone completes the same short assessment. No paid trial",
+   "created_at": "2026-12-01T16:02:53.000Z",
+   "children": []
+  },
+  {
+   "id": 50716639,
+   "author": "_xgw",
+   "text": "Coveo | Multiple roles | Canada, US | Full-time | Hybrid&#x2F;Remote<p>At Coveo, we build AI-powered systems that bring hyper-personalization to every enterprise experience, whether it&#x27;s e-commerce, customer service, or internal workplace tools. Our platform helps users find what they need, when they need it.<p>We&#x27;re hiring for engineering roles:<p>Senior Applied Scientist (NLP) | Montreal or Quebec City | Hybrid\nDesign, evaluate and ship language-based AI at the intersection of RAG, information retrieval, semantic search, question answering and agentic systems. 4+ years applying NLP to production systems, strong Python (HuggingFace, Pandas&#x2F;Polars, MLFlow), and experience eval",
+   "created_at": "2026-12-01T16:02:56.000Z",
+   "children": []
+  },
+  {
+   "id": 50716653,
+   "author": "quic_bcain",
+   "text": "Qualcomm | Canada | Full Time | Engineer | Remote(Canada)| QEMU<p>My team is looking to hire an ~entry-level software developer to help us design and extend QEMU support [1] for the Hexagon DSP [2]. We&#x27;re looking for candidates who have experience coding in C, C++ or Rust* and who aren&#x27;t afraid of rolling up their sleeves and poring over disassembled code. This particular architecture is a bit more challenging than most, because it&#x27;s a bit unique. It&#x27;s a VLIW [3], so it&#x27;s a great opportunity to learn about an interesting architecture. Millions of Hexagon DSPs are out there, most are found in DragonWing&#x2F;Snapdragon&#x2F;DragonFly SoCs for Laptops, Android phones, ",
+   "created_at": "2026-12-01T16:03:27.000Z",
+   "children": []
+  },
+  {
+   "id": 50716658,
+   "author": "WireScreenNYC",
+   "text": "WireScreen (Series A) | Senior Software Engineer (Backend) &amp; Senior Machine Learning Engineer | NYC - hybrid | Full-time | $180k-$225k + equity |<p>WireScreen is a fast-growing Sequoia-backed Series A startup building the go-to open source intelligence platform for navigating global supply chains and China-related risk. While China maintains some of the world’s most detailed corporate ownership records, the real challenge is connecting the dots. That’s where we come in: surfacing the networks, relationships, and financial ties behind companies to support national security, compliance, and regulatory oversight.<p>We’re looking for senior software engineers on the backend to help build the",
+   "created_at": "2026-12-01T16:03:37.000Z",
+   "children": []
+  },
+  {
+   "id": 50716680,
+   "author": "alexzannos",
+   "text": "Pensa | Full Time | Founding AI&#x2F;ML Lead | San Francisco (U.S. Person Required) | Making hardware easier to build.<p>Pensa is building AI that turns hardware designs into clear instructions anyone can build from. We work side by side with aerospace and defense manufacturers, and our team has shipped 90+ parts to space, so we know how hard building hardware is.<p>We are looking for an AI researcher who can take AI from messy data to a working product and make sense of complex design data.<p>Package: Health insurance, competitive equity, competitive salary<p>Email: alex@pensatechnologies.com with the subject line &quot;Founding AI&#x2F;ML Lead Application&quot;<p>Website: pensatechnologies",
+   "created_at": "2026-12-01T16:04:52.000Z",
+   "children": []
+  },
+  {
+   "id": 50716799,
+   "author": "mattiasgunneras",
+   "text": "BREAKFAST Studio | Senior Software Engineer | Brooklyn, NYC (ONSITE) | Full-time | $170k to $200k base + profit share | <a href=\"https:&#x2F;&#x2F;theartistbreakfast.com\" rel=\"nofollow\">https:&#x2F;&#x2F;theartistbreakfast.com</a><p>We&#x27;re a kinetic art studio at the Brooklyn Navy Yard. Our sculptures are thousands of motors moving in sync, fed by live data, installed in buildings around the world and built to run for a decade. Behind them is a fleet of hundreds of Linux controllers on client sites, each one calling home to the studio.<p>We&#x27;re looking for the engineer who keeps all of it running and decides how it grows. You&#x27;ll own the fleet (provisioning, packaging, remote upd",
+   "created_at": "2026-12-01T16:11:39.000Z",
+   "children": []
+  },
+  {
+   "id": 1,
+   "text": "Just a comment without the pipe format at all",
+   "created_at": "2026-12-02T10:00:00Z",
+   "children": []
+  }
+ ]
+}

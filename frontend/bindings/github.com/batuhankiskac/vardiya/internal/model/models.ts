@@ -22,6 +22,22 @@ export enum ATS {
      * added by the user through "URL ile ekle"
      */
     ATSManual = "manual",
+
+    /**
+     * Aggregators: one source id covers a whole public job feed, the real
+     * employer is carried per job (RawJob.Company).
+     */
+    ATSRemotive = "remotive",
+    ATSRemoteOK = "remoteok",
+    ATSArbeitnow = "arbeitnow",
+    ATSHimalayas = "himalayas",
+    ATSWeWorkRemotely = "weworkremotely",
+    ATSHackerNews = "hackernews",
+
+    /**
+     * Turkish platform with an auth-free JSON search gateway.
+     */
+    ATSKariyer = "kariyer",
 };
 
 /**
@@ -94,6 +110,32 @@ export interface Company {
      * are filtered by the collector after normalization.
      */
     "countries": string[] | null;
+
+    /**
+     * Keywords keeps only postings whose title/department/tags match at
+     * least one keyword (aggregators and platforms; empty = keep all). The
+     * yaml value is only the default for a fresh database: edits made on the
+     * Sources screen are stored and never overwritten by SyncCompanies.
+     */
+    "keywords": string[] | null;
+
+    /**
+     * Queries are the sub-requests of a feed source: search phrases (Kariyer.net,
+     * Himalayas), categories (Remotive) or feed paths (We Work Remotely).
+     */
+    "queries": string[] | null;
+
+    /**
+     * UserAdded marks entries created on the Sources screen ("Şirket ekle");
+     * they are not part of companies.yaml and survive SyncCompanies.
+     */
+    "userAdded": boolean;
+
+    /**
+     * Disabled is the user's per-source switch; disabled sources are skipped
+     * by "fetch all" and scheduled runs.
+     */
+    "disabled": boolean;
 }
 
 /**
@@ -688,10 +730,36 @@ export interface SavedSearch {
 }
 
 /**
+ * SourceKind groups sources on the Sources screen.
+ */
+export enum SourceKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * one company board
+     */
+    KindATS = "ats",
+
+    /**
+     * multi-employer feed
+     */
+    KindAggregator = "aggregator",
+
+    /**
+     * Turkish job platform
+     */
+    KindPlatform = "platform",
+};
+
+/**
  * SourceStatus is one row of the Sources screen.
  */
 export interface SourceStatus {
     "company": Company;
+    "kind": SourceKind;
 
     /**
      * open jobs

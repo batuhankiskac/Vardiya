@@ -216,3 +216,79 @@ companies:
     country: FR
     note: "Staj ilanları. Doğrulama: 59 ilan."
     website: https://jobs.ashbyhq.com/qonto
+
+  # --- Added 2026-12-16 (second pass, probed live once each) ---------------
+  - slug: peakgames
+    name: Peak
+    ats: lever
+    board: peakgames
+    country: TR
+    note: "Mobil oyun, İstanbul; Illustrator/3D Artist/Marketing New Grad ilanları (Lever konum alanı boş geliyor, şehir ilan metninde). Doğrulama: 18 ilan, 5 New Grad."
+    website: https://jobs.lever.co/peakgames
+  - slug: docplanner
+    name: Docplanner
+    ats: ashby
+    board: docplanner
+    country: PL
+    note: "Sağlık teknolojisi; İstanbul'dan tam uzaktan Platform Engineer ilanı var. Doğrulama: 26 ilan, 1 Türkiye."
+    website: https://jobs.ashbyhq.com/docplanner
+
+  # --- Aggregators and platforms (feeds, not company boards) ----------------
+  # board is a placeholder ("feed"). keywords: default title/tag filter, only
+  # used to seed a fresh database; the user edits it on the Sources screen
+  # (an empty list keeps everything). queries: category / search / feed
+  # sub-requests of the source. Attribution rules are in each adapter's doc.
+  - slug: kariyer
+    name: Kariyer.net
+    ats: kariyer
+    board: feed
+    country: TR
+    note: "Türkiye'nin en büyük ilan sitesi; kimlik gerektirmeyen JSON arama ağ geçidi (belgelenmemiş). Aramalar ≥2,5 sn arayla, küçük sayfalar. Arama ifadesine şehir eklenemiyor (sonuç 0 dönüyor); konum filtresi gelen ilanlar üzerinde."
+    website: https://www.kariyer.net/is-ilanlari
+    queries: ["stajyer yazılım", "yazılım stajı", "junior yazılım", "yeni mezun yazılım", "yazılım mühendisi stajyer", "stajyer bilgi işlem"]
+    keywords: [yazılım, yazilim, software, developer, geliştirici, programcı, mühendis, bilgi işlem, bilişim, it, bt, frontend, backend, full stack, fullstack, mobil, android, ios, devops, siber, veri, data, yapay zeka, test, qa, sistem, network]
+  - slug: remotive
+    name: Remotive
+    ats: remotive
+    board: feed
+    note: "Uzaktan çalışma ilanları. Kaynak gösterimi zorunlu (bağlantı + \"via Remotive\"), 24 saat gecikmeli, günde en çok ~4 istek (6 saatte bir çekilir)."
+    website: https://remotive.com
+    queries: [software-dev, data]
+    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+  - slug: remoteok
+    name: RemoteOK
+    ats: remoteok
+    board: feed
+    note: "Uzaktan çalışma ilanları. Kaynak gösterimi zorunlu (RemoteOK bağlantısı + \"via RemoteOK\")."
+    website: https://remoteok.com
+    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+  - slug: arbeitnow
+    name: Arbeitnow
+    ats: arbeitnow
+    board: feed
+    note: "Avrupa (çoğunlukla Almanya) ilanları, vize desteği olanlar dahil; ilk 2 sayfa (600 ilan)."
+    website: https://www.arbeitnow.com
+    keywords: [software, developer, programmer, entwickler, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, praktikum, werkstudent, junior, graduate, trainee]
+  - slug: himalayas
+    name: Himalayas
+    ats: himalayas
+    board: feed
+    note: "Uzaktan çalışma ilanları; arama ifadeleriyle (staj/junior odaklı)."
+    website: https://himalayas.app
+    queries: [software intern, junior software engineer, graduate developer]
+    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+  - slug: weworkremotely
+    name: We Work Remotely
+    ats: weworkremotely
+    board: feed
+    note: "Uzaktan çalışma ilanları (programlama + devops RSS). Kaynak bağlantısı korunur."
+    website: https://weworkremotely.com
+    queries: [remote-programming-jobs, remote-devops-sysadmin-jobs]
+    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+  - slug: hackernews
+    name: HN Who is hiring
+    ats: hackernews
+    board: feed
+    note: "Hacker News aylık \"Who is hiring?\" başlığının ana yorumları (sezgisel ayrıştırma). Başlıkta çoğu ilan kıdemli olduğundan varsayılan filtre staj/junior odaklı."
+    website: https://news.ycombinator.com/submitted?id=whoishiring
+    keywords: [intern, internship, junior, new grad, graduate, entry level, entry-level, early career, student, apprentice, trainee, working student]

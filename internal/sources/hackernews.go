@@ -1,0 +1,181 @@
+package sources
+
+import (
+	"context"
+	"fmt"
+	"html"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// HackerNews turns the newest monthly "Ask HN: Who is hiring?" thread into
+// jobs: one search request finds the thread, one items request returns the
+// whole comment tree (Algolia HN API, no auth). Each top-level comment whose
+// first line looks like "Company | Role | Location | ..." becomes one job
+// whose URL is the comment on news.ycombinator.com.
+//
+// The parsing is heuristic: comments without "|" separators are skipped
+// rather than guessed. Only the latest thread is read; older threads expire
+// through the collector's stale-posting rule.
+type HackerNews struct {
+	BaseURL string
+}
+
+func (h *HackerNews) ATS() model.ATS { return model.ATSHackerNews }
+
+type hnSearch struct {
+	Hits []struct {
+		ObjectID  string `json:"objectID"`
+		Title     string `json:"title"`
+		CreatedAt string `json:"created_at"`
+	} `json:"hits"`
+}
+
+type hnItem struct {
+	ID        int64    `json:"id"`
+	Author    string   `json:"author"`
+	Text      string   `json:"text"`
+	CreatedAt string   `json:"created_at"`
+	Children  []hnItem `json:"children"`
+}
+
+func (h *HackerNews) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
+	q := url.Values{"query": {`"Who is hiring"`}, "tags": {"story,author_whoishiring"}, "hitsPerPage": {"10"}}
+	var hits hnSearch
+	if _, _, _, err := getJSON(ctx, c, "GET", h.BaseURL+"/api/v1/search_by_date?"+q.Encode(), nil, nil, &hits); err != nil {
+		return Result{}, err
+	}
+	threadID := ""
+	for _, hit := range hits.Hits { // newest first
+		if strings.HasPrefix(strings.ToLower(hit.Title), "ask hn: who is hiring") {
+			threadID = hit.ObjectID
+			break
+		}
+	}
+	if threadID == "" {
+		return Result{}, fmt.Errorf("no \"Who is hiring\" thread found")
+	}
+	var thread hnItem
+	if _, _, _, err := getJSON(ctx, c, "GET", h.BaseURL+"/api/v1/items/"+threadID, nil, nil, &thread); err != nil {
+		return Result{}, err
+	}
+	var res Result
+	for _, cm := range thread.Children {
+		if j, ok := ParseHNComment(cm); ok {
+			res.Jobs = append(res.Jobs, j)
+		}
+	}
+	return res, nil
+}
+
+var (
+	reHNRole     = regexp.MustCompile(`\b(engineer|engineers|developer|developers|programmer|intern|internship|interns|scientist|researcher|designer|manager|architect|devops|sre|analyst|lead|director|founder|cto|swe|full[- ]?stack|front[- ]?end|back[- ]?end|staff|principal|head of|qa|sdet|administrator)\b`)
+	reHNRemote   = regexp.MustCompile(`\bremote\b`)
+	reHNOnsite   = regexp.MustCompile(`\bon[- ]?site\b`)
+	reHNHybrid   = regexp.MustCompile(`\bhybrid\b`)
+	reHNIntern   = regexp.MustCompile(`\b(intern|interns|internship|internships|summer analyst|co-op)\b`)
+	reHNTags     = regexp.MustCompile(`(?s)<[^>]*>`)
+	reHNParaSplt = regexp.MustCompile(`(?i)<p>`)
+	reHNJobWord  = regexp.MustCompile(`(?i)\b(full[- ]?time|part[- ]?time|contract|visa|salary)\b`)
+)
+
+// ParseHNComment extracts a job from one top-level comment of a hiring
+// thread. It returns false for comments that do not follow the
+// "Company | Role | Location | ..." convention.
+func ParseHNComment(cm hnItem) (RawJob, bool) {
+	if cm.ID == 0 || strings.TrimSpace(cm.Text) == "" {
+		return RawJob{}, false
+	}
+	head := reHNParaSplt.Split(cm.Text, 2)[0]
+	line := strings.TrimSpace(html.UnescapeString(reHNTags.ReplaceAllString(head, " ")))
+	line = strings.Join(strings.Fields(line), " ")
+	parts := strings.Split(strings.ReplaceAll(line, "｜", "|"), "|")
+	if len(parts) < 2 {
+		return RawJob{}, false
+	}
+	for i := range parts {
+		parts[i] = strings.TrimSpace(parts[i])
+	}
+	company := parts[0]
+	if company == "" || len(company) > 80 {
+		return RawJob{}, false
+	}
+	rest := parts[1:]
+	foldedLine := textnorm.Fold(line)
+
+	var roles, places, others []string
+	for _, p := range rest {
+		fp := textnorm.Fold(p)
+		switch {
+		case p == "" || strings.HasPrefix(fp, "http") || reHNJobWord.MatchString(p) && !reHNRole.MatchString(fp):
+		case reHNRole.MatchString(fp) && len(p) <= 120:
+			roles = append(roles, p)
+		case reHNRemote.MatchString(fp) || reHNOnsite.MatchString(fp) || reHNHybrid.MatchString(fp) || looksLikePlace(p):
+			places = append(places, p)
+		case len(p) <= 80 && !reHNJobWord.MatchString(p):
+			others = append(others, p)
+		}
+	}
+	title := strings.Join(roles, " / ")
+	if title == "" {
+		// No recognisable role part: the first unclassified part is usually
+		// the product or the role; keep it so the job is still findable.
+		title = "Open roles"
+		if len(others) > 0 {
+			title = others[0]
+		}
+	}
+	if len(title) > 160 {
+		title = strings.TrimSpace(title[:160]) + "…"
+	}
+	plain := strings.Join(strings.Fields(html.UnescapeString(reHNTags.ReplaceAllString(cm.Text, " "))), " ")
+	rj := RawJob{
+		SourceID:        strconv.FormatInt(cm.ID, 10),
+		URL:             "https://news.ycombinator.com/item?id=" + strconv.FormatInt(cm.ID, 10),
+		Title:           title,
+		Company:         company,
+		LocationText:    strings.Join(places, " · "),
+		FilterText:      firstRunes(plain, 600),
+		DescriptionHTML: cm.Text,
+		PostedAt:        timeFrom(cm.CreatedAt),
+	}
+	switch {
+	case reHNRemote.MatchString(foldedLine):
+		rj.RemoteHint = model.RemoteRemote
+	case reHNHybrid.MatchString(foldedLine):
+		rj.RemoteHint = model.RemoteHybrid
+	case reHNOnsite.MatchString(foldedLine):
+		rj.RemoteHint = model.RemoteOnsite
+	}
+	if reHNIntern.MatchString(textnorm.Fold(firstRunes(plain, 500))) {
+		rj.EmploymentHint = model.EmploymentInternship
+	}
+	return rj, true
+}
+
+// rePlace recognises the countries, regions and cities that dominate hiring
+// threads; a part matching none of them stays out of LocationText.
+var rePlace = regexp.MustCompile(`\b(usa|us|uk|canada|germany|france|spain|italy|netherlands|europe|eu|emea|turkey|istanbul|` +
+	`london|berlin|paris|amsterdam|new york|nyc|sf|san francisco|seattle|boston|austin|toronto|vancouver|worldwide|global|` +
+	`india|australia|singapore|israel|ireland|portugal|poland|switzerland|sweden|denmark|norway|finland|japan|brazil|mexico|` +
+	`chicago|los angeles|denver|munich|zurich|dublin)\b`)
+
+// reCityState matches "Berkeley, CA" style places (case-sensitive state code).
+var reCityState = regexp.MustCompile(`^[A-Z][A-Za-z. ]+, [A-Z]{2}\b`)
+
+func looksLikePlace(s string) bool {
+	return len(s) <= 80 && (rePlace.MatchString(textnorm.Fold(s)) || reCityState.MatchString(s))
+}
+
+func firstRunes(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return string(r[:n])
+}

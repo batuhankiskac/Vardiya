@@ -7,7 +7,7 @@ import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
 import { formatDate, relativeTime } from "../../lib/format";
-import { countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { aggregatorSources, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { cn } from "../../lib/cn";
@@ -231,6 +231,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   const saved = job.userState === "saved";
   const hidden = job.userState === "hidden";
   const extraPostings = (job.postings ?? []).filter((p) => p.url !== job.url);
+  const isAggregator = aggregatorSources.includes(job.source);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-bg">
@@ -254,7 +255,10 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
             {job.country && <Badge tone="outline">{countryLabel(job.country)}</Badge>}
             {job.roleCategory && job.roleCategory !== "other" && <Badge tone="outline">{label(roleLabels, job.roleCategory)}</Badge>}
             {job.seniority && job.seniority !== "intern" && <Badge tone="outline">{label(seniorityLabels, job.seniority)}</Badge>}
-            <Badge tone="outline">{label(sourceLabels, job.source)}</Badge>
+            <Badge tone="outline" title={isAggregator ? "İlan bu toplayıcıdan geldi; ilana git bağlantısı kaynağın sayfasıdır" : undefined}>
+              {isAggregator ? "via " : ""}
+              {label(sourceLabels, job.source)}
+            </Badge>
             {job.closed && <Badge tone="danger">Kapandı</Badge>}
             {saved && <Badge tone="warning">Kaydedildi</Badge>}
             {hidden && <Badge tone="neutral">Gizlendi</Badge>}
@@ -263,7 +267,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => openExternal(job.url)}>
               <ExternalLink size={14} />
-              İlana git
+              {isAggregator ? `İlana git (${label(sourceLabels, job.source)})` : "İlana git"}
             </Button>
             {job.applyUrl && job.applyUrl !== job.url && (
               <Button variant="outline" onClick={() => openExternal(job.applyUrl)}>

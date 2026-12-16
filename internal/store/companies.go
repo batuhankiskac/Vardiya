@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -17,13 +19,14 @@ func (s *Store) SyncCompanies(ctx context.Context, list []model.Company) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE companies SET enabled = 0`); err != nil {
+	// User-added companies are not in the curated list and must survive.
+	if _, err := tx.ExecContext(ctx, `UPDATE companies SET enabled = 0 WHERE user_added = 0`); err != nil {
 		return err
 	}
 	for _, c := range list {
 		_, err := tx.ExecContext(ctx, `
-			INSERT INTO companies(slug, name, ats, board, region, country, note, website, countries, enabled)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+			INSERT INTO companies(slug, name, ats, board, region, country, note, website, countries, keywords, queries, enabled)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
 			ON CONFLICT(slug) DO UPDATE SET
 				name = excluded.name, ats = excluded.ats, board = excluded.board,
 				region = excluded.region, country = excluded.country, note = excluded.note,
@@ -31,7 +34,8 @@ func (s *Store) SyncCompanies(ctx context.Context, list []model.Company) error {
 				-- A changed board invalidates cached HTTP validators.
 				etag = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats THEN companies.etag ELSE '' END,
 				last_modified = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats THEN companies.last_modified ELSE '' END`,
-			c.Slug, c.Name, string(c.ATS), c.Board, c.Region, c.Country, c.Note, c.Website, strings.Join(c.Countries, ","))
+			c.Slug, c.Name, string(c.ATS), c.Board, c.Region, c.Country, c.Note, c.Website, strings.Join(c.Countries, ","),
+			joinLines(c.Keywords), joinLines(c.Queries))
 		if err != nil {
 			return err
 		}
@@ -39,15 +43,31 @@ func (s *Store) SyncCompanies(ctx context.Context, list []model.Company) error {
 	return tx.Commit()
 }
 
-const companyCols = `slug, name, ats, board, region, country, note, website, countries`
+const companyCols = `slug, name, ats, board, region, country, note, website, countries, keywords, queries, user_added, disabled`
+
+// joinLines / splitLines store string lists in one TEXT column.
+func joinLines(l []string) string { return strings.Join(l, "\n") }
+
+func splitLines(s string) []string {
+	out := []string{}
+	for _, p := range strings.Split(s, "\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
 
 func scanCompany(sc interface{ Scan(...any) error }, c *model.Company, extra ...any) error {
-	var ats, countries string
-	dst := append([]any{&c.Slug, &c.Name, &ats, &c.Board, &c.Region, &c.Country, &c.Note, &c.Website, &countries}, extra...)
+	var ats, countries, keywords, queries string
+	var userAdded, disabled int
+	dst := append([]any{&c.Slug, &c.Name, &ats, &c.Board, &c.Region, &c.Country, &c.Note, &c.Website, &countries, &keywords, &queries, &userAdded, &disabled}, extra...)
 	if err := sc.Scan(dst...); err != nil {
 		return err
 	}
 	c.ATS = model.ATS(ats)
+	c.Keywords, c.Queries = splitLines(keywords), splitLines(queries)
+	c.UserAdded, c.Disabled = userAdded == 1, disabled == 1
 	c.Countries = []string{}
 	if countries != "" {
 		c.Countries = strings.Split(countries, ",")
@@ -55,9 +75,10 @@ func scanCompany(sc interface{ Scan(...any) error }, c *model.Company, extra ...
 	return nil
 }
 
-// Companies lists enabled companies ordered by name.
+// Companies lists the companies "fetch all" should run (enabled, not switched
+// off by the user) ordered by name.
 func (s *Store) Companies(ctx context.Context) ([]model.Company, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+companyCols+` FROM companies WHERE enabled = 1 ORDER BY name COLLATE NOCASE`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+companyCols+` FROM companies WHERE enabled = 1 AND disabled = 0 ORDER BY name COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +94,8 @@ func (s *Store) Companies(ctx context.Context) ([]model.Company, error) {
 	return out, rows.Err()
 }
 
-// Company returns one enabled company by slug.
+// Company returns one enabled company by slug, even if the user switched it
+// off (an explicit "fetch now" still works).
 func (s *Store) Company(ctx context.Context, slug string) (model.Company, error) {
 	var c model.Company
 	err := scanCompany(s.db.QueryRowContext(ctx, `SELECT `+companyCols+` FROM companies WHERE slug = ? AND enabled = 1`, slug), &c)
@@ -129,7 +151,122 @@ func (s *Store) SourceStatuses(ctx context.Context) ([]model.SourceStatus, error
 		if err := scanCompany(rows, &st.Company, &st.LastFetchAt, &st.LastSuccessAt, &st.LastError, &st.LastDuration, &st.JobCount, &st.ClosedCount); err != nil {
 			return nil, err
 		}
+		st.Kind = st.Company.ATS.Kind()
 		out = append(out, st)
 	}
 	return out, rows.Err()
+}
+
+// ErrBadSource is returned for invalid user input on source management calls.
+var ErrBadSource = errors.New("invalid source")
+
+// SetCompanyDisabled switches a source off or on for "fetch all" runs.
+func (s *Store) SetCompanyDisabled(ctx context.Context, slug string, disabled bool) error {
+	v := 0
+	if disabled {
+		v = 1
+	}
+	r, err := s.db.ExecContext(ctx, `UPDATE companies SET disabled = ? WHERE slug = ? AND enabled = 1`, v, slug)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// SetCompanyConfig stores the user's keyword filter and sub-queries.
+func (s *Store) SetCompanyConfig(ctx context.Context, slug string, keywords, queries []string) error {
+	r, err := s.db.ExecContext(ctx, `UPDATE companies SET keywords = ?, queries = ? WHERE slug = ? AND enabled = 1`,
+		joinLines(keywords), joinLines(queries), slug)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// AddUserCompany inserts a user-added company. The slug must be unused.
+func (s *Store) AddUserCompany(ctx context.Context, c model.Company) error {
+	if c.Slug == "" || c.Name == "" || c.ATS == "" || c.Board == "" {
+		return fmt.Errorf("%w: slug, name, ats and board are required", ErrBadSource)
+	}
+	_, err := s.db.ExecContext(ctx, `
+		INSERT INTO companies(slug, name, ats, board, region, country, note, website, countries, keywords, queries, user_added, enabled)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`,
+		c.Slug, c.Name, string(c.ATS), c.Board, c.Region, c.Country, c.Note, c.Website, strings.Join(c.Countries, ","),
+		joinLines(c.Keywords), joinLines(c.Queries))
+	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+		return fmt.Errorf("%w: slug %q already exists", ErrBadSource, c.Slug)
+	}
+	return err
+}
+
+// RemoveUserCompany deletes a user-added company (its jobs are kept but the
+// postings stop being refreshed; they expire like any unseen job).
+func (s *Store) RemoveUserCompany(ctx context.Context, slug string) error {
+	r, err := s.db.ExecContext(ctx, `DELETE FROM companies WHERE slug = ? AND user_added = 1`, slug)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return fmt.Errorf("%w: %q is not a user-added company", ErrBadSource, slug)
+	}
+	return nil
+}
+
+// LastSuccess returns the last successful fetch time of a company ("" if never).
+func (s *Store) LastSuccess(ctx context.Context, slug string) (string, error) {
+	var v string
+	err := s.db.QueryRowContext(ctx, `SELECT last_success_at FROM companies WHERE slug = ?`, slug).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+// KnownSourceIDs returns the source ids already stored for a company, so an
+// adapter can skip expensive per-posting detail requests for known postings.
+func (s *Store) KnownSourceIDs(ctx context.Context, source model.ATS, slug string) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT source_id FROM job_sources WHERE source = ? AND company_slug = ?`, string(source), slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// ExpireStale deactivates the postings of a feed source that have not been
+// seen since cutoff and closes jobs left without an active posting. Feed
+// sources never see a "complete" listing, so absence alone proves nothing;
+// a long absence is the only closing signal.
+func (s *Store) ExpireStale(ctx context.Context, source model.ATS, slug, cutoff string) (int, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE source = ? AND company_slug = ? AND active = 1 AND last_seen_at < ?`,
+		string(source), slug, cutoff); err != nil {
+		return 0, err
+	}
+	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0
+		AND id IN (SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ?)
+		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, string(source), slug)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := r.RowsAffected()
+	return int(n), tx.Commit()
 }

@@ -49,6 +49,7 @@ func (s *SourceService) ServiceStartup(ctx context.Context, _ application.Servic
 	s.mu.Lock()
 	s.ctx = ctx
 	s.mu.Unlock()
+	s.startScheduler(ctx)
 	if st, err := s.store.Stats(ctx); err == nil && st.Jobs == 0 {
 		_ = s.FetchAll()
 	}

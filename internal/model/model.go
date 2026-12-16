@@ -41,7 +41,44 @@ const (
 	ATSRecruitee       ATS = "recruitee"
 	ATSYouthall        ATS = "youthall"
 	ATSManual          ATS = "manual" // added by the user through "URL ile ekle"
+
+	// Aggregators: one source id covers a whole public job feed, the real
+	// employer is carried per job (RawJob.Company).
+	ATSRemotive       ATS = "remotive"
+	ATSRemoteOK       ATS = "remoteok"
+	ATSArbeitnow      ATS = "arbeitnow"
+	ATSHimalayas      ATS = "himalayas"
+	ATSWeWorkRemotely ATS = "weworkremotely"
+	ATSHackerNews     ATS = "hackernews"
+	// Turkish platform with an auth-free JSON search gateway.
+	ATSKariyer ATS = "kariyer"
 )
+
+// SourceKind groups sources on the Sources screen.
+type SourceKind string
+
+const (
+	KindATS        SourceKind = "ats"        // one company board
+	KindAggregator SourceKind = "aggregator" // multi-employer feed
+	KindPlatform   SourceKind = "platform"   // Turkish job platform
+)
+
+// Kind returns the Sources-screen group of an ATS id.
+func (a ATS) Kind() SourceKind {
+	switch a {
+	case ATSRemotive, ATSRemoteOK, ATSArbeitnow, ATSHimalayas, ATSWeWorkRemotely, ATSHackerNews:
+		return KindAggregator
+	case ATSKariyer, ATSYouthall:
+		return KindPlatform
+	}
+	return KindATS
+}
+
+// IsFeed reports whether the source returns a partial or multi-employer
+// listing (a search or a recent-items feed). A feed never proves that a job
+// is gone, so the collector upserts without closing and only expires jobs
+// that were not seen for a long time.
+func (a ATS) IsFeed() bool { return a.Kind() != KindATS }
 
 // Remote is the work-place mode of a job.
 type Remote string
@@ -104,6 +141,20 @@ type Company struct {
 	// SmartRecruiters applies it server-side via ?country=; other adapters
 	// are filtered by the collector after normalization.
 	Countries []string `json:"countries" yaml:"countries"`
+	// Keywords keeps only postings whose title/department/tags match at
+	// least one keyword (aggregators and platforms; empty = keep all). The
+	// yaml value is only the default for a fresh database: edits made on the
+	// Sources screen are stored and never overwritten by SyncCompanies.
+	Keywords []string `json:"keywords" yaml:"keywords"`
+	// Queries are the sub-requests of a feed source: search phrases (Kariyer.net,
+	// Himalayas), categories (Remotive) or feed paths (We Work Remotely).
+	Queries []string `json:"queries" yaml:"queries"`
+	// UserAdded marks entries created on the Sources screen ("Şirket ekle");
+	// they are not part of companies.yaml and survive SyncCompanies.
+	UserAdded bool `json:"userAdded" yaml:"-"`
+	// Disabled is the user's per-source switch; disabled sources are skipped
+	// by "fetch all" and scheduled runs.
+	Disabled bool `json:"disabled" yaml:"-"`
 }
 
 // Job is the normalized posting as stored and shown in the detail pane.
@@ -279,13 +330,14 @@ type JobList struct {
 
 // SourceStatus is one row of the Sources screen.
 type SourceStatus struct {
-	Company       Company `json:"company"`
-	JobCount      int     `json:"jobCount"`      // open jobs
-	ClosedCount   int     `json:"closedCount"`   // jobs seen before, now gone
-	LastFetchAt   string  `json:"lastFetchAt"`   // last attempt
-	LastSuccessAt string  `json:"lastSuccessAt"` // last successful fetch
-	LastError     string  `json:"lastError"`     // empty when the last attempt succeeded
-	LastDuration  int64   `json:"lastDurationMs"`
+	Company       Company    `json:"company"`
+	Kind          SourceKind `json:"kind"`
+	JobCount      int        `json:"jobCount"`      // open jobs
+	ClosedCount   int        `json:"closedCount"`   // jobs seen before, now gone
+	LastFetchAt   string     `json:"lastFetchAt"`   // last attempt
+	LastSuccessAt string     `json:"lastSuccessAt"` // last successful fetch
+	LastError     string     `json:"lastError"`     // empty when the last attempt succeeded
+	LastDuration  int64      `json:"lastDurationMs"`
 }
 
 // FetchProgress is emitted on the "collect:progress" event while a fetch runs.

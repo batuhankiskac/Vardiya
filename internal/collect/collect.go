@@ -29,6 +29,10 @@ const UserAgent = "Vardiya/" + AppVersion + " (personal job search app)"
 // AppVersion is the single place the app version lives (UI, User-Agent).
 const AppVersion = "0.2.0"
 
+// FeedExpiry is how long a posting of a feed source (aggregator, platform)
+// may go unseen before it is closed.
+const FeedExpiry = 30 * 24 * time.Hour
+
 // ErrBusy is returned when a fetch run is already in progress.
 var ErrBusy = errors.New("a fetch is already running")
 
@@ -70,7 +74,10 @@ func New(st *store.Store, reg sources.Registry, o Options) *Collector {
 	}
 	if o.HostInterval == nil {
 		// Workable is behind Cloudflare and rate-limits bursts with 429.
-		o.HostInterval = map[string]time.Duration{"apply.workable.com": 3 * time.Second}
+		o.HostInterval = map[string]time.Duration{
+			"apply.workable.com":            3 * time.Second,
+			"candidatewebapigw.kariyer.net": 2500 * time.Millisecond, // undocumented gateway: be gentler than 1 s
+		}
 	}
 	if o.Now == nil {
 		o.Now = time.Now
@@ -96,11 +103,24 @@ func (c *Collector) Progress() model.FetchProgress {
 	return c.progress
 }
 
-// FetchAll fetches every enabled company. It blocks until the run ends.
+// FetchAll fetches every enabled, not user-disabled source. Sources with a
+// minimum refresh gap (sources.MinGap) that succeeded recently are skipped.
+// It blocks until the run ends.
 func (c *Collector) FetchAll(ctx context.Context) (model.FetchProgress, error) {
-	companies, err := c.store.Companies(ctx)
+	all, err := c.store.Companies(ctx)
 	if err != nil {
 		return model.FetchProgress{}, err
+	}
+	companies := all[:0:0]
+	for _, co := range all {
+		if gap := sources.MinGap(co.ATS); gap > 0 {
+			if last, _ := c.store.LastSuccess(ctx, co.Slug); last != "" {
+				if t, err := time.Parse(model.TimeFormat, last); err == nil && c.now().Sub(t) < gap {
+					continue
+				}
+			}
+		}
+		companies = append(companies, co)
 	}
 	return c.run(ctx, companies)
 }
@@ -196,7 +216,13 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	if err != nil {
 		return 0, 0, err
 	}
-	res, err := src.Fetch(ctx, c.client, sources.Request{Company: co, ETag: etag, LastModified: lm})
+	req := sources.Request{Company: co, ETag: etag, LastModified: lm}
+	if co.ATS.Kind() == model.KindPlatform {
+		if req.Known, err = c.store.KnownSourceIDs(ctx, co.ATS, co.Slug); err != nil {
+			return 0, 0, err
+		}
+	}
+	res, err := src.Fetch(ctx, c.client, req)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -217,6 +243,9 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		if r.Title == "" || r.URL == "" {
 			continue
 		}
+		if !sources.MatchKeywords(co.Keywords, r.Title, r.Department, r.FilterText) {
+			continue
+		}
 		j := Normalize(co, r)
 		if len(co.Countries) > 0 && !slices.Contains(co.Countries, j.Country) {
 			continue
@@ -224,6 +253,19 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		jobs = append(jobs, j)
 	}
 	jobs = Dedup(jobs)
+	if co.ATS.IsFeed() {
+		// A feed or search result is never a complete listing: upsert without
+		// closing, then expire postings that have not been seen for a long time.
+		_, inserted, err := c.store.UpsertJobs(ctx, startedAt, jobs)
+		if err != nil {
+			return len(res.Jobs), 0, err
+		}
+		cutoff := model.FormatTime(started.Add(-FeedExpiry))
+		if _, err := c.store.ExpireStale(ctx, co.ATS, co.Slug, cutoff); err != nil {
+			return len(res.Jobs), inserted, err
+		}
+		return len(res.Jobs), inserted, nil
+	}
 	ar, err := c.store.ApplyFetch(ctx, co.Slug, startedAt, jobs)
 	if err != nil {
 		return len(res.Jobs), 0, err
@@ -277,4 +319,48 @@ func Dedup(jobs []model.Job) []model.Job {
 		}
 	}
 	return out
+}
+
+// ProbeResult summarizes one test fetch of a board (the "test" button of
+// "Şirket ekle"). Nothing is stored.
+type ProbeResult struct {
+	Jobs        int      `json:"jobs"`
+	Turkey      int      `json:"turkey"`
+	Remote      int      `json:"remote"`
+	Internships int      `json:"internships"`
+	Sample      []string `json:"sample"` // first few titles
+}
+
+// Probe fetches a board once through the polite client and counts what came
+// back, without touching the database or any keyword/country filter.
+func (c *Collector) Probe(ctx context.Context, co model.Company) (ProbeResult, error) {
+	var out ProbeResult
+	src, ok := c.sources[co.ATS]
+	if !ok || co.ATS.Kind() != model.KindATS {
+		return out, fmt.Errorf("ATS %q cannot be tested here", co.ATS)
+	}
+	res, err := src.Fetch(ctx, c.client, sources.Request{Company: co})
+	if err != nil {
+		return out, err
+	}
+	for _, r := range res.Jobs {
+		if r.Title == "" || r.URL == "" {
+			continue
+		}
+		j := Normalize(co, r)
+		out.Jobs++
+		if j.Country == "TR" {
+			out.Turkey++
+		}
+		if j.Remote == model.RemoteRemote {
+			out.Remote++
+		}
+		if j.EmploymentType == model.EmploymentInternship {
+			out.Internships++
+		}
+		if len(out.Sample) < 5 {
+			out.Sample = append(out.Sample, j.Title)
+		}
+	}
+	return out, nil
 }
