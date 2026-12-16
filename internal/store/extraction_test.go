@@ -141,3 +141,35 @@ func TestQueueEnqueueDedupAndRetry(t *testing.T) {
 		t.Error("failed key must be re-queueable")
 	}
 }
+
+func TestUserPinnedRequirementsSurviveExtraction(t *testing.T) {
+	s := openTest(t)
+	ids, _, err := s.UpsertJobs(ctx, "2026-12-01T00:00:00Z", []model.Job{job("Acme", "Intern", "İstanbul", model.EmploymentInternship, model.RemoteOnsite, "1")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := ids[0]
+	for field, v := range map[string]string{"class_years": "2. sınıf", "gpa_min": "2,5", "graduation_window": ""} {
+		if err := s.SetUserField(ctx, id, field, v); err != nil {
+			t.Fatalf("%s: %v", field, err)
+		}
+	}
+	if err := s.SetUserField(ctx, id, "gpa_min", "abc"); err == nil {
+		t.Fatal("bad gpa must be rejected")
+	}
+	patch := Patch{Requirements: model.Requirements{ClassYears: "3-4. sınıf", GPAMin: 3.5, GraduationWindow: "2026 mezunu"}, Summary: "x"}
+	if err := s.ApplyExtraction(ctx, id, patch, "2026-12-02T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	j, err := s.GetJob(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := j.Requirements
+	if r.ClassYears != "2. sınıf" || r.GPAMin != 2.5 || r.GraduationWindow != "" {
+		t.Fatalf("pinned requirements overwritten: %+v", r)
+	}
+	if j.FieldSrc["class_years"] != SrcUser {
+		t.Fatalf("field_src = %v", j.FieldSrc)
+	}
+}

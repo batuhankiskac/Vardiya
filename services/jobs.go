@@ -6,8 +6,12 @@ package services
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
@@ -35,8 +39,41 @@ func (s *JobService) SetUserState(ctx context.Context, id int64, state model.Use
 }
 
 // SetUserField pins a field (employment_type, remote, city, country,
-// seniority, language, role_category, deadline) to the user's value: neither
-// extraction nor board refreshes overwrite it afterwards.
+// seniority, language, role_category, deadline, class_years,
+// graduation_window, gpa_min) to the user's value: neither extraction nor
+// board refreshes overwrite it afterwards. Enumerated fields are validated.
 func (s *JobService) SetUserField(ctx context.Context, id int64, field, value string) error {
+	value = strings.TrimSpace(value)
+	switch field {
+	case "employment_type":
+		switch model.EmploymentType(value) {
+		case model.EmploymentInternship, model.EmploymentNewGrad, model.EmploymentFullTime, model.EmploymentPartTime, model.EmploymentContract, model.EmploymentUnknown:
+		default:
+			return fmt.Errorf("geçersiz çalışma türü: %q", value)
+		}
+	case "remote":
+		switch model.Remote(value) {
+		case model.RemoteOnsite, model.RemoteHybrid, model.RemoteRemote, model.RemoteUnknown:
+		default:
+			return fmt.Errorf("geçersiz çalışma şekli: %q", value)
+		}
+	case "role_category":
+		if value != "" && !roles.Valid(value) {
+			return fmt.Errorf("geçersiz rol kategorisi: %q", value)
+		}
+	case "country":
+		value = strings.ToUpper(value)
+		if value != "" && len(value) != 2 {
+			return errors.New("ülke iki harfli kod olmalı (ör. TR)")
+		}
+	case "language":
+		if value != "" && value != "tr" && value != "en" && value != "other" {
+			return fmt.Errorf("geçersiz dil: %q", value)
+		}
+	case "deadline":
+		if value != "" && model.ParseTime(value).IsZero() {
+			return fmt.Errorf("geçersiz tarih: %q", value)
+		}
+	}
 	return s.store.SetUserField(ctx, id, field, value)
 }

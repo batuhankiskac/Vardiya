@@ -1,18 +1,21 @@
 import { useState } from "react";
-import { Inbox, Database, Loader2, Settings } from "lucide-react";
+import { Inbox, Database, Loader2, Settings, User } from "lucide-react";
 import { cn } from "./lib/cn";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
+import { useMatchProgress } from "./lib/useMatchProgress";
 import { StatusBar } from "./components/StatusBar";
 import { dragStyle, isMac } from "./lib/platform";
 import { InboxPage } from "./features/inbox/InboxPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { ProfilePage } from "./features/profile/ProfilePage";
 
-type Screen = "inbox" | "sources" | "settings";
+type Screen = "inbox" | "profile" | "sources" | "settings";
 
 const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
+  { id: "profile", label: "Profil", icon: User },
   { id: "sources", label: "Kaynaklar", icon: Database },
   { id: "settings", label: "Ayarlar", icon: Settings },
 ];
@@ -21,6 +24,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("inbox");
   const progress = useFetchProgress();
   const pipeline = usePipelineProgress();
+  const matching = useMatchProgress();
 
   return (
     <div className="flex h-full">
@@ -51,14 +55,17 @@ export default function App() {
               Çekiliyor {progress.done}/{progress.total}
             </div>
           ) : (
-            <span>v0.2 · yerel veri</span>
+            <span>v0.3 · yerel veri</span>
           )}
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">
         {/* Both screens stay mounted so the inbox keeps filters and scroll. */}
         <div className={cn("min-h-0 flex-1", screen === "inbox" ? "flex" : "hidden")}>
-          <InboxPage progress={progress} pipeline={pipeline} active={screen === "inbox"} />
+          <InboxPage progress={progress} pipeline={pipeline} matching={matching} active={screen === "inbox"} onOpenProfile={() => setScreen("profile")} />
+        </div>
+        <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
+          <ProfilePage />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "sources" ? "flex" : "hidden")}>
           <SourcesPage progress={progress} />
@@ -66,7 +73,7 @@ export default function App() {
         <div className={cn("min-h-0 flex-1", screen === "settings" ? "flex" : "hidden")}>
           <SettingsPage />
         </div>
-        <StatusBar fetch={progress} pipeline={pipeline} />
+        <StatusBar fetch={progress} pipeline={pipeline} matching={matching} />
       </main>
     </div>
   );

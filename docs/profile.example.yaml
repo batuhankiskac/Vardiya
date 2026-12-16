@@ -1,0 +1,93 @@
+# Fictional example profile for Vardiya (not a real person).
+# Copy to <data dir>/profile.yaml or paste it into the "Ham YAML" tab of the Profile screen.
+# IDs ("proj.webserv.b2") are stable: edit text freely, never reuse an ID for different content.
+schema_version: 1
+basics:
+  name: Ayşe Örnek
+  email: ayse.ornek@example.com
+  phone: "+90 555 000 00 00"
+  city: İstanbul
+  links:
+    - label: GitHub
+      url: https://github.com/example-ayse
+education:
+  - id: edu.ornek
+    school: Örnek Teknik Üniversitesi
+    degree: Lisans
+    field: Bilgisayar Mühendisliği
+    start: "2023-09"
+    end: "2027-06"
+    gpa: 3.3
+    gpa_scale: 4
+    notes: Algoritmalar, işletim sistemleri ve veritabanı dersleri aldı.
+experience:
+  - id: exp.atolye
+    company: Atölye Yazılım
+    role: Yaz Stajyeri
+    type: internship
+    location: İstanbul
+    start: "2025-07"
+    end: "2025-08"
+    bullets:
+      - id: exp.atolye.b1
+        text: Go ile yazılmış REST servisine sayfalama ve filtreleme uç noktaları ekledi.
+        tech: [Go, REST, PostgreSQL]
+      - id: exp.atolye.b2
+        text: Servis için tablo bazlı birim testleri yazdı ve CI hattında çalıştırdı.
+        tech: [Go, GitHub Actions]
+projects:
+  - id: proj.webserv
+    name: WebServ
+    url: https://github.com/example-ayse/webserv
+    start: "2024-10"
+    end: "2025-01"
+    tech: [C++, Linux, epoll]
+    bullets:
+      - id: proj.webserv.b1
+        text: C++98 ile epoll tabanlı, CGI destekli bir HTTP/1.1 sunucusu yazdı.
+        tech: [C++, epoll]
+      - id: proj.webserv.b2
+        text: İstek ayrıştırıcısını ve yapılandırma dosyası okuyucusunu iki kişilik ekipte geliştirdi.
+  - id: proj.ilangez
+    name: İlanGez
+    start: "2025-09"
+    tech: [Go, React, SQLite]
+    bullets:
+      - id: proj.ilangez.b1
+        text: Staj ilanlarını toplayan masaüstü uygulaması geliştirdi; ilanları SQLite'ta saklıyor.
+        tech: [Go, SQLite, React]
+skills:
+  - name: Diller
+    items:
+      - {id: skill.go, name: Go, level: intermediate}
+      - {id: skill.cpp, name: C++, level: intermediate, aliases: [cpp]}
+      - {id: skill.python, name: Python, level: intermediate}
+      - {id: skill.typescript, name: TypeScript, level: beginner, aliases: [TS]}
+  - name: Araçlar
+    items:
+      - {id: skill.git, name: Git, level: intermediate}
+      - {id: skill.sql, name: SQL, level: intermediate, aliases: [PostgreSQL, SQLite]}
+      - {id: skill.docker, name: Docker, level: beginner}
+languages:
+  - {id: lang.turkce, language: Türkçe, level: native}
+  - {id: lang.ingilizce, language: İngilizce, level: B2}
+certifications:
+  - {id: cert.cs50, name: CS50x, issuer: Harvard / edX, date: "2023-12"}
+preferences:
+  target_roles: [Backend geliştirici stajyeri, Yazılım stajyeri]
+  role_categories: [software, data]
+  employment_types: [internship]
+  cities: [İstanbul]
+  remote_ok: true
+  earliest_start: "2026-06"
+  internship_months_min: 2
+  internship_months_max: 3
+  mandatory_internship: true
+  application_languages: [tr, en]
+answer_bank:
+  - id: ans.1
+    question: Ne zaman çalışmaya başlayabilirsiniz?
+    answer: Haziran 2026'dan itibaren, 2-3 ay süreyle.
+  - id: ans.2
+    question: Hangi sınıftasınız?
+    answer: Bilgisayar Mühendisliği 3. sınıf öğrencisiyim.

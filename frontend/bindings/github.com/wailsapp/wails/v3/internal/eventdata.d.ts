@@ -13,6 +13,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "collect:progress": model$0.FetchProgress;
+            "match:progress": model$0.MatchProgress;
             "pipeline:progress": model$0.PipelineProgress;
         }
     }

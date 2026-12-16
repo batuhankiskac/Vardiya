@@ -39,6 +39,9 @@ internal/store       SQLite (modernc), numaralı migration'lar, filtre → SQL, 
 internal/sources     ATS adaptörleri + testdata/ fixture'ları
 internal/collect     eşzamanlı toplama, host başına hız sınırı, normalize, dedup, sanitize
 internal/textnorm    Türkçe harf katlama (dedup ve arama aynı kuralı kullanır)
+internal/profile     ana profil (YAML, kararlı olgu kimlikleri), doğrulama, CV metninden içe aktarma
+internal/match       sert filtreler, ön eleme (gömme/BM25), LLM rubrik puanlaması
+docs/                SPEC ve kurgusal örnek profil (profile.example.yaml)
 services/            Wails'e bağlı ince servisler (JobService, SourceService, SystemService)
 cmd/fetchcheck       canlı entegrasyon kontrolü
 frontend/            React 18 + Tailwind v4 + küçük shadcn tarzı UI kiti
@@ -60,3 +63,22 @@ dönenleri ekleyin ve `go run ./cmd/fetchcheck -only <slug>` ile kontrol edin.
 - **Youthall**: sitemap + JSON-LD, en az 2 sn arayla, robots.txt'e uyar, artımlı (bir çalışmada en fazla 60 sayfa).
 - **URL ile ekle**: herhangi bir ilan adresi; kaynak "Elle eklendi".
 - Canlı kontrol: `go run ./cmd/extractcheck -youthall 8` ve `-extract 3 -provider cli_claude -model haiku` (geçici db kullanır).
+
+## v0.3: profil ve eşleştirme
+
+- **Profil** (sol menü): bölüm bölüm editör (eğitim, deneyim, projeler, beceriler, diller, tercihler, cevap bankası), "Ham YAML" sekmesi
+  ve "CV metninden içe aktar". Profil `os.UserConfigDir()/Vardiya/profile.yaml` içinde durur (önceki sürüm `.bak`); depoda kişisel veri yok,
+  biçim için [docs/profile.example.yaml](docs/profile.example.yaml) (kurgusal kişi). Her madde kararlı bir kimlik taşır (`proj.webserv.b2`);
+  metni düzenleyebilirsin, kimlik değişmez. Kimliksiz yeni kayıtlara kayıtta kimlik verilir.
+- **CV'den içe aktarma**: CV metnini yapıştır; "kaliteli" sağlayıcı yalnızca CV'de yazanı yapılandırır, her kayıt CV'den birebir alıntıyla
+  gelir (alıntısı CV'de olmayan kayıt, alıntıda olmayan sayı ve CV'de geçmeyen teknoloji koddan elenir). Kayıt başına onaylarsın; zaten
+  profilde olanlar işaretsiz gelir.
+- **Eşleştirme** (Gelen Kutusu > Eşleştir): 1) sert filtreler (kodla; tür, şehir/uzaktan, rol, sınıf, mezuniyet, dil, not ortalaması,
+  son tarih, kıdem; ilan bir şey söylemiyorsa elemez, hangi filtrenin neden elediği kayıtlıdır), 2) yerel ve ücretsiz ön eleme
+  (Ollama'da `bge-m3` varsa kosinüs benzerliği, yoksa Türkçe/İngilizce BM25 anahtar kelime örtüşmesi), 3) en iyi N aday (varsayılan 40)
+  veya seçili ilan LLM ile gereksinim gereksinim değerlendirilir; 0-100 puan koddan çıkar. Sonuç ilan metni + profil sürümü + istem
+  sürümüyle önbelleklenir; profil değişince sonuçlar "eski" işaretlenir ve "Yeniden eşleştir" önerilir.
+- Gelen Kutusu: "Uygunluk" sıralaması, listede puan rozeti, "Sadece bana uygun" (eşik Profil > Eşleştirme ayarları'nda), "Elenenleri gizle",
+  ayrıntıda gereksinim tablosu (kanıt kimlikleriyle), eksikler ve sert filtre sonucu. "Ayrıştırılan bilgiler > Düzenle" ile çıkarılan alanlar
+  (tür, şehir, sınıf koşulu, mezuniyet, not ortalaması ...) elle düzeltilir; elle girilen değer kalıcıdır.
+- Canlı kontrol: `go run ./cmd/matchcheck -db <veritabanı KOPYASI> -pre 400` (ücretsiz aşamalar) ve `-ids 1,2,3 -max-calls 6` (LLM; örnek profille).

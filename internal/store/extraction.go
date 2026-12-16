@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -142,7 +144,18 @@ func MergeExtraction(j model.Job, p Patch) (model.Job, map[string]string) {
 	}
 	j.SkillsRequired = nonNil(p.SkillsRequired)
 	j.SkillsNice = nonNil(p.SkillsNice)
+	old := j.Requirements
 	j.Requirements = p.Requirements
+	// Requirement fields the user pinned by hand survive re-extraction.
+	if src["class_years"] == SrcUser {
+		j.Requirements.ClassYears = old.ClassYears
+	}
+	if src["graduation_window"] == SrcUser {
+		j.Requirements.GraduationWindow = old.GraduationWindow
+	}
+	if src["gpa_min"] == SrcUser {
+		j.Requirements.GPAMin = old.GPAMin
+	}
 	if j.Requirements.Languages == nil {
 		j.Requirements.Languages = []string{}
 	}
@@ -173,10 +186,10 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 	}
 	defer tx.Rollback()
 	var j model.Job
-	var et, remote, src string
+	var et, remote, src, reqs string
 	err = tx.QueryRowContext(ctx, `SELECT employment_type, remote, city, country, seniority, language, role_category,
-		deadline_at, field_src FROM jobs WHERE id = ?`, id).Scan(
-		&et, &remote, &j.City, &j.Country, &j.Seniority, &j.Language, &j.RoleCategory, &j.DeadlineAt, &src)
+		deadline_at, field_src, COALESCE(requirements, '') FROM jobs WHERE id = ?`, id).Scan(
+		&et, &remote, &j.City, &j.Country, &j.Seniority, &j.Language, &j.RoleCategory, &j.DeadlineAt, &src, &reqs)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -184,6 +197,7 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 		return err
 	}
 	j.EmploymentType, j.Remote, j.FieldSrc = model.EmploymentType(et), model.Remote(remote), parseFieldSrc(src)
+	j.Requirements = decodeRequirements(reqs)
 	nj, nsrc := MergeExtraction(j, p)
 	_, err = tx.ExecContext(ctx, `UPDATE jobs SET employment_type = ?, remote = ?, city = ?, country = ?, seniority = ?,
 		language = ?, role_category = ?, deadline_at = ?, field_src = ?, skills_required = ?, skills_nice = ?,
@@ -207,6 +221,9 @@ func (s *Store) SetExtractionStatus(ctx context.Context, id int64, status, errMs
 // SetUserField records a user edit of a decidable field, locking it against
 // later extractions and board refreshes. Used by manual corrections.
 func (s *Store) SetUserField(ctx context.Context, id int64, field, value string) error {
+	if field == "class_years" || field == "graduation_window" || field == "gpa_min" {
+		return s.setUserRequirement(ctx, id, field, value)
+	}
 	col := map[string]string{
 		"employment_type": "employment_type", "remote": "remote", "city": "city", "country": "country",
 		"seniority": "seniority", "language": "language", "role_category": "role_category", "deadline": "deadline_at",
@@ -353,4 +370,47 @@ func (s *Store) ExtractionTargetsSince(ctx context.Context, since string, limit 
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+// setUserRequirement pins one requirement field (class_years,
+// graduation_window, gpa_min) inside the requirements JSON. An empty value
+// clears it but keeps the pin, so a later extraction cannot bring a wrong
+// value back.
+func (s *Store) setUserRequirement(ctx context.Context, id int64, field, value string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var src, reqs string
+	if err := tx.QueryRowContext(ctx, `SELECT field_src, COALESCE(requirements, '') FROM jobs WHERE id = ?`, id).Scan(&src, &reqs); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	r := decodeRequirements(reqs)
+	switch field {
+	case "class_years":
+		r.ClassYears = strings.TrimSpace(value)
+	case "graduation_window":
+		r.GraduationWindow = strings.TrimSpace(value)
+	case "gpa_min":
+		v := strings.TrimSpace(strings.ReplaceAll(value, ",", "."))
+		if v == "" {
+			r.GPAMin = 0
+		} else {
+			g, err := strconv.ParseFloat(v, 64)
+			if err != nil || g < 0 || g > 100 {
+				return fmt.Errorf("not ortalaması geçersiz: %q", value)
+			}
+			r.GPAMin = g
+		}
+	}
+	m := parseFieldSrc(src)
+	m[field] = SrcUser
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET requirements = ?, field_src = ? WHERE id = ?`, mustJSON(r), encodeFieldSrc(m), id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }

@@ -98,6 +98,13 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	if f.HideClosed {
 		where = append(where, "j.closed = 0")
 	}
+	if f.MinScore > 0 {
+		where = append(where, "j.match_status = 'ranked' AND j.match_score >= ?")
+		args = append(args, f.MinScore)
+	}
+	if f.HideFilteredOut {
+		where = append(where, "j.match_status <> 'filtered_out'")
+	}
 	if q := FTSQuery(f.Query); q != "" {
 		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE jobs_fts MATCH ?)")
 		args = append(args, q)
@@ -111,6 +118,13 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 func orderBy(sort string) string {
 	if sort == "first_seen" {
 		return "j.first_seen_at DESC, j.id DESC"
+	}
+	if sort == "match" {
+		// Ranked (LLM score) first, then prefiltered (local score), then
+		// unmatched, then filtered out; newest as the tie-breaker.
+		return `CASE j.match_status WHEN 'ranked' THEN 0 WHEN 'prefiltered' THEN 1 WHEN '' THEN 2 ELSE 3 END,
+			CASE j.match_status WHEN 'ranked' THEN COALESCE(j.match_score, 0) WHEN 'prefiltered' THEN j.match_pre ELSE 0 END DESC,
+			COALESCE(NULLIF(j.posted_at, ''), j.first_seen_at) DESC, j.id DESC`
 	}
 	return "COALESCE(NULLIF(j.posted_at, ''), j.first_seen_at) DESC, j.id DESC"
 }
@@ -133,7 +147,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
 		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state,
-		j.role_category, j.extraction_status, j.deadline_at
+		j.role_category, j.extraction_status, j.deadline_at,
+		j.match_status, COALESCE(j.match_score, 0), j.match_pre, `+staleExpr+`
 		FROM jobs j WHERE `+where+` ORDER BY `+orderBy(f.Sort)+` LIMIT ? OFFSET ?`,
 		append(args, p.Limit, p.Offset)...)
 	if err != nil {
@@ -142,14 +157,16 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	for rows.Next() {
 		var js model.JobSummary
 		var src, remote, et, state string
-		var closed int
+		var closed, stale int
 		if err := rows.Scan(&js.ID, &js.Title, &js.Company, &js.CompanySlug, &src, &js.LocationText,
 			&js.City, &js.Country, &remote, &et, &js.PostedAt, &js.FirstSeenAt, &closed, &state,
-			&js.RoleCategory, &js.ExtractionStatus, &js.DeadlineAt); err != nil {
+			&js.RoleCategory, &js.ExtractionStatus, &js.DeadlineAt,
+			&js.MatchStatus, &js.MatchScore, &js.MatchPre, &stale); err != nil {
 			rows.Close()
 			return out, err
 		}
 		js.Source, js.Remote, js.EmploymentType, js.UserState, js.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
+		js.MatchStale = stale == 1
 		out.Items = append(out.Items, js)
 	}
 	rows.Close()

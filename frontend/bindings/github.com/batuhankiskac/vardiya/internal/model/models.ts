@@ -171,6 +171,32 @@ export interface FetchProgress {
 }
 
 /**
+ * FilterOutcome is one hard-filter finding: which filter and why.
+ */
+export interface FilterOutcome {
+    /**
+     * employment_type | location | role_category | class_year | graduation | language | gpa | deadline | seniority
+     */
+    "filter": string;
+
+    /**
+     * short Turkish explanation
+     */
+    "detail": string;
+}
+
+/**
+ * HardFilterResult is the code-side eligibility check. Failed lists the
+ * filters that excluded the job; Unknown lists filters that could not be
+ * decided because the posting does not say (unknown never excludes).
+ */
+export interface HardFilterResult {
+    "passed": boolean;
+    "failed": FilterOutcome[] | null;
+    "unknown": FilterOutcome[] | null;
+}
+
+/**
  * Job is the normalized posting as stored and shown in the detail pane.
  */
 export interface Job {
@@ -242,6 +268,29 @@ export interface Job {
     "fieldSrc": { [_ in string]?: string } | null;
 
     /**
+     * Matching (see internal/match). MatchStatus "" means never matched.
+     * "" | filtered_out | prefiltered | ranked
+     */
+    "matchStatus": string;
+
+    /**
+     * 0-100, meaningful when ranked
+     */
+    "matchScore": number;
+
+    /**
+     * local prefilter score 0-1
+     */
+    "matchPre": number;
+
+    /**
+     * profile changed since this result
+     */
+    "matchStale": boolean;
+    "matchedAt": string;
+    "matchReasons": MatchReasons | null;
+
+    /**
      * Postings lists every board posting merged into this job (dedup keeps
      * all of them). The collector fills it with at least the primary posting.
      */
@@ -280,9 +329,20 @@ export interface JobFilter {
     "hideClosed": boolean;
 
     /**
-     * Sort: "newest" (posted, falling back to first seen; default) or "first_seen".
+     * Sort: "newest" (posted, falling back to first seen; default), "first_seen"
+     * or "match" (ranked by LLM score, then prefiltered by local score).
      */
     "sort": string;
+
+    /**
+     * MinScore > 0 keeps only ranked jobs scoring at least this much.
+     */
+    "minScore": number;
+
+    /**
+     * HideFilteredOut drops jobs the hard filters excluded.
+     */
+    "hideFilteredOut": boolean;
 }
 
 /**
@@ -319,6 +379,83 @@ export interface JobSummary {
      */
     "extractionStatus": string;
     "deadlineAt": string;
+    "matchStatus": string;
+    "matchScore": number;
+    "matchPre": number;
+    "matchStale": boolean;
+}
+
+/**
+ * MatchProgress is emitted on "match:progress" while a matching run works.
+ */
+export interface MatchProgress {
+    "active": boolean;
+
+    /**
+     * filter | prefilter | rerank | done
+     */
+    "phase": string;
+
+    /**
+     * jobs in the run
+     */
+    "total": number;
+    "done": number;
+
+    /**
+     * LLM calls finished
+     */
+    "reranked": number;
+
+    /**
+     * LLM calls planned
+     */
+    "toRerank": number;
+    "failed": number;
+    "current": string;
+    "lastError": string;
+
+    /**
+     * set when the run finished
+     */
+    "summary": string;
+}
+
+/**
+ * MatchReasons is stored as JSON in jobs.match_reasons.
+ */
+export interface MatchReasons {
+    "filter": HardFilterResult;
+
+    /**
+     * embedding | bm25
+     */
+    "method": string;
+
+    /**
+     * 0-1
+     */
+    "prefilter": number;
+    "rubric": RubricRow[] | null;
+
+    /**
+     * one Turkish line
+     */
+    "verdict": string;
+    "gaps": string[] | null;
+
+    /**
+     * a missing must-have capped the score
+     */
+    "capped": boolean;
+
+    /**
+     * user asked although a hard filter failed
+     */
+    "forced": boolean;
+    "provider": string;
+    "model": string;
+    "promptVersion": string;
 }
 
 /**
@@ -451,6 +588,34 @@ export interface Requirements {
      * short free-form conditions
      */
     "other": string[] | null;
+}
+
+/**
+ * RubricRow is the LLM's judgement of one posting requirement.
+ */
+export interface RubricRow {
+    "text": string;
+
+    /**
+     * must | should | nice
+     */
+    "weight": string;
+
+    /**
+     * stated | structure | estimated
+     */
+    "weightSource": string;
+
+    /**
+     * met | partial | not_met | unknown
+     */
+    "status": string;
+
+    /**
+     * profile fact IDs backing the judgement
+     */
+    "factIds": string[] | null;
+    "note": string;
 }
 
 /**

@@ -12,6 +12,7 @@ import { JobList, type JobListHandle } from "./JobList";
 import { JobDetail, openExternal } from "./JobDetail";
 import { useJobs } from "./useJobs";
 import { ExtractBar } from "./ExtractBar";
+import { MatchBar } from "./MatchBar";
 
 // Bindings are generated as interfaces (wails3 build passes -i), so values
 // are plain objects and Go nil slices arrive as null.
@@ -27,6 +28,8 @@ const defaultFilter = (): model.JobFilter => ({
   query: "",
   hideClosed: true,
   sort: "newest",
+  minScore: 0,
+  hideFilteredOut: false,
 });
 
 function isTyping(e: KeyboardEvent): boolean {
@@ -37,10 +40,12 @@ function isTyping(e: KeyboardEvent): boolean {
 interface Props {
   progress: model.FetchProgress;
   pipeline: model.PipelineProgress;
+  matching: model.MatchProgress;
   active: boolean;
+  onOpenProfile: () => void;
 }
 
-export function InboxPage({ progress, pipeline, active }: Props) {
+export function InboxPage({ progress, pipeline, matching, active, onOpenProfile }: Props) {
   const [filter, setFilter] = useState<model.JobFilter>(defaultFilter);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -81,6 +86,24 @@ export function InboxPage({ progress, pipeline, active }: Props) {
     }, 400);
     return () => clearTimeout(t);
   }, [finished, pipeline.active, reload]);
+
+  // Matching changes scores, badges and the detail's rubric: refetch while a
+  // run works (every few jobs) and when it ends.
+  const matchTick = matching.done + matching.reranked + (matching.active ? 0 : 1);
+  const lastMatchTick = useRef(-1);
+  useEffect(() => {
+    if (lastMatchTick.current === -1) {
+      lastMatchTick.current = matchTick;
+      return;
+    }
+    if (matchTick === lastMatchTick.current) return;
+    lastMatchTick.current = matchTick;
+    const t = setTimeout(() => {
+      reload();
+      setDetailVersion((v) => v + 1);
+    }, 500);
+    return () => clearTimeout(t);
+  }, [matchTick, reload]);
 
   // Keep a valid selection: first row by default, or the row that took the
   // place of a job that left the list (hidden / filtered out).
@@ -218,6 +241,7 @@ export function InboxPage({ progress, pipeline, active }: Props) {
             options={[
               { value: "newest", label: "En yeni yayın" },
               { value: "first_seen", label: "Son eklenen" },
+              { value: "match", label: "Uygunluk" },
             ]}
           />
         </div>
@@ -236,6 +260,17 @@ export function InboxPage({ progress, pipeline, active }: Props) {
             reload();
           }}
         />
+        <MatchBar
+          filter={filter}
+          setFilter={setFilter}
+          progress={matching}
+          selectedId={selectedId}
+          onOpenProfile={onOpenProfile}
+          onChanged={() => {
+            reload();
+            setDetailVersion((v) => v + 1);
+          }}
+        />
         {jobs.error && <div className="px-3 py-2 text-[12px] text-danger">{jobs.error}</div>}
         {items.length === 0 && !jobs.loading ? (
           <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] text-subtle">{emptyText}</div>
@@ -250,7 +285,7 @@ export function InboxPage({ progress, pipeline, active }: Props) {
           />
         )}
       </div>
-      <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} />
+      <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
     </div>
   );
 }

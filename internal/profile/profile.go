@@ -1,0 +1,169 @@
+// Package profile is the master profile: everything the user is willing to
+// say about himself, stored as YAML in the app data dir (profile.yaml).
+//
+// Invariants:
+//   - Every fact (item, bullet, skill, language ...) has a stable ID such as
+//     "proj.webserv" or "proj.webserv.b2". IDs are assigned once by Normalize
+//     and never renumbered, because match results and (later) generated
+//     CVs cite them. Editing text keeps the ID; deleting frees nothing: new
+//     bullets always get max+1.
+//   - Generated text may only select and rephrase facts; the profile is the
+//     only source of claims (see docs/SPEC.md ground rules).
+//   - The file is user data and never part of the repository; the example
+//     in docs/profile.example.yaml is fictional.
+package profile
+
+// SchemaVersion is written to profile.yaml; bump on incompatible changes.
+const SchemaVersion = 1
+
+// Profile is the whole master profile. YAML keys are snake_case (what the
+// user edits), JSON keys camelCase (what the UI receives).
+type Profile struct {
+	SchemaVersion  int             `yaml:"schema_version" json:"schemaVersion"`
+	Basics         Basics          `yaml:"basics" json:"basics"`
+	Education      []Education     `yaml:"education,omitempty" json:"education"`
+	Experience     []Experience    `yaml:"experience,omitempty" json:"experience"`
+	Projects       []Project       `yaml:"projects,omitempty" json:"projects"`
+	Skills         []SkillGroup    `yaml:"skills,omitempty" json:"skills"`
+	Languages      []Language      `yaml:"languages,omitempty" json:"languages"`
+	Certifications []Certification `yaml:"certifications,omitempty" json:"certifications"`
+	Preferences    Preferences     `yaml:"preferences" json:"preferences"`
+	Answers        []Answer        `yaml:"answer_bank,omitempty" json:"answerBank"`
+}
+
+// Basics are contact details. They never reach a matching prompt.
+type Basics struct {
+	Name  string `yaml:"name" json:"name"`
+	Email string `yaml:"email,omitempty" json:"email"`
+	Phone string `yaml:"phone,omitempty" json:"phone"`
+	City  string `yaml:"city,omitempty" json:"city"`
+	Links []Link `yaml:"links,omitempty" json:"links"`
+}
+
+// Link is a labelled URL (GitHub, LinkedIn, portfolio).
+type Link struct {
+	Label string `yaml:"label" json:"label"`
+	URL   string `yaml:"url" json:"url"`
+}
+
+// Bullet is one citable statement. Tech lists technologies that may be named
+// when this bullet is rephrased.
+type Bullet struct {
+	ID   string   `yaml:"id,omitempty" json:"id"`
+	Text string   `yaml:"text" json:"text"`
+	Tech []string `yaml:"tech,omitempty" json:"tech"`
+}
+
+// Education is one school entry. Dates are YYYY, YYYY-MM or YYYY-MM-DD; an
+// empty End (or "present") means ongoing.
+type Education struct {
+	ID       string  `yaml:"id,omitempty" json:"id"`
+	School   string  `yaml:"school" json:"school"`
+	Degree   string  `yaml:"degree,omitempty" json:"degree"` // "Lisans", "Yüksek lisans", "Bachelor" ...
+	Field    string  `yaml:"field,omitempty" json:"field"`
+	Start    string  `yaml:"start,omitempty" json:"start"`
+	End      string  `yaml:"end,omitempty" json:"end"`
+	GPA      float64 `yaml:"gpa,omitempty" json:"gpa"`
+	GPAScale float64 `yaml:"gpa_scale,omitempty" json:"gpaScale"` // default 4
+	// ClassYear overrides the class year derived from Start (1-7).
+	ClassYear int    `yaml:"class_year,omitempty" json:"classYear"`
+	Notes     string `yaml:"notes,omitempty" json:"notes"`
+}
+
+// Experience is a job, internship or volunteering entry.
+type Experience struct {
+	ID       string   `yaml:"id,omitempty" json:"id"`
+	Company  string   `yaml:"company" json:"company"`
+	Role     string   `yaml:"role" json:"role"`
+	Type     string   `yaml:"type,omitempty" json:"type"` // internship | part_time | full_time | freelance | volunteer
+	Location string   `yaml:"location,omitempty" json:"location"`
+	Start    string   `yaml:"start,omitempty" json:"start"`
+	End      string   `yaml:"end,omitempty" json:"end"`
+	Bullets  []Bullet `yaml:"bullets,omitempty" json:"bullets"`
+}
+
+// Project is a personal, course or open-source project.
+type Project struct {
+	ID      string   `yaml:"id,omitempty" json:"id"`
+	Name    string   `yaml:"name" json:"name"`
+	URL     string   `yaml:"url,omitempty" json:"url"`
+	Start   string   `yaml:"start,omitempty" json:"start"`
+	End     string   `yaml:"end,omitempty" json:"end"`
+	Tech    []string `yaml:"tech,omitempty" json:"tech"`
+	Bullets []Bullet `yaml:"bullets,omitempty" json:"bullets"`
+}
+
+// SkillGroup groups skills ("Diller", "Araçlar" ...).
+type SkillGroup struct {
+	Name  string  `yaml:"name" json:"name"`
+	Items []Skill `yaml:"items,omitempty" json:"items"`
+}
+
+// Skill is one skill with a self-assessed level.
+type Skill struct {
+	ID      string   `yaml:"id,omitempty" json:"id"`
+	Name    string   `yaml:"name" json:"name"`
+	Level   string   `yaml:"level,omitempty" json:"level"` // beginner | intermediate | advanced
+	Aliases []string `yaml:"aliases,omitempty" json:"aliases"`
+}
+
+// Language is a spoken language with a CEFR level (A1..C2) or "native".
+type Language struct {
+	ID       string `yaml:"id,omitempty" json:"id"`
+	Language string `yaml:"language" json:"language"`
+	Level    string `yaml:"level,omitempty" json:"level"`
+	Note     string `yaml:"note,omitempty" json:"note"`
+}
+
+// Certification is a certificate or course.
+type Certification struct {
+	ID     string `yaml:"id,omitempty" json:"id"`
+	Name   string `yaml:"name" json:"name"`
+	Issuer string `yaml:"issuer,omitempty" json:"issuer"`
+	Date   string `yaml:"date,omitempty" json:"date"`
+	URL    string `yaml:"url,omitempty" json:"url"`
+}
+
+// Preferences drive the hard filters and the application defaults.
+type Preferences struct {
+	TargetRoles     []string `yaml:"target_roles,omitempty" json:"targetRoles"`
+	RoleCategories  []string `yaml:"role_categories,omitempty" json:"roleCategories"`   // see internal/roles
+	EmploymentTypes []string `yaml:"employment_types,omitempty" json:"employmentTypes"` // internship | new_grad | full_time | part_time | contract
+	Cities          []string `yaml:"cities,omitempty" json:"cities"`
+	RemoteOK        bool     `yaml:"remote_ok,omitempty" json:"remoteOk"`
+	// EarliestStart is YYYY-MM or YYYY-MM-DD.
+	EarliestStart       string `yaml:"earliest_start,omitempty" json:"earliestStart"`
+	InternshipMonthsMin int    `yaml:"internship_months_min,omitempty" json:"internshipMonthsMin"`
+	InternshipMonthsMax int    `yaml:"internship_months_max,omitempty" json:"internshipMonthsMax"`
+	// MandatoryInternship: the school requires an internship (zorunlu staj).
+	MandatoryInternship  bool     `yaml:"mandatory_internship,omitempty" json:"mandatoryInternship"`
+	ApplicationLanguages []string `yaml:"application_languages,omitempty" json:"applicationLanguages"` // tr | en
+}
+
+// Answer is one answer-bank entry: a recurring question and the user's answer.
+type Answer struct {
+	ID       string `yaml:"id,omitempty" json:"id"`
+	Question string `yaml:"question" json:"question"`
+	Answer   string `yaml:"answer" json:"answer"`
+}
+
+// New returns an empty profile with every slice non-nil (the UI relies on it).
+func New() *Profile {
+	p := &Profile{SchemaVersion: SchemaVersion}
+	Normalize(p)
+	return p
+}
+
+// Empty reports whether the profile holds nothing a matcher could use.
+func (p *Profile) Empty() bool {
+	return len(p.Education) == 0 && len(p.Experience) == 0 && len(p.Projects) == 0 && p.SkillCount() == 0
+}
+
+// SkillCount counts skills over all groups.
+func (p *Profile) SkillCount() int {
+	n := 0
+	for _, g := range p.Skills {
+		n += len(g.Items)
+	}
+	return n
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle } from "lucide-react";
+import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil } from "lucide-react";
 import { JobService, PipelineService, SystemService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -12,12 +12,16 @@ import { errText } from "../../lib/errors";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 import { placeText } from "./JobList";
+import { MatchPanel } from "./MatchPanel";
+import { FieldsEditor } from "./FieldsEditor";
 
 interface Props {
   jobId: number | null;
   /** Bumped by the parent after a state change so the detail refetches. */
   version: number;
   onSetState: (id: number, state: model.UserState) => void;
+  /** A match result or a hand edit changed the job: refetch the list. */
+  onMatched: () => void;
 }
 
 export function openExternal(url: string) {
@@ -48,8 +52,9 @@ function Chips({ items, tone }: { items: string[]; tone: "accent" | "outline" })
 }
 
 /** Extracted fields: summary, skills, requirements, evidence, status. */
-function ExtractionPanel({ job, onChanged }: { job: model.Job; onChanged: () => void }) {
+function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChanged: () => void; onEdited: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const done = job.extractionStatus === "done";
   const req = job.requirements;
@@ -80,10 +85,13 @@ function ExtractionPanel({ job, onChanged }: { job: model.Job; onChanged: () => 
           {extractionLabels[job.extractionStatus] ?? job.extractionStatus}
         </Badge>
         {done && job.extractedAt && <span className="text-[11px] text-subtle">{formatDate(job.extractedAt)}</span>}
+        <Button size="sm" variant="ghost" className="ml-auto" active={editing} onClick={() => setEditing((v) => !v)} title="Çıkarılan alanları elle düzelt">
+          <Pencil size={12} />
+          Düzenle
+        </Button>
         <Button
           size="sm"
           variant="outline"
-          className="ml-auto"
           disabled={busy || job.extractionStatus === "queued"}
           onClick={run}
           title={done ? "Yeniden ayrıştır (önbellekten gelir)" : "Bu ilanı ayrıştır"}
@@ -92,6 +100,7 @@ function ExtractionPanel({ job, onChanged }: { job: model.Job; onChanged: () => 
           {done ? "Yeniden ayrıştır" : "Ayrıştır"}
         </Button>
       </div>
+      {editing && <FieldsEditor job={job} onChanged={onEdited} />}
       {(error || job.extractionStatus === "failed") && (
         <div className="mt-2 flex items-start gap-1.5 text-[12px] text-danger">
           <AlertCircle size={13} className="mt-0.5 shrink-0" />
@@ -159,7 +168,7 @@ function ExtractionPanel({ job, onChanged }: { job: model.Job; onChanged: () => 
   );
 }
 
-export function JobDetail({ jobId, version, onSetState }: Props) {
+export function JobDetail({ jobId, version, onSetState, onMatched }: Props) {
   const [job, setJob] = useState<model.Job | null>(null);
   const [error, setError] = useState("");
   const [local, setLocal] = useState(0);
@@ -269,7 +278,8 @@ export function JobDetail({ jobId, version, onSetState }: Props) {
             </Button>
           </div>
 
-          <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} />
+          <MatchPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+          <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
 
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[12px]">
             {job.postedAt && (

@@ -1,0 +1,136 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { cn } from "../../lib/cn";
+
+/** Small building blocks of the structured profile editor. */
+
+export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <span className="text-[11.5px] text-muted">{label}</span>
+      {children}
+      {hint && <span className="text-[11px] text-subtle">{hint}</span>}
+    </label>
+  );
+}
+
+export function TextArea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return (
+    <textarea
+      className={cn(
+        "w-full resize-y rounded-md border border-border bg-elevated px-2 py-1.5 text-[13px] text-fg select-text",
+        "placeholder:text-subtle outline-none focus:border-accent focus:ring-2 focus:ring-accent/20",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** Comma separated list input; commits on blur so typing a comma never eats text. */
+export function TagsInput({ value, onChange, placeholder }: { value: string[] | null; onChange: (v: string[]) => void; placeholder?: string }) {
+  const joined = (value ?? []).join(", ");
+  const [text, setText] = useState(joined);
+  useEffect(() => setText(joined), [joined]);
+  const commit = () => {
+    const next = text
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (next.join(", ") !== joined) onChange(next);
+  };
+  return (
+    <Input
+      value={text}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && commit()}
+    />
+  );
+}
+
+/** Number input that keeps "" while empty (so clearing a field is possible). */
+export function NumberInput({ value, onChange, step, min, max, placeholder }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; placeholder?: string }) {
+  return (
+    <Input
+      type="number"
+      value={value ? String(value) : ""}
+      step={step}
+      min={min}
+      max={max}
+      placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+    />
+  );
+}
+
+export function Toolbar({ index, count, onMove, onRemove }: { index: number; count: number; onMove: (delta: number) => void; onRemove: () => void }) {
+  return (
+    <span className="flex shrink-0 items-center">
+      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index === 0} onClick={() => onMove(-1)} title="Yukarı taşı">
+        <ArrowUp size={13} />
+      </Button>
+      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index >= count - 1} onClick={() => onMove(1)} title="Aşağı taşı">
+        <ArrowDown size={13} />
+      </Button>
+      <Button size="icon" variant="ghost" className="h-6 w-6 hover:text-danger" onClick={onRemove} title="Sil">
+        <Trash2 size={13} />
+      </Button>
+    </span>
+  );
+}
+
+export function IdTag({ id }: { id: string }) {
+  if (!id) return <span className="text-[10.5px] text-subtle italic">yeni · kayıtta kimlik verilir</span>;
+  return <code className="selectable rounded bg-hover px-1 text-[10.5px] text-muted">{id}</code>;
+}
+
+/** Reorder helper: returns a copy of list with the item moved by delta. */
+export function moved<T>(list: T[], i: number, delta: number): T[] {
+  const j = i + delta;
+  if (j < 0 || j >= list.length) return list;
+  const next = list.slice();
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+interface CardListProps<T> {
+  title: string;
+  items: T[];
+  onChange: (items: T[]) => void;
+  empty: () => T;
+  addLabel: string;
+  heading: (item: T) => string;
+  idOf: (item: T) => string;
+  render: (item: T, update: (patch: Partial<T>) => void) => ReactNode;
+}
+
+/** A list of cards with add / remove / reorder; the generic spine of every section. */
+export function CardList<T>({ title, items, onChange, empty, addLabel, heading, idOf, render }: CardListProps<T>) {
+  return (
+    <section className="mt-5 first:mt-0">
+      <h2 className="mb-2 text-[13px] font-semibold">{title}</h2>
+      <div className="space-y-3">
+        {items.length === 0 && <p className="text-[12px] text-subtle">Henüz kayıt yok.</p>}
+        {items.map((it, i) => (
+          <div key={idOf(it) || `new-${i}`} className="rounded-lg border border-border bg-elevated">
+            <div className="flex items-center gap-2 border-b border-border/70 px-3 py-1.5">
+              <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{heading(it) || "(adsız)"}</span>
+              <IdTag id={idOf(it)} />
+              <Toolbar index={i} count={items.length} onMove={(d) => onChange(moved(items, i, d))} onRemove={() => onChange(items.filter((_, k) => k !== i))} />
+            </div>
+            <div className="p-3">{render(it, (patch) => onChange(items.map((x, k) => (k === i ? { ...x, ...patch } : x))))}</div>
+          </div>
+        ))}
+      </div>
+      <Button size="sm" variant="outline" className="mt-2" onClick={() => onChange([...items, empty()])}>
+        <Plus size={12} />
+        {addLabel}
+      </Button>
+    </section>
+  );
+}

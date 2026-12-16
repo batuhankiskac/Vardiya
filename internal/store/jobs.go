@@ -237,19 +237,23 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	var j model.Job
 	var src, remote, et, state string
 	var closed int
-	var skillsReq, skillsNice, reqs, evidence, fieldSrc string
+	var skillsReq, skillsNice, reqs, evidence, fieldSrc, reasons string
+	var stale int
 	err := s.db.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, url, apply_url, title, company,
 		company_slug, department, location_text, city, country, remote, employment_type, seniority,
 		description_html, description_text, posted_at, deadline_at, salary_text, language,
 		first_seen_at, last_seen_at, closed, user_state, notes,
 		role_category, summary, COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''),
-		evidence, COALESCE(extracted_at,''), extraction_status, extraction_error, field_src FROM jobs WHERE id = ?`, id).Scan(
+		evidence, COALESCE(extracted_at,''), extraction_status, extraction_error, field_src,
+		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`
+		FROM jobs j WHERE id = ?`, id).Scan(
 		&j.ID, &j.CanonicalKey, &src, &j.SourceID, &j.URL, &j.ApplyURL, &j.Title, &j.Company,
 		&j.CompanySlug, &j.Department, &j.LocationText, &j.City, &j.Country, &remote, &et, &j.Seniority,
 		&j.DescriptionHTML, &j.DescriptionText, &j.PostedAt, &j.DeadlineAt, &j.SalaryText, &j.Language,
 		&j.FirstSeenAt, &j.LastSeenAt, &closed, &state, &j.Notes,
 		&j.RoleCategory, &j.Summary, &skillsReq, &skillsNice, &reqs,
-		&evidence, &j.ExtractedAt, &j.ExtractionStatus, &j.ExtractionError, &fieldSrc)
+		&evidence, &j.ExtractedAt, &j.ExtractionStatus, &j.ExtractionError, &fieldSrc,
+		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, ErrNotFound
 	}
@@ -261,6 +265,13 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	j.Requirements = decodeRequirements(reqs)
 	j.Evidence = decodeEvidence(evidence)
 	j.FieldSrc = parseFieldSrc(fieldSrc)
+	j.MatchStale = stale == 1
+	if reasons != "" {
+		var mr model.MatchReasons
+		if json.Unmarshal([]byte(reasons), &mr) == nil {
+			j.MatchReasons = &mr
+		}
+	}
 	j.Source, j.Remote, j.EmploymentType, j.UserState, j.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
 	rows, err := s.db.QueryContext(ctx, `SELECT source, source_id, url, apply_url, active FROM job_sources WHERE job_id = ? ORDER BY active DESC, first_seen_at`, id)
 	if err != nil {

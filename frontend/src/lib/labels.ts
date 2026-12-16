@@ -97,3 +97,58 @@ export function countryLabel(code: string): string {
 export function label(map: Record<string, string>, value: string): string {
   return map[value] ?? value;
 }
+
+export const matchStatusLabels: Record<string, string> = {
+  "": "Eşleştirilmedi",
+  filtered_out: "Elendi",
+  prefiltered: "Ön elemeden geçti",
+  ranked: "Puanlandı",
+};
+
+/** Hard-filter names (internal/match/filters.go). */
+export const filterLabels: Record<string, string> = {
+  employment_type: "Çalışma türü",
+  location: "Konum",
+  role_category: "Rol",
+  class_year: "Sınıf",
+  graduation: "Mezuniyet",
+  language: "Dil",
+  gpa: "Not ortalaması",
+  deadline: "Son başvuru",
+  seniority: "Kıdem",
+};
+
+export const rubricStatusLabels: Record<string, string> = {
+  met: "Karşılıyor",
+  partial: "Kısmen",
+  not_met: "Karşılamıyor",
+  unknown: "Belirsiz",
+};
+
+export const rubricWeightLabels: Record<string, string> = { must: "şart", should: "beklenen", nice: "artı" };
+
+export const skillLevelLabels: Record<string, string> = {
+  "": "Seviye yok",
+  beginner: "Başlangıç",
+  intermediate: "Orta",
+  advanced: "İleri",
+};
+
+export const langLevelOptions = ["", "A1", "A2", "B1", "B2", "C1", "C2", "native"];
+
+export const experienceTypeLabels: Record<string, string> = {
+  "": "Belirtilmemiş",
+  internship: "Staj",
+  part_time: "Yarı zamanlı",
+  full_time: "Tam zamanlı",
+  freelance: "Serbest",
+  volunteer: "Gönüllü",
+};
+
+/** Color tone of a 0-100 fit score. */
+export function scoreTone(score: number): "success" | "accent" | "warning" | "neutral" {
+  if (score >= 75) return "success";
+  if (score >= 60) return "accent";
+  if (score >= 40) return "warning";
+  return "neutral";
+}

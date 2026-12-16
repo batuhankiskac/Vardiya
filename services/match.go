@@ -1,0 +1,97 @@
+package services
+
+import (
+	"context"
+	"errors"
+
+	"github.com/batuhankiskac/vardiya/internal/match"
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+// EventMatchProgress carries model.MatchProgress while a matching run works.
+const EventMatchProgress = "match:progress"
+
+// maxMatchBatch bounds one "Eşleştir" request.
+const maxMatchBatch = 2000
+
+// MatchService serves matching: starting runs, progress, settings, status.
+type MatchService struct {
+	engine *match.Engine
+	store  *store.Store
+	file   profile.File
+}
+
+// NewMatchService binds the service.
+func NewMatchService(e *match.Engine, st *store.Store, f profile.File) *MatchService {
+	return &MatchService{engine: e, store: st, file: f}
+}
+
+// MatchStatus is what the inbox needs to decide what to offer.
+type MatchStatus struct {
+	HasProfile bool           `json:"hasProfile"`
+	Matched    int            `json:"matched"`
+	Stale      int            `json:"stale"` // results computed against an older profile
+	Settings   match.Settings `json:"settings"`
+	Running    bool           `json:"running"`
+}
+
+// Status reports the profile and result counts.
+func (s *MatchService) Status(ctx context.Context) (MatchStatus, error) {
+	st := MatchStatus{Settings: match.LoadSettings(ctx, s.store), Running: s.engine.Progress().Active}
+	if p, err := s.file.Load(); err == nil {
+		st.HasProfile = !p.Empty()
+	}
+	var err error
+	st.Matched, st.Stale, err = s.store.MatchCounts(ctx)
+	return st, err
+}
+
+// Start matches the given jobs in the background. selected marks an
+// explicit user choice (rerank all of them, even ones a hard filter excludes).
+func (s *MatchService) Start(_ context.Context, ids []int64, selected, force bool) error {
+	if len(ids) == 0 {
+		return errors.New("eşleştirilecek ilan yok")
+	}
+	if len(ids) > maxMatchBatch {
+		return errors.New("tek seferde en fazla 2000 ilan eşleştirilebilir")
+	}
+	// The run outlives the request that started it.
+	return s.engine.Start(context.Background(), match.RunRequest{IDs: ids, Selected: selected, Force: force})
+}
+
+// StartFiltered matches every job of the inbox filter (max 2000) and returns
+// how many jobs it will look at.
+func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
+	ids, err := s.store.JobIDs(ctx, filter, maxMatchBatch)
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, errors.New("listede ilan yok")
+	}
+	return len(ids), s.Start(ctx, ids, false, force)
+}
+
+// CountFiltered says how many jobs "Eşleştir" would look at for the filter.
+func (s *MatchService) CountFiltered(ctx context.Context, filter model.JobFilter) (int, error) {
+	ids, err := s.store.JobIDs(ctx, filter, maxMatchBatch)
+	return len(ids), err
+}
+
+// Cancel stops the active run.
+func (s *MatchService) Cancel() { s.engine.Cancel() }
+
+// Progress returns the latest progress snapshot.
+func (s *MatchService) Progress() model.MatchProgress { return s.engine.Progress() }
+
+// GetSettings returns the matching settings.
+func (s *MatchService) GetSettings(ctx context.Context) match.Settings {
+	return match.LoadSettings(ctx, s.store)
+}
+
+// SaveSettings stores the matching settings.
+func (s *MatchService) SaveSettings(ctx context.Context, v match.Settings) error {
+	return match.SaveSettings(ctx, s.store, v)
+}

@@ -78,6 +78,16 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
+// Provider returns the live provider instance of a configured provider
+// (used for embeddings, which bypass the task machinery).
+func (m *Manager) Provider(ctx context.Context, id string) (Provider, error) {
+	e, err := m.get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return e.p, nil
+}
+
 // Keys exposes the key store (services set/delete keys through it).
 func (m *Manager) Keys() KeyStore { return m.keys }
 

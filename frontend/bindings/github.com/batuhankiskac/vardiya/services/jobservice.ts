@@ -30,8 +30,9 @@ export function ListJobs(filter: model$0.JobFilter, page: model$0.Page): $Cancel
 
 /**
  * SetUserField pins a field (employment_type, remote, city, country,
- * seniority, language, role_category, deadline) to the user's value: neither
- * extraction nor board refreshes overwrite it afterwards.
+ * seniority, language, role_category, deadline, class_years,
+ * graduation_window, gpa_min) to the user's value: neither extraction nor
+ * board refreshes overwrite it afterwards. Enumerated fields are validated.
  */
 export function SetUserField(id: number, field: string, value: string): $CancellablePromise<void> {
     return $Call.ByID(704574728, id, field, value);

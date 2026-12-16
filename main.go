@@ -14,8 +14,10 @@ import (
 	"github.com/batuhankiskac/vardiya/data"
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
@@ -33,6 +35,7 @@ func init() {
 	// Registering the event lets the binding generator emit a typed TS API.
 	application.RegisterEvent[model.FetchProgress](services.EventCollectProgress)
 	application.RegisterEvent[model.PipelineProgress](services.EventPipelineProgress)
+	application.RegisterEvent[model.MatchProgress](services.EventMatchProgress)
 }
 
 // dataDir returns os.UserConfigDir()/Vardiya, creating it. All local data
@@ -97,6 +100,18 @@ func main() {
 		}
 	}
 	pipeSvc := services.NewPipelineService(pipe, fetcher)
+
+	// Master profile (YAML in the data dir) and matching.
+	profFile := profile.File{Path: filepath.Join(dir, profile.FileName)}
+	engine := match.NewEngine(st, llmMgr, profFile.Load)
+	engine.Embedder = func(ctx context.Context, cfg match.EmbeddingConfig) (match.Embedder, error) {
+		return match.ResolveEmbedder(ctx, cfg, llmMgr.Provider)
+	}
+	engine.Emit = func(p model.MatchProgress) {
+		if app != nil {
+			app.Event.Emit(services.EventMatchProgress, p)
+		}
+	}
 	sourceSvc := services.NewSourceService(st, collector, yt)
 	sourceSvc.Emit = func(p model.FetchProgress) {
 		if app != nil {
@@ -113,6 +128,8 @@ func main() {
 			application.NewService(sourceSvc),
 			application.NewService(services.NewSettingsService(st, llmMgr)),
 			application.NewService(pipeSvc),
+			application.NewService(services.NewProfileService(profFile, st, llmMgr)),
+			application.NewService(services.NewMatchService(engine, st, profFile)),
 			application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		},
 		Assets: application.AssetOptions{

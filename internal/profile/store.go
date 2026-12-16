@@ -1,0 +1,100 @@
+package profile
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"gopkg.in/yaml.v3"
+)
+
+// FileName is the profile file inside the data dir.
+const FileName = "profile.yaml"
+
+// Parse decodes YAML into a normalized profile. Unknown keys are an error
+// (a typo in a hand-edited key would otherwise silently drop data).
+func Parse(text string) (*Profile, error) {
+	var p Profile
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(text)))
+	dec.KnownFields(true)
+	if err := dec.Decode(&p); err != nil {
+		if errors.Is(err, io.EOF) {
+			return New(), nil // empty document
+		}
+		return nil, err
+	}
+	Normalize(&p)
+	return &p, nil
+}
+
+// Marshal renders the profile as YAML.
+func Marshal(p *Profile) (string, error) {
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(p); err != nil {
+		return "", err
+	}
+	if err := enc.Close(); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}
+
+// File persists the profile at Path.
+type File struct{ Path string }
+
+// Exists reports whether a profile file is present.
+func (f File) Exists() bool {
+	_, err := os.Stat(f.Path)
+	return err == nil
+}
+
+// Load reads the profile; a missing file yields an empty profile.
+func (f File) Load() (*Profile, error) {
+	b, err := os.ReadFile(f.Path)
+	if errors.Is(err, os.ErrNotExist) {
+		return New(), nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	p, err := Parse(string(b))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(f.Path), err)
+	}
+	return p, nil
+}
+
+// Save validates, then writes atomically (temp file + rename), keeping the
+// previous version as profile.yaml.bak. Validation errors are returned and
+// nothing is written.
+func (f File) Save(p *Profile) ([]Issue, error) {
+	Normalize(p)
+	issues := Validate(p)
+	if HasErrors(issues) {
+		return issues, errors.New("profil geçersiz: hataları düzeltin")
+	}
+	text, err := Marshal(p)
+	if err != nil {
+		return issues, err
+	}
+	if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
+		return issues, err
+	}
+	if old, err := os.ReadFile(f.Path); err == nil {
+		_ = os.WriteFile(f.Path+".bak", old, 0o600)
+	}
+	tmp := f.Path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
+		return issues, err
+	}
+	if err := os.Rename(tmp, f.Path); err != nil {
+		_ = os.Remove(tmp)
+		return issues, err
+	}
+	return issues, nil
+}

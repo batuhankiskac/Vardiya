@@ -5,7 +5,7 @@ import { model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/format";
-import { countryLabel, extractionLabels } from "../../lib/labels";
+import { countryLabel, extractionLabels, scoreTone } from "../../lib/labels";
 
 const ROW = 58;
 
@@ -43,6 +43,21 @@ export function ExtractionMark({ status }: { status: string }) {
       {icon}
     </span>
   );
+}
+
+/** Fit marker: LLM score when ranked, quiet hints otherwise. */
+export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
+  if (j.matchStatus === "ranked") {
+    return (
+      <Badge tone={scoreTone(j.matchScore)} className={cn("tabular-nums", j.matchStale && "opacity-50")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
+        {Math.round(j.matchScore)}
+        {j.matchStale ? " ↻" : ""}
+      </Badge>
+    );
+  }
+  if (j.matchStatus === "filtered_out") return <Badge tone="outline" title="Sert filtreler elendi">Elendi</Badge>;
+  if (j.matchStatus === "prefiltered") return <Badge tone="outline" title="Ön elemeden geçti, henüz LLM ile puanlanmadı">ön</Badge>;
+  return null;
 }
 
 export function RemoteBadge({ remote }: { remote: string }) {
@@ -95,6 +110,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                 "absolute left-0 flex w-full flex-col justify-center gap-0.5 border-b border-border/60 px-3",
                 selected ? "bg-selected" : "hover:bg-hover",
                 j.closed && "opacity-55",
+                j.matchStatus === "filtered_out" && "opacity-60",
               )}
               style={{ top: v.start, height: ROW }}
             >
@@ -108,6 +124,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                 <span className="text-subtle">·</span>
                 <span className="min-w-0 truncate">{placeText(j)}</span>
                 <span className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+                  <MatchMark j={j} />
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />
                   {j.closed && <Badge tone="danger">Kapandı</Badge>}

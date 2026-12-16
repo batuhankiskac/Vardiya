@@ -1,0 +1,275 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertCircle, AlertTriangle, FileUp, Loader2, RotateCcw, Save } from "lucide-react";
+import { ProfileService, profile, type ProfileDoc, type SaveResult, type YAMLCheck } from "../../lib/api";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { ScrollArea } from "../../components/ui/scroll-area";
+import { dragStyle, headerClass } from "../../lib/platform";
+import { errText } from "../../lib/errors";
+import { cn } from "../../lib/cn";
+import { ImportDialog } from "./ImportDialog";
+import { MatchSettings } from "./MatchSettings";
+import { TextArea } from "./fields";
+import { AnswersSection, BasicsSection, EducationSection, ExperienceSection, LanguagesSection, PreferencesSection, ProjectsSection, SkillsSection } from "./sections";
+
+type Tab = "basics" | "education" | "experience" | "projects" | "skills" | "languages" | "preferences" | "answers" | "yaml" | "matching";
+
+const tabs: Array<{ id: Tab; label: string }> = [
+  { id: "basics", label: "Temel bilgiler" },
+  { id: "education", label: "Eğitim" },
+  { id: "experience", label: "Deneyim" },
+  { id: "projects", label: "Projeler" },
+  { id: "skills", label: "Beceriler" },
+  { id: "languages", label: "Diller ve sertifikalar" },
+  { id: "preferences", label: "Tercihler" },
+  { id: "answers", label: "Cevap bankası" },
+  { id: "yaml", label: "Ham YAML" },
+  { id: "matching", label: "Eşleştirme ayarları" },
+];
+
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+const emptyProfile = (): profile.Profile => ({
+  schemaVersion: 1,
+  basics: { name: "", email: "", phone: "", city: "", links: [] },
+  education: [],
+  experience: [],
+  projects: [],
+  skills: [],
+  languages: [],
+  certifications: [],
+  preferences: {
+    targetRoles: [],
+    roleCategories: [],
+    employmentTypes: [],
+    cities: [],
+    remoteOk: false,
+    earliestStart: "",
+    internshipMonthsMin: 0,
+    internshipMonthsMax: 0,
+    mandatoryInternship: false,
+    applicationLanguages: [],
+  },
+  answerBank: [],
+});
+
+export function ProfilePage() {
+  const [draft, setDraft] = useState<profile.Profile | null>(null);
+  const [savedJson, setSavedJson] = useState("");
+  const [exists, setExists] = useState(false);
+  const [issues, setIssues] = useState<profile.Issue[]>([]);
+  const [tab, setTab] = useState<Tab>("basics");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [yamlText, setYamlText] = useState("");
+  const [yamlCheck, setYamlCheck] = useState<YAMLCheck | null>(null);
+  const checkSeq = useRef(0);
+
+  const adopt = useCallback((doc: ProfileDoc) => {
+    const p = doc.profile ?? emptyProfile();
+    setDraft(clone(p));
+    setSavedJson(JSON.stringify(p));
+    setExists(doc.exists);
+    setIssues(doc.issues ?? []);
+  }, []);
+
+  useEffect(() => {
+    ProfileService.Get().then(adopt).catch((e) => setMsg(errText(e)));
+  }, [adopt]);
+
+  const dirty = draft != null && JSON.stringify(draft) !== savedJson;
+  const hasErrors = issues.some((i) => i.severity === "error");
+
+  // Validate the draft (debounced) so the issue list follows edits.
+  useEffect(() => {
+    if (!draft) return;
+    const my = ++checkSeq.current;
+    const t = setTimeout(() => {
+      ProfileService.Render(draft)
+        .then((y) => ProfileService.CheckYAML(y))
+        .then((c) => my === checkSeq.current && setIssues(c.issues ?? []))
+        .catch(() => {});
+    }, 350);
+    return () => clearTimeout(t);
+  }, [draft]);
+
+  const set = useCallback((fn: (d: profile.Profile) => void) => {
+    setDraft((cur) => {
+      if (!cur) return cur;
+      const next = clone(cur);
+      fn(next);
+      return next;
+    });
+    setMsg("");
+  }, []);
+
+  const afterSave = (res: SaveResult) => {
+    setIssues(res.issues ?? []);
+    if (res.ok) {
+      adopt(res.doc);
+      setMsg("Kaydedildi. Eşleşme sonuçları gerekirse eski sayılır: Gelen Kutusu'ndan yeniden eşleştir.");
+    } else {
+      setMsg(res.error || "Profil geçersiz");
+    }
+  };
+
+  const save = () => {
+    if (!draft) return;
+    setBusy(true);
+    const p = tab === "yaml" && yamlCheck?.ok ? ProfileService.SaveYAML(yamlText) : ProfileService.Save(draft);
+    p.then(afterSave)
+      .catch((e) => setMsg(errText(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const revert = () => ProfileService.Get().then(adopt).then(() => setMsg("Değişiklikler geri alındı"));
+
+  const loadExample = () =>
+    ProfileService.Example()
+      .then((d) => {
+        setDraft(clone(d.profile!));
+        setMsg("Örnek profil yüklendi (kurgusal kişi). Kaydedene kadar diske yazılmaz.");
+      })
+      .catch((e) => setMsg(errText(e)));
+
+  // YAML tab: render the draft on entry, then validate edits and, when they
+  // parse, mirror them into the draft (form and YAML stay one document).
+  useEffect(() => {
+    if (tab !== "yaml" || !draft) return;
+    ProfileService.Render(draft).then((y) => {
+      setYamlText(y);
+      setYamlCheck(null);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
+
+  const onYaml = (text: string) => {
+    setYamlText(text);
+    const my = ++checkSeq.current;
+    ProfileService.CheckYAML(text).then((c) => {
+      if (my !== checkSeq.current) return;
+      setYamlCheck(c);
+      if (c.profile) setDraft(clone(c.profile));
+    });
+  };
+
+  const yamlIssues = tab === "yaml" && yamlCheck ? yamlCheck.issues ?? [] : issues;
+  const errorCount = useMemo(() => yamlIssues.filter((i) => i.severity === "error").length, [yamlIssues]);
+
+  const body = !draft ? null : (() => {
+    switch (tab) {
+      case "basics":
+        return <BasicsSection p={draft} set={set} />;
+      case "education":
+        return <EducationSection p={draft} set={set} />;
+      case "experience":
+        return <ExperienceSection p={draft} set={set} />;
+      case "projects":
+        return <ProjectsSection p={draft} set={set} />;
+      case "skills":
+        return <SkillsSection p={draft} set={set} />;
+      case "languages":
+        return <LanguagesSection p={draft} set={set} />;
+      case "preferences":
+        return <PreferencesSection p={draft} set={set} />;
+      case "answers":
+        return <AnswersSection p={draft} set={set} />;
+      case "matching":
+        return <MatchSettings />;
+      case "yaml":
+        return (
+          <div className="space-y-2">
+            <p className="text-[12px] text-muted">
+              Profil <code>profile.yaml</code> dosyasında durur. Buradaki değişiklikler geçerliyse forma da yansır; kaydedene kadar diske yazılmaz. Bilinmeyen anahtarlar hata sayılır (yazım hatası veri kaybettirmesin diye).
+            </p>
+            <TextArea className="h-[60vh] font-mono text-[12px] leading-relaxed" value={yamlText} spellCheck={false} onChange={(e) => onYaml(e.target.value)} />
+            {yamlCheck?.error && (
+              <div className="selectable flex items-start gap-1.5 text-[12px] text-danger">
+                <AlertCircle size={13} className="mt-0.5 shrink-0" />
+                <span>{yamlCheck.error}</span>
+              </div>
+            )}
+          </div>
+        );
+    }
+  })();
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
+        <h1 className="text-[14px] font-semibold">Profil</h1>
+        {dirty && <Badge tone="warning">Kaydedilmedi</Badge>}
+        {!exists && !dirty && <Badge tone="outline">Profil henüz yok</Badge>}
+        <span className="flex-1" />
+        <div className="flex items-center gap-1.5" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
+          {!exists && (
+            <Button size="sm" variant="ghost" onClick={loadExample}>
+              Örnek profili yükle
+            </Button>
+          )}
+          <Button size="sm" variant="outline" disabled={dirty} onClick={() => setImportOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "CV metnini yapıştırıp olguları çıkar"}>
+            <FileUp size={13} />
+            CV metninden içe aktar
+          </Button>
+          <Button size="sm" variant="ghost" disabled={!dirty} onClick={revert}>
+            <RotateCcw size={12} />
+            Geri al
+          </Button>
+          <Button size="sm" variant="primary" disabled={!dirty || busy || (tab === "yaml" ? !yamlCheck?.ok : hasErrors)} onClick={save}>
+            {busy ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
+            Kaydet
+          </Button>
+        </div>
+      </div>
+      <div className="flex min-h-0 flex-1">
+        <nav className="flex w-[176px] shrink-0 flex-col gap-0.5 border-r border-border px-2 py-2">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={cn("h-7 rounded-md px-2 text-left text-[12.5px] cursor-default", tab === t.id ? "bg-selected font-medium text-fg" : "text-muted hover:bg-hover hover:text-fg")}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+        <ScrollArea className="flex-1">
+          <div className="mx-auto max-w-[800px] px-6 pt-4 pb-14">
+            {msg && <div className="mb-3 rounded-md bg-accent-soft px-3 py-1.5 text-[12px] selectable">{msg}</div>}
+            {yamlIssues.length > 0 && tab !== "matching" && (
+              <details className="mb-4 rounded-md border border-border bg-panel/60 px-3 py-2 text-[12px]" open={errorCount > 0}>
+                <summary className="cursor-default">
+                  {errorCount > 0 ? <span className="text-danger">{errorCount} hata</span> : null}
+                  {errorCount > 0 && yamlIssues.length > errorCount ? " · " : null}
+                  {yamlIssues.length > errorCount ? <span className="text-warning">{yamlIssues.length - errorCount} uyarı</span> : null}
+                </summary>
+                <ul className="mt-1.5 space-y-1">
+                  {yamlIssues.map((i, k) => (
+                    <li key={k} className="selectable flex items-start gap-1.5">
+                      {i.severity === "error" ? <AlertCircle size={12} className="mt-0.5 shrink-0 text-danger" /> : <AlertTriangle size={12} className="mt-0.5 shrink-0 text-warning" />}
+                      <span>
+                        {i.path && <code className="mr-1 text-muted">{i.path}</code>}
+                        {i.message}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {body}
+          </div>
+        </ScrollArea>
+      </div>
+      <ImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onApplied={(res) => {
+          adopt(res.doc);
+          setMsg("İçe aktarım uygulandı ve kaydedildi.");
+        }}
+      />
+    </div>
+  );
+}

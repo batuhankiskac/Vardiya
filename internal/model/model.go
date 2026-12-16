@@ -150,6 +150,14 @@ type Job struct {
 	// Fields not listed come from the board / title heuristics.
 	FieldSrc map[string]string `json:"fieldSrc"`
 
+	// Matching (see internal/match). MatchStatus "" means never matched.
+	MatchStatus  string        `json:"matchStatus"` // "" | filtered_out | prefiltered | ranked
+	MatchScore   float64       `json:"matchScore"`  // 0-100, meaningful when ranked
+	MatchPre     float64       `json:"matchPre"`    // local prefilter score 0-1
+	MatchStale   bool          `json:"matchStale"`  // profile changed since this result
+	MatchedAt    string        `json:"matchedAt"`
+	MatchReasons *MatchReasons `json:"matchReasons"`
+
 	// Postings lists every board posting merged into this job (dedup keeps
 	// all of them). The collector fills it with at least the primary posting.
 	Postings []Posting `json:"postings"`
@@ -205,8 +213,12 @@ type JobSummary struct {
 	UserState      UserState      `json:"userState"`
 	RoleCategory   string         `json:"roleCategory"`
 	// ExtractionStatus mirrors Job.ExtractionStatus for the list badge.
-	ExtractionStatus string `json:"extractionStatus"`
-	DeadlineAt       string `json:"deadlineAt"`
+	ExtractionStatus string  `json:"extractionStatus"`
+	DeadlineAt       string  `json:"deadlineAt"`
+	MatchStatus      string  `json:"matchStatus"`
+	MatchScore       float64 `json:"matchScore"`
+	MatchPre         float64 `json:"matchPre"`
+	MatchStale       bool    `json:"matchStale"`
 }
 
 // JobFilter is the inbox filter. Empty slices mean "no constraint".
@@ -223,8 +235,13 @@ type JobFilter struct {
 	Query          string   `json:"query"`
 	// HideClosed drops jobs that disappeared from their board.
 	HideClosed bool `json:"hideClosed"`
-	// Sort: "newest" (posted, falling back to first seen; default) or "first_seen".
+	// Sort: "newest" (posted, falling back to first seen; default), "first_seen"
+	// or "match" (ranked by LLM score, then prefiltered by local score).
 	Sort string `json:"sort"`
+	// MinScore > 0 keeps only ranked jobs scoring at least this much.
+	MinScore int `json:"minScore"`
+	// HideFilteredOut drops jobs the hard filters excluded.
+	HideFilteredOut bool `json:"hideFilteredOut"`
 }
 
 // Page is offset pagination. Limit is clamped by the store.
@@ -337,4 +354,66 @@ type PipelineProgress struct {
 	Total     int    `json:"total"`  // pending + running + done + failed
 	LastError string `json:"lastError"`
 	Current   string `json:"current"` // title of the job being processed
+}
+
+// Match status values stored in jobs.match_status.
+const (
+	MatchNone        = ""
+	MatchFilteredOut = "filtered_out"
+	MatchPrefiltered = "prefiltered"
+	MatchRanked      = "ranked"
+)
+
+// FilterOutcome is one hard-filter finding: which filter and why.
+type FilterOutcome struct {
+	Filter string `json:"filter"` // employment_type | location | role_category | class_year | graduation | language | gpa | deadline | seniority
+	Detail string `json:"detail"` // short Turkish explanation
+}
+
+// HardFilterResult is the code-side eligibility check. Failed lists the
+// filters that excluded the job; Unknown lists filters that could not be
+// decided because the posting does not say (unknown never excludes).
+type HardFilterResult struct {
+	Passed  bool            `json:"passed"`
+	Failed  []FilterOutcome `json:"failed"`
+	Unknown []FilterOutcome `json:"unknown"`
+}
+
+// RubricRow is the LLM's judgement of one posting requirement.
+type RubricRow struct {
+	Text         string   `json:"text"`
+	Weight       string   `json:"weight"`       // must | should | nice
+	WeightSource string   `json:"weightSource"` // stated | structure | estimated
+	Status       string   `json:"status"`       // met | partial | not_met | unknown
+	FactIDs      []string `json:"factIds"`      // profile fact IDs backing the judgement
+	Note         string   `json:"note"`
+}
+
+// MatchReasons is stored as JSON in jobs.match_reasons.
+type MatchReasons struct {
+	Filter        HardFilterResult `json:"filter"`
+	Method        string           `json:"method"`    // embedding | bm25
+	Prefilter     float64          `json:"prefilter"` // 0-1
+	Rubric        []RubricRow      `json:"rubric"`
+	Verdict       string           `json:"verdict"` // one Turkish line
+	Gaps          []string         `json:"gaps"`
+	Capped        bool             `json:"capped"` // a missing must-have capped the score
+	Forced        bool             `json:"forced"` // user asked although a hard filter failed
+	Provider      string           `json:"provider"`
+	Model         string           `json:"model"`
+	PromptVersion string           `json:"promptVersion"`
+}
+
+// MatchProgress is emitted on "match:progress" while a matching run works.
+type MatchProgress struct {
+	Active    bool   `json:"active"`
+	Phase     string `json:"phase"` // filter | prefilter | rerank | done
+	Total     int    `json:"total"` // jobs in the run
+	Done      int    `json:"done"`
+	Reranked  int    `json:"reranked"` // LLM calls finished
+	ToRerank  int    `json:"toRerank"` // LLM calls planned
+	Failed    int    `json:"failed"`
+	Current   string `json:"current"`
+	LastError string `json:"lastError"`
+	Summary   string `json:"summary"` // set when the run finished
 }

@@ -1,0 +1,502 @@
+package match
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+// Runner is the part of llm.Manager the reranker needs (tests fake it).
+type Runner interface {
+	Run(ctx context.Context, t llm.Task, req llm.Request) (llm.Response, error)
+}
+
+// Settings are the user-tunable matching knobs, stored in the settings table.
+type Settings struct {
+	TopN        int             `json:"topN"`        // jobs reranked per run (default 40)
+	Threshold   int             `json:"threshold"`   // "Sadece bana uygun" minimum score (default 60)
+	RerankClass string          `json:"rerankClass"` // "bulk" (default) or "quality"
+	Embedding   EmbeddingConfig `json:"embedding"`
+}
+
+// SettingKey is the settings-table key of Settings.
+const SettingKey = "match.settings"
+
+// DefaultSettings are used until the user changes something.
+func DefaultSettings() Settings {
+	return Settings{TopN: 40, Threshold: 60, RerankClass: llm.ClassBulk, Embedding: EmbeddingConfig{Mode: "auto"}}
+}
+
+// LoadSettings reads the stored settings, filling gaps with defaults.
+func LoadSettings(ctx context.Context, st *store.Store) Settings {
+	s := DefaultSettings()
+	if v, err := st.GetSetting(ctx, SettingKey); err == nil && v != "" {
+		_ = json.Unmarshal([]byte(v), &s)
+	}
+	if s.TopN < 1 || s.TopN > 500 {
+		s.TopN = 40
+	}
+	if s.Threshold < 0 || s.Threshold > 100 {
+		s.Threshold = 60
+	}
+	if s.RerankClass != llm.ClassQuality {
+		s.RerankClass = llm.ClassBulk
+	}
+	if s.Embedding.Mode == "" {
+		s.Embedding.Mode = "auto"
+	}
+	return s
+}
+
+// SaveSettings validates and stores the settings.
+func SaveSettings(ctx context.Context, st *store.Store, s Settings) error {
+	if s.TopN < 1 || s.TopN > 500 {
+		return errors.New("LLM ile puanlanacak ilan sayısı 1 ile 500 arasında olmalı")
+	}
+	if s.Threshold < 0 || s.Threshold > 100 {
+		return errors.New("uygunluk eşiği 0 ile 100 arasında olmalı")
+	}
+	if s.RerankClass != llm.ClassBulk && s.RerankClass != llm.ClassQuality {
+		return errors.New("puanlama sağlayıcı sınıfı toplu ya da kaliteli olmalı")
+	}
+	switch s.Embedding.Mode {
+	case "auto", "off":
+	case "provider":
+		if s.Embedding.ProviderID == "" || s.Embedding.Model == "" {
+			return errors.New("gömme sağlayıcısı ve model adı gerekli")
+		}
+	default:
+		return errors.New("bilinmeyen gömme kipi")
+	}
+	b, _ := json.Marshal(s)
+	return st.SetSetting(ctx, SettingKey, string(b))
+}
+
+// Engine runs matching. One run at a time.
+type Engine struct {
+	Store *store.Store
+	LLM   Runner
+	// Profile loads the current master profile.
+	Profile func() (*profile.Profile, error)
+	// Embedder resolves the embedding source for a run (nil = keyword only).
+	Embedder func(ctx context.Context, cfg EmbeddingConfig) (Embedder, error)
+	Emit     func(model.MatchProgress)
+	Now      func() time.Time
+	// Workers is the number of concurrent rerank calls (default 3); the
+	// per-provider limit in llm.Manager applies on top.
+	Workers int
+
+	mu      sync.Mutex
+	running bool
+	cancel  context.CancelFunc
+	prog    model.MatchProgress
+}
+
+// NewEngine builds an engine with no-op defaults for Emit and Now.
+func NewEngine(st *store.Store, r Runner, prof func() (*profile.Profile, error)) *Engine {
+	return &Engine{Store: st, LLM: r, Profile: prof, Emit: func(model.MatchProgress) {}, Now: time.Now, Workers: 3}
+}
+
+// RunRequest selects what to match.
+type RunRequest struct {
+	IDs []int64
+	// Selected marks the jobs as explicitly chosen by the user: every one is
+	// reranked by the LLM (no top-N cut) even when a hard filter excludes it.
+	Selected bool
+	// Force recomputes results that are still fresh.
+	Force bool
+}
+
+// Result summarises a run.
+type Result struct {
+	Total       int    `json:"total"`
+	FilteredOut int    `json:"filteredOut"`
+	Prefiltered int    `json:"prefiltered"`
+	Ranked      int    `json:"ranked"`
+	Failed      int    `json:"failed"`
+	Skipped     int    `json:"skipped"` // fresh results left alone
+	Method      string `json:"method"`
+	Warning     string `json:"warning"`
+}
+
+// Progress returns the latest progress snapshot.
+func (e *Engine) Progress() model.MatchProgress {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.prog
+}
+
+func (e *Engine) publish(f func(p *model.MatchProgress)) {
+	e.mu.Lock()
+	f(&e.prog)
+	p := e.prog
+	e.mu.Unlock()
+	if e.Emit != nil {
+		e.Emit(p)
+	}
+}
+
+// Start runs matching in the background. It fails when a run is active.
+func (e *Engine) Start(ctx context.Context, req RunRequest) error {
+	e.mu.Lock()
+	if e.running {
+		e.mu.Unlock()
+		return errors.New("eşleştirme zaten sürüyor")
+	}
+	e.running = true
+	rctx, cancel := context.WithCancel(ctx)
+	e.cancel = cancel
+	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
+	e.mu.Unlock()
+	go func() {
+		defer func() {
+			cancel()
+			e.mu.Lock()
+			e.running = false
+			e.mu.Unlock()
+		}()
+		res, err := e.Execute(rctx, req)
+		e.publish(func(p *model.MatchProgress) {
+			p.Active, p.Phase, p.Current = false, "done", ""
+			switch {
+			case err != nil && errors.Is(err, context.Canceled):
+				p.Summary = "Eşleştirme durduruldu"
+			case err != nil:
+				p.LastError, p.Summary = err.Error(), "Eşleştirme başarısız: "+err.Error()
+			default:
+				p.Summary = res.Summary()
+				if res.Warning != "" {
+					p.LastError = res.Warning
+				}
+			}
+		})
+	}()
+	return nil
+}
+
+// Cancel stops an active run.
+func (e *Engine) Cancel() {
+	e.mu.Lock()
+	c := e.cancel
+	e.mu.Unlock()
+	if c != nil {
+		c()
+	}
+}
+
+// Summary is the one-line Turkish outcome.
+func (r Result) Summary() string {
+	parts := []string{fmt.Sprintf("%d ilan işlendi", r.Total)}
+	if r.Ranked > 0 {
+		parts = append(parts, fmt.Sprintf("%d puanlandı", r.Ranked))
+	}
+	if r.Prefiltered > 0 {
+		parts = append(parts, fmt.Sprintf("%d ön elemeden geçti", r.Prefiltered))
+	}
+	if r.FilteredOut > 0 {
+		parts = append(parts, fmt.Sprintf("%d elendi", r.FilteredOut))
+	}
+	if r.Skipped > 0 {
+		parts = append(parts, fmt.Sprintf("%d güncel", r.Skipped))
+	}
+	if r.Failed > 0 {
+		parts = append(parts, fmt.Sprintf("%d hata", r.Failed))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func hashOf(parts ...string) string {
+	h := sha256.New()
+	for _, p := range parts {
+		h.Write([]byte(p))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// jobSearchText is the text compared with the profile by the prefilters.
+func jobSearchText(j model.Job) string {
+	return strings.Join([]string{j.Title, j.Summary, strings.Join(j.SkillsRequired, " "), strings.Join(j.SkillsNice, " "), clip(j.DescriptionText, 1500)}, ". ")
+}
+
+func jobTokens(j model.Job) []string {
+	var t []string
+	for range 3 {
+		t = append(t, Tokens(j.Title)...)
+	}
+	for range 2 {
+		t = append(t, Tokens(strings.Join(j.SkillsRequired, " "))...)
+	}
+	t = append(t, Tokens(strings.Join(j.SkillsNice, " "))...)
+	t = append(t, Tokens(j.Summary)...)
+	t = append(t, Tokens(clip(j.DescriptionText, 4000))...)
+	return t
+}
+
+type cand struct {
+	row    store.MatchRow
+	filter model.HardFilterResult
+	pre    float64
+	hash   string
+	method string
+}
+
+// Execute runs matching synchronously (tests call it directly).
+func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
+	var res Result
+	prof, err := e.Profile()
+	if err != nil {
+		return res, err
+	}
+	if prof.Empty() {
+		return res, errors.New("önce profilini doldur (Profil ekranı)")
+	}
+	cfg := LoadSettings(ctx, e.Store)
+	pv := profile.MatchVersion(prof)
+	_ = e.Store.SetSetting(ctx, store.SettingProfileVersion, pv)
+	now := e.Now()
+	at := model.FormatTime(now)
+
+	rows, err := e.Store.MatchRows(ctx, req.IDs)
+	if err != nil {
+		return res, err
+	}
+	res.Total = len(rows)
+	e.publish(func(p *model.MatchProgress) { p.Total, p.Phase = len(rows), "filter" })
+
+	// Stage 1: hard filters (code).
+	var cands []*cand
+	for _, r := range rows {
+		hash := hashOf(pv, hashOf(jobPromptText(r.Job)), PromptVersion)
+		if !req.Force && r.Status == model.MatchRanked && r.Hash == hash && r.Profile == pv {
+			res.Skipped++
+			continue
+		}
+		f := HardFilters(prof, r.Job, now)
+		if !f.Passed && !req.Selected {
+			rec := store.MatchRecord{Status: model.MatchFilteredOut, Reasons: model.MatchReasons{Filter: f}, Profile: pv, At: at}
+			if err := e.Store.SaveMatch(ctx, r.Job.ID, rec); err != nil {
+				return res, err
+			}
+			res.FilteredOut++
+			continue
+		}
+		cands = append(cands, &cand{row: r, filter: f, hash: hash})
+	}
+	e.publish(func(p *model.MatchProgress) { p.Done = res.FilteredOut + res.Skipped })
+
+	// Stage 2: cheap local prefilter.
+	e.publish(func(p *model.MatchProgress) { p.Phase = "prefilter" })
+	res.Method = e.prefilter(ctx, prof, cands, cfg, at, &res)
+	for _, c := range cands {
+		c.method = res.Method
+	}
+
+	// Choose who goes to the LLM.
+	sort.SliceStable(cands, func(i, j int) bool { return cands[i].pre > cands[j].pre })
+	top := cands
+	if !req.Selected && len(top) > cfg.TopN {
+		top = top[:cfg.TopN]
+	}
+	if req.Selected && len(top) > 60 {
+		top = top[:60]
+	}
+	inTop := map[int64]bool{}
+	for _, c := range top {
+		inTop[c.row.Job.ID] = true
+	}
+	for _, c := range cands {
+		if inTop[c.row.Job.ID] {
+			continue
+		}
+		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
+			Reasons: model.MatchReasons{Filter: c.filter, Method: res.Method, Prefilter: c.pre}}
+		if err := e.Store.SaveMatch(ctx, c.row.Job.ID, rec); err != nil {
+			return res, err
+		}
+		res.Prefiltered++
+	}
+	e.publish(func(p *model.MatchProgress) {
+		p.Done = res.FilteredOut + res.Skipped + res.Prefiltered
+		p.ToRerank = len(top)
+	})
+
+	// Stage 3: LLM rubric rerank of the top candidates.
+	if len(top) > 0 {
+		e.rerank(ctx, prof, top, cfg, pv, at, req.Selected, &res)
+	}
+	return res, ctx.Err()
+}
+
+// prefilter scores candidates locally and returns the method used.
+func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*cand, cfg Settings, at string, res *Result) string {
+	if len(cands) == 0 {
+		return "bm25"
+	}
+	if e.Embedder != nil && cfg.Embedding.Mode != "off" {
+		if emb, err := e.Embedder(ctx, cfg.Embedding); err == nil {
+			texts := make([]string, 0, len(cands)+1)
+			texts = append(texts, clip(profile.SearchText(prof), 6000))
+			for _, c := range cands {
+				texts = append(texts, jobSearchText(c.row.Job))
+			}
+			vecs, err := EmbedCached(ctx, e.Store, emb, texts, at)
+			if err == nil {
+				for i, c := range cands {
+					c.pre = max(0, Cosine(vecs[0], vecs[i+1]))
+				}
+				return "embedding"
+			}
+			slog.Warn("embedding prefilter failed, using keywords", "err", err)
+			res.Warning = "Gömme (embedding) kullanılamadı, anahtar kelime ön elemesi kullanıldı: " + err.Error()
+		}
+	}
+	docs := make([][]string, len(cands))
+	for i, c := range cands {
+		docs[i] = jobTokens(c.row.Job)
+	}
+	bm := NewBM25(docs)
+	q := QueryTerms(profile.SkillTerms(prof), strings.Join(prof.Preferences.TargetRoles, " "), profile.SearchText(prof))
+	up := bm.Upper(q)
+	for i, c := range cands {
+		if up > 0 {
+			c.pre = bm.Score(q, i) / up
+		}
+	}
+	return "bm25"
+}
+
+func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand, cfg Settings, pv, at string, selected bool, res *Result) {
+	if e.LLM == nil {
+		res.Warning = "LLM sağlayıcısı yok; yalnızca ön eleme yapıldı"
+		e.saveUnranked(ctx, top, pv, at, res)
+		return
+	}
+	valid := profile.FactIDs(prof)
+	profText := profile.PromptText(prof, e.Now())
+	task := llm.Task{Class: cfg.RerankClass, Name: "match", PromptVersion: PromptVersion, Validate: validateRubric}
+	workers := max(1, e.Workers)
+	jobs := make(chan *cand)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	var fatal error
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for c := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
+				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, at, selected)
+				if err == nil {
+					err = e.Store.SaveMatch(ctx, c.row.Job.ID, rec)
+				}
+				mu.Lock()
+				if err != nil {
+					res.Failed++
+					if llm.IsPermanent(err) && fatal == nil {
+						fatal = err
+					}
+				} else {
+					res.Ranked++
+				}
+				mu.Unlock()
+				e.publish(func(p *model.MatchProgress) {
+					p.Reranked++
+					p.Done++
+					if err != nil {
+						p.Failed++
+						p.LastError = err.Error()
+					}
+				})
+				if err != nil {
+					// Keep the prefilter result for a failed rerank.
+					fail := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
+						Reasons: model.MatchReasons{Filter: c.filter, Method: res.Method, Prefilter: c.pre}}
+					_ = e.Store.SaveMatch(context.WithoutCancel(ctx), c.row.Job.ID, fail)
+				}
+			}
+		}()
+	}
+feed:
+	for _, c := range top {
+		mu.Lock()
+		stop := fatal != nil
+		mu.Unlock()
+		if stop {
+			break
+		}
+		select {
+		case jobs <- c:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	if fatal != nil {
+		res.Warning = fatal.Error()
+	}
+	e.publish(func(p *model.MatchProgress) { p.Current = "" })
+}
+
+func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, res *Result) {
+	for _, c := range top {
+		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
+			Reasons: model.MatchReasons{Filter: c.filter, Method: res.Method, Prefilter: c.pre}}
+		if err := e.Store.SaveMatch(ctx, c.row.Job.ID, rec); err == nil {
+			res.Prefiltered++
+		}
+	}
+}
+
+func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool) (store.MatchRecord, error) {
+	j := c.row.Job
+	if len(strings.TrimSpace(j.DescriptionText)) < 20 {
+		return store.MatchRecord{}, llm.Permanent(fmt.Errorf("%s: ilan metni boş", j.Title))
+	}
+	temp := 0.0
+	user := "CANDIDATE PROFILE\n" + profText + "\n\nJOB POSTING\n" + jobPromptText(j)
+	resp, err := e.LLM.Run(ctx, task, llm.Request{System: systemPrompt, User: user, Schema: rubricSchema,
+		SchemaName: "job_match", MaxTokens: 2200, Temperature: &temp})
+	if err != nil {
+		return store.MatchRecord{}, err
+	}
+	var r rubricResult
+	if err := json.Unmarshal(resp.JSON, &r); err != nil {
+		return store.MatchRecord{}, llm.Permanent(fmt.Errorf("decode rubric: %w", err))
+	}
+	rows := buildRows(r, valid)
+	if len(rows) == 0 {
+		return store.MatchRecord{}, errors.New("model hiç gereksinim döndürmedi")
+	}
+	score, capped := Score(rows)
+	gaps := []string{}
+	for _, g := range r.Gaps {
+		if g = strings.TrimSpace(g); g != "" && len(gaps) < 5 {
+			gaps = append(gaps, clip(g, 120))
+		}
+	}
+	return store.MatchRecord{
+		Status: model.MatchRanked, Score: float64(score), Pre: c.pre, Profile: pv, Hash: c.hash, At: at,
+		Reasons: model.MatchReasons{
+			Filter: c.filter, Method: c.method, Prefilter: c.pre, Rubric: rows, Verdict: clip(strings.TrimSpace(r.Verdict), 200), Gaps: gaps,
+			Capped: capped, Forced: forced && !c.filter.Passed, Provider: resp.Provider, Model: resp.Model, PromptVersion: PromptVersion,
+		},
+	}, nil
+}

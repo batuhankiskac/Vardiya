@@ -1,0 +1,171 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+// SettingProfileVersion is the settings key holding the current profile
+// match-version (profile.MatchVersion). Rows whose match_profile differs are
+// reported as stale.
+const SettingProfileVersion = "profile.version"
+
+// staleExpr is a SQL expression (over jobs aliased j) that is 1 when the
+// row has a match result computed against an older profile version.
+const staleExpr = `(j.match_status <> '' AND j.match_profile <> COALESCE((SELECT value FROM settings WHERE key = 'profile.version'), ''))`
+
+// MatchRow is a job as the matcher needs it, with the bookkeeping of its
+// previous match result.
+type MatchRow struct {
+	Job     model.Job
+	Status  string
+	Profile string // profile version of the stored result
+	Hash    string // match_hash of the stored result
+}
+
+// MatchRows loads jobs for matching (no HTML) in the order of ids. Missing
+// ids are skipped.
+func (s *Store) MatchRows(ctx context.Context, ids []int64) ([]MatchRow, error) {
+	out := make([]MatchRow, 0, len(ids))
+	for _, id := range ids {
+		var r MatchRow
+		var j model.Job
+		var src, remote, et, state, skillsReq, skillsNice, reqs, fieldSrc string
+		var closed int
+		err := s.db.QueryRowContext(ctx, `SELECT id, source, url, title, company, department, location_text, city, country, remote,
+			employment_type, seniority, description_text, deadline_at, language, closed, user_state, role_category, summary,
+			COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''), extraction_status, field_src,
+			match_status, match_profile, match_hash FROM jobs WHERE id = ?`, id).Scan(
+			&j.ID, &src, &j.URL, &j.Title, &j.Company, &j.Department, &j.LocationText, &j.City, &j.Country, &remote,
+			&et, &j.Seniority, &j.DescriptionText, &j.DeadlineAt, &j.Language, &closed, &state, &j.RoleCategory, &j.Summary,
+			&skillsReq, &skillsNice, &reqs, &j.ExtractionStatus, &fieldSrc,
+			&r.Status, &r.Profile, &r.Hash)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		j.Source, j.Remote, j.EmploymentType, j.UserState, j.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
+		j.SkillsRequired, j.SkillsNice, j.Requirements, j.FieldSrc = decodeList(skillsReq), decodeList(skillsNice), decodeRequirements(reqs), parseFieldSrc(fieldSrc)
+		r.Job = j
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+// MatchRecord is one stored match result.
+type MatchRecord struct {
+	Status  string
+	Score   float64
+	Pre     float64
+	Reasons model.MatchReasons
+	Profile string
+	Hash    string
+	At      string
+}
+
+// SaveMatch stores a match result on the job.
+func (s *Store) SaveMatch(ctx context.Context, id int64, r MatchRecord) error {
+	b, err := json.Marshal(r.Reasons)
+	if err != nil {
+		return err
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET match_status = ?, match_score = ?, match_pre = ?, match_reasons = ?,
+		match_profile = ?, match_hash = ?, matched_at = ? WHERE id = ?`,
+		r.Status, r.Score, r.Pre, string(b), r.Profile, r.Hash, r.At, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// MatchCounts reports how many jobs have a match result and how many of
+// those are stale.
+func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleExpr+`), 0) FROM jobs j WHERE j.match_status <> ''`).Scan(&matched, &stale)
+	return
+}
+
+// JobIDs returns the ids of jobs matching f in the filter's order (max limit).
+func (s *Store) JobIDs(ctx context.Context, f model.JobFilter, limit int) ([]int64, error) {
+	where, args := buildWhere(f, dimNone)
+	q := `SELECT j.id FROM jobs j WHERE ` + where + ` ORDER BY ` + orderBy(f.Sort)
+	if limit > 0 {
+		q += fmt.Sprintf(` LIMIT %d`, limit)
+	}
+	rows, err := s.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// EmbeddingGet returns cached vectors for the given text keys.
+func (s *Store) EmbeddingGet(ctx context.Context, modelName string, keys []string) (map[string][]float32, error) {
+	out := map[string][]float32{}
+	for _, k := range keys {
+		var blob []byte
+		err := s.db.QueryRowContext(ctx, `SELECT vec FROM embeddings WHERE key = ? AND model = ?`, k, modelName).Scan(&blob)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[k] = decodeVec(blob)
+	}
+	return out, nil
+}
+
+// EmbeddingPut caches vectors (key -> vector) for a model.
+func (s *Store) EmbeddingPut(ctx context.Context, modelName string, vecs map[string][]float32, at string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for k, v := range vecs {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO embeddings(key, model, dim, vec, created_at) VALUES (?,?,?,?,?)
+			ON CONFLICT(key, model) DO UPDATE SET vec = excluded.vec, dim = excluded.dim, created_at = excluded.created_at`,
+			k, modelName, len(v), encodeVec(v), at); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func encodeVec(v []float32) []byte {
+	b := make([]byte, 4*len(v))
+	for i, f := range v {
+		binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(f))
+	}
+	return b
+}
+
+func decodeVec(b []byte) []float32 {
+	v := make([]float32, len(b)/4)
+	for i := range v {
+		v[i] = math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:]))
+	}
+	return v
+}

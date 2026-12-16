@@ -86,6 +86,32 @@ dark and light themes.
   or return 404/410 are closed individually.
 - Roles: `internal/roles` title heuristic at collect time, LLM refinement later; inbox filter `roleCategories`.
 
+## v0.3 design notes
+
+- **Profile file:** `<data dir>/profile.yaml` (yaml.v3, unknown keys rejected). `profile.Normalize` is idempotent and only ever *adds* IDs:
+  items `kind.slug` (`proj.webserv`), bullets `<item>.bN` with N = max used + 1 (a deleted bullet's number is never reused), skills
+  `skill.slug`, answers `ans.N`. `profile.MatchVersion` hashes everything except contact details and the answer bank; it is stored in
+  `settings.profile.version` and every match result remembers the version it was computed against (`jobs.match_profile`), so a profile edit
+  marks results stale without deleting them.
+- **CV import:** one `quality` task (`cvimport-v1`) returns facts with verbatim quotes; Go verifies quotes against the pasted text (dropped
+  count shown), rejects numbers absent from a bullet's quote and technologies absent from the CV, then diffs against the profile
+  (`add`/`fill`/`update`, `duplicate`). Nothing is stored before the user accepts items; accepted payloads are applied and normalized in Go.
+- **Hard filters** (`match.HardFilters`): employment type, seniority, role category, location (cities + remote_ok), class year (parsed from
+  "3-4. sınıf", "3. sınıf ve üzeri", "son sınıf", "yüksek lisans"), graduation window, spoken language (fails only when the language is
+  absent or two CEFR bands short; Turkish is assumed), GPA (4.0 scale only), deadline. Unknown never excludes; both failed and unknown
+  outcomes are stored in `match_reasons.filter`.
+- **Prefilter:** cosine over cached embeddings (`embeddings` table keyed by sha256(text)+model; Ollama `bge-m3` auto-detected, or an
+  OpenAI-compatible provider, or off) else BM25 over stemmed (5-rune prefix) TR/EN tokens with a small TR→EN synonym map. Scores are only
+  comparable within one method; `match_pre` is shown as a quiet "ön" badge, never as a number.
+- **Rerank:** task `match` (`match-v1`) on the `bulk` route (or `quality`, setting). The model returns requirements with weight
+  (must/should/nice), weight source, status, fact IDs and a Turkish note. Code drops unknown fact IDs, downgrades "met/partial" without a
+  valid fact to "unknown", and computes `100·Σ(w·s)/Σw` (w 3/2/1, estimated must counts as should; s met 1, partial 0.5, unknown 0.3,
+  not_met 0), capped at 60 when a stated/structural must-have is not met. Constants are a starting point, not calibrated.
+- **Runs:** `match.Engine` runs one batch at a time in-process (not in the SQLite queue; results persist per job, the LLM cache makes a
+  re-run cheap) and emits `match:progress`. "Selected" jobs are always reranked, even when a hard filter excludes them (flagged `forced`).
+  Each run reranks the top N of the not-yet-fresh candidates, so a second click reaches the next N.
+- **User edits:** `SetUserField` also pins `class_years`, `graduation_window`, `gpa_min`; `MergeExtraction` keeps pinned requirement fields.
+
 ## Roadmap
 
 Each version must be complete and verified (tests, vet, build, app launches and the new screens work)
@@ -103,7 +129,7 @@ before the next starts.
   extraction (JSON-LD first, LLM fills the rest with evidence), LLM cache keyed by
   sha256(task|prompt_version|provider|model|input), SQLite job queue, Youthall source (sitemap + JSON-LD),
   manual "add by URL".
-- **v0.3 Profile & matching:** master profile with fact IDs (YAML), profile editor, import from pasted
+- **v0.3 Profile & matching (done):** master profile with fact IDs (YAML), profile editor, import from pasted
   CV text (facts only, user confirms), hard filters in code, embedding prefilter (optional Ollama
   bge-m3 or provider embeddings; keyword fallback), LLM rubric rerank with per-requirement reasons,
   score in list + sort.

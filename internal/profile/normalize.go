@@ -1,0 +1,282 @@
+package profile
+
+import (
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// idPattern is the shape of every ID: dot-separated lowercase segments.
+var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$`)
+
+// Normalize trims text, drops empty entries, makes every slice non-nil and
+// assigns IDs to anything without one. Existing IDs are never changed, so it
+// is safe to call repeatedly (idempotent).
+func Normalize(p *Profile) {
+	p.SchemaVersion = SchemaVersion
+	b := &p.Basics
+	b.Name, b.Email, b.Phone, b.City = strings.TrimSpace(b.Name), strings.TrimSpace(b.Email), strings.TrimSpace(b.Phone), strings.TrimSpace(b.City)
+	links := []Link{}
+	for _, l := range b.Links {
+		l.Label, l.URL = strings.TrimSpace(l.Label), strings.TrimSpace(l.URL)
+		if l.URL != "" || l.Label != "" {
+			links = append(links, l)
+		}
+	}
+	b.Links = links
+
+	used := map[string]bool{}
+	collect := func(id string) {
+		if id != "" {
+			used[id] = true
+		}
+	}
+	// First pass: reserve every ID already present so new ones never collide.
+	for _, e := range p.Education {
+		collect(e.ID)
+	}
+	for _, e := range p.Experience {
+		collect(e.ID)
+		for _, bl := range e.Bullets {
+			collect(bl.ID)
+		}
+	}
+	for _, e := range p.Projects {
+		collect(e.ID)
+		for _, bl := range e.Bullets {
+			collect(bl.ID)
+		}
+	}
+	for _, g := range p.Skills {
+		for _, s := range g.Items {
+			collect(s.ID)
+		}
+	}
+	for _, e := range p.Languages {
+		collect(e.ID)
+	}
+	for _, e := range p.Certifications {
+		collect(e.ID)
+	}
+	for _, e := range p.Answers {
+		collect(e.ID)
+	}
+	newID := func(prefix, name string) string {
+		base := prefix + "." + slug(name)
+		id := base
+		for n := 2; used[id]; n++ {
+			id = base + "-" + strconv.Itoa(n)
+		}
+		used[id] = true
+		return id
+	}
+
+	edu := []Education{}
+	for _, e := range p.Education {
+		e.School, e.Degree, e.Field, e.Notes = strings.TrimSpace(e.School), strings.TrimSpace(e.Degree), strings.TrimSpace(e.Field), strings.TrimSpace(e.Notes)
+		e.Start, e.End = strings.TrimSpace(e.Start), normEnd(e.End)
+		if e.School == "" && e.Degree == "" && e.Field == "" {
+			continue
+		}
+		if e.ID == "" {
+			e.ID = newID("edu", e.School)
+		}
+		edu = append(edu, e)
+	}
+	p.Education = edu
+
+	exp := []Experience{}
+	for _, e := range p.Experience {
+		e.Company, e.Role, e.Type, e.Location = strings.TrimSpace(e.Company), strings.TrimSpace(e.Role), strings.TrimSpace(e.Type), strings.TrimSpace(e.Location)
+		e.Start, e.End = strings.TrimSpace(e.Start), normEnd(e.End)
+		if e.Company == "" && e.Role == "" {
+			continue
+		}
+		if e.ID == "" {
+			e.ID = newID("exp", e.Company)
+		}
+		e.Bullets = normBullets(e.ID, e.Bullets, used)
+		exp = append(exp, e)
+	}
+	p.Experience = exp
+
+	prj := []Project{}
+	for _, e := range p.Projects {
+		e.Name, e.URL = strings.TrimSpace(e.Name), strings.TrimSpace(e.URL)
+		e.Start, e.End = strings.TrimSpace(e.Start), normEnd(e.End)
+		e.Tech = cleanStrings(e.Tech)
+		if e.Name == "" {
+			continue
+		}
+		if e.ID == "" {
+			e.ID = newID("proj", e.Name)
+		}
+		e.Bullets = normBullets(e.ID, e.Bullets, used)
+		prj = append(prj, e)
+	}
+	p.Projects = prj
+
+	groups := []SkillGroup{}
+	for _, g := range p.Skills {
+		g.Name = strings.TrimSpace(g.Name)
+		items := []Skill{}
+		for _, s := range g.Items {
+			s.Name, s.Level = strings.TrimSpace(s.Name), strings.TrimSpace(s.Level)
+			s.Aliases = cleanStrings(s.Aliases)
+			if s.Name == "" {
+				continue
+			}
+			if s.ID == "" {
+				s.ID = newID("skill", s.Name)
+			}
+			items = append(items, s)
+		}
+		if g.Name == "" && len(items) == 0 {
+			continue
+		}
+		g.Items = items
+		groups = append(groups, g)
+	}
+	p.Skills = groups
+
+	langs := []Language{}
+	for _, e := range p.Languages {
+		e.Language, e.Level, e.Note = strings.TrimSpace(e.Language), strings.TrimSpace(e.Level), strings.TrimSpace(e.Note)
+		if e.Language == "" {
+			continue
+		}
+		if e.ID == "" {
+			e.ID = newID("lang", e.Language)
+		}
+		langs = append(langs, e)
+	}
+	p.Languages = langs
+
+	certs := []Certification{}
+	for _, e := range p.Certifications {
+		e.Name, e.Issuer, e.Date, e.URL = strings.TrimSpace(e.Name), strings.TrimSpace(e.Issuer), strings.TrimSpace(e.Date), strings.TrimSpace(e.URL)
+		if e.Name == "" {
+			continue
+		}
+		if e.ID == "" {
+			e.ID = newID("cert", e.Name)
+		}
+		certs = append(certs, e)
+	}
+	p.Certifications = certs
+
+	pr := &p.Preferences
+	pr.TargetRoles, pr.RoleCategories = cleanStrings(pr.TargetRoles), cleanStrings(pr.RoleCategories)
+	pr.EmploymentTypes, pr.Cities = cleanStrings(pr.EmploymentTypes), cleanStrings(pr.Cities)
+	pr.ApplicationLanguages = cleanStrings(pr.ApplicationLanguages)
+	pr.EarliestStart = strings.TrimSpace(pr.EarliestStart)
+
+	ans := []Answer{}
+	n := 0
+	for _, e := range p.Answers {
+		e.Question, e.Answer = strings.TrimSpace(e.Question), strings.TrimSpace(e.Answer)
+		if e.Question == "" && e.Answer == "" {
+			continue
+		}
+		if e.ID == "" {
+			for {
+				n++
+				id := "ans." + strconv.Itoa(n)
+				if !used[id] {
+					e.ID, used[id] = id, true
+					break
+				}
+			}
+		}
+		ans = append(ans, e)
+	}
+	p.Answers = ans
+}
+
+// normBullets cleans a bullet list and gives new bullets "<item>.b<N>" with
+// N one above the largest number ever used under this item (so deleting a
+// bullet never makes its ID come back for different text).
+func normBullets(itemID string, in []Bullet, used map[string]bool) []Bullet {
+	max := 0
+	prefix := itemID + ".b"
+	for _, b := range in {
+		if strings.HasPrefix(b.ID, prefix) {
+			if n, err := strconv.Atoi(strings.TrimPrefix(b.ID, prefix)); err == nil && n > max {
+				max = n
+			}
+		}
+	}
+	out := []Bullet{}
+	for _, b := range in {
+		b.Text = strings.TrimSpace(b.Text)
+		b.Tech = cleanStrings(b.Tech)
+		if b.Text == "" {
+			continue
+		}
+		if b.ID == "" {
+			for {
+				max++
+				id := prefix + strconv.Itoa(max)
+				if !used[id] {
+					b.ID, used[id] = id, true
+					break
+				}
+			}
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+func normEnd(s string) string {
+	s = strings.TrimSpace(s)
+	switch textnorm.Fold(s) {
+	case "present", "devam", "devam ediyor", "current", "halen":
+		return ""
+	}
+	return s
+}
+
+func cleanStrings(in []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		k := textnorm.Fold(s)
+		if s == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, s)
+	}
+	return out
+}
+
+// slug makes the readable middle part of an ID from a name: the first word,
+// folded to [a-z0-9], at most 12 characters.
+func slug(name string) string {
+	words := strings.Fields(textnorm.Key(name))
+	if len(words) == 0 {
+		return "item"
+	}
+	w := words[0]
+	if len([]rune(w)) < 3 && len(words) > 1 {
+		w += words[1]
+	}
+	var b strings.Builder
+	for _, r := range w {
+		if r < 128 {
+			b.WriteRune(r)
+		}
+	}
+	s := b.String()
+	if len(s) > 12 {
+		s = s[:12]
+	}
+	if s == "" {
+		return "item"
+	}
+	return s
+}

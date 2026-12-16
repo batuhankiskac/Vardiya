@@ -4,6 +4,12 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as llm$0 from "../internal/llm/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as match$0 from "../internal/match/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as profile$0 from "../internal/profile/models.js";
 
 /**
  * AppInfo is shown in the UI footer / about.
@@ -11,6 +17,40 @@ import * as llm$0 from "../internal/llm/models.js";
 export interface AppInfo {
     "version": string;
     "dataDir": string;
+}
+
+/**
+ * MatchStatus is what the inbox needs to decide what to offer.
+ */
+export interface MatchStatus {
+    "hasProfile": boolean;
+    "matched": number;
+
+    /**
+     * results computed against an older profile
+     */
+    "stale": number;
+    "settings": match$0.Settings;
+    "running": boolean;
+}
+
+/**
+ * ProfileDoc is the profile as the editor shows it.
+ */
+export interface ProfileDoc {
+    "profile": profile$0.Profile | null;
+    "yaml": string;
+    "issues": profile$0.Issue[] | null;
+
+    /**
+     * a profile file is on disk
+     */
+    "exists": boolean;
+
+    /**
+     * profile.MatchVersion
+     */
+    "version": string;
 }
 
 /**
@@ -41,6 +81,21 @@ export interface ProviderView {
 }
 
 /**
+ * SaveResult is the outcome of a save: OK is false when validation errors
+ * kept the file untouched.
+ */
+export interface SaveResult {
+    "ok": boolean;
+
+    /**
+     * YAML syntax or similar, when no profile could be built
+     */
+    "error": string;
+    "issues": profile$0.Issue[] | null;
+    "doc": ProfileDoc;
+}
+
+/**
  * SettingsSnapshot is everything the Settings screen shows.
  */
 export interface SettingsSnapshot {
@@ -59,6 +114,24 @@ export interface TestResult {
     "ok": boolean;
     "message": string;
     "latencyMs": number;
+}
+
+/**
+ * YAMLCheck is the live validation of the raw YAML tab.
+ */
+export interface YAMLCheck {
+    "ok": boolean;
+
+    /**
+     * syntax / unknown key
+     */
+    "error": string;
+    "issues": profile$0.Issue[] | null;
+
+    /**
+     * normalized, when parsing worked
+     */
+    "profile": profile$0.Profile | null;
 }
 
 /**
