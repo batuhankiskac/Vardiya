@@ -1,0 +1,138 @@
+{
+ "comments": "Search results come 20 to a page. Pass ?page=2, ?page=3 and so on for more; there is no cursor on search. Cursor pagination (nextCursor) is only on /jobs/api, the browse feed. 13/03/2026: The API has been updated to include the companySlug field in the response.",
+ "updatedAt": 1797170905,
+ "offset": 0,
+ "limit": 20,
+ "totalCount": 169,
+ "jobs": [
+  {
+   "title": "Summer 2027 Software Engineer enGen Graduate Intern",
+   "excerpt": "Company : enGenJob Description : Applicants must be authorized to work in the U.",
+   "companyName": "Highmark Health",
+   "companySlug": "highmark-health",
+   "companyLogo": "https://cdn-images.himalayas.app/hm0cxl7gpqm79vns491v5oz1s5zz",
+   "employmentType": "Intern",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Entry-level"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "United States"
+   ],
+   "timezoneRestrictions": [
+    -10,
+    -9,
+    -8,
+    -7,
+    -6,
+    -5,
+    14
+   ],
+   "categories": [
+    "Software-Development",
+    "Cloud-Software-Engineer",
+    "Enterprise-Application-Developer",
+    "Software-Intern",
+    "Software-Developer",
+    "Software-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<h3><b>Company :</b></h3>enGen<h3><b>Job Description : </b></h3><p>Applicants must be authorized to work in the U.S. independently. At this time, we do not offer visa sponsorship for this role.</p><br><p>The <b>Summer 2027 Software Engineer enGen Graduate Internship</b> provides graduate students with an opportunity to gain hands-on experience developing and modernizing enterprise healthcare technology solutions. Embedded within the DCSS application development team, the intern will contribute t",
+   "pubDate": 1795107754,
+   "expiryDate": 1798345768,
+   "applicationLink": "https://himalayas.app/companies/highmark-health/jobs/summer-2027-software-engineer-engen-graduate-intern?utm_source=api",
+   "guid": "https://himalayas.app/companies/highmark-health/jobs/summer-2027-software-engineer-engen-graduate-intern"
+  },
+  {
+   "title": "Software Development Intern",
+   "excerpt": "As A Software Development Intern, You Will • Work remotely and closely with our software and quantitative developers to translate prototypes into production-ready software • Implement our existing trading strategies and propose improvements to our tools, taking high-level concepts and translating them to a high-performance language for execution • Create internal and external tools to utilize the ideas and market simulations that the Quantitative Team has developed • Communicate solutions effectively via documentation ● Be open to ad hoc projects What we look for: • Currently enrolled in an MS or BS program • Strong interest in the field of Finance • Candidates must have a proven academic record • Have the ability to work within a team and on a self-directed basis • Superior quantitative and logical reasoning skills • Experience with computer programming languages, with emphasis on Python, C++, and Java • Excellent analytical, communication, and presentation skills ● Extraordinary work ethic All your information will be kept confidential according to EEO guidelines.",
+   "companyName": "Encephalo Investments",
+   "companySlug": "encephalo-investments",
+   "companyLogo": "https://cdn-images.himalayas.app/mqrg57ar39f6fr8e96cuc8k1dtwc",
+   "employmentType": "Intern",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Entry-level"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "United States"
+   ],
+   "timezoneRestrictions": [
+    -10,
+    -9,
+    -8,
+    -7,
+    -6,
+    -5,
+    14
+   ],
+   "categories": [
+    "Software-Developer",
+    "Programming",
+    "Software-Engineer",
+    "Software-Development",
+    "IT",
+    "Financial-Services",
+    "Quantitative-Development",
+    "Fintech",
+    "Software-Intern",
+    "Internship-In-Software-Development",
+    "Software-Internship"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<h3>As A Software Development Intern, You Will</h3><ul>\n<li>Work remotely and closely with our software and quantitative developers to translate prototypes into production-ready software</li>\n<li>Implement our existing trading strategies and propose improvements to our tools, taking high-level concepts and translating them to a high-performance language for execution</li>\n<li>Create internal and external tools to utilize the ideas and market simulations that the Quantitative Team has developed</",
+   "pubDate": 1795366743,
+   "expiryDate": 1800550743,
+   "applicationLink": "https://himalayas.app/companies/encephalo-investments/jobs/software-development-intern?utm_source=api",
+   "guid": "https://himalayas.app/companies/encephalo-investments/jobs/software-development-intern"
+  },
+  {
+   "title": "IIT Delhi - Software Engineering Intern, 2027 Intern India",
+   "excerpt": "Overview Working at Atlassian Atlassians can choose where they work – whether in an office, from home, or a combination of the two.",
+   "companyName": "Atlassian",
+   "companySlug": "atlassian",
+   "companyLogo": "https://cdn-images.himalayas.app/t0u1uafagdldlrz9mcwog3v465za",
+   "employmentType": "Intern",
+   "minSalary": null,
+   "maxSalary": null,
+   "salaryPeriod": "annual",
+   "seniority": [
+    "Entry-level"
+   ],
+   "currency": null,
+   "locationRestrictions": [
+    "India"
+   ],
+   "timezoneRestrictions": [
+    5.5
+   ],
+   "categories": [
+    "Software-Intern",
+    "Software-Internship",
+    "Developer",
+    "Software-Development",
+    "Software-Developer",
+    "Engineering",
+    "Software-Engineer"
+   ],
+   "parentCategories": [
+    "Developer"
+   ],
+   "description": "<h3>Overview</h3><h3>Working at <a href=\"https://himalayas.app/companies/atlassian\">Atlassian</a>\n</h3><p><a href=\"https://himalayas.app/companies/atlassian\">Atlassian</a>s can choose where they work – whether in an office, from home, or a combination of the two. That way, <a href=\"https://himalayas.app/companies/atlassian\">Atlassian</a>s have more control over supporting their family, personal goals, and other priorities. We can hire people in any country where we have a legal entity.</p><h3>Re",
+   "pubDate": 1795107711,
+   "expiryDate": 1798486815,
+   "applicationLink": "https://himalayas.app/companies/atlassian/jobs/iit-delhi-software-engineering-intern-2027-intern-india?utm_source=api",
+   "guid": "https://himalayas.app/companies/atlassian/jobs/iit-delhi-software-engineering-intern-2027-intern-india"
+  }
+ ]
+}

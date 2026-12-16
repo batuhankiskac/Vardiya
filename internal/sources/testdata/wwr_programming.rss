@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss">
+  <channel>
+    <title>We Work Remotely: Remote jobs in design, programming, marketing and more</title>
+    <link>https://weworkremotely.com/categories/remote-programming-jobs.rss</link>
+    <description>We Work Remotely: Remote jobs in design, programming, marketing and more</description>
+    <language>en-US</language>
+    <ttl>60</ttl>
+    <item>
+      <media:content url="https://wwr-pro.s3.amazonaws.com/logos/0171/6623/logo.gif" type="image/png"/>
+      <title>Lemon.io: Senior React Full-stack Developer</title>
+      <region>Anywhere in the World</region>
+      <category>Full-Stack Programming</category>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0171/6623/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; New York, NY
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="https://lemon.io"&gt;https://lemon.io&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;p&gt;&lt;a href="https://lemon.io/for-developers/?utm_source=weworkremotely&amp;amp;utm_medium=job_ad&amp;amp;utm_campaign=supply_en_react_node/python/ruby_nov_2026_job_ad"&gt;Lemon.io&lt;/a&gt; helps companies in the US and Europe hire experienced engineers, from funded startups to teams like Klarna, Retool, and Pinterest. We’ve been doing this since 2015, and more than 1,500 companies have hired engineers through us.&lt;/p&gt;
+&lt;p&gt;New roles for Senior React Full-stack Engineers come in all the time, and several are open right now.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Two ways to work with clients&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;Contract:&lt;/strong&gt; most roles are contract-based. You join the client’s team and work as part of it.&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;Direct hire:&lt;/strong&gt; some clients hire engineers full-time, and we support you through the process.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Because companies trust our vetting, applying through &lt;a href="https://lemon.io/for-developers/?utm_source=weworkremotely&amp;amp;utm_medium=job_ad&amp;amp;utm_campaign=supply_en_react_node/python/ruby_nov_2026_job_ad"&gt;Lemon.io&lt;/a&gt; is often a shortcut. You get to the client faster than going through their full hiring process on your own.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;What you get:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;Competitive rate, based on your seniority and skills&lt;/li&gt;
+&lt;li&gt;We find the projects. No client hunting or rate negotiations. We match you manually based on your skills and preferences.&lt;/li&gt;
+&lt;li&gt;Flexible schedule. Work async or with a small overlap with the team’s hours.&lt;/li&gt;
+&lt;li&gt;No micromanagement, no screen trackers&lt;/li&gt;
+&lt;li&gt;Direct work with clients, most of them with technical backgrounds&lt;/li&gt;
+&lt;li&gt;Ongoing support from your application through every project, plus a community of engineers from 75+ countries&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;Who we’re looking for&lt;br&gt;Senior React &amp;amp; Python Developers with:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;5+ years of software development experience.&lt;/li&gt;
+&lt;li&gt;Relevant commercial experience, meeting one of these combinations:&lt;br&gt;React.js 3+ years &amp;amp; Python 3+ years&lt;br&gt;React.js 2+ years &amp;amp; Python 5+ years&lt;br&gt;React.js 5+ years &amp;amp; Python 2+ years&lt;/li&gt;
+&lt;li&gt;Experience with AWS, GCP, or Azure is required.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;Senior Node &amp;amp; React Developers with:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;5+ years of software development experience&lt;/li&gt;
+&lt;li&gt;Relevant commercial experience, meeting one of these combinations:&lt;br&gt;React.js: 3+ years, Node.js: 5+ years&lt;br&gt;React.js: 5+ years, Node.js: 3+ years&lt;/li&gt;
+&lt;li&gt;2+ years of commercial experience with Next.js&lt;/li&gt;
+&lt;li&gt;Expertise in TypeScript, AWS and AI-assisted coding is a must.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;Senior Ruby &amp;amp; React Developers with:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;5+ years of software development experience&lt;/li&gt;
+&lt;li&gt;Relevant commercial experience, meeting one of these combinations:&lt;br&gt;React.js: 2+ years, Ruby/Ruby on Rails: 5+ years&lt;br&gt;React.js: 5+ years, Ruby/Ruby on Rails: 2+ years&lt;/li&gt;
+&lt;li&gt;Experience with AWS, GCP, or Azure is required.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;Other requirements:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;You own problems end-to-end: you identify the issue, design and build the solution, and ship it to production.&lt;/li&gt;
+&lt;li&gt;You can demonstrate business impact with concrete results (e.g., faster processing, lower costs, more users, fewer incidents).&lt;/li&gt;
+&lt;li&gt;You have advanced English: you discuss business topics, explain your decisions, raise issues early, and present yourself and your results confidently on client calls.&lt;/li&gt;
+&lt;li&gt;You work remotely on a full-time basis and deliver independently, without close supervision.&lt;/li&gt;
+&lt;li&gt;You ramp up quickly and start shipping within your first few weeks.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;How it works&lt;/strong&gt;&lt;/p&gt;
+&lt;ol&gt;
+&lt;li&gt;Apply and complete your profile&lt;/li&gt;
+&lt;li&gt;Verify your role&lt;/li&gt;
+&lt;li&gt;Once approved, we match you with a project. Typical time to first project: 3 weeks&lt;/li&gt;
+&lt;/ol&gt;
+&lt;p&gt;Ready? Apply and join the &lt;a href="https://lemon.io/for-developers/?utm_source=weworkremotely&amp;amp;utm_medium=job_ad&amp;amp;utm_campaign=supply_en_react_node/python/ruby_nov_2026_job_ad"&gt;Lemon.io&lt;/a&gt; community.&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;NOT YOUR TECH STACK?&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;We’re placing senior tech professionals with 4+ years of commercial experience in the following roles: Data Analyst, Site Reliability Engineer, Data Engineer, Back-end: Golang Developer, Architect (back-end: Golang &amp;amp; Python), Back-end: TypeScript Developer, DevOps, Network Operations Engineer, Storage Engineer, Back-end: Python &amp;amp; LLM Developer, Full-Stack/Mobile: React Native &amp;amp; Node Developer, Full-Stack: Web &amp;amp; Blockchain Developer, AI Engineer, Full-Stack/Mobile: React &amp;amp; Node &amp;amp; React Native Developer, UI/UX Designer, Full-Stack: React &amp;amp; .NET Developer, Front-end: Vue &amp;amp; Nuxt Developer, Full-Stack: Angular &amp;amp; .NET Developer, Full-Stack: Vue &amp;amp; .NET Developer, Full-Stack: React &amp;amp; Python &amp;amp; Node Developer, Full-Stack: Python &amp;amp; Vue Developer, Platform Engineer, Embedded Software Engineer, Back-end: Node &amp;amp; TypeScript Developer, Back-end: Magento 2 Developer, Full-Stack: PHP &amp;amp; Angular Developer, Blockchain: Solidity Developer, Full-Stack: Svelte Developer, Unreal Engine Engineer, Full-Stack: React &amp;amp; Golang Developer, Mobile: iOS &amp;amp; Android Developer, Full-Stack: Angular &amp;amp; Node Developer, Animator, Blockchain: Solana Developer, C++, Electron Developer, Project Manager, Product Manager, Machine Learning Engineer, Forward Deployed Engineer, MLOps, Back-end: Python &amp;amp; Node Developer, Back-end: Rust Developer, Back-end: Golang Developer, Shopify Developer, WordPress Developer, Scala Developer, Full-Stack: React Native &amp;amp; Ruby Developer, Full-Stack: React Native &amp;amp; Python Developer, AI Automation Architect, Manual QA, Data Architect. Reach out!&lt;/p&gt;
+&lt;p&gt;We do not provide visa assistance, and our cooperation model does not include the benefits typically offered with direct hire.&lt;/p&gt;
+&lt;p&gt;We work with developers based in 75+ eligible countries across Europe, Latin America and the Caribbean, the U.S. and Canada, selected countries in Asia and the Middle East (Japan, Singapore, South Korea, the Philippines, Indonesia, Malaysia, Vietnam, Thailand, Saudi Arabia, the UAE, and Israel), Oceania (Australia, New Zealand, and Papua New Guinea), and Africa (Morocco and South Africa).&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/lemon-io-senior-react-full-stack-developer-8?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs"&gt;https://weworkremotely.com/remote-jobs/lemon-io-senior-react-full-stack-developer-8?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Thu, 19 Nov 2026 16:12:15 +0000</pubDate>
+      <guid>https://weworkremotely.com/remote-jobs/lemon-io-senior-react-full-stack-developer-8</guid>
+      <link>https://weworkremotely.com/remote-jobs/lemon-io-senior-react-full-stack-developer-8?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-full-stack-programming-jobs</link>
+    </item>
+<item>
+      <media:content url="https://wwr-pro.s3.amazonaws.com/logos/0171/6817/logo.gif" type="image/png"/>
+      <title>Elvoro: AI Creative Engineer (Social Media)</title>
+      <region>Anywhere in the World</region>
+      <category>Back-End Programming</category>
+      <description>&lt;img src="https://we-work-remotely.imgix.net/logos/0171/6817/logo.gif?ixlib=rails-4.0.0&amp;w=50&amp;h=50&amp;dpr=2&amp;fit=fill&amp;auto=compress" /&gt;
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; Elvoro
+    &lt;br /&gt;&lt;strong&gt;URL:&lt;/strong&gt; &lt;a href="https://elvoro.com/"&gt;https://elvoro.com/&lt;/a&gt;
+&lt;/p&gt;
+
+&lt;h2&gt;Python AI Creative Engineer (Social Media) – Elvoro Ltd&lt;/h2&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Engagement:&lt;/strong&gt; Project-based contract with planned expansion to Full-time&lt;br&gt;&lt;strong&gt;Location:&lt;/strong&gt; Remote, Worldwide&lt;br&gt;&lt;strong&gt;Compensation:&lt;/strong&gt; To be agreed&lt;/p&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h3&gt;&lt;strong&gt;About &amp;amp; Mission&lt;/strong&gt;&lt;/h3&gt;
+&lt;p&gt;Elvoro is a founder-led AI social media marketing and advertising company. We are on an important mission to deliver the world’s best AI-native marketing solutions to our clients for remarkable business growth (without AI slop). The AI revolution has changed what’s possible and our proprietary system, built around 100+ API’s, makes it work. We are now looking for an &lt;strong&gt;expert engineer with exceptional creative taste&lt;/strong&gt; to lead this system.&lt;/p&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h3&gt;&lt;strong&gt;Responsibilities&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Lead the codebase and creative output of Elvoro’s proprietary social media engine&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Turn client briefs into large-scale short-form videos, carousels, static posts and ads&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Use your exceptional creative taste, knowledge on what type of content goes viral and converts well on social media, and large amounts of performance data to continuously, independently refine and improve the codebase to produce better content output.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Schedule-post our high-quality content across numerous accounts using social media APIs&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Capture performance data via official APIs and use your creative taste and content conversion knowledge to refine content quality and test new creatives&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Maintain and extend the production codebase. Integrate numerous media and publishing APIs, test changes and monitor failures and cost per approved post&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Fix weak creative hooks, ai slop and pacing and product inaccuracies. Turn successful results into reusable yet unique systems&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Refine, manage and improve our code pipelines that produce thousands of different social media posts using unique processes&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h3&gt;&lt;strong&gt;Tech Stack Qualifications&lt;/strong&gt;&lt;/h3&gt;
+&lt;p&gt;Professional software engineering experience building and maintaining large production codebases.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Advanced &lt;strong&gt;Python&lt;/strong&gt;&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;REST API integrations OAuth 2.0 (eg: Anthropic, Runway, SpaceXSI, Instagram, ...)&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Video, audio and image processing (FFmpeg, MoviePy, Pillow, ...)&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Google Cloud Storage (GCS)&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Git, GitHub, GitHub Actions&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Preferred: SQL, HTML/CSS, JavaScript (React)&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h3&gt;&lt;strong&gt;AI-Native Workflow Qualifications&lt;/strong&gt;&lt;/h3&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;Strong prompt engineering skills. Proactively using AI for efficiency, speed, and quality. Agents such as: Claude Code, Cursor/xAI, Codex, etc.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Judgment to manually review AI output and full accountability for all AI-generated code.&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;
+&lt;h3&gt;&lt;strong&gt;Benefits&lt;/strong&gt;&lt;/h3&gt;
+&lt;p&gt;You get to lead Elvoro’s proprietary AI marketing engine and shape its technical and creative direction alongside the founder. An engineer previously working with Elvoro's founder has now gained a high-level job at Meta. Build a track record leading both engineering and creative production. You’ll lead campaigns for many established consumer brands and learn firsthand which creative decisions build brand awareness with hundreds of millions of views across social media and what turns attention into conversions such as sales and signups. The advantages of an ambitious, early stage startup: Work remotely from anywhere, at any time, on your own terms. Join a straightforward, no-nonsense environment focused on efficiency and results. Impact the world of marketing, get things done with the founder as your only approval point and see your ideas positively impact client campaigns. The codebase you are leading in this job has been built by engineers from TikTok and Stanford.&lt;/p&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/elvoro-ai-creative-engineer-social-media?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-back-end-programming-jobs"&gt;https://weworkremotely.com/remote-jobs/elvoro-ai-creative-engineer-social-media?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-back-end-programming-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Wed, 18 Nov 2026 00:12:31 +0000</pubDate>
+      <guid>https://weworkremotely.com/remote-jobs/elvoro-ai-creative-engineer-social-media</guid>
+      <link>https://weworkremotely.com/remote-jobs/elvoro-ai-creative-engineer-social-media?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-back-end-programming-jobs</link>
+    </item>
+<item>
+      <title>Fin: Director, Solutions Engineering</title>
+      <region>Anywhere in the World</region>
+      <category>Full-Stack Programming</category>
+      <description>
+
+&lt;p&gt;
+  &lt;strong&gt;Headquarters:&lt;/strong&gt; NYC, Remote; San Francisco, California
+&lt;/p&gt;
+
+&lt;div class="content-intro"&gt;&lt;p&gt;&lt;a href="https://fin.ai/"&gt;Fin&lt;/a&gt;, now part of Salesforce, is on a mission to help businesses provide perfect customer experiences.&lt;/p&gt;
+&lt;p&gt;Our AI Agent Fin is the highest-performing AI Customer Agent on the market today, enabling businesses to deliver impeccable, always-on customer support across the customer journey, from service, to sales, to ecommerce. Powered by our own AI models, Fin resolves complex customer issues end-to-end across every channel, with minimal set-up and integration. Fin can also be combined with our natively integrated Intercom help desk, giving modern support teams one single system.&lt;/p&gt;
+&lt;p&gt;Together with Salesforce, the #1 AI CRM, where humans with agents drive customer success, we're building the future of customer experience. Here, ambition meets action. Tech meets trust. And innovation isn't a buzzword, it's a way of life. The world of work as we know it is changing, and we're looking for Trailblazers who are passionate about bettering business and the world through AI.&lt;/p&gt;
+&lt;p&gt;Ready to level up your career at the company leading workforce transformation in the agentic era? You're in the right place. Agentforce is the future of AI, and you are the future of Salesforce.&lt;/p&gt;&lt;/div&gt;&lt;h2&gt;What's the opportunity?&amp;nbsp;&lt;/h2&gt;
+&lt;p&gt;We’re seeking a transformational Solutions Engineering leader to lead our Mid Market and Enterprise SE teams in North America. You’ll be a pivotal figure in helping Intercom scale its AI-driven support platform to some of the world’s most well-known brands. This role will shape how we engage with large, complex organizations, defining our go-to-market, building a world-class team, and delivering tangible customer outcomes through innovation and credibility.&lt;/p&gt;
+&lt;p&gt;This role is both strategic and hands-on. You will lead a Solutions Engineering team focused on winning complex deals, creating vertical-specific solution architectures, and building repeatable playbooks. We believe in leaders who are open to be a player and a coach, regardless of seniority. You’ll collaborate closely with Sales, Success, Product, Engineering, and Services to deliver customer transformation through Intercom’s AI-first platform – be it through strategic guidance as a senior leader on the team, or securing deals with your own technical credibility where needed.&lt;/p&gt;
+&lt;h2&gt;What will I be doing?&amp;nbsp;&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;Define and evolve the strategic vision and go-to-market (GTM) approach for the Solutions Engineering function.&lt;/li&gt;
+&lt;li&gt;Lead, coach, and scale a high-performing SE team across global regions and core verticals.&lt;/li&gt;
+&lt;li&gt;Operate as a player-coach, actively engaging in strategic deals while developing team capabilities.&lt;/li&gt;
+&lt;li&gt;Support complex, six-figure sales cycles with technical guidance, architecture, demos, and product evaluation support, as well as sales expertise.&lt;/li&gt;
+&lt;li&gt;Serve as a trusted technical advisor and executive point of contact for large customers.&lt;/li&gt;
+&lt;li&gt;Partner closely with Sales, Product, Marketing, and R&amp;amp;D to shape verticalized GTM motions and solution strategy.&lt;/li&gt;
+&lt;li&gt;Champion a customer-obsessed culture across the pre-sales journey – from outbound to implementation.&lt;/li&gt;
+&lt;li&gt;Lead discovery, design, and delivery of tailored technical solutions, including PoCs and business value assessments.&lt;/li&gt;
+&lt;li&gt;Build reusable, scalable solution frameworks, and industry-specific technical assets.&lt;/li&gt;
+&lt;li&gt;Advocate for customer needs and insights internally to influence product roadmap and prioritization.&lt;/li&gt;
+&lt;li&gt;Represent Intercom and the SE function externally through executive meetings and strategic events.&lt;/li&gt;
+&lt;li&gt;Foster strong relationships with C-level stakeholders, translating AI product capabilities into tangible business impact.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;What skills do I need?&amp;nbsp;&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;5+ years of pre-sales experience as a Sales Engineer, Solutions Engineer/Architect, or related individual contributor role.&lt;/li&gt;
+&lt;li&gt;Having 3+ years of experience leading technical pre-sales teams, with a proven track record of hiring, mentoring, and managing high-performing teams.&lt;/li&gt;
+&lt;li&gt;Ideally, experience selling AI, data, or highly technical products; or at the very least, deep curiosity and utilization of AI on your day-to-day.&lt;/li&gt;
+&lt;li&gt;Comfortable with ambiguity in environments with an ability to stay focused and thrive under pressure while working with customers to solve their most challenging issues.&lt;/li&gt;
+&lt;li&gt;Have a humble attitude, and a passion to help others, with a willingness to learn whatever it takes to support the team and help our customers thrive.&lt;/li&gt;
+&lt;li&gt;A track record of consistently delivering revenue numbers, producing accurate forecasts, while maintaining a focus on team development and growth&lt;/li&gt;
+&lt;li&gt;Excellent communication and presentation skills&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The OTE salary range for candidates within the San Francisco Bay Area or NYC is $328,500-$392,375. Actual base pay will depend on a variety of factors such as education, skills, experience, location, etc. The base pay range is subject to change and may be modified in the future. All regular employees may also be eligible for the corporate bonus program or a sales incentive (target included in OTE) as well as stock in the form of Restricted Stock Units (RSUs).&amp;nbsp;&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;#LI-Hybrid&lt;/p&gt;&lt;div class="content-conclusion"&gt;&lt;p&gt;&lt;strong&gt;Unleash Your Potential&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;When you join Salesforce, you’ll be limitless in all areas of your life. Our benefits and resources support you to find balance and be your best, and our AI agents accelerate your impact so you can do your best. Together, we’ll bring the power of Agentforce to organizations of all sizes and deliver amazing experiences that customers love. Apply today to not only shape the future — but to redefine what’s possible — for yourself, for AI, and the world.&lt;/p&gt;
+&lt;p&gt;In the United States, compensation offered will be determined by factors such as location, job level, job-related knowledge, skills, and experience. Certain roles may be eligible for incentive compensation, equity, and benefits. At Fin, we want to give people what they need to do the best work of their careers. Our benefits and programs are designed to support your health and wellbeing, your family, your time away from work, and your financial future. Offerings vary by location in line with local practices and requirements. Learn more about working at Fin and the benefits we offer at&lt;a href="http://fin.ai/careers"&gt; fin.ai/careers&lt;/a&gt;. Pursuant to the San Francisco Fair Chance Ordinance and the Los Angeles Fair Chance Initiative for Hiring, Salesforce will consider for employment qualified applicants with arrest and conviction records.&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;&lt;strong&gt;Policies&amp;nbsp;&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Fin has a hybrid working policy. We believe that working in person helps us stay connected, collaborate easier and create a great culture while still providing flexibility to work from home. We expect employees to be in the office at least three days per week.&lt;/p&gt;
+&lt;p&gt;We have a radically open and accepting culture at Fin. We avoid spending time on divisive subjects to foster a safe and cohesive work environment for everyone. As an organization, our policy is to not advocate on behalf of the company or our employees on any social or political topics out of our internal or external communications. We respect personal opinion and expression on these topics on personal social platforms on personal time, and do not challenge or confront anyone for their views on non-work related topics. Our goal is to focus on doing incredible work to achieve our goals and unite the company through our&amp;nbsp;&lt;a href="https://www.intercom.com/careers"&gt;core values&lt;/a&gt;.&amp;nbsp;&amp;nbsp;&lt;/p&gt;
+&lt;p&gt;Salesforce is an equal opportunity employer and maintains a policy of non-discrimination with all employees and applicants for employment. What does that mean exactly? It means that at Salesforce, we believe in equality for all. And we believe we can lead the path to equality in part by creating a workplace that’s inclusive, and free from discrimination.&amp;nbsp;&lt;a href="https://www.eeoc.gov/know-your-rights-workplace-discrimination-illegal"&gt;Know your rights: workplace discrimination is illegal.&lt;/a&gt; Any employee or potential employee will be assessed on the basis of merit, competence and qualifications – without regard to race, religion, color, national origin, sex, sexual orientation, gender expression or identity, transgender status, age, disability, veteran or marital status, political viewpoint, or other classifications protected by law. This policy applies to current and prospective employees, no matter where they are in their Salesforce employment journey. It also applies to recruiting, hiring, job assignment, compensation, promotion, benefits, training, assessment of job performance, discipline, termination, and everything in between. Recruiting, hiring, and promotion decisions at Salesforce are fair and based on merit. The same goes for compensation, benefits, promotions, transfers, reduction in workforce, recall, training, and education.&lt;/p&gt;
+&lt;p&gt;&amp;nbsp;&lt;/p&gt;&lt;/div&gt;
+
+&lt;p&gt;&lt;strong&gt;To apply:&lt;/strong&gt; &lt;a href="https://weworkremotely.com/remote-jobs/fin-director-solutions-engineering?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs"&gt;https://weworkremotely.com/remote-jobs/fin-director-solutions-engineering?utm_source=rss&amp;amp;utm_medium=feed&amp;amp;utm_campaign=remote-full-stack-programming-jobs&lt;/a&gt;&lt;/p&gt;
+</description>
+      <pubDate>Thu, 19 Nov 2026 18:31:23 +0000</pubDate>
+      <guid>https://weworkremotely.com/remote-jobs/fin-director-solutions-engineering</guid>
+      <link>https://weworkremotely.com/remote-jobs/fin-director-solutions-engineering?utm_source=rss&amp;utm_medium=feed&amp;utm_campaign=remote-full-stack-programming-jobs</link>
+    </item>
+</channel></rss>

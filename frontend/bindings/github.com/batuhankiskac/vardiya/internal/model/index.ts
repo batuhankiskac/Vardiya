@@ -5,6 +5,7 @@ export {
     ATS,
     EmploymentType,
     Remote,
+    SourceKind,
     UserState
 } from "./models.js";
 

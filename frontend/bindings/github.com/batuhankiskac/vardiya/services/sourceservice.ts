@@ -14,11 +14,28 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as collect$0 from "../internal/collect/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as model$0 from "../internal/model/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * AddCompany adds a user company and returns its slug. It does not fetch.
+ */
+export function AddCompany(name: string, ats: model$0.ATS, board: string, region: string): $CancellablePromise<string> {
+    return $Call.ByID(2697270651, name, ats, board, region);
+}
+
+/**
+ * AutoRefreshHours returns the scheduled refresh interval (0 = off).
+ */
+export function AutoRefreshHours(): $CancellablePromise<number> {
+    return $Call.ByID(3645543436);
+}
 
 /**
  * FetchAll starts fetching every company in the background.
@@ -54,6 +71,46 @@ export function ListSources(): $CancellablePromise<model$0.SourceStatus[] | null
  */
 export function Progress(): $CancellablePromise<model$0.FetchProgress> {
     return $Call.ByID(1351697174);
+}
+
+/**
+ * RemoveCompany deletes a user-added company (curated ones can only be
+ * switched off).
+ */
+export function RemoveCompany(slug: string): $CancellablePromise<void> {
+    return $Call.ByID(1992266996, slug);
+}
+
+/**
+ * SetAutoRefreshHours sets the scheduled refresh interval in hours while the
+ * app runs (0 = off).
+ */
+export function SetAutoRefreshHours(hours: number): $CancellablePromise<void> {
+    return $Call.ByID(1675255674, hours);
+}
+
+/**
+ * SetSourceConfig stores the keyword filter and sub-queries of a source. Lines
+ * are trimmed; empty lines are dropped. Takes effect on the next fetch.
+ */
+export function SetSourceConfig(slug: string, keywords: string[] | null, queries: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2683063744, slug, keywords, queries);
+}
+
+/**
+ * SetSourceEnabled switches one source on or off for "fetch all" and
+ * scheduled runs. A disabled source can still be fetched explicitly.
+ */
+export function SetSourceEnabled(slug: string, enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(912267827, slug, enabled);
+}
+
+/**
+ * TestCompany fetches a board once (nothing is stored) so the user can check
+ * an ATS type + slug before adding it.
+ */
+export function TestCompany(ats: model$0.ATS, board: string, region: string): $CancellablePromise<collect$0.ProbeResult> {
+    return $Call.ByID(1214548396, ats, board, region);
 }
 
 /**

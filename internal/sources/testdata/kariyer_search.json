@@ -1,0 +1,221 @@
+{
+ "data": {
+  "jobs": {
+   "items": [
+    {
+     "id": 4610004,
+     "title": "Mali ve İdari İşler Uzmanı",
+     "companyName": "BOZANKAYA TEKNOLOJİ VE YAZILIM İTHALAT VE İHRACAT ANONİM ŞİRKETİ",
+     "jobUrl": "/is-ilani/bozankaya-teknoloji-ve-yazilim-ithalat-ve-ihracat-mali-ve-idari-isler-uzmani-4610004",
+     "companyUrl": "/firma-profil/bozankaya-teknoloji-ve-yazilim-ithalat-ve-ihracat-431462-498050",
+     "logoUrl": "",
+     "fullPathLogoUrl": "https://img-kariyer.mncdn.com/CandidateDefaultImages/firma-logosuz.png",
+     "locationText": "Ankara",
+     "isSponsored": false,
+     "isRealSponsored": false,
+     "humanReward": false,
+     "workType": "FullTime",
+     "workTypeText": "Tam Zamanlı",
+     "jobDateText": "2 gün",
+     "memberJobStatus": "Default",
+     "isHandicapped": false,
+     "isFavorite": false,
+     "hasVideo": false,
+     "hasIso": false,
+     "companyId": 431462,
+     "profileId": 498050,
+     "jobDateStatus": "Updated",
+     "postingDate": "2026-12-14",
+     "confidential": false,
+     "onlyPublishedOnKariyerNet": true,
+     "isLogoSelected": 0,
+     "showTime": "2026-12-04T16:04",
+     "positionLevel": 4,
+     "allLocations": "Ankara",
+     "squareLogoUrl": "https://img-kariyer.mncdn.com/mnresize/150/150/UploadFiles/Clients/SquareLogo/462/431462_323752.jpeg",
+     "isDisaster": false,
+     "workModel": "OnSite",
+     "isEasyApply": false,
+     "jobCode": "RF-MU37614",
+     "sectors": [
+      {
+       "code": "001000000",
+       "name": "Bilişim"
+      }
+     ],
+     "locations": [
+      {
+       "countryId": "65",
+       "countryName": "Türkiye",
+       "cityId": "6",
+       "cityName": "Ankara",
+       "jobTownLocationList": [
+        {
+         "townId": "73",
+         "townName": "Sincan"
+        }
+       ]
+      }
+     ],
+     "appliedDetail": null,
+     "positionId": 10838,
+     "positionName": "Mali ve İdari İşler Uzmanı",
+     "algorithmName": null,
+     "sponsoredScore": 5.410762781e-06,
+     "calculatedFromScore": true,
+     "jobRecommendationModel": null,
+     "topApplicant": null,
+     "chips": [],
+     "versionId": 1,
+     "isRedirect": false,
+     "isSimilarPosition": false,
+     "memberJobInteractionDate": null,
+     "redirectedInformation": null,
+     "preferenceMatch": null
+    },
+    {
+     "id": 4615045,
+     "title": "Yazılım Test Sorumlusu (Yarı Zamanlı, Uzaktan)",
+     "companyName": "NG ARAŞTIRMA İNTERNET HİZMETLERİ",
+     "jobUrl": "/is-ilani/ng-arastirma-internet-hizmetleri-yazilim-test-sorumlusu-yari-zamanli-uzaktan-4615045",
+     "companyUrl": "/firma-profil/ng-arastirma-internet-hizmetleri-62159-40038",
+     "logoUrl": "",
+     "fullPathLogoUrl": "https://img-kariyer.mncdn.com/CandidateDefaultImages/firma-logosuz.png",
+     "locationText": "İstanbul(Asya)",
+     "isSponsored": false,
+     "isRealSponsored": false,
+     "humanReward": false,
+     "workType": "PartTime",
+     "workTypeText": "Yarı Zamanlı / Part Time",
+     "jobDateText": "20 saat",
+     "memberJobStatus": "Default",
+     "isHandicapped": false,
+     "isFavorite": false,
+     "hasVideo": false,
+     "hasIso": false,
+     "companyId": 62159,
+     "profileId": 40038,
+     "jobDateStatus": "Updated",
+     "postingDate": "2026-12-15",
+     "confidential": false,
+     "onlyPublishedOnKariyerNet": true,
+     "isLogoSelected": 0,
+     "showTime": "2026-12-15T02:49",
+     "positionLevel": 5,
+     "allLocations": "İstanbul(Asya)",
+     "squareLogoUrl": "https://img-kariyer.mncdn.com/mnresize/150/150/UploadFiles/Clients/SquareLogo/159/62159_307572.jpeg",
+     "isDisaster": false,
+     "workModel": "Remote",
+     "isEasyApply": false,
+     "jobCode": "RF-WJ38705",
+     "sectors": [
+      {
+       "code": "001001000",
+       "name": "İnternet"
+      }
+     ],
+     "locations": [
+      {
+       "countryId": "65",
+       "countryName": "Türkiye",
+       "cityId": "82",
+       "cityName": "İstanbul(Asya)",
+       "jobTownLocationList": [
+        {
+         "townId": "1722",
+         "townName": "Ataşehir"
+        }
+       ]
+      }
+     ],
+     "appliedDetail": null,
+     "positionId": 3087,
+     "positionName": "Yazılım Test Uzmanı",
+     "algorithmName": null,
+     "sponsoredScore": 5.386339825e-06,
+     "calculatedFromScore": true,
+     "jobRecommendationModel": null,
+     "topApplicant": null,
+     "chips": [],
+     "versionId": 1,
+     "isRedirect": false,
+     "isSimilarPosition": false,
+     "memberJobInteractionDate": null,
+     "redirectedInformation": null,
+     "preferenceMatch": null
+    },
+    {
+     "id": 4493869,
+     "title": "Otel Satış ve Pazarlama Uzmanı",
+     "companyName": "GREEN ANADOLU YATIRIM GAYRİMENKUL VE TUR. DIŞ TİC.LTD ŞTİ",
+     "jobUrl": "/is-ilani/green-anadolu-yatirim-gayrimenkul-ve-tur-dis-tic-otel-satis-ve-pazarlama-uzmani-4493869",
+     "companyUrl": "/firma-profil/green-anadolu-yatirim-gayrimenkul-ve-tur-dis-tic-160556-85274",
+     "logoUrl": "160556_173453.jpg",
+     "fullPathLogoUrl": "https://img-kariyer.mncdn.com/UploadFiles/Clients/Logolar/160556_173453.jpg",
+     "locationText": "Yalova",
+     "isSponsored": false,
+     "isRealSponsored": false,
+     "humanReward": false,
+     "workType": "FullTime",
+     "workTypeText": "Tam Zamanlı",
+     "jobDateText": "10 saat",
+     "memberJobStatus": "Default",
+     "isHandicapped": false,
+     "isFavorite": false,
+     "hasVideo": false,
+     "hasIso": false,
+     "companyId": 160556,
+     "profileId": 85274,
+     "jobDateStatus": "New",
+     "postingDate": "2026-12-16",
+     "confidential": false,
+     "onlyPublishedOnKariyerNet": true,
+     "isLogoSelected": 0,
+     "showTime": "2026-12-16T12:49",
+     "positionLevel": 0,
+     "allLocations": "Yalova",
+     "squareLogoUrl": "",
+     "isDisaster": false,
+     "workModel": "Hybrid",
+     "isEasyApply": false,
+     "jobCode": "RF-EJ85346",
+     "sectors": [
+      {
+       "code": "019000000",
+       "name": "Turizm"
+      }
+     ],
+     "locations": [
+      {
+       "countryId": "65",
+       "countryName": "Türkiye",
+       "cityId": "77",
+       "cityName": "Yalova",
+       "jobTownLocationList": [
+        {
+         "townId": "975",
+         "townName": "Çınarcık"
+        }
+       ]
+      }
+     ],
+     "appliedDetail": null,
+     "positionId": 8691,
+     "positionName": "Satış ve Pazarlama Uzmanı",
+     "algorithmName": null,
+     "sponsoredScore": 5.436216382e-06,
+     "calculatedFromScore": false,
+     "jobRecommendationModel": null,
+     "topApplicant": null,
+     "chips": [],
+     "versionId": 3,
+     "isRedirect": false,
+     "isSimilarPosition": false,
+     "memberJobInteractionDate": null,
+     "redirectedInformation": null,
+     "preferenceMatch": null
+    }
+   ]
+  }
+ }
+}

@@ -47,7 +47,15 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	j.Language = DetectLanguage(title + " " + descText)
 	j.RoleCategory = roles.FromTitle(title, j.Department)
 	j.FieldSrc = structuredSources(j, r)
-	j.CanonicalKey = CanonicalKey(c.Slug, title, j.City)
+	if emp := textnorm.Collapse(r.Company); emp != "" {
+		// Aggregator posting: the feed is the source, the employer is the
+		// company. Keying on the employer name lets the same job seen on two
+		// feeds (or a feed and the company's own ATS) merge into one.
+		j.Company = emp
+		j.CanonicalKey = CanonicalKey(emp, title, j.City)
+	} else {
+		j.CanonicalKey = CanonicalKey(c.Slug, title, j.City)
+	}
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
 	return j
 }

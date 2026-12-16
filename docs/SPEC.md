@@ -112,6 +112,23 @@ dark and light themes.
   Each run reranks the top N of the not-yet-fresh candidates, so a second click reaches the next N.
 - **User edits:** `SetUserField` also pins `class_years`, `graduation_window`, `gpa_min`; `MergeExtraction` keeps pinned requirement fields.
 
+## Aggregators, Kariyer.net and source management
+
+- **Feed sources** (`model.ATS.IsFeed()`: aggregators and platforms) are rows of `companies` like ATS boards (slug = ats id, `board: feed`) but the
+  real employer travels in `RawJob.Company` and drives the canonical key, so one job seen on two feeds or on the company's own ATS merges.
+  A feed is never a complete listing: the collector uses `UpsertJobs` (no closing) and `ExpireStale` (postings unseen for 30 days close).
+- **Per-source config** (`companies.keywords`, `companies.queries`, `companies.disabled`, migration 0201): the yaml values only seed a fresh
+  database; edits on the Sources screen survive restarts (`SyncCompanies` never overwrites them). Keyword matching: `sources.MatchKeywords`
+  (word-start match, whole word up to 3 letters, "internal/international" are not "intern").
+- **Attribution/terms:** Remotive (link back + name; 24 h delay; about 4 requests a day, so `MinGap` 6 h), RemoteOK (link back + name),
+  Arbeitnow and Himalayas (link back), We Work Remotely (RSS). The UI shows "via <source>" and the source page as the job link.
+- **Kariyer.net:** `POST candidatewebapigw.kariyer.net/search` (+ `GET /job?jobId=` for description and closing date) needs no auth; found in
+  career-ops docs, re-verified 2026-12-16. Undocumented API, so: >= 2.5 s between requests, 25 rows per search, at most 20 detail requests per
+  run (only for new postings that pass the keyword filter). The HTML pages are bot-protected and never fetched. The keyword search is an
+  AND of word stems and does not accept a city in the phrase (returns 0), so location filtering happens on the returned postings.
+- **User companies:** "Şirket ekle" (ATS type + slug, `TestCompany` fetches once and stores nothing; slug `u-<board>`). Scheduled refresh:
+  setting `sources.auto_refresh_hours` (0 = off), checked every minute while the app runs.
+
 ## Roadmap
 
 Each version must be complete and verified (tests, vet, build, app launches and the new screens work)

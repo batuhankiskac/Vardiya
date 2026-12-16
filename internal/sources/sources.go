@@ -38,6 +38,10 @@ type Request struct {
 	// a single GET send them as If-None-Match / If-Modified-Since.
 	ETag         string
 	LastModified string
+	// Known holds the source ids already stored for this source, so adapters
+	// that need one extra request per posting (Kariyer.net detail) can skip
+	// postings they have seen. May be nil.
+	Known map[string]bool
 }
 
 // Result is the output of one fetch.
@@ -51,16 +55,22 @@ type Result struct {
 // RawJob is a posting as the board describes it. Hint fields carry whatever
 // structured data the board offers; collect.Normalize decides final values.
 type RawJob struct {
-	SourceID        string
-	URL             string
-	ApplyURL        string
-	Title           string
-	Department      string
-	LocationText    string
-	CityHint        string
-	CountryHint     string // ISO-2 code or country name, as the board gives it
-	RemoteHint      model.Remote
-	EmploymentHint  model.EmploymentType
+	SourceID       string
+	URL            string
+	ApplyURL       string
+	Title          string
+	Department     string
+	LocationText   string
+	CityHint       string
+	CountryHint    string // ISO-2 code or country name, as the board gives it
+	RemoteHint     model.Remote
+	EmploymentHint model.EmploymentType
+	// Company is the real employer for aggregator feeds (the Request company
+	// is then the feed itself). Empty for single-company ATS boards.
+	Company string
+	// FilterText is extra text (tags, first words of a comment) that keyword
+	// filters see in addition to Title and Department; it is never stored.
+	FilterText      string
 	DescriptionHTML string // raw board HTML, NOT sanitized
 	PostedAt        string // model.TimeFormat or ""
 	DeadlineAt      string
@@ -181,6 +191,13 @@ func DefaultRegistry() Registry {
 		&Workable{BaseURL: "https://apply.workable.com"},
 		&SmartRecruiters{BaseURL: "https://api.smartrecruiters.com"},
 		&Recruitee{BaseURLPattern: "https://%s.recruitee.com"},
+		&Remotive{BaseURL: "https://remotive.com"},
+		&RemoteOK{BaseURL: "https://remoteok.com"},
+		&Arbeitnow{BaseURL: "https://www.arbeitnow.com", MaxPages: 2},
+		&Himalayas{BaseURL: "https://himalayas.app", MaxPages: 2},
+		&WeWorkRemotely{BaseURL: "https://weworkremotely.com"},
+		&HackerNews{BaseURL: "https://hn.algolia.com"},
+		&Kariyer{BaseURL: "https://candidatewebapigw.kariyer.net", SiteURL: "https://www.kariyer.net", PageSize: 25, DetailLimit: 20},
 	} {
 		r[s.ATS()] = s
 	}

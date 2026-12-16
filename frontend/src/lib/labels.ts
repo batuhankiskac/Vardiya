@@ -25,7 +25,35 @@ export const sourceLabels: Record<string, string> = {
   recruitee: "Recruitee",
   youthall: "Youthall",
   manual: "Elle eklendi",
+  remotive: "Remotive",
+  remoteok: "RemoteOK",
+  arbeitnow: "Arbeitnow",
+  himalayas: "Himalayas",
+  weworkremotely: "We Work Remotely",
+  hackernews: "HN Who is hiring",
+  kariyer: "Kariyer.net",
 };
+
+/** Sources that are feeds of other employers' jobs: the UI says "via <source>" and links back (their terms ask for attribution). */
+export const aggregatorSources = ["remotive", "remoteok", "arbeitnow", "himalayas", "weworkremotely", "hackernews"];
+
+/** What the per-source "queries" list means for a source (hidden when absent). */
+export const queryLabels: Record<string, { title: string; hint: string }> = {
+  kariyer: { title: "Arama ifadeleri", hint: "Her satır ayrı bir Kariyer.net araması (örn. stajyer yazılım istanbul). Aramalar ≥2,5 sn arayla yapılır." },
+  himalayas: { title: "Arama ifadeleri", hint: "Her satır ayrı bir Himalayas araması." },
+  remotive: { title: "Kategoriler", hint: "Remotive kategori kodları (software-dev, data, devops, qa ...)." },
+  weworkremotely: { title: "RSS kategorileri", hint: "weworkremotely.com/categories/<ad>.rss içindeki ad (remote-programming-jobs ...)." },
+};
+
+/** ATS types the "Şirket ekle" dialog accepts. */
+export const addableATS: { value: string; label: string; hint: string }[] = [
+  { value: "greenhouse", label: "Greenhouse", hint: "boards.greenhouse.io/<slug> veya job-boards.greenhouse.io/<slug>" },
+  { value: "lever", label: "Lever", hint: "jobs.lever.co/<slug>" },
+  { value: "ashby", label: "Ashby", hint: "jobs.ashbyhq.com/<slug>" },
+  { value: "workable", label: "Workable", hint: "apply.workable.com/<slug>" },
+  { value: "smartrecruiters", label: "SmartRecruiters", hint: "careers.smartrecruiters.com/<Şirket>" },
+  { value: "recruitee", label: "Recruitee", hint: "<slug>.recruitee.com" },
+];
 
 export const roleLabels: Record<string, string> = {
   software: "Yazılım",
