@@ -22,6 +22,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -153,7 +154,7 @@ func candidates() []string {
 func probe(path string) (Binary, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, path, "--version").Output()
+	out, err := procutil.Quiet(exec.CommandContext(ctx, path, "--version")).Output()
 	if err != nil {
 		return Binary{}, fmt.Errorf("%s çalıştırılamadı: %v", path, err)
 	}
@@ -256,7 +257,7 @@ func (b Binary) compileOpts(ctx context.Context, cv CV, format string, ppi int) 
 	args = append(args, filepath.Join(dir, "cv.typ"), filepath.Join(dir, out))
 	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, b.Path, args...)
+	cmd := procutil.Quiet(exec.CommandContext(ctx, b.Path, args...))
 	cmd.Dir = dir
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

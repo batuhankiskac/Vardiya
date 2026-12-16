@@ -1,7 +1,30 @@
 .task
 .wails
-bin
+bin/
 frontend/dist
 frontend/node_modules
+
+# root binaries and build leftovers
 /vardiya
 /vardiya.exe
+*.syso
+*.exe~
+*.test
+*.out
+*.app
+
+# local data and test outputs
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.bak
+*.tmp
+coverage.out
+/tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

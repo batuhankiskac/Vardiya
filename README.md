@@ -30,6 +30,22 @@ go test ./...                 # adaptör fixture testleri, store/filtre, normali
 go run ./cmd/fetchcheck       # gerçek ağ: tüm listeyi geçici bir db'ye çeker, sayıları yazar
 ```
 
+## CI ve sürüm çıkarma
+
+- **CI** (`.github/workflows/ci.yml`): her push/PR'da Linux'ta çekirdek paketlerin `go vet` + `go test` (cgo'suz), frontend `npm ci && npm run build`
+  ve Linux'tan Windows çapraz derleme + vet. `main` ve etiketlerde ayrıca macOS ve Windows'ta tam vet/test + `wails3 build`; PR'larda
+  dakika tasarrufu için yalnız macOS çalışır. Go modülleri ve npm önbelleğe alınır, wails3 `v3.1.0` kurulur.
+- **Sürüm** (`.github/workflows/release.yml`): `v*` etiketi macOS `.app` (ad-hoc imzalı, zip) ve Windows exe + NSIS kurulum dosyasını
+  (imzasız) derler ve etiketten otomatik notlarla bir GitHub Release'e ekler. `v1.0.0-rc1` gibi tireli etiketler "pre-release" olur.
+
+```sh
+git tag v0.5.0 && git push --tags
+```
+
+Workflow'lar yerelde çalıştırılamaz; sözdizimi için `go install github.com/rhysd/actionlint/cmd/actionlint@latest && actionlint`.
+Yerelde Windows kontrolü: `GOOS=windows go vet $(go list ./... | grep -v /build/)` (`./build/...` Wails'in iOS/Android iskeletleridir, `./...` kullanma).
+Windows'ta GUI uygulaması konsolsuz olduğundan typst/claude/pdftotext alt süreçleri `internal/procutil.Quiet` ile pencere açmadan başlatılır.
+
 ## Düzen
 
 ```
