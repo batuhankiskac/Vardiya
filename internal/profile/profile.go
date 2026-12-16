@@ -52,6 +52,34 @@ type Bullet struct {
 	ID   string   `yaml:"id,omitempty" json:"id"`
 	Text string   `yaml:"text" json:"text"`
 	Tech []string `yaml:"tech,omitempty" json:"tech"`
+	// Evidence is the user's own typed answers a strengthened bullet was
+	// written from (see Strengthen); it grounds the numbers in Text.
+	Evidence string `yaml:"evidence,omitempty" json:"evidence,omitempty"`
+	// Supersedes is the ID of the older bullet this one replaces (set by
+	// "Maddeleri güçlendir"). The old bullet stays in the profile for
+	// history but is no longer offered for selection or rendered next to
+	// its replacement.
+	Supersedes string `yaml:"supersedes,omitempty" json:"supersedes,omitempty"`
+}
+
+// SupersededBy maps each superseded bullet ID to the ID of the bullet that
+// replaces it.
+func SupersededBy(p *Profile) map[string]string {
+	m := map[string]string{}
+	add := func(bs []Bullet) {
+		for _, b := range bs {
+			if b.Supersedes != "" && b.ID != "" {
+				m[b.Supersedes] = b.ID
+			}
+		}
+	}
+	for _, e := range p.Experience {
+		add(e.Bullets)
+	}
+	for _, e := range p.Projects {
+		add(e.Bullets)
+	}
+	return m
 }
 
 // Education is one school entry. Dates are YYYY, YYYY-MM or YYYY-MM-DD; an
@@ -59,8 +87,14 @@ type Bullet struct {
 type Education struct {
 	ID       string  `yaml:"id,omitempty" json:"id"`
 	School   string  `yaml:"school" json:"school"`
+	SchoolEN string  `yaml:"school_en,omitempty" json:"schoolEn,omitempty"`
+	SchoolTR string  `yaml:"school_tr,omitempty" json:"schoolTr,omitempty"`
 	Degree   string  `yaml:"degree,omitempty" json:"degree"` // "Lisans", "Yüksek lisans", "Bachelor" ...
+	DegreeEN string  `yaml:"degree_en,omitempty" json:"degreeEn,omitempty"`
+	DegreeTR string  `yaml:"degree_tr,omitempty" json:"degreeTr,omitempty"`
 	Field    string  `yaml:"field,omitempty" json:"field"`
+	FieldEN  string  `yaml:"field_en,omitempty" json:"fieldEn,omitempty"`
+	FieldTR  string  `yaml:"field_tr,omitempty" json:"fieldTr,omitempty"`
 	Start    string  `yaml:"start,omitempty" json:"start"`
 	End      string  `yaml:"end,omitempty" json:"end"`
 	GPA      float64 `yaml:"gpa,omitempty" json:"gpa"`
@@ -72,14 +106,18 @@ type Education struct {
 
 // Experience is a job, internship or volunteering entry.
 type Experience struct {
-	ID       string   `yaml:"id,omitempty" json:"id"`
-	Company  string   `yaml:"company" json:"company"`
-	Role     string   `yaml:"role" json:"role"`
-	Type     string   `yaml:"type,omitempty" json:"type"` // internship | part_time | full_time | freelance | volunteer
-	Location string   `yaml:"location,omitempty" json:"location"`
-	Start    string   `yaml:"start,omitempty" json:"start"`
-	End      string   `yaml:"end,omitempty" json:"end"`
-	Bullets  []Bullet `yaml:"bullets,omitempty" json:"bullets"`
+	ID        string   `yaml:"id,omitempty" json:"id"`
+	Company   string   `yaml:"company" json:"company"`
+	CompanyEN string   `yaml:"company_en,omitempty" json:"companyEn,omitempty"`
+	CompanyTR string   `yaml:"company_tr,omitempty" json:"companyTr,omitempty"`
+	Role      string   `yaml:"role" json:"role"`
+	RoleEN    string   `yaml:"role_en,omitempty" json:"roleEn,omitempty"`
+	RoleTR    string   `yaml:"role_tr,omitempty" json:"roleTr,omitempty"`
+	Type      string   `yaml:"type,omitempty" json:"type"` // internship | part_time | full_time | freelance | volunteer
+	Location  string   `yaml:"location,omitempty" json:"location"`
+	Start     string   `yaml:"start,omitempty" json:"start"`
+	End       string   `yaml:"end,omitempty" json:"end"`
+	Bullets   []Bullet `yaml:"bullets,omitempty" json:"bullets"`
 }
 
 // Project is a personal, course or open-source project.
@@ -87,6 +125,8 @@ type Project struct {
 	ID      string   `yaml:"id,omitempty" json:"id"`
 	Name    string   `yaml:"name" json:"name"`
 	URL     string   `yaml:"url,omitempty" json:"url"`
+	NameEN  string   `yaml:"name_en,omitempty" json:"nameEn,omitempty"`
+	NameTR  string   `yaml:"name_tr,omitempty" json:"nameTr,omitempty"`
 	Start   string   `yaml:"start,omitempty" json:"start"`
 	End     string   `yaml:"end,omitempty" json:"end"`
 	Tech    []string `yaml:"tech,omitempty" json:"tech"`
@@ -95,14 +135,18 @@ type Project struct {
 
 // SkillGroup groups skills ("Diller", "Araçlar" ...).
 type SkillGroup struct {
-	Name  string  `yaml:"name" json:"name"`
-	Items []Skill `yaml:"items,omitempty" json:"items"`
+	Name   string  `yaml:"name" json:"name"`
+	NameEN string  `yaml:"name_en,omitempty" json:"nameEn,omitempty"`
+	NameTR string  `yaml:"name_tr,omitempty" json:"nameTr,omitempty"`
+	Items  []Skill `yaml:"items,omitempty" json:"items"`
 }
 
 // Skill is one skill with a self-assessed level.
 type Skill struct {
 	ID      string   `yaml:"id,omitempty" json:"id"`
 	Name    string   `yaml:"name" json:"name"`
+	NameEN  string   `yaml:"name_en,omitempty" json:"nameEn,omitempty"`
+	NameTR  string   `yaml:"name_tr,omitempty" json:"nameTr,omitempty"`
 	Level   string   `yaml:"level,omitempty" json:"level"` // beginner | intermediate | advanced
 	Aliases []string `yaml:"aliases,omitempty" json:"aliases"`
 }
@@ -119,6 +163,8 @@ type Language struct {
 type Certification struct {
 	ID     string `yaml:"id,omitempty" json:"id"`
 	Name   string `yaml:"name" json:"name"`
+	NameEN string `yaml:"name_en,omitempty" json:"nameEn,omitempty"`
+	NameTR string `yaml:"name_tr,omitempty" json:"nameTr,omitempty"`
 	Issuer string `yaml:"issuer,omitempty" json:"issuer"`
 	Date   string `yaml:"date,omitempty" json:"date"`
 	URL    string `yaml:"url,omitempty" json:"url"`

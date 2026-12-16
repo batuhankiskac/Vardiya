@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, AlertTriangle, FileUp, Loader2, RotateCcw, Save } from "lucide-react";
+import { AlertCircle, AlertTriangle, FileUp, Languages, Loader2, RotateCcw, Save, Wand2 } from "lucide-react";
 import { ProfileService, profile, type ProfileDoc, type SaveResult, type YAMLCheck } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -9,6 +9,8 @@ import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { ImportDialog } from "./ImportDialog";
 import { MatchSettings } from "./MatchSettings";
+import { StrengthenDialog } from "./StrengthenDialog";
+import { TranslateDialog } from "./TranslateDialog";
 import { TextArea } from "./fields";
 import { AnswersSection, BasicsSection, EducationSection, ExperienceSection, LanguagesSection, PreferencesSection, ProjectsSection, SkillsSection } from "./sections";
 
@@ -62,6 +64,8 @@ export function ProfilePage() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [translateOpen, setTranslateOpen] = useState(false);
+  const [strengthenOpen, setStrengthenOpen] = useState(false);
   const [yamlText, setYamlText] = useState("");
   const [yamlCheck, setYamlCheck] = useState<YAMLCheck | null>(null);
   // profile.yaml exists but does not parse: only the raw YAML tab works until it is repaired.
@@ -229,6 +233,14 @@ export function ProfilePage() {
             <FileUp size={13} />
             CV metninden içe aktar
           </Button>
+          <Button size="sm" variant="outline" disabled={dirty || !!loadError} onClick={() => setTranslateOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Okul, rol, proje, beceri adlarının EN/TR karşılığı"}>
+            <Languages size={13} />
+            Etiketleri çevir
+          </Button>
+          <Button size="sm" variant="outline" disabled={dirty || !!loadError} onClick={() => setStrengthenOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Kısa maddeleri sorularla somutlaştır"}>
+            <Wand2 size={13} />
+            Maddeleri güçlendir
+          </Button>
           <Button size="sm" variant="ghost" disabled={!dirty} onClick={revert}>
             <RotateCcw size={12} />
             Geri al
@@ -287,6 +299,22 @@ export function ProfilePage() {
           </div>
         </ScrollArea>
       </div>
+      <TranslateDialog
+        open={translateOpen}
+        onClose={() => setTranslateOpen(false)}
+        onApplied={(res) => {
+          adopt(res.doc);
+          setMsg("Çeviriler kaydedildi. EN/TR CV'ler artık bu etiketleri kullanır.");
+        }}
+      />
+      <StrengthenDialog
+        open={strengthenOpen}
+        onClose={() => setStrengthenOpen(false)}
+        onApplied={(res) => {
+          adopt(res.doc);
+          setMsg("Güçlendirilen maddeler yeni olgu olarak eklendi; cevapların kanıt olarak saklandı.");
+        }}
+      />
       <ImportDialog
         open={importOpen}
         onClose={() => setImportOpen(false)}

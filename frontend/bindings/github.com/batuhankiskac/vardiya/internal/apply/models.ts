@@ -169,6 +169,32 @@ export interface Keyword {
 }
 
 /**
+ * LangVariant is a CV rendered in a language other than the package's.
+ */
+export interface LangVariant {
+    "lang": string;
+
+    /**
+     * the PDF written to the application folder
+     */
+    "path": string;
+    "pages": number;
+
+    /**
+     * plain-text CV
+     */
+    "text": string;
+    "bullets": BulletView[] | null;
+    "flagErrors": number;
+    "flagWarns": number;
+
+    /**
+     * profile labels without a variant for the language
+     */
+    "missingLabels": number;
+}
+
+/**
  * Letter is the cover letter. FactIDs are the facts it cites.
  */
 export interface Letter {
@@ -180,6 +206,17 @@ export interface Letter {
      * the user's motivation note it was written from
      */
     "note": string;
+}
+
+/**
+ * LinkedInResult is a headline and About suggestion with validator flags.
+ */
+export interface LinkedInResult {
+    "lang": string;
+    "headline": string;
+    "about": string;
+    "factIds": string[] | null;
+    "flags": Flag[] | null;
 }
 
 /**
@@ -230,6 +267,11 @@ export interface View {
      * en | tr
      */
     "lang": string;
+
+    /**
+     * classic | modern (see typst.NormTemplate)
+     */
+    "template": string;
     "selection": Selection;
     "bullets": Bullet[] | null;
     "letter": Letter;

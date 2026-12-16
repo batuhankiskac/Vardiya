@@ -429,6 +429,7 @@ type ApplicationRow struct {
 	Bullets        string `json:"bullets"`
 	Letter         string `json:"letter"`
 	Answers        string `json:"answers"`
+	Template       string `json:"template"` // classic | modern
 	ProfileVersion string `json:"profileVersion"`
 	PDFPath        string `json:"pdfPath"`
 	CreatedAt      string `json:"createdAt"`

@@ -46,7 +46,9 @@ var ErrNotFound = errors.New("typst bulunamadı")
 
 // CV is the whole document handed to the template.
 type CV struct {
-	Lang     string    `json:"lang"` // "en" | "tr"
+	Lang     string    `json:"lang"`     // "en" | "tr"
+	Template string    `json:"template"` // "classic" | "modern"
+	Density  int       `json:"density"`  // -1 compact, 0 normal, 1 spacious
 	FontSize float64   `json:"fontSize"`
 	Name     string    `json:"name"`
 	Contact  []Contact `json:"contact"`
@@ -161,40 +163,65 @@ func probe(path string) (Binary, error) {
 	return Binary{Path: path, Version: strings.TrimSpace(string(out))}, nil
 }
 
+// Templates.
+const (
+	TemplateClassic = "classic"
+	TemplateModern  = "modern"
+)
+
+// NormTemplate maps anything unknown (or empty) to the classic template.
+func NormTemplate(t string) string {
+	if t == TemplateModern {
+		return TemplateModern
+	}
+	return TemplateClassic
+}
+
 // Result is a rendered PDF.
 type Result struct {
 	PDF      []byte
 	Pages    int
 	FontSize float64 // the size the fit loop settled on
+	Density  int     // the density the fit loop settled on
 }
 
-// fitSizes are tried in order until the CV fits one page.
-var fitSizes = []float64{10.5, 10, 9.5, 9, 8.5}
+// fitStep is one font size / spacing combination of the fit loop.
+type fitStep struct {
+	size    float64
+	density int
+}
+
+// fitSteps run from roomy to tight: the first one that fits one page wins,
+// so a short CV is set large and airy instead of leaving half the page empty,
+// and a long one is squeezed step by step.
+var fitSteps = []fitStep{
+	{11, 1}, {10.5, 1}, {11, 0}, {10.5, 0}, {10, 0}, {10, -1}, {9.5, -1}, {9, -1}, {8.5, -1},
+}
 
 // PageCounter counts the pages of a PDF (injected so this package does not
 // depend on a PDF library; see apply.PDFPages).
 type PageCounter func(pdf []byte) (int, error)
 
-// Render compiles the CV to PDF. When cv.FontSize is 0 the font size is
-// reduced step by step until the CV fits one page (a student CV should);
-// if it still does not fit, the smallest size is returned with Pages > 1 so
-// the caller can warn.
+// Render compiles the CV to PDF. When cv.FontSize is 0 the font size and
+// spacing density are chosen automatically: the roomiest combination that
+// still fits one page (a student CV should). If even the tightest does not
+// fit, it is returned with Pages > 1 so the caller can warn.
 func (b Binary) Render(ctx context.Context, cv CV, pages PageCounter) (Result, error) {
 	if cv.FontSize > 0 {
 		pdf, err := b.compile(ctx, cv, "pdf")
 		if err != nil {
 			return Result{}, err
 		}
-		return Result{PDF: pdf[0], Pages: count(pages, pdf[0]), FontSize: cv.FontSize}, nil
+		return Result{PDF: pdf[0], Pages: count(pages, pdf[0]), FontSize: cv.FontSize, Density: cv.Density}, nil
 	}
 	var last Result
-	for _, size := range fitSizes {
-		cv.FontSize = size
+	for _, st := range fitSteps {
+		cv.FontSize, cv.Density = st.size, st.density
 		out, err := b.compile(ctx, cv, "pdf")
 		if err != nil {
 			return Result{}, err
 		}
-		last = Result{PDF: out[0], Pages: count(pages, out[0]), FontSize: size}
+		last = Result{PDF: out[0], Pages: count(pages, out[0]), FontSize: st.size, Density: st.density}
 		if last.Pages <= 1 {
 			return last, nil
 		}
@@ -220,7 +247,7 @@ func (b Binary) PNG(ctx context.Context, cv CV, ppi int, pages PageCounter) ([][
 	if err != nil {
 		return nil, res, err
 	}
-	cv.FontSize = res.FontSize
+	cv.FontSize, cv.Density = res.FontSize, res.Density
 	if ppi <= 0 {
 		ppi = 110
 	}
@@ -238,6 +265,7 @@ func (b Binary) compileOpts(ctx context.Context, cv CV, format string, ppi int) 
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
+	cv.Template = NormTemplate(cv.Template)
 	data, err := json.Marshal(cv)
 	if err != nil {
 		return nil, err

@@ -12,8 +12,8 @@ import (
 // GetApplication returns the application of a job, or ErrNotFound.
 func (s *Store) GetApplication(ctx context.Context, jobID int64) (model.ApplicationRow, error) {
 	var r model.ApplicationRow
-	err := s.db.QueryRowContext(ctx, `SELECT id, job_id, status, lang, selection, bullets, letter, answers, profile_version, pdf_path, created_at, updated_at
-		FROM applications WHERE job_id = ?`, jobID).Scan(&r.ID, &r.JobID, &r.Status, &r.Lang, &r.Selection, &r.Bullets, &r.Letter, &r.Answers, &r.ProfileVersion, &r.PDFPath, &r.CreatedAt, &r.UpdatedAt)
+	err := s.db.QueryRowContext(ctx, `SELECT id, job_id, status, lang, selection, bullets, letter, answers, template, profile_version, pdf_path, created_at, updated_at
+		FROM applications WHERE job_id = ?`, jobID).Scan(&r.ID, &r.JobID, &r.Status, &r.Lang, &r.Selection, &r.Bullets, &r.Letter, &r.Answers, &r.Template, &r.ProfileVersion, &r.PDFPath, &r.CreatedAt, &r.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
 	}
@@ -31,11 +31,14 @@ func (s *Store) SaveApplication(ctx context.Context, r model.ApplicationRow) (mo
 	if r.Status == "" {
 		r.Status = "draft"
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO applications(job_id, status, lang, selection, bullets, letter, answers, profile_version, pdf_path, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)
+	if r.Template == "" {
+		r.Template = "classic"
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO applications(job_id, status, lang, selection, bullets, letter, answers, template, profile_version, pdf_path, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(job_id) DO UPDATE SET status=excluded.status, lang=excluded.lang, selection=excluded.selection, bullets=excluded.bullets,
-			letter=excluded.letter, answers=excluded.answers, profile_version=excluded.profile_version, pdf_path=excluded.pdf_path, updated_at=excluded.updated_at`,
-		r.JobID, r.Status, r.Lang, r.Selection, r.Bullets, r.Letter, r.Answers, r.ProfileVersion, r.PDFPath, r.CreatedAt, r.UpdatedAt)
+			letter=excluded.letter, answers=excluded.answers, template=excluded.template, profile_version=excluded.profile_version, pdf_path=excluded.pdf_path, updated_at=excluded.updated_at`,
+		r.JobID, r.Status, r.Lang, r.Selection, r.Bullets, r.Letter, r.Answers, r.Template, r.ProfileVersion, r.PDFPath, r.CreatedAt, r.UpdatedAt)
 	if err != nil {
 		return r, err
 	}

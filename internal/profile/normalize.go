@@ -193,6 +193,7 @@ func Normalize(p *Profile) {
 		ans = append(ans, e)
 	}
 	p.Answers = ans
+	trimLabels(p)
 }
 
 // normBullets cleans a bullet list and gives new bullets "<item>.b<N>" with

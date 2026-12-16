@@ -90,7 +90,8 @@ type Application struct {
 	ID             int64        `json:"id"`
 	JobID          int64        `json:"jobId"`
 	Status         string       `json:"status"`
-	Lang           string       `json:"lang"` // en | tr
+	Lang           string       `json:"lang"`     // en | tr
+	Template       string       `json:"template"` // classic | modern (see typst.NormTemplate)
 	Selection      Selection    `json:"selection"`
 	Bullets        []Bullet     `json:"bullets"`
 	Letter         Letter       `json:"letter"`

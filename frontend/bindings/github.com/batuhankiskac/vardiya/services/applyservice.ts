@@ -24,6 +24,14 @@ import * as model$0 from "../internal/model/models.js";
 import * as $models from "./models.js";
 
 /**
+ * CVInLanguage renders the CV in another language ("tr" or "en"), writes the
+ * PDF into the application folder and returns its text and validator flags.
+ */
+export function CVInLanguage(jobID: number, lang: string): $CancellablePromise<apply$0.LangVariant> {
+    return $Call.ByID(1968627406, jobID, lang);
+}
+
+/**
  * CheckATS renders the PDF and reads its text back.
  */
 export function CheckATS(jobID: number): $CancellablePromise<apply$0.ATSReport> {
@@ -54,10 +62,24 @@ export function Get(jobID: number): $CancellablePromise<apply$0.View | null> {
 }
 
 /**
+ * LinkedIn suggests a headline and About text grounded on the CV's facts.
+ */
+export function LinkedIn(jobID: number): $CancellablePromise<apply$0.LinkedInResult> {
+    return $Call.ByID(1439559640, jobID);
+}
+
+/**
  * List returns all application packages, newest first.
  */
 export function List(): $CancellablePromise<model$0.ApplicationSummary[] | null> {
     return $Call.ByID(3782846270);
+}
+
+/**
+ * PlainTextCV returns the CV as plain text for copy-paste forms.
+ */
+export function PlainTextCV(jobID: number): $CancellablePromise<string> {
+    return $Call.ByID(4098104492, jobID);
 }
 
 /**
@@ -124,6 +146,13 @@ export function SetEntailment(on: boolean): $CancellablePromise<void> {
  */
 export function SetStatus(jobID: number, status: string): $CancellablePromise<apply$0.View | null> {
     return $Call.ByID(3619240540, jobID, status);
+}
+
+/**
+ * SetTemplate selects the CV template ("classic" or "modern") of a package.
+ */
+export function SetTemplate(jobID: number, template: string): $CancellablePromise<apply$0.View | null> {
+    return $Call.ByID(3027266132, jobID, template);
 }
 
 /**

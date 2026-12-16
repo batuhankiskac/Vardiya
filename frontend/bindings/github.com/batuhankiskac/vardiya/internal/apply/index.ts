@@ -15,7 +15,9 @@ export type {
     Flag,
     JobBrief,
     Keyword,
+    LangVariant,
     Letter,
+    LinkedInResult,
     PreviewResult,
     Selection,
     View

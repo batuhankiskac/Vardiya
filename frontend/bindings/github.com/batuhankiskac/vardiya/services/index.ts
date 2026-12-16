@@ -37,6 +37,7 @@ export type {
     DataInfo,
     ExportResult,
     ImportPreview,
+    LabelStatus,
     MatchStatus,
     OnboardingState,
     PendingResult,
@@ -44,6 +45,7 @@ export type {
     ProviderView,
     SaveResult,
     SettingsSnapshot,
+    StrengthenProposal,
     TestResult,
     YAMLCheck,
     YouthallInfo

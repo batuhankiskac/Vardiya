@@ -205,6 +205,9 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 		count(an.Flags)
 	}
 	v.FolderPath = e.folder(j)
+	if n := untranslated(p, a.Lang); n > 0 {
+		v.Warnings = append(v.Warnings, fmt.Sprintf("Profildeki %d etiketin (okul, bölüm, rol, proje, beceri adı vb.) %s karşılığı yok; CV'de ana dilde kalır. Profil > Etiketleri çevir ile ekle.", n, LangName(a.Lang)))
+	}
 	return v
 }
 
@@ -218,7 +221,7 @@ func nonNil(f []Flag) []Flag {
 // ---- persistence helpers ---------------------------------------------
 
 func rowToApp(r model.ApplicationRow) (Application, error) {
-	a := Application{ID: r.ID, JobID: r.JobID, Status: r.Status, Lang: r.Lang, ProfileVersion: r.ProfileVersion, PDFPath: r.PDFPath, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	a := Application{ID: r.ID, JobID: r.JobID, Status: r.Status, Lang: r.Lang, Template: typst.NormTemplate(r.Template), ProfileVersion: r.ProfileVersion, PDFPath: r.PDFPath, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	for _, f := range []struct {
 		raw string
 		dst any
@@ -250,7 +253,7 @@ func rowToApp(r model.ApplicationRow) (Application, error) {
 
 func appToRow(a Application) model.ApplicationRow {
 	enc := func(v any) string { b, _ := json.Marshal(v); return string(b) }
-	return model.ApplicationRow{ID: a.ID, JobID: a.JobID, Status: a.Status, Lang: a.Lang, Selection: enc(a.Selection), Bullets: enc(a.Bullets),
+	return model.ApplicationRow{ID: a.ID, JobID: a.JobID, Status: a.Status, Lang: a.Lang, Template: typst.NormTemplate(a.Template), Selection: enc(a.Selection), Bullets: enc(a.Bullets),
 		Letter: enc(a.Letter), Answers: enc(a.Answers), ProfileVersion: a.ProfileVersion, PDFPath: a.PDFPath, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
 }
 
@@ -361,7 +364,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	e.mu.Lock()
 	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
 		if old, err := rowToApp(row); err == nil {
-			a.ID, a.Status, a.CreatedAt = old.ID, old.Status, old.CreatedAt
+			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
 		}
 	}
 	e.mu.Unlock()
@@ -713,6 +716,7 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 	if err := os.WriteFile(pdfPath, pdf, 0o644); err != nil {
 		return "", "", err
 	}
+	_ = os.WriteFile(filepath.Join(folder, "cv-metin.txt"), []byte(PlainTextCV(BuildCV(p, a))), 0o644)
 	if strings.TrimSpace(a.Letter.Text) != "" {
 		_ = os.WriteFile(filepath.Join(folder, "on-yazi.txt"), []byte(a.Letter.Text+"\n"), 0o644)
 	}
@@ -781,4 +785,20 @@ func dedupe(in []string) []string {
 		}
 	}
 	return out
+}
+
+// untranslated counts the profile labels that have no variant in lang and are
+// not technology names (those read the same in every language).
+func untranslated(p *profile.Profile, lang string) int {
+	n := 0
+	for _, l := range profile.MissingLabels(p, lang) {
+		if l.Kind == "Beceri" && IsBuiltinTech(l.Base) {
+			continue
+		}
+		if l.Kind == "Derece" && lang == "en" && degreeLabel(l.Base, "en") != l.Base {
+			continue // translated by the built-in mapping
+		}
+		n++
+	}
+	return n
 }

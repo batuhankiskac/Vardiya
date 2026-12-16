@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as apply$0 from "../internal/apply/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as llm$0 from "../internal/llm/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -79,6 +82,15 @@ export interface ImportPreview {
     "hasProfile": boolean;
     "applications": number;
     "bytes": number;
+}
+
+/**
+ * LabelStatus tells the UI how many labels still lack a variant.
+ */
+export interface LabelStatus {
+    "total": number;
+    "missingEn": number;
+    "missingTr": number;
 }
 
 /**
@@ -199,6 +211,22 @@ export interface SettingsSnapshot {
     "bulk": llm$0.Route;
     "quality": llm$0.Route;
     "subscriptionNotice": string;
+}
+
+/**
+ * StrengthenProposal is an improved bullet with validator flags.
+ */
+export interface StrengthenProposal {
+    /**
+     * the bullet it improves
+     */
+    "bulletId": string;
+    "item": string;
+    "old": string;
+    "text": string;
+    "tech": string[] | null;
+    "evidence": string;
+    "flags": apply$0.Flag[] | null;
 }
 
 /**

@@ -8,6 +8,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 )
 
 // fakeRunner answers each task with canned JSON and records what it saw.
@@ -254,3 +255,38 @@ func TestBuildCVTemplateJSON(t *testing.T) {
 }
 
 var _ = model.Job{}
+
+func TestSupersededBulletIsNotSelectedOrRendered(t *testing.T) {
+	p, _ := fixtureProfile(t)
+	e := &p.Experience[0]
+	old := e.Bullets[0].ID
+	e.Bullets = append(e.Bullets, profile.Bullet{Text: "Stronger replacement bullet.", Supersedes: old})
+	profile.Normalize(p)
+	nb := p.Experience[0].Bullets[len(p.Experience[0].Bullets)-1].ID
+
+	idx, order := FactIndex(p)
+	if idx[old].SupersededBy != nb {
+		t.Fatalf("SupersededBy = %q, want %q", idx[old].SupersededBy, nb)
+	}
+	for _, id := range order {
+		if id == old {
+			t.Fatal("superseded bullet must not be offered")
+		}
+	}
+	sel := NormalizeSelection(p, []string{old, nb}, nil)
+	if len(sel.FactIDs) != 1 || sel.FactIDs[0] != nb {
+		t.Fatalf("selection = %+v", sel)
+	}
+	// A stored package that still holds both versions renders only the new one.
+	app := Application{Lang: "en", Selection: Selection{FactIDs: []string{old, nb}, Skills: []string{}},
+		Bullets: []Bullet{{FactID: old, Text: "OLDTEXT"}, {FactID: nb, Text: "NEWTEXT"}}}
+	txt := CVText(BuildCV(p, app))
+	if strings.Contains(txt, "OLDTEXT") || !strings.Contains(txt, "NEWTEXT") {
+		t.Fatalf("cv text:\n%s", txt)
+	}
+	// With only the old one stored, it still renders (nothing replaces it there).
+	app.Bullets = app.Bullets[:1]
+	if !strings.Contains(CVText(BuildCV(p, app)), "OLDTEXT") {
+		t.Fatal("old bullet alone must still render")
+	}
+}
