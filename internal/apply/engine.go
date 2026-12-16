@@ -604,8 +604,14 @@ func (e *Engine) SetStatus(ctx context.Context, jobID int64, status string) (*Vi
 	}
 	switch {
 	case status == StatusApplied:
-		err = e.Store.SetUserState(ctx, jobID, model.StateApplied)
-		j.UserState = model.StateApplied
+		switch j.UserState {
+		case model.StateApplied, model.StateInterview, model.StateOffer, model.StateRejected:
+			// Already past "applied" in the tracker: marking the package again
+			// must not drag the job backwards.
+		default:
+			err = e.Store.SetUserState(ctx, jobID, model.StateApplied)
+			j.UserState = model.StateApplied
+		}
 	case j.UserState == model.StateApplied:
 		err = e.Store.SetUserState(ctx, jobID, model.StatePreparing)
 		j.UserState = model.StatePreparing

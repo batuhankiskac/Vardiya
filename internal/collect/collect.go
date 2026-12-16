@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // UserAgent is sent with every request (spec: polite fetching).
@@ -252,6 +254,9 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		}
 		jobs = append(jobs, j)
 	}
+	if co.ATS.IsFeed() {
+		jobs = c.alignEmployerKeys(ctx, jobs)
+	}
 	jobs = Dedup(jobs)
 	if co.ATS.IsFeed() {
 		// A feed or search result is never a complete listing: upsert without
@@ -271,6 +276,34 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		return len(res.Jobs), 0, err
 	}
 	return len(res.Jobs), ar.Inserted, nil
+}
+
+// alignEmployerKeys makes a feed posting of a curated company share the
+// canonical key its own ATS board produces. Normalize keys ATS postings on the
+// company slug ("dreamgames") and feed postings on the employer name
+// ("Dream Games"), so without this the same job showed up twice. Employers are
+// matched on name or slug with spaces and punctuation ignored; unknown
+// employers keep their own key.
+func (c *Collector) alignEmployerKeys(ctx context.Context, jobs []model.Job) []model.Job {
+	cos, err := c.store.Companies(ctx)
+	if err != nil {
+		return jobs // best effort: duplicates are worse than nothing, but not an error
+	}
+	compact := func(s string) string { return strings.ReplaceAll(textnorm.Key(s), " ", "") }
+	slugs := map[string]string{}
+	for _, co := range cos {
+		if co.ATS.IsFeed() {
+			continue
+		}
+		slugs[compact(co.Name)] = co.Slug
+		slugs[compact(co.Slug)] = co.Slug
+	}
+	for i := range jobs {
+		if slug, ok := slugs[compact(jobs[i].Company)]; ok {
+			jobs[i].CanonicalKey = CanonicalKey(slug, jobs[i].Title, jobs[i].City)
+		}
+	}
+	return jobs
 }
 
 // Dedup merges jobs with the same canonical key, keeping the first one's
