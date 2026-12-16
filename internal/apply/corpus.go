@@ -56,11 +56,18 @@ func corpusFor(p *profile.Profile, factIDs []string, extra []string) Corpus {
 		}
 	}
 	src = append(src, extra...)
+	// A confirmed translation of a label is the same fact as the original.
+	items := map[string]bool{}
+	for _, id := range factIDs {
+		items[parentID(id)] = true
+	}
+	src = append(src, profile.LabelVariantsFor(p, items)...)
 	var all []string
 	for _, f := range profile.Facts(p) {
 		all = append(all, f.Text)
 	}
 	all = append(all, basicsTexts(p)...)
+	all = append(all, profile.LabelVariants(p)...)
 	return Corpus{Source: src, Profile: all}
 }
 

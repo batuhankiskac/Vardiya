@@ -27,6 +27,13 @@ export function ApplyImport(accepted: profile$0.ImportChange[] | null): $Cancell
 }
 
 /**
+ * ApplyLabels stores the translations the user confirmed (possibly edited).
+ */
+export function ApplyLabels(lang: string, edits: profile$0.LabelEdit[] | null): $CancellablePromise<$models.SaveResult> {
+    return $Call.ByID(3342014590, lang, edits);
+}
+
+/**
  * CheckYAML parses and validates YAML text without saving it.
  */
 export function CheckYAML(text: string): $CancellablePromise<$models.YAMLCheck> {
@@ -57,6 +64,13 @@ export function ImportCV(cvText: string): $CancellablePromise<profile$0.ImportPr
 }
 
 /**
+ * LabelStatus counts the translatable labels of the stored profile.
+ */
+export function LabelStatus(): $CancellablePromise<$models.LabelStatus> {
+    return $Call.ByID(2560117041);
+}
+
+/**
  * Render returns the YAML text of a profile edited in the form (for the raw
  * YAML tab); the profile is normalized but not saved.
  */
@@ -76,4 +90,43 @@ export function Save(p: profile$0.Profile): $CancellablePromise<$models.SaveResu
  */
 export function SaveYAML(text: string): $CancellablePromise<$models.SaveResult> {
     return $Call.ByID(4149927801, text);
+}
+
+/**
+ * StrengthenApply adds the accepted bullets (text possibly edited by the
+ * user) as new facts with new IDs; the answers are kept as their evidence.
+ */
+export function StrengthenApply(accepted: profile$0.Strengthened[] | null): $CancellablePromise<$models.SaveResult> {
+    return $Call.ByID(3989531327, accepted);
+}
+
+/**
+ * StrengthenPropose turns the user's answers into improved bullets and runs
+ * the fabrication validator on them (sources: the old bullet and the answers).
+ */
+export function StrengthenPropose(answers: profile$0.BulletAnswers[] | null): $CancellablePromise<$models.StrengthenProposal[] | null> {
+    return $Call.ByID(3536082697, answers);
+}
+
+/**
+ * StrengthenQuestions returns targeted questions for the chosen bullets (the
+ * model tailors them; defaults are used when it is unavailable).
+ */
+export function StrengthenQuestions(ids: string[] | null): $CancellablePromise<profile$0.BulletQuestions[] | null> {
+    return $Call.ByID(3352926454, ids);
+}
+
+/**
+ * TranslateLabels asks the quality model for translations of the labels
+ * (only labels, never facts) that have no variant for lang. Nothing is saved.
+ */
+export function TranslateLabels(lang: string): $CancellablePromise<profile$0.LabelProposal[] | null> {
+    return $Call.ByID(2729287500, lang);
+}
+
+/**
+ * WeakBullets lists the bullets the assistant can strengthen.
+ */
+export function WeakBullets(): $CancellablePromise<profile$0.WeakBullet[] | null> {
+    return $Call.ByID(2563591096);
 }

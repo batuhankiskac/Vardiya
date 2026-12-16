@@ -89,7 +89,7 @@ func NewLexicon(p *profile.Profile) *Lexicon {
 	if p != nil {
 		for _, g := range p.Skills {
 			for _, s := range g.Items {
-				lx.alias(append([]string{s.Name}, s.Aliases...))
+				lx.alias(append([]string{s.Name, s.NameEN, s.NameTR}, s.Aliases...))
 			}
 		}
 		for _, t := range profile.SkillTerms(p) {
@@ -196,4 +196,16 @@ func (lx *Lexicon) Aliases(name string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// IsBuiltinTech reports whether name is a well-known technology name from the
+// built-in list (it reads the same in every language).
+func IsBuiltinTech(name string) bool {
+	f := textnorm.Fold(strings.TrimSpace(name))
+	for _, t := range builtinTech {
+		if textnorm.Fold(t) == f {
+			return true
+		}
+	}
+	return false
 }

@@ -29,7 +29,7 @@ func Facts(p *Profile) []Fact {
 	for _, e := range p.Experience {
 		out = append(out, Fact{e.ID, "experience", join(", ", e.Role+" @ "+e.Company, span(e.Start, e.End), e.Location, typeLabel(e.Type))})
 		for _, b := range e.Bullets {
-			out = append(out, Fact{b.ID, "experience", bulletText(b)})
+			out = append(out, Fact{b.ID, "experience", factBullet(b)})
 		}
 	}
 	for _, e := range p.Projects {
@@ -39,7 +39,7 @@ func Facts(p *Profile) []Fact {
 		}
 		out = append(out, Fact{e.ID, "project", join(", ", head, span(e.Start, e.End))})
 		for _, b := range e.Bullets {
-			out = append(out, Fact{b.ID, "project", bulletText(b)})
+			out = append(out, Fact{b.ID, "project", factBullet(b)})
 		}
 	}
 	for _, g := range p.Skills {
@@ -92,6 +92,17 @@ func bulletText(b Bullet) string {
 		return b.Text + " [" + strings.Join(b.Tech, ", ") + "]"
 	}
 	return b.Text
+}
+
+// factBullet is the citable text of a bullet: its text and technologies plus
+// the user's own answers it was strengthened from (evidence grounds numbers
+// and details the short text leaves out).
+func factBullet(b Bullet) string {
+	t := bulletText(b)
+	if e := strings.TrimSpace(b.Evidence); e != "" {
+		t += " (kullanıcının notu: " + strings.Join(strings.Fields(e), " ") + ")"
+	}
+	return t
 }
 
 func typeLabel(t string) string {

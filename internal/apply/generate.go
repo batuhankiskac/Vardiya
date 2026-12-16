@@ -74,14 +74,16 @@ func DefaultLang(j model.Job) string {
 
 // FactInfo describes one citable bullet or item of experience/projects.
 type FactInfo struct {
-	ID      string
-	Kind    string // experience | project
-	ItemID  string
-	Item    string // "Role @ Company" or project name
-	Text    string // master text without the tech suffix
-	Tech    []string
-	IsItem  bool
-	HasBlts bool // item with bullets
+	ID     string
+	Kind   string // experience | project
+	ItemID string
+	Item   string // "Role @ Company" or project name
+	Text   string // master text without the tech suffix
+	// Evidence is the user's own answers behind a strengthened bullet.
+	Evidence string
+	Tech     []string
+	IsItem   bool
+	HasBlts  bool // item with bullets
 }
 
 // FactIndex indexes experience and project bullets (and bare items).
@@ -92,14 +94,14 @@ func FactIndex(p *profile.Profile) (map[string]FactInfo, []string) {
 		item := e.Role + " @ " + e.Company
 		m[e.ID] = FactInfo{ID: e.ID, Kind: "experience", ItemID: e.ID, Item: item, IsItem: true, HasBlts: len(e.Bullets) > 0}
 		for _, b := range e.Bullets {
-			m[b.ID] = FactInfo{ID: b.ID, Kind: "experience", ItemID: e.ID, Item: item, Text: b.Text, Tech: b.Tech}
+			m[b.ID] = FactInfo{ID: b.ID, Kind: "experience", ItemID: e.ID, Item: item, Text: b.Text, Tech: b.Tech, Evidence: b.Evidence}
 			order = append(order, b.ID)
 		}
 	}
 	for _, e := range p.Projects {
 		m[e.ID] = FactInfo{ID: e.ID, Kind: "project", ItemID: e.ID, Item: e.Name, IsItem: true, HasBlts: len(e.Bullets) > 0, Tech: e.Tech}
 		for _, b := range e.Bullets {
-			m[b.ID] = FactInfo{ID: b.ID, Kind: "project", ItemID: e.ID, Item: e.Name, Text: b.Text, Tech: b.Tech}
+			m[b.ID] = FactInfo{ID: b.ID, Kind: "project", ItemID: e.ID, Item: e.Name, Text: b.Text, Tech: b.Tech, Evidence: b.Evidence}
 			order = append(order, b.ID)
 		}
 	}
@@ -335,6 +337,9 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 		}
 		ids = append(ids, id)
 		fmt.Fprintf(&sb, "[%s] %s\n   context: %s\n   ALLOWED TERMS: %s\n", id, f.Text, f.Item, strings.Join(allowedTerms(lx, f), ", "))
+		if f.Evidence != "" {
+			fmt.Fprintf(&sb, "   candidate's own notes about this fact (also true, may be used): %s\n", f.Evidence)
+		}
 	}
 	out := make([]Bullet, 0, len(sel.FactIDs))
 	rewritten := map[string]string{}
@@ -433,6 +438,9 @@ func (g *Generator) Entail(ctx context.Context, p *profile.Profile, bullets []Bu
 			continue
 		}
 		src := f.Text
+		if f.Evidence != "" {
+			src += " (candidate's notes: " + f.Evidence + ")"
+		}
 		if len(f.Tech) > 0 {
 			src += " (technologies: " + strings.Join(f.Tech, ", ") + ")"
 		}

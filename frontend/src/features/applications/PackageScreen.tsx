@@ -14,8 +14,9 @@ import { LetterTab } from "./LetterTab";
 import { AnswersTab } from "./AnswersTab";
 import { KeywordsTab } from "./KeywordsTab";
 import { AtsTab } from "./AtsTab";
+import { ExportTab } from "./ExportTab";
 
-type Tab = "cv" | "letter" | "answers" | "keywords" | "ats";
+type Tab = "cv" | "letter" | "answers" | "keywords" | "ats" | "export";
 
 const open = (url: string) => url && SystemService.OpenURL(url).catch((e) => console.error(e));
 
@@ -253,6 +254,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
     { id: "answers", label: "Form cevapları", badge: (view.answerViews ?? []).reduce((n, a) => n + (a.flags ?? []).length, 0) },
     { id: "keywords", label: "Eksik anahtar kelimeler", badge: (view.keywords ?? []).filter((k) => k.status === "missing").length },
     { id: "ats", label: "ATS kontrolü" },
+    { id: "export", label: "Dışa aktar" },
   ];
 
   return (
@@ -301,6 +303,11 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />
         </div>
+        {tab === "export" && (
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <ExportTab jobId={jobId} view={view} />
+          </div>
+        )}
         {tab === "ats" && (
           <div className="flex min-h-0 min-w-0 flex-1">
             <AtsTab jobId={jobId} version={view.updatedAt} />

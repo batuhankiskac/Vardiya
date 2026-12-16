@@ -227,6 +227,22 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         <div className="space-y-2 p-4">
           <div className="flex items-center gap-2 text-[11.5px] text-subtle">
             <span>Önizleme</span>
+            <select
+              className="h-6 rounded-md border border-border bg-elevated px-1.5 text-[11.5px] text-fg"
+              value={view.template || "classic"}
+              title="CV şablonu (ikisi de tek sütun, ATS uyumlu)"
+              onChange={(e) =>
+                ApplyService.SetTemplate(jobId, e.target.value)
+                  .then((v) => {
+                    if (v) onView(v);
+                    refreshPreview();
+                  })
+                  .catch((err) => setError(errText(err)))
+              }
+            >
+              <option value="classic">Klasik</option>
+              <option value="modern">Modern (vurgu çizgili)</option>
+            </select>
             {rendering && <Loader2 size={12} className="animate-spin" />}
             {pages > 1 && <Badge tone="danger">{pages} sayfa</Badge>}
           </div>

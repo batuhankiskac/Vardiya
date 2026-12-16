@@ -87,7 +87,7 @@ func TestFitShrinksLongCV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Pages < 2 || res.FontSize != fitSizes[len(fitSizes)-1] {
+	if res.Pages < 2 || res.FontSize != fitSteps[len(fitSteps)-1].size || res.Density != -1 {
 		t.Fatalf("overflow should end at the smallest size with pages>1: pages=%d size=%v", res.Pages, res.FontSize)
 	}
 }

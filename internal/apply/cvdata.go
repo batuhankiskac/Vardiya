@@ -18,7 +18,7 @@ import (
 func BuildCV(p *profile.Profile, app Application) typst.CV {
 	lang := app.Lang
 	h := typst.HeadingsFor(lang)
-	cv := typst.CV{Lang: lang, Name: p.Basics.Name, Contact: contactLine(p), Sections: []typst.Section{}}
+	cv := typst.CV{Lang: lang, Template: typst.NormTemplate(app.Template), Name: p.Basics.Name, Contact: contactLine(p), Sections: []typst.Section{}}
 
 	// Bullets by item, in package order.
 	idx, _ := FactIndex(p)
@@ -45,7 +45,9 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 	if len(p.Education) > 0 {
 		sec := typst.Section{Heading: h.Education}
 		for _, e := range p.Education {
-			sub := joinNonEmpty(", ", e.Field, degreeLabel(e.Degree, lang))
+			field := profile.Pick(lang, e.Field, e.FieldEN, e.FieldTR)
+			degree := profile.Pick(lang, e.Degree, e.DegreeEN, e.DegreeTR)
+			sub := joinNonEmpty(", ", field, degreeLabelFor(degree, e.Degree, degree != e.Degree, lang))
 			meta := ""
 			if e.GPA > 0 {
 				scale := e.GPAScale
@@ -58,7 +60,7 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 				}
 				meta = fmt.Sprintf("%s %s/%s", label, strconv.FormatFloat(e.GPA, 'f', -1, 64), strconv.FormatFloat(scale, 'f', -1, 64))
 			}
-			sec.Entries = append(sec.Entries, typst.Entry{Title: e.School, Subtitle: sub, Dates: dateSpan(e.Start, e.End, lang), Meta: meta})
+			sec.Entries = append(sec.Entries, typst.Entry{Title: profile.Pick(lang, e.School, e.SchoolEN, e.SchoolTR), Subtitle: sub, Dates: dateSpan(e.Start, e.End, lang), Meta: meta})
 		}
 		cv.Sections = append(cv.Sections, sec)
 	}
@@ -69,7 +71,7 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 		if _, ok := itemRank[e.ID]; !ok {
 			continue
 		}
-		exp.Entries = append(exp.Entries, typst.Entry{Title: e.Role, Subtitle: e.Company, Dates: dateSpan(e.Start, e.End, lang),
+		exp.Entries = append(exp.Entries, typst.Entry{Title: profile.Pick(lang, e.Role, e.RoleEN, e.RoleTR), Subtitle: profile.Pick(lang, e.Company, e.CompanyEN, e.CompanyTR), Dates: dateSpan(e.Start, e.End, lang),
 			Meta: joinNonEmpty(" · ", e.Location, experienceType(e.Type, lang)), Bullets: byItem[e.ID]})
 	}
 	if len(exp.Entries) > 0 {
@@ -86,7 +88,7 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 		if !ok {
 			continue
 		}
-		projs = append(projs, ranked{r, typst.Entry{Title: e.Name, Subtitle: strings.Join(e.Tech, ", "), Dates: dateSpan(e.Start, e.End, lang), Meta: e.URL, Bullets: byItem[e.ID]}})
+		projs = append(projs, ranked{r, typst.Entry{Title: profile.Pick(lang, e.Name, e.NameEN, e.NameTR), Subtitle: strings.Join(e.Tech, ", "), Dates: dateSpan(e.Start, e.End, lang), Meta: e.URL, Bullets: byItem[e.ID]}})
 	}
 	for i := 1; i < len(projs); i++ { // insertion sort by rank (tiny list)
 		for j := i; j > 0 && projs[j].rank < projs[j-1].rank; j-- {
@@ -110,17 +112,18 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 		for _, g := range p.Skills {
 			var first, rest []string
 			for _, s := range g.Items {
+				name := profile.Pick(lang, s.Name, s.NameEN, s.NameTR)
 				if _, ok := emph[s.ID]; ok {
-					first = append(first, s.Name)
+					first = append(first, name)
 				} else {
-					rest = append(rest, s.Name)
+					rest = append(rest, name)
 				}
 			}
 			// Emphasised skills keep the model's relevance order.
-			sortByRank(first, g, emph)
+			sortByRank(first, g, emph, lang)
 			names := append(first, rest...)
 			if len(names) > 0 {
-				sec.Lines = append(sec.Lines, typst.Line{Label: skillGroupLabel(g.Name, lang), Text: strings.Join(names, ", ")})
+				sec.Lines = append(sec.Lines, typst.Line{Label: skillGroupLabelFor(g, lang), Text: strings.Join(names, ", ")})
 			}
 		}
 		if len(sec.Lines) > 0 {
@@ -144,7 +147,7 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 	}
 	for _, c := range p.Certifications {
 		if selected[c.ID] {
-			certs.Entries = append(certs.Entries, typst.Entry{Title: c.Name, Subtitle: c.Issuer, Dates: c.Date})
+			certs.Entries = append(certs.Entries, typst.Entry{Title: profile.Pick(lang, c.Name, c.NameEN, c.NameTR), Subtitle: c.Issuer, Dates: c.Date})
 		}
 	}
 	if len(certs.Entries) > 0 {
@@ -153,11 +156,11 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 	return cv
 }
 
-func sortByRank(names []string, g profile.SkillGroup, rank map[string]int) {
+func sortByRank(names []string, g profile.SkillGroup, rank map[string]int, lang string) {
 	pos := map[string]int{}
 	for _, s := range g.Items {
 		if r, ok := rank[s.ID]; ok {
-			pos[s.Name] = r
+			pos[profile.Pick(lang, s.Name, s.NameEN, s.NameTR)] = r
 		}
 	}
 	for i := 1; i < len(names); i++ {
@@ -220,6 +223,24 @@ func fmtDate(s string) string {
 		return fmt.Sprintf("%02d/%d", t.month, t.year)
 	}
 	return s
+}
+
+// degreeLabelFor returns the picked degree; the built-in English mapping of
+// Turkish degree names only applies when the user gave no variant.
+func degreeLabelFor(picked, base string, variant bool, lang string) string {
+	if variant {
+		return picked
+	}
+	return degreeLabel(base, lang)
+}
+
+// skillGroupLabelFor picks the group label: an explicit variant wins over the
+// built-in translation of common Turkish group names.
+func skillGroupLabelFor(g profile.SkillGroup, lang string) string {
+	if v := profile.Pick(lang, g.Name, g.NameEN, g.NameTR); v != g.Name {
+		return v
+	}
+	return skillGroupLabel(g.Name, lang)
 }
 
 func degreeLabel(d, lang string) string {

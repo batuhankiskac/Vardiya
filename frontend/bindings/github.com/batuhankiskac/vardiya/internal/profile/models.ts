@@ -29,6 +29,28 @@ export interface Bullet {
     "id": string;
     "text": string;
     "tech": string[] | null;
+
+    /**
+     * Evidence is the user's own typed answers a strengthened bullet was
+     * written from (see Strengthen); it grounds the numbers in Text.
+     */
+    "evidence"?: string;
+}
+
+/**
+ * BulletAnswers are the user's answers about one bullet.
+ */
+export interface BulletAnswers {
+    "id": string;
+    "answers": QA[] | null;
+}
+
+/**
+ * BulletQuestions are the questions for one bullet.
+ */
+export interface BulletQuestions {
+    "id": string;
+    "questions": string[] | null;
 }
 
 /**
@@ -37,6 +59,8 @@ export interface Bullet {
 export interface Certification {
     "id": string;
     "name": string;
+    "nameEn"?: string;
+    "nameTr"?: string;
     "issuer": string;
     "date": string;
     "url": string;
@@ -49,12 +73,18 @@ export interface Certification {
 export interface Education {
     "id": string;
     "school": string;
+    "schoolEn"?: string;
+    "schoolTr"?: string;
 
     /**
      * "Lisans", "Yüksek lisans", "Bachelor" ...
      */
     "degree": string;
+    "degreeEn"?: string;
+    "degreeTr"?: string;
     "field": string;
+    "fieldEn"?: string;
+    "fieldTr"?: string;
     "start": string;
     "end": string;
     "gpa": number;
@@ -77,7 +107,11 @@ export interface Education {
 export interface Experience {
     "id": string;
     "company": string;
+    "companyEn"?: string;
+    "companyTr"?: string;
     "role": string;
+    "roleEn"?: string;
+    "roleTr"?: string;
 
     /**
      * internship | part_time | full_time | freelance | volunteer
@@ -145,6 +179,43 @@ export interface Issue {
     "path": string;
     "message": string;
     "severity": string;
+}
+
+/**
+ * LabelEdit sets one variant.
+ */
+export interface LabelEdit {
+    "key": string;
+    "text": string;
+}
+
+/**
+ * LabelProposal is one proposed translation of a label, shown to the user for
+ * confirmation. Nothing is stored before the user confirms it.
+ */
+export interface LabelProposal {
+    /**
+     * path such as "education[0].school"
+     */
+    "key": string;
+
+    /**
+     * ID of the education/experience/project/skill/certification it belongs to ("" for skill groups")
+     */
+    "item": string;
+
+    /**
+     * Turkish description for the review UI: "Okul", "Rol" ...
+     */
+    "kind": string;
+    "base": string;
+    "en": string;
+    "tr": string;
+
+    /**
+     * the proposed translation
+     */
+    "text": string;
 }
 
 /**
@@ -225,10 +296,20 @@ export interface Project {
     "id": string;
     "name": string;
     "url": string;
+    "nameEn"?: string;
+    "nameTr"?: string;
     "start": string;
     "end": string;
     "tech": string[] | null;
     "bullets": Bullet[] | null;
+}
+
+/**
+ * QA is one question with the user's typed answer.
+ */
+export interface QA {
+    "question": string;
+    "answer": string;
 }
 
 /**
@@ -237,6 +318,8 @@ export interface Project {
 export interface Skill {
     "id": string;
     "name": string;
+    "nameEn"?: string;
+    "nameTr"?: string;
 
     /**
      * beginner | intermediate | advanced
@@ -250,5 +333,43 @@ export interface Skill {
  */
 export interface SkillGroup {
     "name": string;
+    "nameEn"?: string;
+    "nameTr"?: string;
     "items": Skill[] | null;
+}
+
+/**
+ * Strengthened is a proposed improved bullet. Evidence is the user's answers
+ * (verbatim) the text was written from.
+ */
+export interface Strengthened {
+    /**
+     * the bullet it improves
+     */
+    "bulletId": string;
+    "item": string;
+    "old": string;
+    "text": string;
+    "tech": string[] | null;
+    "evidence": string;
+}
+
+/**
+ * WeakBullet is a bullet worth strengthening.
+ */
+export interface WeakBullet {
+    "id": string;
+
+    /**
+     * "Role @ Company" or project name
+     */
+    "item": string;
+    "text": string;
+    "words": number;
+    "tech": string[] | null;
+
+    /**
+     * Turkish reason
+     */
+    "why": string;
 }

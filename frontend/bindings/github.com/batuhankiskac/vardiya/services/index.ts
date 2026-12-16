@@ -24,11 +24,13 @@ export type {
     AppInfo,
     ApplyProgress,
     ApplyStatus,
+    LabelStatus,
     MatchStatus,
     ProfileDoc,
     ProviderView,
     SaveResult,
     SettingsSnapshot,
+    StrengthenProposal,
     TestResult,
     YAMLCheck,
     YouthallInfo
