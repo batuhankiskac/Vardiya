@@ -9,6 +9,7 @@ import * as JobService from "./jobservice.js";
 import * as MatchService from "./matchservice.js";
 import * as PipelineService from "./pipelineservice.js";
 import * as ProfileService from "./profileservice.js";
+import * as ProgramsService from "./programsservice.js";
 import * as SavedSearchService from "./savedsearchservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as SourceService from "./sourceservice.js";
@@ -23,6 +24,7 @@ export {
     MatchService,
     PipelineService,
     ProfileService,
+    ProgramsService,
     SavedSearchService,
     SettingsService,
     SourceService,
@@ -42,6 +44,9 @@ export type {
     OnboardingState,
     PendingResult,
     ProfileDoc,
+    ProgramInput,
+    ProgramLink,
+    ProgramView,
     ProviderView,
     SaveResult,
     SettingsSnapshot,

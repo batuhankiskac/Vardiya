@@ -162,6 +162,7 @@ func main() {
 	sourceSvc.AfterRun = func(since string) { pipeSvc.ExtractNewSince(context.Background(), since) }
 
 	trackerSvc := services.NewTrackerService(st)
+	programsSvc := services.NewProgramsService(st, profFile.Load, fetcher)
 	// macOS notifications need a bundle identifier: a bare binary (go run,
 	// bin/vardiya) makes the notification service fail at startup, so skip it.
 	var notifier *notifications.NotificationService
@@ -170,6 +171,7 @@ func main() {
 		trackerSvc.Send = func(n tracker.Notice) error {
 			return notifier.SendNotification(notifications.NotificationOptions{ID: n.Key, Title: n.Title, Body: n.Body})
 		}
+		programsSvc.Send = trackerSvc.Send
 	}
 
 	svcs := []application.Service{
@@ -181,6 +183,7 @@ func main() {
 		application.NewService(services.NewMatchService(engine, st, profFile)),
 		application.NewService(applySvc),
 		application.NewService(trackerSvc),
+		application.NewService(programsSvc),
 		application.NewService(insightsSvc),
 		application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		application.NewService(services.NewSavedSearchService(st)),

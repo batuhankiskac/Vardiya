@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
+  CalendarRange,
   Database,
   Download,
   FileText,
@@ -39,17 +40,19 @@ import { ProfilePage } from "./features/profile/ProfilePage";
 import { InsightsPage } from "./features/insights/InsightsPage";
 import { ApplicationsPage } from "./features/applications/ApplicationsPage";
 import { TrackerPage } from "./features/tracker/TrackerPage";
+import { ProgramsPage } from "./features/programs/ProgramsPage";
 import { Onboarding } from "./features/onboarding/Onboarding";
 import { SavedViewsNav } from "./features/saved/SavedViewsNav";
 import { useSavedSearches } from "./features/saved/useSavedSearches";
 import { defaultFilter } from "./features/saved/viewFilter";
 
-type Screen = "inbox" | "applications" | "tracker" | "insights" | "profile" | "sources" | "settings";
+type Screen = "inbox" | "applications" | "tracker" | "programs" | "insights" | "profile" | "sources" | "settings";
 
 const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
   { id: "applications", label: "Başvurular", icon: FileText },
   { id: "tracker", label: "Takip", icon: Kanban },
+  { id: "programs", label: "Programlar", icon: CalendarRange },
   { id: "insights", label: "İçgörüler", icon: Lightbulb },
   { id: "profile", label: "Profil", icon: User },
   { id: "sources", label: "Kaynaklar", icon: Database },
@@ -300,6 +303,9 @@ export default function App() {
         </div>
         <div className={cn("min-h-0 flex-1", screen === "tracker" ? "flex" : "hidden")}>
           <TrackerPage active={screen === "tracker"} />
+        </div>
+        <div className={cn("min-h-0 flex-1", screen === "programs" ? "flex" : "hidden")}>
+          <ProgramsPage active={screen === "programs"} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "insights" ? "flex" : "hidden")}>
           <InsightsPage active={screen === "insights"} />

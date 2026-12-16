@@ -15,6 +15,7 @@ import { placeText } from "./JobList";
 import { MatchPanel } from "./MatchPanel";
 import { FieldsEditor } from "./FieldsEditor";
 import { TrackingBox } from "../tracker/TrackingBox";
+import { ProgramBadge } from "../programs/ProgramBadge";
 import { InterviewDialog } from "../insights/InterviewDialog";
 import { CompanyDialog } from "../insights/CompanyDialog";
 
@@ -259,6 +260,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
               {isAggregator ? "via " : ""}
               {label(sourceLabels, job.source)}
             </Badge>
+            <ProgramBadge company={job.company} title={job.title} />
             {job.closed && <Badge tone="danger">Kapandı</Badge>}
             {saved && <Badge tone="warning">Kaydedildi</Badge>}
             {hidden && <Badge tone="neutral">Gizlendi</Badge>}

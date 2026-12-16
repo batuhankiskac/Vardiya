@@ -116,9 +116,16 @@ dönenleri ekleyin ve `go run ./cmd/fetchcheck -only <slug>` ile kontrol edin.
 - **Typst** PATH'te aranır; yoksa Ayarlar > Başvuru paketi'nden yol verilir. Canlı kontrol: `go run ./cmd/applycheck -db <KOPYA> -profile <KOPYA> -job <id> -max-calls 8` (`claude` CLI: kaliteli görev sonnet, kontrol haiku).
 
 
+## Programlar (yetenek programları takvimi)
+
+- **Programlar** ekranı (Takip'ten sonra): büyük şirketlerin yılda bir açılan yaz stajı / uzun dönem staj / MT / yeni mezun programları. Takvim görünümü (12 aylık Gantt, bugün çizgisi) ve liste; tür, "bana uygun" ve "takip ettiklerim" filtreleri. Uygunluk profildeki sınıf (`ClassYearAt`) ve ortalamaya bakar; bilinmeyen hiçbir zaman dışlamaz.
+- **Tarihler uydurulmaz.** Pencere `verified` (kullanıcının girdiği resmi tarih) ya da `estimated` (geçen yılın penceresi ileri taşınır, yoksa tipik ay aralığı). Tahminler çizgili çubuk ve "(tahmini)" ile görünür. `internal/programs/seed.yaml` yalnızca Youthall sayfası açılıp doğrulanmış programları içerir; sayfalarda makine-okunur başvuru tarihi olmadığından ay bilgisi sayfanın ay etiketinden gelir.
+- **Takip et**: açılıştan N gün önce, açılınca ve kapanmadan 3 gün önce bildirim (anahtarlar tarihi içerir, aynı pencere bir kez bildirir; tracker'ın `notified` tablosu). **Açıldı mı?**: takip edilen programların sayfası uygulama açıkken saatlik döngüde, program başına en fazla günde bir kez okunur (nazik istemci, robots.txt); "Hemen Başvur" bağlantısı, JSON-LD `validThrough`/`Offer InStock` ya da "Başvurular henüz başlamadı" ifadesi durumu çevirir ve açıldığında bildirim gelir.
+- Gelen kutusunda ilan, takip edilen bir programla şirket + program adı benzerliğiyle eşleşirse "Takip ettiğin program" rozeti görünür. "Program ekle" Youthall yetenek programı adresinden (Course JSON-LD + ay/sınıf etiketleri) ya da elle ekler. Tablolar: `programs`, `program_windows`, `program_tracking` (migration 0701).
+
 ## Komut paleti, kurulum, görünümler, yedek
 
-- **Komut paleti** (Cmd/Ctrl+K): ekranlar, eylemler (Tümünü çek, Eşleştir, Ayrıştır, URL ile ekle, tema), kayıtlı görünümler ve ilanlar (başlık/şirket) üzerinde bulanık arama. `?` tüm kısayolları listeler; Cmd/Ctrl+1-7 ekranlar arası geçer.
+- **Komut paleti** (Cmd/Ctrl+K): ekranlar, eylemler (Tümünü çek, Eşleştir, Ayrıştır, URL ile ekle, tema), kayıtlı görünümler ve ilanlar (başlık/şirket) üzerinde bulanık arama. `?` tüm kısayolları listeler; Cmd/Ctrl+1-8 ekranlar arası geçer.
 - **Kurulum sihirbazı**: profil yok ve yönlendirilmiş sağlayıcı yoksa ilk açılışta çıkar (sağlayıcı, profil, tercihler, ilk çekme); her adım atlanabilir, bitişi `settings.onboarding.done` ile saklanır, Ayarlar > Veri'den yeniden açılır.
 - **Kayıtlı görünümler**: Gelen Kutusu'ndaki yer imi düğmesi filtreyi adla kaydeder (`saved_searches`, migration 0301). Sol menüde canlı sayı ve "son bakıştan beri yeni" rozeti (`first_seen_at > last_viewed_at`) görünür.
 - **Veri** (Ayarlar): zip yedeği = `vardiya.db` (VACUUM INTO kopyası) + `profile.yaml` + `applications/` + `manifest.json`; başka hiçbir dosya (API anahtarları zaten anahtarlıkta) girmez. İçe aktarma ve sıfırlama önce `backups/` altına otomatik yedek alır, sonra `pending/` altında hazırlanır ve uygulama yeniden açılırken (`backup.ApplyPending`, veritabanı açılmadan önce) uygulanır.

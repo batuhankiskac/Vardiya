@@ -13,6 +13,9 @@ import * as match$0 from "../internal/match/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as profile$0 from "../internal/profile/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as programs$0 from "../internal/programs/models.js";
 
 /**
  * AppInfo is shown in the UI footer / about.
@@ -157,6 +160,55 @@ export interface ProfileDoc {
      * would otherwise overwrite it).
      */
     "loadError": string;
+}
+
+/**
+ * ProgramInput is the "Program ekle" form.
+ */
+export interface ProgramInput {
+    "company": string;
+    "name": string;
+    "type": programs$0.Type;
+    "classes": number[] | null;
+    "newGradOk": boolean;
+    "location": string;
+    "startMonth": number;
+    "endMonth": number;
+    "url": string;
+    "notes": string;
+}
+
+/**
+ * ProgramLink says an inbox job belongs to a tracked program.
+ */
+export interface ProgramLink {
+    "programId": number;
+    "company": string;
+    "name": string;
+
+    /**
+     * programs.Status*
+     */
+    "status": string;
+}
+
+/**
+ * ProgramView is one program as the Programlar screen shows it.
+ */
+export interface ProgramView {
+    "program": programs$0.Program;
+    "tracking": programs$0.Tracking;
+
+    /**
+     * current or next window (possibly estimated)
+     */
+    "window": programs$0.Window;
+
+    /**
+     * where today falls relative to Window
+     */
+    "state": programs$0.State;
+    "eligibility": programs$0.Eligibility;
 }
 
 /**

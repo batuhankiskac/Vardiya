@@ -1,0 +1,146 @@
+package programs
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/tracker"
+)
+
+// CheckEvery is the minimum gap between two live checks of the same program:
+// "at most daily", slightly under 24 h so an app that starts at the same time
+// every morning still checks every day.
+const CheckEvery = 20 * time.Hour
+
+// Checker re-reads the pages of tracked programs and flips their status when
+// applications open or close.
+type Checker struct {
+	Repo *Repo
+	// Notified/MarkNotified are the tracker's de-duplication table.
+	Notified     func(ctx context.Context, key string) (bool, error)
+	MarkNotified func(ctx context.Context, key string, at time.Time) error
+	// Fetch returns the page HTML (polite, robots-aware: webfetch.Fetcher).
+	Fetch func(ctx context.Context, url string) (string, error)
+	// Send shows a notification; nil disables notifications (status still updates).
+	Send func(tracker.Notice) error
+	Now  func() time.Time
+}
+
+func (c *Checker) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
+}
+
+// Run checks every tracked program that has not been checked within CheckEvery
+// and returns how many pages were fetched. One failing page does not stop the
+// others; its error is logged and the check is retried next run.
+func (c *Checker) Run(ctx context.Context) (int, error) {
+	items, err := c.Repo.TrackedPrograms(ctx)
+	if err != nil {
+		return 0, err
+	}
+	now := c.now()
+	fetched := 0
+	for _, it := range items {
+		if ctx.Err() != nil {
+			return fetched, ctx.Err()
+		}
+		if it.Program.URL == "" {
+			continue
+		}
+		if t := model.ParseTime(it.Tracking.CheckedAt); !t.IsZero() && now.Sub(t) < CheckEvery {
+			continue
+		}
+		if err := c.CheckOne(ctx, it); err != nil {
+			slog.Warn("program check failed", "program", it.Program.Key, "err", err)
+			continue
+		}
+		fetched++
+	}
+	return fetched, nil
+}
+
+// CheckOne fetches one program page and applies the result. It ignores the
+// daily limit (used by "Şimdi kontrol et").
+func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
+	now := c.now()
+	doc, err := c.Fetch(ctx, it.Program.URL)
+	if err != nil {
+		return err
+	}
+	det := DetectOpen(doc, it.Program.URL, now)
+	status := it.Tracking.Status
+	applyURL := it.Tracking.ApplyURL
+	changed := false
+	if det.Status != StatusUnknown {
+		changed = det.Status != status
+		status = det.Status
+		if det.ApplyURL != "" {
+			applyURL = det.ApplyURL
+		}
+	}
+	if err := c.Repo.RecordCheck(ctx, it.Program.ID, status, applyURL, changed, now); err != nil {
+		return err
+	}
+	if changed && status == StatusOpen {
+		return c.notifyOpen(ctx, it.Program, now)
+	}
+	return nil
+}
+
+// notifyOpen sends "Başvurular açık" once per program and calendar year.
+func (c *Checker) notifyOpen(ctx context.Context, p Program, now time.Time) error {
+	if c.Send == nil {
+		return nil
+	}
+	key := fmt.Sprintf("program:live:%d:%d", p.ID, now.Year())
+	if c.Notified != nil {
+		if done, err := c.Notified(ctx, key); err != nil || done {
+			return err
+		}
+	}
+	if err := c.Send(tracker.Notice{Key: key, Title: "Başvurular açık", Body: fmt.Sprintf("%s · %s için başvurular açıldı", p.Company, p.Name)}); err != nil {
+		return err
+	}
+	if c.MarkNotified != nil {
+		return c.MarkNotified(ctx, key, now)
+	}
+	return nil
+}
+
+// SendReminders sends the date-based reminders that are due and not yet sent.
+func (c *Checker) SendReminders(ctx context.Context) (int, error) {
+	if c.Send == nil {
+		return 0, nil
+	}
+	items, err := c.Repo.TrackedPrograms(ctx)
+	if err != nil {
+		return 0, err
+	}
+	now := c.now()
+	sent := 0
+	for _, n := range Reminders(items, now) {
+		if c.Notified != nil {
+			if done, err := c.Notified(ctx, n.Key); err != nil {
+				return sent, err
+			} else if done {
+				continue
+			}
+		}
+		if err := c.Send(n); err != nil {
+			return sent, err
+		}
+		if c.MarkNotified != nil {
+			if err := c.MarkNotified(ctx, n.Key, now); err != nil {
+				return sent, err
+			}
+		}
+		sent++
+	}
+	return sent, nil
+}
