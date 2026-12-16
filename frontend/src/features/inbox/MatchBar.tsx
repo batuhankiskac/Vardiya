@@ -4,6 +4,7 @@ import { MatchService, model, type MatchStatus } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { errText } from "../../lib/errors";
+import { useCommand } from "../../lib/commands";
 
 interface Props {
   filter: model.JobFilter;
@@ -63,6 +64,8 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
   };
 
   const noProfile = status && !status.hasProfile;
+  // Palette: "Eşleştir" runs the same confirm flow as the button.
+  useCommand("match-filtered", () => (noProfile ? report("Eşleştirmek için önce profilini doldur") : ask()));
   const threshold = status?.settings.threshold ?? 60;
   const topN = status?.settings.topN ?? 40;
 

@@ -1,0 +1,459 @@
+// Package backup exports and restores the user's local data as one zip.
+//
+// What goes in (an explicit allowlist, nothing else is ever read):
+//   - manifest.json    format, app version, schema version, timestamps
+//   - vardiya.db       a consistent copy made with VACUUM INTO (never the live
+//     file plus -wal/-shm, which could be torn)
+//   - profile.yaml     the master profile, when present
+//   - applications/**  generated application files, when present
+//
+// API keys live in the OS keychain and are not part of the data dir, and the
+// allowlist keeps stray files (profile.yaml.bak, env files, logs, earlier
+// backups) out as well. A restore cannot replace the open database in
+// place, so Stage* only prepares <dataDir>/pending and ApplyPending (called by
+// main before the database is opened) performs the swap at the next launch.
+package backup
+
+import (
+	"archive/zip"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+const (
+	// FormatVersion is bumped when the zip layout changes incompatibly.
+	FormatVersion = 1
+
+	manifestName = "manifest.json"
+	dbName       = "vardiya.db"
+	profileName  = "profile.yaml"
+	appsDir      = "applications"
+
+	// BackupsDir holds automatic pre-import / pre-reset backups inside the data dir.
+	BackupsDir = "backups"
+	pendingDir = "pending"
+	resetFlag  = "pending-reset"
+
+	maxEntryBytes = 4 << 30 // one extracted file
+	maxTotalBytes = 8 << 30 // whole archive, uncompressed
+	maxEntries    = 100_000 // zip-bomb guard
+	dirPerm       = 0o755
+	filePerm      = 0o644
+)
+
+// Manifest describes an archive. It is the first thing shown when importing.
+type Manifest struct {
+	Format        int    `json:"format"`
+	App           string `json:"app"`
+	AppVersion    string `json:"appVersion"`
+	SchemaVersion int    `json:"schemaVersion"`
+	CreatedAt     string `json:"createdAt"`
+	HasProfile    bool   `json:"hasProfile"`
+	Applications  int    `json:"applications"` // files under applications/
+	Jobs          int    `json:"jobs"`         // rows in the exported jobs table
+	Bytes         int64  `json:"bytes"`        // archive size on disk (filled by Inspect)
+}
+
+// Export writes the archive for dataDir to dest. db is the live database.
+func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (Manifest, error) {
+	tmp, err := os.MkdirTemp(dataDir, ".export-")
+	if err != nil {
+		return Manifest{}, err
+	}
+	defer os.RemoveAll(tmp)
+
+	snap := filepath.Join(tmp, dbName)
+	if _, err := db.ExecContext(ctx, "VACUUM INTO "+sqlQuote(snap)); err != nil {
+		return Manifest{}, fmt.Errorf("veritabanı kopyalanamadı: %w", err)
+	}
+	m := Manifest{Format: FormatVersion, App: "vardiya", AppVersion: appVersion, CreatedAt: time.Now().UTC().Format("2006-01-02T15:04:05Z")}
+	m.SchemaVersion, m.Jobs = snapshotInfo(ctx, snap)
+
+	out, err := os.Create(dest + ".part")
+	if err != nil {
+		return Manifest{}, err
+	}
+	zw := zip.NewWriter(out)
+	fail := func(err error) (Manifest, error) {
+		zw.Close()
+		out.Close()
+		os.Remove(dest + ".part")
+		return Manifest{}, err
+	}
+
+	if err := addFile(zw, dbName, snap); err != nil {
+		return fail(err)
+	}
+	if p := filepath.Join(dataDir, profileName); isRegular(p) {
+		if err := addFile(zw, profileName, p); err != nil {
+			return fail(err)
+		}
+		m.HasProfile = true
+	}
+	root := filepath.Join(dataDir, appsDir)
+	if st, err := os.Stat(root); err == nil && st.IsDir() {
+		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if !d.Type().IsRegular() { // skips symlinks, sockets, directories
+				return nil
+			}
+			rel, err := filepath.Rel(dataDir, p)
+			if err != nil {
+				return err
+			}
+			m.Applications++
+			return addFile(zw, filepath.ToSlash(rel), p)
+		})
+		if err != nil {
+			return fail(err)
+		}
+	}
+	mb, _ := json.MarshalIndent(m, "", "  ")
+	w, err := zw.Create(manifestName)
+	if err != nil {
+		return fail(err)
+	}
+	if _, err := w.Write(mb); err != nil {
+		return fail(err)
+	}
+	if err := zw.Close(); err != nil {
+		return fail(err)
+	}
+	if err := out.Close(); err != nil {
+		os.Remove(dest + ".part")
+		return Manifest{}, err
+	}
+	if err := os.Rename(dest+".part", dest); err != nil {
+		os.Remove(dest + ".part")
+		return Manifest{}, err
+	}
+	if st, err := os.Stat(dest); err == nil {
+		m.Bytes = st.Size()
+	}
+	return m, nil
+}
+
+// PreBackup writes an automatic safety archive into <dataDir>/backups and
+// returns its path. reason is a short ASCII tag ("pre-import", "pre-reset").
+func PreBackup(ctx context.Context, db *sql.DB, dataDir, appVersion, reason string) (string, error) {
+	dir := filepath.Join(dataDir, BackupsDir)
+	if err := os.MkdirAll(dir, dirPerm); err != nil {
+		return "", err
+	}
+	dest := filepath.Join(dir, fmt.Sprintf("%s-%s.zip", reason, time.Now().Format("20060102-150405")))
+	if _, err := Export(ctx, db, dataDir, appVersion, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+// Inspect validates an archive without extracting it and returns its manifest.
+func Inspect(zipPath string) (Manifest, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("zip açılamadı: %w", err)
+	}
+	defer zr.Close()
+	m, _, err := inspectReader(&zr.Reader)
+	if err != nil {
+		return m, err
+	}
+	if st, err := os.Stat(zipPath); err == nil {
+		m.Bytes = st.Size()
+	}
+	return m, nil
+}
+
+// safeName reports whether an archive entry name is one of the allowed
+// locations and cannot escape the destination directory.
+func safeName(name string) bool {
+	if name == "" || strings.Contains(name, `\`) || path.IsAbs(name) || strings.Contains(name, ":") {
+		return false
+	}
+	if path.Clean(name) != name {
+		return false
+	}
+	switch name {
+	case manifestName, dbName, profileName:
+		return true
+	}
+	return strings.HasPrefix(name, appsDir+"/") && !strings.HasSuffix(name, "/")
+}
+
+func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
+	var m Manifest
+	var manifest, db *zip.File
+	if len(zr.File) > maxEntries {
+		return m, nil, errors.New("arşivde çok fazla dosya var")
+	}
+	var total uint64
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		if !safeName(f.Name) {
+			return m, nil, fmt.Errorf("arşivde beklenmeyen dosya: %q", f.Name)
+		}
+		if f.UncompressedSize64 > maxEntryBytes {
+			return m, nil, fmt.Errorf("%q çok büyük", f.Name)
+		}
+		total += f.UncompressedSize64
+		switch f.Name {
+		case manifestName:
+			manifest = f
+		case dbName:
+			db = f
+		}
+	}
+	if total > maxTotalBytes {
+		return m, nil, errors.New("arşiv çok büyük")
+	}
+	if manifest == nil || db == nil {
+		return m, nil, errors.New("bu bir Vardiya yedeği değil (manifest.json veya vardiya.db yok)")
+	}
+	rc, err := manifest.Open()
+	if err != nil {
+		return m, nil, err
+	}
+	defer rc.Close()
+	if err := json.NewDecoder(io.LimitReader(rc, 1<<20)).Decode(&m); err != nil {
+		return m, nil, fmt.Errorf("manifest okunamadı: %w", err)
+	}
+	if m.App != "vardiya" {
+		return m, nil, errors.New("bu bir Vardiya yedeği değil")
+	}
+	if m.Format != FormatVersion {
+		return m, nil, fmt.Errorf("desteklenmeyen yedek biçimi: %d", m.Format)
+	}
+	if m.SchemaVersion > store.KnownSchemaVersion() {
+		return m, nil, errors.New("yedek, bu uygulamadan daha yeni bir sürümle alınmış; önce uygulamayı güncelle")
+	}
+	return m, db, nil
+}
+
+// StageImport validates the archive, extracts it into <dataDir>/pending and
+// checks the database copy. Nothing live is touched until ApplyPending runs
+// at the next launch.
+func StageImport(zipPath, dataDir string) (Manifest, error) {
+	zr, err := zip.OpenReader(zipPath)
+	if err != nil {
+		return Manifest{}, fmt.Errorf("zip açılamadı: %w", err)
+	}
+	defer zr.Close()
+	m, _, err := inspectReader(&zr.Reader)
+	if err != nil {
+		return m, err
+	}
+	pending := filepath.Join(dataDir, pendingDir)
+	if err := os.RemoveAll(pending); err != nil {
+		return m, err
+	}
+	if err := os.MkdirAll(pending, dirPerm); err != nil {
+		return m, err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			os.RemoveAll(pending)
+		}
+	}()
+	var written int64
+	for _, f := range zr.File {
+		if f.FileInfo().IsDir() || f.Name == manifestName {
+			continue
+		}
+		dst := filepath.Join(pending, filepath.FromSlash(f.Name))
+		if err := os.MkdirAll(filepath.Dir(dst), dirPerm); err != nil {
+			return m, err
+		}
+		n, err := extract(f, dst)
+		if err != nil {
+			return m, err
+		}
+		written += n
+		if written > maxTotalBytes {
+			return m, errors.New("arşiv çok büyük")
+		}
+	}
+	if err := checkDB(filepath.Join(pending, dbName)); err != nil {
+		return m, err
+	}
+	ok = true
+	return m, nil
+}
+
+// StageReset schedules a database reset for the next launch (profile and
+// applications are kept).
+func StageReset(dataDir string) error {
+	os.RemoveAll(filepath.Join(dataDir, pendingDir))
+	return os.WriteFile(filepath.Join(dataDir, resetFlag), []byte("1"), filePerm)
+}
+
+// CancelPending drops any staged restore or reset.
+func CancelPending(dataDir string) error {
+	os.Remove(filepath.Join(dataDir, resetFlag))
+	return os.RemoveAll(filepath.Join(dataDir, pendingDir))
+}
+
+// HasPending reports whether a restore or reset waits for the next launch.
+func HasPending(dataDir string) bool {
+	if _, err := os.Stat(filepath.Join(dataDir, resetFlag)); err == nil {
+		return true
+	}
+	_, err := os.Stat(filepath.Join(dataDir, pendingDir, dbName))
+	return err == nil
+}
+
+// ApplyPending performs a staged restore or reset. Call it before the
+// database is opened. It returns "restore", "reset" or "" (nothing pending).
+func ApplyPending(dataDir string) (string, error) {
+	dbPath := filepath.Join(dataDir, dbName)
+	dropDB := func() error {
+		for _, suffix := range []string{"", "-wal", "-shm"} {
+			if err := os.Remove(dbPath + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+		return nil
+	}
+
+	flag := filepath.Join(dataDir, resetFlag)
+	if _, err := os.Stat(flag); err == nil {
+		if err := dropDB(); err != nil {
+			return "", err
+		}
+		return "reset", os.Remove(flag)
+	}
+
+	pending := filepath.Join(dataDir, pendingDir)
+	if _, err := os.Stat(filepath.Join(pending, dbName)); err != nil {
+		return "", nil
+	}
+	if err := dropDB(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(filepath.Join(pending, dbName), dbPath); err != nil {
+		return "", err
+	}
+	if p := filepath.Join(pending, profileName); isRegular(p) {
+		if err := os.Rename(p, filepath.Join(dataDir, profileName)); err != nil {
+			return "", err
+		}
+	}
+	if st, err := os.Stat(filepath.Join(pending, appsDir)); err == nil && st.IsDir() {
+		live := filepath.Join(dataDir, appsDir)
+		if err := os.RemoveAll(live); err != nil {
+			return "", err
+		}
+		if err := os.Rename(filepath.Join(pending, appsDir), live); err != nil {
+			return "", err
+		}
+	}
+	return "restore", os.RemoveAll(pending)
+}
+
+// checkDB opens the staged database read-only and verifies it is a Vardiya
+// database that passes SQLite's integrity check.
+func checkDB(p string) error {
+	db, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var res string
+	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&res); err != nil || res != "ok" {
+		return errors.New("yedekteki veritabanı bozuk")
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name IN ('jobs','schema_migrations','settings')`).Scan(&n); err != nil || n != 3 {
+		return errors.New("yedekteki veritabanı bir Vardiya veritabanı değil")
+	}
+	return nil
+}
+
+func snapshotInfo(ctx context.Context, p string) (schema, jobs int) {
+	db, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
+	if err != nil {
+		return 0, 0
+	}
+	defer db.Close()
+	_ = db.QueryRowContext(ctx, `SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&schema)
+	_ = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs`).Scan(&jobs)
+	return schema, jobs
+}
+
+func addFile(zw *zip.Writer, name, src string) error {
+	f, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	h, err := zip.FileInfoHeader(st)
+	if err != nil {
+		return err
+	}
+	h.Name = name
+	h.Method = zip.Deflate
+	w, err := zw.CreateHeader(h)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(w, f)
+	return err
+}
+
+func extract(f *zip.File, dst string) (int64, error) {
+	rc, err := f.Open()
+	if err != nil {
+		return 0, err
+	}
+	defer rc.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, filePerm)
+	if err != nil {
+		return 0, err
+	}
+	// The declared size can lie in a crafted archive; cap the real copy.
+	n, err := io.Copy(out, io.LimitReader(rc, maxEntryBytes+1))
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil && n > maxEntryBytes {
+		err = fmt.Errorf("%q çok büyük", f.Name)
+	}
+	return n, err
+}
+
+func isRegular(p string) bool {
+	st, err := os.Lstat(p)
+	return err == nil && st.Mode().IsRegular()
+}
+
+func sqlQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+// ListBackups returns the automatic backups, newest first.
+func ListBackups(dataDir string) []string {
+	matches, _ := filepath.Glob(filepath.Join(dataDir, BackupsDir, "*.zip"))
+	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
+	return matches
+}

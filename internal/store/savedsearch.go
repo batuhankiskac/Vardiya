@@ -1,0 +1,185 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+// ErrSavedSearchName is returned for an empty saved-search name.
+var ErrSavedSearchName = errors.New("görünüm adı boş olamaz")
+
+// normalizeFilter makes every slice non-nil so the UI never sees null arrays
+// from a filter that was stored by an older or hand-written payload.
+func normalizeFilter(f model.JobFilter) model.JobFilter {
+	if f.Types == nil {
+		f.Types = []model.EmploymentType{}
+	}
+	if f.Remote == nil {
+		f.Remote = []model.Remote{}
+	}
+	if f.Cities == nil {
+		f.Cities = []string{}
+	}
+	if f.Countries == nil {
+		f.Countries = []string{}
+	}
+	if f.Companies == nil {
+		f.Companies = []string{}
+	}
+	if f.Sources == nil {
+		f.Sources = []model.ATS{}
+	}
+	if f.States == nil {
+		f.States = []model.UserState{}
+	}
+	if f.RoleCategories == nil {
+		f.RoleCategories = []string{}
+	}
+	return f
+}
+
+// CreateSavedSearch stores a filter under a name. The view starts as "viewed
+// now", so it opens with no "new" badge.
+func (s *Store) CreateSavedSearch(ctx context.Context, name string, f model.JobFilter) (model.SavedSearch, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return model.SavedSearch{}, ErrSavedSearchName
+	}
+	b, err := json.Marshal(normalizeFilter(f))
+	if err != nil {
+		return model.SavedSearch{}, err
+	}
+	now := model.FormatTime(time.Now())
+	res, err := s.db.ExecContext(ctx, `INSERT INTO saved_searches(name, filter, created_at, last_viewed_at, sort)
+		VALUES (?, ?, ?, ?, COALESCE((SELECT MAX(sort) + 1 FROM saved_searches), 0))`, name, string(b), now, now)
+	if err != nil {
+		return model.SavedSearch{}, err
+	}
+	id, _ := res.LastInsertId()
+	return s.SavedSearch(ctx, id)
+}
+
+// SavedSearch returns one saved search with live counts.
+func (s *Store) SavedSearch(ctx context.Context, id int64) (model.SavedSearch, error) {
+	list, err := s.savedSearches(ctx, id)
+	if err != nil {
+		return model.SavedSearch{}, err
+	}
+	if len(list) == 0 {
+		return model.SavedSearch{}, sql.ErrNoRows
+	}
+	return list[0], nil
+}
+
+// ListSavedSearches returns all saved searches in display order with their
+// live counts.
+func (s *Store) ListSavedSearches(ctx context.Context) ([]model.SavedSearch, error) {
+	return s.savedSearches(ctx, 0)
+}
+
+func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedSearch, error) {
+	q := `SELECT id, name, filter, created_at, last_viewed_at FROM saved_searches`
+	var args []any
+	if onlyID != 0 {
+		q += ` WHERE id = ?`
+		args = append(args, onlyID)
+	}
+	rows, err := s.db.QueryContext(ctx, q+` ORDER BY sort, id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	out := []model.SavedSearch{}
+	for rows.Next() {
+		var ss model.SavedSearch
+		var raw string
+		if err := rows.Scan(&ss.ID, &ss.Name, &raw, &ss.CreatedAt, &ss.LastViewedAt); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(raw), &ss.Filter); err != nil {
+			// A corrupt filter should not hide the other views; show it as "match all".
+			ss.Filter = model.JobFilter{HideClosed: true}
+		}
+		ss.Filter = normalizeFilter(ss.Filter)
+		out = append(out, ss)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Counts run after the rows are closed: the pool has a single connection.
+	for i := range out {
+		where, wargs := buildWhere(out[i].Filter, dimNone)
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, wargs...).Scan(&out[i].Total); err != nil {
+			return nil, err
+		}
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where+` AND j.first_seen_at > ?`,
+			append(wargs, out[i].LastViewedAt)...).Scan(&out[i].New); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// RenameSavedSearch changes the name of a saved search.
+func (s *Store) RenameSavedSearch(ctx context.Context, id int64, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return ErrSavedSearchName
+	}
+	return s.execOne(ctx, `UPDATE saved_searches SET name = ? WHERE id = ?`, name, id)
+}
+
+// UpdateSavedSearchFilter replaces the filter of a saved search ("güncelle").
+// It also marks the view as viewed: the user is looking at that result set.
+func (s *Store) UpdateSavedSearchFilter(ctx context.Context, id int64, f model.JobFilter) error {
+	b, err := json.Marshal(normalizeFilter(f))
+	if err != nil {
+		return err
+	}
+	return s.execOne(ctx, `UPDATE saved_searches SET filter = ?, last_viewed_at = ? WHERE id = ?`,
+		string(b), model.FormatTime(time.Now()), id)
+}
+
+// MarkSavedSearchViewed resets the "new" badge of a saved search.
+func (s *Store) MarkSavedSearchViewed(ctx context.Context, id int64) error {
+	return s.execOne(ctx, `UPDATE saved_searches SET last_viewed_at = ? WHERE id = ?`, model.FormatTime(time.Now()), id)
+}
+
+// DeleteSavedSearch removes a saved search.
+func (s *Store) DeleteSavedSearch(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM saved_searches WHERE id = ?`, id)
+	return err
+}
+
+func (s *Store) execOne(ctx context.Context, q string, args ...any) error {
+	res, err := s.db.ExecContext(ctx, q, args...)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// markSavedSearchViewedAt is the test hook for deterministic timestamps.
+func (s *Store) markSavedSearchViewedAt(ctx context.Context, id int64, at string) error {
+	return s.execOne(ctx, `UPDATE saved_searches SET last_viewed_at = ? WHERE id = ?`, at, id)
+}
+
+// KnownSchemaVersion is the highest migration this build knows. Backups from
+// a newer build are refused on import.
+func KnownSchemaVersion() int {
+	migs, err := loadMigrations()
+	if err != nil || len(migs) == 0 {
+		return 0
+	}
+	return migs[len(migs)-1].version
+}

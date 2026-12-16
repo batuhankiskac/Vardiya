@@ -673,6 +673,21 @@ export interface RubricRow {
 }
 
 /**
+ * SavedSearch is a named inbox filter set shown in the left nav. Total and New
+ * are computed live by the store: Total is the number of jobs matching the
+ * filter now, New how many of them were first seen after LastViewedAt.
+ */
+export interface SavedSearch {
+    "id": number;
+    "name": string;
+    "filter": JobFilter;
+    "createdAt": string;
+    "lastViewedAt": string;
+    "total": number;
+    "new": number;
+}
+
+/**
  * SourceStatus is one row of the Sources screen.
  */
 export interface SourceStatus {

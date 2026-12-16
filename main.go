@@ -17,6 +17,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/data"
 	"github.com/batuhankiskac/vardiya/internal/apply"
+	"github.com/batuhankiskac/vardiya/internal/backup"
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
@@ -28,6 +29,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 	"github.com/batuhankiskac/vardiya/internal/tray"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
+	"github.com/batuhankiskac/vardiya/internal/winstate"
 	"github.com/batuhankiskac/vardiya/internal/youthall"
 	"github.com/batuhankiskac/vardiya/services"
 )
@@ -71,6 +73,13 @@ func main() {
 	dir, err := dataDir()
 	if err != nil {
 		log.Fatalf("data dir: %v", err)
+	}
+	// A restore or reset staged by Settings → Veri is applied before the
+	// database is opened (the open file cannot be swapped in place).
+	if kind, err := backup.ApplyPending(dir); err != nil {
+		log.Printf("apply pending %s: %v", kind, err)
+	} else if kind != "" {
+		log.Printf("applied pending %s", kind)
 	}
 	st, err := store.Open(filepath.Join(dir, "vardiya.db"))
 	if err != nil {
@@ -167,6 +176,9 @@ func main() {
 		application.NewService(applySvc),
 		application.NewService(trackerSvc),
 		application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
+		application.NewService(services.NewSavedSearchService(st)),
+		application.NewService(services.NewAppService(st, profFile, llmMgr)),
+		application.NewService(services.NewDataService(st, dir, Version)),
 	}
 	if notifier != nil {
 		svcs = append(svcs, application.NewService(notifier))
@@ -184,19 +196,25 @@ func main() {
 		},
 	})
 
-	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	winOpts := application.WebviewWindowOptions{
 		Title:     "Vardiya",
 		Width:     1280,
 		Height:    800,
-		MinWidth:  960,
-		MinHeight: 600,
+		MinWidth:  winstate.MinWidth,
+		MinHeight: winstate.MinHeight,
 		Mac: application.MacWindow{
 			InvisibleTitleBarHeight: 40,
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
 		BackgroundColour: application.NewRGB(17, 17, 19),
 		URL:              "/",
-	})
+	}
+	saved, hasSaved := restoreWindow(st, &winOpts)
+	win := app.Window.NewWithOptions(winOpts)
+	trackWindow(st, win)
+	if hasSaved && saved.Maximised {
+		win.Maximise()
+	}
 
 	tray.Setup(app, tray.Options{
 		Window:            win,

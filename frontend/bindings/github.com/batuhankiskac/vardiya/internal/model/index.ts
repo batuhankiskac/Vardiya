@@ -31,6 +31,7 @@ export type {
     ProviderConfig,
     Requirements,
     RubricRow,
+    SavedSearch,
     SourceStatus,
     StateChange,
     TrackedJob,

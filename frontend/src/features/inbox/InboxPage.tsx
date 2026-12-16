@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, Loader2 } from "lucide-react";
-import { JobService, model } from "../../lib/api";
+import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX } from "lucide-react";
+import { JobService, SavedSearchService, SourceService, model } from "../../lib/api";
+import { Button } from "../../components/ui/button";
+import { EmptyState } from "../../components/EmptyState";
 import { Input } from "../../components/ui/input";
 import { Kbd } from "../../components/ui/kbd";
 import { Select } from "../../components/ui/select";
@@ -13,24 +15,11 @@ import { JobDetail, openExternal } from "./JobDetail";
 import { useJobs } from "./useJobs";
 import { ExtractBar } from "./ExtractBar";
 import { MatchBar } from "./MatchBar";
-
-// Bindings are generated as interfaces (wails3 build passes -i), so values
-// are plain objects and Go nil slices arrive as null.
-const defaultFilter = (): model.JobFilter => ({
-  types: [],
-  remote: [],
-  cities: [],
-  countries: [],
-  companies: [],
-  sources: [],
-  states: [],
-  roleCategories: [],
-  query: "",
-  hideClosed: true,
-  sort: "newest",
-  minScore: 0,
-  hideFilteredOut: false,
-});
+import { NameDialog } from "../saved/ViewDialogs";
+import { defaultFilter, normalizeFilter, sameFilter } from "../saved/viewFilter";
+import { emitCommand, useCommand } from "../../lib/commands";
+import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
 
 function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
@@ -43,19 +32,53 @@ interface Props {
   matching: model.MatchProgress;
   active: boolean;
   onOpenProfile: () => void;
+  /** A saved view (or the default filter, id null) the user asked to open; a new object per request. */
+  viewRequest: { filter: model.JobFilter; id: number | null } | null;
+  /** The saved view currently applied, to offer "update" when the filter drifts. */
+  activeView: model.SavedSearch | null;
+  /** A job to jump to (command palette); a new object per request. */
+  focusJob: { id: number; title: string; userState: model.UserState } | null;
+  onViewSaved: (v: model.SavedSearch) => void;
   /** Open the application package of a job. */
   onPrepare: (jobId: number) => void;
   /** Bumped when an application changed a job state elsewhere. */
   refreshKey: number;
 }
 
-export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, onPrepare, refreshKey }: Props) {
+export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, viewRequest, activeView, focusJob, onViewSaved, onPrepare, refreshKey }: Props) {
   const [filter, setFilter] = useState<model.JobFilter>(defaultFilter);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<JobListHandle>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
+  // Selection requested by the palette; honoured until the list contains it.
+  const wanted = useRef<{ id: number; until: number } | null>(null);
+
+  useCommand("focus-search", () => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  });
+  useCommand("save-view", () => setSaveOpen(true));
+
+  // Open a saved view (or reset to the default filter).
+  useEffect(() => {
+    if (!viewRequest) return;
+    const f = normalizeFilter(viewRequest.filter);
+    setQuery(f.query);
+    setFilter(f);
+  }, [viewRequest]);
+
+  // Jump to a job picked in the palette: narrow the list to it so it is loaded.
+  useEffect(() => {
+    if (!focusJob) return;
+    wanted.current = { id: focusJob.id, until: Date.now() + 4000 };
+    const f = { ...defaultFilter(), hideClosed: false, query: focusJob.title, states: focusJob.userState === model.UserState.StateHidden ? [model.UserState.StateHidden] : [] };
+    setQuery(focusJob.title);
+    setFilter(f as model.JobFilter);
+    setSelectedId(focusJob.id);
+  }, [focusJob]);
 
   // Debounce free text into the filter.
   useEffect(() => {
@@ -122,6 +145,16 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // place of a job that left the list (hidden / filtered out).
   const lastIndex = useRef(0);
   useEffect(() => {
+    const want = wanted.current;
+    if (want) {
+      if (items.some((j) => j.id === want.id)) {
+        wanted.current = null;
+        setSelectedId(want.id);
+        return;
+      }
+      if (Date.now() < want.until) return; // the narrowed list is still loading
+      wanted.current = null;
+    }
     if (items.length === 0) {
       setSelectedId(null);
       return;
@@ -216,11 +249,18 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     setFilter(defaultFilter());
   };
 
-  const emptyText = progress.running
-    ? "İlanlar çekiliyor…"
-    : filter.query || jobs.total === 0
-      ? "Bu filtrelerle eşleşen ilan yok"
-      : "";
+  const noFilters = sameFilter(filter, defaultFilter());
+  const viewDrifted = activeView !== null && !sameFilter(filter, activeView.filter);
+
+  const updateView = () => {
+    if (!activeView) return;
+    SavedSearchService.UpdateFilter(activeView.id, filter)
+      .then(() => {
+        toast(`“${activeView.name}” görünümü güncellendi`, "success");
+        emitCommand("saved-searches-changed");
+      })
+      .catch((e) => toast(errText(e), "error"));
+  };
 
   return (
     <div className="flex min-w-0 flex-1">
@@ -240,6 +280,17 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2">
               <Kbd>/</Kbd>
             </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1" style={noDragStyle}>
+            {viewDrifted && (
+              <Button size="sm" variant="outline" onClick={updateView} title="Kayıtlı görünümü şu anki filtreyle güncelle">
+                <BookmarkCheck size={12} />
+                Güncelle
+              </Button>
+            )}
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setSaveOpen(true)} title="Bu filtreyi görünüm olarak kaydet" aria-label="Görünümü kaydet">
+              <Bookmark size={14} />
+            </Button>
           </div>
         </div>
         <div className="flex h-8 shrink-0 items-center justify-between px-3 text-[12px] text-muted">
@@ -286,7 +337,24 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         />
         {jobs.error && <div className="px-3 py-2 text-[12px] text-danger">{jobs.error}</div>}
         {items.length === 0 && !jobs.loading ? (
-          <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] text-subtle">{emptyText}</div>
+          progress.running ? (
+            <EmptyState icon={<Loader2 size={20} className="animate-spin" />} title="İlanlar çekiliyor…" hint="Yeni ilanlar geldikçe liste kendiliğinden dolar." />
+          ) : noFilters && jobs.total === 0 ? (
+            <EmptyState icon={<InboxIcon size={22} />} title="Henüz ilan yok" hint="Şirket panolarından ilanları çek ya da bir ilan adresini elle ekle.">
+              <Button variant="primary" onClick={() => SourceService.FetchAll().catch((e) => toast(errText(e), "error"))}>
+                Tümünü çek
+              </Button>
+              <Button variant="outline" onClick={() => emitCommand("add-url")}>
+                URL ile ekle
+              </Button>
+            </EmptyState>
+          ) : (
+            <EmptyState icon={<SearchX size={22} />} title="Bu filtrelerle eşleşen ilan yok" hint="Filtreleri gevşetmeyi ya da aramayı değiştirmeyi dene.">
+              <Button variant="outline" onClick={resetFilters}>
+                Filtreleri temizle
+              </Button>
+            </EmptyState>
+          )
         ) : (
           <JobList
             ref={listRef}
@@ -298,6 +366,20 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           />
         )}
       </div>
+      <NameDialog
+        open={saveOpen}
+        title="Görünümü kaydet"
+        initial=""
+        submitLabel="Kaydet"
+        hint="Şu anki filtreler sol menüde, Gelen Kutusu'nun altında canlı sayıyla görünür; son bakışından beri gelen yeni ilanlar rozetle işaretlenir."
+        onClose={() => setSaveOpen(false)}
+        onSubmit={async (name) => {
+          const v = await SavedSearchService.Create(name, filter);
+          emitCommand("saved-searches-changed");
+          onViewSaved(v);
+          toast(`“${v.name}” kaydedildi`, "success");
+        }}
+      />
       <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
     </div>
   );

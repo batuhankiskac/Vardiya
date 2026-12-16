@@ -12,6 +12,7 @@ import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { ProviderForm } from "./ProviderForm";
 import { TypstSection } from "./TypstSection";
+import { DataSection } from "./DataSection";
 
 const customPreset: llm.Preset = {
   id: "",
@@ -315,6 +316,8 @@ export function SettingsPage() {
               </div>
             )}
           </Section>
+
+          <DataSection />
         </div>
       </ScrollArea>
     </div>
