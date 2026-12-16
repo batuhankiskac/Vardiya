@@ -6,6 +6,7 @@ import { Badge } from "../../components/ui/badge";
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/format";
 import { countryLabel, extractionLabels, scoreTone } from "../../lib/labels";
+import { FlagBadges } from "./FlagBadges";
 
 const ROW = 58;
 
@@ -124,6 +125,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                 <span className="text-subtle">·</span>
                 <span className="min-w-0 truncate">{placeText(j)}</span>
                 <span className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+                  <FlagBadges codes={j.flags} compact />
                   <MatchMark j={j} />
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />

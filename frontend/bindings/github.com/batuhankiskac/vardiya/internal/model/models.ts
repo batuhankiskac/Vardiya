@@ -349,6 +349,12 @@ export interface Job {
      * all of them). The collector fills it with at least the primary posting.
      */
     "postings": Posting[] | null;
+
+    /**
+     * Flags are quality findings (stale, duplicate, suspicious, no apply
+     * link) computed by internal/quality; empty when none apply.
+     */
+    "flags": JobFlag[] | null;
 }
 
 /**
@@ -397,6 +403,31 @@ export interface JobFilter {
      * HideFilteredOut drops jobs the hard filters excluded.
      */
     "hideFilteredOut": boolean;
+
+    /**
+     * HideSuspicious drops jobs flagged "suspicious" by internal/quality.
+     */
+    "hideSuspicious": boolean;
+}
+
+/**
+ * JobFlag is one quality finding about a job (see internal/quality).
+ */
+export interface JobFlag {
+    /**
+     * stale | duplicate | suspicious | no_apply_link
+     */
+    "code": string;
+
+    /**
+     * Turkish explanation shown in the UI
+     */
+    "detail": string;
+
+    /**
+     * duplicate group id for "duplicate", else 0
+     */
+    "ref": number;
 }
 
 /**
@@ -437,6 +468,11 @@ export interface JobSummary {
     "matchScore": number;
     "matchPre": number;
     "matchStale": boolean;
+
+    /**
+     * Flags lists the quality flag codes of the job (see JobFlag).
+     */
+    "flags": string[] | null;
 }
 
 /**

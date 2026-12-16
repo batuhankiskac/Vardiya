@@ -90,7 +90,8 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
   const active =
     (["types", "remote", "cities", "countries", "companies", "sources", "roleCategories"] as ListKey[]).some((k) => selected(k).length > 0) ||
     !!stateValue ||
-    !filter.hideClosed;
+    !filter.hideClosed ||
+    !!filter.hideSuspicious;
 
   return (
     <div className="flex w-[232px] shrink-0 flex-col border-r border-border bg-panel">
@@ -121,6 +122,11 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             checked={filter.hideClosed}
             onChange={(on) => onChange({ ...filter, hideClosed: on } as model.JobFilter)}
             label="Kapanan ilanları gizle"
+          />
+          <Checkbox
+            checked={!!filter.hideSuspicious}
+            onChange={(on) => onChange({ ...filter, hideSuspicious: on } as model.JobFilter)}
+            label="Şüphelileri gizle"
           />
         </Section>
         <Section title="Rol">

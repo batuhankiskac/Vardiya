@@ -26,6 +26,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/qualityscan"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
@@ -159,7 +160,18 @@ func main() {
 			app.Event.Emit(services.EventCollectProgress, p)
 		}
 	}
-	sourceSvc.AfterRun = func(since string) { pipeSvc.ExtractNewSince(context.Background(), since) }
+	// Quality flags (stale, duplicate, suspicious, no link) are derived data:
+	// rebuild them at startup and after every fetch run.
+	scanQuality := func() {
+		if _, err := qualityscan.Run(context.Background(), st, time.Now()); err != nil {
+			log.Printf("quality scan: %v", err)
+		}
+	}
+	go scanQuality()
+	sourceSvc.AfterRun = func(since string) {
+		pipeSvc.ExtractNewSince(context.Background(), since)
+		scanQuality()
+	}
 
 	trackerSvc := services.NewTrackerService(st)
 	// macOS notifications need a bundle identifier: a bare binary (go run,
@@ -186,6 +198,8 @@ func main() {
 		application.NewService(services.NewSavedSearchService(st)),
 		application.NewService(services.NewAppService(st, profFile, llmMgr)),
 		application.NewService(services.NewDataService(st, dir, Version)),
+		application.NewService(services.NewEmailService(st, pipe, fetcher, llm.Keychain{})),
+		application.NewService(services.NewQualityService(st)),
 	}
 	if notifier != nil {
 		svcs = append(svcs, application.NewService(notifier))

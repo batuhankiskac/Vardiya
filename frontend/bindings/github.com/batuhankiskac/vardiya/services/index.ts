@@ -4,11 +4,13 @@
 import * as AppService from "./appservice.js";
 import * as ApplyService from "./applyservice.js";
 import * as DataService from "./dataservice.js";
+import * as EmailService from "./emailservice.js";
 import * as InsightsService from "./insightsservice.js";
 import * as JobService from "./jobservice.js";
 import * as MatchService from "./matchservice.js";
 import * as PipelineService from "./pipelineservice.js";
 import * as ProfileService from "./profileservice.js";
+import * as QualityService from "./qualityservice.js";
 import * as SavedSearchService from "./savedsearchservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as SourceService from "./sourceservice.js";
@@ -18,11 +20,13 @@ export {
     AppService,
     ApplyService,
     DataService,
+    EmailService,
     InsightsService,
     JobService,
     MatchService,
     PipelineService,
     ProfileService,
+    QualityService,
     SavedSearchService,
     SettingsService,
     SourceService,
@@ -35,7 +39,11 @@ export type {
     ApplyProgress,
     ApplyStatus,
     DataInfo,
+    EmailAddItem,
+    EmailAddSummary,
+    EmailPreview,
     ExportResult,
+    IMAPSettings,
     ImportPreview,
     MatchStatus,
     OnboardingState,

@@ -14,6 +14,7 @@ import { cn } from "../../lib/cn";
 import { placeText } from "./JobList";
 import { MatchPanel } from "./MatchPanel";
 import { FieldsEditor } from "./FieldsEditor";
+import { QualityPanel } from "./QualityPanel";
 import { TrackingBox } from "../tracker/TrackingBox";
 import { InterviewDialog } from "../insights/InterviewDialog";
 import { CompanyDialog } from "../insights/CompanyDialog";
@@ -259,6 +260,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
             {saved && <Badge tone="warning">Kaydedildi</Badge>}
             {hidden && <Badge tone="neutral">Gizlendi</Badge>}
           </div>
+
+          <QualityPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={() => openExternal(job.url)}>

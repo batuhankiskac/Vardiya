@@ -95,6 +95,11 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	if skip != dimRoles {
 		inClause("j.role_category", f.RoleCategories, &where, &args)
 	}
+	// Rows the user merged into another job are shown through that job.
+	where = append(where, "j.id NOT IN (SELECT job_id FROM job_merges)")
+	if f.HideSuspicious {
+		where = append(where, "j.id NOT IN (SELECT job_id FROM job_flags WHERE code = 'suspicious')")
+	}
 	if f.HideClosed {
 		where = append(where, "j.closed = 0")
 	}
@@ -148,7 +153,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
 		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state,
 		j.role_category, j.extraction_status, j.deadline_at,
-		j.match_status, COALESCE(j.match_score, 0), j.match_pre, `+staleExpr+`
+		j.match_status, COALESCE(j.match_score, 0), j.match_pre, `+staleExpr+`,
+		COALESCE((SELECT GROUP_CONCAT(code) FROM job_flags WHERE job_id = j.id), '')
 		FROM jobs j WHERE `+where+` ORDER BY `+orderBy(f.Sort)+` LIMIT ? OFFSET ?`,
 		append(args, p.Limit, p.Offset)...)
 	if err != nil {
@@ -158,15 +164,20 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		var js model.JobSummary
 		var src, remote, et, state string
 		var closed, stale int
+		var flags string
 		if err := rows.Scan(&js.ID, &js.Title, &js.Company, &js.CompanySlug, &src, &js.LocationText,
 			&js.City, &js.Country, &remote, &et, &js.PostedAt, &js.FirstSeenAt, &closed, &state,
 			&js.RoleCategory, &js.ExtractionStatus, &js.DeadlineAt,
-			&js.MatchStatus, &js.MatchScore, &js.MatchPre, &stale); err != nil {
+			&js.MatchStatus, &js.MatchScore, &js.MatchPre, &stale, &flags); err != nil {
 			rows.Close()
 			return out, err
 		}
 		js.Source, js.Remote, js.EmploymentType, js.UserState, js.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
 		js.MatchStale = stale == 1
+		js.Flags = []string{}
+		if flags != "" {
+			js.Flags = strings.Split(flags, ",")
+		}
 		out.Items = append(out.Items, js)
 	}
 	rows.Close()

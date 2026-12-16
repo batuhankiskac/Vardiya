@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link2, Sparkles } from "lucide-react";
+import { Link2, Mail, Sparkles } from "lucide-react";
 import { PipelineService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { errText } from "../../lib/errors";
 import { useCommand } from "../../lib/commands";
 import { AddUrlDialog } from "./AddUrlDialog";
+import { EmailImportDialog } from "./EmailImportDialog";
 
 interface Props {
   filter: model.JobFilter;
@@ -26,6 +27,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [emailOpen, setEmailOpen] = useState(false);
 
   useEffect(() => {
     PipelineService.AutoExtract().then(setAuto).catch(() => {});
@@ -59,6 +61,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   // Palette commands share the button flows (including the cost confirmation).
   useCommand("extract-filtered", askFiltered);
   useCommand("add-url", () => setAddOpen(true));
+  useCommand("email-import", () => setEmailOpen(true));
 
   const doFiltered = () => {
     setConfirm(null);
@@ -95,6 +98,10 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
           <Link2 size={12} />
           URL ile ekle
         </Button>
+        <Button size="sm" variant="ghost" onClick={() => setEmailOpen(true)} title="İş alarmı e-postalarından (.eml/.mbox, yapıştır, IMAP) ilan ekle">
+          <Mail size={12} />
+          E-posta ile ekle
+        </Button>
       </div>
       {confirm !== null && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-2 py-1.5 text-[12px]">
@@ -114,6 +121,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
       </div>
       {msg && <div className="px-1.5 pb-0.5 text-[11.5px] text-muted">{msg}</div>}
       <AddUrlDialog open={addOpen} onClose={() => setAddOpen(false)} onAdded={onAdded} />
+      <EmailImportDialog open={emailOpen} onClose={() => setEmailOpen(false)} onAdded={onQueued} />
     </div>
   );
 }

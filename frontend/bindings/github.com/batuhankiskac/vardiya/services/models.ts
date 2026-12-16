@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as emailimport$0 from "../internal/emailimport/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as llm$0 from "../internal/llm/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -57,6 +60,50 @@ export interface DataInfo {
 }
 
 /**
+ * EmailAddItem is the per-job outcome of AddCandidates.
+ */
+export interface EmailAddItem {
+    "key": string;
+    "jobId": number;
+    "created": boolean;
+    "fetched": boolean;
+    "error": string;
+    "warning": string;
+}
+
+/**
+ * EmailAddSummary is the result of AddCandidates.
+ */
+export interface EmailAddSummary {
+    "items": EmailAddItem[] | null;
+    "created": number;
+    "existing": number;
+    "failed": number;
+}
+
+/**
+ * EmailPreview is what the dialog shows before anything is added.
+ */
+export interface EmailPreview {
+    /**
+     * e-mails read
+     */
+    "messages": number;
+    "candidates": emailimport$0.Candidate[] | null;
+
+    /**
+     * e-mails over the size limit (IMAP)
+     */
+    "skipped": number;
+
+    /**
+     * IMAP: more new e-mails wait, check again
+     */
+    "more": boolean;
+    "cancelled": boolean;
+}
+
+/**
  * ExportResult is the outcome of "Dışa aktar". Path is empty when the user cancelled.
  */
 export interface ExportResult {
@@ -65,6 +112,17 @@ export interface ExportResult {
     "jobs": number;
     "hasProfile": boolean;
     "applications": number;
+}
+
+/**
+ * IMAPSettings is the saved IMAP configuration as the UI sees it. The
+ * password is never returned, only whether one is stored.
+ */
+export interface IMAPSettings {
+    "config": emailimport$0.IMAPConfig;
+    "hasPassword": boolean;
+    "lastCheck": string;
+    "configured": boolean;
 }
 
 /**

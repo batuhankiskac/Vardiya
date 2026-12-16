@@ -274,7 +274,9 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		}
 	}
 	j.Source, j.Remote, j.EmploymentType, j.UserState, j.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
-	rows, err := s.db.QueryContext(ctx, `SELECT source, source_id, url, apply_url, active FROM job_sources WHERE job_id = ? ORDER BY active DESC, first_seen_at`, id)
+	rows, err := s.db.QueryContext(ctx, `SELECT source, source_id, url, apply_url, active FROM job_sources
+		WHERE job_id = ? OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?)
+		ORDER BY active DESC, first_seen_at`, id, id)
 	if err != nil {
 		return j, err
 	}
@@ -290,7 +292,12 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		p.Source, p.Active = model.ATS(ps), active == 1
 		j.Postings = append(j.Postings, p)
 	}
-	return j, rows.Err()
+	if err := rows.Err(); err != nil {
+		return j, err
+	}
+	rows.Close() // the single connection must be free for the next query
+	j.Flags, err = s.JobFlags(ctx, id)
+	return j, err
 }
 
 // SetUserState updates the user's triage state of a job and records the

@@ -25,6 +25,11 @@ export const sourceLabels: Record<string, string> = {
   recruitee: "Recruitee",
   youthall: "Youthall",
   manual: "Elle eklendi",
+  "email:linkedin": "E-posta · LinkedIn",
+  "email:indeed": "E-posta · Indeed",
+  "email:glassdoor": "E-posta · Glassdoor",
+  "email:kariyernet": "E-posta · Kariyer.net",
+  "email:youthall": "E-posta · Youthall",
 };
 
 export const roleLabels: Record<string, string> = {
@@ -95,6 +100,7 @@ export function countryLabel(code: string): string {
 }
 
 export function label(map: Record<string, string>, value: string): string {
+  if (map === sourceLabels && value.startsWith("email:") && !(value in map)) return "E-posta · " + value.slice(6);
   return map[value] ?? value;
 }
 

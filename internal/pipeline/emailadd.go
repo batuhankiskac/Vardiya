@@ -1,0 +1,117 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/emailimport"
+	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+	"github.com/batuhankiskac/vardiya/internal/webfetch"
+)
+
+// EmailAddResult is the outcome of adding one job found in an alert e-mail.
+type EmailAddResult struct {
+	JobID   int64  `json:"jobId"`
+	Title   string `json:"title"`
+	Company string `json:"company"`
+	Created bool   `json:"created"` // false: the link was already in the pool, nothing changed
+	Fetched bool   `json:"fetched"` // the job page was downloaded
+	Warning string `json:"warning"`
+}
+
+// AddEmailJob stores one candidate from an alert e-mail as source
+// "email:<site>". The candidate comes from the UI, so its link is classified
+// again here: only links to the known job sites are accepted, and the site
+// (hence the fetch policy) is derived from the link, not from the payload.
+//
+// LinkedIn, Indeed and Glassdoor pages are never fetched (their terms forbid
+// scraping): the job keeps what the e-mail said, with the e-mail text as the
+// description. Kariyer.net and Youthall pages are fetched politely (robots.txt
+// honoured); when that fails the e-mail data is used and a warning is set.
+// A link already in the pool is left untouched.
+func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c emailimport.Candidate) (EmailAddResult, error) {
+	var res EmailAddResult
+	link, ok := emailimport.Classify(c.URL)
+	if !ok {
+		return res, errors.New("desteklenmeyen ilan bağlantısı")
+	}
+	source := emailimport.SourceFor(link.Site)
+	if id, found, err := p.Store.JobIDBySource(ctx, source, link.URL); err != nil {
+		return res, err
+	} else if found {
+		res.JobID = id
+		return res, nil
+	}
+
+	title := strings.TrimSpace(c.Title)
+	if title == "" {
+		title = fmt.Sprintf("%s ilanı %s", siteName(link.Site), link.ID)
+	}
+	raw := sources.RawJob{
+		SourceID: link.URL, URL: link.URL, ApplyURL: link.URL,
+		Title: title, LocationText: strings.TrimSpace(c.Location),
+		DescriptionHTML: webfetch.TextToHTML(c.Description()),
+		PostedAt:        c.PostedAt,
+	}
+	org := strings.TrimSpace(c.Company)
+
+	if link.Site.MayFetchPage() {
+		page, pageOrg, _, err := fetchRawJob(ctx, f, link.URL)
+		if err != nil {
+			res.Warning = "İlan sayfası okunamadı, e-postadaki bilgiler kullanıldı: " + err.Error()
+		} else {
+			res.Fetched = true
+			page.SourceID, page.URL, page.ApplyURL = link.URL, link.URL, link.URL
+			if page.PostedAt == "" {
+				page.PostedAt = c.PostedAt
+			}
+			raw = page
+			if pageOrg != "" {
+				org = pageOrg
+			}
+		}
+	}
+
+	var slug string
+	if k := textnorm.Key(org); k != "" {
+		slug = "email-" + strings.ReplaceAll(k, " ", "-")
+	} else {
+		slug = "email-" + string(link.Site) + "-" + link.ID
+	}
+	job := collect.Normalize(model.Company{Slug: slug, Name: org, ATS: model.ATS(source)}, raw)
+	ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
+	if err != nil {
+		return res, err
+	}
+	res.JobID, res.Title, res.Company, res.Created = ids[0], job.Title, job.Company, inserted > 0
+
+	if res.Fetched {
+		// Only pages with real text are worth an LLM call.
+		if _, qerr := p.EnqueueExtraction(ctx, ids, false, 10); qerr != nil && !llm.IsPermanent(qerr) {
+			return res, qerr
+		}
+	}
+	return res, nil
+}
+
+func siteName(s emailimport.Site) string {
+	switch s {
+	case emailimport.SiteLinkedIn:
+		return "LinkedIn"
+	case emailimport.SiteIndeed:
+		return "Indeed"
+	case emailimport.SiteGlassdoor:
+		return "Glassdoor"
+	case emailimport.SiteKariyerNet:
+		return "Kariyer.net"
+	case emailimport.SiteYouthall:
+		return "Youthall"
+	}
+	return string(s)
+}

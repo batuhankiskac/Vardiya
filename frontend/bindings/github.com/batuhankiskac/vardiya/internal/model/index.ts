@@ -21,6 +21,7 @@ export type {
     HardFilterResult,
     Job,
     JobFilter,
+    JobFlag,
     JobList,
     JobSummary,
     MatchProgress,

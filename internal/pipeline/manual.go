@@ -36,29 +36,11 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	if !ok {
 		return res, errors.New("geçerli bir http(s) adresi gir")
 	}
-	pg, err := f.FetchPage(ctx, pageURL)
-	switch {
-	case errors.Is(err, webfetch.ErrDisallowed):
-		return res, fmt.Errorf("%w; bu sayfayı elle ekleyemiyoruz", err)
-	case errors.Is(err, webfetch.ErrGone):
-		return res, errors.New("sayfa bulunamadı (404/410)")
-	case err != nil:
+	raw, org, fromLD, err := fetchRawJob(ctx, f, pageURL)
+	if err != nil {
 		return res, err
 	}
-	meta, text := webfetch.ReadableText(pg.HTML)
-
-	var raw sources.RawJob
-	var org string
-	if jps := webfetch.ParseJobPostings(pg.HTML); len(jps) > 0 {
-		raw, org, res.FromLD = webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true
-	} else {
-		title := firstNonEmpty(meta.H1, meta.Title)
-		if title == "" || len(text) < 80 {
-			return res, errors.New("sayfada ilan metni bulunamadı")
-		}
-		raw = sources.RawJob{SourceID: pageURL, URL: pageURL, ApplyURL: pageURL, Title: title, DescriptionHTML: webfetch.TextToHTML(text)}
-		org = meta.SiteName
-	}
+	res.FromLD = fromLD
 	raw.SourceID = pageURL // one manual job per URL
 	if org == "" {
 		if u, err := url.Parse(pageURL); err == nil {
@@ -92,4 +74,29 @@ func firstNonEmpty(s ...string) string {
 		}
 	}
 	return ""
+}
+
+// fetchRawJob downloads one job page (robots.txt honoured) and turns it into
+// a RawJob: JSON-LD JobPosting when the page has it, else the readable page
+// text. Shared by "URL ile ekle" and the e-mail import.
+func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw sources.RawJob, org string, fromLD bool, err error) {
+	pg, err := f.FetchPage(ctx, pageURL)
+	switch {
+	case errors.Is(err, webfetch.ErrDisallowed):
+		return raw, "", false, fmt.Errorf("%w; bu sayfayı elle ekleyemiyoruz", err)
+	case errors.Is(err, webfetch.ErrGone):
+		return raw, "", false, errors.New("sayfa bulunamadı (404/410)")
+	case err != nil:
+		return raw, "", false, err
+	}
+	meta, text := webfetch.ReadableText(pg.HTML)
+	if jps := webfetch.ParseJobPostings(pg.HTML); len(jps) > 0 {
+		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true, nil
+	}
+	title := firstNonEmpty(meta.H1, meta.Title)
+	if title == "" || len(text) < 80 {
+		return raw, "", false, errors.New("sayfada ilan metni bulunamadı")
+	}
+	raw = sources.RawJob{SourceID: pageURL, URL: pageURL, ApplyURL: pageURL, Title: title, DescriptionHTML: webfetch.TextToHTML(text)}
+	return raw, meta.SiteName, false, nil
 }
