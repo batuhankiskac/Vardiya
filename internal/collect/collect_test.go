@@ -202,7 +202,8 @@ func TestPoliteClientSetsUserAgentAndWaits(t *testing.T) {
 	if uas[0] != UserAgent {
 		t.Errorf("UA = %q", uas[0])
 	}
-	if gap := times[1].Sub(times[0]); gap < 140*time.Millisecond {
+	// Windows timers tick at ~15 ms, so leave slack below the 150 ms limit.
+	if gap := times[1].Sub(times[0]); gap < 110*time.Millisecond {
 		t.Errorf("requests not spaced: %v", gap)
 	}
 }

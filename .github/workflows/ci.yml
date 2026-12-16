@@ -33,8 +33,9 @@ jobs:
           cache: true
       # //go:embed all:frontend/dist needs the directory to exist for the root package only;
       # core packages do not embed it, so no frontend build is needed here.
-      - run: go vet ./internal/... ./data/... ./cmd/...
-      - run: go test ./internal/... ./data/...
+      # internal/tray imports the Wails application package, which needs cgo here.
+      - run: go vet $(go list ./internal/... ./data/... ./cmd/... | grep -v /internal/tray)
+      - run: go test $(go list ./internal/... ./data/... | grep -v /internal/tray)
 
   frontend:
     name: Frontend build
