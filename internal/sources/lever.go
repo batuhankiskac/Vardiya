@@ -1,0 +1,113 @@
+package sources
+
+import (
+	"context"
+	"fmt"
+	"html"
+	"net/url"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+// Lever reads GET {base}/v0/postings/{board}?mode=json, which returns every
+// published posting as a JSON array (no paging needed without limit=).
+// Companies hosted in Lever's EU region use api.eu.lever.co (Region "eu").
+type Lever struct {
+	BaseURL   string
+	EUBaseURL string
+}
+
+func (l *Lever) ATS() model.ATS { return model.ATSLever }
+
+type leverPosting struct {
+	ID          string `json:"id"`
+	Text        string `json:"text"`
+	HostedURL   string `json:"hostedUrl"`
+	ApplyURL    string `json:"applyUrl"`
+	CreatedAt   int64  `json:"createdAt"`
+	Country     string `json:"country"`
+	Workplace   string `json:"workplaceType"`
+	Description string `json:"description"`
+	Additional  string `json:"additional"`
+	Categories  struct {
+		Commitment   string   `json:"commitment"`
+		Department   string   `json:"department"`
+		Location     string   `json:"location"`
+		Team         string   `json:"team"`
+		AllLocations []string `json:"allLocations"`
+	} `json:"categories"`
+	Lists []struct {
+		Text    string `json:"text"`
+		Content string `json:"content"`
+	} `json:"lists"`
+	SalaryRange *struct {
+		Min      float64 `json:"min"`
+		Max      float64 `json:"max"`
+		Currency string  `json:"currency"`
+		Interval string  `json:"interval"`
+	} `json:"salaryRange"`
+}
+
+func (l *Lever) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
+	base := l.BaseURL
+	if req.Company.Region == "eu" && l.EUBaseURL != "" {
+		base = l.EUBaseURL
+	}
+	u := fmt.Sprintf("%s/v0/postings/%s?mode=json", base, url.PathEscape(req.Company.Board))
+	var body []leverPosting
+	nm, etag, lm, err := getJSON(ctx, c, "GET", u, nil, &req, &body)
+	if err != nil {
+		return Result{}, err
+	}
+	res := Result{NotModified: nm, ETag: etag, LastModified: lm}
+	if nm {
+		return res, nil
+	}
+	for _, p := range body {
+		var desc strings.Builder
+		desc.WriteString(p.Description)
+		for _, li := range p.Lists {
+			fmt.Fprintf(&desc, "<h3>%s</h3><ul>%s</ul>", html.EscapeString(li.Text), li.Content)
+		}
+		desc.WriteString(p.Additional)
+
+		loc := p.Categories.Location
+		if len(p.Categories.AllLocations) > 1 {
+			loc = strings.Join(p.Categories.AllLocations, " / ")
+		}
+		rj := RawJob{
+			SourceID:        p.ID,
+			URL:             p.HostedURL,
+			ApplyURL:        p.ApplyURL,
+			Title:           strings.TrimSpace(p.Text),
+			Department:      joinNonEmpty(" · ", p.Categories.Department, p.Categories.Team),
+			LocationText:    strings.TrimSpace(loc),
+			CountryHint:     p.Country,
+			RemoteHint:      remoteFromLabel(p.Workplace),
+			EmploymentHint:  employmentFromLabel(p.Categories.Commitment),
+			DescriptionHTML: desc.String(),
+			PostedAt:        timeFromMillis(p.CreatedAt),
+		}
+		if s := p.SalaryRange; s != nil && (s.Min > 0 || s.Max > 0) {
+			rj.SalaryText = strings.TrimSpace(fmt.Sprintf("%.0f–%.0f %s %s", s.Min, s.Max, s.Currency, strings.ToLower(s.Interval)))
+		}
+		res.Jobs = append(res.Jobs, rj)
+	}
+	return res, nil
+}
+
+// remoteFromLabel maps board workplace labels ("onsite", "OnSite", "Remote",
+// "hybrid", "unspecified") to a hint.
+func remoteFromLabel(s string) model.Remote {
+	k := strings.ToLower(strings.NewReplacer("-", "", "_", "", " ", "").Replace(s))
+	switch k {
+	case "onsite", "office", "inoffice":
+		return model.RemoteOnsite
+	case "remote", "fullyremote":
+		return model.RemoteRemote
+	case "hybrid":
+		return model.RemoteHybrid
+	}
+	return model.RemoteUnknown
+}

@@ -1,0 +1,230 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// ErrNotFound is returned when a job id does not exist.
+var ErrNotFound = errors.New("not found")
+
+// ApplyResult summarizes one ApplyFetch call.
+type ApplyResult struct {
+	Inserted int // jobs seen for the first time
+	Updated  int // existing jobs refreshed
+	Closed   int // jobs of this company that are now closed
+}
+
+// ApplyFetch stores the jobs returned by one successful, complete fetch of a
+// company's board, all in one transaction:
+//
+//   - each job is upserted by canonical_key; first_seen_at, user_state and
+//     notes of existing jobs are never touched, closed is reset to 0;
+//   - each of the job's postings is upserted into job_sources (active=1);
+//   - postings of this company not present in jobs become inactive, and jobs of this company with no active posting left
+//     are marked closed.
+//
+// Callers must only pass a complete board listing: a partial listing would
+// close jobs that are still open. jobs must already be deduplicated by
+// canonical key (collect.Dedup); a repeated key here just updates twice.
+func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs []model.Job) (ApplyResult, error) {
+	var res ApplyResult
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return res, err
+	}
+	defer tx.Rollback()
+
+	// Deactivate every posting of the company first; the upserts below
+	// reactivate exactly the ones present in this listing. This does not
+	// depend on clock resolution (two fetches in the same second still work).
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE company_slug = ?`, companySlug); err != nil {
+		return res, err
+	}
+
+	for i := range jobs {
+		j := &jobs[i]
+		if j.CompanySlug != companySlug {
+			return res, fmt.Errorf("job %q belongs to %q, not %q", j.Title, j.CompanySlug, companySlug)
+		}
+		id, inserted, err := upsertJob(ctx, tx, j, seenAt)
+		if err != nil {
+			return res, fmt.Errorf("upsert %q: %w", j.Title, err)
+		}
+		if inserted {
+			res.Inserted++
+		} else {
+			res.Updated++
+		}
+		postings := j.Postings
+		if len(postings) == 0 {
+			postings = []model.Posting{{Source: j.Source, SourceID: j.SourceID, URL: j.URL, ApplyURL: j.ApplyURL}}
+		}
+		for _, p := range postings {
+			_, err := tx.ExecContext(ctx, `
+				INSERT INTO job_sources(source, company_slug, source_id, job_id, url, apply_url, first_seen_at, last_seen_at, active)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+				ON CONFLICT(source, company_slug, source_id) DO UPDATE SET
+					job_id = excluded.job_id, url = excluded.url, apply_url = excluded.apply_url,
+					last_seen_at = excluded.last_seen_at, active = 1`,
+				string(p.Source), companySlug, p.SourceID, id, p.URL, p.ApplyURL, seenAt, seenAt)
+			if err != nil {
+				return res, fmt.Errorf("posting %s/%s: %w", p.Source, p.SourceID, err)
+			}
+		}
+		if err := indexJob(ctx, tx, id, j); err != nil {
+			return res, fmt.Errorf("index: %w", err)
+		}
+	}
+
+	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1
+		WHERE company_slug = ? AND closed = 0
+		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, companySlug)
+	if err != nil {
+		return res, err
+	}
+	n, _ := r.RowsAffected()
+	res.Closed = int(n)
+	return res, tx.Commit()
+}
+
+// TouchCompany handles a "304 Not Modified" board: everything that was open
+// is still open, so only last_seen_at moves forward.
+func (s *Store) TouchCompany(ctx context.Context, companySlug, seenAt string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET last_seen_at = ? WHERE company_slug = ? AND active = 1`, seenAt, companySlug); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET last_seen_at = ? WHERE company_slug = ? AND closed = 0`, seenAt, companySlug); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id int64, inserted bool, err error) {
+	err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ?`, j.CanonicalKey).Scan(&id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		r, err := tx.ExecContext(ctx, `INSERT INTO jobs(canonical_key, source, source_id, url, apply_url, title, company,
+			company_slug, department, location_text, city, country, remote, employment_type, seniority,
+			description_html, description_text, posted_at, deadline_at, salary_text, language,
+			first_seen_at, last_seen_at, closed, user_state)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'new')`,
+			j.CanonicalKey, string(j.Source), j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company,
+			j.CompanySlug, j.Department, j.LocationText, j.City, j.Country, string(j.Remote), string(j.EmploymentType), j.Seniority,
+			j.DescriptionHTML, j.DescriptionText, j.PostedAt, j.DeadlineAt, j.SalaryText, j.Language,
+			seenAt, seenAt)
+		if err != nil {
+			return 0, false, err
+		}
+		id, err = r.LastInsertId()
+		return id, true, err
+	case err != nil:
+		return 0, false, err
+	}
+	// posted_at/deadline_at only move when the board provides a value, so a
+	// board that drops the field does not erase what we knew.
+	_, err = tx.ExecContext(ctx, `UPDATE jobs SET source = ?, source_id = ?, url = ?, apply_url = ?, title = ?, company = ?,
+		department = ?, location_text = ?, city = ?, country = ?, remote = ?, employment_type = ?, seniority = ?,
+		description_html = ?, description_text = ?,
+		posted_at = CASE WHEN ? <> '' THEN ? ELSE posted_at END,
+		deadline_at = CASE WHEN ? <> '' THEN ? ELSE deadline_at END,
+		salary_text = ?, language = ?, last_seen_at = ?, closed = 0
+		WHERE id = ?`,
+		string(j.Source), j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company,
+		j.Department, j.LocationText, j.City, j.Country, string(j.Remote), string(j.EmploymentType), j.Seniority,
+		j.DescriptionHTML, j.DescriptionText,
+		j.PostedAt, j.PostedAt, j.DeadlineAt, j.DeadlineAt,
+		j.SalaryText, j.Language, seenAt, id)
+	return id, false, err
+}
+
+func indexJob(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM jobs_fts WHERE rowid = ?`, id); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO jobs_fts(rowid, title, company, location_text, description_text) VALUES (?,?,?,?,?)`,
+		id, textnorm.Fold(j.Title), textnorm.Fold(j.Company), textnorm.Fold(j.LocationText), textnorm.Fold(j.DescriptionText))
+	return err
+}
+
+// GetJob returns one job with all its postings.
+func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
+	var j model.Job
+	var src, remote, et, state string
+	var closed int
+	err := s.db.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, url, apply_url, title, company,
+		company_slug, department, location_text, city, country, remote, employment_type, seniority,
+		description_html, description_text, posted_at, deadline_at, salary_text, language,
+		first_seen_at, last_seen_at, closed, user_state, notes FROM jobs WHERE id = ?`, id).Scan(
+		&j.ID, &j.CanonicalKey, &src, &j.SourceID, &j.URL, &j.ApplyURL, &j.Title, &j.Company,
+		&j.CompanySlug, &j.Department, &j.LocationText, &j.City, &j.Country, &remote, &et, &j.Seniority,
+		&j.DescriptionHTML, &j.DescriptionText, &j.PostedAt, &j.DeadlineAt, &j.SalaryText, &j.Language,
+		&j.FirstSeenAt, &j.LastSeenAt, &closed, &state, &j.Notes)
+	if errors.Is(err, sql.ErrNoRows) {
+		return j, ErrNotFound
+	}
+	if err != nil {
+		return j, err
+	}
+	j.Source, j.Remote, j.EmploymentType, j.UserState, j.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
+	rows, err := s.db.QueryContext(ctx, `SELECT source, source_id, url, apply_url, active FROM job_sources WHERE job_id = ? ORDER BY active DESC, first_seen_at`, id)
+	if err != nil {
+		return j, err
+	}
+	defer rows.Close()
+	j.Postings = []model.Posting{}
+	for rows.Next() {
+		var p model.Posting
+		var ps string
+		var active int
+		if err := rows.Scan(&ps, &p.SourceID, &p.URL, &p.ApplyURL, &active); err != nil {
+			return j, err
+		}
+		p.Source, p.Active = model.ATS(ps), active == 1
+		j.Postings = append(j.Postings, p)
+	}
+	return j, rows.Err()
+}
+
+// SetUserState updates the user's triage state of a job.
+func (s *Store) SetUserState(ctx context.Context, id int64, state model.UserState) error {
+	if !model.ValidUserState(state) {
+		return fmt.Errorf("invalid state %q", state)
+	}
+	r, err := s.db.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, string(state), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// Stats are whole-database counts, used by the fetch check tool.
+type Stats struct {
+	Jobs, Open, Internships, NewGrad, Turkey, Remote int
+}
+
+// Stats counts open jobs by a few interesting dimensions.
+func (s *Store) Stats(ctx context.Context) (Stats, error) {
+	var st Stats
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
+		COALESCE(SUM(closed = 0), 0),
+		COALESCE(SUM(closed = 0 AND employment_type = 'internship'), 0),
+		COALESCE(SUM(closed = 0 AND employment_type = 'new_grad'), 0),
+		COALESCE(SUM(closed = 0 AND country = 'TR'), 0),
+		COALESCE(SUM(closed = 0 AND remote = 'remote'), 0) FROM jobs`).Scan(
+		&st.Jobs, &st.Open, &st.Internships, &st.NewGrad, &st.Turkey, &st.Remote)
+	return st, err
+}

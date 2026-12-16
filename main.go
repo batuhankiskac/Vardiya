@@ -1,44 +1,82 @@
 package main
 
 import (
+	"context"
 	"embed"
-
+	"fmt"
 	"log"
-	"time"
+	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/batuhankiskac/vardiya/data"
+	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/services"
 )
 
-// Wails uses Go's `embed` package to embed the frontend files into the binary.
-// Any files in the frontend/dist folder will be embedded into the binary and
-// made available to the frontend.
-// See https://pkg.go.dev/embed for more information.
+// Version is the app version shown in the UI.
+const Version = "0.1.0"
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func init() {
-	// Register a custom event whose associated data type is string.
-	// This is not required, but the binding generator will pick up registered events
-	// and provide a strongly typed JS/TS API for them.
-	application.RegisterEvent[string]("time")
+	// Registering the event lets the binding generator emit a typed TS API.
+	application.RegisterEvent[model.FetchProgress](services.EventCollectProgress)
 }
 
-// main function serves as the application's entry point. It initializes the application, creates a window,
-// and starts a goroutine that emits a time-based event every second. It subsequently runs the application and
-// logs any error that might occur.
-func main() {
+// dataDir returns os.UserConfigDir()/Vardiya, creating it. All local data
+// (SQLite db now; profile and generated files later) lives there.
+func dataDir() (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(base, "Vardiya")
+	return dir, os.MkdirAll(dir, 0o755)
+}
 
-	// Create a new Wails application by providing the necessary options.
-	// Variables 'Name' and 'Description' are for application metadata.
-	// 'Assets' configures the asset server with the 'FS' variable pointing to the frontend files.
-	// 'Bind' is a list of Go struct instances. The frontend has access to the methods of these instances.
-	// 'Mac' options tailor the application when running an macOS.
-	app := application.New(application.Options{
+func main() {
+	dir, err := dataDir()
+	if err != nil {
+		log.Fatalf("data dir: %v", err)
+	}
+	st, err := store.Open(filepath.Join(dir, "vardiya.db"))
+	if err != nil {
+		log.Fatalf("open db: %v", err)
+	}
+	defer st.Close()
+
+	companies, err := data.Companies()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := st.SyncCompanies(context.Background(), companies); err != nil {
+		log.Fatalf("sync companies: %v", err)
+	}
+
+	// The collector emits progress through the app, which does not exist yet;
+	// the closure reads app at emit time (only after Run starts).
+	var app *application.App
+	collector := collect.New(st, sources.DefaultRegistry(), collect.Options{
+		Emit: func(p model.FetchProgress) {
+			if app != nil {
+				app.Event.Emit(services.EventCollectProgress, p)
+			}
+		},
+	})
+
+	app = application.New(application.Options{
 		Name:        "Vardiya",
-		Description: "A demo of using raw HTML & CSS",
+		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
 		Services: []application.Service{
-			application.NewService(&GreetService{}),
+			application.NewService(services.NewJobService(st)),
+			application.NewService(services.NewSourceService(st, collector)),
+			application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -48,40 +86,22 @@ func main() {
 		},
 	})
 
-	// Create a new window with the necessary options.
-	// 'Title' is the title of the window.
-	// 'Mac' options tailor the window when running on macOS.
-	// 'BackgroundColour' is the background colour of the window.
-	// 'URL' is the URL that will be loaded into the webview.
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Window 1",
-		// Window sized to the golden ratio (1000 / 618 ≈ 1.618).
-		Width:  1000,
-		Height: 618,
+		Title:     "Vardiya",
+		Width:     1280,
+		Height:    800,
+		MinWidth:  960,
+		MinHeight: 600,
 		Mac: application.MacWindow{
-			InvisibleTitleBarHeight: 50,
-			Backdrop:                application.MacBackdropTranslucent,
+			InvisibleTitleBarHeight: 40,
 			TitleBar:                application.MacTitleBarHiddenInset,
 		},
-		BackgroundColour: application.NewRGB(6, 7, 15),
+		BackgroundColour: application.NewRGB(17, 17, 19),
 		URL:              "/",
 	})
 
-	// Create a goroutine that emits an event containing the current time every second.
-	// The frontend can listen to this event and update the UI accordingly.
-	go func() {
-		for {
-			now := time.Now().Format(time.RFC1123)
-			app.Event.Emit("time", now)
-			time.Sleep(time.Second)
-		}
-	}()
-
-	// Run the application. This blocks until the application has been exited.
-	err := app.Run()
-
-	// If an error occurred while running the application, log it and exit.
-	if err != nil {
-		log.Fatal(err)
+	if err := app.Run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 }

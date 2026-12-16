@@ -1,0 +1,370 @@
+package collect
+
+import (
+	"html"
+	"regexp"
+	"strings"
+	"sync"
+
+	"github.com/microcosm-cc/bluemonday"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// Normalize turns a board posting into a stored Job: it sanitizes the
+// description and derives employment type, remote mode, city, country,
+// seniority and language. All keyword matching runs on textnorm.Fold output,
+// so patterns below are ASCII lower case ("staj", "muhendis", "istanbul").
+func Normalize(c model.Company, r sources.RawJob) model.Job {
+	descHTML := SanitizeHTML(r.DescriptionHTML)
+	descText := HTMLToText(descHTML)
+	title := textnorm.Collapse(r.Title)
+	loc := textnorm.Collapse(r.LocationText)
+
+	j := model.Job{
+		Source:          c.ATS,
+		SourceID:        r.SourceID,
+		URL:             r.URL,
+		ApplyURL:        r.ApplyURL,
+		Title:           title,
+		Company:         c.Name,
+		CompanySlug:     c.Slug,
+		Department:      textnorm.Collapse(r.Department),
+		LocationText:    loc,
+		DescriptionHTML: descHTML,
+		DescriptionText: descText,
+		PostedAt:        r.PostedAt,
+		DeadlineAt:      r.DeadlineAt,
+		SalaryText:      textnorm.Collapse(r.SalaryText),
+	}
+	j.EmploymentType = ClassifyEmployment(title, r.EmploymentHint)
+	j.Seniority = ClassifySeniority(title, j.EmploymentType)
+	j.Remote = ClassifyRemote(title, loc, r.RemoteHint)
+	j.City, j.Country = ResolvePlace(loc, r.CityHint, r.CountryHint)
+	j.Language = DetectLanguage(title + " " + descText)
+	j.CanonicalKey = CanonicalKey(c.Slug, title, j.City)
+	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
+	return j
+}
+
+// CanonicalKey is normalized(company) | normalized(title) | normalized(city).
+// Two postings with the same key are the same job (dedup merges them).
+func CanonicalKey(companySlug, title, city string) string {
+	return textnorm.Key(companySlug) + "|" + textnorm.Key(title) + "|" + textnorm.Key(city)
+}
+
+// Title keyword patterns, matched against textnorm.Fold(title). Word
+// boundaries matter: "Internal Tools" must not be an internship, so "intern"
+// only matches as a whole word (plus its plural / -ship forms).
+var (
+	// Turkish words are matched as stems (staj\w*) because suffixes attach to
+	// them: "Stajyeri", "Stajı", "Stajyerleri".
+	reInternship = regexp.MustCompile(`\b(intern|interns|internship|internships|staj\w*|praktikum|werkstudent|working student|co-op|apprentice|apprenticeship|summer analyst)\b`)
+	reNewGrad    = regexp.MustCompile(`\b(new grad|new graduate|new graduates|recent graduate|graduate program|graduate programme|graduate scheme|graduate engineer|graduate software|yeni mezun\w*|junior|jr|entry level|entry-level|early career|early careers|associate engineer|associate software|management trainee|trainee|trainee program|mt program|yetenek programi|kariyer programi|genc yetenek)\b`)
+	rePartTime   = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
+	reContract   = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
+)
+
+// ClassifyEmployment decides the employment type. Title keywords win for the
+// early-career types (an "Intern" posting is often labelled "Full-time" by
+// the board because it is a full-time internship); otherwise the board hint
+// is used, then part-time/contract keywords.
+func ClassifyEmployment(title string, hint model.EmploymentType) model.EmploymentType {
+	t := textnorm.Fold(title)
+	switch {
+	case reInternship.MatchString(t):
+		return model.EmploymentInternship
+	case reNewGrad.MatchString(t):
+		return model.EmploymentNewGrad
+	case hint == model.EmploymentInternship:
+		return model.EmploymentInternship
+	case rePartTime.MatchString(t):
+		return model.EmploymentPartTime
+	case reContract.MatchString(t):
+		return model.EmploymentContract
+	case hint != "" && hint != model.EmploymentUnknown:
+		return hint
+	}
+	return model.EmploymentUnknown
+}
+
+var reSeniority = []struct {
+	re    *regexp.Regexp
+	value string
+}{
+	{regexp.MustCompile(`\b(principal|distinguished|fellow)\b`), "principal"},
+	{regexp.MustCompile(`\b(staff)\b`), "staff"},
+	{regexp.MustCompile(`\b(director|head of|vp|vice president|chief|direktor)\b`), "director"},
+	{regexp.MustCompile(`\b(manager|mudur|yonetici)\b`), "manager"},
+	{regexp.MustCompile(`\b(lead|tech lead|team lead|takim lideri)\b`), "lead"},
+	{regexp.MustCompile(`\b(senior|sr|kidemli|iii|iv)\b`), "senior"},
+	{regexp.MustCompile(`\b(mid|mid-level|intermediate|ii)\b`), "mid"},
+	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|i)\b`), "junior"},
+}
+
+// ClassifySeniority guesses seniority from the title; internships and new
+// grad roles are "intern" / "junior" regardless of title words.
+func ClassifySeniority(title string, et model.EmploymentType) string {
+	switch et {
+	case model.EmploymentInternship:
+		return "intern"
+	case model.EmploymentNewGrad:
+		return "junior"
+	}
+	t := textnorm.Fold(title)
+	for _, s := range reSeniority {
+		if s.re.MatchString(t) {
+			return s.value
+		}
+	}
+	return ""
+}
+
+var (
+	reRemote = regexp.MustCompile(`\b(remote|uzaktan|anywhere|work from home|wfh|distributed|fully remote)\b`)
+	reHybrid = regexp.MustCompile(`\b(hybrid|hibrit)\b`)
+)
+
+// ClassifyRemote prefers an explicit hint, then keywords in location/title.
+// A posting with a concrete location and no remote keyword stays "unknown"
+// rather than "onsite": many boards omit the field, and claiming onsite would
+// wrongly hide hybrid roles from a remote filter.
+func ClassifyRemote(title, location string, hint model.Remote) model.Remote {
+	if hint != "" && hint != model.RemoteUnknown {
+		// Boards sometimes say onsite while the location says "Remote".
+		if hint == model.RemoteOnsite && reRemote.MatchString(textnorm.Fold(location)) {
+			return model.RemoteRemote
+		}
+		return hint
+	}
+	s := textnorm.Fold(location + " " + title)
+	switch {
+	case reHybrid.MatchString(s):
+		return model.RemoteHybrid
+	case reRemote.MatchString(s):
+		return model.RemoteRemote
+	}
+	return model.RemoteUnknown
+}
+
+type cityInfo struct {
+	name    string // display name
+	country string // ISO-2
+}
+
+// knownCities maps folded city names (and common alternate spellings) to a
+// display name and country. Turkish cities first: they matter most here.
+var knownCities = map[string]cityInfo{
+	"istanbul": {"İstanbul", "TR"}, "ankara": {"Ankara", "TR"}, "izmir": {"İzmir", "TR"},
+	"bursa": {"Bursa", "TR"}, "antalya": {"Antalya", "TR"}, "kocaeli": {"Kocaeli", "TR"},
+	"gebze": {"Gebze", "TR"}, "eskisehir": {"Eskişehir", "TR"}, "konya": {"Konya", "TR"},
+	"adana": {"Adana", "TR"}, "kayseri": {"Kayseri", "TR"}, "gaziantep": {"Gaziantep", "TR"},
+	"trabzon": {"Trabzon", "TR"}, "mersin": {"Mersin", "TR"}, "sakarya": {"Sakarya", "TR"},
+	"tekirdag": {"Tekirdağ", "TR"}, "denizli": {"Denizli", "TR"}, "manisa": {"Manisa", "TR"},
+	"samsun": {"Samsun", "TR"}, "diyarbakir": {"Diyarbakır", "TR"}, "edirne": {"Edirne", "TR"},
+	"london": {"London", "GB"}, "manchester": {"Manchester", "GB"}, "edinburgh": {"Edinburgh", "GB"},
+	"dublin": {"Dublin", "IE"}, "berlin": {"Berlin", "DE"}, "munich": {"Munich", "DE"}, "munchen": {"Munich", "DE"},
+	"hamburg": {"Hamburg", "DE"}, "frankfurt": {"Frankfurt", "DE"}, "cologne": {"Cologne", "DE"}, "dusseldorf": {"Düsseldorf", "DE"},
+	"amsterdam": {"Amsterdam", "NL"}, "rotterdam": {"Rotterdam", "NL"}, "utrecht": {"Utrecht", "NL"},
+	"paris": {"Paris", "FR"}, "lyon": {"Lyon", "FR"}, "brussels": {"Brussels", "BE"},
+	"barcelona": {"Barcelona", "ES"}, "madrid": {"Madrid", "ES"}, "valencia": {"Valencia", "ES"},
+	"lisbon": {"Lisbon", "PT"}, "lisboa": {"Lisbon", "PT"}, "porto": {"Porto", "PT"},
+	"milan": {"Milan", "IT"}, "milano": {"Milan", "IT"}, "rome": {"Rome", "IT"},
+	"zurich": {"Zurich", "CH"}, "geneva": {"Geneva", "CH"}, "vienna": {"Vienna", "AT"}, "wien": {"Vienna", "AT"},
+	"warsaw": {"Warsaw", "PL"}, "krakow": {"Kraków", "PL"}, "wroclaw": {"Wrocław", "PL"}, "gdansk": {"Gdańsk", "PL"},
+	"prague": {"Prague", "CZ"}, "budapest": {"Budapest", "HU"}, "bucharest": {"Bucharest", "RO"}, "cluj napoca": {"Cluj-Napoca", "RO"},
+	"sofia": {"Sofia", "BG"}, "athens": {"Athens", "GR"}, "belgrade": {"Belgrade", "RS"}, "zagreb": {"Zagreb", "HR"},
+	"stockholm": {"Stockholm", "SE"}, "gothenburg": {"Gothenburg", "SE"}, "copenhagen": {"Copenhagen", "DK"},
+	"oslo": {"Oslo", "NO"}, "helsinki": {"Helsinki", "FI"}, "tallinn": {"Tallinn", "EE"}, "riga": {"Riga", "LV"}, "vilnius": {"Vilnius", "LT"},
+	"kyiv": {"Kyiv", "UA"}, "limassol": {"Limassol", "CY"}, "nicosia": {"Nicosia", "CY"}, "lefkosa": {"Lefkoşa", "CY"},
+	"tel aviv": {"Tel Aviv", "IL"}, "dubai": {"Dubai", "AE"}, "abu dhabi": {"Abu Dhabi", "AE"}, "riyadh": {"Riyadh", "SA"},
+	"cairo": {"Cairo", "EG"}, "baku": {"Baku", "AZ"}, "tbilisi": {"Tbilisi", "GE"},
+	"new york": {"New York", "US"}, "nyc": {"New York", "US"}, "san francisco": {"San Francisco", "US"}, "seattle": {"Seattle", "US"},
+	"austin": {"Austin", "US"}, "boston": {"Boston", "US"}, "chicago": {"Chicago", "US"}, "los angeles": {"Los Angeles", "US"},
+	"denver": {"Denver", "US"}, "atlanta": {"Atlanta", "US"}, "mountain view": {"Mountain View", "US"}, "palo alto": {"Palo Alto", "US"},
+	"toronto": {"Toronto", "CA"}, "vancouver": {"Vancouver", "CA"}, "montreal": {"Montreal", "CA"},
+	"singapore": {"Singapore", "SG"}, "tokyo": {"Tokyo", "JP"}, "seoul": {"Seoul", "KR"}, "sydney": {"Sydney", "AU"}, "melbourne": {"Melbourne", "AU"},
+	"bangalore": {"Bangalore", "IN"}, "bengaluru": {"Bangalore", "IN"}, "hyderabad": {"Hyderabad", "IN"}, "pune": {"Pune", "IN"},
+	"sao paulo": {"São Paulo", "BR"}, "mexico city": {"Mexico City", "MX"}, "buenos aires": {"Buenos Aires", "AR"},
+}
+
+// countryNames maps folded country names / codes to ISO-2.
+var countryNames = map[string]string{
+	"turkey": "TR", "turkiye": "TR", "tr": "TR", "tur": "TR",
+	"united kingdom": "GB", "uk": "GB", "england": "GB", "gb": "GB", "great britain": "GB",
+	"ireland": "IE", "germany": "DE", "deutschland": "DE", "netherlands": "NL", "the netherlands": "NL",
+	"france": "FR", "spain": "ES", "portugal": "PT", "italy": "IT", "switzerland": "CH", "austria": "AT",
+	"poland": "PL", "czech republic": "CZ", "czechia": "CZ", "hungary": "HU", "romania": "RO", "bulgaria": "BG",
+	"greece": "GR", "serbia": "RS", "croatia": "HR", "sweden": "SE", "denmark": "DK", "norway": "NO", "finland": "FI",
+	"estonia": "EE", "latvia": "LV", "lithuania": "LT", "ukraine": "UA", "cyprus": "CY", "israel": "IL",
+	"united arab emirates": "AE", "uae": "AE", "saudi arabia": "SA", "egypt": "EG", "azerbaijan": "AZ", "georgia": "GE",
+	"united states": "US", "united states of america": "US", "usa": "US", "us": "US", "canada": "CA",
+	"singapore": "SG", "japan": "JP", "south korea": "KR", "australia": "AU", "india": "IN", "brazil": "BR",
+	"mexico": "MX", "argentina": "AR", "belgium": "BE",
+}
+
+var cityPatterns struct {
+	once sync.Once
+	re   *regexp.Regexp
+}
+
+func cityRegexp() *regexp.Regexp {
+	cityPatterns.once.Do(func() {
+		names := make([]string, 0, len(knownCities))
+		for k := range knownCities {
+			names = append(names, regexp.QuoteMeta(k))
+		}
+		// Longest first so "new york" wins over shorter overlaps.
+		sortByLenDesc(names)
+		cityPatterns.re = regexp.MustCompile(`\b(` + strings.Join(names, "|") + `)\b`)
+	})
+	return cityPatterns.re
+}
+
+func sortByLenDesc(s []string) {
+	for i := 1; i < len(s); i++ {
+		for k := i; k > 0 && (len(s[k]) > len(s[k-1]) || (len(s[k]) == len(s[k-1]) && s[k] < s[k-1])); k-- {
+			s[k], s[k-1] = s[k-1], s[k]
+		}
+	}
+}
+
+// ResolvePlace returns (city, ISO-2 country) from the location text and the
+// board's hints. The first known city in the location text wins; the board's
+// city hint is used (title-cased) when nothing is recognised. The country is
+// the hint if it can be resolved, else the city's country, else a country
+// name found in the text.
+func ResolvePlace(location, cityHint, countryHint string) (city, country string) {
+	country = resolveCountry(countryHint)
+	fl := textnorm.Fold(location)
+	if m := cityRegexp().FindString(fl); m != "" {
+		ci := knownCities[m]
+		city = ci.name
+		if country == "" {
+			country = ci.country
+		}
+	} else if h := textnorm.Fold(strings.TrimSpace(cityHint)); h != "" {
+		if ci, ok := knownCities[h]; ok {
+			city = ci.name
+			if country == "" {
+				country = ci.country
+			}
+		} else {
+			city = titleCase(strings.TrimSpace(cityHint))
+		}
+	}
+	if country == "" {
+		for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
+			return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
+		}) {
+			if cc, ok := countryNames[strings.TrimSpace(part)]; ok && len(strings.TrimSpace(part)) > 2 {
+				country = cc
+				break
+			}
+		}
+	}
+	return city, country
+}
+
+func resolveCountry(hint string) string {
+	h := textnorm.Fold(strings.TrimSpace(hint))
+	if h == "" {
+		return ""
+	}
+	if cc, ok := countryNames[h]; ok {
+		return cc
+	}
+	if len(h) == 2 {
+		return strings.ToUpper(h)
+	}
+	return ""
+}
+
+func titleCase(s string) string {
+	words := strings.Fields(s)
+	for i, w := range words {
+		r := []rune(strings.ToLower(w))
+		if len(r) > 0 {
+			r[0] = []rune(strings.ToUpper(string(r[0])))[0]
+		}
+		words[i] = string(r)
+	}
+	return strings.Join(words, " ")
+}
+
+// DetectLanguage is a cheap tr/en guess: Turkish-only letters and common
+// Turkish function words versus English ones. Good enough for a filter chip;
+// v0.2 extraction may overwrite it.
+func DetectLanguage(text string) string {
+	if len(text) > 4000 {
+		text = text[:4000]
+	}
+	lower := strings.ToLower(text)
+	tr := strings.Count(lower, "ı") + strings.Count(lower, "ş") + strings.Count(lower, "ğ")
+	for _, w := range []string{" ve ", " ile ", " için ", " bir ", " olarak ", " deneyim", " sahip "} {
+		tr += 3 * strings.Count(lower, w)
+	}
+	en := 0
+	for _, w := range []string{" the ", " and ", " with ", " you ", " our ", " for ", " experience"} {
+		en += 3 * strings.Count(lower, w)
+	}
+	switch {
+	case tr == 0 && en == 0:
+		return "other"
+	case tr > en:
+		return "tr"
+	default:
+		return "en"
+	}
+}
+
+var (
+	policyOnce sync.Once
+	policy     *bluemonday.Policy
+)
+
+// descriptionPolicy allows structural formatting and links only. No images,
+// iframes, styles or classes: the description is rendered inside the app's
+// webview, which has access to Go bindings, so nothing active may survive.
+func descriptionPolicy() *bluemonday.Policy {
+	policyOnce.Do(func() {
+		p := bluemonday.NewPolicy()
+		p.AllowElements("p", "br", "hr", "ul", "ol", "li", "strong", "b", "em", "i", "u",
+			"h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "code",
+			"table", "thead", "tbody", "tr", "th", "td", "div", "span", "sup", "sub")
+		p.AllowAttrs("href").OnElements("a")
+		p.AllowURLSchemes("http", "https", "mailto")
+		p.RequireParseableURLs(true)
+		p.RequireNoFollowOnLinks(true)
+		p.AddTargetBlankToFullyQualifiedLinks(true)
+		policy = p
+	})
+	return policy
+}
+
+// SanitizeHTML returns description HTML that is safe to inject in the UI.
+func SanitizeHTML(raw string) string {
+	return strings.TrimSpace(descriptionPolicy().Sanitize(raw))
+}
+
+var (
+	strip       = bluemonday.StrictPolicy()
+	reBlockTags = regexp.MustCompile(`(?i)</?(p|br|li|h[1-6]|div|tr|ul|ol|blockquote|pre)[^>]*>`)
+)
+
+// HTMLToText renders sanitized HTML as plain text with paragraph breaks.
+func HTMLToText(h string) string {
+	h = reBlockTags.ReplaceAllString(h, "\n")
+	t := html.UnescapeString(strip.Sanitize(h))
+	t = strings.ReplaceAll(t, " ", " ")
+	lines := strings.Split(t, "\n")
+	out := lines[:0]
+	for _, l := range lines {
+		if l = textnorm.Collapse(l); l != "" {
+			out = append(out, l)
+		}
+	}
+	return strings.Join(out, "\n")
+}

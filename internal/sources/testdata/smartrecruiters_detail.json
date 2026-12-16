@@ -1,0 +1,133 @@
+{
+ "id": "744000167091689",
+ "name": "Talent Acquisition Manager",
+ "uuid": "77b870ee-548c-48c6-82f9-6ea77e6ff532",
+ "jobId": "c5ed3de6-0ce4-4f23-9f27-d1ec4546741b",
+ "jobAdId": "bd766eab-29cb-4c5c-83f6-ac0712cf62e7",
+ "defaultJobAd": true,
+ "refNumber": "JR0091288",
+ "company": {
+  "name": "Delivery Hero",
+  "identifier": "DeliveryHero"
+ },
+ "location": {
+  "city": "İstanbul",
+  "country": "tr",
+  "remote": false,
+  "hybrid": false,
+  "fullLocation": "İstanbul, , Türkiye"
+ },
+ "customField": [
+  {
+   "fieldId": "6564ad3fee5f2f5b84045448",
+   "fieldLabel": "Job Family Group",
+   "valueId": "ef2e8d3982de01a1730b19e2d1161300",
+   "valueLabel": "People"
+  },
+  {
+   "fieldId": "6564ae9ddd552072c3a97453",
+   "fieldLabel": "Time Type",
+   "valueId": "421938a4e1d40118e396324490147300",
+   "valueLabel": "Full time"
+  },
+  {
+   "fieldId": "6564aa853d74d30a33089d2a",
+   "fieldLabel": "Supervisory Organization",
+   "valueId": "5b7a9e3e55501001238874949bc30000",
+   "valueLabel": "Talent Acquisition - CPPO - HIE17608"
+  },
+  {
+   "fieldId": "COUNTRY",
+   "fieldLabel": "Country/Region",
+   "valueId": "tr",
+   "valueLabel": "Türkiye"
+  },
+  {
+   "fieldId": "6564ad09560ccd2ba9e90d24",
+   "fieldLabel": "Management Level",
+   "valueId": "ef2e8d3982de012e0493d244d2162d00",
+   "valueLabel": "M1"
+  },
+  {
+   "fieldId": "6564ae71dd552072c3a97452",
+   "fieldLabel": "Worker Sub-Type",
+   "valueId": "ef2e8d3982de0123e1696445d2164400",
+   "valueLabel": "Permanent"
+  },
+  {
+   "fieldId": "655ce69d695b8c5663cf1f55",
+   "fieldLabel": "Brands",
+   "valueId": "Delivery_Hero__Tech_Hub",
+   "valueLabel": "Delivery Hero Tech Hub"
+  },
+  {
+   "fieldId": "6564ad6b1cf48c421e22419d",
+   "fieldLabel": "Job Family",
+   "valueId": "b475b918a299011aba144d344e012605",
+   "valueLabel": "Talent Acquisition"
+  },
+  {
+   "fieldId": "6564abc0d641ff6fc90ebd6d",
+   "fieldLabel": "Primary Location",
+   "valueId": "1d139d2964cd017beb63c8ad930107a1",
+   "valueLabel": "İstanbul"
+  },
+  {
+   "fieldId": "6564ada8e5ee8c3d9bec3405",
+   "fieldLabel": "Job Profile",
+   "valueId": "a2e7316c822c100094932338cb700000",
+   "valueLabel": "Recruitment - M1"
+  }
+ ],
+ "releasedDate": "2026-12-15T06:22:22.824Z",
+ "creator": {
+  "name": "",
+  "avatarUrl": ""
+ },
+ "postingUrl": "https://jobs.smartrecruiters.com/DeliveryHero/744000167091689-talent-acquisition-manager",
+ "applyUrl": "https://jobs.smartrecruiters.com/DeliveryHero/744000167091689-talent-acquisition-manager?oga=true",
+ "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/DeliveryHero/publication/77b870ee-548c-48c6-82f9-6ea77e6ff532?dcr_ci=DeliveryHero",
+ "jobAd": {
+  "sections": {
+   "companyDescription": {
+    "title": "Company Description",
+    "text": "<p>Delivery Hero is present in 70+ countries across four continents and is on a mission to deliver anything, straight to customers’ doors. The company started as a food delivery service in 2011 and today runs its own delivery platform on four continents. As a part of its Global Tech Hub strategy, Delivery Hero centralized its product and technology teams and officially launched the 4th Tech Hub in Türkiye in 2022. Created in Türkiye with a view to serving the platforms operating within Delivery Hero, the Delivery Hero Tech Hub is among the largest technology hubs operating within Delivery Hero.</p>"
+   },
+   "jobDescription": {
+    "title": "Job Description",
+    "text": "<p>We are on the lookout for a Talent Acquisition Manager, Europe, to join our Talent Acquisition Team on our journey to always deliver amazing experiences.</p><p>Join the team that champions the employee experience at Delivery Hero. As part of the People &amp; Culture Team, you’ll help attract, develop, and retain top talent, creating a workplace where people feel valued, supported, and empowered to grow.</p><p>Based in Turkey, you will lead and develop a team of recruiters supporting hiring across our European markets. You will be responsible for driving recruitment delivery, ensuring operational excellence and developing effective hiring strategies aligned with business priorities.</p><p>You will work closely with business leaders, People Partners, TA Operations, Employer Brand and Candidate Experience teams to deliver an efficient, consistent and high-quality recruitment experience.</p><p>What you will do:</p><ul><li>Lead, manage and develop a team of 6+ recruiters, fostering a culture of accountability, collaboration and high performance.</li><li>Develop and maintain recruitment capabilities to meet hiring demands and execute the talent agenda across European markets</li><li>Translate business hiring priorities into actionable recruitment plans, ensuring effective resource allocation and prioritisation across the team.</li><li>Communicate business direction and TA priorities clearly to the team, providing ongoing coaching, feedback and development opportunities.</li><li>Take ownership of the team's recruitment KPIs and operational compliance, proactively monitoring time to hire, time to fill, source effectiveness, DEI and conversion ratios.</li><li>Act as a TA process and technology expert, driving effective utilisation of recruitment systems, sourcing platforms and digital tools to optimise recruitment delivery.</li><li>Identify and implement opportunities to leverage AI, automation and emerging recruitment technologies to improve operational efficiency, recruiter productivity and candidate experience.</li><li>Build trusted relationships with mid-to-senior-level stakeholders, providing data-informed recommendations, talent market insights and solutions to hiring challenges.</li><li>Develop effective sourcing and recruitment strategies tailored to local talent markets and business requirements.</li><li>Initiate and own projects that contribute to broader Talent Acquisition objectives, digital transformation and continuous process improvement.</li><li>Remain hands-on in recruitment delivery, supporting senior-level and business-critical hires when required.</li><li>Ensure recruitment activities comply with internal policies and applicable local employment regulations.</li></ul>"
+   },
+   "qualifications": {
+    "title": "Qualifications",
+    "text": "<ul><li>7–10+ years of Talent Acquisition experience, with demonstrated experience recruiting across multiple European markets and across multiple functions within a fast-paced, multinational and matrixed organisation.</li><li>At least 2 years of people management experience, with a proven ability to coach, develop and drive performance within a recruitment team.</li><li>Strong hands-on experience with Applicant Tracking Systems (ATS), such as SmartRecruiters or Workday with the ability to optimise recruitment workflows, reporting and data integrity.</li><li>Strong proficiency in LinkedIn Recruiter, including advanced sourcing techniques, talent mapping, market intelligence and proactive pipeline development.</li><li>Practical experience leveraging AI-powered tools and automation to enhance recruitment processes, improve operational efficiency and drive recruiter productivity.</li><li>Demonstrated experience leading or implementing TA transformation, digitalisation or process improvement initiatives, with measurable business or operational outcomes.</li><li>A data-driven approach, with experience using recruitment metrics and data visualisation tools to improve hiring outcomes and advise stakeholders.</li><li>Strong relationship-building, consultative and influencing skills, with experience partnering with mid-to-senior-level business stakeholders.</li><li>Strong organisational and prioritisation skills, with the ability to navigate ambiguity and manage competing hiring demands.</li><li>Excellent written and verbal communication skills in English. Additional European languages would be advantageous.</li><li>Experience working with works councils and/or trade unions from a recruitment perspective would be beneficial.</li><li>Experience within technology, e-commerce, online marketplaces or other fast-paced organisations would be advantageous.</li></ul>"
+   },
+   "additionalInformation": {
+    "title": "Additional Information",
+    "text": "<p>What we offer:</p><ul><li>A dynamic and challenging work environment.</li><li>A company committed to developing you personally and professionally.</li><li>A great working atmosphere with regular company and team events.</li><li>A vibrant and international team committed to diversity and inclusion.</li><li>Responsibility from day one in a fast growing and global company.</li><li>Other benefits include free food, health and dental insurance, and learning and development opportunities!</li></ul><div sr-tagline=\"\"></div><p>Your rights arising from the processing of your personal data, within the scope of the Law on the Protection of personal data. You can find detailed information on the page of our Clarification Text via&#xa0;<a href=\"https://techhubtr.deliveryhero.com/the-delivery-hero-information-text/\" target=\"_blank\" rel=\"noopener noreferrer\">this link</a>.</p>"
+   }
+  }
+ },
+ "active": true,
+ "visibility": "PUBLIC",
+ "industry": {
+  "id": "internet",
+  "label": "Internet"
+ },
+ "function": {
+  "id": "human_resources",
+  "label": "Human Resources"
+ },
+ "experienceLevel": {
+  "id": "mid_senior_level",
+  "label": "Mid-Senior Level"
+ },
+ "typeOfEmployment": {
+  "id": "permanent",
+  "label": "Full-time"
+ },
+ "language": {
+  "code": "en",
+  "label": "English",
+  "labelNative": "English (US)"
+ }
+}

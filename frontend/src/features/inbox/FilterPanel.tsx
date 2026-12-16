@@ -1,0 +1,152 @@
+import { useState, type ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
+import { model } from "../../lib/api";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Select } from "../../components/ui/select";
+import { ScrollArea } from "../../components/ui/scroll-area";
+import { Separator } from "../../components/ui/separator";
+import { Button } from "../../components/ui/button";
+import { countryLabel, label, remoteLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
+import { cn } from "../../lib/cn";
+
+type ListKey = "types" | "remote" | "cities" | "countries" | "companies" | "sources";
+
+interface Props {
+  filter: model.JobFilter;
+  facets: model.Facets;
+  onChange: (f: model.JobFilter) => void;
+  onReset: () => void;
+}
+
+// Fixed order for the small enum facets so rows do not jump around as
+// counts change; zero-count values stay visible (and checkable).
+const typeOrder = ["internship", "new_grad", "full_time", "part_time", "contract", "unknown"];
+const remoteOrder = ["remote", "hybrid", "onsite", "unknown"];
+
+function Section({ title, children, extra }: { title: string; children: ReactNode; extra?: ReactNode }) {
+  return (
+    <section className="px-2 py-2">
+      <div className="mb-1 flex items-center justify-between px-1.5">
+        <h3 className="text-[11px] font-semibold tracking-wide text-subtle uppercase">{title}</h3>
+        {extra}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+
+  const selected = (key: ListKey) => (filter[key] ?? []) as string[];
+  const toggle = (key: ListKey, value: string, on: boolean) => {
+    const cur = selected(key);
+    const next = on ? [...cur, value] : cur.filter((v) => v !== value);
+    onChange({ ...filter, [key]: next } as model.JobFilter);
+  };
+
+  const ordered = (list: model.FacetCount[], order: string[]) => {
+    const counts = new Map(list.map((f) => [f.value, f.count]));
+    return order.map((value) => ({ value, label: value, count: counts.get(value) ?? 0 }));
+  };
+
+  const facetList = (key: ListKey, list: model.FacetCount[], render: (f: model.FacetCount) => string, limit = 8) => {
+    // Selected values are always shown, even with zero results.
+    const sel = selected(key);
+    const present = new Set(list.map((f) => f.value));
+    const rows = [...list, ...sel.filter((v) => !present.has(v)).map((v) => ({ value: v, label: v, count: 0 }))];
+    const open = expanded[key];
+    const shown = open ? rows : rows.slice(0, limit);
+    return (
+      <>
+        {shown.map((f) => (
+          <Checkbox
+            key={f.value}
+            checked={sel.includes(f.value)}
+            onChange={(on) => toggle(key, f.value, on)}
+            label={render(f)}
+            count={f.count}
+          />
+        ))}
+        {rows.length > limit && (
+          <button
+            type="button"
+            className="ml-1.5 h-6 text-[12px] text-accent cursor-default hover:underline"
+            onClick={() => setExpanded({ ...expanded, [key]: !open })}
+          >
+            {open ? "Daha az göster" : `Tümünü göster (${rows.length})`}
+          </button>
+        )}
+        {rows.length === 0 && <div className="px-1.5 text-[12px] text-subtle">Sonuç yok</div>}
+      </>
+    );
+  };
+
+  const stateValue = filter.states?.length ? filter.states[0] : "";
+  const active =
+    (["types", "remote", "cities", "countries", "companies", "sources"] as ListKey[]).some((k) => selected(k).length > 0) ||
+    !!stateValue ||
+    !filter.hideClosed;
+
+  return (
+    <div className="flex w-[232px] shrink-0 flex-col border-r border-border bg-panel">
+      <div className={cn("flex shrink-0 items-center justify-between px-3", headerClass)} style={dragStyle}>
+        <span className="text-[13px] font-medium">Filtreler</span>
+        {active && (
+          <Button size="sm" variant="ghost" onClick={onReset} style={noDragStyle} title="Filtreleri sıfırla">
+            <RotateCcw size={12} />
+            Sıfırla
+          </Button>
+        )}
+      </div>
+      <Separator />
+      <ScrollArea className="flex-1 pb-4">
+        <Section title="Görünüm">
+          <div className="px-1.5 pb-1">
+            <Select
+              value={stateValue}
+              onValueChange={(v) => onChange({ ...filter, states: v ? [v as model.UserState] : [] } as model.JobFilter)}
+              options={[
+                { value: "", label: "Tüm ilanlar" },
+                { value: "saved", label: "Kaydedilenler" },
+                { value: "hidden", label: "Gizlenenler" },
+              ]}
+            />
+          </div>
+          <Checkbox
+            checked={filter.hideClosed}
+            onChange={(on) => onChange({ ...filter, hideClosed: on } as model.JobFilter)}
+            label="Kapanan ilanları gizle"
+          />
+        </Section>
+        <Section title="Tür">
+          {ordered(facets.types ?? [], typeOrder).map((f) => (
+            <Checkbox
+              key={f.value}
+              checked={selected("types").includes(f.value)}
+              onChange={(on) => toggle("types", f.value, on)}
+              label={label(typeLabels, f.value)}
+              count={f.count}
+            />
+          ))}
+        </Section>
+        <Section title="Çalışma şekli">
+          {ordered(facets.remote ?? [], remoteOrder).map((f) => (
+            <Checkbox
+              key={f.value}
+              checked={selected("remote").includes(f.value)}
+              onChange={(on) => toggle("remote", f.value, on)}
+              label={label(remoteLabels, f.value)}
+              count={f.count}
+            />
+          ))}
+        </Section>
+        <Section title="Ülke">{facetList("countries", facets.countries ?? [], (f) => countryLabel(f.value), 6)}</Section>
+        <Section title="Şehir">{facetList("cities", facets.cities ?? [], (f) => f.label)}</Section>
+        <Section title="Şirket">{facetList("companies", facets.companies ?? [], (f) => f.label)}</Section>
+        <Section title="Kaynak">{facetList("sources", facets.sources ?? [], (f) => label(sourceLabels, f.value))}</Section>
+      </ScrollArea>
+    </div>
+  );
+}

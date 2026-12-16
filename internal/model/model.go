@@ -1,0 +1,239 @@
+// Package model holds the plain data types shared by the store, the collectors
+// and the Wails-bound services. Types here are serialized to the frontend as-is,
+// so JSON tags are part of the UI contract (generated TS bindings mirror them).
+//
+// Timestamps are strings in UTC "2006-01-02T15:04:05Z" form (see TimeFormat).
+// That form sorts lexicographically, which the store relies on for range
+// comparisons in SQL, and it avoids time.Time zero values leaking to the UI.
+package model
+
+import "time"
+
+// TimeFormat is the only timestamp layout stored or sent to the UI.
+const TimeFormat = "2006-01-02T15:04:05Z"
+
+// FormatTime renders t in TimeFormat (UTC). A zero time renders as "".
+func FormatTime(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(TimeFormat)
+}
+
+// ParseTime parses a TimeFormat string; "" or garbage yields the zero time.
+func ParseTime(s string) time.Time {
+	t, err := time.Parse(TimeFormat, s)
+	if err != nil {
+		return time.Time{}
+	}
+	return t
+}
+
+// ATS identifies an applicant tracking system (the "source" of a job).
+type ATS string
+
+const (
+	ATSGreenhouse      ATS = "greenhouse"
+	ATSLever           ATS = "lever"
+	ATSAshby           ATS = "ashby"
+	ATSWorkable        ATS = "workable"
+	ATSSmartRecruiters ATS = "smartrecruiters"
+	ATSRecruitee       ATS = "recruitee"
+)
+
+// Remote is the work-place mode of a job.
+type Remote string
+
+const (
+	RemoteOnsite  Remote = "onsite"
+	RemoteHybrid  Remote = "hybrid"
+	RemoteRemote  Remote = "remote"
+	RemoteUnknown Remote = "unknown"
+)
+
+// EmploymentType is the normalized contract type of a job.
+type EmploymentType string
+
+const (
+	EmploymentInternship EmploymentType = "internship"
+	EmploymentNewGrad    EmploymentType = "new_grad"
+	EmploymentFullTime   EmploymentType = "full_time"
+	EmploymentPartTime   EmploymentType = "part_time"
+	EmploymentContract   EmploymentType = "contract"
+	EmploymentUnknown    EmploymentType = "unknown"
+)
+
+// UserState is the user's own triage state for a job. Only "new", "saved" and
+// "hidden" are set by v0.1 screens; the rest are reserved for the tracker.
+type UserState string
+
+const (
+	StateNew       UserState = "new"
+	StateSaved     UserState = "saved"
+	StateHidden    UserState = "hidden"
+	StatePreparing UserState = "preparing"
+	StateApplied   UserState = "applied"
+	StateInterview UserState = "interview"
+	StateOffer     UserState = "offer"
+	StateRejected  UserState = "rejected"
+)
+
+// ValidUserState reports whether s is one of the known states.
+func ValidUserState(s UserState) bool {
+	switch s {
+	case StateNew, StateSaved, StateHidden, StatePreparing, StateApplied, StateInterview, StateOffer, StateRejected:
+		return true
+	}
+	return false
+}
+
+// Company is one curated employer entry: which ATS board to read and how.
+type Company struct {
+	Slug    string `json:"slug" yaml:"slug"`       // our stable id, also used in canonical keys
+	Name    string `json:"name" yaml:"name"`       // display name
+	ATS     ATS    `json:"ats" yaml:"ats"`         // which adapter fetches it
+	Board   string `json:"board" yaml:"board"`     // the slug/id on the ATS side
+	Region  string `json:"region" yaml:"region"`   // optional ATS region: "eu" selects api.eu.lever.co for Lever
+	Country string `json:"country" yaml:"country"` // HQ country hint (ISO-2), informational
+	Note    string `json:"note" yaml:"note"`       // why this company is in the list
+	Website string `json:"website" yaml:"website"` // careers page, informational
+	// Countries, when set, keeps only postings located in these ISO-2
+	// countries (large global boards where only the Turkey slice matters).
+	// SmartRecruiters applies it server-side via ?country=; other adapters
+	// are filtered by the collector after normalization.
+	Countries []string `json:"countries" yaml:"countries"`
+}
+
+// Job is the normalized posting as stored and shown in the detail pane.
+type Job struct {
+	ID              int64          `json:"id"`
+	CanonicalKey    string         `json:"canonicalKey"`
+	Source          ATS            `json:"source"`
+	SourceID        string         `json:"sourceId"`
+	URL             string         `json:"url"`
+	ApplyURL        string         `json:"applyUrl"`
+	Title           string         `json:"title"`
+	Company         string         `json:"company"`
+	CompanySlug     string         `json:"companySlug"`
+	Department      string         `json:"department"`
+	LocationText    string         `json:"locationText"`
+	City            string         `json:"city"`
+	Country         string         `json:"country"` // ISO-2 upper case, "" if unknown
+	Remote          Remote         `json:"remote"`
+	EmploymentType  EmploymentType `json:"employmentType"`
+	Seniority       string         `json:"seniority"`
+	DescriptionHTML string         `json:"descriptionHtml"` // sanitized, safe to render
+	DescriptionText string         `json:"descriptionText"`
+	PostedAt        string         `json:"postedAt"`
+	DeadlineAt      string         `json:"deadlineAt"`
+	SalaryText      string         `json:"salaryText"`
+	Language        string         `json:"language"` // tr | en | other
+	FirstSeenAt     string         `json:"firstSeenAt"`
+	LastSeenAt      string         `json:"lastSeenAt"`
+	Closed          bool           `json:"closed"`
+	UserState       UserState      `json:"userState"`
+	Notes           string         `json:"notes"`
+	// Postings lists every board posting merged into this job (dedup keeps
+	// all of them). The collector fills it with at least the primary posting.
+	Postings []Posting `json:"postings"`
+}
+
+// Posting is one board entry (source + id + URL) that maps to a job.
+type Posting struct {
+	Source   ATS    `json:"source"`
+	SourceID string `json:"sourceId"`
+	URL      string `json:"url"`
+	ApplyURL string `json:"applyUrl"`
+	Active   bool   `json:"active"`
+}
+
+// JobSummary is the light row used by the virtualized inbox list.
+type JobSummary struct {
+	ID             int64          `json:"id"`
+	Title          string         `json:"title"`
+	Company        string         `json:"company"`
+	CompanySlug    string         `json:"companySlug"`
+	Source         ATS            `json:"source"`
+	LocationText   string         `json:"locationText"`
+	City           string         `json:"city"`
+	Country        string         `json:"country"`
+	Remote         Remote         `json:"remote"`
+	EmploymentType EmploymentType `json:"employmentType"`
+	PostedAt       string         `json:"postedAt"`
+	FirstSeenAt    string         `json:"firstSeenAt"`
+	Closed         bool           `json:"closed"`
+	UserState      UserState      `json:"userState"`
+}
+
+// JobFilter is the inbox filter. Empty slices mean "no constraint".
+type JobFilter struct {
+	Types     []EmploymentType `json:"types"`
+	Remote    []Remote         `json:"remote"`
+	Cities    []string         `json:"cities"`
+	Countries []string         `json:"countries"`
+	Companies []string         `json:"companies"` // company slugs
+	Sources   []ATS            `json:"sources"`
+	States    []UserState      `json:"states"` // empty = everything except hidden
+	Query     string           `json:"query"`
+	// HideClosed drops jobs that disappeared from their board.
+	HideClosed bool `json:"hideClosed"`
+	// Sort: "newest" (posted, falling back to first seen; default) or "first_seen".
+	Sort string `json:"sort"`
+}
+
+// Page is offset pagination. Limit is clamped by the store.
+type Page struct {
+	Offset int `json:"offset"`
+	Limit  int `json:"limit"`
+}
+
+// FacetCount is one value of a facet with the number of jobs matching the
+// current filter when this facet's own constraint is ignored.
+type FacetCount struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+	Count int    `json:"count"`
+}
+
+// Facets groups facet counts for the filter column.
+type Facets struct {
+	Types     []FacetCount `json:"types"`
+	Remote    []FacetCount `json:"remote"`
+	Cities    []FacetCount `json:"cities"`
+	Countries []FacetCount `json:"countries"`
+	Companies []FacetCount `json:"companies"`
+	Sources   []FacetCount `json:"sources"`
+	States    []FacetCount `json:"states"`
+}
+
+// JobList is one page of results plus totals and facets.
+type JobList struct {
+	Items  []JobSummary `json:"items"`
+	Total  int          `json:"total"`
+	Facets Facets       `json:"facets"`
+}
+
+// SourceStatus is one row of the Sources screen.
+type SourceStatus struct {
+	Company       Company `json:"company"`
+	JobCount      int     `json:"jobCount"`      // open jobs
+	ClosedCount   int     `json:"closedCount"`   // jobs seen before, now gone
+	LastFetchAt   string  `json:"lastFetchAt"`   // last attempt
+	LastSuccessAt string  `json:"lastSuccessAt"` // last successful fetch
+	LastError     string  `json:"lastError"`     // empty when the last attempt succeeded
+	LastDuration  int64   `json:"lastDurationMs"`
+}
+
+// FetchProgress is emitted on the "collect:progress" event while a fetch runs.
+type FetchProgress struct {
+	Running    bool   `json:"running"`
+	Total      int    `json:"total"`     // companies in this run
+	Done       int    `json:"done"`      // companies finished (ok or error)
+	Failed     int    `json:"failed"`    // companies that errored
+	Current    string `json:"current"`   // slug of the company that just finished
+	JobsSeen   int    `json:"jobsSeen"`  // postings returned by boards so far
+	NewJobs    int    `json:"newJobs"`   // jobs inserted for the first time
+	LastError  string `json:"lastError"` // most recent error message, if any
+	StartedAt  string `json:"startedAt"`
+	FinishedAt string `json:"finishedAt"`
+}

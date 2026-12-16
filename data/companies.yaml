@@ -1,0 +1,218 @@
+# Curated company -> ATS board list, embedded into the binary.
+#
+# Rule: only boards checked live (HTTP 200 with real postings) are listed.
+# Every entry below was verified on 2026-12-16 against the public endpoint of
+# its ATS; the comment after each entry records what the check returned
+# (total postings / postings located in Turkey). Re-verify before adding;
+# never guess a slug (e.g. Greenhouse "insider" is Business Insider, not
+# Insider; the real Insider board is Lever "insiderone").
+#
+# Fields: slug (our id), name, ats (greenhouse|lever|ashby|workable|
+# smartrecruiters|recruitee), board (ATS-side slug), region ("eu" for Lever EU
+# accounts), country (HQ, ISO-2), countries (optional ISO-2 filter: keep only
+# postings located there), note (why it is here), website.
+
+companies:
+  # --- Turkey: companies with offices / postings in Turkey -----------------
+  - slug: trendyol
+    name: Trendyol
+    ats: lever
+    board: trendyol
+    country: TR
+    note: "E-ticaret, İstanbul. Doğrulama: 29 ilan, 22 Türkiye."
+    website: https://jobs.lever.co/trendyol
+  - slug: dreamgames
+    name: Dream Games
+    ats: lever
+    board: dreamgames
+    country: TR
+    note: "Mobil oyun, İstanbul; New Grad ilanları var. Doğrulama: 22 ilan, 21 Türkiye."
+    website: https://jobs.lever.co/dreamgames
+  - slug: insider
+    name: Insider One
+    ats: lever
+    board: insiderone
+    country: TR
+    note: "Insider (useinsider) Lever panosu; staj ve yeni mezun ilanları. Doğrulama: 111 ilan, 20 Türkiye."
+    website: https://jobs.lever.co/insiderone
+  - slug: commencis
+    name: Commencis
+    ats: lever
+    board: commencis
+    country: TR
+    note: "Yazılım danışmanlığı, İstanbul; yaz staj programı. Doğrulama: 8 ilan, 8 Türkiye."
+    website: https://jobs.lever.co/commencis
+  - slug: picus
+    name: Picus Security
+    ats: lever
+    board: picus
+    country: TR
+    note: "Siber güvenlik, Ankara/İstanbul + uzaktan. Doğrulama: 15 ilan."
+    website: https://jobs.lever.co/picus
+  - slug: loopgames
+    name: Loop Games
+    ats: lever
+    board: loopgames
+    country: TR
+    note: "Mobil oyun, İstanbul. Doğrulama: 4 ilan, 4 Türkiye."
+    website: https://jobs.lever.co/loopgames
+  - slug: rollic
+    name: Rollic Games
+    ats: greenhouse
+    board: rollic
+    country: TR
+    note: "Mobil oyun (Zynga), İstanbul. Doğrulama: 4 ilan, 4 Türkiye."
+    website: https://job-boards.greenhouse.io/rollic
+  - slug: codeway
+    name: Codeway
+    ats: ashby
+    board: codeway
+    country: TR
+    note: "Mobil uygulama, İstanbul. Doğrulama: 10 ilan, 3 Türkiye."
+    website: https://jobs.ashbyhq.com/codeway
+  - slug: agavegames
+    name: Agave Games
+    ats: ashby
+    board: agavegames
+    country: TR
+    note: "Mobil oyun, İstanbul; New Grad ilanları. Doğrulama: 5 ilan, 5 Türkiye."
+    website: https://jobs.ashbyhq.com/agavegames
+  - slug: biggergames
+    name: Bigger Games
+    ats: ashby
+    board: biggergames
+    country: TR
+    note: "Mobil oyun, İstanbul; staj ilanı. Doğrulama: 15 ilan, 15 Türkiye."
+    website: https://jobs.ashbyhq.com/biggergames
+  - slug: voodoo
+    name: Voodoo
+    ats: ashby
+    board: voodoo
+    country: FR
+    note: "Mobil oyun; İstanbul stüdyosu ve Paris stajları. Doğrulama: 99 ilan, 13 Türkiye."
+    website: https://jobs.ashbyhq.com/voodoo
+  - slug: deliveryhero
+    name: Delivery Hero (Türkiye)
+    ats: smartrecruiters
+    board: DeliveryHero
+    country: DE
+    countries: [TR]
+    note: "Yemeksepeti'nin ana şirketi; yalnız Türkiye ilanları (?country=tr). Doğrulama: 13 Türkiye ilanı."
+    website: https://jobs.smartrecruiters.com/DeliveryHero
+  - slug: binance
+    name: Binance (Türkiye)
+    ats: greenhouse
+    board: binance
+    country: TR
+    countries: [TR]
+    note: "Kripto borsası; yalnız Türkiye konumlu ilanlar tutulur. Doğrulama: 235 ilan, 2 Türkiye."
+    website: https://job-boards.greenhouse.io/binance
+  - slug: obilet
+    name: Obilet
+    ats: recruitee
+    board: obilet
+    country: TR
+    note: "Seyahat platformu, İstanbul. Doğrulama: 2 ilan, 2 Türkiye."
+    website: https://careers.obilet.com
+
+  # --- Remote-first: hire across many countries (check each posting) ------
+  - slug: gitlab
+    name: GitLab
+    ats: greenhouse
+    board: gitlab
+    country: US
+    note: "Tamamen uzaktan. Doğrulama: 239 ilan, çoğu Remote."
+    website: https://job-boards.greenhouse.io/gitlab
+  - slug: grafanalabs
+    name: Grafana Labs
+    ats: greenhouse
+    board: grafanalabs
+    country: US
+    note: "Uzaktan (EMEA dahil). Doğrulama: 121 ilan, hepsi Remote."
+    website: https://job-boards.greenhouse.io/grafanalabs
+  - slug: wikimedia
+    name: Wikimedia Foundation
+    ats: greenhouse
+    board: wikimedia
+    country: US
+    note: "Uzaktan. Doğrulama: 15 ilan, hepsi Remote."
+    website: https://job-boards.greenhouse.io/wikimedia
+  - slug: posthog
+    name: PostHog
+    ats: ashby
+    board: posthog
+    country: GB
+    note: "Uzaktan. Doğrulama: 11 ilan, hepsi Remote."
+    website: https://jobs.ashbyhq.com/posthog
+  - slug: supabase
+    name: Supabase
+    ats: ashby
+    board: supabase
+    country: US
+    note: "Uzaktan. Doğrulama: 81 ilan, 80 Remote."
+    website: https://jobs.ashbyhq.com/supabase
+  - slug: n8n
+    name: n8n
+    ats: ashby
+    board: n8n
+    country: DE
+    note: "Uzaktan (Avrupa). Doğrulama: 76 ilan."
+    website: https://jobs.ashbyhq.com/n8n
+  - slug: sentry
+    name: Sentry
+    ats: ashby
+    board: sentry
+    country: US
+    note: "Uzaktan/hibrit. Doğrulama: 38 ilan."
+    website: https://jobs.ashbyhq.com/sentry
+  - slug: onepassword
+    name: 1Password
+    ats: ashby
+    board: 1password
+    country: CA
+    note: "Uzaktan. Doğrulama: 61 ilan."
+    website: https://jobs.ashbyhq.com/1password
+  - slug: toptal
+    name: Toptal
+    ats: lever
+    board: toptal
+    country: US
+    note: "Tamamen uzaktan. Doğrulama: 22 ilan, hepsi Remote."
+    website: https://jobs.lever.co/toptal
+
+  # --- Europe: early-career programmes (internships, graduate roles) -------
+  - slug: celonis
+    name: Celonis
+    ats: greenhouse
+    board: celonis
+    country: DE
+    note: "Staj ve Graduate Program ilanları. Doğrulama: 247 ilan, 11 erken kariyer."
+    website: https://job-boards.greenhouse.io/celonis
+  - slug: wolt
+    name: Wolt
+    ats: greenhouse
+    board: wolt
+    country: FI
+    note: "Software Engineering yaz stajı (Helsinki). Doğrulama: 203 ilan."
+    website: https://job-boards.greenhouse.io/wolt
+  - slug: doctolib
+    name: Doctolib
+    ats: ashby
+    board: doctolib
+    country: FR
+    note: "Yazılım stajları (Paris). Doğrulama: 119 ilan, 10 erken kariyer."
+    website: https://jobs.ashbyhq.com/doctolib
+  - slug: backmarket
+    name: Back Market
+    ats: ashby
+    board: backmarket
+    country: FR
+    note: "Software Engineer Intern. Doğrulama: 26 ilan."
+    website: https://jobs.ashbyhq.com/backmarket
+  - slug: qonto
+    name: Qonto
+    ats: ashby
+    board: qonto
+    country: FR
+    note: "Staj ilanları. Doğrulama: 59 ilan."
+    website: https://jobs.ashbyhq.com/qonto

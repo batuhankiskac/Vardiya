@@ -1,0 +1,113 @@
+{
+ "offset": 0,
+ "limit": 100,
+ "totalFound": 1,
+ "content": [
+  {
+   "id": "744000167091689",
+   "name": "Talent Acquisition Manager",
+   "uuid": "77b870ee-548c-48c6-82f9-6ea77e6ff532",
+   "jobAdId": "bd766eab-29cb-4c5c-83f6-ac0712cf62e7",
+   "defaultJobAd": true,
+   "refNumber": "JR0091288",
+   "company": {
+    "identifier": "DeliveryHero",
+    "name": "Delivery Hero"
+   },
+   "releasedDate": "2026-12-15T06:22:22.824Z",
+   "location": {
+    "city": "İstanbul",
+    "country": "tr",
+    "remote": false,
+    "hybrid": false,
+    "fullLocation": "İstanbul, , Türkiye"
+   },
+   "industry": {
+    "id": "internet",
+    "label": "Internet"
+   },
+   "department": {},
+   "function": {
+    "id": "human_resources",
+    "label": "Human Resources"
+   },
+   "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+   },
+   "experienceLevel": {
+    "id": "mid_senior_level",
+    "label": "Mid-Senior Level"
+   },
+   "customField": [
+    {
+     "fieldId": "6564ae9ddd552072c3a97453",
+     "fieldLabel": "Time Type",
+     "valueId": "421938a4e1d40118e396324490147300",
+     "valueLabel": "Full time"
+    },
+    {
+     "fieldId": "655ce69d695b8c5663cf1f55",
+     "fieldLabel": "Brands",
+     "valueId": "Delivery_Hero__Tech_Hub",
+     "valueLabel": "Delivery Hero Tech Hub"
+    },
+    {
+     "fieldId": "6564ad6b1cf48c421e22419d",
+     "fieldLabel": "Job Family",
+     "valueId": "b475b918a299011aba144d344e012605",
+     "valueLabel": "Talent Acquisition"
+    },
+    {
+     "fieldId": "6564ad3fee5f2f5b84045448",
+     "fieldLabel": "Job Family Group",
+     "valueId": "ef2e8d3982de01a1730b19e2d1161300",
+     "valueLabel": "People"
+    },
+    {
+     "fieldId": "6564aa853d74d30a33089d2a",
+     "fieldLabel": "Supervisory Organization",
+     "valueId": "5b7a9e3e55501001238874949bc30000",
+     "valueLabel": "Talent Acquisition - CPPO - HIE17608"
+    },
+    {
+     "fieldId": "COUNTRY",
+     "fieldLabel": "Country/Region",
+     "valueId": "tr",
+     "valueLabel": "Türkiye"
+    },
+    {
+     "fieldId": "6564ad09560ccd2ba9e90d24",
+     "fieldLabel": "Management Level",
+     "valueId": "ef2e8d3982de012e0493d244d2162d00",
+     "valueLabel": "M1"
+    },
+    {
+     "fieldId": "6564ae71dd552072c3a97452",
+     "fieldLabel": "Worker Sub-Type",
+     "valueId": "ef2e8d3982de0123e1696445d2164400",
+     "valueLabel": "Permanent"
+    },
+    {
+     "fieldId": "6564abc0d641ff6fc90ebd6d",
+     "fieldLabel": "Primary Location",
+     "valueId": "1d139d2964cd017beb63c8ad930107a1",
+     "valueLabel": "İstanbul"
+    },
+    {
+     "fieldId": "6564ada8e5ee8c3d9bec3405",
+     "fieldLabel": "Job Profile",
+     "valueId": "a2e7316c822c100094932338cb700000",
+     "valueLabel": "Recruitment - M1"
+    }
+   ],
+   "visibility": "PUBLIC",
+   "ref": "https://api.smartrecruiters.com/v1/companies/deliveryhero/postings/744000167091689",
+   "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+   }
+  }
+ ]
+}

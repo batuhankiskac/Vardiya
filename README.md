@@ -1,59 +1,48 @@
-# Welcome to Your New Wails3 Project!
+# Vardiya
 
-Congratulations on generating your Wails3 application! This README will guide you through the next steps to get your project up and running.
+Staj ve iş ilanlarını şirketlerin herkese açık ATS panolarından (Greenhouse, Lever, Ashby,
+SmartRecruiters, Recruitee, Workable) tek bir yerel havuzda toplayan kişisel masaüstü uygulaması.
+Go + Wails v3.1.0 + React/TypeScript. Yol haritası ve kurallar: [docs/SPEC.md](docs/SPEC.md).
 
-## Getting Started
+## Gereksinimler
 
-1. Navigate to your project directory in the terminal.
+- Go 1.26+ (`go.mod`), Node 20+ / npm
+- Wails CLI v3.1.0: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0` (`~/go/bin` PATH'te olmalı)
 
-2. To run your application in development mode, use the following command:
+## Çalıştırma ve derleme
 
-   ```
-   wails3 dev
-   ```
+```sh
+wails3 dev        # geliştirme modu (Vite + canlı yeniden yükleme)
+wails3 build      # bağlamaları üretir, frontend'i ve bin/vardiya'yı derler
+./bin/vardiya
+```
 
-   This will start your application and enable hot-reloading for both frontend and backend changes.
+Veriler `os.UserConfigDir()/Vardiya/vardiya.db` içinde durur (macOS: `~/Library/Application Support/Vardiya`).
+İlk açılışta veritabanı boşsa uygulama tüm kaynakları otomatik çeker.
 
-3. To build your application for production, use:
+## Kontroller
 
-   ```
-   wails3 build
-   ```
+```sh
+go vet ./...
+go test ./...                 # adaptör fixture testleri, store/filtre, normalize/dedup (ağ kullanmaz)
+(cd frontend && npm run build)
+go run ./cmd/fetchcheck       # gerçek ağ: tüm listeyi geçici bir db'ye çeker, sayıları yazar
+```
 
-   This will create a production-ready executable in the `build` directory.
+## Düzen
 
-## Exploring Wails3 Features
+```
+main.go              Wails uygulaması, pencere, servis kaydı
+data/companies.yaml  elle doğrulanmış şirket → ATS listesi (binary'ye gömülü)
+internal/model       düz veri tipleri (TS bağlamalarının kaynağı)
+internal/store       SQLite (modernc), numaralı migration'lar, filtre → SQL, FTS5 arama
+internal/sources     ATS adaptörleri + testdata/ fixture'ları
+internal/collect     eşzamanlı toplama, host başına hız sınırı, normalize, dedup, sanitize
+internal/textnorm    Türkçe harf katlama (dedup ve arama aynı kuralı kullanır)
+services/            Wails'e bağlı ince servisler (JobService, SourceService, SystemService)
+cmd/fetchcheck       canlı entegrasyon kontrolü
+frontend/            React 18 + Tailwind v4 + küçük shadcn tarzı UI kiti
+```
 
-Now that you have your project set up, it's time to explore the features that Wails3 offers:
-
-1. **Check out the examples**: The best way to learn is by example. Visit the `examples` directory in the `v3/examples` directory to see various sample applications.
-
-2. **Run an example**: To run any of the examples, navigate to the example's directory and use:
-
-   ```
-   go run .
-   ```
-
-   Note: Some examples may be under development during the alpha phase.
-
-3. **Explore the documentation**: Visit the [Wails3 documentation](https://v3.wails.io/) for in-depth guides and API references.
-
-4. **Join the community**: Have questions or want to share your progress? Join the [Wails Discord](https://discord.gg/JDdSxwjhGf) or visit the [Wails discussions on GitHub](https://github.com/wailsapp/wails/discussions).
-
-## Project Structure
-
-Take a moment to familiarize yourself with your project structure:
-
-- `frontend/`: Contains your frontend code (HTML, CSS, JavaScript/TypeScript)
-- `main.go`: The entry point of your Go backend
-- `app.go`: Define your application structure and methods here
-- `wails.json`: Configuration file for your Wails project
-
-## Next Steps
-
-1. Modify the frontend in the `frontend/` directory to create your desired UI.
-2. Add backend functionality in `main.go`.
-3. Use `wails3 dev` to see your changes in real-time.
-4. When ready, build your application with `wails3 build`.
-
-Happy coding with Wails3! If you encounter any issues or have questions, don't hesitate to consult the documentation or reach out to the Wails community.
+Şirket eklerken: slug'ı ilgili ATS'nin herkese açık uç noktasında canlı doğrulayın, yalnız gerçek ilan
+dönenleri ekleyin ve `go run ./cmd/fetchcheck -only <slug>` ile kontrol edin.

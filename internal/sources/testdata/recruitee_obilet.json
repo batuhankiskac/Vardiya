@@ -1,0 +1,211 @@
+{
+ "offers": [
+  {
+   "updated_at": "2026-12-14 10:33:12 UTC",
+   "position": 323,
+   "locations_question_required": true,
+   "location": "Remote job",
+   "slug": "artificial-intelligence-engineer-1",
+   "min_hours": null,
+   "careers_apply_url": "https://careers.obilet.com/o/artificial-intelligence-engineer-1/c/new",
+   "options_cover_letter": "optional",
+   "city": "Istanbul",
+   "location_question_visible": false,
+   "options_salutation": "off",
+   "dynamic_fields": [],
+   "options_phone": "required",
+   "department": "Technology",
+   "postal_code": "34418",
+   "options_photo": "off",
+   "sharing_title": "Artificial Intelligence Engineer",
+   "sharing_image": null,
+   "country_code": "TR",
+   "country": "Türkiye",
+   "employment_type_code": "fulltime_permanent",
+   "locations_question": "What is your preferred work location?",
+   "locations": [
+    {
+     "id": 89713,
+     "name": "Istanbul",
+     "state": "İstanbul",
+     "country": "Türkiye",
+     "city": "Istanbul",
+     "translations": {
+      "en": {
+       "name": "Istanbul",
+       "city": "Istanbul",
+       "postal_code": "34418",
+       "street": null,
+       "note": null
+      }
+     },
+     "country_code": "TR",
+     "postal_code": "34418",
+     "state_code": "34",
+     "street": null,
+     "note": null
+    }
+   ],
+   "salary": {
+    "max": null,
+    "min": null,
+    "period": null,
+    "currency": null
+   },
+   "category_code": "internet",
+   "hybrid": false,
+   "state_name": "İstanbul",
+   "mailbox_email": "job.513yn@obilet.recruitee.com",
+   "created_at": "2026-11-27 08:45:59 UTC",
+   "experience_code": "mid_level",
+   "education_code": "bachelor_degree",
+   "open_questions": [
+    {
+     "id": 4533148,
+     "position": 1,
+     "options": {},
+     "required": true,
+     "body": "Hangi şehirde yaşıyorsun?",
+     "kind": "string",
+     "translations": {
+      "en": {
+       "body": "Hangi şehirde yaşıyorsun?"
+      }
+     },
+     "open_question_options": []
+    }
+   ],
+   "careers_url": "https://careers.obilet.com/o/artificial-intelligence-engineer-1",
+   "description": "<p>Founded in 2012, Obilet.com is a comprehensive travel and tourism platform offering bus, flight, and ferry ticketing, along with hotel bookings and car rentals.</p><p style=\"min-height: 1.7em;\"></p><p>With its advanced SaaS Inventory Management System (IMS) supporting bus carriers, over 25 million monthly visitors, and more than 15 million app downloads, Obilet is the leading player in both B2B and B2C markets in Türkiye and the Eastern European region.</p><p style=\"min-height: 1.7em;\"></p><p>Obilet has reached an agreement with BlaBlaCar for a strategic investment in exchange for a majority share in 2024. With more than 50 million transactions projected for 2026, Obilet continues its international expansion with the ambition of becoming one of the world's leading travel tech companies.</p><p style=\"min-height: 1.7em;\"></p><p><strong>Main responsibilities will include:</strong></p><ul><li><p>Run small, fast MVP experiments with LLMs and agents to validate ideas before investing in them.</p></li><li><p>Turn automatable processes in our business units into AI-driven workflows, scripts and bots.</p></li><li><p>Design and build agentic solutions — RAG pipelines, AI agents and multi-agent workflows that plan, reason and execute tasks.</p></li><li><p>Orchestrate multiple models (commercial and open-source) to get the best quality, latency and cost for each use case.</p></li><li><p>Integrate AI solutions into our .NET backend services and APIs, and own them in production: deployment, monitoring, evaluation and continuous improvement.</p></li><li><p>Handle hallucinations, guardrails, latency and cost, and ensure customer and passenger data is processed in line with privacy and security requirements</p></li><li><p>Evaluate new AI and no-code/low-code tools and recommend what we should adopt.</p></li></ul>",
+   "min_hours_per_week": null,
+   "close_at": null,
+   "highlight": null,
+   "published_at": "2026-11-27 12:13:36 UTC",
+   "options_title": "off",
+   "requirements": "<p style=\"text-align:start;\"><strong>To be successful in this role, you need to have:</strong></p><ul><li><p>Run small, fast MVP experiments with LLMs and agents to validate ideas before investing in them.</p></li><li><p>Turn automatable processes in our business units into AI-driven workflows, scripts and bots.</p></li><li><p>Design and build agentic solutions — RAG pipelines, AI agents and multi-agent workflows that plan, reason and execute tasks.</p></li><li><p>Orchestrate multiple models (commercial and open-source) to get the best quality, latency and cost for each use case.</p></li><li><p>Integrate AI solutions into our .NET backend services and APIs, and own them in production: deployment, monitoring, evaluation and continuous improvement.</p></li><li><p>Handle hallucinations, guardrails, latency and cost, and ensure customer and passenger data is processed in line with privacy and security requirements</p></li><li><p>Evaluate new AI and no-code/low-code tools and recommend what we should adopt.</p></li></ul><p style=\"min-height: 1.7em;\"></p><p style=\"text-align:start;\"><strong>What we offer:</strong></p><p style=\"text-align:start;\">🏠 <strong>Remote Working:</strong> We remotly hybrid, but our offices are always open for us</p><p style=\"text-align:start;\">🎂 <strong>Birthday Leave:</strong> In the month of our birthday, we can take a day off on any day we choose</p><p style=\"text-align:start;\">✨ <strong>Health Insurance:</strong> We are by your side with our health insurance whenever you need it.</p><p style=\"text-align:start;\">📅 <strong>Flexible Working Hours: </strong>On the days we come to the office, we set our own start time with our flexible working model</p><p style=\"text-align:start;\">🎉 <strong>Happy Hours &amp; Company Events:</strong> With our New Year’s Event, #obiletfest and Happy Hours, we not only strive for success but also have a lot of fun along the way</p><p style=\"text-align:start;\">📚 <strong>Self-Development: </strong>Your growth is our focus, with access to online learning platforms like Udemy and various training programs designed to support your professional development</p><p style=\"text-align:start;\">🌟<strong> Best-in-class Teammates: </strong>We are all the best in our fields and we are confident about it</p><p style=\"text-align:start;\">🤠<strong> No Dress Code:</strong> We have no dress code. We can set the trend in our office with our style</p><p style=\"text-align:start;\">☕ <strong>Free Snacks &amp; Drinks:</strong> Surprise breakfasts, desserts and fruits might be waiting for us in our office</p><p style=\"text-align:start;min-height: 1.7em;\"></p><p class=\"PDq2pG_selectionAnchorContainer\" style=\"text-align:start;\">Follow our LinkedIn page to stay up to date with our latest career opportunities! 👇</p><p style=\"text-align:start;\"><a rel=\"noopener\" target=\"_blank\" href=\"https://www.linkedin.com/company/obilet/jobs/\">https://www.linkedin.com/company/obilet/jobs/</a></p><p style=\"min-height: 1.7em;\"></p><p>To learn how your personal data will be processed as part of your application, please review our Privacy Notice. 👇</p><p><a rel=\"noopener\" target=\"_blank\" href=\"https://careers.obilet.com/aydinlatma-metni\">https://careers.obilet.com/aydinlatma-metni</a></p>",
+   "remote": true,
+   "tags": [],
+   "guid": "513yn",
+   "max_hours_per_week": null,
+   "max_hours": null,
+   "id": 2843225,
+   "title": "Artificial Intelligence Engineer",
+   "options_cv": "required",
+   "cover_image": null,
+   "state_code": "34",
+   "locations_question_type": "multiple_choice",
+   "sharing_description": "Founded in 2012, Obilet.com is a comprehensive travel and tourism platform offering bus, flight, and ferry ticketing, along with hotel bookings and car rentals. With its advanced SaaS Inventory Manage",
+   "status": "published",
+   "translations": {
+    "en": {
+     "description": "<p>Founded in 2012, Obilet.com is a comprehensive travel and tourism platform offering bus, flight, and ferry ticketing, along with hotel bookings and car rentals.</p><p style=\"min-height: 1.7em;\"></p><p>With its advanced SaaS Inventory Management System (IMS) supporting bus carriers, over 25 million monthly visitors, and more than 15 million app downloads, Obilet is the leading player in both B2B and B2C markets in Türkiye and the Eastern European region.</p><p style=\"min-height: 1.7em;\"></p><p>Obilet has reached an agreement with BlaBlaCar for a strategic investment in exchange for a majority share in 2024. With more than 50 million transactions projected for 2026, Obilet continues its international expansion with the ambition of becoming one of the world's leading travel tech companies.</p><p style=\"min-height: 1.7em;\"></p><p><strong>Main responsibilities will include:</strong></p><ul><li><p>Run small, fast MVP experiments with LLMs and agents to validate ideas before investing in them.</p></li><li><p>Turn automatable processes in our business units into AI-driven workflows, scripts and bots.</p></li><li><p>Design and build agentic solutions — RAG pipelines, AI agents and multi-agent workflows that plan, reason and execute tasks.</p></li><li><p>Orchestrate multiple models (commercial and open-source) to get the best quality, latency and cost for each use case.</p></li><li><p>Integrate AI solutions into our .NET backend services and APIs, and own them in production: deployment, monitoring, evaluation and continuous improvement.</p></li><li><p>Handle hallucinations, guardrails, latency and cost, and ensure customer and passenger data is processed in line with privacy and security requirements</p></li><li><p>Evaluate new AI and no-code/low-code tools and recommend what we should adopt.</p></li></ul>",
+     "title": "Artificial Intelligence Engineer",
+     "highlight": null,
+     "sharing_image": null,
+     "requirements": "<p style=\"text-align:start;\"><strong>To be successful in this role, you need to have:</strong></p><ul><li><p>Run small, fast MVP experiments with LLMs and agents to validate ideas before investing in them.</p></li><li><p>Turn automatable processes in our business units into AI-driven workflows, scripts and bots.</p></li><li><p>Design and build agentic solutions — RAG pipelines, AI agents and multi-agent workflows that plan, reason and execute tasks.</p></li><li><p>Orchestrate multiple models (commercial and open-source) to get the best quality, latency and cost for each use case.</p></li><li><p>Integrate AI solutions into our .NET backend services and APIs, and own them in production: deployment, monitoring, evaluation and continuous improvement.</p></li><li><p>Handle hallucinations, guardrails, latency and cost, and ensure customer and passenger data is processed in line with privacy and security requirements</p></li><li><p>Evaluate new AI and no-code/low-code tools and recommend what we should adopt.</p></li></ul><p style=\"min-height: 1.7em;\"></p><p style=\"text-align:start;\"><strong>What we offer:</strong></p><p style=\"text-align:start;\">🏠 <strong>Remote Working:</strong> We remotly hybrid, but our offices are always open for us</p><p style=\"text-align:start;\">🎂 <strong>Birthday Leave:</strong> In the month of our birthday, we can take a day off on any day we choose</p><p style=\"text-align:start;\">✨ <strong>Health Insurance:</strong> We are by your side with our health insurance whenever you need it.</p><p style=\"text-align:start;\">📅 <strong>Flexible Working Hours: </strong>On the days we come to the office, we set our own start time with our flexible working model</p><p style=\"text-align:start;\">🎉 <strong>Happy Hours &amp; Company Events:</strong> With our New Year’s Event, #obiletfest and Happy Hours, we not only strive for success but also have a lot of fun along the way</p><p style=\"text-align:start;\">📚 <strong>Self-Development: </strong>Your growth is our focus, with access to online learning platforms like Udemy and various training programs designed to support your professional development</p><p style=\"text-align:start;\">🌟<strong> Best-in-class Teammates: </strong>We are all the best in our fields and we are confident about it</p><p style=\"text-align:start;\">🤠<strong> No Dress Code:</strong> We have no dress code. We can set the trend in our office with our style</p><p style=\"text-align:start;\">☕ <strong>Free Snacks &amp; Drinks:</strong> Surprise breakfasts, desserts and fruits might be waiting for us in our office</p><p style=\"text-align:start;min-height: 1.7em;\"></p><p class=\"PDq2pG_selectionAnchorContainer\" style=\"text-align:start;\">Follow our LinkedIn page to stay up to date with our latest career opportunities! 👇</p><p style=\"text-align:start;\"><a rel=\"noopener\" target=\"_blank\" href=\"https://www.linkedin.com/company/obilet/jobs/\">https://www.linkedin.com/company/obilet/jobs/</a></p><p style=\"min-height: 1.7em;\"></p><p>To learn how your personal data will be processed as part of your application, please review our Privacy Notice. 👇</p><p><a rel=\"noopener\" target=\"_blank\" href=\"https://careers.obilet.com/aydinlatma-metni\">https://careers.obilet.com/aydinlatma-metni</a></p>",
+     "sharing_title": "Artificial Intelligence Engineer",
+     "sharing_description": "Founded in 2012, Obilet.com is a comprehensive travel and tourism platform offering bus, flight, and ferry ticketing, along with hotel bookings and car rentals. With its advanced SaaS Inventory Manage",
+     "locations_question": "What is your preferred work location?"
+    }
+   },
+   "company_name": "Obilet",
+   "on_site": false
+  },
+  {
+   "updated_at": "2026-12-14 14:17:08 UTC",
+   "position": 319,
+   "locations_question_required": true,
+   "location": "Istanbul, İstanbul, Türkiye",
+   "slug": "idari-isler-muduru-1",
+   "min_hours": null,
+   "careers_apply_url": "https://careers.obilet.com/o/idari-isler-muduru-1/c/new",
+   "options_cover_letter": "optional",
+   "city": "Istanbul",
+   "location_question_visible": false,
+   "options_salutation": "off",
+   "dynamic_fields": [],
+   "options_phone": "required",
+   "department": "Corporate Operations and Product",
+   "postal_code": "34418",
+   "options_photo": "off",
+   "sharing_title": "İdari İşler Müdürü",
+   "sharing_image": null,
+   "country_code": "TR",
+   "country": "Türkiye",
+   "employment_type_code": "fulltime_permanent",
+   "locations_question": "What is your preferred work location?",
+   "locations": [
+    {
+     "id": 89713,
+     "name": "Istanbul",
+     "state": "İstanbul",
+     "country": "Türkiye",
+     "city": "Istanbul",
+     "translations": {
+      "en": {
+       "name": "Istanbul",
+       "city": "Istanbul",
+       "postal_code": "34418",
+       "street": null,
+       "note": null
+      }
+     },
+     "country_code": "TR",
+     "postal_code": "34418",
+     "state_code": "34",
+     "street": null,
+     "note": null
+    }
+   ],
+   "salary": {
+    "max": null,
+    "min": null,
+    "period": null,
+    "currency": null
+   },
+   "category_code": "administrative",
+   "hybrid": false,
+   "state_name": "İstanbul",
+   "mailbox_email": "job.9l63p@obilet.recruitee.com",
+   "created_at": "2026-10-27 05:25:02 UTC",
+   "experience_code": "manager",
+   "education_code": "bachelor_degree",
+   "open_questions": [],
+   "careers_url": "https://careers.obilet.com/o/idari-isler-muduru-1",
+   "description": "<p>2012 yılında kurulan Obilet.com, otobüs, uçak ve feribot bileti satışının yanı sıra otel rezervasyonu ve araç kiralama hizmetleriyle önde gelen bir seyahat ve turizm uygulamasıdır.</p><p><br>Otobüs firmalarına sınıfının en iyisi SaaS Envanter Yönetim Sistemi (IMS) desteği, aylık 25 milyon ziyaretçisi ve 15 milyon mobil uygulama indirme sayısı ile Obilet, hem B2B hem de B2C pazarlarında Türkiye'de açık ara farkla lider konumundadır.</p><p><br>2025 yılında 50 milyondan fazla işleme aracılık etmesi öngörülen Obilet, yurt dışı açılımlarıyla seyahat teknolojileri alanında dünyanın en büyük küresel oyuncularından biri olmayı hedeflemektedir.</p><p style=\"min-height: 1.7em;\"></p><p>Obilet olarak, farklı lokasyonlardaki idari işler süreçlerimizin etkin, düzenli ve çalışan deneyimini destekleyecek şekilde yürütülmesini sağlayacak İdari İşler Müdürü arıyoruz.</p><p style=\"min-height: 1.7em;\"></p><p><strong>Aradığımız Özellikler</strong></p><ul><li><p>Üniversitelerin ilgili lisans bölümlerinden mezun</p></li><li><p>İdari İşler alanında en az 8 yıl deneyimli ve bu sürenin en az 3 yılında ekip yönetimi yapmış</p></li><li><p>Birden fazla lokasyonda ofis ve idari işler süreçlerini yönetmiş</p></li><li><p>MS Office programlarını, özellikle Excel’i ileri seviyede kullanabilen; raporlama ve veri takibi konusunda güçlü</p></li><li><p>İdari İşler süreçlerine ilişkin prosedür, iş akışı, standart ve kontrol mekanizmaları oluşturma konusunda deneyimli</p></li><li><p>Bütçe planlama, gider takibi ve maliyet kontrolü konularına hakim</p></li><li><p>İş Sağlığı ve Güvenliği konularında bilgi sahibi ve ilgili süreçlerin koordinasyonunu yürütebilecek</p></li><li><p>Çalışan ihtiyaçlarını doğru anlayan, hizmet odaklı ve çözüm üreten bir yaklaşıma sahip</p></li><li><p>Tedarikçi seçimi, sözleşme, satın alma ve hizmet kalitesi süreçlerinde deneyimli</p></li><li><p>Güçlü planlama, organizasyon ve koordinasyon becerilerine sahip</p></li><li><p>Farklı departmanlar, lokasyonlar ve paydaşlarla eş zamanlı çalışabilecek güçlü iletişim becerilerine sahip</p></li><li><p>Orta seviyede İngilizce bilgisine sahip</p></li></ul>",
+   "min_hours_per_week": null,
+   "close_at": null,
+   "highlight": null,
+   "published_at": "2026-10-27 05:42:08 UTC",
+   "options_title": "off",
+   "requirements": "<p><strong>İş Tanımı</strong></p><ul><li><p>Şirketimizin farklı lokasyonlarındaki idari işler ve ofis operasyonlarının uçtan uca yönetilmesini sağlamak</p></li><li><p>İdari İşler kapsamındaki süreçleri gözden geçirerek gerekli prosedür, iş akışı ve standartları oluşturmak ve geliştirmek</p></li><li><p>Ofislerin günlük operasyonlarının kesintisiz ve belirlenen hizmet standartlarında yürütülmesini sağlamak</p></li><li><p>Temizlik, güvenlik, ulaşım, bakım-onarım ve benzeri destek hizmetlerini yönetmek ve hizmet kalitesini takip etmek</p></li><li><p>Şirket araçları ve filo, demirbaş, ofis ekipmanları<strong><span style=\"color:#FF0000\"> </span></strong>ve benzeri idari varlıkların yönetimini sağlamak</p></li><li><p>İdari İşler yıllık bütçesini oluşturmak ve gerçekleşmeleri düzenli takip etmek </p></li><li><p>Departmanlardan gelen ihtiyaçların zamanında ve çözüm odaklı şekilde karşılanmasını sağlamak</p></li><li><p>Tedarikçi seçimi, teklif toplama, satın alma, sözleşme ve hizmet performans süreçlerini ilgili ekiplerle koordineli şekilde yürütmek</p></li><li><p>Tedarikçi performansını, hizmet seviyelerini ve maliyetleri düzenli olarak takip etmek ve gerekli iyileştirmeleri gerçekleştirmek</p></li><li><p>Ofis taşınması, yerleşim değişikliği, tadilat ve benzeri idari projeleri planlamak ve ilgili paydaşlarla koordineli şekilde yürütmek</p></li><li><p>İSG, işyeri hekimi, OSGB ve ilgili yasal/idari süreçlerin koordinasyonunu sağlamak</p></li><li><p>Şirketin idari dokümantasyon, resmi kurum, noter ve benzeri operasyonel süreçlerinin koordinasyonunu sağlamak.</p></li><li><p>İdari İşler ekibinin görev ve sorumluluklarını planlamak, iş dağılımını yapmak ve gelişimini desteklemek</p></li><li><p>İdari İşler süreçlerine ilişkin KPI, maliyet, hizmet seviyesi ve operasyonel performans raporlarını hazırlamak </p></li><li><p>Süreçlerde verimlilik ve çalışan deneyimini geliştirecek iyileştirme fırsatlarını belirlemek ve hayata geçirmek</p></li></ul><p style=\"min-height: 1.7em;\"></p><p style=\"text-align:start;\">Kariyer fırsatlarımızdan haberdar olmak için Linkedin sayfamızı takip etmeyi unutma! 👇</p><p style=\"text-align:start;\"><a rel=\"noopener\" target=\"_blank\" href=\"https://www.linkedin.com/company/obilet/jobs/\">https://www.linkedin.com/company/obilet/jobs/</a></p><p style=\"min-height: 1.7em;\"></p><p>Başvurunuz kapsamında kişisel verilerinizin nasıl işleneceğini öğrenmek için Aydınlatma Metnini inceleyebilirsiniz. 👇</p><p><a rel=\"noopener\" target=\"_blank\" href=\"https://careers.obilet.com/aydinlatma-metni\">https://careers.obilet.com/aydinlatma-metni</a></p>",
+   "remote": false,
+   "tags": [],
+   "guid": "9l63p",
+   "max_hours_per_week": null,
+   "max_hours": null,
+   "id": 2798195,
+   "title": "İdari İşler Müdürü",
+   "options_cv": "required",
+   "cover_image": null,
+   "state_code": "34",
+   "locations_question_type": "multiple_choice",
+   "sharing_description": "2012 yılında kurulan Obilet.com, otobüs, uçak ve feribot bileti satışının yanı sıra otel rezervasyonu ve araç kiralama hizmetleriyle önde gelen bir seyahat ve turizm uygulamasıdır. Otobüs firmalarına ",
+   "status": "published",
+   "translations": {
+    "en": {
+     "description": "<p>2012 yılında kurulan Obilet.com, otobüs, uçak ve feribot bileti satışının yanı sıra otel rezervasyonu ve araç kiralama hizmetleriyle önde gelen bir seyahat ve turizm uygulamasıdır.</p><p><br>Otobüs firmalarına sınıfının en iyisi SaaS Envanter Yönetim Sistemi (IMS) desteği, aylık 25 milyon ziyaretçisi ve 15 milyon mobil uygulama indirme sayısı ile Obilet, hem B2B hem de B2C pazarlarında Türkiye'de açık ara farkla lider konumundadır.</p><p><br>2025 yılında 50 milyondan fazla işleme aracılık etmesi öngörülen Obilet, yurt dışı açılımlarıyla seyahat teknolojileri alanında dünyanın en büyük küresel oyuncularından biri olmayı hedeflemektedir.</p><p style=\"min-height: 1.7em;\"></p><p>Obilet olarak, farklı lokasyonlardaki idari işler süreçlerimizin etkin, düzenli ve çalışan deneyimini destekleyecek şekilde yürütülmesini sağlayacak İdari İşler Müdürü arıyoruz.</p><p style=\"min-height: 1.7em;\"></p><p><strong>Aradığımız Özellikler</strong></p><ul><li><p>Üniversitelerin ilgili lisans bölümlerinden mezun</p></li><li><p>İdari İşler alanında en az 8 yıl deneyimli ve bu sürenin en az 3 yılında ekip yönetimi yapmış</p></li><li><p>Birden fazla lokasyonda ofis ve idari işler süreçlerini yönetmiş</p></li><li><p>MS Office programlarını, özellikle Excel’i ileri seviyede kullanabilen; raporlama ve veri takibi konusunda güçlü</p></li><li><p>İdari İşler süreçlerine ilişkin prosedür, iş akışı, standart ve kontrol mekanizmaları oluşturma konusunda deneyimli</p></li><li><p>Bütçe planlama, gider takibi ve maliyet kontrolü konularına hakim</p></li><li><p>İş Sağlığı ve Güvenliği konularında bilgi sahibi ve ilgili süreçlerin koordinasyonunu yürütebilecek</p></li><li><p>Çalışan ihtiyaçlarını doğru anlayan, hizmet odaklı ve çözüm üreten bir yaklaşıma sahip</p></li><li><p>Tedarikçi seçimi, sözleşme, satın alma ve hizmet kalitesi süreçlerinde deneyimli</p></li><li><p>Güçlü planlama, organizasyon ve koordinasyon becerilerine sahip</p></li><li><p>Farklı departmanlar, lokasyonlar ve paydaşlarla eş zamanlı çalışabilecek güçlü iletişim becerilerine sahip</p></li><li><p>Orta seviyede İngilizce bilgisine sahip</p></li></ul>",
+     "title": "İdari İşler Müdürü",
+     "highlight": null,
+     "sharing_image": null,
+     "requirements": "<p><strong>İş Tanımı</strong></p><ul><li><p>Şirketimizin farklı lokasyonlarındaki idari işler ve ofis operasyonlarının uçtan uca yönetilmesini sağlamak</p></li><li><p>İdari İşler kapsamındaki süreçleri gözden geçirerek gerekli prosedür, iş akışı ve standartları oluşturmak ve geliştirmek</p></li><li><p>Ofislerin günlük operasyonlarının kesintisiz ve belirlenen hizmet standartlarında yürütülmesini sağlamak</p></li><li><p>Temizlik, güvenlik, ulaşım, bakım-onarım ve benzeri destek hizmetlerini yönetmek ve hizmet kalitesini takip etmek</p></li><li><p>Şirket araçları ve filo, demirbaş, ofis ekipmanları<strong><span style=\"color:#FF0000\"> </span></strong>ve benzeri idari varlıkların yönetimini sağlamak</p></li><li><p>İdari İşler yıllık bütçesini oluşturmak ve gerçekleşmeleri düzenli takip etmek </p></li><li><p>Departmanlardan gelen ihtiyaçların zamanında ve çözüm odaklı şekilde karşılanmasını sağlamak</p></li><li><p>Tedarikçi seçimi, teklif toplama, satın alma, sözleşme ve hizmet performans süreçlerini ilgili ekiplerle koordineli şekilde yürütmek</p></li><li><p>Tedarikçi performansını, hizmet seviyelerini ve maliyetleri düzenli olarak takip etmek ve gerekli iyileştirmeleri gerçekleştirmek</p></li><li><p>Ofis taşınması, yerleşim değişikliği, tadilat ve benzeri idari projeleri planlamak ve ilgili paydaşlarla koordineli şekilde yürütmek</p></li><li><p>İSG, işyeri hekimi, OSGB ve ilgili yasal/idari süreçlerin koordinasyonunu sağlamak</p></li><li><p>Şirketin idari dokümantasyon, resmi kurum, noter ve benzeri operasyonel süreçlerinin koordinasyonunu sağlamak.</p></li><li><p>İdari İşler ekibinin görev ve sorumluluklarını planlamak, iş dağılımını yapmak ve gelişimini desteklemek</p></li><li><p>İdari İşler süreçlerine ilişkin KPI, maliyet, hizmet seviyesi ve operasyonel performans raporlarını hazırlamak </p></li><li><p>Süreçlerde verimlilik ve çalışan deneyimini geliştirecek iyileştirme fırsatlarını belirlemek ve hayata geçirmek</p></li></ul><p style=\"min-height: 1.7em;\"></p><p style=\"text-align:start;\">Kariyer fırsatlarımızdan haberdar olmak için Linkedin sayfamızı takip etmeyi unutma! 👇</p><p style=\"text-align:start;\"><a rel=\"noopener\" target=\"_blank\" href=\"https://www.linkedin.com/company/obilet/jobs/\">https://www.linkedin.com/company/obilet/jobs/</a></p><p style=\"min-height: 1.7em;\"></p><p>Başvurunuz kapsamında kişisel verilerinizin nasıl işleneceğini öğrenmek için Aydınlatma Metnini inceleyebilirsiniz. 👇</p><p><a rel=\"noopener\" target=\"_blank\" href=\"https://careers.obilet.com/aydinlatma-metni\">https://careers.obilet.com/aydinlatma-metni</a></p>",
+     "sharing_title": "İdari İşler Müdürü",
+     "sharing_description": "2012 yılında kurulan Obilet.com, otobüs, uçak ve feribot bileti satışının yanı sıra otel rezervasyonu ve araç kiralama hizmetleriyle önde gelen bir seyahat ve turizm uygulamasıdır. Otobüs firmalarına ",
+     "locations_question": "What is your preferred work location?"
+    }
+   },
+   "company_name": "Obilet",
+   "on_site": true
+  }
+ ]
+}

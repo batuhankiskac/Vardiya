@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Light values are the default; dark values apply when the OS
+ * prefers dark (Tailwind's default `dark:` variant is media-based too, so the
+ * app follows the OS theme with no toggle in v0.1).
+ */
+:root {
+  --bg: #fbfbfc;
+  --panel: #f4f4f6;
+  --elevated: #ffffff;
+  --border: #e4e4e8;
+  --fg: #18181b;
+  --muted: #6b6b76;
+  --subtle: #9a9aa5;
+  --accent: #5b5bd6;
+  --accent-fg: #ffffff;
+  --accent-soft: #ececfb;
+  --hover: #ebebef;
+  --selected: #e6e6f7;
+  --danger: #d03a3a;
+  --success: #23885d;
+  --warning: #b7791f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111113;
+    --panel: #17171a;
+    --elevated: #1c1c20;
+    --border: #2a2a30;
+    --fg: #ededf0;
+    --muted: #9b9ba6;
+    --subtle: #6c6c77;
+    --accent: #7c7cf0;
+    --accent-fg: #ffffff;
+    --accent-soft: #25254a;
+    --hover: #222227;
+    --selected: #26263f;
+    --danger: #f06b6b;
+    --success: #4cc38a;
+    --warning: #e0a84a;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-elevated: var(--elevated);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Text the user may want to copy. */
+.selectable {
+  user-select: text;
+}
+
+/* Thin, unobtrusive scrollbars (WebKit / WebView2). */
+.scroll-thin::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Sanitized job description HTML (see collect.SanitizeHTML for the allowed tags). */
+.job-html {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.job-html p,
+.job-html ul,
+.job-html ol,
+.job-html blockquote,
+.job-html pre,
+.job-html table {
+  margin: 0 0 0.75em;
+}
+.job-html h1,
+.job-html h2,
+.job-html h3,
+.job-html h4,
+.job-html h5,
+.job-html h6 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 1.2em 0 0.5em;
+}
+.job-html ul {
+  list-style: disc;
+  padding-left: 1.3em;
+}
+.job-html ol {
+  list-style: decimal;
+  padding-left: 1.3em;
+}
+.job-html li {
+  margin: 0.2em 0;
+}
+.job-html a {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.job-html strong,
+.job-html b {
+  font-weight: 600;
+}
+.job-html pre,
+.job-html code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.job-html td,
+.job-html th {
+  border: 1px solid var(--border);
+  padding: 4px 6px;
+}

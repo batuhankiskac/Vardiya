@@ -1,0 +1,195 @@
+package store
+
+import (
+	"context"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+const (
+	defaultPageSize = 100
+	maxPageSize     = 500
+)
+
+// facet dimensions; buildWhere can skip one to compute that facet's counts
+// as "what would I get if I changed only this facet".
+const (
+	dimNone      = ""
+	dimTypes     = "types"
+	dimRemote    = "remote"
+	dimCities    = "cities"
+	dimCountries = "countries"
+	dimCompanies = "companies"
+	dimSources   = "sources"
+	dimStates    = "states"
+)
+
+// FTSQuery turns free user text into a safe FTS5 MATCH expression: every
+// word is folded, quoted (so FTS operators in user input are inert) and
+// prefix-matched; words are ANDed. Returns "" when there is nothing to match.
+func FTSQuery(q string) string {
+	words := strings.Fields(textnorm.Key(q))
+	if len(words) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(words))
+	for _, w := range words {
+		parts = append(parts, `"`+strings.ReplaceAll(w, `"`, `""`)+`"*`)
+	}
+	return strings.Join(parts, " ")
+}
+
+func inClause(col string, vals []string, where *[]string, args *[]any) {
+	if len(vals) == 0 {
+		return
+	}
+	ph := make([]string, len(vals))
+	for i, v := range vals {
+		ph[i] = "?"
+		*args = append(*args, v)
+	}
+	*where = append(*where, col+" IN ("+strings.Join(ph, ",")+")")
+}
+
+func toStrings[T ~string](in []T) []string {
+	out := make([]string, len(in))
+	for i, v := range in {
+		out[i] = string(v)
+	}
+	return out
+}
+
+// buildWhere renders the filter as a WHERE clause (without the keyword) over
+// the jobs table aliased as j. skip names a dimension to leave out.
+func buildWhere(f model.JobFilter, skip string) (string, []any) {
+	var where []string
+	var args []any
+	if skip != dimTypes {
+		inClause("j.employment_type", toStrings(f.Types), &where, &args)
+	}
+	if skip != dimRemote {
+		inClause("j.remote", toStrings(f.Remote), &where, &args)
+	}
+	if skip != dimCities {
+		inClause("j.city", f.Cities, &where, &args)
+	}
+	if skip != dimCountries {
+		inClause("j.country", f.Countries, &where, &args)
+	}
+	if skip != dimCompanies {
+		inClause("j.company_slug", f.Companies, &where, &args)
+	}
+	if skip != dimSources {
+		inClause("j.source", toStrings(f.Sources), &where, &args)
+	}
+	if skip != dimStates {
+		if len(f.States) == 0 {
+			where = append(where, "j.user_state <> 'hidden'")
+		} else {
+			inClause("j.user_state", toStrings(f.States), &where, &args)
+		}
+	}
+	if f.HideClosed {
+		where = append(where, "j.closed = 0")
+	}
+	if q := FTSQuery(f.Query); q != "" {
+		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE jobs_fts MATCH ?)")
+		args = append(args, q)
+	}
+	if len(where) == 0 {
+		return "1=1", nil
+	}
+	return strings.Join(where, " AND "), args
+}
+
+func orderBy(sort string) string {
+	if sort == "first_seen" {
+		return "j.first_seen_at DESC, j.id DESC"
+	}
+	return "COALESCE(NULLIF(j.posted_at, ''), j.first_seen_at) DESC, j.id DESC"
+}
+
+// ListJobs returns one page of jobs matching f, the total, and facet counts.
+func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (model.JobList, error) {
+	out := model.JobList{Items: []model.JobSummary{}}
+	if p.Limit <= 0 {
+		p.Limit = defaultPageSize
+	}
+	if p.Limit > maxPageSize {
+		p.Limit = maxPageSize
+	}
+	if p.Offset < 0 {
+		p.Offset = 0
+	}
+	where, args := buildWhere(f, dimNone)
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, args...).Scan(&out.Total); err != nil {
+		return out, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
+		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state
+		FROM jobs j WHERE `+where+` ORDER BY `+orderBy(f.Sort)+` LIMIT ? OFFSET ?`,
+		append(args, p.Limit, p.Offset)...)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var js model.JobSummary
+		var src, remote, et, state string
+		var closed int
+		if err := rows.Scan(&js.ID, &js.Title, &js.Company, &js.CompanySlug, &src, &js.LocationText,
+			&js.City, &js.Country, &remote, &et, &js.PostedAt, &js.FirstSeenAt, &closed, &state); err != nil {
+			rows.Close()
+			return out, err
+		}
+		js.Source, js.Remote, js.EmploymentType, js.UserState, js.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
+		out.Items = append(out.Items, js)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+
+	facet := func(dim, col, labelCol string) ([]model.FacetCount, error) {
+		w, a := buildWhere(f, dim)
+		q := `SELECT ` + col + `, ` + labelCol + `, COUNT(*) FROM jobs j WHERE ` + w + ` AND ` + col + ` <> '' GROUP BY ` + col + ` ORDER BY COUNT(*) DESC, ` + labelCol + ` COLLATE NOCASE`
+		rows, err := s.db.QueryContext(ctx, q, a...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		res := []model.FacetCount{}
+		for rows.Next() {
+			var fc model.FacetCount
+			if err := rows.Scan(&fc.Value, &fc.Label, &fc.Count); err != nil {
+				return nil, err
+			}
+			res = append(res, fc)
+		}
+		return res, rows.Err()
+	}
+	if out.Facets.Types, err = facet(dimTypes, "j.employment_type", "j.employment_type"); err != nil {
+		return out, err
+	}
+	if out.Facets.Remote, err = facet(dimRemote, "j.remote", "j.remote"); err != nil {
+		return out, err
+	}
+	if out.Facets.Cities, err = facet(dimCities, "j.city", "j.city"); err != nil {
+		return out, err
+	}
+	if out.Facets.Countries, err = facet(dimCountries, "j.country", "j.country"); err != nil {
+		return out, err
+	}
+	// MAX(company) picks a display name for the slug group.
+	if out.Facets.Companies, err = facet(dimCompanies, "j.company_slug", "MAX(j.company)"); err != nil {
+		return out, err
+	}
+	if out.Facets.Sources, err = facet(dimSources, "j.source", "j.source"); err != nil {
+		return out, err
+	}
+	if out.Facets.States, err = facet(dimStates, "j.user_state", "j.user_state"); err != nil {
+		return out, err
+	}
+	return out, nil
+}

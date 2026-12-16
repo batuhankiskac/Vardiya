@@ -1,0 +1,277 @@
+// Package collect fetches boards concurrently, normalizes and deduplicates
+// postings, and writes them to the store.
+//
+// Concurrency model: one run at a time (FetchAll / FetchCompanies return
+// ErrBusy while another run is active). Within a run, Workers goroutines take
+// companies from a queue; politeness is enforced per host by HostLimiter in
+// the HTTP client, so many companies on the same ATS host are serialized at
+// the configured interval while different hosts proceed in parallel.
+package collect
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+// UserAgent is sent with every request (spec: polite fetching).
+const UserAgent = "Vardiya/0.1 (personal job search app)"
+
+// ErrBusy is returned when a fetch run is already in progress.
+var ErrBusy = errors.New("a fetch is already running")
+
+// Options configures a Collector. Zero values get sensible defaults.
+type Options struct {
+	Workers      int                      // concurrent companies (default 6)
+	MinInterval  time.Duration            // per-host default spacing (default 1s)
+	HostInterval map[string]time.Duration // per-host overrides
+	Timeout      time.Duration            // per HTTP request (default 30s)
+	Client       sources.Doer             // override the HTTP client (tests)
+	Emit         func(model.FetchProgress)
+	Now          func() time.Time
+}
+
+// Collector runs fetches. Safe for concurrent use.
+type Collector struct {
+	store   *store.Store
+	sources sources.Registry
+	client  sources.Doer
+	workers int
+	emit    func(model.FetchProgress)
+	now     func() time.Time
+
+	running  atomic.Bool
+	mu       sync.Mutex
+	progress model.FetchProgress
+}
+
+// New builds a collector over st using the adapters in reg.
+func New(st *store.Store, reg sources.Registry, o Options) *Collector {
+	if o.Workers <= 0 {
+		o.Workers = 6
+	}
+	if o.MinInterval <= 0 {
+		o.MinInterval = time.Second
+	}
+	if o.Timeout <= 0 {
+		o.Timeout = 30 * time.Second
+	}
+	if o.HostInterval == nil {
+		// Workable is behind Cloudflare and rate-limits bursts with 429.
+		o.HostInterval = map[string]time.Duration{"apply.workable.com": 3 * time.Second}
+	}
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Emit == nil {
+		o.Emit = func(model.FetchProgress) {}
+	}
+	client := o.Client
+	if client == nil {
+		client = &politeClient{
+			http:      &http.Client{Timeout: o.Timeout},
+			limiter:   NewHostLimiter(o.MinInterval, o.HostInterval),
+			userAgent: UserAgent,
+		}
+	}
+	return &Collector{store: st, sources: reg, client: client, workers: o.Workers, emit: o.Emit, now: o.Now}
+}
+
+// Progress returns a snapshot of the current (or last) run.
+func (c *Collector) Progress() model.FetchProgress {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.progress
+}
+
+// FetchAll fetches every enabled company. It blocks until the run ends.
+func (c *Collector) FetchAll(ctx context.Context) (model.FetchProgress, error) {
+	companies, err := c.store.Companies(ctx)
+	if err != nil {
+		return model.FetchProgress{}, err
+	}
+	return c.run(ctx, companies)
+}
+
+// FetchCompanies fetches the given company slugs.
+func (c *Collector) FetchCompanies(ctx context.Context, slugs ...string) (model.FetchProgress, error) {
+	var list []model.Company
+	for _, s := range slugs {
+		co, err := c.store.Company(ctx, s)
+		if err != nil {
+			return model.FetchProgress{}, fmt.Errorf("company %q: %w", s, err)
+		}
+		list = append(list, co)
+	}
+	return c.run(ctx, list)
+}
+
+func (c *Collector) update(f func(p *model.FetchProgress)) {
+	c.mu.Lock()
+	f(&c.progress)
+	snap := c.progress
+	c.mu.Unlock()
+	c.emit(snap)
+}
+
+func (c *Collector) run(ctx context.Context, companies []model.Company) (model.FetchProgress, error) {
+	if !c.running.CompareAndSwap(false, true) {
+		return c.Progress(), ErrBusy
+	}
+	defer c.running.Store(false)
+
+	c.update(func(p *model.FetchProgress) {
+		*p = model.FetchProgress{Running: true, Total: len(companies), StartedAt: model.FormatTime(c.now())}
+	})
+
+	queue := make(chan model.Company)
+	var wg sync.WaitGroup
+	for range min(c.workers, max(len(companies), 1)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for co := range queue {
+				seen, inserted, err := c.fetchOne(ctx, co)
+				c.update(func(p *model.FetchProgress) {
+					p.Done++
+					p.Current = co.Slug
+					p.JobsSeen += seen
+					p.NewJobs += inserted
+					if err != nil {
+						p.Failed++
+						p.LastError = co.Name + ": " + err.Error()
+					}
+				})
+			}
+		}()
+	}
+feed:
+	for _, co := range companies {
+		select {
+		case queue <- co:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(queue)
+	wg.Wait()
+
+	c.update(func(p *model.FetchProgress) {
+		p.Running = false
+		p.FinishedAt = model.FormatTime(c.now())
+	})
+	return c.Progress(), ctx.Err()
+}
+
+// fetchOne fetches, normalizes and stores one company and records its health.
+// It returns the number of postings the board returned and of new jobs.
+func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inserted int, err error) {
+	started := c.now()
+	startedAt := model.FormatTime(started)
+	rec := store.FetchRecord{StartedAt: startedAt}
+	defer func() {
+		rec.DurationMs = c.now().Sub(started).Milliseconds()
+		rec.Err = err
+		// Health bookkeeping must not be lost because the run was cancelled.
+		_ = c.store.RecordFetch(context.WithoutCancel(ctx), co.Slug, rec)
+	}()
+
+	src, ok := c.sources[co.ATS]
+	if !ok {
+		return 0, 0, fmt.Errorf("no adapter for ATS %q", co.ATS)
+	}
+	etag, lm, err := c.store.Validators(ctx, co.Slug)
+	if err != nil {
+		return 0, 0, err
+	}
+	res, err := src.Fetch(ctx, c.client, sources.Request{Company: co, ETag: etag, LastModified: lm})
+	if err != nil {
+		return 0, 0, err
+	}
+	rec.ETag, rec.LastModified = res.ETag, res.LastModified
+	if res.NotModified {
+		// Keep the old validators if the 304 did not repeat them.
+		if rec.ETag == "" {
+			rec.ETag = etag
+		}
+		if rec.LastModified == "" {
+			rec.LastModified = lm
+		}
+		return 0, 0, c.store.TouchCompany(ctx, co.Slug, startedAt)
+	}
+
+	jobs := make([]model.Job, 0, len(res.Jobs))
+	for _, r := range res.Jobs {
+		if r.Title == "" || r.URL == "" {
+			continue
+		}
+		j := Normalize(co, r)
+		if len(co.Countries) > 0 && !slices.Contains(co.Countries, j.Country) {
+			continue
+		}
+		jobs = append(jobs, j)
+	}
+	jobs = Dedup(jobs)
+	ar, err := c.store.ApplyFetch(ctx, co.Slug, startedAt, jobs)
+	if err != nil {
+		return len(res.Jobs), 0, err
+	}
+	return len(res.Jobs), ar.Inserted, nil
+}
+
+// Dedup merges jobs with the same canonical key, keeping the first one's
+// fields, filling its gaps from later duplicates, keeping the earliest
+// posted_at, and collecting every posting. Order of first appearance is kept.
+func Dedup(jobs []model.Job) []model.Job {
+	idx := map[string]int{}
+	out := make([]model.Job, 0, len(jobs))
+	for _, j := range jobs {
+		i, ok := idx[j.CanonicalKey]
+		if !ok {
+			idx[j.CanonicalKey] = len(out)
+			out = append(out, j)
+			continue
+		}
+		p := &out[i]
+		for _, np := range j.Postings {
+			dup := false
+			for _, ep := range p.Postings {
+				if ep.Source == np.Source && ep.SourceID == np.SourceID {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				p.Postings = append(p.Postings, np)
+			}
+		}
+		if len(j.DescriptionHTML) > len(p.DescriptionHTML) {
+			p.DescriptionHTML, p.DescriptionText = j.DescriptionHTML, j.DescriptionText
+		}
+		if j.PostedAt != "" && (p.PostedAt == "" || j.PostedAt < p.PostedAt) {
+			p.PostedAt = j.PostedAt
+		}
+		if p.ApplyURL == "" {
+			p.ApplyURL = j.ApplyURL
+		}
+		if p.SalaryText == "" {
+			p.SalaryText = j.SalaryText
+		}
+		if p.DeadlineAt == "" {
+			p.DeadlineAt = j.DeadlineAt
+		}
+		if p.Remote == model.RemoteUnknown {
+			p.Remote = j.Remote
+		}
+	}
+	return out
+}
