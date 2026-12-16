@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Inbox, Database, FileText, Loader2, Settings, User } from "lucide-react";
+import { Inbox, Database, FileText, Kanban, Loader2, Settings, User } from "lucide-react";
 import { cn } from "./lib/cn";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
@@ -11,12 +11,14 @@ import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { ApplicationsPage } from "./features/applications/ApplicationsPage";
+import { TrackerPage } from "./features/tracker/TrackerPage";
 
-type Screen = "inbox" | "applications" | "profile" | "sources" | "settings";
+type Screen = "inbox" | "applications" | "tracker" | "profile" | "sources" | "settings";
 
 const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
   { id: "applications", label: "Başvurular", icon: FileText },
+  { id: "tracker", label: "Takip", icon: Kanban },
   { id: "profile", label: "Profil", icon: User },
   { id: "sources", label: "Kaynaklar", icon: Database },
   { id: "settings", label: "Ayarlar", icon: Settings },
@@ -83,6 +85,9 @@ export default function App() {
             onOpenSettings={() => setScreen("settings")}
             onChanged={() => setInboxRefresh((v) => v + 1)}
           />
+        </div>
+        <div className={cn("min-h-0 flex-1", screen === "tracker" ? "flex" : "hidden")}>
+          <TrackerPage active={screen === "tracker"} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
           <ProfilePage />

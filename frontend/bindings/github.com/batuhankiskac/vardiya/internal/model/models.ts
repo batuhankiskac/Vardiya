@@ -97,6 +97,41 @@ export interface Company {
 }
 
 /**
+ * DeadlineGroups buckets items by urgency relative to "now" (local calendar days).
+ */
+export interface DeadlineGroups {
+    "overdue": DeadlineItem[] | null;
+    "today": DeadlineItem[] | null;
+
+    /**
+     * tomorrow .. 7 days ahead
+     */
+    "week": DeadlineItem[] | null;
+    "later": DeadlineItem[] | null;
+}
+
+/**
+ * DeadlineItem is one entry of the "Son tarihler" view.
+ */
+export interface DeadlineItem {
+    "jobId": number;
+    "title": string;
+    "company": string;
+    "state": UserState;
+
+    /**
+     * "deadline" | "action"
+     */
+    "kind": string;
+
+    /**
+     * "Son başvuru" or the next-action text
+     */
+    "label": string;
+    "at": string;
+}
+
+/**
  * EmploymentType is the normalized contract type of a job.
  */
 export enum EmploymentType {
@@ -671,6 +706,84 @@ export interface SourceStatus {
 }
 
 /**
+ * StateChange is one entry of a job's state history.
+ */
+export interface StateChange {
+    "from": string;
+    "to": string;
+    "at": string;
+}
+
+/**
+ * TrackedJob is a compact row for the kanban board, table and deadline views.
+ */
+export interface TrackedJob {
+    "id": number;
+    "title": string;
+    "company": string;
+    "city": string;
+    "url": string;
+    "state": UserState;
+    "closed": boolean;
+
+    /**
+     * -1 = not scored
+     */
+    "matchScore": number;
+
+    /**
+     * effective deadline
+     */
+    "deadline": string;
+    "nextAction": string;
+    "nextActionAt": string;
+    "contact": string;
+    "hasNotes": boolean;
+
+    /**
+     * last transition into "applied"
+     */
+    "appliedAt": string;
+
+    /**
+     * last state transition, else first seen
+     */
+    "stateChangedAt": string;
+}
+
+/**
+ * TrackingInfo is everything the tracker knows about one job.
+ */
+export interface TrackingInfo {
+    "jobId": number;
+    "state": string;
+    "notes": string;
+    "nextAction": string;
+    "nextActionAt": string;
+    "contact": string;
+
+    /**
+     * DeadlineAt is the user-set deadline ("" = none set); ExtractedDeadline is
+     * jobs.deadline_at; EffectiveDeadline is the one that counts.
+     */
+    "deadlineAt": string;
+    "extractedDeadline": string;
+    "effectiveDeadline": string;
+    "history": StateChange[] | null;
+}
+
+/**
+ * TrackingUpdate is what the UI saves. Time fields are TimeFormat strings or "".
+ */
+export interface TrackingUpdate {
+    "notes": string;
+    "nextAction": string;
+    "nextActionAt": string;
+    "contact": string;
+    "deadlineAt": string;
+}
+
+/**
  * UsageSummary aggregates usage of one provider+model for the settings screen.
  */
 export interface UsageSummary {
@@ -708,3 +821,18 @@ export enum UserState {
     StateOffer = "offer",
     StateRejected = "rejected",
 };
+
+/**
+ * WeeklySummary counts state transitions since the start of the current week.
+ */
+export interface WeeklySummary {
+    "since": string;
+    "applied": number;
+
+    /**
+     * moved to interview, offer or rejected
+     */
+    "responses": number;
+    "interviews": number;
+    "offers": number;
+}

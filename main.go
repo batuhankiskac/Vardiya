@@ -7,9 +7,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"github.com/batuhankiskac/vardiya/data"
 	"github.com/batuhankiskac/vardiya/internal/apply"
@@ -21,6 +25,8 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/tracker"
+	"github.com/batuhankiskac/vardiya/internal/tray"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 	"github.com/batuhankiskac/vardiya/internal/youthall"
 	"github.com/batuhankiskac/vardiya/services"
@@ -49,6 +55,16 @@ func dataDir() (string, error) {
 	}
 	dir := filepath.Join(base, "Vardiya")
 	return dir, os.MkdirAll(dir, 0o755)
+}
+
+// notificationsSupported reports whether native notifications can start: on
+// macOS only from inside an .app bundle.
+func notificationsSupported() bool {
+	if runtime.GOOS != "darwin" {
+		return true
+	}
+	exe, err := os.Executable()
+	return err == nil && strings.Contains(exe, ".app/Contents/MacOS/")
 }
 
 func main() {
@@ -130,19 +146,36 @@ func main() {
 	}
 	sourceSvc.AfterRun = func(since string) { pipeSvc.ExtractNewSince(context.Background(), since) }
 
+	trackerSvc := services.NewTrackerService(st)
+	// macOS notifications need a bundle identifier: a bare binary (go run,
+	// bin/vardiya) makes the notification service fail at startup, so skip it.
+	var notifier *notifications.NotificationService
+	if notificationsSupported() {
+		notifier = notifications.New()
+		trackerSvc.Send = func(n tracker.Notice) error {
+			return notifier.SendNotification(notifications.NotificationOptions{ID: n.Key, Title: n.Title, Body: n.Body})
+		}
+	}
+
+	svcs := []application.Service{
+		application.NewService(services.NewJobService(st)),
+		application.NewService(sourceSvc),
+		application.NewService(services.NewSettingsService(st, llmMgr)),
+		application.NewService(pipeSvc),
+		application.NewService(services.NewProfileService(profFile, st, llmMgr)),
+		application.NewService(services.NewMatchService(engine, st, profFile)),
+		application.NewService(applySvc),
+		application.NewService(trackerSvc),
+		application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
+	}
+	if notifier != nil {
+		svcs = append(svcs, application.NewService(notifier))
+	}
+
 	app = application.New(application.Options{
 		Name:        "Vardiya",
 		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
-		Services: []application.Service{
-			application.NewService(services.NewJobService(st)),
-			application.NewService(sourceSvc),
-			application.NewService(services.NewSettingsService(st, llmMgr)),
-			application.NewService(pipeSvc),
-			application.NewService(services.NewProfileService(profFile, st, llmMgr)),
-			application.NewService(services.NewMatchService(engine, st, profFile)),
-			application.NewService(applySvc),
-			application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
-		},
+		Services:    svcs,
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
@@ -151,7 +184,7 @@ func main() {
 		},
 	})
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "Vardiya",
 		Width:     1280,
 		Height:    800,
@@ -163,6 +196,23 @@ func main() {
 		},
 		BackgroundColour: application.NewRGB(17, 17, 19),
 		URL:              "/",
+	})
+
+	tray.Setup(app, tray.Options{
+		Window:            win,
+		FetchAll:          sourceSvc.FetchAll,
+		BackgroundEnabled: func() bool { return trackerSvc.BackgroundEnabled(context.Background()) },
+	})
+	// Ask for notification permission once; a refusal just means no popups.
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+		if notifier == nil {
+			return
+		}
+		if ok, err := notifier.CheckNotificationAuthorization(); err == nil && !ok {
+			if _, err := notifier.RequestNotificationAuthorization(); err != nil {
+				log.Printf("notification authorization: %v", err)
+			}
+		}
 	})
 
 	if err := app.Run(); err != nil {

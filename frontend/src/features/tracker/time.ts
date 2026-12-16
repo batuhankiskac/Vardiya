@@ -1,0 +1,45 @@
+// Helpers between Go's UTC "…Z" timestamps and <input type="datetime-local"> values.
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** ISO (UTC) -> "YYYY-MM-DDTHH:mm" in local time; "" for empty/invalid. */
+export function toLocalInput(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Local datetime-local value -> Go TimeFormat (UTC, no millis); "" stays "". */
+export function fromLocalInput(v: string): string {
+  if (!v) return "";
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toISOString().replace(/\.\d{3}Z$/, "Z");
+}
+
+/** Whole local calendar days from today to iso (negative = past). */
+export function dayDiff(iso: string, now = new Date()): number {
+  const d = new Date(iso);
+  const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return Math.round((b - a) / 86400000);
+}
+
+/** "Bugün 14:00", "Yarın", "12 Oca 14:00", "3 gün gecikti". */
+export function whenLabel(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const diff = dayDiff(iso);
+  const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
+  const time = hasTime ? ` ${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
+  if (diff === 0) return `Bugün${time}`;
+  if (diff === 1) return `Yarın${time}`;
+  if (diff === -1) return `Dün${time}`;
+  const date = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+  return `${date}${time}`;
+}
+
+export function isOverdue(iso: string): boolean {
+  return !!iso && dayDiff(iso) < 0;
+}

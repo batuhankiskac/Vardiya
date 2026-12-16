@@ -1,0 +1,109 @@
+package services
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/tracker"
+)
+
+// SettingBackground is the settings key of "Arka planda çalış" ("1" = on).
+const SettingBackground = "app.background"
+
+// CheckInterval is how often deadlines and next actions are re-checked.
+const CheckInterval = time.Hour
+
+// TrackerService serves the Takip screen, the inbox tracking box and the
+// notification loop.
+type TrackerService struct {
+	store *store.Store
+	// Send shows a native notification; set from main once the notification
+	// service exists. Nil disables notifications.
+	Send func(tracker.Notice) error
+}
+
+// NewTrackerService binds the service.
+func NewTrackerService(st *store.Store) *TrackerService { return &TrackerService{store: st} }
+
+// ServiceStartup starts the notification loop: one check shortly after launch,
+// then hourly. The loop ends with the application context.
+func (s *TrackerService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	go func() {
+		select {
+		case <-time.After(10 * time.Second):
+		case <-ctx.Done():
+			return
+		}
+		tick := time.NewTicker(CheckInterval)
+		defer tick.Stop()
+		for {
+			s.check(ctx)
+			select {
+			case <-tick.C:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return nil
+}
+
+func (s *TrackerService) check(ctx context.Context) {
+	if s.Send == nil {
+		return
+	}
+	c := &tracker.Checker{Store: s.store, Send: s.Send}
+	if _, err := c.Run(ctx); err != nil {
+		slog.Warn("tracker notifications", "err", err)
+	}
+}
+
+// ListTracked returns the jobs for the board and table.
+func (s *TrackerService) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
+	return s.store.ListTracked(ctx)
+}
+
+// GetTracking returns notes, next action, contact, deadline and state history.
+func (s *TrackerService) GetTracking(ctx context.Context, id int64) (model.TrackingInfo, error) {
+	return s.store.GetTracking(ctx, id)
+}
+
+// SaveTracking stores the editable tracking fields of a job.
+func (s *TrackerService) SaveTracking(ctx context.Context, id int64, u model.TrackingUpdate) error {
+	return s.store.SaveTracking(ctx, id, u)
+}
+
+// Deadlines returns upcoming deadlines and next actions grouped by urgency.
+func (s *TrackerService) Deadlines(ctx context.Context) (model.DeadlineGroups, error) {
+	jobs, err := s.store.ListTracked(ctx)
+	if err != nil {
+		return model.DeadlineGroups{}, err
+	}
+	return tracker.Group(tracker.Items(jobs), time.Now()), nil
+}
+
+// WeeklySummary counts this week's (Monday start) applications and responses.
+func (s *TrackerService) WeeklySummary(ctx context.Context) (model.WeeklySummary, error) {
+	return s.store.WeeklySummary(ctx, model.FormatTime(tracker.WeekStart(time.Now())))
+}
+
+// BackgroundEnabled reports whether closing the window keeps the app in the tray.
+func (s *TrackerService) BackgroundEnabled(ctx context.Context) bool {
+	v, _ := s.store.GetSetting(ctx, SettingBackground)
+	return strings.TrimSpace(v) == "1"
+}
+
+// SetBackgroundEnabled stores the "Arka planda çalış" setting.
+func (s *TrackerService) SetBackgroundEnabled(ctx context.Context, on bool) error {
+	v := "0"
+	if on {
+		v = "1"
+	}
+	return s.store.SetSetting(ctx, SettingBackground, v)
+}

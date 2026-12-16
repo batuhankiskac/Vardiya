@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -292,19 +293,13 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	return j, rows.Err()
 }
 
-// SetUserState updates the user's triage state of a job.
+// SetUserState updates the user's triage state of a job and records the
+// change in the state history (see tracker.go).
 func (s *Store) SetUserState(ctx context.Context, id int64, state model.UserState) error {
 	if !model.ValidUserState(state) {
 		return fmt.Errorf("invalid state %q", state)
 	}
-	r, err := s.db.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, string(state), id)
-	if err != nil {
-		return err
-	}
-	if n, _ := r.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return s.setStateTx(ctx, id, state, time.Now())
 }
 
 // Stats are whole-database counts, used by the fetch check tool.
