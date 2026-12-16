@@ -28,6 +28,7 @@ export type {
     ProviderConfig,
     Requirements,
     RubricRow,
+    SavedSearch,
     SourceStatus,
     UsageSummary
 } from "./models.js";

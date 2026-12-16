@@ -1,15 +1,42 @@
-import { useState } from "react";
-import { Inbox, Database, Loader2, Settings, User } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Bookmark,
+  Database,
+  Download,
+  HelpCircle,
+  Inbox,
+  Link2,
+  Loader2,
+  Moon,
+  RefreshCw,
+  Settings,
+  Sparkles,
+  Target,
+  User,
+  Wand2,
+} from "lucide-react";
 import { cn } from "./lib/cn";
+import { AppService, SavedSearchService, SourceService, model } from "./lib/api";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
 import { useMatchProgress } from "./lib/useMatchProgress";
+import { useBackgroundToasts } from "./lib/useBackgroundToasts";
+import { emitCommand, useCommand, type CommandName } from "./lib/commands";
+import { currentTheme, setTheme, themeLabels, type Theme } from "./lib/theme";
+import { Toaster, toast } from "./lib/toast";
+import { errText } from "./lib/errors";
 import { StatusBar } from "./components/StatusBar";
+import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
+import { ShortcutsOverlay, mod } from "./components/ShortcutsOverlay";
 import { dragStyle, isMac } from "./lib/platform";
 import { InboxPage } from "./features/inbox/InboxPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
+import { Onboarding } from "./features/onboarding/Onboarding";
+import { SavedViewsNav } from "./features/saved/SavedViewsNav";
+import { useSavedSearches } from "./features/saved/useSavedSearches";
+import { defaultFilter } from "./features/saved/viewFilter";
 
 type Screen = "inbox" | "profile" | "sources" | "settings";
 
@@ -20,11 +47,160 @@ const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "settings", label: "Ayarlar", icon: Settings },
 ];
 
+const screenIds = nav.map((n) => n.id);
+const SCREEN_KEY = "ui.screen";
+
+function isTyping(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>("inbox");
   const progress = useFetchProgress();
   const pipeline = usePipelineProgress();
   const matching = useMatchProgress();
+  useBackgroundToasts(progress, pipeline, matching);
+
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
+  // The wizard may write the profile and providers behind the mounted pages' back; remount them after it.
+  const [epoch, setEpoch] = useState(0);
+
+  const [activeViewId, setActiveViewId] = useState<number | null>(null);
+  const [viewRequest, setViewRequest] = useState<{ filter: model.JobFilter; id: number | null } | null>(null);
+  const [focusJob, setFocusJob] = useState<{ id: number; title: string; userState: model.UserState } | null>(null);
+
+  // Counts move when a fetch or extraction run ends.
+  const tick = `${progress.running}${progress.finishedAt}${pipeline.active}${pipeline.done}`;
+  const { views, refresh: refreshViews } = useSavedSearches(activeViewId, screen === "inbox", tick);
+  const activeView = views.find((v) => v.id === activeViewId) ?? null;
+
+  // Restore the last screen, and show the wizard on a fresh setup.
+  useEffect(() => {
+    AppService.GetUIState(SCREEN_KEY)
+      .then((v) => screenIds.includes(v as Screen) && setScreen(v as Screen))
+      .catch(() => {});
+    AppService.Onboarding()
+      .then((o) => o.show && setWizardOpen(true))
+      .catch(() => {});
+  }, []);
+  const go = useCallback((s: Screen) => {
+    setScreen(s);
+    AppService.SetUIState(SCREEN_KEY, s).catch(() => {});
+  }, []);
+
+  useCommand("open-onboarding", () => setWizardOpen(true));
+
+  const openView = useCallback(
+    (v: model.SavedSearch) => {
+      go("inbox");
+      setActiveViewId(v.id);
+      setViewRequest({ filter: v.filter, id: v.id });
+      SavedSearchService.MarkViewed(v.id)
+        .catch(() => {})
+        .then(refreshViews);
+    },
+    [go, refreshViews],
+  );
+
+  const showAllInbox = useCallback(() => {
+    go("inbox");
+    if (activeViewId !== null) {
+      setActiveViewId(null);
+      setViewRequest({ filter: defaultFilter(), id: null });
+    }
+  }, [go, activeViewId]);
+
+  const openJob = useCallback(
+    (j: model.JobSummary) => {
+      go("inbox");
+      setActiveViewId(null);
+      setFocusJob({ id: j.id, title: j.title, userState: j.userState });
+    },
+    [go],
+  );
+
+  const cycleTheme = useCallback(() => {
+    const order: Theme[] = ["system", "light", "dark"];
+    const next = order[(order.indexOf(currentTheme()) + 1) % order.length];
+    setTheme(next);
+    toast(`Tema: ${themeLabels[next]}`);
+  }, []);
+
+  const fetchAll = useCallback(() => {
+    SourceService.FetchAll()
+      .then(() => toast("İlanlar çekiliyor…"))
+      .catch((e) => toast(errText(e), "error"));
+  }, []);
+
+  // Global shortcuts. Cmd/Ctrl+K works while typing; "?" does not steal text input.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const m = isMac ? e.metaKey : e.ctrlKey;
+      if (m && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+        return;
+      }
+      if (m && !e.shiftKey && !e.altKey && e.key >= "1" && e.key <= "4") {
+        e.preventDefault();
+        go(screenIds[Number(e.key) - 1]);
+        return;
+      }
+      if (!m && !e.altKey && e.key === "?" && !isTyping(e)) {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [go]);
+
+  // The inbox owns the filter, so inbox-bound actions switch to it and then
+  // hand over to the screen's own confirm flow.
+  const inboxAction = useCallback(
+    (cmd: CommandName) => {
+      go("inbox");
+      setTimeout(() => emitCommand(cmd), 30);
+    },
+    [go],
+  );
+
+  const items: PaletteItem[] = useMemo(() => {
+    const screens: PaletteItem[] = nav.map(({ id, label, icon: Icon }, i) => ({
+      id: `screen:${id}`,
+      group: "Ekranlar",
+      label,
+      hint: "Ekrana git",
+      shortcut: [mod, String(i + 1)],
+      icon: <Icon size={14} />,
+      keywords: id === "inbox" ? "ilanlar inbox" : id === "settings" ? "ayarlar sağlayıcı veri yedek" : id,
+      run: () => (id === "inbox" ? showAllInbox() : go(id)),
+    }));
+    const actions: PaletteItem[] = [
+      { id: "act:fetch", group: "Eylemler", label: "Tümünü çek", hint: "Tüm kaynaklardan ilan çek", icon: <RefreshCw size={14} />, keywords: "fetch yenile güncelle", run: fetchAll },
+      { id: "act:match", group: "Eylemler", label: "Eşleştir", hint: "Listedeki ilanları profile göre puanla", icon: <Target size={14} />, keywords: "puan uygunluk match", run: () => inboxAction("match-filtered") },
+      { id: "act:extract", group: "Eylemler", label: "Ayrıştır", hint: "Listedeki ilanların alanlarını çıkar", icon: <Sparkles size={14} />, keywords: "extract çıkar", run: () => inboxAction("extract-filtered") },
+      { id: "act:url", group: "Eylemler", label: "URL ile ekle", hint: "Bir ilan adresini elle ekle", icon: <Link2 size={14} />, keywords: "link adres ekle", run: () => inboxAction("add-url") },
+      { id: "act:save", group: "Eylemler", label: "Filtreyi görünüm olarak kaydet", hint: "Sol menüye ekler", icon: <Bookmark size={14} />, keywords: "kayıtlı arama smart view", run: () => inboxAction("save-view") },
+      { id: "act:search", group: "Eylemler", label: "İlanlarda ara", hint: "Arama kutusuna git", icon: <Inbox size={14} />, run: () => inboxAction("focus-search") },
+      { id: "act:theme", group: "Eylemler", label: "Tema değiştir", hint: "Sistem / açık / koyu", icon: <Moon size={14} />, keywords: "karanlık aydınlık dark light", run: cycleTheme },
+      { id: "act:backup", group: "Eylemler", label: "Yedek al ve veri ayarları", hint: "Ayarlar → Veri", icon: <Download size={14} />, keywords: "export dışa aktar yedekle sıfırla", run: () => go("settings") },
+      { id: "act:wizard", group: "Eylemler", label: "Kurulum sihirbazını aç", icon: <Wand2 size={14} />, keywords: "onboarding başlangıç", run: () => setWizardOpen(true) },
+      { id: "act:help", group: "Eylemler", label: "Klavye kısayollarını göster", icon: <HelpCircle size={14} />, shortcut: ["?"], keywords: "yardım shortcuts", run: () => setShortcutsOpen(true) },
+    ];
+    const saved: PaletteItem[] = views.map((v) => ({
+      id: `view:${v.id}`,
+      group: "Görünümler",
+      label: v.name,
+      hint: v.new > 0 ? `${v.total} ilan · +${v.new} yeni` : `${v.total} ilan`,
+      icon: <Bookmark size={14} />,
+      run: () => openView(v),
+    }));
+    return [...screens, ...actions, ...saved];
+  }, [views, go, showAllInbox, openView, fetchAll, cycleTheme, inboxAction]);
 
   return (
     <div className="flex h-full">
@@ -32,23 +208,34 @@ export default function App() {
         {/* On macOS the traffic lights sit in this strip. */}
         <div className={cn("shrink-0", isMac ? "h-10" : "h-3")} style={dragStyle} />
         <div className="px-4 pb-2 text-[13px] font-semibold tracking-tight">Vardiya</div>
-        <nav className="flex flex-col gap-0.5 px-2">
+        <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-2 scroll-thin">
           {nav.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setScreen(id)}
-              className={cn(
-                "flex h-7 items-center gap-2 rounded-md px-2 text-left text-[13px] cursor-default",
-                screen === id ? "bg-selected text-fg font-medium" : "text-muted hover:bg-hover hover:text-fg",
+            <div key={id}>
+              <button
+                type="button"
+                onClick={() => (id === "inbox" ? showAllInbox() : go(id))}
+                className={cn(
+                  "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] cursor-default",
+                  screen === id && (id !== "inbox" || activeViewId === null) ? "bg-selected text-fg font-medium" : "text-muted hover:bg-hover hover:text-fg",
+                )}
+              >
+                <Icon size={15} strokeWidth={1.8} />
+                {label}
+              </button>
+              {id === "inbox" && (
+                <SavedViewsNav
+                  views={views}
+                  activeId={screen === "inbox" ? activeViewId : null}
+                  onOpen={openView}
+                  onDeleted={(deleted) => {
+                    if (deleted === activeViewId) setActiveViewId(null);
+                  }}
+                />
               )}
-            >
-              <Icon size={15} strokeWidth={1.8} />
-              {label}
-            </button>
+            </div>
           ))}
         </nav>
-        <div className="mt-auto px-3 py-3 text-[11px] text-subtle">
+        <div className="mt-auto flex items-center justify-between px-3 py-3 text-[11px] text-subtle">
           {progress.running ? (
             <div className="flex items-center gap-1.5 text-muted">
               <Loader2 size={12} className="animate-spin" />
@@ -57,24 +244,57 @@ export default function App() {
           ) : (
             <span>v0.3 · yerel veri</span>
           )}
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="cursor-default rounded border border-border bg-elevated px-1 font-mono text-[10px] text-muted hover:text-fg"
+            title="Komut paleti"
+          >
+            {mod}K
+          </button>
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">
-        {/* Both screens stay mounted so the inbox keeps filters and scroll. */}
+        {/* All screens stay mounted so the inbox keeps filters and scroll. */}
         <div className={cn("min-h-0 flex-1", screen === "inbox" ? "flex" : "hidden")}>
-          <InboxPage progress={progress} pipeline={pipeline} matching={matching} active={screen === "inbox"} onOpenProfile={() => setScreen("profile")} />
+          <InboxPage
+            progress={progress}
+            pipeline={pipeline}
+            matching={matching}
+            active={screen === "inbox" && !paletteOpen && !wizardOpen}
+            onOpenProfile={() => go("profile")}
+            viewRequest={viewRequest}
+            activeView={activeView}
+            focusJob={focusJob}
+            onViewSaved={(v) => {
+              setActiveViewId(v.id);
+              refreshViews();
+            }}
+          />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
-          <ProfilePage />
+          <ProfilePage key={`profile-${epoch}`} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "sources" ? "flex" : "hidden")}>
           <SourcesPage progress={progress} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "settings" ? "flex" : "hidden")}>
-          <SettingsPage />
+          <SettingsPage key={`settings-${epoch}`} />
         </div>
         <StatusBar fetch={progress} pipeline={pipeline} matching={matching} />
       </main>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={items} onOpenJob={openJob} />
+      <ShortcutsOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <Onboarding
+        open={wizardOpen}
+        fetch={progress}
+        onClose={(changed) => {
+          setWizardOpen(false);
+          if (changed) setEpoch((n) => n + 1);
+        }}
+      />
+      <Toaster />
     </div>
   );
 }

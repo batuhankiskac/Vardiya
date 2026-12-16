@@ -82,3 +82,11 @@ dönenleri ekleyin ve `go run ./cmd/fetchcheck -only <slug>` ile kontrol edin.
   ayrıntıda gereksinim tablosu (kanıt kimlikleriyle), eksikler ve sert filtre sonucu. "Ayrıştırılan bilgiler > Düzenle" ile çıkarılan alanlar
   (tür, şehir, sınıf koşulu, mezuniyet, not ortalaması ...) elle düzeltilir; elle girilen değer kalıcıdır.
 - Canlı kontrol: `go run ./cmd/matchcheck -db <veritabanı KOPYASI> -pre 400` (ücretsiz aşamalar) ve `-ids 1,2,3 -max-calls 6` (LLM; örnek profille).
+
+## Komut paleti, kurulum, görünümler, yedek
+
+- **Komut paleti** (Cmd/Ctrl+K): ekranlar, eylemler (Tümünü çek, Eşleştir, Ayrıştır, URL ile ekle, tema), kayıtlı görünümler ve ilanlar (başlık/şirket) üzerinde bulanık arama. `?` tüm kısayolları listeler; Cmd/Ctrl+1-4 ekranlar arası geçer.
+- **Kurulum sihirbazı**: profil yok ve yönlendirilmiş sağlayıcı yoksa ilk açılışta çıkar (sağlayıcı, profil, tercihler, ilk çekme); her adım atlanabilir, bitişi `settings.onboarding.done` ile saklanır, Ayarlar > Veri'den yeniden açılır.
+- **Kayıtlı görünümler**: Gelen Kutusu'ndaki yer imi düğmesi filtreyi adla kaydeder (`saved_searches`, migration 0301). Sol menüde canlı sayı ve "son bakıştan beri yeni" rozeti (`first_seen_at > last_viewed_at`) görünür.
+- **Veri** (Ayarlar): zip yedeği = `vardiya.db` (VACUUM INTO kopyası) + `profile.yaml` + `applications/` + `manifest.json`; başka hiçbir dosya (API anahtarları zaten anahtarlıkta) girmez. İçe aktarma ve sıfırlama önce `backups/` altına otomatik yedek alır, sonra `pending/` altında hazırlanır ve uygulama yeniden açılırken (`backup.ApplyPending`, veritabanı açılmadan önce) uygulanır.
+- Pencere boyutu/konumu (`ui.window`), son ekran (`ui.screen`) ve tema (`ui.theme`) `settings` tablosunda tutulur.

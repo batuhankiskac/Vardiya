@@ -20,6 +20,44 @@ export interface AppInfo {
 }
 
 /**
+ * DataInfo is the summary shown in the Veri section.
+ */
+export interface DataInfo {
+    "dir": string;
+    "backups": string[] | null;
+
+    /**
+     * an import/reset waits for the next launch
+     */
+    "pending": boolean;
+}
+
+/**
+ * ExportResult is the outcome of "Dışa aktar". Path is empty when the user cancelled.
+ */
+export interface ExportResult {
+    "path": string;
+    "bytes": number;
+    "jobs": number;
+    "hasProfile": boolean;
+    "applications": number;
+}
+
+/**
+ * ImportPreview describes a chosen archive before the user confirms. Path is
+ * empty when the user cancelled the file dialog.
+ */
+export interface ImportPreview {
+    "path": string;
+    "createdAt": string;
+    "appVersion": string;
+    "jobs": number;
+    "hasProfile": boolean;
+    "applications": number;
+    "bytes": number;
+}
+
+/**
  * MatchStatus is what the inbox needs to decide what to offer.
  */
 export interface MatchStatus {
@@ -32,6 +70,30 @@ export interface MatchStatus {
     "stale": number;
     "settings": match$0.Settings;
     "running": boolean;
+}
+
+/**
+ * OnboardingState tells the UI whether to show the first-run wizard.
+ */
+export interface OnboardingState {
+    "done": boolean;
+    "hasProfile": boolean;
+
+    /**
+     * a task route is configured
+     */
+    "hasProvider": boolean;
+    "show": boolean;
+}
+
+/**
+ * PendingResult is returned by ApplyImport and ResetDB.
+ */
+export interface PendingResult {
+    /**
+     * automatic safety backup taken first
+     */
+    "preBackup": string;
 }
 
 /**

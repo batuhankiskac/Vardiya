@@ -4,6 +4,7 @@ import { PipelineService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { errText } from "../../lib/errors";
+import { useCommand } from "../../lib/commands";
 import { AddUrlDialog } from "./AddUrlDialog";
 
 interface Props {
@@ -54,6 +55,10 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
       .catch((e) => report(errText(e)))
       .finally(() => setBusy(false));
   };
+
+  // Palette commands share the button flows (including the cost confirmation).
+  useCommand("extract-filtered", askFiltered);
+  useCommand("add-url", () => setAddOpen(true));
 
   const doFiltered = () => {
     setConfirm(null);
