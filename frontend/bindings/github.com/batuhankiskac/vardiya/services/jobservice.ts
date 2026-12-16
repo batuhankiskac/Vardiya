@@ -29,6 +29,15 @@ export function ListJobs(filter: model$0.JobFilter, page: model$0.Page): $Cancel
 }
 
 /**
+ * SetUserField pins a field (employment_type, remote, city, country,
+ * seniority, language, role_category, deadline) to the user's value: neither
+ * extraction nor board refreshes overwrite it afterwards.
+ */
+export function SetUserField(id: number, field: string, value: string): $CancellablePromise<void> {
+    return $Call.ByID(704574728, id, field, value);
+}
+
+/**
  * SetUserState sets the triage state ("new", "saved", "hidden", ...).
  */
 export function SetUserState(id: number, state: model$0.UserState): $CancellablePromise<void> {

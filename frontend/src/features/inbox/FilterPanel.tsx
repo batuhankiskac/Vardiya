@@ -6,11 +6,11 @@ import { Select } from "../../components/ui/select";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
 import { Button } from "../../components/ui/button";
-import { countryLabel, label, remoteLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { countryLabel, label, remoteLabels, roleLabels, sourceLabels, technicalRoles, typeLabels } from "../../lib/labels";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 
-type ListKey = "types" | "remote" | "cities" | "countries" | "companies" | "sources";
+type ListKey = "types" | "remote" | "cities" | "countries" | "companies" | "sources" | "roleCategories";
 
 interface Props {
   filter: model.JobFilter;
@@ -23,6 +23,7 @@ interface Props {
 // counts change; zero-count values stay visible (and checkable).
 const typeOrder = ["internship", "new_grad", "full_time", "part_time", "contract", "unknown"];
 const remoteOrder = ["remote", "hybrid", "onsite", "unknown"];
+const roleOrder = ["software", "data", "devops-cloud", "security", "hardware-embedded", "product-design", "business", "other"];
 
 function Section({ title, children, extra }: { title: string; children: ReactNode; extra?: ReactNode }) {
   return (
@@ -84,8 +85,10 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
   };
 
   const stateValue = filter.states?.length ? filter.states[0] : "";
+  const roles = selected("roleCategories");
+  const techOnly = technicalRoles.length === roles.length && technicalRoles.every((r) => roles.includes(r));
   const active =
-    (["types", "remote", "cities", "countries", "companies", "sources"] as ListKey[]).some((k) => selected(k).length > 0) ||
+    (["types", "remote", "cities", "countries", "companies", "sources", "roleCategories"] as ListKey[]).some((k) => selected(k).length > 0) ||
     !!stateValue ||
     !filter.hideClosed;
 
@@ -119,6 +122,22 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             onChange={(on) => onChange({ ...filter, hideClosed: on } as model.JobFilter)}
             label="Kapanan ilanları gizle"
           />
+        </Section>
+        <Section title="Rol">
+          <Checkbox
+            checked={techOnly}
+            onChange={(on) => onChange({ ...filter, roleCategories: on ? [...technicalRoles] : [] } as model.JobFilter)}
+            label={<span className="font-medium">Sadece yazılım/teknik</span>}
+          />
+          {ordered(facets.roles ?? [], roleOrder).map((f) => (
+            <Checkbox
+              key={f.value}
+              checked={roles.includes(f.value)}
+              onChange={(on) => toggle("roleCategories", f.value, on)}
+              label={label(roleLabels, f.value)}
+              count={f.count}
+            />
+          ))}
         </Section>
         <Section title="Tür">
           {ordered(facets.types ?? [], typeOrder).map((f) => (

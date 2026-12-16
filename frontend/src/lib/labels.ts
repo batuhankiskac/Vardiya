@@ -23,6 +23,52 @@ export const sourceLabels: Record<string, string> = {
   workable: "Workable",
   smartrecruiters: "SmartRecruiters",
   recruitee: "Recruitee",
+  youthall: "Youthall",
+  manual: "Elle eklendi",
+};
+
+export const roleLabels: Record<string, string> = {
+  software: "Yazılım",
+  data: "Veri / yapay zeka",
+  "devops-cloud": "DevOps / bulut",
+  security: "Güvenlik",
+  "hardware-embedded": "Donanım / gömülü",
+  "product-design": "Ürün / tasarım",
+  business: "İş / ticari",
+  other: "Diğer",
+};
+
+/** Role categories behind the "Sadece yazılım/teknik" toggle (mirrors roles.Technical in Go). */
+export const technicalRoles = ["software", "data", "devops-cloud", "security", "hardware-embedded"];
+
+export const seniorityLabels: Record<string, string> = {
+  intern: "Stajyer",
+  junior: "Junior",
+  mid: "Mid",
+  senior: "Senior",
+  lead: "Lead",
+  manager: "Yönetici",
+  director: "Direktör",
+  staff: "Staff",
+  principal: "Principal",
+};
+
+export const extractionLabels: Record<string, string> = {
+  "": "Ayrıştırılmadı",
+  queued: "Sırada",
+  done: "Ayrıştırıldı",
+  failed: "Ayrıştırma hatası",
+};
+
+export const evidenceFieldLabels: Record<string, string> = {
+  employment_type: "Tür",
+  remote: "Çalışma şekli",
+  deadline: "Son başvuru",
+  seniority: "Kıdem",
+  class_years: "Sınıf",
+  gpa_min: "Not ortalaması",
+  graduation_window: "Mezuniyet",
+  languages: "Dil",
 };
 
 export const stateLabels: Record<string, string> = {

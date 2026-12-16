@@ -1,11 +1,11 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Star } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Star } from "lucide-react";
 import { model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { cn } from "../../lib/cn";
 import { relativeTime } from "../../lib/format";
-import { countryLabel } from "../../lib/labels";
+import { countryLabel, extractionLabels } from "../../lib/labels";
 
 const ROW = 58;
 
@@ -25,6 +25,24 @@ export function TypeBadge({ type }: { type: string }) {
   if (type === "internship") return <Badge tone="accent">Staj</Badge>;
   if (type === "new_grad") return <Badge tone="success">Yeni mezun</Badge>;
   return null;
+}
+
+/** Extraction status marker: nothing for "not extracted" to keep rows quiet. */
+export function ExtractionMark({ status }: { status: string }) {
+  const title = extractionLabels[status] ?? status;
+  const icon =
+    status === "done" ? (
+      <CheckCircle2 size={12} className="text-success" />
+    ) : status === "queued" ? (
+      <Clock size={12} className="text-subtle" />
+    ) : status === "failed" ? (
+      <AlertCircle size={12} className="text-danger" />
+    ) : null;
+  return icon && (
+    <span className="shrink-0" title={title}>
+      {icon}
+    </span>
+  );
 }
 
 export function RemoteBadge({ remote }: { remote: string }) {
@@ -83,6 +101,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
               <div className="flex min-w-0 items-center gap-1.5">
                 {j.userState === "saved" && <Star size={12} className="shrink-0 fill-warning text-warning" />}
                 <span className="truncate text-[13px] font-medium">{j.title}</span>
+                <ExtractionMark status={j.extractionStatus} />
               </div>
               <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
                 <span className="shrink-0 font-medium text-fg/80">{j.company}</span>

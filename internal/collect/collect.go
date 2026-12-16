@@ -24,7 +24,10 @@ import (
 )
 
 // UserAgent is sent with every request (spec: polite fetching).
-const UserAgent = "Vardiya/0.1 (personal job search app)"
+const UserAgent = "Vardiya/" + AppVersion + " (personal job search app)"
+
+// AppVersion is the single place the app version lives (UI, User-Agent).
+const AppVersion = "0.2.0"
 
 // ErrBusy is returned when a fetch run is already in progress.
 var ErrBusy = errors.New("a fetch is already running")

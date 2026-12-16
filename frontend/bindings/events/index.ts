@@ -13,3 +13,8 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
  */
 export const CollectProgress = "collect:progress";
 
+/**
+ * Name of the custom event "pipeline:progress".
+ */
+export const PipelineProgress = "pipeline:progress";
+

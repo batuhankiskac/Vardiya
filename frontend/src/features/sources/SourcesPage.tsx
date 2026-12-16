@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
-import { SourceService, model } from "../../lib/api";
+import { SourceService, model, type YouthallInfo } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { ScrollArea } from "../../components/ui/scroll-area";
@@ -17,6 +17,7 @@ interface Props {
 export function SourcesPage({ progress }: Props) {
   const [rows, setRows] = useState<model.SourceStatus[]>([]);
   const [error, setError] = useState("");
+  const [yt, setYt] = useState<YouthallInfo | null>(null);
 
   const load = useCallback(() => {
     SourceService.ListSources()
@@ -29,6 +30,12 @@ export function SourcesPage({ progress }: Props) {
 
   // Reload on mount and after every company finishes (progress.done moves).
   useEffect(load, [load, progress.done, progress.running]);
+
+  useEffect(() => {
+    SourceService.YouthallStatus()
+      .then(setYt)
+      .catch(() => {});
+  }, [progress.done, progress.running]);
 
   const start = (fn: () => Promise<void>) => fn().catch((e) => setError(String(e)));
 
@@ -73,6 +80,38 @@ export function SourcesPage({ progress }: Props) {
         </div>
       )}
       {error && <div className="px-4 pb-2 text-[12px] text-danger">{error}</div>}
+      {yt && (
+        <div className="mx-4 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-panel/60 px-3.5 py-2.5 text-[12.5px]">
+          <div>
+            <div className="font-medium">Youthall</div>
+            <div className="text-[11.5px] text-subtle">Staj ve yetenek programları · sitemap + sayfa verisi (JSON-LD) · en az 2 sn arayla, artımlı</div>
+          </div>
+          <span className="text-muted tabular-nums">
+            {yt.open.toLocaleString("tr-TR")} açık / {yt.jobs.toLocaleString("tr-TR")} ilan
+          </span>
+          <span className="text-muted" title={formatDateTime(yt.lastRunAt)}>
+            {yt.lastRunAt ? `Son çalışma ${relativeTime(yt.lastRunAt)} · ${yt.lastFetched} sayfa, ${yt.lastNew} yeni` : "Hiç çalışmadı"}
+          </span>
+          {yt.lastError && (
+            <span className="flex max-w-[320px] items-center gap-1 text-danger" title={yt.lastError}>
+              <AlertCircle size={13} className="shrink-0" />
+              <span className="truncate">{yt.lastError}</span>
+            </span>
+          )}
+          <div className="ml-auto">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={running}
+              onClick={() => start(SourceService.FetchYouthall)}
+              title="Yeni ve değişen sayfaları çek (bir seferde en fazla 60 sayfa)"
+            >
+              <RefreshCw size={12} className={cn(running && progress.current === "youthall" && "animate-spin")} />
+              Youthall'ı çek
+            </Button>
+          </div>
+        </div>
+      )}
       <Separator />
 
       <ScrollArea className="flex-1">

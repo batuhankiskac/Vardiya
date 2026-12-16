@@ -1,0 +1,290 @@
+// Package pipeline runs LLM work in the background through a persistent
+// SQLite queue: extraction of structured fields from postings, and manual
+// "add by URL". Work is only queued on the user's request (button, filtered
+// list, or the auto-extract toggle for newly collected jobs), never for the
+// whole database implicitly.
+//
+// The queue survives restarts: items left "running" by a dead process go
+// back to pending at Start, and every item is idempotent (extraction results
+// are cached by input hash and applied with merge rules).
+package pipeline
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+// Queue kinds.
+const KindExtract = "extract"
+
+// SettingAutoExtract is the settings key of the "auto-extract new jobs" toggle.
+const SettingAutoExtract = "extraction.auto"
+
+// Pipeline owns the worker pool.
+type Pipeline struct {
+	Store *store.Store
+	LLM   *llm.Manager
+	// Workers is the queue concurrency (default 4); the per-provider limit in
+	// llm.Manager still applies on top.
+	Workers int
+	// Emit receives progress snapshots (the "pipeline:progress" event).
+	Emit func(model.PipelineProgress)
+	Now  func() time.Time
+	// RetryDelay is the base delay before a failed item is retried.
+	RetryDelay time.Duration
+
+	wake chan struct{}
+	mu   sync.Mutex
+	last model.PipelineProgress
+	cur  map[int64]string // queue id -> job title being processed
+	errs string
+}
+
+// New builds a pipeline.
+func New(st *store.Store, m *llm.Manager) *Pipeline {
+	return &Pipeline{Store: st, LLM: m, Workers: 4, Now: time.Now, RetryDelay: 30 * time.Second,
+		wake: make(chan struct{}, 1), cur: map[int64]string{}, Emit: func(model.PipelineProgress) {}}
+}
+
+// Start resumes interrupted work and launches the workers. It returns
+// immediately; the workers stop when ctx is cancelled.
+func (p *Pipeline) Start(ctx context.Context) error {
+	if n, err := p.Store.ResetRunning(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Info("pipeline resumed interrupted items", "count", n)
+	}
+	workers := p.Workers
+	if workers <= 0 {
+		workers = 4
+	}
+	for range workers {
+		go p.worker(ctx)
+	}
+	go func() { // wake periodically so scheduled retries are picked up
+		t := time.NewTicker(5 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				p.kick()
+			}
+		}
+	}()
+	p.publish(ctx)
+	p.kick()
+	return nil
+}
+
+func (p *Pipeline) kick() {
+	select {
+	case p.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (p *Pipeline) worker(ctx context.Context) {
+	for {
+		it, ok, err := p.Store.ClaimNext(ctx, p.Now())
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			slog.Error("pipeline claim", "err", err)
+		}
+		if !ok || err != nil {
+			select {
+			case <-ctx.Done():
+				return
+			case <-p.wake:
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		}
+		p.kick() // there may be more work for the other workers
+		p.process(ctx, it)
+	}
+}
+
+func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
+	p.publish(ctx)
+	err := p.handle(ctx, it)
+	if ctx.Err() != nil {
+		return // shutting down: the item stays "running" and is resumed on next start
+	}
+	bg := context.WithoutCancel(ctx)
+	if err == nil {
+		_ = p.Store.CompleteItem(bg, it.ID)
+	} else {
+		var retryAt time.Time
+		if !llm.IsPermanent(err) {
+			retryAt = p.Now().Add(p.RetryDelay * time.Duration(it.Attempts))
+		}
+		final, ferr := p.Store.FailItem(bg, it, err.Error(), retryAt)
+		if ferr != nil {
+			slog.Error("pipeline fail item", "err", ferr)
+		}
+		p.mu.Lock()
+		p.errs = err.Error()
+		p.mu.Unlock()
+		if final && it.Kind == KindExtract {
+			var pl extractPayload
+			if json.Unmarshal([]byte(it.Payload), &pl) == nil {
+				_ = p.Store.SetExtractionStatus(bg, pl.JobID, model.ExtractionFailed, err.Error())
+			}
+		}
+	}
+	p.publish(ctx)
+	p.kick()
+}
+
+type extractPayload struct {
+	JobID int64 `json:"jobId"`
+}
+
+func (p *Pipeline) handle(ctx context.Context, it store.QueueItem) error {
+	switch it.Kind {
+	case KindExtract:
+		var pl extractPayload
+		if err := json.Unmarshal([]byte(it.Payload), &pl); err != nil {
+			return llm.Permanent(err)
+		}
+		return p.ExtractJob(ctx, it.ID, pl.JobID)
+	}
+	return llm.Permanent(fmt.Errorf("unknown queue kind %q", it.Kind))
+}
+
+// ExtractJob runs the extraction of one job and applies the result. queueID
+// is only used to label progress (0 when called directly).
+func (p *Pipeline) ExtractJob(ctx context.Context, queueID, jobID int64) error {
+	in, err := p.Store.ExtractionInputFor(ctx, jobID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return llm.Permanent(err) // job vanished
+		}
+		return err
+	}
+	if queueID != 0 {
+		p.mu.Lock()
+		p.cur[queueID] = in.Title
+		p.mu.Unlock()
+		defer func() {
+			p.mu.Lock()
+			delete(p.cur, queueID)
+			p.mu.Unlock()
+		}()
+	}
+	if len(in.Description) < 20 {
+		return llm.Permanent(errors.New("ilan metni boş; ayrıştırılacak bir şey yok"))
+	}
+	temp := 0.0
+	resp, err := p.LLM.Run(ctx, llm.Task{Class: llm.ClassBulk, Name: "extract", PromptVersion: ExtractVersion, Validate: validateExtraction},
+		llm.Request{System: systemPrompt, User: BuildPrompt(in), Schema: extractionSchema, SchemaName: "job_extraction", MaxTokens: 1800, Temperature: &temp})
+	if err != nil {
+		return err
+	}
+	var e Extraction
+	if err := json.Unmarshal(resp.JSON, &e); err != nil {
+		return llm.Permanent(fmt.Errorf("decode extraction: %w", err))
+	}
+	patch, dropped := BuildPatch(e, in.Title+"\n"+in.Description, p.Now())
+	if len(dropped) > 0 {
+		slog.Info("extraction dropped unverified fields", "job", jobID, "fields", dropped)
+	}
+	return p.Store.ApplyExtraction(ctx, jobID, patch, model.FormatTime(p.Now()))
+}
+
+// EnqueueExtraction queues extraction for the given jobs (skipping ones
+// already queued, and ones already done unless force). It returns how many
+// were queued.
+func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, force bool, priority int) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	if _, err := p.LLM.Route(ctx, llm.ClassBulk); err != nil {
+		return 0, err // no provider chosen: tell the user instead of queueing doomed work
+	}
+	if pend, run, _, _, err := p.Store.QueueCounts(ctx, KindExtract); err == nil && pend+run == 0 {
+		// New batch: counters start from zero.
+		_ = p.Store.PurgeFinished(ctx, KindExtract)
+		_ = p.Store.PurgeFailed(ctx, KindExtract)
+	}
+	n := 0
+	for _, id := range ids {
+		payload, _ := json.Marshal(extractPayload{JobID: id})
+		ok, err := p.Store.Enqueue(ctx, KindExtract, fmt.Sprintf("extract:%d", id), string(payload), priority)
+		if err != nil {
+			return n, err
+		}
+		if ok {
+			n++
+			_ = p.Store.SetExtractionStatus(ctx, id, model.ExtractionQueued, "")
+		}
+	}
+	p.publish(ctx)
+	p.kick()
+	return n, nil
+}
+
+// EnqueueFiltered queues extraction for every job matching f (max limit).
+func (p *Pipeline) EnqueueFiltered(ctx context.Context, f model.JobFilter, force bool, limit int) (int, error) {
+	ids, err := p.Store.ExtractionTargets(ctx, f, force, limit)
+	if err != nil {
+		return 0, err
+	}
+	return p.EnqueueExtraction(ctx, ids, force, 0)
+}
+
+// AutoExtractEnabled reports the "auto-extract new jobs" setting.
+func (p *Pipeline) AutoExtractEnabled(ctx context.Context) bool {
+	v, err := p.Store.GetSetting(ctx, SettingAutoExtract)
+	return err == nil && v == "1"
+}
+
+// SetAutoExtract stores the toggle.
+func (p *Pipeline) SetAutoExtract(ctx context.Context, on bool) error {
+	v := "0"
+	if on {
+		v = "1"
+	}
+	return p.Store.SetSetting(ctx, SettingAutoExtract, v)
+}
+
+// Progress returns the current queue snapshot.
+func (p *Pipeline) Progress(ctx context.Context) model.PipelineProgress {
+	pend, run, done, failed, err := p.Store.QueueCounts(ctx, KindExtract)
+	if err != nil {
+		return model.PipelineProgress{}
+	}
+	pr := model.PipelineProgress{Pending: pend, Running: run, Done: done, Failed: failed,
+		Total: pend + run + done + failed, Active: pend+run > 0}
+	p.mu.Lock()
+	pr.LastError = p.errs
+	for _, t := range p.cur {
+		pr.Current = t
+		break
+	}
+	p.mu.Unlock()
+	return pr
+}
+
+func (p *Pipeline) publish(ctx context.Context) {
+	pr := p.Progress(context.WithoutCancel(ctx))
+	p.mu.Lock()
+	p.last = pr
+	p.mu.Unlock()
+	if p.Emit != nil {
+		p.Emit(pr)
+	}
+}

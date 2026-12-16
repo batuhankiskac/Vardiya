@@ -65,6 +65,10 @@ type RawJob struct {
 	PostedAt        string // model.TimeFormat or ""
 	DeadlineAt      string
 	SalaryText      string
+	// Structured lists the fields (employment_type, city, country, deadline,
+	// remote) whose values came from schema.org JSON-LD rather than from
+	// board heuristics; Normalize records them with source "jsonld".
+	Structured []string
 }
 
 // Source is one ATS adapter.

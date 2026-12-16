@@ -1,0 +1,451 @@
+package llm
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+)
+
+// CLI adapters spawn the user's own coding-agent CLI in a throwaway empty
+// directory. They never read the CLI's credential files; the CLI uses the
+// user's login (subscription) itself. Tools are disabled wherever the CLI
+// allows it, because the prompt contains untrusted job-posting text.
+
+// CLISubscriptionNotice is shown next to every CLI provider in the UI.
+const CLISubscriptionNotice = "Bu sağlayıcı senin kendi aboneliğini kullanır; istekler planının kotasından düşer. Kişisel kullanım içindir."
+
+// CLIInfo describes a CLI provider found (or not) on this machine.
+type CLIInfo struct {
+	Kind      Kind   `json:"kind"`
+	Name      string `json:"name"`
+	Binary    string `json:"binary"`
+	Path      string `json:"path"`
+	Found     bool   `json:"found"`
+	Optional  bool   `json:"optional"`
+	Notice    string `json:"notice"`
+	Preset    string `json:"preset"`
+	Unchecked string `json:"unchecked"` // what has not been verified, if anything
+}
+
+// CLISpecs are the known CLI providers.
+var CLISpecs = []CLIInfo{
+	{Kind: KindCLIClaude, Name: "Claude Code", Binary: "claude", Preset: "cli_claude"},
+	{Kind: KindCLIVibe, Name: "Mistral Vibe", Binary: "vibe", Preset: "cli_vibe", Unchecked: "JSON çıktı biçimi bu sürümde canlı doğrulanmadı."},
+	{Kind: KindCLIOpenCode, Name: "OpenCode", Binary: "opencode", Preset: "cli_opencode", Optional: true, Unchecked: "Kurulu olmadığı için denenmedi."},
+}
+
+// FindBinary resolves a CLI binary: an explicit override first, then PATH,
+// then the usual install dirs (a GUI app started from Finder does not see the
+// PATH of the user's shell).
+func FindBinary(name, override string) (string, bool) {
+	if override != "" {
+		if st, err := os.Stat(override); err == nil && !st.IsDir() {
+			return override, true
+		}
+		return "", false
+	}
+	if p, err := exec.LookPath(name); err == nil {
+		return p, true
+	}
+	home, _ := os.UserHomeDir()
+	dirs := []string{"/opt/homebrew/bin", "/usr/local/bin"}
+	if home != "" {
+		dirs = append(dirs, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".opencode", "bin"),
+			filepath.Join(home, ".npm-global", "bin"), filepath.Join(home, "go", "bin"), filepath.Join(home, ".bun", "bin"))
+	}
+	if runtime.GOOS == "windows" {
+		if ad := os.Getenv("APPDATA"); ad != "" {
+			dirs = append(dirs, filepath.Join(ad, "npm"))
+		}
+		if la := os.Getenv("LOCALAPPDATA"); la != "" {
+			dirs = append(dirs, filepath.Join(la, "Programs", name))
+		}
+	}
+	exts := []string{""}
+	if runtime.GOOS == "windows" {
+		exts = []string{".exe", ".cmd", ".bat", ""}
+	}
+	for _, d := range dirs {
+		for _, e := range exts {
+			p := filepath.Join(d, name+e)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p, true
+			}
+		}
+	}
+	return "", false
+}
+
+// DetectCLIs reports which known CLIs are installed.
+func DetectCLIs() []CLIInfo {
+	out := make([]CLIInfo, 0, len(CLISpecs))
+	for _, s := range CLISpecs {
+		s.Notice = CLISubscriptionNotice
+		s.Path, s.Found = FindBinary(s.Binary, "")
+		out = append(out, s)
+	}
+	return out
+}
+
+// CLI is a Provider backed by a local command-line agent.
+type CLI struct {
+	PID  string
+	K    Kind
+	Path string
+	// Env overrides the child environment (tests). nil = filtered os.Environ.
+	Env []string
+	// OnRaw, if set, receives the raw stdout/stderr of every run (live
+	// diagnostics in cmd/extractcheck; never used by the app).
+	OnRaw func(stdout, stderr []byte)
+}
+
+// NewCLI builds a CLI provider; path may be empty to auto-detect.
+func NewCLI(id string, kind Kind, path string) (*CLI, error) {
+	var bin string
+	switch kind {
+	case KindCLIClaude:
+		bin = "claude"
+	case KindCLIVibe:
+		bin = "vibe"
+	case KindCLIOpenCode:
+		bin = "opencode"
+	default:
+		return nil, fmt.Errorf("not a CLI kind: %s", kind)
+	}
+	p, ok := FindBinary(bin, path)
+	if !ok {
+		return nil, fmt.Errorf("%s bulunamadı (PATH'te veya bilinen klasörlerde yok)", bin)
+	}
+	return &CLI{PID: id, K: kind, Path: p}, nil
+}
+
+func (c *CLI) ID() string { return c.PID }
+func (c *CLI) Kind() Kind { return c.K }
+
+// NativeSchema is true only for Claude Code (--json-schema).
+func (c *CLI) NativeSchema() bool { return c.K == KindCLIClaude }
+
+func (c *CLI) Embed(context.Context, string, []string) ([][]float32, error) {
+	return nil, ErrUnsupported
+}
+
+// childEnv drops variables that would silently change the billing path:
+// ANTHROPIC_API_KEY makes `claude` bill the API instead of the subscription.
+func childEnv(base []string) []string {
+	out := make([]string, 0, len(base))
+	for _, kv := range base {
+		if strings.HasPrefix(kv, "ANTHROPIC_API_KEY=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+func (c *CLI) env() []string {
+	if c.Env != nil {
+		return c.Env
+	}
+	return childEnv(os.Environ())
+}
+
+func (c *CLI) Complete(ctx context.Context, r Request) (Response, error) {
+	if r.Timeout <= 0 {
+		r.Timeout = 3 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
+	defer cancel()
+	dir, err := os.MkdirTemp("", "vardiya-cli-*")
+	if err != nil {
+		return Response{}, err
+	}
+	defer os.RemoveAll(dir)
+
+	start := time.Now()
+	var resp Response
+	switch c.K {
+	case KindCLIClaude:
+		resp, err = c.runClaude(ctx, r, dir)
+	case KindCLIVibe:
+		resp, err = c.runVibe(ctx, r, dir)
+	case KindCLIOpenCode:
+		resp, err = c.runOpenCode(ctx, r, dir)
+	default:
+		err = fmt.Errorf("unsupported CLI kind %s", c.K)
+	}
+	resp.Provider, resp.Duration = c.PID, time.Since(start)
+	if resp.Model == "" {
+		resp.Model = r.Model
+	}
+	return resp, err
+}
+
+// run executes the binary and returns stdout. A context deadline kills it.
+func (c *CLI) run(ctx context.Context, dir string, stdin string, args ...string) (stdout, stderr []byte, err error) {
+	cmd := exec.CommandContext(ctx, c.Path, args...)
+	cmd.Dir = dir
+	cmd.Env = c.env()
+	cmd.WaitDelay = 3 * time.Second
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
+	}
+	var so, se bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &so, &se
+	err = cmd.Run()
+	if c.OnRaw != nil {
+		c.OnRaw(so.Bytes(), se.Bytes())
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return so.Bytes(), se.Bytes(), fmt.Errorf("%s: %w", filepath.Base(c.Path), ctxErr)
+	}
+	return so.Bytes(), se.Bytes(), err
+}
+
+func tail(b []byte, n int) string {
+	s := strings.TrimSpace(string(b))
+	if len(s) > n {
+		s = "…" + s[len(s)-n:]
+	}
+	return s
+}
+
+// --- Claude Code ---
+
+type claudeResult struct {
+	Type             string          `json:"type"`
+	Subtype          string          `json:"subtype"`
+	IsError          bool            `json:"is_error"`
+	Result           string          `json:"result"`
+	StructuredOutput json.RawMessage `json:"structured_output"`
+	TotalCostUSD     float64         `json:"total_cost_usd"`
+	Usage            struct {
+		InputTokens              int `json:"input_tokens"`
+		OutputTokens             int `json:"output_tokens"`
+		CacheReadInputTokens     int `json:"cache_read_input_tokens"`
+		CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+	} `json:"usage"`
+	ModelUsage map[string]json.RawMessage `json:"modelUsage"`
+}
+
+func (c *CLI) runClaude(ctx context.Context, r Request, dir string) (Response, error) {
+	args := []string{"-p", "--output-format", "json", "--no-session-persistence",
+		"--tools", "", "--strict-mcp-config", "--disable-slash-commands"}
+	if r.Model != "" {
+		args = append(args, "--model", r.Model)
+	}
+	if r.System != "" {
+		args = append(args, "--system-prompt", r.System)
+	}
+	if len(r.Schema) > 0 {
+		args = append(args, "--json-schema", string(r.Schema))
+	}
+	so, se, err := c.run(ctx, dir, r.User, args...)
+	res, perr := parseClaudeOutput(so)
+	if perr != nil {
+		if err != nil {
+			return Response{}, fmt.Errorf("claude: %w: %s", err, tail(se, 300))
+		}
+		return Response{}, fmt.Errorf("claude: %w", perr)
+	}
+	// is_error is reported inside the JSON even with exit code 0 (not logged
+	// in, usage limit reached ...), so it is checked first.
+	if res.IsError {
+		return Response{}, claudeError(res)
+	}
+	text := res.Result
+	if len(res.StructuredOutput) > 0 && string(res.StructuredOutput) != "null" {
+		text = string(res.StructuredOutput)
+	}
+	out := Response{Text: text, Usage: Usage{
+		In:       res.Usage.InputTokens + res.Usage.CacheCreationInputTokens,
+		Out:      res.Usage.OutputTokens,
+		CachedIn: res.Usage.CacheReadInputTokens,
+	}, CostUSD: res.TotalCostUSD}
+	for m := range res.ModelUsage {
+		out.Model = m
+		break
+	}
+	return out, nil
+}
+
+func claudeError(res claudeResult) error {
+	msg := strings.TrimSpace(res.Result)
+	if msg == "" {
+		msg = res.Subtype
+	}
+	e := fmt.Errorf("claude: %s", msg)
+	l := strings.ToLower(msg)
+	// Auth / limit problems will not fix themselves within the retry window.
+	if strings.Contains(l, "not logged in") || strings.Contains(l, "login") || strings.Contains(l, "usage limit") || strings.Contains(l, "limit reached") {
+		return Permanent(e)
+	}
+	return e
+}
+
+// parseClaudeOutput accepts the single-object form and the array form
+// (verbose output) and returns the final "result" record.
+func parseClaudeOutput(b []byte) (claudeResult, error) {
+	b = bytes.TrimSpace(b)
+	var res claudeResult
+	if len(b) == 0 {
+		return res, errors.New("empty output")
+	}
+	if b[0] == '[' {
+		var arr []claudeResult
+		if err := json.Unmarshal(b, &arr); err != nil {
+			return res, fmt.Errorf("bad JSON output: %w", err)
+		}
+		for i := len(arr) - 1; i >= 0; i-- {
+			if arr[i].Type == "result" {
+				return arr[i], nil
+			}
+		}
+		return res, errors.New("no result record in output")
+	}
+	if err := json.Unmarshal(b, &res); err != nil {
+		return res, fmt.Errorf("bad JSON output: %w", err)
+	}
+	return res, nil
+}
+
+// --- Mistral Vibe ---
+
+func (c *CLI) runVibe(ctx context.Context, r Request, dir string) (Response, error) {
+	pf := filepath.Join(dir, "prompt.txt")
+	if err := os.WriteFile(pf, []byte(r.User), 0o600); err != nil {
+		return Response{}, err
+	}
+	args := []string{"--workdir", dir, "--prompt-file", pf, "--output", "json", "--max-turns", "1",
+		"--enabled-tools", "ask_user_question"}
+	if r.System != "" {
+		sf := filepath.Join(dir, "system.txt")
+		if err := os.WriteFile(sf, []byte(r.System), 0o600); err != nil {
+			return Response{}, err
+		}
+		args = append(args, "--system-prompt-file", sf)
+	}
+	if r.Model != "" {
+		args = append(args, "--model", r.Model)
+	}
+	so, se, err := c.run(ctx, dir, "", args...)
+	if err != nil && len(bytes.TrimSpace(so)) == 0 {
+		return Response{}, fmt.Errorf("vibe: %w: %s", err, tail(se, 300))
+	}
+	text, u, perr := parseVibeOutput(so)
+	if perr != nil {
+		return Response{}, fmt.Errorf("vibe: %w", perr)
+	}
+	return Response{Text: text, Usage: u}, nil
+}
+
+// parseVibeOutput reads `vibe --output json`. The exact schema is not
+// documented, so this accepts an object with a text-like field, or an array
+// of chat messages (last assistant message wins), or plain text.
+func parseVibeOutput(b []byte) (string, Usage, error) {
+	b = bytes.TrimSpace(b)
+	if len(b) == 0 {
+		return "", Usage{}, errors.New("empty output")
+	}
+	var v any
+	if err := json.Unmarshal(b, &v); err != nil {
+		return string(b), Usage{}, nil // not JSON: treat as plain text
+	}
+	return textFromAny(v), usageFromAny(v), nil
+}
+
+func textFromAny(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case []any:
+		for i := len(x) - 1; i >= 0; i-- {
+			if m, ok := x[i].(map[string]any); ok {
+				role, _ := m["role"].(string)
+				if role == "" || role == "assistant" {
+					if t := textFromAny(m); t != "" {
+						return t
+					}
+				}
+			}
+		}
+	case map[string]any:
+		for _, k := range []string{"result", "response", "text", "content", "output", "message"} {
+			if f, ok := x[k]; ok {
+				if t := textFromAny(f); t != "" {
+					return t
+				}
+			}
+		}
+		if p, ok := x["part"].(map[string]any); ok {
+			return textFromAny(p)
+		}
+	}
+	return ""
+}
+
+func usageFromAny(v any) Usage {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return Usage{}
+	}
+	u, _ := m["usage"].(map[string]any)
+	if u == nil {
+		u, _ = m["token_usage"].(map[string]any)
+	}
+	num := func(keys ...string) int {
+		for _, k := range keys {
+			if f, ok := u[k].(float64); ok {
+				return int(f)
+			}
+		}
+		return 0
+	}
+	return Usage{In: num("input_tokens", "prompt_tokens"), Out: num("output_tokens", "completion_tokens")}
+}
+
+// --- OpenCode ---
+
+func (c *CLI) runOpenCode(ctx context.Context, r Request, dir string) (Response, error) {
+	prompt := r.User
+	if r.System != "" {
+		prompt = r.System + "\n\n" + r.User
+	}
+	args := []string{"run", "--format", "json", "--dir", dir}
+	if r.Model != "" {
+		args = append(args, "--model", r.Model)
+	}
+	args = append(args, prompt)
+	so, se, err := c.run(ctx, dir, "", args...)
+	if err != nil && len(bytes.TrimSpace(so)) == 0 {
+		return Response{}, fmt.Errorf("opencode: %w: %s", err, tail(se, 300))
+	}
+	// `--format json` prints one JSON event per line; text parts carry the
+	// answer. Event names are not documented, so any event whose type
+	// mentions "text" contributes its text.
+	var sb strings.Builder
+	for _, line := range bytes.Split(so, []byte("\n")) {
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 || line[0] != '{' {
+			continue
+		}
+		var ev map[string]any
+		if json.Unmarshal(line, &ev) != nil {
+			continue
+		}
+		if t, _ := ev["type"].(string); strings.Contains(t, "text") {
+			sb.WriteString(textFromAny(ev))
+		}
+	}
+	if sb.Len() == 0 {
+		return Response{}, errors.New("opencode: no text events in output")
+	}
+	return Response{Text: sb.String()}, nil
+}

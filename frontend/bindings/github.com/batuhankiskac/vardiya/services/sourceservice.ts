@@ -16,6 +16,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as model$0 from "../internal/model/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * FetchAll starts fetching every company in the background.
  */
@@ -31,6 +35,14 @@ export function FetchCompany(slug: string): $CancellablePromise<void> {
 }
 
 /**
+ * FetchYouthall starts an incremental Youthall run in the background (at
+ * least 2 s between requests; at most the crawler's per-run page cap).
+ */
+export function FetchYouthall(): $CancellablePromise<void> {
+    return $Call.ByID(2645577197);
+}
+
+/**
  * ListSources returns every curated company with job counts and fetch health.
  */
 export function ListSources(): $CancellablePromise<model$0.SourceStatus[] | null> {
@@ -42,4 +54,11 @@ export function ListSources(): $CancellablePromise<model$0.SourceStatus[] | null
  */
 export function Progress(): $CancellablePromise<model$0.FetchProgress> {
     return $Call.ByID(1351697174);
+}
+
+/**
+ * YouthallStatus returns the Youthall run state and job counts.
+ */
+export function YouthallStatus(): $CancellablePromise<$models.YouthallInfo> {
+    return $Call.ByID(1008117445);
 }

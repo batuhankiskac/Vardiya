@@ -1,0 +1,112 @@
+package webfetch
+
+import (
+	"html"
+	"strings"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/sources"
+)
+
+// RawFromJobPosting maps schema.org JobPosting JSON-LD to a RawJob. Fields
+// that came from the JSON-LD are listed in Structured so they are stored
+// with source "jsonld". text is the page's readable text, used when the
+// JSON-LD has no description.
+func RawFromJobPosting(jp JobPostingLD, pageURL, text string) sources.RawJob {
+	id := jp.Identifier
+	if id == "" {
+		id = pageURL
+	}
+	raw := sources.RawJob{
+		SourceID: id, URL: pageURL, ApplyURL: pageURL, Title: jp.Title,
+		DescriptionHTML: jp.Description, PostedAt: LDTime(jp.DatePosted), DeadlineAt: LDTime(jp.ValidThrough),
+		SalaryText: jp.SalaryText, EmploymentHint: EmploymentHint(jp.Employment),
+	}
+	if strings.TrimSpace(raw.DescriptionHTML) == "" {
+		raw.DescriptionHTML = TextToHTML(text)
+	}
+	if len(jp.Locations) > 0 {
+		l := jp.Locations[0]
+		raw.LocationText = joinNonEmpty(", ", l.City, l.Region)
+		if raw.LocationText == "" {
+			raw.LocationText = l.Country
+		}
+		raw.CityHint, raw.CountryHint = l.City, l.Country
+	}
+	if jp.Remote {
+		raw.RemoteHint = model.RemoteRemote
+	}
+	if raw.DeadlineAt != "" {
+		raw.Structured = append(raw.Structured, "deadline")
+	}
+	if raw.EmploymentHint != "" {
+		raw.Structured = append(raw.Structured, "employment_type")
+	}
+	if raw.CityHint != "" {
+		raw.Structured = append(raw.Structured, "city")
+	}
+	if raw.CountryHint != "" {
+		raw.Structured = append(raw.Structured, "country")
+	}
+	if jp.Remote {
+		raw.Structured = append(raw.Structured, "remote")
+	}
+	return raw
+}
+
+func joinNonEmpty(sep string, parts ...string) string {
+	var out []string
+	for _, p := range parts {
+		if strings.TrimSpace(p) != "" {
+			out = append(out, strings.TrimSpace(p))
+		}
+	}
+	return strings.Join(out, sep)
+}
+
+// EmploymentHint maps schema.org employmentType values to ours; "" when none
+// of them is informative.
+func EmploymentHint(vals []string) model.EmploymentType {
+	has := func(s string) bool {
+		for _, v := range vals {
+			if v == s {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("INTERN"):
+		return model.EmploymentInternship
+	case has("FULL_TIME"):
+		return model.EmploymentFullTime
+	case has("PART_TIME"):
+		return model.EmploymentPartTime
+	case has("CONTRACTOR"), has("TEMPORARY"):
+		return model.EmploymentContract
+	}
+	return ""
+}
+
+// LDTime converts a schema.org date or datetime to model.TimeFormat ("" if unparsable).
+func LDTime(s string) string {
+	s = strings.TrimSpace(s)
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return model.FormatTime(t)
+		}
+	}
+	return ""
+}
+
+// TextToHTML wraps each non-empty line in a paragraph (escaped).
+func TextToHTML(text string) string {
+	var sb strings.Builder
+	for _, l := range strings.Split(text, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			sb.WriteString("<p>" + html.EscapeString(l) + "</p>")
+		}
+	}
+	return sb.String()
+}

@@ -1,0 +1,387 @@
+package llm
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math/rand/v2"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+// Route is the provider+model chosen for a task class.
+type Route struct {
+	ProviderID string `json:"providerId"`
+	Model      string `json:"model"`
+}
+
+// Task describes one kind of LLM work for caching, logging and validation.
+type Task struct {
+	Class         string // ClassBulk | ClassQuality (routing)
+	Name          string // "extract", "test", ...
+	PromptVersion string // bump when the prompt or schema changes: invalidates the cache
+	// Validate runs on the parsed JSON of structured tasks (semantic checks
+	// beyond the schema). A failure triggers the single repair retry.
+	Validate func(json.RawMessage) error
+	NoCache  bool
+	// Attempts overrides Manager.MaxAttempts for this task (0 = default).
+	Attempts int
+}
+
+type entry struct {
+	cfg model.ProviderConfig
+	p   Provider
+	sem chan struct{}
+}
+
+// Manager routes tasks to providers and wraps every call with the shared
+// policies: cache, per-provider concurrency, retries with backoff, timeouts,
+// structured-output validation + repair, and usage logging.
+type Manager struct {
+	store *store.Store
+	keys  KeyStore
+
+	// Factory builds a provider from its config and API key. Tests replace it.
+	Factory func(cfg model.ProviderConfig, apiKey string) (Provider, error)
+	// Sleep waits between retries (tests replace it with a no-op).
+	Sleep func(ctx context.Context, d time.Duration) error
+	// MaxAttempts bounds retries of one call (default 3).
+	MaxAttempts int
+
+	mu      sync.Mutex
+	entries map[string]*entry
+}
+
+// NewManager builds a manager over the store and key store.
+func NewManager(st *store.Store, keys KeyStore) *Manager {
+	return &Manager{store: st, keys: keys, MaxAttempts: 3, entries: map[string]*entry{}, Sleep: sleepCtx}
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return ctx.Err()
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// Keys exposes the key store (services set/delete keys through it).
+func (m *Manager) Keys() KeyStore { return m.keys }
+
+// Invalidate forgets a cached provider instance (after config/key changes).
+func (m *Manager) Invalidate(id string) {
+	m.mu.Lock()
+	delete(m.entries, id)
+	m.mu.Unlock()
+}
+
+func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
+	m.mu.Lock()
+	if e, ok := m.entries[id]; ok {
+		m.mu.Unlock()
+		return e, nil
+	}
+	m.mu.Unlock()
+	cfg, err := m.store.Provider(ctx, id)
+	if err != nil {
+		return nil, Permanent(fmt.Errorf("sağlayıcı bulunamadı: %s", id))
+	}
+	key, kerr := m.keys.Get(id)
+	if kerr != nil && !errors.Is(kerr, ErrNoKey) {
+		return nil, fmt.Errorf("anahtar okunamadı: %w", kerr)
+	}
+	p, err := m.build(cfg, key)
+	if err != nil {
+		return nil, err
+	}
+	n := cfg.MaxConcurrency
+	if n <= 0 {
+		n = DefaultConcurrency(Kind(cfg.Kind), cfg.Preset)
+	}
+	e := &entry{cfg: cfg, p: p, sem: make(chan struct{}, n)}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if existing, ok := m.entries[id]; ok {
+		return existing, nil // lost a race: keep one semaphore per provider
+	}
+	m.entries[id] = e
+	return e, nil
+}
+
+func (m *Manager) build(cfg model.ProviderConfig, key string) (Provider, error) {
+	if m.Factory != nil {
+		return m.Factory(cfg, key)
+	}
+	preset, _ := PresetByID(cfg.Preset)
+	switch Kind(cfg.Kind) {
+	case KindOpenAI:
+		if key == "" && preset.NeedsKey {
+			return nil, Permanent(fmt.Errorf("%s için API anahtarı girilmemiş", cfg.Name))
+		}
+		return NewOpenAICompat(cfg.ID, cfg.Preset, cfg.BaseURL, key, preset.StructMode)
+	case KindAnthropic:
+		if key == "" {
+			return nil, Permanent(fmt.Errorf("%s için API anahtarı girilmemiş", cfg.Name))
+		}
+		return NewAnthropic(cfg.ID, cfg.BaseURL, key), nil
+	case KindCLIClaude, KindCLIVibe, KindCLIOpenCode:
+		p, err := NewCLI(cfg.ID, Kind(cfg.Kind), cfg.CLIPath)
+		if err != nil {
+			return nil, Permanent(err)
+		}
+		return p, nil
+	}
+	return nil, fmt.Errorf("bilinmeyen sağlayıcı türü %q", cfg.Kind)
+}
+
+// Route returns the provider+model configured for a class.
+func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
+	var r Route
+	v, err := m.store.GetSetting(ctx, "routing."+class)
+	if err != nil {
+		if errors.Is(err, store.ErrNoSetting) {
+			return r, Permanent(fmt.Errorf("%q görevi için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)", class))
+		}
+		return r, err
+	}
+	if v == "" {
+		return r, Permanent(fmt.Errorf("%q görevi için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)", class))
+	}
+	if err := json.Unmarshal([]byte(v), &r); err != nil || r.ProviderID == "" {
+		return Route{}, fmt.Errorf("%q yönlendirmesi bozuk", class)
+	}
+	return r, nil
+}
+
+// SetRoute stores the routing choice of a class.
+func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {
+	if class != ClassBulk && class != ClassQuality {
+		return fmt.Errorf("unknown task class %q", class)
+	}
+	b, _ := json.Marshal(r)
+	return m.store.SetSetting(ctx, "routing."+class, string(b))
+}
+
+// CacheKey is sha256(task|prompt_version|provider|model|input), hex.
+func CacheKey(task, promptVersion, providerID, model string, input []byte) string {
+	h := sha256.New()
+	fmt.Fprintf(h, "%s|%s|%s|%s|", task, promptVersion, providerID, model)
+	h.Write(input)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// Run executes a task on the provider routed for its class.
+func (m *Manager) Run(ctx context.Context, t Task, req Request) (Response, error) {
+	rt, err := m.Route(ctx, t.Class)
+	if err != nil {
+		return Response{}, err
+	}
+	if req.Model == "" {
+		req.Model = rt.Model
+	}
+	return m.RunOn(ctx, rt.ProviderID, t, req)
+}
+
+// RunOn executes a task on a specific provider.
+func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Request) (Response, error) {
+	e, err := m.get(ctx, providerID)
+	if err != nil {
+		return Response{}, err
+	}
+	if req.Model == "" {
+		req.Model = e.cfg.Model
+	}
+	if req.Timeout <= 0 {
+		req.Timeout = 90 * time.Second
+		if t.Class == ClassQuality {
+			req.Timeout = 180 * time.Second
+		}
+	}
+
+	key := CacheKey(t.Name, t.PromptVersion, providerID, req.Model, cacheInput(req))
+	if !t.NoCache {
+		if body, ok, err := m.store.CacheGet(ctx, key); err == nil && ok {
+			var cached Response
+			if json.Unmarshal([]byte(body), &cached) == nil {
+				cached.Cached = true
+				_ = m.store.LogUsage(ctx, model.UsageRecord{ProviderID: providerID, Model: firstNonEmpty(cached.Model, req.Model), Task: t.Name, OK: true, CacheHit: true})
+				return cached, nil
+			}
+		}
+	}
+
+	resp, err := m.structured(ctx, e, t, req)
+	if err != nil {
+		return resp, err
+	}
+	if !t.NoCache {
+		if b, err := json.Marshal(resp); err == nil {
+			_ = m.store.CachePut(ctx, key, t.Name, string(b))
+		}
+	}
+	return resp, nil
+}
+
+func cacheInput(r Request) []byte {
+	return []byte(r.System + "\x00" + r.User + "\x00" + string(r.Schema))
+}
+
+// structured runs the call and, for schema requests, extracts + validates
+// the JSON with one repair retry.
+func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request) (Response, error) {
+	send := req
+	if len(req.Schema) > 0 && !e.p.NativeSchema() {
+		send.User = req.User + "\n\n" + SchemaInstruction(req.Schema)
+	}
+	resp, err := m.call(ctx, e, t, send)
+	if err != nil {
+		return resp, err
+	}
+	if len(req.Schema) == 0 {
+		return resp, nil
+	}
+	raw, verr := m.check(resp.Text, req.Schema, t)
+	if verr == nil {
+		resp.JSON = raw
+		return resp, nil
+	}
+	// One repair attempt: show the model its answer and the problem.
+	repair := send
+	repair.User = send.User + "\n\nYour previous reply was rejected: " + verr.Error() +
+		"\nPrevious reply:\n" + clip(resp.Text, 4000) + "\n\nReply again with ONLY the corrected JSON object."
+	resp2, err := m.call(ctx, e, t, repair)
+	if err != nil {
+		return resp2, fmt.Errorf("repair failed: %w (first problem: %v)", err, verr)
+	}
+	raw, verr2 := m.check(resp2.Text, req.Schema, t)
+	if verr2 != nil {
+		return resp2, Permanent(fmt.Errorf("invalid structured output after repair: %w", verr2))
+	}
+	resp2.JSON = raw
+	resp2.Usage.In += resp.Usage.In
+	resp2.Usage.Out += resp.Usage.Out
+	return resp2, nil
+}
+
+func (m *Manager) check(text string, schema json.RawMessage, t Task) (json.RawMessage, error) {
+	raw, err := ExtractJSON(text)
+	if err != nil {
+		return nil, err
+	}
+	if err := ValidateSchema(schema, raw); err != nil {
+		return nil, err
+	}
+	if t.Validate != nil {
+		if err := t.Validate(raw); err != nil {
+			return nil, err
+		}
+	}
+	return raw, nil
+}
+
+// clip shortens s to at most n runes.
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n])
+	}
+	return s
+}
+
+// call performs one logical provider call with concurrency limiting,
+// retries and usage logging. Every attempt is logged.
+func (m *Manager) call(ctx context.Context, e *entry, t Task, req Request) (Response, error) {
+	max := m.MaxAttempts
+	if t.Attempts > 0 {
+		max = t.Attempts
+	}
+	if max <= 0 {
+		max = 1
+	}
+	var lastErr error
+	for attempt := 1; attempt <= max; attempt++ {
+		select {
+		case e.sem <- struct{}{}:
+		case <-ctx.Done():
+			return Response{}, ctx.Err()
+		}
+		start := time.Now()
+		resp, err := e.p.Complete(ctx, req)
+		<-e.sem
+		m.logCall(ctx, e, t, req, resp, err, time.Since(start))
+		if err == nil {
+			m.price(e, &resp)
+			return resp, nil
+		}
+		lastErr = err
+		if attempt == max || !isRetryable(err) {
+			break
+		}
+		wait := backoff(attempt)
+		var ae *APIError
+		if errors.As(err, &ae) && ae.RetryAfter > 0 {
+			wait = min(ae.RetryAfter, time.Minute)
+		}
+		if serr := m.Sleep(ctx, wait); serr != nil {
+			return Response{}, serr
+		}
+	}
+	return Response{}, lastErr
+}
+
+func backoff(attempt int) time.Duration {
+	d := time.Second << (attempt - 1)
+	if d > 20*time.Second {
+		d = 20 * time.Second
+	}
+	jitter := 0.75 + rand.Float64()*0.5
+	return time.Duration(float64(d) * jitter)
+}
+
+func (m *Manager) price(e *entry, r *Response) {
+	if e.p.Kind().IsCLI() {
+		r.CostKnown = false // subscription: quota, not dollars
+		return
+	}
+	r.CostUSD, r.CostKnown = EstimateCost(e.cfg.Preset, r.Model, r.Usage)
+}
+
+func (m *Manager) logCall(ctx context.Context, e *entry, t Task, req Request, resp Response, err error, d time.Duration) {
+	rec := model.UsageRecord{
+		ProviderID: e.cfg.ID, Model: firstNonEmpty(resp.Model, req.Model), Task: t.Name,
+		TokensIn: resp.Usage.In, TokensOut: resp.Usage.Out, DurationMs: d.Milliseconds(), OK: err == nil,
+	}
+	if err == nil {
+		var tmp Response = resp
+		m.price(e, &tmp)
+		rec.CostUSD, rec.CostKnown = tmp.CostUSD, tmp.CostKnown
+	} else {
+		rec.Error = clip(strings.TrimSpace(err.Error()), 500)
+	}
+	_ = m.store.LogUsage(context.WithoutCancel(ctx), rec)
+}
+
+// TestConnection sends a tiny prompt to a provider (not cached) and returns
+// the reply text. It exercises auth, base URL, model and the binary path.
+func (m *Manager) TestConnection(ctx context.Context, providerID, modelOverride string) (Response, error) {
+	e, err := m.get(ctx, providerID)
+	if err != nil {
+		return Response{}, err
+	}
+	// A test should fail fast: one attempt.
+	return m.RunOn(ctx, providerID, Task{Name: "test", NoCache: true, Class: ClassBulk, Attempts: 1}, Request{
+		Model: firstNonEmpty(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 16, Timeout: 60 * time.Second,
+	})
+}

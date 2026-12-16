@@ -7,19 +7,24 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/data"
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/webfetch"
+	"github.com/batuhankiskac/vardiya/internal/youthall"
 	"github.com/batuhankiskac/vardiya/services"
 )
 
 // Version is the app version shown in the UI.
-const Version = "0.1.0"
+const Version = collect.AppVersion
 
 //go:embed all:frontend/dist
 var assets embed.FS
@@ -27,6 +32,7 @@ var assets embed.FS
 func init() {
 	// Registering the event lets the binding generator emit a typed TS API.
 	application.RegisterEvent[model.FetchProgress](services.EventCollectProgress)
+	application.RegisterEvent[model.PipelineProgress](services.EventPipelineProgress)
 }
 
 // dataDir returns os.UserConfigDir()/Vardiya, creating it. All local data
@@ -59,6 +65,12 @@ func main() {
 		log.Fatalf("sync companies: %v", err)
 	}
 
+	if n, err := st.BackfillRoleCategory(context.Background()); err != nil {
+		log.Printf("role backfill: %v", err)
+	} else if n > 0 {
+		log.Printf("classified %d jobs by title", n)
+	}
+
 	// The collector emits progress through the app, which does not exist yet;
 	// the closure reads app at emit time (only after Run starts).
 	var app *application.App
@@ -70,12 +82,37 @@ func main() {
 		},
 	})
 
+	// One polite HTTP client for page fetching (Youthall, "URL ile ekle"):
+	// >= 2 s between requests to youthall.com, 1 s elsewhere.
+	pageClient := collect.NewPoliteClient(time.Second, map[string]time.Duration{"www.youthall.com": youthall.MinInterval}, 30*time.Second)
+	fetcher := webfetch.New(pageClient)
+	yt := &youthall.Crawler{Store: st, Fetcher: fetcher}
+
+	// API keys live in the OS keychain only.
+	llmMgr := llm.NewManager(st, llm.Keychain{})
+	pipe := pipeline.New(st, llmMgr)
+	pipe.Emit = func(p model.PipelineProgress) {
+		if app != nil {
+			app.Event.Emit(services.EventPipelineProgress, p)
+		}
+	}
+	pipeSvc := services.NewPipelineService(pipe, fetcher)
+	sourceSvc := services.NewSourceService(st, collector, yt)
+	sourceSvc.Emit = func(p model.FetchProgress) {
+		if app != nil {
+			app.Event.Emit(services.EventCollectProgress, p)
+		}
+	}
+	sourceSvc.AfterRun = func(since string) { pipeSvc.ExtractNewSince(context.Background(), since) }
+
 	app = application.New(application.Options{
 		Name:        "Vardiya",
 		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
 		Services: []application.Service{
 			application.NewService(services.NewJobService(st)),
-			application.NewService(services.NewSourceService(st, collector)),
+			application.NewService(sourceSvc),
+			application.NewService(services.NewSettingsService(st, llmMgr)),
+			application.NewService(pipeSvc),
 			application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		},
 		Assets: application.AssetOptions{

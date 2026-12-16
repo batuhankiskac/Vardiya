@@ -1,0 +1,95 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+	"github.com/batuhankiskac/vardiya/internal/webfetch"
+)
+
+// AddResult is the outcome of "URL ile ekle".
+type AddResult struct {
+	JobID   int64  `json:"jobId"`
+	Title   string `json:"title"`
+	Company string `json:"company"`
+	Created bool   `json:"created"`    // false when the URL was already in the pool
+	Queued  bool   `json:"queued"`     // extraction was queued
+	FromLD  bool   `json:"fromJsonLd"` // page had schema.org JobPosting data
+	Warning string `json:"warning"`    // e.g. no provider configured yet
+}
+
+// AddByURL fetches one job page the user pasted, stores it as source
+// "manual" and queues extraction. JSON-LD JobPosting is used when the page
+// has it; otherwise the readable page text becomes the description and the
+// LLM extraction fills the fields. robots.txt is honoured.
+func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL string) (AddResult, error) {
+	var res AddResult
+	pageURL, ok := webfetch.ValidHTTPURL(rawURL)
+	if !ok {
+		return res, errors.New("geçerli bir http(s) adresi gir")
+	}
+	pg, err := f.FetchPage(ctx, pageURL)
+	switch {
+	case errors.Is(err, webfetch.ErrDisallowed):
+		return res, fmt.Errorf("%w; bu sayfayı elle ekleyemiyoruz", err)
+	case errors.Is(err, webfetch.ErrGone):
+		return res, errors.New("sayfa bulunamadı (404/410)")
+	case err != nil:
+		return res, err
+	}
+	meta, text := webfetch.ReadableText(pg.HTML)
+
+	var raw sources.RawJob
+	var org string
+	if jps := webfetch.ParseJobPostings(pg.HTML); len(jps) > 0 {
+		raw, org, res.FromLD = webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true
+	} else {
+		title := firstNonEmpty(meta.H1, meta.Title)
+		if title == "" || len(text) < 80 {
+			return res, errors.New("sayfada ilan metni bulunamadı")
+		}
+		raw = sources.RawJob{SourceID: pageURL, URL: pageURL, ApplyURL: pageURL, Title: title, DescriptionHTML: webfetch.TextToHTML(text)}
+		org = meta.SiteName
+	}
+	raw.SourceID = pageURL // one manual job per URL
+	if org == "" {
+		if u, err := url.Parse(pageURL); err == nil {
+			org = strings.TrimPrefix(u.Hostname(), "www.")
+		}
+	}
+	slug := strings.ReplaceAll(textnorm.Key(org), " ", "-")
+	job := collect.Normalize(model.Company{Slug: "manual-" + slug, Name: org, ATS: model.ATSManual}, raw)
+	ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
+	if err != nil {
+		return res, err
+	}
+	res.JobID, res.Title, res.Company, res.Created = ids[0], job.Title, job.Company, inserted > 0
+
+	n, qerr := p.EnqueueExtraction(ctx, ids, false, 10)
+	switch {
+	case qerr != nil && llm.IsPermanent(qerr):
+		res.Warning = "İlan eklendi ama ayrıştırma için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)."
+	case qerr != nil:
+		return res, qerr
+	default:
+		res.Queued = n > 0
+	}
+	return res, nil
+}
+
+func firstNonEmpty(s ...string) string {
+	for _, v := range s {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}

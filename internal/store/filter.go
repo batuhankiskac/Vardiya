@@ -24,6 +24,7 @@ const (
 	dimCompanies = "companies"
 	dimSources   = "sources"
 	dimStates    = "states"
+	dimRoles     = "roles"
 )
 
 // FTSQuery turns free user text into a safe FTS5 MATCH expression: every
@@ -91,6 +92,9 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 			inClause("j.user_state", toStrings(f.States), &where, &args)
 		}
 	}
+	if skip != dimRoles {
+		inClause("j.role_category", f.RoleCategories, &where, &args)
+	}
 	if f.HideClosed {
 		where = append(where, "j.closed = 0")
 	}
@@ -128,7 +132,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		return out, err
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
-		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state
+		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state,
+		j.role_category, j.extraction_status, j.deadline_at
 		FROM jobs j WHERE `+where+` ORDER BY `+orderBy(f.Sort)+` LIMIT ? OFFSET ?`,
 		append(args, p.Limit, p.Offset)...)
 	if err != nil {
@@ -139,7 +144,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		var src, remote, et, state string
 		var closed int
 		if err := rows.Scan(&js.ID, &js.Title, &js.Company, &js.CompanySlug, &src, &js.LocationText,
-			&js.City, &js.Country, &remote, &et, &js.PostedAt, &js.FirstSeenAt, &closed, &state); err != nil {
+			&js.City, &js.Country, &remote, &et, &js.PostedAt, &js.FirstSeenAt, &closed, &state,
+			&js.RoleCategory, &js.ExtractionStatus, &js.DeadlineAt); err != nil {
 			rows.Close()
 			return out, err
 		}
@@ -189,6 +195,9 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		return out, err
 	}
 	if out.Facets.States, err = facet(dimStates, "j.user_state", "j.user_state"); err != nil {
+		return out, err
+	}
+	if out.Facets.Roles, err = facet(dimRoles, "j.role_category", "j.role_category"); err != nil {
 		return out, err
 	}
 	return out, nil

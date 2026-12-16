@@ -3,7 +3,7 @@ import { JobService, model } from "../../lib/api";
 
 const PAGE = 200;
 
-const emptyFacets: model.Facets = { types: [], remote: [], cities: [], countries: [], companies: [], sources: [], states: [] };
+const emptyFacets: model.Facets = { types: [], remote: [], cities: [], countries: [], companies: [], sources: [], states: [], roles: [] };
 
 export interface JobsState {
   items: model.JobSummary[];

@@ -1,13 +1,14 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { EyeOff, ExternalLink, Send, Star, Eye } from "lucide-react";
-import { JobService, SystemService, model } from "../../lib/api";
+import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle } from "lucide-react";
+import { JobService, PipelineService, SystemService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
 import { formatDate, relativeTime } from "../../lib/format";
-import { countryLabel, label, remoteLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { errText } from "../../lib/errors";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 import { placeText } from "./JobList";
@@ -34,9 +35,134 @@ function interceptLinks(e: MouseEvent<HTMLDivElement>) {
   openExternal(a.getAttribute("href") ?? "");
 }
 
+function Chips({ items, tone }: { items: string[]; tone: "accent" | "outline" }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      {items.map((s) => (
+        <Badge key={s} tone={tone}>
+          {s}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
+/** Extracted fields: summary, skills, requirements, evidence, status. */
+function ExtractionPanel({ job, onChanged }: { job: model.Job; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const done = job.extractionStatus === "done";
+  const req = job.requirements;
+  const reqRows: Array<[string, string]> = [];
+  if (req.classYears) reqRows.push(["Sınıf", req.classYears]);
+  if (req.gpaMin > 0) reqRows.push(["Not ortalaması", `en az ${req.gpaMin.toLocaleString("tr-TR")}`]);
+  if (req.graduationWindow) reqRows.push(["Mezuniyet", req.graduationWindow]);
+  if ((req.languages ?? []).length) reqRows.push(["Dil", (req.languages ?? []).join(", ")]);
+  const other = req.other ?? [];
+  const skillsReq = job.skillsRequired ?? [];
+  const skillsNice = job.skillsNice ?? [];
+  const evidence = job.evidence ?? [];
+
+  const run = () => {
+    setBusy(true);
+    setError("");
+    PipelineService.ExtractJobs([job.id], done)
+      .then(onChanged)
+      .catch((e) => setError(errText(e)))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <section className="mt-4 rounded-lg border border-border bg-panel/60 px-3.5 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-[11px] font-semibold tracking-wide text-subtle uppercase">Ayrıştırılan bilgiler</h3>
+        <Badge tone={done ? "success" : job.extractionStatus === "failed" ? "danger" : "outline"}>
+          {extractionLabels[job.extractionStatus] ?? job.extractionStatus}
+        </Badge>
+        {done && job.extractedAt && <span className="text-[11px] text-subtle">{formatDate(job.extractedAt)}</span>}
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto"
+          disabled={busy || job.extractionStatus === "queued"}
+          onClick={run}
+          title={done ? "Yeniden ayrıştır (önbellekten gelir)" : "Bu ilanı ayrıştır"}
+        >
+          <Sparkles size={12} />
+          {done ? "Yeniden ayrıştır" : "Ayrıştır"}
+        </Button>
+      </div>
+      {(error || job.extractionStatus === "failed") && (
+        <div className="mt-2 flex items-start gap-1.5 text-[12px] text-danger">
+          <AlertCircle size={13} className="mt-0.5 shrink-0" />
+          <span className="selectable">{error || job.extractionError}</span>
+        </div>
+      )}
+      {!done && job.extractionStatus !== "failed" && !error && (
+        <p className="mt-2 text-[12px] text-subtle">
+          {job.extractionStatus === "queued" ? "Sırada, birazdan hazır olur." : "Bu ilan henüz ayrıştırılmadı: yetenekler, koşullar ve özet burada görünecek."}
+        </p>
+      )}
+      {done && (
+        <div className="mt-2.5 space-y-3">
+          {job.summary && <p className="selectable text-[13px] leading-relaxed">{job.summary}</p>}
+          {skillsReq.length > 0 && (
+            <div>
+              <div className="mb-1 text-[11px] text-subtle">Aranan yetenekler</div>
+              <Chips items={skillsReq} tone="accent" />
+            </div>
+          )}
+          {skillsNice.length > 0 && (
+            <div>
+              <div className="mb-1 text-[11px] text-subtle">Artı olacak yetenekler</div>
+              <Chips items={skillsNice} tone="outline" />
+            </div>
+          )}
+          {(reqRows.length > 0 || other.length > 0) && (
+            <div>
+              <div className="mb-1 text-[11px] text-subtle">Koşullar</div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-[12.5px]">
+                {reqRows.map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-muted">{k}</dt>
+                    <dd className="selectable">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {other.length > 0 && (
+                <ul className="selectable mt-1 list-disc space-y-0.5 pl-4 text-[12.5px]">
+                  {other.map((o) => (
+                    <li key={o}>{o}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {reqRows.length === 0 && other.length === 0 && skillsReq.length === 0 && (
+            <p className="text-[12px] text-subtle">İlanda belirgin bir koşul ya da yetenek bulunamadı.</p>
+          )}
+          {evidence.length > 0 && (
+            <details className="text-[12px]">
+              <summary className="cursor-default text-muted hover:text-fg">Kanıt alıntıları ({evidence.length})</summary>
+              <ul className="mt-1.5 space-y-1">
+                {evidence.map((e) => (
+                  <li key={e.field} className="selectable">
+                    <span className="text-subtle">{evidenceFieldLabels[e.field] ?? e.field}:</span> <q className="text-muted">{e.quote}</q>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function JobDetail({ jobId, version, onSetState }: Props) {
   const [job, setJob] = useState<model.Job | null>(null);
   const [error, setError] = useState("");
+  const [local, setLocal] = useState(0);
 
   useEffect(() => {
     if (jobId == null) {
@@ -54,7 +180,7 @@ export function JobDetail({ jobId, version, onSetState }: Props) {
     return () => {
       alive = false;
     };
-  }, [jobId, version]);
+  }, [jobId, version, local]);
 
   const header = <div className={cn("shrink-0", headerClass)} style={dragStyle} />;
 
@@ -103,7 +229,8 @@ export function JobDetail({ jobId, version, onSetState }: Props) {
             </Badge>
             <Badge tone={job.remote === "remote" ? "warning" : "outline"}>{label(remoteLabels, job.remote)}</Badge>
             {job.country && <Badge tone="outline">{countryLabel(job.country)}</Badge>}
-            {job.seniority && job.seniority !== "intern" && <Badge tone="outline">{job.seniority}</Badge>}
+            {job.roleCategory && job.roleCategory !== "other" && <Badge tone="outline">{label(roleLabels, job.roleCategory)}</Badge>}
+            {job.seniority && job.seniority !== "intern" && <Badge tone="outline">{label(seniorityLabels, job.seniority)}</Badge>}
             <Badge tone="outline">{label(sourceLabels, job.source)}</Badge>
             {job.closed && <Badge tone="danger">Kapandı</Badge>}
             {saved && <Badge tone="warning">Kaydedildi</Badge>}
@@ -141,6 +268,8 @@ export function JobDetail({ jobId, version, onSetState }: Props) {
               {hidden ? "Göster" : "Gizle"}
             </Button>
           </div>
+
+          <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} />
 
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[12px]">
             {job.postedAt && (

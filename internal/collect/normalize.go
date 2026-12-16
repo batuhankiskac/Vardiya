@@ -9,6 +9,7 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -44,9 +45,41 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	j.Remote = ClassifyRemote(title, loc, r.RemoteHint)
 	j.City, j.Country = ResolvePlace(loc, r.CityHint, r.CountryHint)
 	j.Language = DetectLanguage(title + " " + descText)
+	j.RoleCategory = roles.FromTitle(title, j.Department)
+	j.FieldSrc = structuredSources(j, r)
 	j.CanonicalKey = CanonicalKey(c.Slug, title, j.City)
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
 	return j
+}
+
+// structuredSources marks fields that carry a value taken from JSON-LD.
+func structuredSources(j model.Job, r sources.RawJob) map[string]string {
+	src := map[string]string{}
+	for _, f := range r.Structured {
+		switch f {
+		case "employment_type":
+			if j.EmploymentType != model.EmploymentUnknown && j.EmploymentType == r.EmploymentHint {
+				src[f] = "jsonld"
+			}
+		case "city":
+			if j.City != "" {
+				src[f] = "jsonld"
+			}
+		case "country":
+			if j.Country != "" {
+				src[f] = "jsonld"
+			}
+		case "deadline":
+			if j.DeadlineAt != "" {
+				src[f] = "jsonld"
+			}
+		case "remote":
+			if j.Remote != model.RemoteUnknown {
+				src[f] = "jsonld"
+			}
+		}
+	}
+	return src
 }
 
 // CanonicalKey is normalized(company) | normalized(title) | normalized(city).

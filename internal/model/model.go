@@ -39,6 +39,8 @@ const (
 	ATSWorkable        ATS = "workable"
 	ATSSmartRecruiters ATS = "smartrecruiters"
 	ATSRecruitee       ATS = "recruitee"
+	ATSYouthall        ATS = "youthall"
+	ATSManual          ATS = "manual" // added by the user through "URL ile ekle"
 )
 
 // Remote is the work-place mode of a job.
@@ -133,10 +135,48 @@ type Job struct {
 	Closed          bool           `json:"closed"`
 	UserState       UserState      `json:"userState"`
 	Notes           string         `json:"notes"`
+
+	// Extraction results (see internal/pipeline). Zero values mean "unknown".
+	RoleCategory     string       `json:"roleCategory"`
+	Summary          string       `json:"summary"` // one-line Turkish summary
+	SkillsRequired   []string     `json:"skillsRequired"`
+	SkillsNice       []string     `json:"skillsNice"`
+	Requirements     Requirements `json:"requirements"`
+	Evidence         []Evidence   `json:"evidence"`
+	ExtractedAt      string       `json:"extractedAt"`
+	ExtractionStatus string       `json:"extractionStatus"` // "" | queued | done | failed
+	ExtractionError  string       `json:"extractionError"`
+	// FieldSrc records who decided a field: "jsonld", "llm" or "user".
+	// Fields not listed come from the board / title heuristics.
+	FieldSrc map[string]string `json:"fieldSrc"`
+
 	// Postings lists every board posting merged into this job (dedup keeps
 	// all of them). The collector fills it with at least the primary posting.
 	Postings []Posting `json:"postings"`
 }
+
+// Requirements are eligibility conditions extracted from the posting text.
+type Requirements struct {
+	ClassYears       string   `json:"classYears"`       // e.g. "3. sınıf", "3-4. sınıf"
+	GPAMin           float64  `json:"gpaMin"`           // 0 = not stated
+	GraduationWindow string   `json:"graduationWindow"` // e.g. "2026 mezunu"
+	Languages        []string `json:"languages"`        // e.g. "İngilizce (iyi)"
+	Other            []string `json:"other"`            // short free-form conditions
+}
+
+// Evidence is a verbatim quote from the posting backing a non-obvious field.
+type Evidence struct {
+	Field string `json:"field"`
+	Quote string `json:"quote"`
+}
+
+// Extraction status values stored in jobs.extraction_status.
+const (
+	ExtractionNone   = ""
+	ExtractionQueued = "queued"
+	ExtractionDone   = "done"
+	ExtractionFailed = "failed"
+)
 
 // Posting is one board entry (source + id + URL) that maps to a job.
 type Posting struct {
@@ -163,6 +203,10 @@ type JobSummary struct {
 	FirstSeenAt    string         `json:"firstSeenAt"`
 	Closed         bool           `json:"closed"`
 	UserState      UserState      `json:"userState"`
+	RoleCategory   string         `json:"roleCategory"`
+	// ExtractionStatus mirrors Job.ExtractionStatus for the list badge.
+	ExtractionStatus string `json:"extractionStatus"`
+	DeadlineAt       string `json:"deadlineAt"`
 }
 
 // JobFilter is the inbox filter. Empty slices mean "no constraint".
@@ -174,7 +218,9 @@ type JobFilter struct {
 	Companies []string         `json:"companies"` // company slugs
 	Sources   []ATS            `json:"sources"`
 	States    []UserState      `json:"states"` // empty = everything except hidden
-	Query     string           `json:"query"`
+	// RoleCategories restricts to these role categories (empty = all).
+	RoleCategories []string `json:"roleCategories"`
+	Query          string   `json:"query"`
 	// HideClosed drops jobs that disappeared from their board.
 	HideClosed bool `json:"hideClosed"`
 	// Sort: "newest" (posted, falling back to first seen; default) or "first_seen".
@@ -204,6 +250,7 @@ type Facets struct {
 	Companies []FacetCount `json:"companies"`
 	Sources   []FacetCount `json:"sources"`
 	States    []FacetCount `json:"states"`
+	Roles     []FacetCount `json:"roles"`
 }
 
 // JobList is one page of results plus totals and facets.
@@ -236,4 +283,58 @@ type FetchProgress struct {
 	LastError  string `json:"lastError"` // most recent error message, if any
 	StartedAt  string `json:"startedAt"`
 	FinishedAt string `json:"finishedAt"`
+}
+
+// ProviderConfig is one configured LLM provider. The API key is never part
+// of it: keys live in the OS keychain, keyed by ID.
+type ProviderConfig struct {
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	Kind           string `json:"kind"`   // openai | anthropic | cli_claude | cli_vibe | cli_opencode
+	Preset         string `json:"preset"` // preset id used to prefill the form ("" = custom)
+	BaseURL        string `json:"baseUrl"`
+	Model          string `json:"model"` // default model of the provider
+	CLIPath        string `json:"cliPath"`
+	MaxConcurrency int    `json:"maxConcurrency"` // 0 = kind default
+}
+
+// UsageRecord is one row of llm_usage.
+type UsageRecord struct {
+	TS         string
+	ProviderID string
+	Model      string
+	Task       string
+	TokensIn   int
+	TokensOut  int
+	CostUSD    float64
+	CostKnown  bool
+	DurationMs int64
+	OK         bool
+	CacheHit   bool
+	Error      string
+}
+
+// UsageSummary aggregates usage of one provider+model for the settings screen.
+type UsageSummary struct {
+	ProviderID string  `json:"providerId"`
+	Model      string  `json:"model"`
+	Calls      int     `json:"calls"`
+	CacheHits  int     `json:"cacheHits"`
+	Errors     int     `json:"errors"`
+	TokensIn   int     `json:"tokensIn"`
+	TokensOut  int     `json:"tokensOut"`
+	CostUSD    float64 `json:"costUsd"`
+	CostKnown  bool    `json:"costKnown"` // false for subscription CLIs / unknown prices
+}
+
+// PipelineProgress is emitted on "pipeline:progress" while the job queue works.
+type PipelineProgress struct {
+	Active    bool   `json:"active"`  // anything pending or running
+	Pending   int    `json:"pending"` // waiting (incl. scheduled retries)
+	Running   int    `json:"running"`
+	Done      int    `json:"done"`   // finished since this batch started
+	Failed    int    `json:"failed"` // gave up since this batch started
+	Total     int    `json:"total"`  // pending + running + done + failed
+	LastError string `json:"lastError"`
+	Current   string `json:"current"` // title of the job being processed
 }

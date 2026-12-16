@@ -11,6 +11,7 @@ import { FilterPanel } from "./FilterPanel";
 import { JobList, type JobListHandle } from "./JobList";
 import { JobDetail, openExternal } from "./JobDetail";
 import { useJobs } from "./useJobs";
+import { ExtractBar } from "./ExtractBar";
 
 // Bindings are generated as interfaces (wails3 build passes -i), so values
 // are plain objects and Go nil slices arrive as null.
@@ -22,6 +23,7 @@ const defaultFilter = (): model.JobFilter => ({
   companies: [],
   sources: [],
   states: [],
+  roleCategories: [],
   query: "",
   hideClosed: true,
   sort: "newest",
@@ -34,10 +36,11 @@ function isTyping(e: KeyboardEvent): boolean {
 
 interface Props {
   progress: model.FetchProgress;
+  pipeline: model.PipelineProgress;
   active: boolean;
 }
 
-export function InboxPage({ progress, active }: Props) {
+export function InboxPage({ progress, pipeline, active }: Props) {
   const [filter, setFilter] = useState<model.JobFilter>(defaultFilter);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -64,6 +67,20 @@ export function InboxPage({ progress, active }: Props) {
       reload();
     }
   }, [progress.running, progress.done, progress.startedAt, reload]);
+
+  // Extraction results change badges, role categories and details: refetch
+  // the list (and the open detail) as items finish and when the queue drains.
+  const finished = pipeline.done + pipeline.failed;
+  const lastFinished = useRef(0);
+  useEffect(() => {
+    if (finished === lastFinished.current) return;
+    lastFinished.current = finished;
+    const t = setTimeout(() => {
+      reload();
+      setDetailVersion((v) => v + 1);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [finished, pipeline.active, reload]);
 
   // Keep a valid selection: first row by default, or the row that took the
   // place of a job that left the list (hidden / filtered out).
@@ -205,6 +222,20 @@ export function InboxPage({ progress, active }: Props) {
           />
         </div>
         <Separator />
+        <ExtractBar
+          filter={filter}
+          selectedId={selectedId}
+          onQueued={() => {
+            reload();
+            setDetailVersion((v) => v + 1);
+          }}
+          onAdded={(id) => {
+            setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
+            setQuery("");
+            setSelectedId(id);
+            reload();
+          }}
+        />
         {jobs.error && <div className="px-3 py-2 text-[12px] text-danger">{jobs.error}</div>}
         {items.length === 0 && !jobs.loading ? (
           <div className="flex flex-1 items-center justify-center px-6 text-center text-[13px] text-subtle">{emptyText}</div>

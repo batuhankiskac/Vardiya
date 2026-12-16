@@ -16,6 +16,12 @@ export enum ATS {
     ATSWorkable = "workable",
     ATSSmartRecruiters = "smartrecruiters",
     ATSRecruitee = "recruitee",
+    ATSYouthall = "youthall",
+
+    /**
+     * added by the user through "URL ile ekle"
+     */
+    ATSManual = "manual",
 };
 
 /**
@@ -89,6 +95,14 @@ export enum EmploymentType {
 };
 
 /**
+ * Evidence is a verbatim quote from the posting backing a non-obvious field.
+ */
+export interface Evidence {
+    "field": string;
+    "quote": string;
+}
+
+/**
  * FacetCount is one value of a facet with the number of jobs matching the
  * current filter when this facet's own constraint is ignored.
  */
@@ -109,6 +123,7 @@ export interface Facets {
     "companies": FacetCount[] | null;
     "sources": FacetCount[] | null;
     "states": FacetCount[] | null;
+    "roles": FacetCount[] | null;
 }
 
 /**
@@ -200,6 +215,33 @@ export interface Job {
     "notes": string;
 
     /**
+     * Extraction results (see internal/pipeline). Zero values mean "unknown".
+     */
+    "roleCategory": string;
+
+    /**
+     * one-line Turkish summary
+     */
+    "summary": string;
+    "skillsRequired": string[] | null;
+    "skillsNice": string[] | null;
+    "requirements": Requirements;
+    "evidence": Evidence[] | null;
+    "extractedAt": string;
+
+    /**
+     * "" | queued | done | failed
+     */
+    "extractionStatus": string;
+    "extractionError": string;
+
+    /**
+     * FieldSrc records who decided a field: "jsonld", "llm" or "user".
+     * Fields not listed come from the board / title heuristics.
+     */
+    "fieldSrc": { [_ in string]?: string } | null;
+
+    /**
      * Postings lists every board posting merged into this job (dedup keeps
      * all of them). The collector fills it with at least the primary posting.
      */
@@ -225,6 +267,11 @@ export interface JobFilter {
      * empty = everything except hidden
      */
     "states": UserState[] | null;
+
+    /**
+     * RoleCategories restricts to these role categories (empty = all).
+     */
+    "roleCategories": string[] | null;
     "query": string;
 
     /**
@@ -265,6 +312,13 @@ export interface JobSummary {
     "firstSeenAt": string;
     "closed": boolean;
     "userState": UserState;
+    "roleCategory": string;
+
+    /**
+     * ExtractionStatus mirrors Job.ExtractionStatus for the list badge.
+     */
+    "extractionStatus": string;
+    "deadlineAt": string;
 }
 
 /**
@@ -276,6 +330,43 @@ export interface Page {
 }
 
 /**
+ * PipelineProgress is emitted on "pipeline:progress" while the job queue works.
+ */
+export interface PipelineProgress {
+    /**
+     * anything pending or running
+     */
+    "active": boolean;
+
+    /**
+     * waiting (incl. scheduled retries)
+     */
+    "pending": number;
+    "running": number;
+
+    /**
+     * finished since this batch started
+     */
+    "done": number;
+
+    /**
+     * gave up since this batch started
+     */
+    "failed": number;
+
+    /**
+     * pending + running + done + failed
+     */
+    "total": number;
+    "lastError": string;
+
+    /**
+     * title of the job being processed
+     */
+    "current": string;
+}
+
+/**
  * Posting is one board entry (source + id + URL) that maps to a job.
  */
 export interface Posting {
@@ -284,6 +375,37 @@ export interface Posting {
     "url": string;
     "applyUrl": string;
     "active": boolean;
+}
+
+/**
+ * ProviderConfig is one configured LLM provider. The API key is never part
+ * of it: keys live in the OS keychain, keyed by ID.
+ */
+export interface ProviderConfig {
+    "id": string;
+    "name": string;
+
+    /**
+     * openai | anthropic | cli_claude | cli_vibe | cli_opencode
+     */
+    "kind": string;
+
+    /**
+     * preset id used to prefill the form ("" = custom)
+     */
+    "preset": string;
+    "baseUrl": string;
+
+    /**
+     * default model of the provider
+     */
+    "model": string;
+    "cliPath": string;
+
+    /**
+     * 0 = kind default
+     */
+    "maxConcurrency": number;
 }
 
 /**
@@ -300,6 +422,36 @@ export enum Remote {
     RemoteRemote = "remote",
     RemoteUnknown = "unknown",
 };
+
+/**
+ * Requirements are eligibility conditions extracted from the posting text.
+ */
+export interface Requirements {
+    /**
+     * e.g. "3. sınıf", "3-4. sınıf"
+     */
+    "classYears": string;
+
+    /**
+     * 0 = not stated
+     */
+    "gpaMin": number;
+
+    /**
+     * e.g. "2026 mezunu"
+     */
+    "graduationWindow": string;
+
+    /**
+     * e.g. "İngilizce (iyi)"
+     */
+    "languages": string[] | null;
+
+    /**
+     * short free-form conditions
+     */
+    "other": string[] | null;
+}
 
 /**
  * SourceStatus is one row of the Sources screen.
@@ -332,6 +484,25 @@ export interface SourceStatus {
      */
     "lastError": string;
     "lastDurationMs": number;
+}
+
+/**
+ * UsageSummary aggregates usage of one provider+model for the settings screen.
+ */
+export interface UsageSummary {
+    "providerId": string;
+    "model": string;
+    "calls": number;
+    "cacheHits": number;
+    "errors": number;
+    "tokensIn": number;
+    "tokensOut": number;
+    "costUsd": number;
+
+    /**
+     * false for subscription CLIs / unknown prices
+     */
+    "costKnown": boolean;
 }
 
 /**

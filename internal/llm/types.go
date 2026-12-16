@@ -1,0 +1,171 @@
+// Package llm is the provider-independent LLM layer: one Provider interface,
+// adapters (OpenAI-compatible, Anthropic, CLI wrappers), and a Manager that
+// adds routing, retries, concurrency limits, structured-output repair, an
+// SQLite cache and usage logging.
+//
+// Invariants:
+//   - API keys come from the OS keychain (KeyStore) and are never logged,
+//     stored in SQLite or sent to the frontend.
+//   - CLI adapters only spawn the user's installed binary; they never read
+//     its credentials and never pass ANTHROPIC_API_KEY to `claude` (that
+//     would silently switch from the user's subscription to API billing).
+//   - Adapters return raw model text; Manager owns JSON extraction, schema
+//     validation and the single repair retry.
+package llm
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+)
+
+// Kind identifies an adapter family.
+type Kind string
+
+const (
+	KindOpenAI      Kind = "openai" // any OpenAI-compatible endpoint
+	KindAnthropic   Kind = "anthropic"
+	KindCLIClaude   Kind = "cli_claude"
+	KindCLIVibe     Kind = "cli_vibe"
+	KindCLIOpenCode Kind = "cli_opencode"
+)
+
+// IsCLI reports whether the kind spawns a local process (subscription based).
+func (k Kind) IsCLI() bool {
+	return k == KindCLIClaude || k == KindCLIVibe || k == KindCLIOpenCode
+}
+
+// Task classes used by routing (see Manager.Route).
+const (
+	ClassBulk    = "bulk"    // extraction, matching prefilter: cheap and many
+	ClassQuality = "quality" // CV / cover letters: few and important
+)
+
+// Request is one completion. Schema (a JSON Schema document) asks for a JSON
+// object; leave it nil for free text.
+type Request struct {
+	Model       string
+	System      string
+	User        string
+	Schema      json.RawMessage
+	SchemaName  string // identifier for providers that name schemas
+	MaxTokens   int
+	Temperature *float64
+	Timeout     time.Duration
+}
+
+// Usage counts tokens of one call.
+type Usage struct {
+	In       int
+	Out      int
+	CachedIn int
+}
+
+// Response is one completion result.
+type Response struct {
+	Text      string          // raw text from the model
+	JSON      json.RawMessage // set when a Schema was requested: validated JSON
+	Usage     Usage
+	CostUSD   float64
+	CostKnown bool // false when the price is unknown or the call is subscription based
+	Provider  string
+	Model     string
+	Duration  time.Duration
+	Cached    bool
+}
+
+// Provider is one configured LLM backend.
+type Provider interface {
+	ID() string
+	Kind() Kind
+	// NativeSchema reports whether Complete enforces Request.Schema itself.
+	// When false the Manager adds JSON instructions to the prompt.
+	NativeSchema() bool
+	Complete(ctx context.Context, r Request) (Response, error)
+	// Embed is optional; adapters without embeddings return ErrUnsupported.
+	Embed(ctx context.Context, model string, in []string) ([][]float32, error)
+}
+
+// ErrUnsupported is returned by Embed on adapters without embeddings.
+var ErrUnsupported = errors.New("llm: operation not supported by this provider")
+
+// APIError is an HTTP-level failure; Manager decides retries from it.
+type APIError struct {
+	Status     int
+	Message    string
+	RetryAfter time.Duration
+}
+
+func (e *APIError) Error() string {
+	if e.Message == "" {
+		return "HTTP " + itoa(e.Status)
+	}
+	return "HTTP " + itoa(e.Status) + ": " + e.Message
+}
+
+// Retryable reports whether the same request may succeed later.
+func (e *APIError) Retryable() bool {
+	switch e.Status {
+	case 408, 409, 425, 429:
+		return true
+	}
+	return e.Status >= 500
+}
+
+// retryable is implemented by errors that know whether a retry makes sense.
+type retryable interface{ Retryable() bool }
+
+// isRetryable classifies any error: context errors never, APIError by status,
+// other errors (network) yes, errors marked permanent no.
+func isRetryable(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var p *permanentError
+	if errors.As(err, &p) {
+		return false
+	}
+	var r retryable
+	if errors.As(err, &r) {
+		return r.Retryable()
+	}
+	return true
+}
+
+type permanentError struct{ err error }
+
+func (e *permanentError) Error() string { return e.err.Error() }
+func (e *permanentError) Unwrap() error { return e.err }
+
+// IsPermanent reports whether err is marked as not worth retrying (bad key,
+// no provider configured, invalid output after repair ...).
+func IsPermanent(err error) bool {
+	var p *permanentError
+	return errors.As(err, &p)
+}
+
+// Permanent wraps err so Manager does not retry it.
+func Permanent(err error) error { return &permanentError{err: err} }
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		b[i] = '-'
+	}
+	return string(b[i:])
+}

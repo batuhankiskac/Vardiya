@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A Vardiya application
+Name=Vardiya
+Comment=Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması
 # The Exec line includes %u to pass the URL to the application
 Exec=/usr/local/bin/vardiya %u
 Terminal=false

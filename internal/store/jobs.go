@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -110,6 +111,36 @@ func (s *Store) TouchCompany(ctx context.Context, companySlug, seenAt string) er
 	return tx.Commit()
 }
 
+// protectedFields are the columns an extraction or the user may decide; a
+// board refresh must not overwrite them once field_src says "llm" or "user".
+var protectedFields = []string{"employment_type", "remote", "city", "country", "seniority", "language", "role_category", "deadline"}
+
+// IsProtected reports whether src is a rank the collector must not override.
+func IsProtected(src string) bool { return src == SrcLLM || src == SrcUser }
+
+// field_src values, ordered by rank: user > jsonld > llm > (board/heuristic).
+const (
+	SrcUser   = "user"
+	SrcJSONLD = "jsonld"
+	SrcLLM    = "llm"
+)
+
+func parseFieldSrc(s string) map[string]string {
+	m := map[string]string{}
+	if s != "" {
+		_ = json.Unmarshal([]byte(s), &m)
+	}
+	return m
+}
+
+func encodeFieldSrc(m map[string]string) string {
+	if len(m) == 0 {
+		return "{}"
+	}
+	b, _ := json.Marshal(m)
+	return string(b)
+}
+
 func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id int64, inserted bool, err error) {
 	err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ?`, j.CanonicalKey).Scan(&id)
 	switch {
@@ -117,12 +148,12 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		r, err := tx.ExecContext(ctx, `INSERT INTO jobs(canonical_key, source, source_id, url, apply_url, title, company,
 			company_slug, department, location_text, city, country, remote, employment_type, seniority,
 			description_html, description_text, posted_at, deadline_at, salary_text, language,
-			first_seen_at, last_seen_at, closed, user_state)
-			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'new')`,
+			first_seen_at, last_seen_at, closed, user_state, role_category, field_src)
+			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'new',?,?)`,
 			j.CanonicalKey, string(j.Source), j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company,
 			j.CompanySlug, j.Department, j.LocationText, j.City, j.Country, string(j.Remote), string(j.EmploymentType), j.Seniority,
 			j.DescriptionHTML, j.DescriptionText, j.PostedAt, j.DeadlineAt, j.SalaryText, j.Language,
-			seenAt, seenAt)
+			seenAt, seenAt, j.RoleCategory, encodeFieldSrc(j.FieldSrc))
 		if err != nil {
 			return 0, false, err
 		}
@@ -131,6 +162,50 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	case err != nil:
 		return 0, false, err
 	}
+
+	// Keep what an extraction or the user decided (field_src), and record
+	// fresh structured-data (jsonld) provenance for the rest.
+	var cur struct {
+		et, remote, city, country, seniority, language, role, deadline, src string
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT employment_type, remote, city, country, seniority, language,
+		role_category, deadline_at, field_src FROM jobs WHERE id = ?`, id).Scan(
+		&cur.et, &cur.remote, &cur.city, &cur.country, &cur.seniority, &cur.language, &cur.role, &cur.deadline, &cur.src); err != nil {
+		return 0, false, err
+	}
+	src := parseFieldSrc(cur.src)
+	if IsProtected(src["employment_type"]) {
+		j.EmploymentType = model.EmploymentType(cur.et)
+	}
+	if IsProtected(src["remote"]) {
+		j.Remote = model.Remote(cur.remote)
+	}
+	if IsProtected(src["city"]) {
+		j.City = cur.city
+	}
+	if IsProtected(src["country"]) {
+		j.Country = cur.country
+	}
+	if IsProtected(src["seniority"]) {
+		j.Seniority = cur.seniority
+	}
+	if IsProtected(src["language"]) {
+		j.Language = cur.language
+	}
+	if IsProtected(src["role_category"]) || j.RoleCategory == "" {
+		j.RoleCategory = cur.role
+	}
+	if IsProtected(src["deadline"]) {
+		j.DeadlineAt = cur.deadline
+	}
+	for _, f := range protectedFields {
+		if !IsProtected(src[f]) {
+			if v, ok := j.FieldSrc[f]; ok {
+				src[f] = v
+			}
+		}
+	}
+
 	// posted_at/deadline_at only move when the board provides a value, so a
 	// board that drops the field does not erase what we knew.
 	_, err = tx.ExecContext(ctx, `UPDATE jobs SET source = ?, source_id = ?, url = ?, apply_url = ?, title = ?, company = ?,
@@ -138,13 +213,13 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		description_html = ?, description_text = ?,
 		posted_at = CASE WHEN ? <> '' THEN ? ELSE posted_at END,
 		deadline_at = CASE WHEN ? <> '' THEN ? ELSE deadline_at END,
-		salary_text = ?, language = ?, last_seen_at = ?, closed = 0
+		salary_text = ?, language = ?, last_seen_at = ?, closed = 0, role_category = ?, field_src = ?
 		WHERE id = ?`,
 		string(j.Source), j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company,
 		j.Department, j.LocationText, j.City, j.Country, string(j.Remote), string(j.EmploymentType), j.Seniority,
 		j.DescriptionHTML, j.DescriptionText,
 		j.PostedAt, j.PostedAt, j.DeadlineAt, j.DeadlineAt,
-		j.SalaryText, j.Language, seenAt, id)
+		j.SalaryText, j.Language, seenAt, j.RoleCategory, encodeFieldSrc(src), id)
 	return id, false, err
 }
 
@@ -162,20 +237,30 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	var j model.Job
 	var src, remote, et, state string
 	var closed int
+	var skillsReq, skillsNice, reqs, evidence, fieldSrc string
 	err := s.db.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, url, apply_url, title, company,
 		company_slug, department, location_text, city, country, remote, employment_type, seniority,
 		description_html, description_text, posted_at, deadline_at, salary_text, language,
-		first_seen_at, last_seen_at, closed, user_state, notes FROM jobs WHERE id = ?`, id).Scan(
+		first_seen_at, last_seen_at, closed, user_state, notes,
+		role_category, summary, COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''),
+		evidence, COALESCE(extracted_at,''), extraction_status, extraction_error, field_src FROM jobs WHERE id = ?`, id).Scan(
 		&j.ID, &j.CanonicalKey, &src, &j.SourceID, &j.URL, &j.ApplyURL, &j.Title, &j.Company,
 		&j.CompanySlug, &j.Department, &j.LocationText, &j.City, &j.Country, &remote, &et, &j.Seniority,
 		&j.DescriptionHTML, &j.DescriptionText, &j.PostedAt, &j.DeadlineAt, &j.SalaryText, &j.Language,
-		&j.FirstSeenAt, &j.LastSeenAt, &closed, &state, &j.Notes)
+		&j.FirstSeenAt, &j.LastSeenAt, &closed, &state, &j.Notes,
+		&j.RoleCategory, &j.Summary, &skillsReq, &skillsNice, &reqs,
+		&evidence, &j.ExtractedAt, &j.ExtractionStatus, &j.ExtractionError, &fieldSrc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, ErrNotFound
 	}
 	if err != nil {
 		return j, err
 	}
+	j.SkillsRequired = decodeList(skillsReq)
+	j.SkillsNice = decodeList(skillsNice)
+	j.Requirements = decodeRequirements(reqs)
+	j.Evidence = decodeEvidence(evidence)
+	j.FieldSrc = parseFieldSrc(fieldSrc)
 	j.Source, j.Remote, j.EmploymentType, j.UserState, j.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
 	rows, err := s.db.QueryContext(ctx, `SELECT source, source_id, url, apply_url, active FROM job_sources WHERE job_id = ? ORDER BY active DESC, first_seen_at`, id)
 	if err != nil {

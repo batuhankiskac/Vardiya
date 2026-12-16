@@ -1,0 +1,112 @@
+package llm
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	anthropic "github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+)
+
+// Anthropic is the native Messages API adapter. Structured output uses
+// output_config.format (json_schema).
+type Anthropic struct {
+	PID        string
+	BaseURL    string // optional override (tests, proxies)
+	APIKey     string
+	HTTPClient *http.Client
+
+	client anthropic.Client
+}
+
+// NewAnthropic builds the adapter; an empty baseURL uses the public API.
+func NewAnthropic(id, baseURL, apiKey string) *Anthropic {
+	a := &Anthropic{PID: id, BaseURL: baseURL, APIKey: apiKey}
+	// The key goes into the documented x-api-key header by hand: the SDK's
+	// WithAPIKey would send it as an OAuth-style bearer token, and its
+	// credential discovery would also pick up ANTHROPIC_API_KEY from the
+	// environment, which must not decide which key is used.
+	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithHeader("X-Api-Key", apiKey), option.WithMaxRetries(0)}
+	if baseURL != "" {
+		opts = append(opts, option.WithBaseURL(baseURL))
+	} else {
+		opts = append(opts, option.WithEnvironmentProduction())
+	}
+	a.client = anthropic.NewClient(opts...)
+	return a
+}
+
+func (a *Anthropic) ID() string         { return a.PID }
+func (a *Anthropic) Kind() Kind         { return KindAnthropic }
+func (a *Anthropic) NativeSchema() bool { return true }
+
+func (a *Anthropic) Complete(ctx context.Context, r Request) (Response, error) {
+	if r.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, r.Timeout)
+		defer cancel()
+	}
+	max := r.MaxTokens
+	if max <= 0 {
+		max = 2048
+	}
+	p := anthropic.MessageNewParams{
+		Model:     anthropic.Model(r.Model),
+		MaxTokens: int64(max),
+		Messages:  []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(r.User))},
+	}
+	if r.System != "" {
+		p.System = []anthropic.TextBlockParam{{Text: r.System}}
+	}
+	if len(r.Schema) > 0 {
+		var sch map[string]any
+		if err := json.Unmarshal(r.Schema, &sch); err != nil {
+			return Response{}, Permanent(fmt.Errorf("bad schema: %w", err))
+		}
+		p.OutputConfig = anthropic.OutputConfigParam{Format: anthropic.JSONOutputFormatParam{Schema: sch}}
+	}
+	var opts []option.RequestOption
+	if a.HTTPClient != nil {
+		opts = append(opts, option.WithHTTPClient(a.HTTPClient))
+	}
+	start := time.Now()
+	msg, err := a.client.Messages.New(ctx, p, opts...)
+	if err != nil {
+		var ae *anthropic.Error
+		if errors.As(err, &ae) {
+			out := &APIError{Status: ae.StatusCode, Message: ae.Message}
+			if ae.Response != nil {
+				out.RetryAfter = parseRetryAfter(ae.Response.Header)
+			}
+			if out.Message == "" {
+				out.Message = ae.Error()
+			}
+			return Response{}, out
+		}
+		return Response{}, err
+	}
+	var sb strings.Builder
+	for _, b := range msg.Content {
+		if b.Type == "text" {
+			sb.WriteString(b.AsText().Text)
+		}
+	}
+	return Response{
+		Text:     sb.String(),
+		Provider: a.PID,
+		Model:    firstNonEmpty(string(msg.Model), r.Model),
+		Duration: time.Since(start),
+		Usage: Usage{
+			In: int(msg.Usage.InputTokens), Out: int(msg.Usage.OutputTokens), CachedIn: int(msg.Usage.CacheReadInputTokens),
+		},
+	}, nil
+}
+
+func (a *Anthropic) Embed(context.Context, string, []string) ([][]float32, error) {
+	return nil, ErrUnsupported
+}

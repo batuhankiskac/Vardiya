@@ -1,6 +1,6 @@
 # Vardiya
 
-Staj ve iş ilanlarını şirketlerin herkese açık ATS panolarından (Greenhouse, Lever, Ashby,
+Staj ve iş ilanlarını şirketlerin herkese açık ATS panolarından, Youthall'dan ve elle eklenen adreslerden (Greenhouse, Lever, Ashby,
 SmartRecruiters, Recruitee, Workable) tek bir yerel havuzda toplayan kişisel masaüstü uygulaması.
 Go + Wails v3.1.0 + React/TypeScript. Yol haritası ve kurallar: [docs/SPEC.md](docs/SPEC.md).
 
@@ -46,3 +46,17 @@ frontend/            React 18 + Tailwind v4 + küçük shadcn tarzı UI kiti
 
 Şirket eklerken: slug'ı ilgili ATS'nin herkese açık uç noktasında canlı doğrulayın, yalnız gerçek ilan
 dönenleri ekleyin ve `go run ./cmd/fetchcheck -only <slug>` ile kontrol edin.
+
+## v0.2: sağlayıcılar ve ayrıştırma
+
+- **Sağlayıcılar** (Ayarlar): OpenAI uyumlu (OpenAI, Mistral, OpenRouter, NVIDIA NIM, Gemini, DeepSeek, Groq, Ollama, LM Studio),
+  Anthropic API ve abonelik CLI'ları (`claude -p`, `vibe -p`, `opencode run`). API anahtarları yalnız işletim sistemi
+  anahtarlığında ("Vardiya" servisi) durur. CLI sağlayıcıları kullanıcının kendi aboneliğini kullanır, kişisel kullanım içindir.
+- **Yönlendirme**: "toplu" (ayrıştırma) ve "kaliteli" (CV/mektup, sonraki sürüm) için ayrı sağlayıcı+model.
+- **Ayrıştırma**: "Ayrıştır" (seçili), "Listeyi ayrıştır" (filtre), isteğe bağlı otomatik (yeni ilanlar). SQLite kuyruğu yeniden
+  başlatmada kaldığı yerden sürer; sonuçlar `llm_cache` içinde saklanır (aynı ilan metni ikinci kez sağlayıcıya gitmez).
+  Kanıt alıntısı ilan metninde bulunmayan "belirsiz" alanlar (son tarih, sınıf, ortalama, uzaktan) atılır; kullanıcı/JSON-LD
+  değerleri ezilmez.
+- **Youthall**: sitemap + JSON-LD, en az 2 sn arayla, robots.txt'e uyar, artımlı (bir çalışmada en fazla 60 sayfa).
+- **URL ile ekle**: herhangi bir ilan adresi; kaynak "Elle eklendi".
+- Canlı kontrol: `go run ./cmd/extractcheck -youthall 8` ve `-extract 3 -provider cli_claude -model haiku` (geçici db kullanır).

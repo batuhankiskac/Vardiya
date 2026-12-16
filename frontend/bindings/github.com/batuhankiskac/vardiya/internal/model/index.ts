@@ -10,6 +10,7 @@ export {
 
 export type {
     Company,
+    Evidence,
     FacetCount,
     Facets,
     FetchProgress,
@@ -18,6 +19,10 @@ export type {
     JobList,
     JobSummary,
     Page,
+    PipelineProgress,
     Posting,
-    SourceStatus
+    ProviderConfig,
+    Requirements,
+    SourceStatus,
+    UsageSummary
 } from "./models.js";

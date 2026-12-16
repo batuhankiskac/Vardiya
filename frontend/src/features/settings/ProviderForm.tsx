@@ -1,0 +1,208 @@
+import { useState } from "react";
+import { CheckCircle2, KeyRound, Loader2, Plug, Trash2, XCircle } from "lucide-react";
+import { SettingsService, llm, model, type ProviderView } from "../../lib/api";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { errText } from "../../lib/errors";
+
+interface Props {
+  /** Existing provider, or null when adding from a preset. */
+  provider: ProviderView | null;
+  preset: llm.Preset | null;
+  notice: string;
+  onSaved: (id: string) => void;
+  onDeleted: () => void;
+  onCancel: () => void;
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[11.5px] font-medium text-muted">{label}</span>
+      {children}
+      {hint && <span className="mt-0.5 block text-[11px] text-subtle">{hint}</span>}
+    </label>
+  );
+}
+
+/** Add / edit form of one provider. API keys go straight to the OS keychain. */
+export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel }: Props) {
+  const isNew = provider === null;
+  const kind = provider?.kind ?? preset?.kind ?? "openai";
+  const isCli = kind.startsWith("cli_");
+  const isOpenAI = kind === "openai";
+  const needsKey = provider?.needsKey ?? (!!preset?.needsKey || kind === "anthropic" || !preset);
+  const [name, setName] = useState(provider?.name ?? preset?.name ?? "");
+  const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? preset?.baseUrl ?? "");
+  const [modelName, setModelName] = useState(provider?.model ?? preset?.defaultModel ?? "");
+  const [cliPath, setCliPath] = useState(provider?.cliPath ?? "");
+  const [conc, setConc] = useState(String(provider?.maxConcurrency ?? 0));
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [test, setTest] = useState<{ ok: boolean; message: string; ms: number } | null>(null);
+
+  const save = async (): Promise<string | null> => {
+    setError("");
+    try {
+      const cfg: model.ProviderConfig = {
+        id: provider?.id ?? "",
+        name,
+        kind,
+        preset: provider?.preset ?? preset?.id ?? "",
+        baseUrl,
+        model: modelName,
+        cliPath,
+        maxConcurrency: Number(conc) || 0,
+      };
+      const saved = await SettingsService.SaveProvider(cfg, apiKey);
+      setApiKey("");
+      return saved.id;
+    } catch (e) {
+      setError(errText(e));
+      return null;
+    }
+  };
+
+  const onSave = async () => {
+    setBusy("save");
+    const id = await save();
+    setBusy("");
+    if (id) onSaved(id);
+  };
+
+  const onTest = async () => {
+    setBusy("test");
+    setTest(null);
+    const id = await save();
+    if (id) {
+      const r = await SettingsService.TestProvider(id, modelName);
+      setTest({ ok: r.ok, message: r.message, ms: r.latencyMs });
+      onSaved(id);
+    }
+    setBusy("");
+  };
+
+  const onDelete = async () => {
+    if (!provider) return;
+    setBusy("delete");
+    try {
+      await SettingsService.DeleteProvider(provider.id);
+      onDeleted();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const clearKey = async () => {
+    if (!provider) return;
+    try {
+      await SettingsService.ClearAPIKey(provider.id);
+      onSaved(provider.id);
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border bg-elevated p-4">
+      {isCli && (
+        <div className="rounded-md bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
+          {notice}
+          {kind === "cli_vibe" && <div className="mt-1 text-muted">Vibe çıktı biçimi bu sürümde canlı doğrulanmadı.</div>}
+          {kind === "cli_opencode" && <div className="mt-1 text-muted">OpenCode isteğe bağlıdır; kurulu değilse çalışmaz ve çıktı biçimi doğrulanmadı.</div>}
+        </div>
+      )}
+      {preset?.note && <div className="text-[12px] text-muted">{preset.note}</div>}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Ad">
+          <Input value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Model" hint={isCli ? "Boş bırakırsan CLI'nin varsayılanı kullanılır (Claude için: haiku)" : undefined}>
+          <Input value={modelName} onChange={(e) => setModelName(e.target.value)} spellCheck={false} placeholder="model adı" />
+        </Field>
+        {isOpenAI && (
+          <div className="col-span-2">
+            <Field label="Taban adres (base URL)" hint="Uzak adresler HTTPS olmalı; http yalnız localhost için">
+              <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} placeholder="https://…/v1" />
+            </Field>
+          </div>
+        )}
+        {kind === "anthropic" && (
+          <div className="col-span-2">
+            <Field label="Taban adres (isteğe bağlı)" hint="Boş = api.anthropic.com">
+              <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} />
+            </Field>
+          </div>
+        )}
+        {isCli && (
+          <div className="col-span-2">
+            <Field label="Program yolu (isteğe bağlı)" hint="Boş = PATH ve bilinen klasörlerde aranır">
+              <Input value={cliPath} onChange={(e) => setCliPath(e.target.value)} spellCheck={false} />
+            </Field>
+          </div>
+        )}
+        {!isCli && needsKey && (
+          <div className="col-span-2">
+            <Field
+              label="API anahtarı"
+              hint="İşletim sisteminin anahtarlığında saklanır; veritabanına ya da dosyaya yazılmaz ve arayüze geri gönderilmez."
+            >
+              <div className="flex gap-2">
+                <Input
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={provider?.hasKey ? "Kayıtlı — değiştirmek için yeni anahtarı yaz" : "Anahtarı yapıştır"}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                {provider?.hasKey && (
+                  <Button variant="outline" onClick={clearKey} title="Kayıtlı anahtarı sil">
+                    <KeyRound size={13} />
+                    Sil
+                  </Button>
+                )}
+              </div>
+            </Field>
+          </div>
+        )}
+        <Field label="Eşzamanlı istek" hint="0 = varsayılan">
+          <Input type="number" min={0} max={16} value={conc} onChange={(e) => setConc(e.target.value)} />
+        </Field>
+      </div>
+
+      {error && <div className="text-[12px] text-danger">{error}</div>}
+      {test && (
+        <div className={`flex items-start gap-1.5 text-[12px] ${test.ok ? "text-success" : "text-danger"}`}>
+          {test.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <XCircle size={14} className="mt-0.5 shrink-0" />}
+          <span className="selectable">
+            {test.message} <span className="text-subtle">({(test.ms / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn)</span>
+          </span>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="primary" disabled={!!busy} onClick={onSave}>
+          {busy === "save" && <Loader2 size={13} className="animate-spin" />}
+          Kaydet
+        </Button>
+        <Button variant="outline" disabled={!!busy} onClick={onTest}>
+          {busy === "test" ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />}
+          Bağlantıyı test et
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          {isNew ? "Vazgeç" : "Kapat"}
+        </Button>
+        {!isNew && (
+          <Button variant="danger" className="ml-auto" disabled={!!busy} onClick={onDelete}>
+            <Trash2 size={13} />
+            Sağlayıcıyı sil
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

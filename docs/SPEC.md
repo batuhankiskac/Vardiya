@@ -76,6 +76,16 @@ Deadlines, Profile & Master CV, Sources (health, last fetch, errors, fetch now),
 (providers, routing, theme). Command palette (Cmd/Ctrl+K). Dense, keyboard-first, Linear-like,
 dark and light themes.
 
+## v0.2 design notes
+
+- `jobs.field_src` (JSON) records who decided a field: `user` > `jsonld` > `llm` > board/heuristic. Collectors never overwrite
+  `llm`/`user` fields; extraction never overwrites `user`/`jsonld` ones and only fills unknown remote/city/country/deadline/language.
+- Extraction drops non-obvious values (deadline, remote, class year, GPA, graduation) whose verbatim evidence quote is not found
+  in the posting text. Prompt version `extract-v1` is part of the cache key.
+- Youthall is incremental (`url_state`), not a board listing: `Store.UpsertJobs` never closes jobs; pages that leave the sitemap
+  or return 404/410 are closed individually.
+- Roles: `internal/roles` title heuristic at collect time, LLM refinement later; inbox filter `roleCategories`.
+
 ## Roadmap
 
 Each version must be complete and verified (tests, vet, build, app launches and the new screens work)
@@ -91,7 +101,7 @@ before the next starts.
   Ollama, Anthropic, CLI adapters for claude/vibe/opencode), keychain keys, Settings screen (add
   provider, test connection, task routing: bulk vs quality, subscription notice), structured
   extraction (JSON-LD first, LLM fills the rest with evidence), LLM cache keyed by
-  sha256(task|prompt_version|model|input), SQLite job queue, Youthall source (sitemap + JSON-LD),
+  sha256(task|prompt_version|provider|model|input), SQLite job queue, Youthall source (sitemap + JSON-LD),
   manual "add by URL".
 - **v0.3 Profile & matching:** master profile with fact IDs (YAML), profile editor, import from pasted
   CV text (facts only, user confirms), hard filters in code, embedding prefilter (optional Ollama

@@ -83,3 +83,16 @@ func (c *politeClient) Do(r *http.Request) (*http.Response, error) {
 	r.Header.Set("User-Agent", c.userAgent)
 	return c.http.Do(r)
 }
+
+// NewPoliteClient returns the production HTTP client: per-host rate limit
+// (perHost overrides minInterval) and the Vardiya User-Agent on every request.
+func NewPoliteClient(minInterval time.Duration, perHost map[string]time.Duration, timeout time.Duration) *PoliteClient {
+	return &PoliteClient{
+		http:      &http.Client{Timeout: timeout},
+		limiter:   NewHostLimiter(minInterval, perHost),
+		userAgent: UserAgent,
+	}
+}
+
+// PoliteClient is the exported name of the rate-limited client.
+type PoliteClient = politeClient

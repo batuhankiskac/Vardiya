@@ -33,3 +33,10 @@ func (s *JobService) GetJob(ctx context.Context, id int64) (model.Job, error) {
 func (s *JobService) SetUserState(ctx context.Context, id int64, state model.UserState) error {
 	return s.store.SetUserState(ctx, id, state)
 }
+
+// SetUserField pins a field (employment_type, remote, city, country,
+// seniority, language, role_category, deadline) to the user's value: neither
+// extraction nor board refreshes overwrite it afterwards.
+func (s *JobService) SetUserField(ctx context.Context, id int64, field, value string) error {
+	return s.store.SetUserField(ctx, id, field, value)
+}
