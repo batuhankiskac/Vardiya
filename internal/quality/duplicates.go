@@ -1,0 +1,185 @@
+package quality
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// maxBucket bounds the pairwise comparison inside one company bucket.
+const maxBucket = 400
+
+var companyNoise = map[string]bool{
+	"as": true, "a": true, "s": true, "ltd": true, "sti": true, "inc": true, "llc": true, "gmbh": true,
+	"corp": true, "co": true, "anonim": true, "sirketi": true, "limited": true, "ag": true, "plc": true,
+}
+
+func companyTokens(name string) []string {
+	var out []string
+	for _, w := range strings.Fields(textnorm.Key(name)) {
+		if !companyNoise[w] {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// sameCompany: equal token sets, or one is a subset of the other with the
+// same first word ("Acme" vs "Acme Teknoloji").
+func sameCompany(a, b []string) bool {
+	if len(a) == 0 || len(b) == 0 || a[0] != b[0] {
+		return false
+	}
+	small, big := a, b
+	if len(small) > len(big) {
+		small, big = big, small
+	}
+	set := map[string]bool{}
+	for _, w := range big {
+		set[w] = true
+	}
+	for _, w := range small {
+		if !set[w] {
+			return false
+		}
+	}
+	return true
+}
+
+func tokenSet(s string) map[string]bool {
+	m := map[string]bool{}
+	for _, w := range strings.Fields(textnorm.Key(s)) {
+		m[w] = true
+	}
+	return m
+}
+
+func jaccard[K comparable](a, b map[K]bool) float64 {
+	if len(a) == 0 || len(b) == 0 {
+		return 0
+	}
+	inter := 0
+	for k := range a {
+		if b[k] {
+			inter++
+		}
+	}
+	return float64(inter) / float64(len(a)+len(b)-inter)
+}
+
+// shingles are word 3-grams of the folded description.
+func shingles(s string) map[string]bool {
+	w := strings.Fields(textnorm.Key(s))
+	m := map[string]bool{}
+	for i := 0; i+3 <= len(w); i++ {
+		m[w[i]+" "+w[i+1]+" "+w[i+2]] = true
+	}
+	return m
+}
+
+const (
+	titleStrict = 0.8 // titles alone decide
+	titleLoose  = 0.5 // titles plus matching descriptions decide
+	descSimilar = 0.5
+	minDescLen  = 200 // shorter descriptions (e-mail snippets) are not compared
+)
+
+type prepared struct {
+	job     Job
+	title   map[string]bool
+	desc    map[string]bool
+	company []string
+}
+
+// FindDuplicates groups likely duplicates across sources: same company and
+// either a nearly identical title or a similar title with a similar
+// description. Jobs of the same source and board company are never merged
+// (one board listing the same title twice is two requisitions). It returns
+// job id -> group id, where the group id is the lowest id in the group;
+// only groups with at least two jobs appear.
+func FindDuplicates(jobs []Job) map[int64]int64 {
+	buckets := map[string][]*prepared{}
+	for _, j := range jobs {
+		toks := companyTokens(j.Company)
+		if len(toks) == 0 {
+			continue
+		}
+		p := &prepared{job: j, title: tokenSet(j.Title), company: toks}
+		if len(j.Description) >= minDescLen {
+			p.desc = shingles(j.Description)
+		}
+		buckets[toks[0]] = append(buckets[toks[0]], p)
+	}
+	parent := map[int64]int64{}
+	var find func(int64) int64
+	find = func(x int64) int64 {
+		if p, ok := parent[x]; ok && p != x {
+			r := find(p)
+			parent[x] = r
+			return r
+		}
+		return x
+	}
+	union := func(a, b int64) {
+		ra, rb := find(a), find(b)
+		if ra == rb {
+			return
+		}
+		if ra > rb {
+			ra, rb = rb, ra
+		}
+		parent[rb] = ra
+		if _, ok := parent[ra]; !ok {
+			parent[ra] = ra
+		}
+	}
+	keys := make([]string, 0, len(buckets))
+	for k := range buckets {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		b := buckets[k]
+		if len(b) < 2 || len(b) > maxBucket {
+			continue
+		}
+		for i := 0; i < len(b); i++ {
+			for j := i + 1; j < len(b); j++ {
+				if likelyDuplicate(b[i], b[j]) {
+					union(b[i].job.ID, b[j].job.ID)
+				}
+			}
+		}
+	}
+	out := map[int64]int64{}
+	for id := range parent {
+		out[id] = find(id)
+	}
+	return out
+}
+
+func likelyDuplicate(a, b *prepared) bool {
+	if a.job.Source == b.job.Source {
+		return false
+	}
+	if !sameCompany(a.company, b.company) {
+		return false
+	}
+	if a.job.City != "" && b.job.City != "" && textnorm.Key(a.job.City) != textnorm.Key(b.job.City) {
+		return false
+	}
+	ts := jaccard(a.title, b.title)
+	if ts >= titleStrict {
+		return true
+	}
+	return ts >= titleLoose && jaccard(a.desc, b.desc) >= descSimilar
+}
+
+// DuplicateDetail is the UI explanation of a duplicate flag.
+func DuplicateDetail(others int) string {
+	if others == 1 {
+		return "Aynı ilan başka bir kaynakta da var."
+	}
+	return "Aynı ilan diğer kaynaklarda da var."
+}

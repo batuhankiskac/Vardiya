@@ -212,6 +212,17 @@ type Job struct {
 	// Postings lists every board posting merged into this job (dedup keeps
 	// all of them). The collector fills it with at least the primary posting.
 	Postings []Posting `json:"postings"`
+
+	// Flags are quality findings (stale, duplicate, suspicious, no apply
+	// link) computed by internal/quality; empty when none apply.
+	Flags []JobFlag `json:"flags"`
+}
+
+// JobFlag is one quality finding about a job (see internal/quality).
+type JobFlag struct {
+	Code   string `json:"code"`   // stale | duplicate | suspicious | no_apply_link
+	Detail string `json:"detail"` // Turkish explanation shown in the UI
+	Ref    int64  `json:"ref"`    // duplicate group id for "duplicate", else 0
 }
 
 // Requirements are eligibility conditions extracted from the posting text.
@@ -270,6 +281,8 @@ type JobSummary struct {
 	MatchScore       float64 `json:"matchScore"`
 	MatchPre         float64 `json:"matchPre"`
 	MatchStale       bool    `json:"matchStale"`
+	// Flags lists the quality flag codes of the job (see JobFlag).
+	Flags []string `json:"flags"`
 }
 
 // JobFilter is the inbox filter. Empty slices mean "no constraint".
@@ -293,6 +306,8 @@ type JobFilter struct {
 	MinScore int `json:"minScore"`
 	// HideFilteredOut drops jobs the hard filters excluded.
 	HideFilteredOut bool `json:"hideFilteredOut"`
+	// HideSuspicious drops jobs flagged "suspicious" by internal/quality.
+	HideSuspicious bool `json:"hideSuspicious"`
 }
 
 // Page is offset pagination. Limit is clamped by the store.

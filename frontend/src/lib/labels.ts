@@ -32,6 +32,11 @@ export const sourceLabels: Record<string, string> = {
   weworkremotely: "We Work Remotely",
   hackernews: "HN Who is hiring",
   kariyer: "Kariyer.net",
+  "email:linkedin": "E-posta · LinkedIn",
+  "email:indeed": "E-posta · Indeed",
+  "email:glassdoor": "E-posta · Glassdoor",
+  "email:kariyernet": "E-posta · Kariyer.net",
+  "email:youthall": "E-posta · Youthall",
 };
 
 /** Sources that are feeds of other employers' jobs: the UI says "via <source>" and links back (their terms ask for attribution). */
@@ -123,6 +128,7 @@ export function countryLabel(code: string): string {
 }
 
 export function label(map: Record<string, string>, value: string): string {
+  if (map === sourceLabels && value.startsWith("email:") && !(value in map)) return "E-posta · " + value.slice(6);
   return map[value] ?? value;
 }
 

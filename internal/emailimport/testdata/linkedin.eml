@@ -1,0 +1,40 @@
+From: LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>
+To: ornek@example.com
+Subject: =?UTF-8?Q?=22yaz=C4=B1l=C4=B1m_stajyeri=22:_Acme_Teknoloji_ve_2_di=C4=9Fer_ilan?=
+Date: Mon, 14 Dec 2026 08:15:00 +0000
+Message-ID: <alert-1@linkedin.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="BOUNDARY1"
+
+--BOUNDARY1
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Yaz=C4=B1l=C4=B1m Stajyeri
+Acme Teknoloji
+Istanbul, T=C3=BCrkiye
+View job: https://www.linkedin.com/comm/jobs/view/3912345678/?trackingId=abc%3D%3D&refId=xyz
+
+Backend Developer Intern
+Globex Yaz=C4=B1l=C4=B1m
+Ankara, T=C3=BCrkiye
+View job: https://www.linkedin.com/comm/jobs/view/3912345999/?trackingId=def
+
+--BOUNDARY1
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><body>
+<p>Your job alert for "yaz=C4=B1l=C4=B1m stajyeri" in T=C3=BCrkiye</p>
+<table>
+<tr><td><a href=3D"https://www.linkedin.com/comm/jobs/view/3912345678/?trackingId=3Dabc&amp;refId=3Dxyz"><img src=3D"https://media.licdn.example/logo.png"></a></td>
+<td><a href=3D"https://www.linkedin.com/comm/jobs/view/3912345678/?trackingId=3Dabc&amp;refId=3Dxyz">Yaz=C4=B1l=C4=B1m Stajyeri</a>
+<p>Acme Teknoloji</p><p>Istanbul, T=C3=BCrkiye</p><p>Easy Apply</p></td></tr>
+<tr><td><a href=3D"https://www.linkedin.com/jobs/view/backend-developer-intern-at-globex-3912345999?trackingId=3Ddef">Backend Developer Intern</a>
+<p>Globex Yaz=C4=B1l=C4=B1m =C2=B7 Ankara, T=C3=BCrkiye</p></td></tr>
+<tr><td><a href=3D"https://www.linkedin.com/comm/jobs/search?currentJobId=3D3912000111&amp;keywords=3Dstaj">Veri Analisti Stajyeri</a>
+<p>Initech</p><p>Izmir, T=C3=BCrkiye</p></td></tr>
+</table>
+<p><a href=3D"https://www.linkedin.com/e/v2/unsubscribe?x=3D1">Unsubscribe</a> <a href=3D"https://www.linkedin.com/jobs/search?keywords=3Dstaj">See all jobs</a></p>
+</body></html>
+--BOUNDARY1--

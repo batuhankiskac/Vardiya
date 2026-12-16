@@ -4,11 +4,13 @@ export {
   ApplyService,
   AppService,
   DataService,
+  EmailService,
   InsightsService,
   JobService,
   MatchService,
   PipelineService,
   ProfileService,
+  QualityService,
   SavedSearchService,
   SettingsService,
   SourceService,
@@ -18,6 +20,9 @@ export type {
   ApplyStatus,
   ApplyProgress as ApplyProgressData,
   DataInfo,
+  EmailAddSummary,
+  EmailPreview,
+  IMAPSettings,
   ExportResult,
   ImportPreview,
   OnboardingState,
@@ -40,3 +45,5 @@ export * as insights from "../../bindings/github.com/batuhankiskac/vardiya/inter
 export * as interview from "../../bindings/github.com/batuhankiskac/vardiya/internal/interview/models";
 export * as matchModels from "../../bindings/github.com/batuhankiskac/vardiya/internal/match/models";
 export { ApplyProgress, CollectProgress, MatchProgress, PipelineProgress } from "../../bindings/events";
+export * as emailimport from "../../bindings/github.com/batuhankiskac/vardiya/internal/emailimport/models";
+export type { DuplicateInfo, DuplicateRow } from "../../bindings/github.com/batuhankiskac/vardiya/internal/store/models";

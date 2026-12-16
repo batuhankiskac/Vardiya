@@ -166,6 +166,21 @@ dark and light themes.
 - **User companies:** "Şirket ekle" (ATS type + slug, `TestCompany` fetches once and stores nothing; slug `u-<board>`). Scheduled refresh:
   setting `sources.auto_refresh_hours` (0 = off), checked every minute while the app runs.
 
+## E-mail import and quality flags
+
+- **E-mail import** (`internal/emailimport`, no OAuth): .eml/.mbox files, pasted e-mail text or an optional read-only IMAP folder
+  (`go-imap/v2`, `EXAMINE` + `BODY.PEEK`, only UIDs above the remembered one, password in the OS keychain under `email-imap-password`).
+  `Classify` canonicalizes links per site (LinkedIn `/jobs/view/<id>`, Indeed `viewjob?jk=`, Glassdoor `job-listing/j?jl=`, Kariyer.net
+  `/is-ilani/...-<id>`, Youthall paths) and unwraps tracking redirects whose target is a query parameter; unknown hosts are dropped.
+  Jobs get source `email:<site>`, the e-mail date as `posted_at` (an upper bound) and the e-mail text as description. LinkedIn, Indeed and
+  Glassdoor pages are never fetched; Kariyer.net and Youthall pages are fetched through the polite fetcher and fall back to the e-mail data.
+  The UI payload is not trusted: `Pipeline.AddEmailJob` re-classifies the link and derives the fetch policy from it.
+- **Quality flags** (`internal/quality`, pure Go; `internal/qualityscan` stores them in `job_flags`): `stale` (posted > 60 days, or not seen
+  in the board's last successful fetch), `duplicate` (same company, different source, near-identical title or similar title + description;
+  group id = lowest job id), `suspicious` (no company, fees/deposits, free-mail-only contact, "ücret karşılığı eğitim" style wording),
+  `no_apply_link`. Flags are hints; the inbox filter "Şüphelileri gizle" uses them. Rescans run at startup, after every fetch run and after
+  e-mail imports. "Birleştir" records a row in `job_merges`: the duplicate is hidden everywhere and its links show on the kept job.
+
 ## Roadmap
 
 Each version must be complete and verified (tests, vet, build, app launches and the new screens work)

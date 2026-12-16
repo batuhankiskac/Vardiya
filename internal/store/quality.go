@@ -1,0 +1,214 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/quality"
+)
+
+// qualityDescLimit bounds the description text loaded per job for the scan.
+const qualityDescLimit = 6000
+
+// QualityJobs loads every visible (not merged away) job in the shape the
+// quality rules need.
+func (s *Store) QualityJobs(ctx context.Context) ([]quality.Job, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.title, j.company, j.company_slug, j.city,
+		j.url, j.apply_url, substr(j.description_text, 1, ?), j.posted_at, j.last_seen_at, j.closed,
+		COALESCE(c.last_success_at, '')
+		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
+		WHERE j.id NOT IN (SELECT job_id FROM job_merges)`, qualityDescLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []quality.Job
+	for rows.Next() {
+		var j quality.Job
+		var closed int
+		if err := rows.Scan(&j.ID, &j.Source, &j.Title, &j.Company, &j.CompanySlug, &j.City,
+			&j.URL, &j.ApplyURL, &j.Description, &j.PostedAt, &j.LastSeenAt, &closed, &j.CompanyLastSuccess); err != nil {
+			return nil, err
+		}
+		j.Closed = closed == 1
+		out = append(out, j)
+	}
+	return out, rows.Err()
+}
+
+// ReplaceFlags swaps the whole job_flags table for the given result in one
+// transaction, so readers never see a half-written scan.
+func (s *Store) ReplaceFlags(ctx context.Context, flags map[int64][]model.JobFlag) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags`); err != nil {
+		return err
+	}
+	st, err := tx.PrepareContext(ctx, `INSERT INTO job_flags(job_id, code, detail, ref) VALUES (?,?,?,?)
+		ON CONFLICT(job_id, code) DO NOTHING`)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	for id, fs := range flags {
+		for _, f := range fs {
+			if _, err := st.ExecContext(ctx, id, f.Code, f.Detail, f.Ref); err != nil {
+				// A job deleted during the scan violates the foreign key; skip it.
+				continue
+			}
+		}
+	}
+	return tx.Commit()
+}
+
+// JobFlags returns the stored flags of one job.
+func (s *Store) JobFlags(ctx context.Context, id int64) ([]model.JobFlag, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT code, detail, ref FROM job_flags WHERE job_id = ? ORDER BY code`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []model.JobFlag{}
+	for rows.Next() {
+		var f model.JobFlag
+		if err := rows.Scan(&f.Code, &f.Detail, &f.Ref); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+// DuplicateRow is a job shown in the "other sources" list of the detail pane.
+type DuplicateRow struct {
+	ID        int64           `json:"id"`
+	Title     string          `json:"title"`
+	Company   string          `json:"company"`
+	Source    model.ATS       `json:"source"`
+	URL       string          `json:"url"`
+	UserState model.UserState `json:"userState"`
+}
+
+// DuplicateInfo lists the other jobs of the same duplicate group and the
+// jobs the user already merged into this one.
+type DuplicateInfo struct {
+	Others []DuplicateRow `json:"others"`
+	Merged []DuplicateRow `json:"merged"`
+}
+
+func (s *Store) dupRows(ctx context.Context, query string, args ...any) ([]DuplicateRow, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []DuplicateRow{}
+	for rows.Next() {
+		var r DuplicateRow
+		var src, state string
+		if err := rows.Scan(&r.ID, &r.Title, &r.Company, &src, &r.URL, &state); err != nil {
+			return nil, err
+		}
+		r.Source, r.UserState = model.ATS(src), model.UserState(state)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// Duplicates returns the likely duplicates of a job and its merged rows.
+func (s *Store) Duplicates(ctx context.Context, id int64) (DuplicateInfo, error) {
+	var info DuplicateInfo
+	var ref int64
+	err := s.db.QueryRowContext(ctx, `SELECT ref FROM job_flags WHERE job_id = ? AND code = 'duplicate'`, id).Scan(&ref)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return info, err
+	}
+	info.Others = []DuplicateRow{}
+	if ref != 0 {
+		info.Others, err = s.dupRows(ctx, `SELECT j.id, j.title, j.company, j.source, j.url, j.user_state
+			FROM jobs j JOIN job_flags f ON f.job_id = j.id AND f.code = 'duplicate'
+			WHERE f.ref = ? AND j.id <> ? AND j.id NOT IN (SELECT job_id FROM job_merges)
+			ORDER BY j.id`, ref, id)
+		if err != nil {
+			return info, err
+		}
+	}
+	info.Merged, err = s.dupRows(ctx, `SELECT j.id, j.title, j.company, j.source, j.url, j.user_state
+		FROM jobs j JOIN job_merges m ON m.job_id = j.id WHERE m.into_id = ? ORDER BY j.id`, id)
+	return info, err
+}
+
+// MergeJobs hides dupID and shows its postings on intoID. A duplicate that
+// already carries tracking or an application package is refused: merging it
+// away would hide work the user did.
+func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) error {
+	if dupID == intoID {
+		return errors.New("bir ilan kendisiyle birleştirilemez")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var state string
+	if err := tx.QueryRowContext(ctx, `SELECT user_state FROM jobs WHERE id = ?`, dupID).Scan(&state); err != nil {
+		return ErrNotFound
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE id = ?`, intoID).Scan(&n); err != nil || n == 0 {
+		return ErrNotFound
+	}
+	switch model.UserState(state) {
+	case model.StateNew, model.StateSaved, model.StateHidden:
+	default:
+		return fmt.Errorf("bu ilan takipte (%s); birleştirilemez", state)
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications WHERE job_id = ?`, dupID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return errors.New("bu ilan için başvuru paketi var; birleştirilemez")
+	}
+	// The target may itself be merged away: follow it to the kept row.
+	var target int64
+	if err := tx.QueryRowContext(ctx, `SELECT into_id FROM job_merges WHERE job_id = ?`, intoID).Scan(&target); err == nil {
+		intoID = target
+	}
+	if dupID == intoID {
+		return errors.New("bu ilanlar zaten birleştirilmiş")
+	}
+	// Whatever was merged into the duplicate follows it.
+	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ? WHERE into_id = ?`, intoID, dupID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
+		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at`, dupID, intoID, now); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// UnmergeJob makes a merged job visible again.
+func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM job_merges WHERE job_id = ?`, id)
+	return err
+}
+
+// JobIDBySource finds the job a posting (source + source id) belongs to.
+func (s *Store) JobIDBySource(ctx context.Context, source, sourceID string) (int64, bool, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT job_id FROM job_sources WHERE source = ? AND source_id = ? LIMIT 1`, source, sourceID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return id, err == nil, err
+}

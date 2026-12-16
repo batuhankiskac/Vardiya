@@ -1,0 +1,232 @@
+package emailimport
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"net"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapclient"
+)
+
+// IMAP limits: a check is bounded so a huge mailbox cannot stall the app.
+const (
+	maxFetchPerCheck = 100
+	maxMessageBytes  = 3 << 20
+	firstRunLookback = 30 * 24 * time.Hour
+	imapTimeout      = 45 * time.Second
+)
+
+// Security modes of the IMAP connection.
+const (
+	SecurityTLS      = "tls"      // implicit TLS, usually port 993
+	SecuritySTARTTLS = "starttls" // upgrade on port 143
+	SecurityNone     = "none"     // loopback only (tests, local bridges)
+)
+
+// IMAPConfig is the connection and filter configuration. The password is
+// passed separately: it lives in the OS keychain, never in this struct's
+// persisted form.
+type IMAPConfig struct {
+	Host     string   `json:"host"`
+	Port     int      `json:"port"`
+	Security string   `json:"security"`
+	Username string   `json:"username"`
+	Folder   string   `json:"folder"`  // mailbox or label, default INBOX
+	Senders  []string `json:"senders"` // substring match on From; empty = known alert senders
+}
+
+// DefaultSenders are the alert senders used when the filter is empty.
+var DefaultSenders = []string{"linkedin.com", "kariyer.net", "youthall.com", "indeed.com", "glassdoor.com"}
+
+// IMAPState is what is remembered between checks.
+type IMAPState struct {
+	UIDValidity uint32 `json:"uidValidity"`
+	LastUID     uint32 `json:"lastUid"`
+}
+
+// FetchResult is the outcome of one check.
+type FetchResult struct {
+	Messages [][]byte  // raw RFC 822 messages, oldest first
+	State    IMAPState // to persist after the messages were handled
+	Skipped  int       // messages over the size limit
+	More     bool      // the per-check cap was hit: check again for the rest
+}
+
+// Validate normalizes and checks the configuration.
+func (c *IMAPConfig) Validate() error {
+	c.Host = strings.TrimSpace(c.Host)
+	c.Username = strings.TrimSpace(c.Username)
+	c.Folder = strings.TrimSpace(c.Folder)
+	if c.Folder == "" {
+		c.Folder = "INBOX"
+	}
+	if c.Security == "" {
+		c.Security = SecurityTLS
+	}
+	if c.Port == 0 {
+		c.Port = map[string]int{SecurityTLS: 993, SecuritySTARTTLS: 143, SecurityNone: 143}[c.Security]
+	}
+	switch {
+	case c.Host == "" || strings.ContainsAny(c.Host, " /\\"):
+		return errors.New("sunucu adresi gerekli")
+	case c.Username == "":
+		return errors.New("kullanıcı adı gerekli")
+	case c.Port < 1 || c.Port > 65535:
+		return errors.New("geçersiz port")
+	case c.Security != SecurityTLS && c.Security != SecuritySTARTTLS && c.Security != SecurityNone:
+		return errors.New("geçersiz güvenlik modu")
+	case c.Security == SecurityNone && !isLoopback(c.Host):
+		return errors.New("şifresiz bağlantıya yalnızca yerel sunucuda izin verilir")
+	}
+	var senders []string
+	for _, s := range c.Senders {
+		if s = strings.TrimSpace(s); s != "" {
+			senders = append(senders, s)
+		}
+	}
+	c.Senders = senders
+	return nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func dial(cfg IMAPConfig) (*imapclient.Client, error) {
+	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
+	opts := &imapclient.Options{
+		Dialer:    &net.Dialer{Timeout: 20 * time.Second},
+		TLSConfig: &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12},
+	}
+	switch cfg.Security {
+	case SecuritySTARTTLS:
+		return imapclient.DialStartTLS(addr, opts)
+	case SecurityNone:
+		return imapclient.DialInsecure(addr, opts)
+	default:
+		return imapclient.DialTLS(addr, opts)
+	}
+}
+
+// FetchNew connects read-only, finds messages from the configured senders
+// with a UID above the remembered one (first run: the last 30 days) and
+// returns their raw bytes. It never changes anything on the server: the
+// mailbox is opened with EXAMINE and bodies are fetched with BODY.PEEK.
+func FetchNew(ctx context.Context, cfg IMAPConfig, password string, st IMAPState) (FetchResult, error) {
+	var res FetchResult
+	if err := cfg.Validate(); err != nil {
+		return res, err
+	}
+	c, err := dial(cfg)
+	if err != nil {
+		return res, fmt.Errorf("sunucuya bağlanılamadı: %w", err)
+	}
+	done := make(chan struct{})
+	defer close(done)
+	go func() { // cancel or time out by closing the connection
+		select {
+		case <-ctx.Done():
+		case <-time.After(imapTimeout * 4):
+		case <-done:
+			return
+		}
+		c.Close()
+	}()
+	defer c.Close()
+
+	if err := c.Login(cfg.Username, password).Wait(); err != nil {
+		return res, fmt.Errorf("giriş başarısız (uygulama şifresini kontrol et): %w", err)
+	}
+	defer func() { c.Logout().Wait() }() // the call must run at return, not at defer time
+
+	sel, err := c.Select(cfg.Folder, &imap.SelectOptions{ReadOnly: true}).Wait()
+	if err != nil {
+		return res, fmt.Errorf("klasör açılamadı (%s): %w", cfg.Folder, err)
+	}
+	res.State = st
+	if st.UIDValidity != sel.UIDValidity {
+		res.State = IMAPState{UIDValidity: sel.UIDValidity}
+	}
+	last := imap.UID(res.State.LastUID)
+
+	base := imap.SearchCriteria{}
+	if last > 0 {
+		base.UID = []imap.UIDSet{{imap.UIDRange{Start: last + 1, Stop: 0}}}
+	} else {
+		base.Since = time.Now().Add(-firstRunLookback)
+	}
+	senders := cfg.Senders
+	if len(senders) == 0 {
+		senders = DefaultSenders
+	}
+	seen := map[imap.UID]bool{}
+	for _, s := range senders {
+		crit := base
+		crit.Header = []imap.SearchCriteriaHeaderField{{Key: "From", Value: s}}
+		data, err := c.UIDSearch(&crit, nil).Wait()
+		if err != nil {
+			return res, fmt.Errorf("arama başarısız: %w", err)
+		}
+		for _, u := range data.AllUIDs() {
+			if u > last { // "n:*" always includes the newest message
+				seen[u] = true
+			}
+		}
+	}
+	uids := make([]imap.UID, 0, len(seen))
+	for u := range seen {
+		uids = append(uids, u)
+	}
+	slices.Sort(uids)
+	if len(uids) > maxFetchPerCheck {
+		uids, res.More = uids[:maxFetchPerCheck], true
+	}
+	if len(uids) == 0 {
+		if sel.UIDNext > 1 {
+			res.State.LastUID = uint32(sel.UIDNext) - 1
+		}
+		return res, nil
+	}
+
+	sizes, err := c.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, RFC822Size: true}).Collect()
+	if err != nil {
+		return res, fmt.Errorf("ileti boyutları alınamadı: %w", err)
+	}
+	var want imap.UIDSet
+	for _, m := range sizes {
+		if m.RFC822Size > maxMessageBytes {
+			res.Skipped++
+			continue
+		}
+		want.AddNum(m.UID)
+	}
+	if len(want) > 0 {
+		body := &imap.FetchItemBodySection{Peek: true}
+		msgs, err := c.Fetch(want, &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{body}}).Collect()
+		if err != nil {
+			return res, fmt.Errorf("iletiler alınamadı: %w", err)
+		}
+		slices.SortFunc(msgs, func(a, b *imapclient.FetchMessageBuffer) int { return int(a.UID) - int(b.UID) })
+		for _, m := range msgs {
+			if b := m.FindBodySection(body); b != nil {
+				res.Messages = append(res.Messages, b)
+			}
+		}
+	}
+	res.State.LastUID = uint32(uids[len(uids)-1])
+	if !res.More && sel.UIDNext > 1 {
+		res.State.LastUID = max(res.State.LastUID, uint32(sel.UIDNext)-1)
+	}
+	return res, nil
+}

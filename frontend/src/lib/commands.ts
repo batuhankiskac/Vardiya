@@ -9,6 +9,7 @@ export type CommandName =
   | "match-filtered" // MatchBar: confirm + run matching on the current list
   | "extract-filtered" // ExtractBar: confirm + extract the current list
   | "add-url" // ExtractBar: open "URL ile ekle"
+  | "email-import" // ExtractBar: open "E-posta ile ekle"
   | "focus-search" // InboxPage: focus the search box
   | "open-onboarding" // App: reopen the first-run wizard
   | "saved-searches-changed" // App: reload the saved views
