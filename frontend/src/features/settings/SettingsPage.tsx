@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BackgroundSetting } from "../tracker/BackgroundSetting";
 import { Plus } from "lucide-react";
 import { SettingsService, llm, model, type ProviderView, type SettingsSnapshot } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -152,6 +153,10 @@ export function SettingsPage() {
                 onSave={(id, m) => SettingsService.SetRoute("quality", id, m).then(load)}
               />
             </div>
+          </Section>
+
+          <Section title="Uygulama">
+            <BackgroundSetting />
           </Section>
 
           <Section title="Sağlayıcılar">

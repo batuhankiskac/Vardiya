@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Inbox, Database, Loader2, Settings, User } from "lucide-react";
+import { Inbox, Database, Kanban, Loader2, Settings, User } from "lucide-react";
 import { cn } from "./lib/cn";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
@@ -10,11 +10,13 @@ import { InboxPage } from "./features/inbox/InboxPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
+import { TrackerPage } from "./features/tracker/TrackerPage";
 
-type Screen = "inbox" | "profile" | "sources" | "settings";
+type Screen = "inbox" | "tracker" | "profile" | "sources" | "settings";
 
 const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
+  { id: "tracker", label: "Takip", icon: Kanban },
   { id: "profile", label: "Profil", icon: User },
   { id: "sources", label: "Kaynaklar", icon: Database },
   { id: "settings", label: "Ayarlar", icon: Settings },
@@ -63,6 +65,9 @@ export default function App() {
         {/* Both screens stay mounted so the inbox keeps filters and scroll. */}
         <div className={cn("min-h-0 flex-1", screen === "inbox" ? "flex" : "hidden")}>
           <InboxPage progress={progress} pipeline={pipeline} matching={matching} active={screen === "inbox"} onOpenProfile={() => setScreen("profile")} />
+        </div>
+        <div className={cn("min-h-0 flex-1", screen === "tracker" ? "flex" : "hidden")}>
+          <TrackerPage active={screen === "tracker"} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
           <ProfilePage />

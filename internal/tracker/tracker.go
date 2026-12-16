@@ -1,0 +1,174 @@
+// Package tracker holds the pure tracker logic (deadline grouping, which
+// notifications are due) and the Checker that sends them without repeating.
+//
+// Invariants:
+//   - "Today" and "this week" are local calendar days: a deadline at 23:00 UTC
+//     belongs to the user's next day in UTC+3.
+//   - A notification key embeds the due time, so moving a deadline notifies
+//     again but a re-check of the same deadline never does.
+package tracker
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+// DeadlineWindow is how far ahead deadlines trigger a notification.
+const DeadlineWindow = 48 * time.Hour
+
+// dayStart returns local midnight of t's calendar day.
+func dayStart(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+}
+
+// Items builds the deadline/next-action entries for tracked jobs. Deadlines
+// only matter while the application is still open (new/saved/preparing);
+// next actions count for every job that is not hidden or rejected.
+func Items(jobs []model.TrackedJob) []model.DeadlineItem {
+	var out []model.DeadlineItem
+	for _, j := range jobs {
+		switch j.State {
+		case model.StateNew, model.StateSaved, model.StatePreparing:
+			if j.Deadline != "" && !j.Closed && !model.ParseTime(j.Deadline).IsZero() {
+				out = append(out, model.DeadlineItem{JobID: j.ID, Title: j.Title, Company: j.Company, State: j.State, Kind: "deadline", Label: "Son başvuru", At: j.Deadline})
+			}
+		}
+		if j.State == model.StateHidden || j.State == model.StateRejected {
+			continue
+		}
+		if j.NextActionAt != "" && !model.ParseTime(j.NextActionAt).IsZero() {
+			label := j.NextAction
+			if label == "" {
+				label = "Sonraki adım"
+			}
+			out = append(out, model.DeadlineItem{JobID: j.ID, Title: j.Title, Company: j.Company, State: j.State, Kind: "action", Label: label, At: j.NextActionAt})
+		}
+	}
+	return out
+}
+
+// Group buckets items by local calendar day relative to now and sorts each
+// bucket by time. Overdue means an earlier day; an item earlier today stays in
+// "today" so an interview at 14:00 does not read as overdue at 15:00.
+func Group(items []model.DeadlineItem, now time.Time) model.DeadlineGroups {
+	g := model.DeadlineGroups{Overdue: []model.DeadlineItem{}, Today: []model.DeadlineItem{}, Week: []model.DeadlineItem{}, Later: []model.DeadlineItem{}}
+	today := dayStart(now)
+	for _, it := range items {
+		at := model.ParseTime(it.At)
+		if at.IsZero() {
+			continue
+		}
+		days := int(dayStart(at.In(now.Location())).Sub(today).Round(24*time.Hour) / (24 * time.Hour))
+		switch {
+		case days < 0:
+			g.Overdue = append(g.Overdue, it)
+		case days == 0:
+			g.Today = append(g.Today, it)
+		case days <= 7:
+			g.Week = append(g.Week, it)
+		default:
+			g.Later = append(g.Later, it)
+		}
+	}
+	for _, b := range [][]model.DeadlineItem{g.Overdue, g.Today, g.Week, g.Later} {
+		sort.SliceStable(b, func(i, j int) bool { return b[i].At < b[j].At })
+	}
+	return g
+}
+
+// WeekStart returns local Monday 00:00 of now's week.
+func WeekStart(now time.Time) time.Time {
+	d := dayStart(now)
+	back := (int(d.Weekday()) + 6) % 7
+	return d.AddDate(0, 0, -back)
+}
+
+// Notice is one notification to show.
+type Notice struct {
+	Key   string
+	Title string
+	Body  string
+}
+
+// Due returns the notices due at now: deadlines within DeadlineWindow (not yet
+// passed) and next actions falling on today's local date.
+func Due(items []model.DeadlineItem, now time.Time) []Notice {
+	var out []Notice
+	today := dayStart(now)
+	for _, it := range items {
+		at := model.ParseTime(it.At)
+		if at.IsZero() {
+			continue
+		}
+		switch it.Kind {
+		case "deadline":
+			if at.After(now) && at.Sub(now) <= DeadlineWindow {
+				out = append(out, Notice{
+					Key:   fmt.Sprintf("deadline:%d:%s", it.JobID, it.At),
+					Title: "Son başvuru yaklaşıyor",
+					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.In(now.Location()).Format("2 Jan 15:04")),
+				})
+			}
+		case "action":
+			if dayStart(at.In(now.Location())).Equal(today) {
+				out = append(out, Notice{
+					Key:   fmt.Sprintf("action:%d:%s", it.JobID, it.At),
+					Title: "Bugün: " + it.Label,
+					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.In(now.Location()).Format("15:04")),
+				})
+			}
+		}
+	}
+	return out
+}
+
+// Store is the part of the database the Checker needs.
+type Store interface {
+	ListTracked(ctx context.Context) ([]model.TrackedJob, error)
+	Notified(ctx context.Context, key string) (bool, error)
+	MarkNotified(ctx context.Context, key string, at time.Time) error
+}
+
+// Checker sends each due notice at most once.
+type Checker struct {
+	Store Store
+	// Send shows one notification; an error leaves the notice unmarked so the
+	// next check retries it.
+	Send func(Notice) error
+	Now  func() time.Time
+}
+
+// Run sends the notices that are due and not yet sent; returns how many went out.
+func (c *Checker) Run(ctx context.Context) (int, error) {
+	now := time.Now()
+	if c.Now != nil {
+		now = c.Now()
+	}
+	jobs, err := c.Store.ListTracked(ctx)
+	if err != nil {
+		return 0, err
+	}
+	sent := 0
+	for _, n := range Due(Items(jobs), now) {
+		done, err := c.Store.Notified(ctx, n.Key)
+		if err != nil {
+			return sent, err
+		}
+		if done {
+			continue
+		}
+		if err := c.Send(n); err != nil {
+			return sent, err
+		}
+		if err := c.Store.MarkNotified(ctx, n.Key, now); err != nil {
+			return sent, err
+		}
+		sent++
+	}
+	return sent, nil
+}

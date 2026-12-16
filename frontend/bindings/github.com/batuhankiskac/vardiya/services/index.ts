@@ -8,6 +8,7 @@ import * as ProfileService from "./profileservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as SourceService from "./sourceservice.js";
 import * as SystemService from "./systemservice.js";
+import * as TrackerService from "./trackerservice.js";
 export {
     JobService,
     MatchService,
@@ -15,7 +16,8 @@ export {
     ProfileService,
     SettingsService,
     SourceService,
-    SystemService
+    SystemService,
+    TrackerService
 };
 
 export type {

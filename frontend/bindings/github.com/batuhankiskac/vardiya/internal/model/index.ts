@@ -10,6 +10,8 @@ export {
 
 export type {
     Company,
+    DeadlineGroups,
+    DeadlineItem,
     Evidence,
     FacetCount,
     Facets,
@@ -29,5 +31,10 @@ export type {
     Requirements,
     RubricRow,
     SourceStatus,
-    UsageSummary
+    StateChange,
+    TrackedJob,
+    TrackingInfo,
+    TrackingUpdate,
+    UsageSummary,
+    WeeklySummary
 } from "./models.js";

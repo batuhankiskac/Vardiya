@@ -14,6 +14,7 @@ import { cn } from "../../lib/cn";
 import { placeText } from "./JobList";
 import { MatchPanel } from "./MatchPanel";
 import { FieldsEditor } from "./FieldsEditor";
+import { TrackingBox } from "../tracker/TrackingBox";
 
 interface Props {
   jobId: number | null;
@@ -277,6 +278,11 @@ export function JobDetail({ jobId, version, onSetState, onMatched }: Props) {
               {hidden ? "Göster" : "Gizle"}
             </Button>
           </div>
+
+          <section className="mt-4 rounded-lg border border-border bg-panel/60 px-3.5 py-3">
+            <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">Takip</h3>
+            <TrackingBox jobId={job.id} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+          </section>
 
           <MatchPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
