@@ -4,6 +4,7 @@ export {
   ApplyService,
   AppService,
   DataService,
+  InsightsService,
   JobService,
   MatchService,
   PipelineService,
@@ -35,5 +36,7 @@ export * as llm from "../../bindings/github.com/batuhankiskac/vardiya/internal/l
 export type { AddResult } from "../../bindings/github.com/batuhankiskac/vardiya/internal/pipeline/models";
 export * as profile from "../../bindings/github.com/batuhankiskac/vardiya/internal/profile/models";
 export * as apply from "../../bindings/github.com/batuhankiskac/vardiya/internal/apply/models";
+export * as insights from "../../bindings/github.com/batuhankiskac/vardiya/internal/insights/models";
+export * as interview from "../../bindings/github.com/batuhankiskac/vardiya/internal/interview/models";
 export * as matchModels from "../../bindings/github.com/batuhankiskac/vardiya/internal/match/models";
 export { ApplyProgress, CollectProgress, MatchProgress, PipelineProgress } from "../../bindings/events";

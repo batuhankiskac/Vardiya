@@ -19,6 +19,8 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/apply"
 	"github.com/batuhankiskac/vardiya/internal/backup"
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/insights"
+	"github.com/batuhankiskac/vardiya/internal/interview"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -147,6 +149,10 @@ func main() {
 			app.Event.Emit(services.EventApplyProgress, p)
 		}
 	}
+	insightsSvc := services.NewInsightsService(
+		&insights.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr},
+		&interview.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr},
+		st)
 	sourceSvc := services.NewSourceService(st, collector, yt)
 	sourceSvc.Emit = func(p model.FetchProgress) {
 		if app != nil {
@@ -175,6 +181,7 @@ func main() {
 		application.NewService(services.NewMatchService(engine, st, profFile)),
 		application.NewService(applySvc),
 		application.NewService(trackerSvc),
+		application.NewService(insightsSvc),
 		application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		application.NewService(services.NewSavedSearchService(st)),
 		application.NewService(services.NewAppService(st, profFile, llmMgr)),

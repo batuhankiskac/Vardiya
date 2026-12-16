@@ -1,0 +1,308 @@
+// Package insights turns the job pool into answers for the "İçgörüler" screen:
+// which skills the market asks for (and which of them the profile lacks),
+// market counts, learning plans for missing skills and the company card.
+//
+// Invariants:
+//   - Skill demand, trends and market counts are pure code over stored
+//     extraction results; no LLM is involved. Only learning plans call a model,
+//     and they are labelled as suggestions in the UI.
+//   - A skill is identified by its normalized key (Normalizer.Key), never by
+//     the spelling a posting used.
+package insights
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// builtinGroups are the curated alias groups; the first entry is the display
+// name. Every member (including the first) maps to the group.
+var builtinGroups = [][]string{
+	{"JavaScript", "JS", "ECMAScript", "ES6", "Java Script"},
+	{"TypeScript", "TS"},
+	{"Kubernetes", "K8s", "K8"},
+	{"PostgreSQL", "Postgres", "psql"},
+	{"Go", "Golang", "Go lang"},
+	{"C++", "cpp", "c plus plus"},
+	{"C#", "csharp", "c sharp"},
+	{"Node.js", "NodeJS", "Node", "Node JS"},
+	{"React", "React.js", "ReactJS"},
+	{"Vue.js", "Vue", "VueJS"},
+	{"Angular", "AngularJS", "Angular.js"},
+	{"Next.js", "NextJS", "Next"},
+	{"Express", "Express.js", "ExpressJS"},
+	{"Spring Boot", "Spring", "SpringBoot", "Spring Framework"},
+	{".NET", "dotnet", ".NET Core", "ASP.NET", "ASP.NET Core"},
+	{"Machine Learning", "ML", "Makine Öğrenmesi", "Makine Öğrenimi"},
+	{"Deep Learning", "DL", "Derin Öğrenme"},
+	{"Artificial Intelligence", "AI", "Yapay Zeka"},
+	{"Natural Language Processing", "NLP", "Doğal Dil İşleme"},
+	{"Computer Vision", "Görüntü İşleme", "CV"},
+	{"CI/CD", "CICD", "CI CD", "Continuous Integration", "Continuous Delivery"},
+	{"REST", "REST API", "REST APIs", "RESTful", "RESTful API", "RESTful APIs"},
+	{"AWS", "Amazon Web Services"},
+	{"Google Cloud", "GCP", "Google Cloud Platform"},
+	{"Azure", "Microsoft Azure"},
+	{"MongoDB", "Mongo"},
+	{"SQL", "Structured Query Language"},
+	{"Git", "Git Version Control", "Versiyon Kontrol"},
+	{"Python", "Python3", "Python 3"},
+	{"scikit-learn", "sklearn", "Scikit Learn"},
+	{"TensorFlow", "TF"},
+	{"PyTorch", "Torch"},
+	{"HTML", "HTML5"},
+	{"CSS", "CSS3"},
+	{"Tailwind CSS", "Tailwind"},
+	{"Power BI", "PowerBI"},
+	{"Excel", "Microsoft Excel", "MS Excel"},
+	{"OOP", "Object Oriented Programming", "Object-Oriented Programming", "Nesne Yönelimli Programlama"},
+	{"Data Structures", "Veri Yapıları", "Data Structures and Algorithms", "DSA"},
+	{"Docker", "Containerization", "Docker Compose"},
+	{"Linux", "GNU/Linux"},
+	{"GraphQL", "Graph QL"},
+	{"Kotlin", "Kotlin Android"},
+	{"Swift", "SwiftUI"},
+	{"Redis", "Redis Cache"},
+	{"Terraform", "Infrastructure as Code", "IaC"},
+	{"Agile", "Scrum", "Agile/Scrum", "Çevik"},
+}
+
+// Canon is one normalized skill occurrence.
+type Canon struct {
+	Key     string `json:"key"`
+	Display string `json:"display"`
+	Known   bool   `json:"known"` // the key belongs to an alias group
+}
+
+// Normalizer maps raw skill spellings to canonical keys. Build it with the
+// profile's skill aliases so a user alias such as "Golang" also matches "Go".
+type Normalizer struct {
+	groupOf map[string]string // spelling key -> group key
+	display map[string]string // group key -> display name
+}
+
+// NewNormalizer builds a normalizer from the built-in table plus extra groups
+// (first entry = display name). An extra group that shares a spelling with an
+// existing group is merged into it instead of creating a second identity.
+func NewNormalizer(extra ...[]string) *Normalizer {
+	n := &Normalizer{groupOf: map[string]string{}, display: map[string]string{}}
+	for _, g := range builtinGroups {
+		n.add(g)
+	}
+	for _, g := range extra {
+		n.add(g)
+	}
+	return n
+}
+
+func (n *Normalizer) add(group []string) {
+	var keys []string
+	for _, s := range group {
+		if k := spellKey(s); k != "" {
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 {
+		return
+	}
+	target := ""
+	for _, k := range keys {
+		if g, ok := n.groupOf[k]; ok {
+			target = g
+			break
+		}
+	}
+	if target == "" {
+		target = keys[0]
+		n.display[target] = strings.TrimSpace(group[0])
+	}
+	for _, k := range keys {
+		n.groupOf[k] = target
+	}
+}
+
+// spellKey folds a spelling to letters, digits, '+' and '#': "Node.js",
+// "node js" and "NodeJS" all become "nodejs"; "C++" keeps its pluses so it
+// stays different from "C".
+func spellKey(s string) string {
+	s = textnorm.Fold(strings.TrimSpace(s))
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '+' || r == '#' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+var noisePrefixes = []string{"experience with ", "knowledge of ", "proficiency in ", "familiarity with ", "strong ", "good ", "basic ", "advanced ", "solid ", "understanding of "}
+var noiseSuffixes = []string{" experience", " knowledge", " skills", " bilgisi", " tecrübesi", " deneyimi", " becerisi", " hakimiyeti"}
+
+// clean strips parenthesised remarks and filler words around a skill.
+func clean(raw string) string {
+	var b strings.Builder
+	depth := 0
+	for _, r := range raw {
+		switch {
+		case r == '(' || r == '[':
+			depth++
+		case (r == ')' || r == ']') && depth > 0:
+			depth--
+		case depth == 0:
+			b.WriteRune(r)
+		}
+	}
+	s := strings.Join(strings.Fields(b.String()), " ")
+	for changed := true; changed; {
+		changed = false
+		low := strings.ToLower(s)
+		for _, p := range noisePrefixes {
+			if strings.HasPrefix(low, p) && len(s) > len(p) {
+				s, low, changed = s[len(p):], low[len(p):], true
+			}
+		}
+		for _, p := range noiseSuffixes {
+			if strings.HasSuffix(low, p) && len(s) > len(p) {
+				s, low, changed = s[:len(s)-len(p)], low[:len(low)-len(p)], true
+			}
+		}
+	}
+	return strings.Trim(s, " .:-–—*•")
+}
+
+// splitters separate several skills lumped into one string. "," and ";" always
+// split; the others only when every part is a known skill (so "R&D" and
+// "CI/CD" stay whole).
+var hardSplit = strings.NewReplacer(";", ",", "\n", ",", "•", ",")
+
+// Canon normalizes one raw extraction entry into zero or more skills.
+func (n *Normalizer) Canon(raw string) []Canon {
+	var out []Canon
+	for _, part := range strings.Split(hardSplit.Replace(raw), ",") {
+		part = clean(part)
+		if part == "" {
+			continue
+		}
+		if c, ok := n.one(part); ok {
+			out = append(out, c)
+			continue
+		}
+		if sub := n.softSplit(part); len(sub) > 1 {
+			out = append(out, sub...)
+			continue
+		}
+		out = append(out, n.unknown(part))
+	}
+	return out
+}
+
+func (n *Normalizer) one(s string) (Canon, bool) {
+	k := spellKey(s)
+	if g, ok := n.groupOf[k]; ok {
+		return Canon{Key: g, Display: n.display[g], Known: true}, true
+	}
+	return Canon{}, false
+}
+
+func (n *Normalizer) unknown(s string) Canon {
+	k := spellKey(s)
+	if k == "" {
+		k = strings.ToLower(s)
+	}
+	return Canon{Key: k, Display: s}
+}
+
+func (n *Normalizer) softSplit(s string) []Canon {
+	parts := []string{s}
+	for _, sep := range []string{"/", " & ", " and ", " ve "} {
+		var next []string
+		for _, p := range parts {
+			next = append(next, strings.Split(p, sep)...)
+		}
+		parts = next
+	}
+	if len(parts) < 2 {
+		return nil
+	}
+	var out []Canon
+	for _, p := range parts {
+		c, ok := n.one(clean(p))
+		if !ok {
+			return nil
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// Key returns the canonical key of one skill name (the first when the string
+// lumps several). "" for empty input.
+func (n *Normalizer) Key(raw string) string {
+	cs := n.Canon(raw)
+	if len(cs) == 0 {
+		return ""
+	}
+	return cs[0].Key
+}
+
+// ProfileSkills maps canonical skill keys to the profile fact IDs that prove
+// them: skill entries (name and aliases) and technologies named in bullets and
+// projects. n must already contain the profile's alias groups
+// (see ProfileGroups).
+func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
+	out := map[string][]string{}
+	add := func(name, id string) {
+		for _, c := range n.Canon(name) {
+			for _, have := range out[c.Key] {
+				if have == id {
+					goto next
+				}
+			}
+			out[c.Key] = append(out[c.Key], id)
+		next:
+		}
+	}
+	for _, g := range p.Skills {
+		for _, s := range g.Items {
+			add(s.Name, s.ID)
+			for _, a := range s.Aliases {
+				add(a, s.ID)
+			}
+		}
+	}
+	for _, e := range p.Experience {
+		for _, b := range e.Bullets {
+			for _, t := range b.Tech {
+				add(t, b.ID)
+			}
+		}
+	}
+	for _, e := range p.Projects {
+		for _, t := range e.Tech {
+			add(t, e.ID)
+		}
+		for _, b := range e.Bullets {
+			for _, t := range b.Tech {
+				add(t, b.ID)
+			}
+		}
+	}
+	return out
+}
+
+// ProfileGroups lists the user's own alias groups (skill name first, then its
+// aliases) for NewNormalizer.
+func ProfileGroups(p *profile.Profile) [][]string {
+	var out [][]string
+	for _, g := range p.Skills {
+		for _, s := range g.Items {
+			if len(s.Aliases) > 0 {
+				out = append(out, append([]string{s.Name}, s.Aliases...))
+			}
+		}
+	}
+	return out
+}

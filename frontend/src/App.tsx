@@ -6,6 +6,7 @@ import {
   FileText,
   HelpCircle,
   Inbox,
+  Lightbulb,
   Kanban,
   Link2,
   Loader2,
@@ -35,6 +36,7 @@ import { InboxPage } from "./features/inbox/InboxPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
+import { InsightsPage } from "./features/insights/InsightsPage";
 import { ApplicationsPage } from "./features/applications/ApplicationsPage";
 import { TrackerPage } from "./features/tracker/TrackerPage";
 import { Onboarding } from "./features/onboarding/Onboarding";
@@ -42,12 +44,13 @@ import { SavedViewsNav } from "./features/saved/SavedViewsNav";
 import { useSavedSearches } from "./features/saved/useSavedSearches";
 import { defaultFilter } from "./features/saved/viewFilter";
 
-type Screen = "inbox" | "applications" | "tracker" | "profile" | "sources" | "settings";
+type Screen = "inbox" | "applications" | "tracker" | "insights" | "profile" | "sources" | "settings";
 
 const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
   { id: "applications", label: "Başvurular", icon: FileText },
   { id: "tracker", label: "Takip", icon: Kanban },
+  { id: "insights", label: "İçgörüler", icon: Lightbulb },
   { id: "profile", label: "Profil", icon: User },
   { id: "sources", label: "Kaynaklar", icon: Database },
   { id: "settings", label: "Ayarlar", icon: Settings },
@@ -297,6 +300,9 @@ export default function App() {
         </div>
         <div className={cn("min-h-0 flex-1", screen === "tracker" ? "flex" : "hidden")}>
           <TrackerPage active={screen === "tracker"} />
+        </div>
+        <div className={cn("min-h-0 flex-1", screen === "insights" ? "flex" : "hidden")}>
+          <InsightsPage active={screen === "insights"} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
           <ProfilePage key={`profile-${epoch}`} />

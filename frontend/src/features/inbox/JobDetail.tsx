@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText } from "lucide-react";
+import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, MessageSquareText, Building2 } from "lucide-react";
 import { JobService, PipelineService, SystemService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -15,6 +15,8 @@ import { placeText } from "./JobList";
 import { MatchPanel } from "./MatchPanel";
 import { FieldsEditor } from "./FieldsEditor";
 import { TrackingBox } from "../tracker/TrackingBox";
+import { InterviewDialog } from "../insights/InterviewDialog";
+import { CompanyDialog } from "../insights/CompanyDialog";
 
 interface Props {
   jobId: number | null;
@@ -176,6 +178,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   const scrollRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [local, setLocal] = useState(0);
+  const [dialog, setDialog] = useState<"interview" | "company" | null>(null);
 
   useEffect(() => {
     if (jobId == null) {
@@ -272,6 +275,14 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
               <FileText size={14} />
               Başvuru hazırla
             </Button>
+            <Button variant="outline" onClick={() => setDialog("interview")} title="Olası sorular ve profiline dayalı cevap taslakları">
+              <MessageSquareText size={14} />
+              Mülakat hazırlığı
+            </Button>
+            <Button variant="outline" onClick={() => setDialog("company")} title="Şirketin havuzdaki ilanları, geçmişin ve notların">
+              <Building2 size={14} />
+              Şirket
+            </Button>
             <Separator vertical className="mx-1 h-5" />
             <Button
               variant="outline"
@@ -359,6 +370,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           )}
         </div>
       </ScrollArea>
+      <InterviewDialog jobId={job.id} title={`${job.company} · ${job.title}`} open={dialog === "interview"} onClose={() => setDialog(null)} />
+      <CompanyDialog jobId={job.id} open={dialog === "company"} onClose={() => setDialog(null)} />
     </div>
   );
 }

@@ -4,6 +4,7 @@
 import * as AppService from "./appservice.js";
 import * as ApplyService from "./applyservice.js";
 import * as DataService from "./dataservice.js";
+import * as InsightsService from "./insightsservice.js";
 import * as JobService from "./jobservice.js";
 import * as MatchService from "./matchservice.js";
 import * as PipelineService from "./pipelineservice.js";
@@ -17,6 +18,7 @@ export {
     AppService,
     ApplyService,
     DataService,
+    InsightsService,
     JobService,
     MatchService,
     PipelineService,
