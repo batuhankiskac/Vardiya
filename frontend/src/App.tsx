@@ -259,7 +259,7 @@ export default function App() {
               Çekiliyor {progress.done}/{progress.total}
             </div>
           ) : (
-            <span>v0.4 · yerel veri</span>
+            <span>v0.5 · yerel veri</span>
           )}
           <button
             type="button"
