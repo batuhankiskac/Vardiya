@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -190,7 +191,7 @@ func (c *CLI) Complete(ctx context.Context, r Request) (Response, error) {
 
 // run executes the binary and returns stdout. A context deadline kills it.
 func (c *CLI) run(ctx context.Context, dir string, stdin string, args ...string) (stdout, stderr []byte, err error) {
-	cmd := exec.CommandContext(ctx, c.Path, args...)
+	cmd := procutil.Quiet(exec.CommandContext(ctx, c.Path, args...))
 	cmd.Dir = dir
 	cmd.Env = c.env()
 	cmd.WaitDelay = 3 * time.Second

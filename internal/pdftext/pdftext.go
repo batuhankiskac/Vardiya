@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"math"
 	"os"
 	"os/exec"
@@ -53,7 +54,7 @@ func viaPdftotext(ctx context.Context, bin string, data []byte) (string, error) 
 	f.Close()
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, bin, "-enc", "UTF-8", f.Name(), "-").Output()
+	out, err := procutil.Quiet(exec.CommandContext(ctx, bin, "-enc", "UTF-8", f.Name(), "-")).Output()
 	return string(out), err
 }
 
