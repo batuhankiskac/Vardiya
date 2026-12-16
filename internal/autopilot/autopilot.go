@@ -1,0 +1,631 @@
+package autopilot
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/match"
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/pipeline"
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+// Extractor queues extraction (implemented by *pipeline.Pipeline).
+type Extractor interface {
+	EnqueueExtraction(ctx context.Context, ids []int64, force bool, priority int) (int, error)
+}
+
+// Matcher runs a bounded rerank (implemented by *match.Engine).
+type Matcher interface {
+	RunExclusive(ctx context.Context, req match.RunRequest) (match.Result, error)
+}
+
+// Errors returned by Run.
+var (
+	ErrDisabled = errors.New("otomatik pilot kapalı")
+	ErrRunning  = errors.New("otomatik pilot zaten çalışıyor")
+)
+
+// extractingTimeout is how long a job may sit in "extracting" before it is
+// given up (its queue item was purged or the provider never answered).
+const extractingTimeout = 24 * time.Hour
+
+// readyTimeout is how long an extracted job may wait for rerank budget before
+// it stops being "new" enough to bother the user with.
+const readyTimeout = 7 * 24 * time.Hour
+
+// maxDiscover bounds the jobs taken into the funnel by one run.
+const maxDiscover = 500
+
+// maxRerankAttempts is how often a job may fail its rerank before it is dropped.
+const maxRerankAttempts = 2
+
+// Runner drives the funnel. One run at a time.
+type Runner struct {
+	Store   *store.Store
+	Profile func() (*profile.Profile, error)
+	Extract Extractor
+	Match   Matcher
+	// Busy returns a non-empty reason while another fetch or match run is
+	// active; the extraction/rerank phases wait for it to end.
+	Busy func() string
+	// Notify shows one notification (nil = notifications unavailable).
+	Notify func(title, body string) error
+	Now    func() time.Time
+
+	mu           sync.Mutex
+	running      bool
+	notifyFailed time.Time
+}
+
+// New builds a runner with the wall clock.
+func New(st *store.Store, prof func() (*profile.Profile, error), ex Extractor, m Matcher) *Runner {
+	return &Runner{Store: st, Profile: prof, Extract: ex, Match: m, Now: time.Now}
+}
+
+func (r *Runner) budget() *Budget { return &Budget{DB: r.Store.DB(), Now: r.Now} }
+
+// RunReport is what one run did.
+type RunReport struct {
+	NewJobs      int      `json:"newJobs"`
+	Plausible    int      `json:"plausible"`
+	Skipped      int      `json:"skipped"`
+	ExtractCalls int      `json:"extractCalls"`
+	RerankCalls  int      `json:"rerankCalls"`
+	Notified     int      `json:"notified"`
+	Notes        []string `json:"notes"`
+	Error        string   `json:"error"`
+}
+
+func (p RunReport) empty() bool {
+	return p.NewJobs+p.ExtractCalls+p.RerankCalls+p.Notified == 0 && p.Error == ""
+}
+
+// Summary is the one-line Turkish description stored with the run.
+func (p RunReport) Summary() string {
+	var parts []string
+	if p.NewJobs > 0 {
+		parts = append(parts, fmt.Sprintf("%d yeni ilan (%d uygun görüldü, %d elendi)", p.NewJobs, p.Plausible, p.Skipped))
+	}
+	if p.ExtractCalls > 0 {
+		parts = append(parts, fmt.Sprintf("%d ayrıştırma", p.ExtractCalls))
+	}
+	if p.RerankCalls > 0 {
+		parts = append(parts, fmt.Sprintf("%d puanlama", p.RerankCalls))
+	}
+	if p.Notified > 0 {
+		parts = append(parts, fmt.Sprintf("%d uygun ilan bildirildi", p.Notified))
+	}
+	parts = append(parts, p.Notes...)
+	return strings.Join(parts, " · ")
+}
+
+// Run advances the funnel as far as budgets and the busy state allow. It is
+// idempotent and cheap when there is nothing to do, so it is called after
+// every fetch, by the periodic tick and by "Şimdi çalıştır".
+func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
+	cfg := LoadSettings(ctx, r.Store)
+	var rep RunReport
+	if !cfg.Enabled {
+		return rep, ErrDisabled
+	}
+	r.mu.Lock()
+	if r.running {
+		r.mu.Unlock()
+		return rep, ErrRunning
+	}
+	r.running = true
+	r.mu.Unlock()
+	defer func() {
+		r.mu.Lock()
+		r.running = false
+		r.mu.Unlock()
+	}()
+
+	started := r.Now()
+	err := r.run(ctx, cfg, &rep)
+	if err != nil && !errors.Is(err, context.Canceled) {
+		rep.Error = err.Error()
+	}
+	if !rep.empty() {
+		r.logRun(context.WithoutCancel(ctx), trigger, started, rep)
+	}
+	return rep, err
+}
+
+// Running reports whether a run is in progress.
+func (r *Runner) Running() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.running
+}
+
+func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
+	prof, err := r.Profile()
+	if err != nil {
+		return err
+	}
+	if prof.Empty() {
+		rep.Notes = append(rep.Notes, "önce profilini doldur")
+		return nil
+	}
+	if err := r.discover(ctx, cfg, rep); err != nil {
+		return err
+	}
+	if err := r.cheapFilter(ctx, prof, rep); err != nil {
+		return err
+	}
+	if err := r.syncExtraction(ctx); err != nil {
+		return err
+	}
+	if reason := r.busyReason(ctx); reason != "" {
+		rep.Notes = append(rep.Notes, reason+"; sonra denenecek")
+	} else {
+		if err := r.extract(ctx, cfg, rep); err != nil {
+			rep.Notes = append(rep.Notes, "ayrıştırma başlatılamadı: "+err.Error())
+		}
+		if err := r.rerank(ctx, cfg, prof, rep); err != nil {
+			return err
+		}
+	}
+	return r.notify(ctx, cfg, rep)
+}
+
+// busyReason says why LLM work must wait, or "" when it may proceed.
+func (r *Runner) busyReason(ctx context.Context) string {
+	if r.Busy != nil {
+		if s := r.Busy(); s != "" {
+			return s
+		}
+	}
+	pend, run, _, _, err := r.Store.QueueCounts(ctx, pipeline.KindExtract)
+	if err != nil {
+		return ""
+	}
+	var ours int
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id
+		WHERE a.stage = ? AND j.extraction_status = ?`, StageExtracting, model.ExtractionQueued).Scan(&ours)
+	if pend+run > ours {
+		return "ayrıştırma kuyruğunda başka işler var"
+	}
+	return ""
+}
+
+func (r *Runner) setStage(ctx context.Context, id int64, stage, reason string, pre float64) error {
+	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = ?, pre = ?, updated_at = ? WHERE job_id = ?`,
+		stage, reason, pre, model.FormatTime(r.Now()), id)
+	return err
+}
+
+// discover takes jobs first seen since the autopilot was enabled, and not
+// seen by it before, into the funnel.
+func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) error {
+	if cfg.EnabledAt == "" {
+		return nil
+	}
+	now := model.FormatTime(r.Now())
+	res, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_jobs(job_id, stage, discovered_at, updated_at)
+		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id)
+		ORDER BY j.first_seen_at DESC, j.id DESC LIMIT ?`, StageNew, now, now, cfg.EnabledAt, maxDiscover)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	rep.NewJobs += int(n)
+	return nil
+}
+
+func (r *Runner) idsAt(ctx context.Context, stage string) ([]int64, error) {
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT job_id FROM autopilot_jobs WHERE stage = ? ORDER BY pre DESC, job_id`, stage)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// cheapFilter moves "new" jobs to candidate or skipped using only local
+// information: still open and untriaged, hard filters on the board data
+// (which includes the role category from the title heuristic and every
+// preference), and the keyword prefilter.
+func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *RunReport) error {
+	ids, err := r.idsAt(ctx, StageNew)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	rows, err := r.Store.MatchRows(ctx, ids)
+	if err != nil {
+		return err
+	}
+	seen := map[int64]bool{}
+	terms := profileTerms(prof)
+	for _, row := range rows {
+		seen[row.Job.ID] = true
+		j := row.Job
+		stage, reason, pre := StageCandidate, "", 0.0
+		switch {
+		case j.Closed || j.UserState != model.StateNew:
+			stage, reason = StageSkipped, "ilan artık yeni değil"
+		default:
+			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
+				stage, reason = StageSkipped, firstFailure(f)
+			} else if score, ok := KeywordScore(terms, j); !ok {
+				stage, reason = StageSkipped, "anahtar kelime eşleşmesi yok"
+			} else {
+				pre = score
+			}
+		}
+		if err := r.setStage(ctx, j.ID, stage, reason, pre); err != nil {
+			return err
+		}
+		if stage == StageCandidate {
+			rep.Plausible++
+		} else {
+			rep.Skipped++
+		}
+	}
+	for _, id := range ids { // job vanished
+		if !seen[id] {
+			_ = r.setStage(ctx, id, StageSkipped, "ilan silinmiş", 0)
+		}
+	}
+	return nil
+}
+
+// syncExtraction moves "extracting" jobs on according to their extraction
+// status, which the pipeline workers maintain (also across restarts).
+func (r *Runner) syncExtraction(ctx context.Context) error {
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.updated_at, j.extraction_status FROM autopilot_jobs a
+		JOIN jobs j ON j.id = a.job_id WHERE a.stage = ?`, StageExtracting)
+	if err != nil {
+		return err
+	}
+	type item struct {
+		id             int64
+		updated, state string
+	}
+	var items []item
+	for rows.Next() {
+		var it item
+		if err := rows.Scan(&it.id, &it.updated, &it.state); err != nil {
+			rows.Close()
+			return err
+		}
+		items = append(items, it)
+	}
+	rows.Close()
+	for _, it := range items {
+		switch it.state {
+		case model.ExtractionDone:
+			err = r.setStage(ctx, it.id, StageReady, "", r.preOf(ctx, it.id))
+		case model.ExtractionFailed:
+			err = r.setStage(ctx, it.id, StageSkipped, "ayrıştırma başarısız", 0)
+		case model.ExtractionNone:
+			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id)) // queue entry was purged: ask again
+		default:
+			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout {
+				err = r.setStage(ctx, it.id, StageSkipped, "ayrıştırma zaman aşımı", 0)
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Runner) preOf(ctx context.Context, id int64) float64 {
+	var pre float64
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT pre FROM autopilot_jobs WHERE job_id = ?`, id).Scan(&pre)
+	return pre
+}
+
+// extract queues extraction for candidates, best keyword score first, within
+// today's extraction budget. Already extracted candidates move on for free.
+func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) error {
+	ids, err := r.idsAt(ctx, StageCandidate)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	rows, err := r.Store.MatchRows(ctx, ids)
+	if err != nil {
+		return err
+	}
+	var need []int64
+	for _, row := range rows {
+		j := row.Job
+		pre := r.preOf(ctx, j.ID)
+		switch {
+		case j.Closed || j.UserState != model.StateNew:
+			err = r.setStage(ctx, j.ID, StageSkipped, "ilan artık yeni değil", pre)
+		case j.ExtractionStatus == model.ExtractionDone:
+			err = r.setStage(ctx, j.ID, StageReady, "", pre)
+		case j.ExtractionStatus == model.ExtractionQueued:
+			err = r.setStage(ctx, j.ID, StageExtracting, "", pre) // someone else's call, not ours to count
+		case j.ExtractionStatus == model.ExtractionFailed:
+			err = r.setStage(ctx, j.ID, StageSkipped, "ayrıştırma başarısız", pre)
+		default:
+			need = append(need, j.ID) // ids came ordered by pre desc
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if len(need) == 0 {
+		return nil
+	}
+	res, err := r.budget().Reserve(ctx, ClassExtract, len(need), cfg.MaxExtractPerDay)
+	if err != nil {
+		return err
+	}
+	if res.Granted == 0 {
+		return nil
+	}
+	batch := need[:res.Granted]
+	queued, err := r.Extract.EnqueueExtraction(ctx, batch, false, 3)
+	_ = r.budget().Release(context.WithoutCancel(ctx), res, res.Granted-queued)
+	rep.ExtractCalls += queued
+	if err != nil && queued == 0 {
+		return err
+	}
+	for _, id := range batch {
+		if e := r.setStage(ctx, id, StageExtracting, "", r.preOf(ctx, id)); e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// rerank runs the hard filters again on the extracted data, then sends the
+// best K ready jobs (by keyword score recomputed with the extracted skills)
+// to the LLM rerank, within today's rerank budget.
+func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile, rep *RunReport) error {
+	ids, err := r.idsAt(ctx, StageReady)
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	rows, err := r.Store.MatchRows(ctx, ids)
+	if err != nil {
+		return err
+	}
+	terms := profileTerms(prof)
+	var elig []scored
+	for _, row := range rows {
+		j := row.Job
+		var stage, reason string
+		switch {
+		case j.Closed || j.UserState != model.StateNew:
+			stage, reason = StageSkipped, "ilan artık yeni değil"
+		case r.stale(ctx, j.ID):
+			stage, reason = StageSkipped, "puanlama için çok bekledi"
+		default:
+			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
+				stage, reason = StageSkipped, firstFailure(f)
+			} else if score, ok := KeywordScore(terms, j); !ok {
+				stage, reason = StageSkipped, "anahtar kelime eşleşmesi yok"
+			} else {
+				elig = append(elig, scored{j.ID, score})
+			}
+		}
+		if stage != "" {
+			if err := r.setStage(ctx, j.ID, stage, reason, 0); err != nil {
+				return err
+			}
+			rep.Skipped++
+		}
+	}
+	if len(elig) == 0 {
+		return nil
+	}
+	sortByPre(elig)
+	res, err := r.budget().Reserve(ctx, ClassRerank, min(cfg.RerankTopK, len(elig)), cfg.MaxRerankPerDay)
+	if err != nil || res.Granted == 0 {
+		return err
+	}
+	batch := make([]int64, res.Granted)
+	for i := range batch {
+		batch[i] = elig[i].id
+	}
+	mres, merr := r.Match.RunExclusive(ctx, match.RunRequest{IDs: batch, Limit: len(batch)})
+	spent := mres.Ranked + mres.Failed
+	_ = r.budget().Release(context.WithoutCancel(ctx), res, res.Granted-spent)
+	rep.RerankCalls += spent
+	if errors.Is(merr, match.ErrBusy) {
+		return nil
+	}
+	bg := context.WithoutCancel(ctx)
+	for _, id := range batch {
+		if err := r.afterRerank(bg, id, mres); err != nil {
+			return err
+		}
+	}
+	if merr != nil {
+		return merr
+	}
+	return nil
+}
+
+// stale reports whether a ready job has waited longer than readyTimeout.
+func (r *Runner) stale(ctx context.Context, id int64) bool {
+	var at string
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT discovered_at FROM autopilot_jobs WHERE job_id = ?`, id).Scan(&at)
+	t := model.ParseTime(at)
+	return !t.IsZero() && r.Now().Sub(t) > readyTimeout
+}
+
+// afterRerank records the outcome of one job of the rerank batch.
+func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) error {
+	var status string
+	err := r.Store.DB().QueryRowContext(ctx, `SELECT match_status FROM jobs WHERE id = ?`, id).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r.setStage(ctx, id, StageSkipped, "ilan silinmiş", 0)
+	}
+	if err != nil {
+		return err
+	}
+	switch status {
+	case model.MatchRanked:
+		return r.setStage(ctx, id, StageRanked, "", r.preOf(ctx, id))
+	case model.MatchFilteredOut:
+		return r.setStage(ctx, id, StageSkipped, "uygunluk filtresi", 0)
+	}
+	if res.Ranked == 0 && res.Failed == 0 {
+		return nil // nothing was attempted (no provider, cancelled): try again later
+	}
+	var attempts int
+	_, err = r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET attempts = attempts + 1 WHERE job_id = ?`, id)
+	if err != nil {
+		return err
+	}
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT attempts FROM autopilot_jobs WHERE job_id = ?`, id).Scan(&attempts)
+	if attempts >= maxRerankAttempts {
+		return r.setStage(ctx, id, StageSkipped, "puanlama başarısız", 0)
+	}
+	return nil
+}
+
+// notified marker for jobs that must never be announced (below the threshold,
+// no longer new, notifications off).
+const notNotified = "-"
+
+// notify announces ranked jobs above the user's score threshold, once. The
+// jobs are marked only after the notification was shown, so a failed send is
+// retried; a successful one is never repeated, across restarts too.
+func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error {
+	threshold := match.LoadSettings(ctx, r.Store).Threshold
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, j.title, j.company, j.match_score, j.user_state, j.closed, j.match_status
+		FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id
+		WHERE a.stage = ? AND a.notified_at = '' ORDER BY j.match_score DESC, a.job_id`, StageRanked)
+	if err != nil {
+		return err
+	}
+	type cand struct {
+		id             int64
+		title, company string
+		score          float64
+	}
+	var good []cand
+	var dead []int64
+	for rows.Next() {
+		var c cand
+		var state, status string
+		var closed int
+		if err := rows.Scan(&c.id, &c.title, &c.company, &c.score, &state, &closed, &status); err != nil {
+			rows.Close()
+			return err
+		}
+		if status == model.MatchRanked && int(c.score+0.5) >= threshold && state == string(model.StateNew) && closed == 0 {
+			good = append(good, c)
+		} else {
+			dead = append(dead, c.id)
+		}
+	}
+	rows.Close()
+	mark := func(id int64, v string) error {
+		_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET notified_at = ? WHERE job_id = ? AND notified_at = ''`, v, id)
+		return err
+	}
+	for _, id := range dead {
+		if err := mark(id, notNotified); err != nil {
+			return err
+		}
+	}
+	if len(good) == 0 {
+		return nil
+	}
+	if !cfg.Notify || r.Notify == nil {
+		for _, c := range good {
+			if err := mark(c.id, notNotified); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if !r.notifyFailed.IsZero() && r.Now().Sub(r.notifyFailed) < 10*time.Minute {
+		return nil
+	}
+	title := fmt.Sprintf("%d yeni uygun ilan", len(good))
+	var lines []string
+	for i, c := range good {
+		if i == 3 {
+			lines = append(lines, fmt.Sprintf("+%d ilan daha", len(good)-3))
+			break
+		}
+		lines = append(lines, fmt.Sprintf("%s · %s (%d)", c.company, c.title, int(c.score+0.5)))
+	}
+	if err := r.Notify(title, strings.Join(lines, "\n")); err != nil {
+		r.notifyFailed = r.Now()
+		slog.Warn("autopilot notification", "err", err)
+		return nil
+	}
+	r.notifyFailed = time.Time{}
+	at := model.FormatTime(r.Now())
+	for _, c := range good {
+		if err := mark(c.id, at); err != nil {
+			return err
+		}
+	}
+	rep.Notified += len(good)
+	return nil
+}
+
+func (r *Runner) logRun(ctx context.Context, trigger string, started time.Time, rep RunReport) {
+	_, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_runs(started_at, finished_at, trigger, new_jobs, plausible, skipped,
+		extract_calls, rerank_calls, notified, summary, error) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+		model.FormatTime(started), model.FormatTime(r.Now()), trigger, rep.NewJobs, rep.Plausible, rep.Skipped,
+		rep.ExtractCalls, rep.RerankCalls, rep.Notified, rep.Summary(), rep.Error)
+	if err != nil {
+		slog.Warn("autopilot run log", "err", err)
+	}
+}
+
+// HasWork reports whether a run could make progress: unfinished funnel stages,
+// ranked jobs still to announce, or new jobs not yet taken in.
+func (r *Runner) HasWork(ctx context.Context) bool {
+	cfg := LoadSettings(ctx, r.Store)
+	if !cfg.Enabled {
+		return false
+	}
+	var n int
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT
+		(SELECT COUNT(*) FROM autopilot_jobs WHERE stage IN ('new','candidate','extracting','ready') OR (stage = 'ranked' AND notified_at = ''))
+		+ (SELECT COUNT(*) FROM jobs j WHERE ? <> '' AND j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))`, cfg.EnabledAt, cfg.EnabledAt).Scan(&n)
+	return n > 0
+}
+
+// Loop runs the funnel periodically while there is work, so extraction that
+// finished in the background is picked up and a restart resumes. It returns
+// when ctx is cancelled.
+func (r *Runner) Loop(ctx context.Context, every time.Duration) {
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if r.HasWork(ctx) {
+				if _, err := r.Run(ctx, "tick"); err != nil && !errors.Is(err, ErrRunning) && !errors.Is(err, ErrDisabled) && !errors.Is(err, context.Canceled) {
+					slog.Warn("autopilot run", "err", err)
+				}
+			}
+		}
+	}
+}

@@ -3,6 +3,7 @@
 export {
   ApplyService,
   AppService,
+  AutopilotService,
   DataService,
   EmailService,
   InsightsService,
@@ -15,6 +16,7 @@ export {
   SettingsService,
   SourceService,
   SystemService,
+  TodayService,
 } from "../../bindings/github.com/batuhankiskac/vardiya/services";
 export type {
   ApplyStatus,
@@ -40,6 +42,7 @@ export * as model from "../../bindings/github.com/batuhankiskac/vardiya/internal
 export * as llm from "../../bindings/github.com/batuhankiskac/vardiya/internal/llm/models";
 export type { AddResult } from "../../bindings/github.com/batuhankiskac/vardiya/internal/pipeline/models";
 export * as profile from "../../bindings/github.com/batuhankiskac/vardiya/internal/profile/models";
+export * as autopilot from "../../bindings/github.com/batuhankiskac/vardiya/internal/autopilot/models";
 export * as apply from "../../bindings/github.com/batuhankiskac/vardiya/internal/apply/models";
 export * as insights from "../../bindings/github.com/batuhankiskac/vardiya/internal/insights/models";
 export * as interview from "../../bindings/github.com/batuhankiskac/vardiya/internal/interview/models";

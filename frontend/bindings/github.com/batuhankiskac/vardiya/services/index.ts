@@ -3,6 +3,7 @@
 
 import * as AppService from "./appservice.js";
 import * as ApplyService from "./applyservice.js";
+import * as AutopilotService from "./autopilotservice.js";
 import * as DataService from "./dataservice.js";
 import * as EmailService from "./emailservice.js";
 import * as InsightsService from "./insightsservice.js";
@@ -16,10 +17,12 @@ import * as SavedSearchService from "./savedsearchservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as SourceService from "./sourceservice.js";
 import * as SystemService from "./systemservice.js";
+import * as TodayService from "./todayservice.js";
 import * as TrackerService from "./trackerservice.js";
 export {
     AppService,
     ApplyService,
+    AutopilotService,
     DataService,
     EmailService,
     InsightsService,
@@ -33,6 +36,7 @@ export {
     SettingsService,
     SourceService,
     SystemService,
+    TodayService,
     TrackerService
 };
 
@@ -41,6 +45,7 @@ export type {
     ApplyProgress,
     ApplyStatus,
     DataInfo,
+    DigestExport,
     EmailAddItem,
     EmailAddSummary,
     EmailPreview,

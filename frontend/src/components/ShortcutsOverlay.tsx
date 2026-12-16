@@ -15,7 +15,7 @@ const groups: Group[] = [
     rows: [
       { keys: [mod, "K"], label: "Komut paleti" },
       { keys: ["?"], label: "Bu kısayol listesi" },
-      { keys: [mod, "1…4"], label: "Gelen Kutusu / Profil / Kaynaklar / Ayarlar" },
+      { keys: [mod, "1…4"], label: "Bugün / Gelen Kutusu / Başvurular / Takip" },
       { keys: ["Esc"], label: "Pencereyi veya paleti kapat" },
     ],
   },

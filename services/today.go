@@ -1,0 +1,82 @@
+package services
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/batuhankiskac/vardiya/internal/autopilot"
+	"github.com/batuhankiskac/vardiya/internal/match"
+	"github.com/batuhankiskac/vardiya/internal/store"
+)
+
+// TodayService serves the "Bugün" screen and the weekly digest export.
+type TodayService struct {
+	store  *store.Store
+	runner *autopilot.Runner
+}
+
+// NewTodayService binds the service.
+func NewTodayService(st *store.Store, r *autopilot.Runner) *TodayService {
+	return &TodayService{store: st, runner: r}
+}
+
+// Get assembles the Bugün screen.
+func (s *TodayService) Get(ctx context.Context) (autopilot.Today, error) {
+	return autopilot.BuildToday(ctx, s.store, s.runner.Status(ctx), time.Now())
+}
+
+// DigestExport is the outcome of "Haftalık özet". Path is empty when the user cancelled.
+type DigestExport struct {
+	Path  string `json:"path"`
+	Bytes int    `json:"bytes"`
+}
+
+// ExportDigest builds the weekly digest and writes it where the user chooses.
+// format is "md" or "html". Nothing is sent anywhere.
+func (s *TodayService) ExportDigest(ctx context.Context, format string) (DigestExport, error) {
+	if format != "md" && format != "html" {
+		return DigestExport{}, errors.New("biçim md ya da html olmalı")
+	}
+	app := application.Get()
+	if app == nil {
+		return DigestExport{}, errors.New("uygulama hazır değil")
+	}
+	now := time.Now()
+	d, err := autopilot.BuildDigest(ctx, s.store, match.LoadSettings(ctx, s.store).Threshold, now)
+	if err != nil {
+		return DigestExport{}, err
+	}
+	dlg := app.Dialog.SaveFile().
+		SetMessage("Haftalık özeti kaydet").
+		SetFilename("vardiya-haftalik-ozet-" + now.Format("2006-01-02") + "." + format).
+		CanCreateDirectories(true)
+	if format == "md" {
+		dlg = dlg.AddFilter("Markdown", "*.md")
+	} else {
+		dlg = dlg.AddFilter("HTML", "*.html")
+	}
+	dest, err := dlg.PromptForSingleSelection()
+	if err != nil {
+		return DigestExport{}, err
+	}
+	if dest == "" {
+		return DigestExport{}, nil
+	}
+	if !strings.EqualFold(filepath.Ext(dest), "."+format) {
+		dest += "." + format
+	}
+	body := d.Markdown()
+	if format == "html" {
+		body = d.HTML()
+	}
+	if err := os.WriteFile(dest, []byte(body), 0o644); err != nil {
+		return DigestExport{}, err
+	}
+	return DigestExport{Path: dest, Bytes: len(body)}, nil
+}
