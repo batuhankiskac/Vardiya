@@ -64,9 +64,25 @@ export function ProfilePage() {
   const [importOpen, setImportOpen] = useState(false);
   const [yamlText, setYamlText] = useState("");
   const [yamlCheck, setYamlCheck] = useState<YAMLCheck | null>(null);
+  // profile.yaml exists but does not parse: only the raw YAML tab works until it is repaired.
+  const [loadError, setLoadError] = useState("");
   const checkSeq = useRef(0);
 
   const adopt = useCallback((doc: ProfileDoc) => {
+    if (doc.loadError) {
+      // The empty draft is never saved: dirty stays false until the YAML parses.
+      const p = emptyProfile();
+      setDraft(clone(p));
+      setSavedJson(JSON.stringify(p));
+      setExists(true);
+      setIssues([]);
+      setLoadError(doc.loadError);
+      setYamlText(doc.yaml);
+      setYamlCheck({ ok: false, error: doc.loadError, issues: [], profile: null });
+      setTab("yaml");
+      return;
+    }
+    setLoadError("");
     const p = doc.profile ?? emptyProfile();
     setDraft(clone(p));
     setSavedJson(JSON.stringify(p));
@@ -116,6 +132,7 @@ export function ProfilePage() {
 
   const save = () => {
     if (!draft) return;
+    if (loadError && !yamlCheck?.ok) return;
     setBusy(true);
     const p = tab === "yaml" && yamlCheck?.ok ? ProfileService.SaveYAML(yamlText) : ProfileService.Save(draft);
     p.then(afterSave)
@@ -123,7 +140,7 @@ export function ProfilePage() {
       .finally(() => setBusy(false));
   };
 
-  const revert = () => ProfileService.Get().then(adopt).then(() => setMsg("Değişiklikler geri alındı"));
+  const revert = () => ProfileService.Get().then(adopt).then(() => setMsg(loadError ? "" : "Değişiklikler geri alındı"));
 
   const loadExample = () =>
     ProfileService.Example()
@@ -136,7 +153,7 @@ export function ProfilePage() {
   // YAML tab: render the draft on entry, then validate edits and, when they
   // parse, mirror them into the draft (form and YAML stay one document).
   useEffect(() => {
-    if (tab !== "yaml" || !draft) return;
+    if (tab !== "yaml" || !draft || loadError) return;
     ProfileService.Render(draft).then((y) => {
       setYamlText(y);
       setYamlCheck(null);
@@ -208,7 +225,7 @@ export function ProfilePage() {
               Örnek profili yükle
             </Button>
           )}
-          <Button size="sm" variant="outline" disabled={dirty} onClick={() => setImportOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "CV metnini yapıştırıp olguları çıkar"}>
+          <Button size="sm" variant="outline" disabled={dirty || !!loadError} onClick={() => setImportOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "CV metnini yapıştırıp olguları çıkar"}>
             <FileUp size={13} />
             CV metninden içe aktar
           </Button>
@@ -228,8 +245,9 @@ export function ProfilePage() {
             <button
               key={t.id}
               type="button"
+              disabled={!!loadError && t.id !== "yaml"}
               onClick={() => setTab(t.id)}
-              className={cn("h-7 rounded-md px-2 text-left text-[12.5px] cursor-default", tab === t.id ? "bg-selected font-medium text-fg" : "text-muted hover:bg-hover hover:text-fg")}
+              className={cn("h-7 rounded-md px-2 text-left text-[12.5px] cursor-default disabled:opacity-40", tab === t.id ? "bg-selected font-medium text-fg" : "text-muted hover:bg-hover hover:text-fg")}
             >
               {t.label}
             </button>
@@ -237,6 +255,13 @@ export function ProfilePage() {
         </nav>
         <ScrollArea className="flex-1">
           <div className="mx-auto max-w-[800px] px-6 pt-4 pb-14">
+            {loadError && (
+              <div className="selectable mb-3 rounded-md border border-danger/50 bg-danger/10 px-3 py-2 text-[12px] text-danger">
+                profile.yaml okunamadı, bu yüzden form kapalı. Ham YAML'ı düzeltip Kaydet'e bas (hata ayrıca aşağıda). Dosya kaydedilene kadar değişmez.
+                <br />
+                {loadError}
+              </div>
+            )}
             {msg && <div className="mb-3 rounded-md bg-accent-soft px-3 py-1.5 text-[12px] selectable">{msg}</div>}
             {yamlIssues.length > 0 && tab !== "matching" && (
               <details className="mb-4 rounded-md border border-border bg-panel/60 px-3 py-2 text-[12px]" open={errorCount > 0}>

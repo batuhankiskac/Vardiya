@@ -1,0 +1,784 @@
+package apply
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/pdftext"
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+	"github.com/batuhankiskac/vardiya/internal/typst"
+)
+
+// Settings keys.
+const (
+	SettingTypstPath  = "typst.path"       // custom typst binary, "" = detect
+	SettingEntailment = "apply.entailment" // "0" turns the LLM faithfulness check off (default on)
+)
+
+// Engine persists and serves application packages. It owns no UI concerns:
+// services call it and translate errors.
+type Engine struct {
+	Store   *store.Store
+	Profile func() (*profile.Profile, error)
+	LLM     Runner
+	DataDir string
+	Now     func() time.Time
+
+	mu sync.Mutex // serialises read-modify-write of application rows
+}
+
+func (e *Engine) now() time.Time {
+	if e.Now != nil {
+		return e.Now()
+	}
+	return time.Now()
+}
+
+// Progress reports the stage of a long run.
+type Progress func(stage string, step, total int)
+
+// ---- views -----------------------------------------------------------
+
+// JobBrief is the job as the package screen shows it.
+type JobBrief struct {
+	ID        int64  `json:"id"`
+	Title     string `json:"title"`
+	Company   string `json:"company"`
+	URL       string `json:"url"`
+	ApplyURL  string `json:"applyUrl"`
+	Language  string `json:"language"`
+	UserState string `json:"userState"`
+}
+
+// BulletView is a CV bullet with what the editor needs next to it.
+type BulletView struct {
+	Bullet
+	Master string `json:"master"` // the master profile text (for the diff)
+	Item   string `json:"item"`   // "Role @ Company" or project name
+	Flags  []Flag `json:"flags"`
+}
+
+// AnswerView is a form answer with validator flags.
+type AnswerView struct {
+	AnswerItem
+	Flags []Flag `json:"flags"`
+}
+
+// Addable is a master bullet that is not on the CV yet.
+type Addable struct {
+	FactID string `json:"factId"`
+	Item   string `json:"item"`
+	Text   string `json:"text"`
+}
+
+// View is the whole package screen state.
+type View struct {
+	Application
+	Job         JobBrief     `json:"job"`
+	BulletViews []BulletView `json:"bulletViews"`
+	LetterFlags []Flag       `json:"letterFlags"`
+	LetterWords int          `json:"letterWords"`
+	AnswerViews []AnswerView `json:"answerViews"`
+	Keywords    []Keyword    `json:"keywords"`
+	Addable     []Addable    `json:"addable"`
+	Emphasized  []string     `json:"emphasized"` // skill names printed first
+	Stale       bool         `json:"stale"`      // the profile changed after generation
+	FlagErrors  int          `json:"flagErrors"` // errors across CV, letter, answers
+	FlagWarns   int          `json:"flagWarns"`
+	Warnings    []string     `json:"warnings"` // soft failures of the last generation
+	FolderPath  string       `json:"folderPath"`
+}
+
+func jobBrief(j model.Job) JobBrief {
+	return JobBrief{ID: j.ID, Title: j.Title, Company: j.Company, URL: j.URL, ApplyURL: j.ApplyURL, Language: j.Language, UserState: string(j.UserState)}
+}
+
+// BulletFlags validates one CV bullet: text the user kept as the master text
+// is trusted; anything else is checked against its source fact. Entailment
+// verdicts only count while they refer to the current text.
+func BulletFlags(p *profile.Profile, lx *Lexicon, b Bullet) []Flag {
+	idx, _ := FactIndex(p)
+	f, ok := idx[b.FactID]
+	if !ok {
+		return []Flag{{FlagNoSource, SevError, b.FactID, "Kaynak olgu profilde yok (silinmiş olabilir)."}}
+	}
+	if strings.TrimSpace(b.Text) == "" {
+		return nil
+	}
+	var fl []Flag
+	if b.Text != f.Text {
+		fl = Check(lx, b.Text, corpusFor(p, []string{b.FactID}, nil))
+		// Translating a title-cased term ("Kapasiteli Araç Rotalama Problemi" ->
+		// "Capacitated Vehicle Routing Problem") looks like invented names to the
+		// code check. When the model check judged this exact text as fully
+		// supported, such name flags drop to warnings; numbers, technologies and
+		// everything else keep their severity.
+		if b.Entail != nil && b.Entail.Hash == TextHash(b.Text) && b.Entail.Verdict == "supported" {
+			for i := range fl {
+				if fl[i].Kind == FlagProper && fl[i].Severity == SevError {
+					fl[i].Severity = SevWarn
+					fl[i].Message += " Model denetimi metni tutarlı buldu: çeviri olabilir."
+				}
+			}
+		}
+		if n := WordCount(b.Text); n > 32 {
+			fl = append(fl, Flag{FlagLength, SevWarn, fmt.Sprint(n), fmt.Sprintf("%d kelime: tek satırlık madde için uzun.", n)})
+		}
+		if b.Entail != nil && b.Entail.Hash == TextHash(b.Text) {
+			switch b.Entail.Verdict {
+			case "unsupported":
+				fl = append(fl, Flag{FlagEntail, SevError, "", "Model denetimi: kaynak olgu bu ifadeyi desteklemiyor. " + b.Entail.Reason})
+			case "partial":
+				fl = append(fl, Flag{FlagEntail, SevWarn, "", "Model denetimi: ifadenin bir kısmı kaynakta yok. " + b.Entail.Reason})
+			}
+		}
+	}
+	return fl
+}
+
+// BuildView assembles the screen state from the stored application.
+func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job, a Application, warnings []string) View {
+	lx := NewLexicon(p)
+	idx, order := FactIndex(p)
+	v := View{Application: a, Job: jobBrief(j), Warnings: warnings, Stale: a.ProfileVersion != profile.MatchVersion(p),
+		BulletViews: []BulletView{}, AnswerViews: []AnswerView{}, Addable: []Addable{}, Emphasized: []string{}}
+	inCV := map[string]bool{}
+	for _, b := range a.Bullets {
+		inCV[b.FactID] = true
+		bv := BulletView{Bullet: b, Master: idx[b.FactID].Text, Item: idx[b.FactID].Item}
+		bv.Flags = BulletFlags(p, lx, b)
+		v.BulletViews = append(v.BulletViews, bv)
+	}
+	for _, id := range order {
+		if !inCV[id] {
+			f := idx[id]
+			v.Addable = append(v.Addable, Addable{FactID: id, Item: f.Item, Text: f.Text})
+		}
+	}
+	v.LetterWords = WordCount(a.Letter.Text)
+	v.LetterFlags = []Flag{}
+	if strings.TrimSpace(a.Letter.Text) != "" {
+		v.LetterFlags = LetterFlags(p, j, a.Letter)
+	}
+	for _, an := range a.Answers {
+		v.AnswerViews = append(v.AnswerViews, AnswerView{AnswerItem: an, Flags: nonNil(AnswerFlags(p, j, an))})
+	}
+	cvText := CVText(BuildCV(p, a))
+	v.Keywords = Keywords(p, j, cvText)
+	skillName := map[string]string{}
+	for _, g := range p.Skills {
+		for _, s := range g.Items {
+			skillName[s.ID] = s.Name
+		}
+	}
+	for _, id := range a.Selection.Skills {
+		if n := skillName[id]; n != "" {
+			v.Emphasized = append(v.Emphasized, n)
+		}
+	}
+	count := func(fs []Flag) {
+		for _, f := range fs {
+			if f.Severity == SevError {
+				v.FlagErrors++
+			} else {
+				v.FlagWarns++
+			}
+		}
+	}
+	for _, b := range v.BulletViews {
+		count(b.Flags)
+	}
+	count(v.LetterFlags)
+	for _, an := range v.AnswerViews {
+		count(an.Flags)
+	}
+	v.FolderPath = e.folder(j)
+	return v
+}
+
+func nonNil(f []Flag) []Flag {
+	if f == nil {
+		return []Flag{}
+	}
+	return f
+}
+
+// ---- persistence helpers ---------------------------------------------
+
+func rowToApp(r model.ApplicationRow) (Application, error) {
+	a := Application{ID: r.ID, JobID: r.JobID, Status: r.Status, Lang: r.Lang, ProfileVersion: r.ProfileVersion, PDFPath: r.PDFPath, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	for _, f := range []struct {
+		raw string
+		dst any
+	}{{r.Selection, &a.Selection}, {r.Bullets, &a.Bullets}, {r.Letter, &a.Letter}, {r.Answers, &a.Answers}} {
+		if strings.TrimSpace(f.raw) == "" {
+			continue
+		}
+		if err := json.Unmarshal([]byte(f.raw), f.dst); err != nil {
+			return a, fmt.Errorf("başvuru kaydı bozuk: %w", err)
+		}
+	}
+	if a.Bullets == nil {
+		a.Bullets = []Bullet{}
+	}
+	if a.Answers == nil {
+		a.Answers = []AnswerItem{}
+	}
+	if a.Selection.FactIDs == nil {
+		a.Selection.FactIDs = []string{}
+	}
+	if a.Selection.Skills == nil {
+		a.Selection.Skills = []string{}
+	}
+	if a.Letter.FactIDs == nil {
+		a.Letter.FactIDs = []string{}
+	}
+	return a, nil
+}
+
+func appToRow(a Application) model.ApplicationRow {
+	enc := func(v any) string { b, _ := json.Marshal(v); return string(b) }
+	return model.ApplicationRow{ID: a.ID, JobID: a.JobID, Status: a.Status, Lang: a.Lang, Selection: enc(a.Selection), Bullets: enc(a.Bullets),
+		Letter: enc(a.Letter), Answers: enc(a.Answers), ProfileVersion: a.ProfileVersion, PDFPath: a.PDFPath, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
+}
+
+func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model.Job, Application, error) {
+	p, err := e.Profile()
+	if err != nil {
+		return nil, model.Job{}, Application{}, fmt.Errorf("profil okunamadı: %w", err)
+	}
+	j, err := e.Store.GetJob(ctx, jobID)
+	if err != nil {
+		return nil, j, Application{}, err
+	}
+	row, err := e.Store.GetApplication(ctx, jobID)
+	if err != nil {
+		return p, j, Application{}, err
+	}
+	a, err := rowToApp(row)
+	return p, j, a, err
+}
+
+func (e *Engine) save(ctx context.Context, a Application) (Application, error) {
+	row, err := e.Store.SaveApplication(ctx, appToRow(a))
+	if err != nil {
+		return a, err
+	}
+	return rowToApp(row)
+}
+
+// Get returns the package view of a job, or (nil, nil) when none exists.
+func (e *Engine) Get(ctx context.Context, jobID int64) (*View, error) {
+	p, j, a, err := e.load(ctx, jobID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	v := e.BuildView(ctx, p, j, a, nil)
+	return &v, nil
+}
+
+// ---- generation ------------------------------------------------------
+
+func (e *Engine) generator(ctx context.Context) *Generator {
+	on := true
+	if v, err := e.Store.GetSetting(ctx, SettingEntailment); err == nil && v == "0" {
+		on = false
+	}
+	return &Generator{LLM: e.LLM, Now: e.Now, Entailment: on}
+}
+
+// ErrNoProfile is returned when the master profile has nothing to select from.
+var ErrNoProfile = errors.New("profil boş: önce Profil ekranında deneyim, proje ve becerilerini gir")
+
+// GenerateCV runs selection, rephrase and (optionally) the entailment check.
+func (g *Generator) GenerateCV(ctx context.Context, p *profile.Profile, j model.Job, lang string, progress Progress) (Selection, []Bullet, []string, error) {
+	var warns []string
+	if progress != nil {
+		progress("Olgular seçiliyor", 1, 5)
+	}
+	sel, err := g.Select(ctx, p, j)
+	if err != nil {
+		return sel, nil, nil, fmt.Errorf("olgu seçimi başarısız: %w", err)
+	}
+	if progress != nil {
+		progress("Maddeler yeniden yazılıyor", 2, 5)
+	}
+	bullets, err := g.Rephrase(ctx, p, j, lang, sel)
+	if err != nil {
+		return sel, nil, nil, fmt.Errorf("maddeler yeniden yazılamadı: %w", err)
+	}
+	if g.Entailment {
+		if progress != nil {
+			progress("Maddeler doğrulanıyor", 3, 5)
+		}
+		if err := g.Entail(ctx, p, bullets); err != nil {
+			warns = append(warns, "Model doğrulaması çalışmadı: "+err.Error())
+		}
+	}
+	return sel, bullets, warns, nil
+}
+
+// Generate builds a complete package (replacing an existing one) and returns
+// its view. Letter and answers fail softly: the CV is stored either way and
+// the failure is reported in View.Warnings.
+func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, progress Progress) (*View, error) {
+	p, err := e.Profile()
+	if err != nil {
+		return nil, fmt.Errorf("profil okunamadı: %w", err)
+	}
+	if p.Empty() {
+		return nil, ErrNoProfile
+	}
+	j, err := e.Store.GetJob(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	if lang != "tr" && lang != "en" {
+		lang = DefaultLang(j)
+	}
+	g := e.generator(ctx)
+	sel, bullets, warns, err := g.GenerateCV(ctx, p, j, lang, progress)
+	if err != nil {
+		return nil, err
+	}
+	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p),
+		Letter: Letter{FactIDs: []string{}}, Answers: []AnswerItem{}}
+	e.mu.Lock()
+	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
+		if old, err := rowToApp(row); err == nil {
+			a.ID, a.Status, a.CreatedAt = old.ID, old.Status, old.CreatedAt
+		}
+	}
+	e.mu.Unlock()
+
+	if progress != nil {
+		progress("Ön yazı yazılıyor", 4, 5)
+	}
+	if l, err := g.Letter(ctx, p, j, lang, bullets, sel, note); err != nil {
+		warns = append(warns, "Ön yazı oluşturulamadı: "+err.Error())
+	} else {
+		a.Letter = l
+	}
+	if progress != nil {
+		progress("Form cevapları hazırlanıyor", 5, 5)
+	}
+	if ans, err := g.Answers(ctx, p, j, lang, bullets, sel); err != nil {
+		warns = append(warns, "Form cevapları oluşturulamadı: "+err.Error())
+		a.Answers = e.fallbackAnswers(p, lang)
+	} else {
+		a.Answers = ans
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	saved, err := e.save(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	if j.UserState == model.StateNew || j.UserState == model.StateSaved || j.UserState == "" {
+		_ = e.Store.SetUserState(ctx, jobID, model.StatePreparing)
+		j.UserState = model.StatePreparing
+	}
+	v := e.BuildView(ctx, p, j, saved, warns)
+	return &v, nil
+}
+
+// fallbackAnswers lists the questions without generated text (bank and
+// profile answers only), used when the model call failed.
+func (e *Engine) fallbackAnswers(p *profile.Profile, lang string) []AnswerItem {
+	var out []AnswerItem
+	used := map[string]bool{}
+	for _, q := range questions {
+		it := AnswerItem{Key: q.Key, Question: q.text(lang), Source: SourceEmpty, FactIDs: []string{}}
+		if a, ok := matchBank(p, q, used); ok {
+			used[a.ID] = true
+			it.Text, it.Source, it.BankID = a.Answer, SourceBank, a.ID
+		} else if q.Key == QAvailability {
+			if t := availabilityAnswer(p, lang); t != "" {
+				it.Text, it.Source = t, SourceProfile
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// Regenerate rebuilds one section ("cv", "letter" or "answers") from scratch.
+// The caller asks the user to confirm first: edits in that section are lost.
+func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note string, progress Progress) (*View, error) {
+	p, j, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	g := e.generator(ctx)
+	var warns []string
+	switch section {
+	case "cv":
+		sel, bullets, w, err := g.GenerateCV(ctx, p, j, a.Lang, progress)
+		if err != nil {
+			return nil, err
+		}
+		a.Selection, a.Bullets, warns = sel, bullets, w
+		a.ProfileVersion = profile.MatchVersion(p)
+	case "letter":
+		if note == "" {
+			note = a.Letter.Note
+		}
+		l, err := g.Letter(ctx, p, j, a.Lang, a.Bullets, a.Selection, note)
+		if err != nil {
+			return nil, fmt.Errorf("ön yazı oluşturulamadı: %w", err)
+		}
+		a.Letter = l
+	case "answers":
+		ans, err := g.Answers(ctx, p, j, a.Lang, a.Bullets, a.Selection)
+		if err != nil {
+			return nil, fmt.Errorf("form cevapları oluşturulamadı: %w", err)
+		}
+		a.Answers = ans
+	default:
+		return nil, fmt.Errorf("bilinmeyen bölüm: %q", section)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	saved, err := e.save(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	v := e.BuildView(ctx, p, j, saved, warns)
+	return &v, nil
+}
+
+// ---- user edits (always win) -----------------------------------------
+
+// BulletEdit is the editor's state of one CV bullet.
+type BulletEdit struct {
+	FactID string `json:"factId"`
+	Text   string `json:"text"`
+}
+
+// SaveCV stores the edited bullet list: order, removals, additions from the
+// master and rewritten text. Unknown fact IDs are ignored.
+func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*View, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, j, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	idx, _ := FactIndex(p)
+	old := map[string]Bullet{}
+	for _, b := range a.Bullets {
+		old[b.FactID] = b
+	}
+	var next []Bullet
+	seen := map[string]bool{}
+	for _, ed := range edits {
+		f, ok := idx[ed.FactID]
+		if !ok || f.IsItem || seen[ed.FactID] {
+			continue
+		}
+		seen[ed.FactID] = true
+		text := strings.Join(strings.Fields(ed.Text), " ")
+		if text == "" {
+			text = f.Text
+		}
+		b := old[ed.FactID]
+		if b.FactID == "" {
+			b = Bullet{FactID: ed.FactID}
+		}
+		b.Text = text
+		baseline := b.Generated
+		if baseline == "" {
+			baseline = f.Text
+		}
+		b.Edited = text != baseline
+		next = append(next, b)
+	}
+	a.Bullets = next
+	// Keep the selection in step: bullets in editor order, certifications and bare items kept.
+	var ids []string
+	for _, b := range next {
+		ids = append(ids, b.FactID)
+	}
+	for _, id := range a.Selection.FactIDs {
+		if f, ok := idx[id]; (ok && f.IsItem) || strings.HasPrefix(id, "cert.") {
+			ids = append(ids, id)
+		}
+	}
+	a.Selection.FactIDs = ids
+	saved, err := e.save(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	v := e.BuildView(ctx, p, j, saved, nil)
+	return &v, nil
+}
+
+// SaveLetter stores the letter text typed by the user.
+func (e *Engine) SaveLetter(ctx context.Context, jobID int64, text string) (*View, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, j, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	if text != a.Letter.Text {
+		a.Letter.Text, a.Letter.Edited = text, true
+	}
+	saved, err := e.save(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	v := e.BuildView(ctx, p, j, saved, nil)
+	return &v, nil
+}
+
+// AnswerEdit is the editor's state of one answer.
+type AnswerEdit struct {
+	Key  string `json:"key"`
+	Text string `json:"text"`
+}
+
+// SaveAnswers stores edited answers; an answer the user changed becomes his own.
+func (e *Engine) SaveAnswers(ctx context.Context, jobID int64, edits []AnswerEdit) (*View, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, j, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	for _, ed := range edits {
+		for i := range a.Answers {
+			if a.Answers[i].Key == ed.Key && a.Answers[i].Text != ed.Text {
+				a.Answers[i].Text = ed.Text
+				a.Answers[i].Source = SourceUser
+				if strings.TrimSpace(ed.Text) == "" {
+					a.Answers[i].Source = SourceEmpty
+				}
+			}
+		}
+	}
+	saved, err := e.save(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	v := e.BuildView(ctx, p, j, saved, nil)
+	return &v, nil
+}
+
+// SetStatus moves the package through draft, ready and applied. "applied"
+// also marks the job as applied; leaving "applied" returns the job to
+// "preparing". Nothing is ever submitted: this records what the user did.
+func (e *Engine) SetStatus(ctx context.Context, jobID int64, status string) (*View, error) {
+	if !ValidStatus(status) {
+		return nil, fmt.Errorf("geçersiz durum: %q", status)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, j, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	a.Status = status
+	saved, err := e.save(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case status == StatusApplied:
+		err = e.Store.SetUserState(ctx, jobID, model.StateApplied)
+		j.UserState = model.StateApplied
+	case j.UserState == model.StateApplied:
+		err = e.Store.SetUserState(ctx, jobID, model.StatePreparing)
+		j.UserState = model.StatePreparing
+	}
+	if err != nil {
+		return nil, err
+	}
+	v := e.BuildView(ctx, p, j, saved, nil)
+	return &v, nil
+}
+
+// Delete removes the stored package (files in the folder stay).
+func (e *Engine) Delete(ctx context.Context, jobID int64) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.Store.DeleteApplication(ctx, jobID)
+}
+
+// ---- rendering -------------------------------------------------------
+
+// Binary locates typst (custom path from settings, else detection).
+func (e *Engine) Binary(ctx context.Context) (typst.Binary, error) {
+	custom, _ := e.Store.GetSetting(ctx, SettingTypstPath)
+	return typst.Find(custom)
+}
+
+// PreviewResult is the live preview: PNG data URLs, one per page.
+type PreviewResult struct {
+	Images   []string `json:"images"`
+	Pages    int      `json:"pages"`
+	FontSize float64  `json:"fontSize"`
+	Warning  string   `json:"warning"`
+}
+
+// Preview renders the current CV to PNG pages.
+func (e *Engine) Preview(ctx context.Context, jobID int64) (PreviewResult, error) {
+	p, _, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return PreviewResult{}, err
+	}
+	bin, err := e.Binary(ctx)
+	if err != nil {
+		return PreviewResult{}, err
+	}
+	imgs, res, err := bin.PNG(ctx, BuildCV(p, a), 110, pdftext.Pages)
+	if err != nil {
+		return PreviewResult{}, err
+	}
+	out := PreviewResult{Images: []string{}, Pages: len(imgs), FontSize: res.FontSize}
+	for _, im := range imgs {
+		out.Images = append(out.Images, "data:image/png;base64,"+base64.StdEncoding.EncodeToString(im))
+	}
+	if res.Pages > 1 {
+		out.Warning = fmt.Sprintf("CV %d sayfaya taşıyor: madde sayısını azalt ya da kısalt.", res.Pages)
+	}
+	return out, nil
+}
+
+// RenderPDF renders the current CV to PDF.
+func (e *Engine) RenderPDF(ctx context.Context, jobID int64) ([]byte, typst.CV, Application, error) {
+	p, _, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, typst.CV{}, a, err
+	}
+	bin, err := e.Binary(ctx)
+	if err != nil {
+		return nil, typst.CV{}, a, err
+	}
+	cv := BuildCV(p, a)
+	res, err := bin.Render(ctx, cv, pdftext.Pages)
+	return res.PDF, cv, a, err
+}
+
+var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slug(s string, max int) string {
+	s = strings.Trim(slugRe.ReplaceAllString(textnorm.Fold(s), "-"), "-")
+	if len(s) > max {
+		s = strings.Trim(s[:max], "-")
+	}
+	if s == "" {
+		s = "x"
+	}
+	return s
+}
+
+func (e *Engine) folder(j model.Job) string {
+	return filepath.Join(e.DataDir, "applications", fmt.Sprintf("%s-%s-%d", slug(j.Company, 30), slug(j.Title, 40), j.ID))
+}
+
+// WriteFiles renders the PDF and writes cv, letter and answers into the
+// application folder; it returns the folder and the PDF path and records the
+// PDF path on the application.
+func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath string, err error) {
+	pdf, _, a, err := e.RenderPDF(ctx, jobID)
+	if err != nil {
+		return "", "", err
+	}
+	p, j, _, err := e.load(ctx, jobID)
+	if err != nil {
+		return "", "", err
+	}
+	folder = e.folder(j)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return "", "", err
+	}
+	pdfPath = filepath.Join(folder, PDFFileName(p.Basics.Name, a.Lang))
+	if err := os.WriteFile(pdfPath, pdf, 0o644); err != nil {
+		return "", "", err
+	}
+	if strings.TrimSpace(a.Letter.Text) != "" {
+		_ = os.WriteFile(filepath.Join(folder, "on-yazi.txt"), []byte(a.Letter.Text+"\n"), 0o644)
+	}
+	var sb strings.Builder
+	for _, an := range a.Answers {
+		if strings.TrimSpace(an.Text) != "" {
+			sb.WriteString(an.Question + "\n" + an.Text + "\n\n")
+		}
+	}
+	if sb.Len() > 0 {
+		_ = os.WriteFile(filepath.Join(folder, "form-cevaplari.txt"), []byte(sb.String()), 0o644)
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if cur, err := e.Store.GetApplication(ctx, jobID); err == nil {
+		cur.PDFPath = pdfPath
+		_, _ = e.Store.SaveApplication(ctx, cur)
+	}
+	return folder, pdfPath, nil
+}
+
+// PDFFileName is "<Name>-CV-<lang>.pdf" with an ASCII-safe name.
+func PDFFileName(name, lang string) string {
+	return slug(name, 40) + "-cv-" + lang + ".pdf"
+}
+
+// CheckATS renders the PDF and re-reads it like an ATS parser.
+func (e *Engine) CheckATS(ctx context.Context, jobID int64) (ATSReport, error) {
+	pdf, cv, a, err := e.RenderPDF(ctx, jobID)
+	if err != nil {
+		return ATSReport{}, err
+	}
+	p, j, _, err := e.load(ctx, jobID)
+	if err != nil {
+		return ATSReport{}, err
+	}
+	// Key skills: the emphasised ones plus the posting's required skills the CV shows.
+	var key []string
+	skillName := map[string]string{}
+	for _, g := range p.Skills {
+		for _, s := range g.Items {
+			skillName[s.ID] = s.Name
+		}
+	}
+	for _, id := range a.Selection.Skills {
+		if n := skillName[id]; n != "" {
+			key = append(key, n)
+		}
+	}
+	for _, k := range Keywords(p, j, CVText(cv)) {
+		if k.Required && k.Status == KWShown {
+			key = append(key, k.Term)
+		}
+	}
+	return CheckPDF(ctx, pdf, cv, dedupe(key))
+}
+
+func dedupe(in []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range in {
+		k := textnorm.Fold(s)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, s)
+		}
+	}
+	return out
+}

@@ -43,9 +43,13 @@ interface Props {
   matching: model.MatchProgress;
   active: boolean;
   onOpenProfile: () => void;
+  /** Open the application package of a job. */
+  onPrepare: (jobId: number) => void;
+  /** Bumped when an application changed a job state elsewhere. */
+  refreshKey: number;
 }
 
-export function InboxPage({ progress, pipeline, matching, active, onOpenProfile }: Props) {
+export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, onPrepare, refreshKey }: Props) {
   const [filter, setFilter] = useState<model.JobFilter>(defaultFilter);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -61,6 +65,15 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile 
 
   const jobs = useJobs(filter);
   const { items, reload } = jobs;
+
+  // A package screen changed a job (e.g. "Başvuruldu"): refetch list and detail.
+  const lastRefresh = useRef(refreshKey);
+  useEffect(() => {
+    if (lastRefresh.current === refreshKey) return;
+    lastRefresh.current = refreshKey;
+    reload();
+    setDetailVersion((v) => v + 1);
+  }, [refreshKey, reload]);
 
   // Refresh when a fetch run finishes, and every few companies while it runs
   // so new postings show up without waiting for the whole run.
@@ -285,7 +298,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile 
           />
         )}
       </div>
-      <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
+      <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
     </div>
   );
 }

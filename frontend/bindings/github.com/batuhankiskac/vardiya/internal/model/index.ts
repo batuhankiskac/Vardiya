@@ -9,6 +9,7 @@ export {
 } from "./models.js";
 
 export type {
+    ApplicationSummary,
     Company,
     Evidence,
     FacetCount,

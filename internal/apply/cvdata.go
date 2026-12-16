@@ -1,0 +1,303 @@
+package apply
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+	"github.com/batuhankiskac/vardiya/internal/typst"
+)
+
+// BuildCV turns the profile plus the package's bullets into the template
+// data. Profile order is kept for experience (chronology); projects follow
+// the order of their first selected bullet (relevance); skills the model
+// emphasised come first inside their group. Dates are formatted here so the
+// template stays dumb.
+func BuildCV(p *profile.Profile, app Application) typst.CV {
+	lang := app.Lang
+	h := typst.HeadingsFor(lang)
+	cv := typst.CV{Lang: lang, Name: p.Basics.Name, Contact: contactLine(p), Sections: []typst.Section{}}
+
+	// Bullets by item, in package order.
+	idx, _ := FactIndex(p)
+	byItem := map[string][]string{}
+	itemRank := map[string]int{}
+	for i, b := range app.Bullets {
+		f, ok := idx[b.FactID]
+		if !ok || strings.TrimSpace(b.Text) == "" {
+			continue
+		}
+		byItem[f.ItemID] = append(byItem[f.ItemID], b.Text)
+		if _, seen := itemRank[f.ItemID]; !seen {
+			itemRank[f.ItemID] = i
+		}
+	}
+	for _, id := range app.Selection.FactIDs { // bare items (no bullets)
+		if f, ok := idx[id]; ok && f.IsItem {
+			if _, seen := itemRank[id]; !seen {
+				itemRank[id] = len(app.Bullets) + len(itemRank)
+			}
+		}
+	}
+
+	if len(p.Education) > 0 {
+		sec := typst.Section{Heading: h.Education}
+		for _, e := range p.Education {
+			sub := joinNonEmpty(", ", e.Field, degreeLabel(e.Degree, lang))
+			meta := ""
+			if e.GPA > 0 {
+				scale := e.GPAScale
+				if scale == 0 {
+					scale = 4
+				}
+				label := "GNO"
+				if lang != "tr" {
+					label = "GPA"
+				}
+				meta = fmt.Sprintf("%s %s/%s", label, strconv.FormatFloat(e.GPA, 'f', -1, 64), strconv.FormatFloat(scale, 'f', -1, 64))
+			}
+			sec.Entries = append(sec.Entries, typst.Entry{Title: e.School, Subtitle: sub, Dates: dateSpan(e.Start, e.End, lang), Meta: meta})
+		}
+		cv.Sections = append(cv.Sections, sec)
+	}
+
+	var exp typst.Section
+	exp.Heading = h.Experience
+	for _, e := range p.Experience {
+		if _, ok := itemRank[e.ID]; !ok {
+			continue
+		}
+		exp.Entries = append(exp.Entries, typst.Entry{Title: e.Role, Subtitle: e.Company, Dates: dateSpan(e.Start, e.End, lang),
+			Meta: joinNonEmpty(" · ", e.Location, experienceType(e.Type, lang)), Bullets: byItem[e.ID]})
+	}
+	if len(exp.Entries) > 0 {
+		cv.Sections = append(cv.Sections, exp)
+	}
+
+	type ranked struct {
+		rank  int
+		entry typst.Entry
+	}
+	var projs []ranked
+	for _, e := range p.Projects {
+		r, ok := itemRank[e.ID]
+		if !ok {
+			continue
+		}
+		projs = append(projs, ranked{r, typst.Entry{Title: e.Name, Subtitle: strings.Join(e.Tech, ", "), Dates: dateSpan(e.Start, e.End, lang), Meta: e.URL, Bullets: byItem[e.ID]}})
+	}
+	for i := 1; i < len(projs); i++ { // insertion sort by rank (tiny list)
+		for j := i; j > 0 && projs[j].rank < projs[j-1].rank; j-- {
+			projs[j], projs[j-1] = projs[j-1], projs[j]
+		}
+	}
+	if len(projs) > 0 {
+		sec := typst.Section{Heading: h.Projects}
+		for _, r := range projs {
+			sec.Entries = append(sec.Entries, r.entry)
+		}
+		cv.Sections = append(cv.Sections, sec)
+	}
+
+	if p.SkillCount() > 0 {
+		emph := map[string]int{}
+		for i, id := range app.Selection.Skills {
+			emph[id] = i
+		}
+		sec := typst.Section{Heading: h.Skills}
+		for _, g := range p.Skills {
+			var first, rest []string
+			for _, s := range g.Items {
+				if _, ok := emph[s.ID]; ok {
+					first = append(first, s.Name)
+				} else {
+					rest = append(rest, s.Name)
+				}
+			}
+			// Emphasised skills keep the model's relevance order.
+			sortByRank(first, g, emph)
+			names := append(first, rest...)
+			if len(names) > 0 {
+				sec.Lines = append(sec.Lines, typst.Line{Label: skillGroupLabel(g.Name, lang), Text: strings.Join(names, ", ")})
+			}
+		}
+		if len(sec.Lines) > 0 {
+			cv.Sections = append(cv.Sections, sec)
+		}
+	}
+
+	if len(p.Languages) > 0 {
+		var parts []string
+		for _, l := range p.Languages {
+			parts = append(parts, languageLine(l, lang))
+		}
+		cv.Sections = append(cv.Sections, typst.Section{Heading: h.Languages, Lines: []typst.Line{{Text: strings.Join(parts, ", ")}}})
+	}
+
+	var certs typst.Section
+	certs.Heading = h.Certifications
+	selected := map[string]bool{}
+	for _, id := range app.Selection.FactIDs {
+		selected[id] = true
+	}
+	for _, c := range p.Certifications {
+		if selected[c.ID] {
+			certs.Entries = append(certs.Entries, typst.Entry{Title: c.Name, Subtitle: c.Issuer, Dates: c.Date})
+		}
+	}
+	if len(certs.Entries) > 0 {
+		cv.Sections = append(cv.Sections, certs)
+	}
+	return cv
+}
+
+func sortByRank(names []string, g profile.SkillGroup, rank map[string]int) {
+	pos := map[string]int{}
+	for _, s := range g.Items {
+		if r, ok := rank[s.ID]; ok {
+			pos[s.Name] = r
+		}
+	}
+	for i := 1; i < len(names); i++ {
+		for j := i; j > 0 && pos[names[j]] < pos[names[j-1]]; j-- {
+			names[j], names[j-1] = names[j-1], names[j]
+		}
+	}
+}
+
+func contactLine(p *profile.Profile) []typst.Contact {
+	b := p.Basics
+	var out []typst.Contact
+	if b.Email != "" {
+		out = append(out, typst.Contact{Text: b.Email, URL: "mailto:" + b.Email})
+	}
+	if b.Phone != "" {
+		out = append(out, typst.Contact{Text: b.Phone})
+	}
+	if b.City != "" {
+		out = append(out, typst.Contact{Text: b.City})
+	}
+	for _, l := range b.Links {
+		if l.URL == "" {
+			continue
+		}
+		text := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(l.URL, "https://"), "http://"), "/")
+		text = strings.TrimPrefix(text, "www.")
+		out = append(out, typst.Contact{Text: text, URL: l.URL})
+	}
+	return out
+}
+
+// dateSpan formats "2025-07".."2025-09" as "07/2025 – 09/2025" (consistent
+// MM/YYYY, which parsers read well); an empty end reads "Present"/"Devam ediyor".
+func dateSpan(start, end, lang string) string {
+	s, e := fmtDate(start), fmtDate(end)
+	if end == "" || strings.EqualFold(end, "present") {
+		e = "Present"
+		if lang == "tr" {
+			e = "Devam ediyor"
+		}
+	}
+	switch {
+	case s == "" && (end == "" || e == ""):
+		return ""
+	case s == "":
+		return e
+	case s == e:
+		return s
+	}
+	return s + " – " + e
+}
+
+func fmtDate(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if t, ok := parseYM(s); ok {
+		return fmt.Sprintf("%02d/%d", t.month, t.year)
+	}
+	return s
+}
+
+func degreeLabel(d, lang string) string {
+	if lang == "tr" || d == "" {
+		return d
+	}
+	switch textnorm.Fold(d) {
+	case "lisans":
+		return "Bachelor's"
+	case "lise":
+		return "High School"
+	case "yuksek lisans":
+		return "Master's"
+	case "doktora":
+		return "PhD"
+	case "onlisans", "on lisans":
+		return "Associate"
+	}
+	return d
+}
+
+func experienceType(t, lang string) string {
+	if t == "" {
+		return ""
+	}
+	tr := map[string]string{"internship": "Staj", "part_time": "Yarı zamanlı", "full_time": "Tam zamanlı", "freelance": "Serbest", "volunteer": "Gönüllü"}
+	en := map[string]string{"internship": "Internship", "part_time": "Part-time", "full_time": "Full-time", "freelance": "Freelance", "volunteer": "Volunteer"}
+	if lang == "tr" {
+		return tr[t]
+	}
+	return en[t]
+}
+
+func skillGroupLabel(name, lang string) string {
+	if lang == "tr" {
+		return name
+	}
+	switch textnorm.Fold(name) {
+	case "diller", "programlama dilleri":
+		return "Programming Languages"
+	case "araclar":
+		return "Tools"
+	case "cerceveler", "kutuphaneler", "cerceveler ve kutuphaneler":
+		return "Frameworks & Libraries"
+	case "veritabanlari", "veri tabanlari":
+		return "Databases"
+	case "diger":
+		return "Other"
+	case "araclar ve alanlar":
+		return "Tools & Areas"
+	}
+	return name
+}
+
+var languageNames = map[string][2]string{ // folded Turkish name -> {tr, en}
+	"turkce": {"Türkçe", "Turkish"}, "ingilizce": {"İngilizce", "English"}, "almanca": {"Almanca", "German"},
+	"fransizca": {"Fransızca", "French"}, "ispanyolca": {"İspanyolca", "Spanish"}, "rusca": {"Rusça", "Russian"}, "arapca": {"Arapça", "Arabic"},
+	"turkish": {"Türkçe", "Turkish"}, "english": {"İngilizce", "English"}, "german": {"Almanca", "German"}, "french": {"Fransızca", "French"},
+}
+
+func languageLine(l profile.Language, lang string) string {
+	name := l.Language
+	if n, ok := languageNames[textnorm.Fold(l.Language)]; ok {
+		if lang == "tr" {
+			name = n[0]
+		} else {
+			name = n[1]
+		}
+	}
+	level := l.Level
+	if strings.EqualFold(level, "native") {
+		level = "Native"
+		if lang == "tr" {
+			level = "Ana dil"
+		}
+	}
+	if level == "" {
+		return name
+	}
+	return name + " (" + level + ")"
+}

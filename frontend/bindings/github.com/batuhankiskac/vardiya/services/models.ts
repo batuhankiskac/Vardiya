@@ -20,6 +20,30 @@ export interface AppInfo {
 }
 
 /**
+ * ApplyProgress is one stage of a generation run.
+ */
+export interface ApplyProgress {
+    "jobId": number;
+    "stage": string;
+    "step": number;
+    "total": number;
+}
+
+/**
+ * ApplyStatus tells the UI what is ready for package generation.
+ */
+export interface ApplyStatus {
+    "typstOk": boolean;
+    "typstPath": string;
+    "typstVersion": string;
+    "typstError": string;
+    "customPath": string;
+    "hasProfile": boolean;
+    "entailment": boolean;
+    "installHint": string;
+}
+
+/**
  * MatchStatus is what the inbox needs to decide what to offer.
  */
 export interface MatchStatus {
@@ -51,6 +75,14 @@ export interface ProfileDoc {
      * profile.MatchVersion
      */
     "version": string;
+
+    /**
+     * LoadError is set when profile.yaml exists but cannot be parsed. Profile
+     * is then nil and YAML holds the raw file text, so the raw-YAML tab can
+     * show the error and let the user repair the file (saving the empty form
+     * would otherwise overwrite it).
+     */
+    "loadError": string;
 }
 
 /**

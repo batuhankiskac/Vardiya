@@ -1,0 +1,313 @@
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, Check, ExternalLink, FolderOpen, Loader2, Send, Sparkles, Download, Undo2 } from "lucide-react";
+import { Events } from "@wailsio/runtime";
+import { ApplyProgress, ApplyService, JobService, SystemService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { ScrollArea } from "../../components/ui/scroll-area";
+import { TextArea } from "../profile/fields";
+import { errText } from "../../lib/errors";
+import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
+import { cn } from "../../lib/cn";
+import { CvTab } from "./CvTab";
+import { LetterTab } from "./LetterTab";
+import { AnswersTab } from "./AnswersTab";
+import { KeywordsTab } from "./KeywordsTab";
+import { AtsTab } from "./AtsTab";
+
+type Tab = "cv" | "letter" | "answers" | "keywords" | "ats";
+
+const open = (url: string) => url && SystemService.OpenURL(url).catch((e) => console.error(e));
+
+const statusLabel: Record<string, string> = { draft: "Taslak", ready: "Hazır", applied: "Başvuruldu" };
+
+interface Props {
+  jobId: number;
+  onBack: () => void;
+  onOpenProfile: () => void;
+  onOpenSettings: () => void;
+  /** The job's user_state or the application changed: lists must refetch. */
+  onChanged: () => void;
+}
+
+/** Subscribes to generation progress of one job. */
+function useApplyProgress(jobId: number): ApplyProgressData | null {
+  const [p, setP] = useState<ApplyProgressData | null>(null);
+  useEffect(() => {
+    const off = Events.On(ApplyProgress, (ev) => {
+      const d = ev.data as ApplyProgressData;
+      if (d.jobId === jobId) setP(d);
+    });
+    return off;
+  }, [jobId]);
+  return p;
+}
+
+export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
+  const [job, setJob] = useState<model.Job | null>(null);
+  const [view, setView] = useState<apply.View | null | undefined>(undefined);
+  const [status, setStatus] = useState<ApplyStatus | null>(null);
+  const [tab, setTab] = useState<Tab>("cv");
+  const [epoch, setEpoch] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
+  const [lang, setLang] = useState("");
+  const [note, setNote] = useState("");
+  const progress = useApplyProgress(jobId);
+
+  useEffect(() => {
+    setView(undefined);
+    setJob(null);
+    setError("");
+    setMsg("");
+    JobService.GetJob(jobId).then((j) => {
+      setJob(j);
+      setLang(j.language === "tr" ? "tr" : "en");
+    }).catch((e) => setError(errText(e)));
+    ApplyService.Get(jobId)
+      .then((v) => setView(v))
+      .catch((e) => {
+        setView(null);
+        setError(errText(e));
+      });
+    ApplyService.Status().then(setStatus).catch(() => {});
+  }, [jobId]);
+
+  const adopt = useCallback((v: apply.View | null) => {
+    if (v) setView(v);
+  }, []);
+  const replace = useCallback((v: apply.View | null) => {
+    if (v) {
+      setView(v);
+      setEpoch((e) => e + 1);
+      setMsg((v.warnings ?? []).join(" · "));
+    }
+  }, []);
+
+  const run = (p: Promise<apply.View | null>, replaceAll: boolean) => {
+    setBusy(true);
+    setError("");
+    setMsg("");
+    p.then((v) => {
+      replaceAll ? replace(v) : adopt(v);
+      onChanged();
+    })
+      .catch((e) => setError(errText(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const generate = () => run(ApplyService.Generate(jobId, lang, note), true);
+
+  const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s), false);
+
+  const savePDF = () => {
+    setBusy(true);
+    setError("");
+    ApplyService.SavePDF(jobId)
+      .then((path) => {
+        if (path) setMsg("PDF kaydedildi: " + path);
+        onChanged();
+      })
+      .catch((e) => setError(errText(e)))
+      .finally(() => setBusy(false));
+  };
+
+  const reveal = () => ApplyService.RevealFolder(jobId).catch((e) => setError(errText(e)));
+
+  const title = job ? `${job.company} · ${job.title}` : "Başvuru paketi";
+  const j = view?.job ?? (job ? { url: job.url, applyUrl: job.applyUrl } : null);
+
+  const header = (
+    <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
+      <div className="flex min-w-0 flex-1 items-center gap-2" style={noDragStyle}>
+        <Button size="sm" variant="ghost" onClick={onBack}>
+          <ArrowLeft size={13} />
+          Başvurular
+        </Button>
+        <h1 className="selectable min-w-0 truncate text-[14px] font-semibold">{title}</h1>
+        {view && <Badge tone={view.status === "applied" ? "success" : view.status === "ready" ? "accent" : "neutral"}>{statusLabel[view.status] ?? view.status}</Badge>}
+        {view && <Badge tone="outline">{view.lang === "tr" ? "Türkçe" : "English"}</Badge>}
+        {view?.stale && <Badge tone="warning">Profil değişti</Badge>}
+        {view && view.flagErrors > 0 && <Badge tone="danger">{view.flagErrors} doğrulanmamış</Badge>}
+        {view && view.flagWarns > 0 && <Badge tone="warning">{view.flagWarns} uyarı</Badge>}
+      </div>
+      {view && (
+        <div className="flex shrink-0 items-center gap-1.5" style={noDragStyle}>
+          {j?.url && (
+            <Button size="sm" variant="outline" onClick={() => open(j.url)}>
+              <ExternalLink size={12} />
+              İlana git
+            </Button>
+          )}
+          {j?.applyUrl && j.applyUrl !== j.url && (
+            <Button size="sm" variant="outline" onClick={() => open(j.applyUrl)}>
+              <Send size={12} />
+              Başvuru sayfası
+            </Button>
+          )}
+          <Button size="sm" variant="outline" disabled={busy} onClick={savePDF}>
+            <Download size={12} />
+            PDF'i kaydet
+          </Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={reveal}>
+            <FolderOpen size={12} />
+            Klasörde göster
+          </Button>
+          {view.status === "applied" ? (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setApplication("ready")} title="Başvuruldu işaretini geri al">
+              <Undo2 size={12} />
+              Geri al
+            </Button>
+          ) : (
+            <>
+              {view.status === "draft" && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setApplication("ready")}>
+                  <Check size={12} />
+                  Hazır
+                </Button>
+              )}
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => setApplication("applied")} title="Başvuruyu kendin yaptıktan sonra işaretle; uygulama hiçbir şey göndermez">
+                <Check size={12} />
+                Başvuruldu
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+
+  // No package yet: offer to create one.
+  if (view === null || (view === undefined && error)) {
+    const typstMissing = status && !status.typstOk;
+    return (
+      <div className="flex min-w-0 flex-1 flex-col">
+        {header}
+        <ScrollArea className="flex-1">
+          <div className="mx-auto max-w-[620px] space-y-4 px-6 py-8">
+            <h2 className="text-[15px] font-semibold">Başvuru paketi hazırla</h2>
+            <p className="text-[12.5px] text-muted">
+              Profilindeki olgulardan bu ilana uygun bir tek sayfalık CV, ön yazı ve form cevapları taslağı üretilir. Her cümle bir profil olgusuna bağlanır; uydurma sayı, teknoloji ve tarihler işaretlenir.
+              Hiçbir şey gönderilmez: başvuruyu sen yaparsın.
+            </p>
+            {status && !status.hasProfile && (
+              <div className="rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-[12.5px]">
+                Profilin boş.{" "}
+                <button type="button" className="text-accent underline cursor-default" onClick={onOpenProfile}>
+                  Profil ekranına git
+                </button>
+              </div>
+            )}
+            {typstMissing && (
+              <div className="selectable rounded-md border border-warning/50 bg-warning/10 px-3 py-2 text-[12.5px]">
+                {status!.typstError}{" "}
+                <button type="button" className="text-accent underline cursor-default" onClick={onOpenSettings}>
+                  Ayarlar
+                </button>
+              </div>
+            )}
+            <div className="flex items-end gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-[11.5px] text-muted">Dil</span>
+                <select className="h-8 rounded-md border border-border bg-elevated px-2 text-[13px]" value={lang} onChange={(e) => setLang(e.target.value)}>
+                  <option value="en">English</option>
+                  <option value="tr">Türkçe</option>
+                </select>
+              </label>
+              <span className="pb-1.5 text-[11.5px] text-subtle">İlan dili: {job?.language === "tr" ? "Türkçe" : job?.language === "en" ? "English" : "belirsiz"}</span>
+            </div>
+            <label className="block">
+              <span className="text-[11.5px] text-muted">Motivasyon notun (isteğe bağlı)</span>
+              <TextArea rows={2} className="mt-1" value={note} placeholder="Ön yazıda kullanılacak, kendi cümlen. Boş bırakırsan genel bir motivasyon cümlesi yazılmaz." onChange={(e) => setNote(e.target.value)} />
+            </label>
+            {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+            <div className="flex items-center gap-3">
+              <Button variant="primary" disabled={busy || !job || (status ? !status.hasProfile : false)} onClick={generate}>
+                {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                Paket oluştur
+              </Button>
+              {busy && <span className="text-[12px] text-muted">{progress ? `${progress.stage} (${progress.step}/${progress.total})` : "Başlıyor…"} · kaliteli modelle birkaç dakika sürebilir</span>}
+            </div>
+          </div>
+        </ScrollArea>
+      </div>
+    );
+  }
+
+  if (view === undefined) {
+    return (
+      <div className="flex min-w-0 flex-1 flex-col">
+        {header}
+        <div className="flex flex-1 items-center justify-center text-[13px] text-subtle">
+          <Loader2 size={14} className="mr-2 animate-spin" />
+          Yükleniyor…
+        </div>
+      </div>
+    );
+  }
+
+  const tabs: Array<{ id: Tab; label: string; badge?: number }> = [
+    { id: "cv", label: "CV", badge: (view.bulletViews ?? []).reduce((n, b) => n + (b.flags ?? []).length, 0) },
+    { id: "letter", label: "Ön yazı", badge: (view.letterFlags ?? []).length },
+    { id: "answers", label: "Form cevapları", badge: (view.answerViews ?? []).reduce((n, a) => n + (a.flags ?? []).length, 0) },
+    { id: "keywords", label: "Eksik anahtar kelimeler", badge: (view.keywords ?? []).filter((k) => k.status === "missing").length },
+    { id: "ats", label: "ATS kontrolü" },
+  ];
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col">
+      {header}
+      <div className="flex shrink-0 items-center gap-1 border-b border-border px-4">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "-mb-px flex h-8 items-center gap-1.5 border-b-2 px-2.5 text-[12.5px] cursor-default",
+              tab === t.id ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg",
+            )}
+          >
+            {t.label}
+            {!!t.badge && <span className="rounded bg-hover px-1 text-[10.5px] text-muted">{t.badge}</span>}
+          </button>
+        ))}
+        <span className="flex-1" />
+        {busy && (
+          <span className="flex items-center gap-1.5 text-[12px] text-muted">
+            <Loader2 size={12} className="animate-spin" />
+            {progress ? `${progress.stage} (${progress.step}/${progress.total})` : "Çalışıyor…"}
+          </span>
+        )}
+      </div>
+      {(error || msg || view.stale) && (
+        <div className="shrink-0 space-y-1 px-4 pt-2 text-[12px]">
+          {error && <div className="selectable rounded-md bg-danger/10 px-3 py-1.5 text-danger">{error}</div>}
+          {msg && <div className="selectable rounded-md bg-accent-soft px-3 py-1.5">{msg}</div>}
+          {view.stale && <div className="rounded-md bg-warning/10 px-3 py-1.5 text-warning">Profilin bu paket oluşturulduktan sonra değişti. İstersen CV'yi yeniden oluştur; düzenlemelerin yeniden oluşturulan bölümde silinir.</div>}
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1">
+        <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
+          <CvTab key={"cv" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "cv", ""), true)} />
+        </div>
+        <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
+          <LetterTab key={"l" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => run(ApplyService.Regenerate(jobId, "letter", n), true)} />
+        </div>
+        <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
+          <AnswersTab key={"a" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "answers", ""), true)} />
+        </div>
+        <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
+          <KeywordsTab view={view} />
+        </div>
+        {tab === "ats" && (
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <AtsTab jobId={jobId} version={view.updatedAt} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+

@@ -1,0 +1,242 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, Loader2, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
+import { ApplyService, apply } from "../../lib/api";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { ScrollArea } from "../../components/ui/scroll-area";
+import { TextArea } from "../profile/fields";
+import { wordDiff } from "../../lib/diff";
+import { errText } from "../../lib/errors";
+import { cn } from "../../lib/cn";
+import { ConfirmButton, Flags } from "./shared";
+
+interface Props {
+  jobId: number;
+  view: apply.View;
+  /** The server returned a fresh view after a save (flags updated). */
+  onView: (v: apply.View) => void;
+  onRegenerate: () => void;
+  busy: boolean;
+}
+
+type Draft = Array<{ factId: string; text: string }>;
+
+const toDraft = (v: apply.View): Draft => (v.bulletViews ?? []).map((b) => ({ factId: b.factId, text: b.text }));
+
+function Diff({ master, text }: { master: string; text: string }) {
+  const parts = wordDiff(master, text);
+  return (
+    <p className="selectable text-[12px] leading-relaxed">
+      {parts.map((p, i) => (
+        <span key={i} className={cn(p.kind === "add" && "rounded bg-success/15 text-success", p.kind === "del" && "text-danger line-through", "mr-1")}>
+          {p.text}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+  const [draft, setDraft] = useState<Draft>(() => toDraft(view));
+  const [images, setImages] = useState<string[]>([]);
+  const [pages, setPages] = useState(0);
+  const [warning, setWarning] = useState("");
+  const [previewErr, setPreviewErr] = useState("");
+  const [rendering, setRendering] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const saveSeq = useRef(0);
+  const previewSeq = useRef(0);
+  const baseline = useRef(JSON.stringify(toDraft(view)));
+  const [adding, setAdding] = useState("");
+
+  const refreshPreview = useCallback(() => {
+    const my = ++previewSeq.current;
+    setRendering(true);
+    ApplyService.Preview(jobId)
+      .then((r) => {
+        if (my !== previewSeq.current) return;
+        setImages(r.images ?? []);
+        setPages(r.pages);
+        setWarning(r.warning);
+        setPreviewErr("");
+      })
+      .catch((e) => my === previewSeq.current && setPreviewErr(errText(e)))
+      .finally(() => my === previewSeq.current && setRendering(false));
+  }, [jobId]);
+
+  // Save edits (debounced), then re-render the preview from the saved state.
+  useEffect(() => {
+    const json = JSON.stringify(draft);
+    if (json === baseline.current) return;
+    const t = setTimeout(() => {
+      const my = ++saveSeq.current;
+      setSaving(true);
+      ApplyService.SaveCV(jobId, draft as apply.BulletEdit[])
+        .then((v) => {
+          if (my !== saveSeq.current || !v) return;
+          baseline.current = json;
+          setError("");
+          onView(v);
+          refreshPreview();
+        })
+        .catch((e) => my === saveSeq.current && setError(errText(e)))
+        .finally(() => my === saveSeq.current && setSaving(false));
+    }, 700);
+    return () => clearTimeout(t);
+  }, [draft, jobId, onView, refreshPreview]);
+
+  // First render of the preview (the parent remounts this tab, via key, after a regeneration).
+  useEffect(() => {
+    const t = setTimeout(refreshPreview, 150);
+    return () => clearTimeout(t);
+  }, [refreshPreview]);
+
+  const bvById = new Map((view.bulletViews ?? []).map((b) => [b.factId, b]));
+  const setText = (i: number, text: string) => setDraft((d) => d.map((b, k) => (k === i ? { ...b, text } : b)));
+  const move = (i: number, dir: -1 | 1) =>
+    setDraft((d) => {
+      const j = i + dir;
+      if (j < 0 || j >= d.length) return d;
+      const n = [...d];
+      [n[i], n[j]] = [n[j], n[i]];
+      return n;
+    });
+  const remove = (i: number) => setDraft((d) => d.filter((_, k) => k !== i));
+  const addable = (view.addable ?? []).filter((a) => !draft.some((d) => d.factId === a.factId));
+  const anyEdited = (view.bulletViews ?? []).some((b) => b.edited);
+
+  return (
+    <div className="flex min-h-0 flex-1 gap-0">
+      <ScrollArea className="min-w-0 flex-1 border-r border-border">
+        <div className="space-y-3 px-5 py-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[13px] font-semibold">CV maddeleri</h2>
+            {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
+            <span className="flex-1" />
+            <ConfirmButton
+              needsConfirm={anyEdited}
+              disabled={busy}
+              warn="Düzenlemelerin silinir."
+              title="Olguları yeniden seç ve maddeleri yeniden yaz"
+              onConfirm={onRegenerate}
+            >
+              <RotateCcw size={12} />
+              CV'yi yeniden oluştur
+            </ConfirmButton>
+          </div>
+          {view.selection?.rationale && <p className="selectable text-[12px] text-muted">{view.selection.rationale}</p>}
+          {(view.emphasized ?? []).length > 0 && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="text-[11px] text-subtle">Öne çıkan beceriler:</span>
+              {(view.emphasized ?? []).map((s) => (
+                <Badge key={s} tone="accent">
+                  {s}
+                </Badge>
+              ))}
+            </div>
+          )}
+          {(view.selection?.dropped ?? []).length > 0 && (
+            <p className="text-[11.5px] text-warning">Modelin önerdiği {(view.selection.dropped ?? []).length} geçersiz kimlik atıldı: {(view.selection.dropped ?? []).join(", ")}</p>
+          )}
+          {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+
+          {draft.map((d, i) => {
+            const bv = bvById.get(d.factId);
+            const prev = draft[i - 1] ? bvById.get(draft[i - 1].factId) : undefined;
+            const master = bv?.master ?? "";
+            const changed = master !== "" && d.text !== master;
+            const flags = bv?.flags ?? [];
+            const err = flags.some((f) => f.severity === "error");
+            return (
+              <div key={d.factId}>
+                {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[11px] font-medium tracking-wide text-subtle uppercase">{bv.item}</div>}
+                <div className={cn("rounded-md border bg-panel/50 p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <code className="rounded bg-hover px-1 text-[11px] text-muted">{d.factId}</code>
+                    {bv?.generated && !bv.edited && <Badge tone="outline">Yeniden yazıldı</Badge>}
+                    {bv?.edited && <Badge tone="warning">Düzenlendi</Badge>}
+                    {!changed && !bv?.generated && <Badge tone="outline">Ana metin</Badge>}
+                    <span className="flex-1" />
+                    {changed && (
+                      <Button size="sm" variant="ghost" title="Ana profil metnine dön" onClick={() => setText(i, master)}>
+                        <Undo2 size={12} />
+                        Ana metne dön
+                      </Button>
+                    )}
+                    <Button size="icon" variant="ghost" className="h-6 w-6" title="Yukarı" disabled={i === 0} onClick={() => move(i, -1)}>
+                      <ArrowUp size={12} />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" title="Aşağı" disabled={i === draft.length - 1} onClick={() => move(i, 1)}>
+                      <ArrowDown size={12} />
+                    </Button>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" title="CV'den çıkar" onClick={() => remove(i)}>
+                      <Trash2 size={12} />
+                    </Button>
+                  </div>
+                  <TextArea rows={2} value={d.text} onChange={(e) => setText(i, e.target.value)} />
+                  <Flags flags={flags} />
+                  {changed && (
+                    <details className="mt-1.5">
+                      <summary className="cursor-default text-[11.5px] text-muted hover:text-fg">Ana olguyla fark</summary>
+                      <div className="mt-1 space-y-1 rounded bg-bg/60 p-2">
+                        <Diff master={master} text={d.text} />
+                        <p className="selectable text-[11px] text-subtle">Ana metin: {master}</p>
+                      </div>
+                    </details>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {draft.length === 0 && <p className="text-[12.5px] text-subtle">CV'de madde yok. Aşağıdan profilindeki bir maddeyi ekleyebilirsin.</p>}
+
+          {addable.length > 0 && (
+            <div className="flex items-center gap-2 pt-1">
+              <select
+                className="h-7 min-w-0 flex-1 rounded-md border border-border bg-elevated px-2 text-[12px]"
+                value={adding}
+                onChange={(e) => setAdding(e.target.value)}
+              >
+                <option value="">Profilden madde ekle…</option>
+                {addable.map((a) => (
+                  <option key={a.factId} value={a.factId}>
+                    {a.item}: {a.text.slice(0, 80)}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!adding}
+                onClick={() => {
+                  const a = addable.find((x) => x.factId === adding);
+                  if (a) setDraft((d) => [...d, { factId: a.factId, text: a.text }]);
+                  setAdding("");
+                }}
+              >
+                <Plus size={12} />
+                Ekle
+              </Button>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+
+      <ScrollArea className="w-[44%] max-w-[560px] shrink-0 bg-panel/40">
+        <div className="space-y-2 p-4">
+          <div className="flex items-center gap-2 text-[11.5px] text-subtle">
+            <span>Önizleme</span>
+            {rendering && <Loader2 size={12} className="animate-spin" />}
+            {pages > 1 && <Badge tone="danger">{pages} sayfa</Badge>}
+          </div>
+          {warning && <p className="text-[12px] text-warning">{warning}</p>}
+          {previewErr && <p className="selectable text-[12px] text-danger">{previewErr}</p>}
+          {images.map((src, i) => (
+            <img key={i} src={src} alt={`CV sayfa ${i + 1}`} className="w-full rounded border border-border bg-white shadow-sm" draggable={false} />
+          ))}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}

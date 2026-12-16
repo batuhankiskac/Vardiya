@@ -1,0 +1,569 @@
+package apply
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// Flag kinds.
+const (
+	FlagNumber    = "number"    // number, percentage or year not in the source
+	FlagDate      = "date"      // month name not in the source
+	FlagTech      = "tech"      // technology name not in the source
+	FlagProper    = "proper"    // capitalised name or acronym not in the source
+	FlagInflation = "inflation" // seniority / leadership wording not in the source
+	FlagBanned    = "banned"    // generic AI phrase
+	FlagLength    = "length"    // too many words
+	FlagEntail    = "entail"    // the entailment check disagrees
+	FlagNoSource  = "nosource"  // output item without a valid fact ID
+)
+
+// Severities. "error" = the text claims something the profile does not say;
+// "warn" = the claim exists elsewhere in the profile or the posting, so it is
+// probably a mix-up or a harmless mention the user should look at.
+const (
+	SevError = "error"
+	SevWarn  = "warn"
+)
+
+// Flag is one finding about a generated text. Messages are Turkish: the user
+// sees them next to the text.
+type Flag struct {
+	Kind     string `json:"kind"`
+	Severity string `json:"severity"`
+	Term     string `json:"term"`
+	Message  string `json:"message"`
+}
+
+// Corpus is what a text may be grounded on.
+//   - Source: the cited facts (text, tech, parent item header). Anything here is fine.
+//   - Profile: the whole profile. A claim found only here is a warning (taken from another fact).
+//   - Job: the posting (company, title, description). Allowed for names and
+//     numbers the letter mentions about the employer; a technology found only
+//     here is a warning in prose and an error in a CV bullet (never claim a
+//     skill because the posting asks for it).
+type Corpus struct {
+	Source  []string
+	Profile []string
+	Job     []string
+	// JobCounts says whether Job grounds proper nouns and numbers (letters, answers).
+	JobCounts bool
+}
+
+type hay struct {
+	orig   string
+	folded string
+	words  map[string]bool // folded word stems
+	nums   map[string]bool
+	months map[int]bool
+}
+
+func newHay(parts []string) *hay {
+	h := &hay{orig: strings.Join(parts, "\n")}
+	h.folded = textnorm.Fold(h.orig)
+	h.words = map[string]bool{}
+	for _, w := range tokenize(h.orig) {
+		h.words[stem(textnorm.Fold(w.text))] = true
+	}
+	h.nums = map[string]bool{}
+	for _, n := range numbersIn(h.orig) {
+		h.nums[n.norm] = true
+	}
+	h.months = map[int]bool{}
+	for m := range monthsIn(h.orig) {
+		h.months[m] = true
+	}
+	return h
+}
+
+// Check validates one generated text against the corpus. Pure function: no I/O.
+func Check(lx *Lexicon, text string, c Corpus) []Flag {
+	src, prof, job := newHay(c.Source), newHay(c.Profile), newHay(c.Job)
+	var flags []Flag
+	seen := map[string]bool{}
+	add := func(f Flag) {
+		k := f.Kind + "|" + f.Term
+		if !seen[k] {
+			seen[k] = true
+			flags = append(flags, f)
+		}
+	}
+
+	// Numbers, percentages, years.
+	for _, n := range numbersIn(text) {
+		switch {
+		case src.nums[n.norm]:
+		case prof.nums[n.norm]:
+			add(Flag{FlagNumber, SevWarn, n.raw, fmt.Sprintf("%q kaynak olguda yok, profilin başka yerinde geçiyor.", n.raw)})
+		case c.JobCounts && job.nums[n.norm]:
+			add(Flag{FlagNumber, SevWarn, n.raw, fmt.Sprintf("%q profilde yok, ilandan geliyor; kendinle ilgili bir iddia değilse sorun yok.", n.raw)})
+		default:
+			add(Flag{FlagNumber, SevError, n.raw, fmt.Sprintf("%q profilde yok: uydurma sayı olabilir.", n.raw)})
+		}
+	}
+
+	// Month names ("Temmuz", "July").
+	for m, raw := range monthsIn(text) {
+		if src.months[m] || monthNumberIn(c.Source, m) {
+			continue
+		}
+		sev := SevError
+		if prof.months[m] || monthNumberIn(c.Profile, m) {
+			sev = SevWarn
+		}
+		add(Flag{FlagDate, sev, raw, fmt.Sprintf("%q ayı kaynakta geçmiyor.", raw)})
+	}
+
+	// Technologies.
+	techSpans := map[string]bool{}
+	for _, t := range detectTech(lx, text) {
+		for _, w := range tokenize(t.display) {
+			techSpans[stem(textnorm.Fold(w.text))] = true
+		}
+		g := lx.groupOf(t.folded)
+		switch {
+		case hasTechGroup(lx, src, g):
+		case hasTechGroup(lx, prof, g):
+			add(Flag{FlagTech, SevWarn, t.display, fmt.Sprintf("%q profilde var ama bu olguda yok.", t.display)})
+		case c.JobCounts && hasTechGroup(lx, job, g):
+			add(Flag{FlagTech, SevWarn, t.display, fmt.Sprintf("%q profilinde yok, ilandan geliyor; kendi becerin gibi yazılmadığından emin ol.", t.display)})
+		default:
+			add(Flag{FlagTech, SevError, t.display, fmt.Sprintf("%q profilde yok: beceri uydurmuş olabilir.", t.display)})
+		}
+	}
+
+	// Capitalised names and acronyms that are not technologies.
+	for _, w := range tokenize(text) {
+		if !w.proper || w.sentenceStart && !w.acronym {
+			continue
+		}
+		f := textnorm.Fold(w.text)
+		st := stem(f)
+		if techSpans[st] || stopProper[f] || len([]rune(f)) < 2 {
+			continue
+		}
+		if _, isMonth := monthNames[f]; isMonth {
+			continue // reported as a date, not as a name
+		}
+		switch {
+		case src.words[st]:
+		case c.JobCounts && job.words[st]:
+		case prof.words[st]:
+			add(Flag{FlagProper, SevWarn, w.text, fmt.Sprintf("%q kaynak olguda yok, profilin başka yerinde geçiyor.", w.text)})
+		default:
+			add(Flag{FlagProper, SevError, w.text, fmt.Sprintf("%q profilde ve ilanda yok: uydurma ad/kurum olabilir.", w.text)})
+		}
+	}
+
+	// Seniority and leadership inflation.
+	folded := " " + textnorm.Fold(text) + " "
+	for _, w := range inflationWords {
+		if strings.Contains(folded, " "+w+" ") || strings.Contains(folded, " "+w) && len(w) >= 6 {
+			if len(termSpans(src.folded, w)) == 0 && len(termSpans(prof.folded, w)) == 0 {
+				add(Flag{FlagInflation, SevWarn, w, fmt.Sprintf("%q gibi bir seviye/liderlik ifadesi kaynakta yok.", w)})
+			}
+		}
+	}
+
+	for _, p := range BannedPhrases {
+		if strings.Contains(folded, textnorm.Fold(p)) {
+			add(Flag{FlagBanned, SevError, p, fmt.Sprintf("Jenerik ifade: %q. Somut bir olguyla değiştir.", p)})
+		}
+	}
+	return flags
+}
+
+// HasErrors reports whether any flag is an error.
+func HasErrors(fs []Flag) bool {
+	for _, f := range fs {
+		if f.Severity == SevError {
+			return true
+		}
+	}
+	return false
+}
+
+// WordCount counts whitespace separated words.
+func WordCount(s string) int { return len(strings.Fields(s)) }
+
+// BannedPhrases are generic cover-letter / answer clichés. Matching is on
+// folded text, so Turkish diacritics and case do not matter. Kept short and
+// literal on purpose: it is a tripwire, not a style checker.
+var BannedPhrases = []string{
+	// English
+	"I am writing to express my interest", "I am excited to apply", "I am thrilled", "I am passionate about", "passionate about",
+	"fast learner", "quick learner", "team player", "hard-working", "hardworking", "dynamic team", "dynamic environment",
+	"fast-paced environment", "perfect opportunity", "great opportunity to grow", "valuable contribution", "I believe I would be a great fit",
+	"leverage my skills", "synergy", "cutting-edge", "state-of-the-art", "results-driven", "detail-oriented", "go-getter", "think outside the box",
+	"proven track record", "I look forward to hearing from you", "to whom it may concern",
+	// Turkish
+	"ilginizi çekmek isterim", "başvurmak istiyorum", "tutkuluyum", "tutkuyla", "dinamik ekibinize", "dinamik bir ekip", "dinamik ortam",
+	"değerli bir katkı", "kendimi geliştirmek için mükemmel", "kendimi geliştirme fırsatı", "hızlı öğrenen", "takım oyuncusu", "takım çalışmasına yatkın",
+	"sonuç odaklı", "sizlerle çalışmak büyük bir", "büyük bir heyecanla", "şirketinizde çalışmak istiyorum", "ekibinize katılmaktan", "kendimi ifade etmek",
+	"çözüm odaklı", "analitik düşünce yapım",
+}
+
+// inflationWords (folded) hint at claims of seniority; "led", "lead" are
+// matched as whole words, longer ones also as prefixes ("yönettim").
+var inflationWords = []string{
+	"expert", "senior", "lead", "led", "leader", "leadership", "managed", "spearheaded", "architected", "principal", "head of",
+	"uzman", "lider", "yonetti", "yonettim", "sorumlusu", "kidemli", "mimari",
+}
+
+// stopProper are capitalised words that are not claims: language and
+// nationality names, weekdays, pronouns. Folded.
+var stopProper = map[string]bool{
+	"english": true, "turkish": true, "turkiye": true, "turkce": true, "ingilizce": true, "almanca": true, "fransizca": true, "german": true,
+	"french": true, "spanish": true, "arabic": true, "monday": true, "tuesday": true, "wednesday": true, "thursday": true, "friday": true,
+	"saturday": true, "sunday": true, "pazartesi": true, "sali": true, "carsamba": true, "persembe": true, "cuma": true, "cumartesi": true,
+	"pazar": true, "dear": true, "sincerely": true, "regards": true, "best": true, "kind": true, "sayin": true, "saygilarimla": true,
+	"merhaba": true, "hello": true, "hi": true, "thank": true, "thanks": true, "tesekkurler": true, "tesekkur": true, "internship": true,
+	"intern": true, "stajyer": true, "staj": true, "cv": true, "gno": true, "gpa": true, "lisans": true, "bachelor": true, "university": true,
+	"universitesi": true, "hiring": true, "team": true, "manager": true, "recruiter": true, "recruiting": true, "human": true, "resources": true,
+	"talent": true, "department": true, "yetkilisi": true, "insan": true, "kaynaklari": true, "ekibi": true, "yoneticisi": true, "isveren": true, "ekibine": true, "mr": true, "ms": true, "mrs": true, "sn": true, "bay": true, "bayan": true, "ik": true, "hr": true, "ceo": false,
+}
+
+// ---- numbers ---------------------------------------------------------
+
+type number struct {
+	raw  string
+	norm string
+}
+
+var numberWords = map[string]string{
+	"two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+	"eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "hundred": "100", "thousand": "1000", "million": "1000000",
+	"iki": "2", "dort": "4", "bes": "5", "sekiz": "8", "dokuz": "9", "yirmi": "20", "otuz": "30", "kirk": "40", "elli": "50",
+}
+
+// numbersIn extracts numbers, percentages and number words. Digits glued to
+// letters ("C++98", "HTTP/1.1", "3D", "S3") are part of a name, not a claim.
+func numbersIn(s string) []number {
+	var out []number
+	rs := []rune(s)
+	for i := 0; i < len(rs); {
+		if !unicode.IsDigit(rs[i]) {
+			i++
+			continue
+		}
+		j := i
+		for j < len(rs) && (unicode.IsDigit(rs[j]) || ((rs[j] == '.' || rs[j] == ',') && j+1 < len(rs) && unicode.IsDigit(rs[j+1]))) {
+			j++
+		}
+		raw := string(rs[i:j])
+		glued := i > 0 && (unicode.IsLetter(rs[i-1]) || rs[i-1] == '/' && i > 1 && unicode.IsLetter(rs[i-2]) ||
+			rs[i-1] == '+' && i > 1 && (rs[i-2] == '+' || unicode.IsLetter(rs[i-2])))
+		mult := 1.0
+		suffix := ""
+		if j < len(rs) {
+			switch rs[j] {
+			case '%':
+				suffix = "%"
+				j++
+			case 'k', 'K':
+				if j+1 >= len(rs) || !unicode.IsLetter(rs[j+1]) {
+					mult, suffix = 1000, "k"
+					j++
+				}
+			case 'm', 'M':
+				if j+1 >= len(rs) || !unicode.IsLetter(rs[j+1]) {
+					mult, suffix = 1e6, "m"
+					j++
+				}
+			case 'x', 'X':
+				if j+1 >= len(rs) || !unicode.IsLetter(rs[j+1]) {
+					suffix = "x"
+					j++
+				}
+			}
+		}
+		// Letters right after the number ("3D", "5G", "2FA") make it a name.
+		if suffix == "" && j < len(rs) && unicode.IsLetter(rs[j]) && !isOrdinalSuffix(rs, j) {
+			for j < len(rs) && (unicode.IsLetter(rs[j]) || unicode.IsDigit(rs[j])) {
+				j++
+			}
+			i = j
+			continue
+		}
+		if !glued {
+			if v, ok := parseNumber(raw); ok {
+				out = append(out, number{raw: raw + suffix, norm: strconv.FormatFloat(v*mult, 'f', -1, 64) + map[bool]string{true: "%", false: ""}[suffix == "%"]})
+			}
+		}
+		i = j
+	}
+	for _, w := range tokenize(s) {
+		if v, ok := numberWords[textnorm.Fold(w.text)]; ok {
+			out = append(out, number{raw: w.text, norm: v})
+		}
+	}
+	return out
+}
+
+// isOrdinalSuffix accepts "1st", "2nd", "3rd", "4th" and Turkish "3'ü"-style
+// suffixes after an apostrophe (those start with an apostrophe, not a letter).
+func isOrdinalSuffix(rs []rune, j int) bool {
+	end := j
+	for end < len(rs) && unicode.IsLetter(rs[end]) {
+		end++
+	}
+	switch strings.ToLower(string(rs[j:end])) {
+	case "st", "nd", "rd", "th":
+		return true
+	}
+	return false
+}
+
+// parseNumber reads "1.234", "1,234", "3.5", "3,5", "10000" and drops
+// thousands separators (a separator followed by exactly three digits and no
+// other separator is a thousands separator).
+func parseNumber(raw string) (float64, bool) {
+	if strings.ContainsAny(raw, ".,") {
+		parts := strings.FieldsFunc(raw, func(r rune) bool { return r == '.' || r == ',' })
+		if len(parts) == 2 && len(parts[1]) == 3 && len(parts[0]) <= 3 && len(parts[0]) > 0 {
+			raw = parts[0] + parts[1]
+		} else if len(parts) > 2 {
+			raw = strings.Join(parts, "")
+		} else {
+			raw = strings.ReplaceAll(raw, ",", ".")
+		}
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	return v, err == nil
+}
+
+// ---- months ----------------------------------------------------------
+
+var monthNames = map[string]int{
+	"january": 1, "february": 2, "march": 3, "april": 4, "june": 6, "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+	"ocak": 1, "subat": 2, "mart": 3, "nisan": 4, "mayis": 5, "haziran": 6, "temmuz": 7, "agustos": 8, "eylul": 9, "ekim": 10, "kasim": 11, "aralik": 12,
+}
+
+// shortMonths only count when followed by a year ("Jun 2025"), because
+// "mar", "may" and "sep" are ordinary words or abbreviations.
+var shortMonths = map[string]int{
+	"jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6, "jul": 7, "aug": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
+	"oca": 1, "sub": 2, "nis": 4, "haz": 6, "tem": 7, "agu": 8, "eyl": 9, "eki": 10, "kas": 11, "ara": 12,
+}
+
+// monthsIn maps month number -> the raw month word found in s.
+func monthsIn(s string) map[int]string {
+	out := map[int]string{}
+	ws := tokenize(s)
+	for i, w := range ws {
+		f := textnorm.Fold(w.text)
+		if m, ok := monthNames[f]; ok {
+			// "Mart" and "Nisan" are also ordinary Turkish words; they only
+			// count as months when capitalised or followed by a year.
+			out[m] = w.text
+			continue
+		}
+		if m, ok := shortMonths[f]; ok && i+1 < len(ws) && isYear(ws[i+1].text) {
+			out[m] = w.text
+		}
+	}
+	return out
+}
+
+func isYear(s string) bool {
+	if len(s) != 4 {
+		return false
+	}
+	n, err := strconv.Atoi(s)
+	return err == nil && n >= 1950 && n <= 2100
+}
+
+// monthNumberIn reports whether any part holds a numeric date with month m
+// ("07/2025", "2025-07", "07.2025").
+func monthNumberIn(parts []string, m int) bool {
+	for _, p := range parts {
+		rs := []rune(p)
+		for i := 0; i+6 < len(rs); i++ {
+			// MM/YYYY, MM.YYYY, MM-YYYY
+			if isDigits(rs[i:i+2]) && (rs[i+2] == '/' || rs[i+2] == '.' || rs[i+2] == '-') && isDigits(rs[i+3:i+7]) {
+				if n, _ := strconv.Atoi(string(rs[i : i+2])); n == m {
+					return true
+				}
+			}
+			// YYYY-MM
+			if i+7 <= len(rs) && isDigits(rs[i:i+4]) && rs[i+4] == '-' && isDigits(rs[i+5:i+7]) {
+				if n, _ := strconv.Atoi(string(rs[i+5 : i+7])); n == m {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func isDigits(rs []rune) bool {
+	for _, r := range rs {
+		if !unicode.IsDigit(r) {
+			return false
+		}
+	}
+	return len(rs) > 0
+}
+
+// ---- words and technology --------------------------------------------
+
+type word struct {
+	text          string
+	proper        bool // capitalised or all-caps (>= 2 letters), not a number
+	acronym       bool
+	sentenceStart bool
+}
+
+// tokenize splits into letter/digit runs. An apostrophe ends a word
+// ("Google'da" -> "Google") and so does a hyphen.
+func tokenize(s string) []word {
+	var out []word
+	rs := []rune(s)
+	start := true // sentence start
+	for i := 0; i < len(rs); {
+		r := rs[i]
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			j := i
+			letters, upper := 0, 0
+			for j < len(rs) && (unicode.IsLetter(rs[j]) || unicode.IsDigit(rs[j])) {
+				if unicode.IsLetter(rs[j]) {
+					letters++
+					if unicode.IsUpper(rs[j]) {
+						upper++
+					}
+				}
+				j++
+			}
+			t := string(rs[i:j])
+			w := word{text: t, sentenceStart: start}
+			if letters > 0 && unicode.IsUpper(rs[i]) {
+				w.proper = true
+				w.acronym = letters >= 2 && upper == letters
+			}
+			out = append(out, w)
+			start = false
+			i = j
+			continue
+		}
+		switch r {
+		case '.', '!', '?', ':', ';', '\n', '•', '–', '—':
+			// "3.5" and "Node.js" never reach here: digits/letters were consumed
+			// as separate tokens, so only treat a dot followed by space as a stop.
+			if r != '.' || i+1 >= len(rs) || unicode.IsSpace(rs[i+1]) {
+				start = true
+			}
+		}
+		i++
+	}
+	return out
+}
+
+// stem shortens a folded word to 5 runes so Turkish suffixes and English
+// plurals ("Docker'ı", "APIs") still match their base form.
+func stem(f string) string {
+	r := []rune(f)
+	if len(r) > 5 {
+		return string(r[:5])
+	}
+	return f
+}
+
+type techHit struct {
+	folded  string
+	display string
+}
+
+// detectTech finds known technology names in text, longest names first, and
+// masks each match so "Spring Boot" is not also read as "Spring".
+func detectTech(lx *Lexicon, text string) []techHit {
+	folded := textnorm.Fold(text)
+	masked := []rune(folded)
+	var hits []techHit
+	seen := map[string]bool{}
+	for _, t := range lx.terms {
+		if len([]rune(t)) <= 2 && !ambiguousTech[t] {
+			continue // "ts", "js", "ml" aliases are too short to trust as detections
+		}
+		for _, sp := range termSpans(string(masked), t) {
+			if ambiguousTech[t] && !originalCapitalised(text, folded, sp[0]) {
+				continue
+			}
+			for k := sp[0]; k < sp[1]; k++ {
+				masked[k] = ' '
+			}
+			if !seen[t] {
+				seen[t] = true
+				hits = append(hits, techHit{folded: t, display: lx.canon[t]})
+			}
+		}
+	}
+	return hits
+}
+
+// originalCapitalised tells whether the rune at position pos of the folded
+// text starts an upper-case word in the original text. Folding can change
+// the rune count only for "i̇" (two runes), which we ignore; positions are
+// compared by rune index.
+func originalCapitalised(orig, folded string, pos int) bool {
+	o := []rune(orig)
+	if pos >= len(o) {
+		return false
+	}
+	return unicode.IsUpper(o[pos])
+}
+
+// termSpans returns rune spans of whole-word occurrences of term in hay.
+func termSpans(hay, term string) [][2]int {
+	h, t := []rune(hay), []rune(term)
+	var out [][2]int
+	for i := 0; i+len(t) <= len(h); i++ {
+		if h[i] != t[0] || string(h[i:i+len(t)]) != term {
+			continue
+		}
+		if i > 0 && (unicode.IsLetter(h[i-1]) || unicode.IsDigit(h[i-1])) {
+			continue
+		}
+		e := i + len(t)
+		if e < len(h) {
+			n := h[e]
+			last := t[len(t)-1]
+			if last == '+' || last == '#' {
+				// "C++98": digits and letters after a symbol suffix are fine,
+				// another "+" ("C+++") is not.
+				if n == '+' || n == '#' {
+					continue
+				}
+			} else {
+				if unicode.IsLetter(n) || unicode.IsDigit(n) || n == '+' || n == '#' {
+					continue
+				}
+			}
+		}
+		out = append(out, [2]int{i, e})
+		i = e - 1
+	}
+	return out
+}
+
+// hasTechGroup reports whether the hay mentions any member of the synonym group.
+func hasTechGroup(lx *Lexicon, h *hay, group string) bool {
+	if h.folded == "" {
+		return false
+	}
+	for t := range lx.canon {
+		if lx.groupOf(t) != group {
+			continue
+		}
+		for _, sp := range termSpans(h.folded, t) {
+			if ambiguousTech[t] && !originalCapitalised(h.orig, h.folded, sp[0]) {
+				continue
+			}
+			return true
+		}
+	}
+	return false
+}

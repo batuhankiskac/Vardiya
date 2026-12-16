@@ -1,0 +1,308 @@
+// Package typst renders the application CV: a fixed one-column template
+// (cv.typ) fed with JSON, compiled to PDF or PNG pages by the user's own
+// `typst` binary.
+//
+// Invariants:
+//   - The template is embedded and written to a private temp dir next to the
+//     data file for every render; compilation is rooted in that dir, so the
+//     template can only read data.json.
+//   - System fonts are ignored (--ignore-system-fonts): the template asks for
+//     "Libertinus Serif", a font every official typst build embeds, so the
+//     output is the same on macOS and Windows. If the build lacks it, Render
+//     fails loudly instead of silently substituting a different font.
+//   - The binary is found on PATH first, then in the usual install
+//     directories: a GUI app started from Finder or the Start menu does not
+//     inherit the shell PATH.
+package typst
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"time"
+)
+
+//go:embed cv.typ
+var templateSource []byte
+
+// Font is the family the template requests.
+const Font = "Libertinus Serif"
+
+// InstallHint is the Turkish message shown when typst is not installed.
+const InstallHint = "Typst bulunamadı. Kurulum: macOS'ta `brew install typst`, Windows'ta `winget install --id Typst.Typst`; sonra uygulamayı yeniden başlat ya da Ayarlar'dan typst dosyasının yolunu belirt."
+
+// ErrNotFound is returned (wrapped with the install hint) when no binary exists.
+var ErrNotFound = errors.New("typst bulunamadı")
+
+// CV is the whole document handed to the template.
+type CV struct {
+	Lang     string    `json:"lang"` // "en" | "tr"
+	FontSize float64   `json:"fontSize"`
+	Name     string    `json:"name"`
+	Contact  []Contact `json:"contact"`
+	Sections []Section `json:"sections"`
+}
+
+// Contact is one item of the contact line; URL makes it a link.
+type Contact struct {
+	Text string `json:"text"`
+	URL  string `json:"url"`
+}
+
+// Section is one headed block: entries (education, experience ...), label
+// lines (skills, languages) or free text.
+type Section struct {
+	Heading string  `json:"heading"`
+	Entries []Entry `json:"entries"`
+	Lines   []Line  `json:"lines"`
+	Text    string  `json:"text"`
+}
+
+// Entry is one item with an optional bullet list.
+type Entry struct {
+	Title    string   `json:"title"`
+	Subtitle string   `json:"subtitle"`
+	Dates    string   `json:"dates"`
+	Meta     string   `json:"meta"`
+	Bullets  []string `json:"bullets"`
+}
+
+// Line is "Label: text".
+type Line struct {
+	Label string `json:"label"`
+	Text  string `json:"text"`
+}
+
+// Headings are the standard section titles per language. They are standard
+// on purpose (ATS parsers look for them).
+type Headings struct {
+	Education, Experience, Projects, Skills, Languages, Certifications string
+}
+
+// HeadingsFor returns the headings of a language ("tr" or anything else = English).
+func HeadingsFor(lang string) Headings {
+	if lang == "tr" {
+		return Headings{"Eğitim", "Deneyim", "Projeler", "Beceriler", "Diller", "Sertifikalar"}
+	}
+	return Headings{"Education", "Experience", "Projects", "Skills", "Languages", "Certifications"}
+}
+
+// Binary is a located typst executable.
+type Binary struct {
+	Path    string
+	Version string
+}
+
+// Find locates typst: the custom path when given, else PATH, else the usual
+// install directories. The error is Turkish and carries the install hint.
+func Find(custom string) (Binary, error) {
+	if custom = strings.TrimSpace(custom); custom != "" {
+		if st, err := os.Stat(custom); err != nil || st.IsDir() {
+			return Binary{}, fmt.Errorf("%w: belirtilen yol geçersiz (%s). %s", ErrNotFound, custom, InstallHint)
+		}
+		return probe(custom)
+	}
+	if p, err := exec.LookPath("typst"); err == nil {
+		return probe(p)
+	}
+	for _, p := range candidates() {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return probe(p)
+		}
+	}
+	return Binary{}, fmt.Errorf("%w. %s", ErrNotFound, InstallHint)
+}
+
+func candidates() []string {
+	exe := "typst"
+	var dirs []string
+	home, _ := os.UserHomeDir()
+	if runtime.GOOS == "windows" {
+		exe = "typst.exe"
+		if v := os.Getenv("LOCALAPPDATA"); v != "" {
+			dirs = append(dirs, filepath.Join(v, "Microsoft", "WinGet", "Links"))
+		}
+		if v := os.Getenv("ProgramFiles"); v != "" {
+			dirs = append(dirs, filepath.Join(v, "Typst"))
+		}
+		if home != "" {
+			dirs = append(dirs, filepath.Join(home, ".cargo", "bin"), filepath.Join(home, "scoop", "shims"))
+		}
+	} else {
+		dirs = []string{"/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/snap/bin"}
+		if home != "" {
+			dirs = append(dirs, filepath.Join(home, ".cargo", "bin"), filepath.Join(home, ".local", "bin"))
+		}
+	}
+	out := make([]string, 0, len(dirs))
+	for _, d := range dirs {
+		out = append(out, filepath.Join(d, exe))
+	}
+	return out
+}
+
+func probe(path string) (Binary, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, path, "--version").Output()
+	if err != nil {
+		return Binary{}, fmt.Errorf("%s çalıştırılamadı: %v", path, err)
+	}
+	return Binary{Path: path, Version: strings.TrimSpace(string(out))}, nil
+}
+
+// Result is a rendered PDF.
+type Result struct {
+	PDF      []byte
+	Pages    int
+	FontSize float64 // the size the fit loop settled on
+}
+
+// fitSizes are tried in order until the CV fits one page.
+var fitSizes = []float64{10.5, 10, 9.5, 9, 8.5}
+
+// PageCounter counts the pages of a PDF (injected so this package does not
+// depend on a PDF library; see apply.PDFPages).
+type PageCounter func(pdf []byte) (int, error)
+
+// Render compiles the CV to PDF. When cv.FontSize is 0 the font size is
+// reduced step by step until the CV fits one page (a student CV should);
+// if it still does not fit, the smallest size is returned with Pages > 1 so
+// the caller can warn.
+func (b Binary) Render(ctx context.Context, cv CV, pages PageCounter) (Result, error) {
+	if cv.FontSize > 0 {
+		pdf, err := b.compile(ctx, cv, "pdf")
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{PDF: pdf[0], Pages: count(pages, pdf[0]), FontSize: cv.FontSize}, nil
+	}
+	var last Result
+	for _, size := range fitSizes {
+		cv.FontSize = size
+		out, err := b.compile(ctx, cv, "pdf")
+		if err != nil {
+			return Result{}, err
+		}
+		last = Result{PDF: out[0], Pages: count(pages, out[0]), FontSize: size}
+		if last.Pages <= 1 {
+			return last, nil
+		}
+	}
+	return last, nil
+}
+
+func count(pc PageCounter, pdf []byte) int {
+	if pc == nil {
+		return 0
+	}
+	n, err := pc(pdf)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// PNG renders page previews at the given resolution (110 ppi is crisp enough
+// for a side panel). cv.FontSize 0 uses the fit loop's choice.
+func (b Binary) PNG(ctx context.Context, cv CV, ppi int, pages PageCounter) ([][]byte, Result, error) {
+	res, err := b.Render(ctx, cv, pages)
+	if err != nil {
+		return nil, res, err
+	}
+	cv.FontSize = res.FontSize
+	if ppi <= 0 {
+		ppi = 110
+	}
+	imgs, err := b.compileOpts(ctx, cv, "png", ppi)
+	return imgs, res, err
+}
+
+func (b Binary) compile(ctx context.Context, cv CV, format string) ([][]byte, error) {
+	return b.compileOpts(ctx, cv, format, 0)
+}
+
+func (b Binary) compileOpts(ctx context.Context, cv CV, format string, ppi int) ([][]byte, error) {
+	dir, err := os.MkdirTemp("", "vardiya-typst-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	data, err := json.Marshal(cv)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), data, 0o600); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(dir, "cv.typ"), templateSource, 0o600); err != nil {
+		return nil, err
+	}
+	out := "out.pdf"
+	args := []string{"compile", "--root", dir, "--ignore-system-fonts", "--diagnostic-format", "human"}
+	if format == "png" {
+		out = "page-{p}.png"
+		args = append(args, "--format", "png", "--ppi", fmt.Sprint(ppi))
+	}
+	args = append(args, filepath.Join(dir, "cv.typ"), filepath.Join(dir, out))
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, b.Path, args...)
+	cmd.Dir = dir
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("typst derlemesi başarısız: %s", clipErr(stderr.String(), err))
+	}
+	if strings.Contains(stderr.String(), "unknown font family") {
+		return nil, fmt.Errorf("typst sürümünde %q yazı tipi yok; resmi typst sürümünü kur (%s)", Font, InstallHint)
+	}
+	if format == "pdf" {
+		pdf, err := os.ReadFile(filepath.Join(dir, "out.pdf"))
+		if err != nil {
+			return nil, err
+		}
+		return [][]byte{pdf}, nil
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "page-*.png"))
+	sort.Slice(files, func(i, j int) bool { return pageNo(files[i]) < pageNo(files[j]) })
+	var imgs [][]byte
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		imgs = append(imgs, b)
+	}
+	if len(imgs) == 0 {
+		return nil, errors.New("typst sayfa üretmedi")
+	}
+	return imgs, nil
+}
+
+func pageNo(path string) int {
+	base := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), "page-"), ".png")
+	n := 0
+	fmt.Sscanf(base, "%d", &n)
+	return n
+}
+
+func clipErr(s string, err error) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return err.Error()
+	}
+	if r := []rune(s); len(r) > 800 {
+		s = string(r[:800]) + "…"
+	}
+	return s
+}

@@ -112,6 +112,43 @@ dark and light themes.
   Each run reranks the top N of the not-yet-fresh candidates, so a second click reaches the next N.
 - **User edits:** `SetUserField` also pins `class_years`, `graduation_window`, `gpa_min`; `MergeExtraction` keeps pinned requirement fields.
 
+## v0.4 design notes
+
+- **Template** (`internal/typst/cv.typ`, original work): one column, real text, standard headings in the CV language (Education/Experience/
+  Projects/Skills/Languages, Eğitim/Deneyim/Projeler/Beceriler/Diller), no tables, no icons, contact in the body, dates right-aligned on
+  the title line (`MM/YYYY – MM/YYYY`). Data is one JSON file (`typst.CV`); the template only lays it out. Font: "Libertinus Serif", embedded
+  in every official typst build; `--ignore-system-fonts` makes macOS and Windows output identical, and a build without it fails loudly.
+  **Ligatures are off**: with the Turkish locale the "fi" ligature was extracted as "fii" ("filtreleme" -> "fiiltreleme"), which is what an ATS
+  would index. Font size steps down 10.5 -> 8.5 pt until the CV fits one page; if it never does, the preview warns.
+- **typst binary**: custom path (setting `typst.path`) > PATH > usual install dirs (a GUI app does not inherit the shell PATH). Missing:
+  Turkish error with `brew install typst` / `winget install --id Typst.Typst`.
+- **Generation** (`internal/apply`, quality route unless noted; each step is an `llm.Task` with its own prompt version):
+  1. *select* (`apply-select-v1`): job + profile facts -> ordered bullet IDs, emphasised skill IDs. Code drops unknown IDs, education/skill/language
+     IDs, item IDs of items that have bullets, and anything over the caps (9 bullets, 4 per item); a reply without any valid bullet triggers the repair retry.
+  2. *rephrase* (`apply-rephrase-v1`): one call for all selected bullets, EN or TR (default from the posting language, user can switch), each output
+     carries its `fact_id`; allowed technology names (the fact's tech plus profile/built-in aliases) are listed per fact; a missing fact fails validation
+     and falls back to the master text.
+  3. *faithfulness check* (optional, `bulk` route, `apply-entail-v1`): one batched call over the rephrased bullets; verdict + reason stored with a hash
+     of the judged text, so an edit makes it stale. Turn off in Settings. Not per-bullet calls: the batch is cached as one request.
+  4. *letter* (`apply-letter-v1`): 120-200 words requested, hard limit 250 enforced in `Task.Validate` (with the banned-phrase list) so a violation
+     is repaired once; cites fact IDs; the user's own motivation note is the only source of motivation.
+  5. *answers* (`apply-answers-v1`): answer bank first (keyword match on the bank question, each bank entry used once), availability from the
+     preferences (`earliest_start`, internship months), salary left empty, the rest generated from cited facts (empty text allowed: "write it yourself").
+- **Fabrication validator** (`validate.go`, pure Go, `Check`): every text is checked against a `Corpus` (source = cited facts + their item header,
+  profile = all facts, job = the posting). Findings: numbers/percentages/years (normalised: `10k` = `10,000` = `10.000`, number words in EN/TR,
+  digits glued to names like `C++98`/`HTTP/1.1` are ignored), month names, technology names (built-in list + profile skills/aliases/tech; synonym groups;
+  `Go`, `R`, `C`, `Rust` ... need upper case), capitalised names/acronyms, seniority wording, banned generic phrases. Severity: `error` = nowhere in the
+  profile; `warn` = elsewhere in the profile (mix-up) or, in letters/answers only, in the posting. A technology that only the posting mentions is an
+  *error* in a CV bullet and a *warning* in prose. Folding via `textnorm` (diacritics, İ/ı); Turkish suffixes are handled by 5-rune stems.
+- **Persistence**: table `applications` (one row per job; selection, bullets, letter, answers as JSON; status draft|ready|applied; profile version; pdf path).
+  User edits live in the same columns and always win: each bullet keeps `generated` next to `text`, regeneration is per section ("cv", "letter",
+  "answers") and the UI asks before discarding edits. Flags are computed on every read, never stored. Files: `<data dir>/applications/<company>-<title>-<jobID>/`
+  (`<name>-cv-<lang>.pdf`, `on-yazi.txt`, `form-cevaplari.txt`). "Başvuruldu" sets the job's `user_state` to `applied`; undoing returns it to `preparing`.
+- **ATS check**: the PDF text is re-read (`pdftotext` when installed, else pure-Go `ledongthuc/pdf`, BSD-3) and compared with what was rendered: name,
+  e-mail, headings present and in order, entry titles in order, every Turkish letter survived, no U+FFFD/`(cid:`, key skills found, one page.
+  This shows the PDF is machine-readable; it is not proof of how any specific ATS parses it.
+- **No submit**: nothing in this version sends anything. "İlana git" / "Başvuru sayfası" open the posting in the system browser.
+
 ## Roadmap
 
 Each version must be complete and verified (tests, vet, build, app launches and the new screens work)
@@ -133,7 +170,7 @@ before the next starts.
   CV text (facts only, user confirms), hard filters in code, embedding prefilter (optional Ollama
   bge-m3 or provider embeddings; keyword fallback), LLM rubric rerank with per-requirement reasons,
   score in list + sort.
-- **v0.4 Application package:** Typst one-column CV template, fact-ID selection then rephrase,
+- **v0.4 Application package (done):** Typst one-column CV template, fact-ID selection then rephrase,
   fabrication validator, cover letter (TR/EN), form answers, missing keywords, editor with diff vs
   master, PNG preview, PDF export, text-extraction check of the PDF.
 - **v0.5+:** tracker (kanban, notes, deadlines, tray + notifications), more sources (Kariyer.net if

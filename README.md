@@ -7,6 +7,7 @@ Go + Wails v3.1.0 + React/TypeScript. Yol haritası ve kurallar: [docs/SPEC.md](
 ## Gereksinimler
 
 - Go 1.26+ (`go.mod`), Node 20+ / npm
+- Typst (CV'yi PDF'e çevirmek için): macOS `brew install typst`, Windows `winget install --id Typst.Typst`
 - Wails CLI v3.1.0: `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0` (`~/go/bin` PATH'te olmalı)
 
 ## Çalıştırma ve derleme
@@ -41,6 +42,9 @@ internal/collect     eşzamanlı toplama, host başına hız sınırı, normaliz
 internal/textnorm    Türkçe harf katlama (dedup ve arama aynı kuralı kullanır)
 internal/profile     ana profil (YAML, kararlı olgu kimlikleri), doğrulama, CV metninden içe aktarma
 internal/match       sert filtreler, ön eleme (gömme/BM25), LLM rubrik puanlaması
+internal/apply       başvuru paketi: olgu seçimi, yeniden yazım, uydurma doğrulayıcı, ön yazı, form cevapları, ATS kontrolü
+internal/typst       tek sütun CV şablonu (cv.typ) + typst ile PDF/PNG üretimi
+internal/pdftext     PDF'ten metin/sayfa sayısı (ATS kontrolü için)
 docs/                SPEC ve kurgusal örnek profil (profile.example.yaml)
 services/            Wails'e bağlı ince servisler (JobService, SourceService, SystemService)
 cmd/fetchcheck       canlı entegrasyon kontrolü
@@ -82,3 +86,16 @@ dönenleri ekleyin ve `go run ./cmd/fetchcheck -only <slug>` ile kontrol edin.
   ayrıntıda gereksinim tablosu (kanıt kimlikleriyle), eksikler ve sert filtre sonucu. "Ayrıştırılan bilgiler > Düzenle" ile çıkarılan alanlar
   (tür, şehir, sınıf koşulu, mezuniyet, not ortalaması ...) elle düzeltilir; elle girilen değer kalıcıdır.
 - Canlı kontrol: `go run ./cmd/matchcheck -db <veritabanı KOPYASI> -pre 400` (ücretsiz aşamalar) ve `-ids 1,2,3 -max-calls 6` (LLM; örnek profille).
+
+## v0.4: başvuru paketi
+
+- **Başvuru hazırla** (Gelen Kutusu > ilan ayrıntısı) ya da sol menüde **Başvurular**: bir ilan için tek sayfalık CV, ön yazı, form cevapları, eksik anahtar kelimeler ve ATS kontrolü.
+  Uygulama **hiçbir şey göndermez**; "İlana git / Başvuru sayfası" ilanı tarayıcıda açar, başvuruyu sen yaparsın ve "Başvuruldu" ile işaretlersin (ilanın durumu da güncellenir).
+- **Uydurma yok**: model yalnızca profildeki olgu kimliklerini seçer, seçilenleri yeniden yazar ve kimlik gösterir; kod bilinmeyen kimlikleri atar. Doğrulayıcı (saf Go) çıktıdaki
+  profilde/olguda olmayan sayı, yüzde, yıl, ay, teknoloji adı, özel ad/kısaltma, seviye iddiası ve jenerik ifadeleri işaretler (kırmızı = hiçbir yerde yok, sarı = profilin başka yerinde ya da ilanda var).
+  İşaretler maddenin altında görünür, sessizce silinmez. İsteğe bağlı: "toplu" sağlayıcıyla tek çağrıda madde-kaynak tutarlılık kontrolü (Ayarlar > Başvuru paketi).
+- **Düzenleme**: her madde kimliğiyle ve ana olguyla farkıyla görünür; metni değiştirirsin, sıralar, çıkarır ya da profilden madde eklersin. Önizleme (PNG) düzenlemeyle yenilenir.
+  Senin düzenlemen her zaman kazanır: yeniden oluşturma bölüm bazında ve onay sorar. "PDF'i kaydet" kayıt penceresi açar, "Klasörde göster" `Vardiya/applications/<şirket>-<ilan>-<id>/` klasörünü açar.
+- **Dil**: ilan diline göre TR/EN (değiştirilebilir). CV şablonu standart başlıklar kullanır (Education/Experience/... ya da Eğitim/Deneyim/...), tablo ve ikon yok, yazı tipi Typst'in gömülü Libertinus Serif'i (macOS ve Windows'ta aynı çıktı).
+- **Typst** PATH'te aranır; yoksa Ayarlar > Başvuru paketi'nden yol verilir. Canlı kontrol: `go run ./cmd/applycheck -db <KOPYA> -profile <KOPYA> -job <id> -max-calls 8` (`claude` CLI: kaliteli görev sonnet, kontrol haiku).
+

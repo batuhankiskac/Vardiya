@@ -1,5 +1,5 @@
-import { useEffect, useState, type MouseEvent } from "react";
-import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText } from "lucide-react";
 import { JobService, PipelineService, SystemService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -20,6 +20,8 @@ interface Props {
   /** Bumped by the parent after a state change so the detail refetches. */
   version: number;
   onSetState: (id: number, state: model.UserState) => void;
+  /** Open the application package screen for this job. */
+  onPrepare: (id: number) => void;
   /** A match result or a hand edit changed the job: refetch the list. */
   onMatched: () => void;
 }
@@ -168,8 +170,9 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
   );
 }
 
-export function JobDetail({ jobId, version, onSetState, onMatched }: Props) {
+export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: Props) {
   const [job, setJob] = useState<model.Job | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [local, setLocal] = useState(0);
 
@@ -190,6 +193,13 @@ export function JobDetail({ jobId, version, onSetState, onMatched }: Props) {
       alive = false;
     };
   }, [jobId, version, local]);
+
+  // A newly selected job starts at the top, not where the previous one was scrolled to.
+  // (Refetches of the same job keep the scroll position.)
+  const shownId = job?.id;
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [shownId]);
 
   const header = <div className={cn("shrink-0", headerClass)} style={dragStyle} />;
 
@@ -221,7 +231,7 @@ export function JobDetail({ jobId, version, onSetState, onMatched }: Props) {
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-bg">
       {header}
-      <ScrollArea className="flex-1">
+      <ScrollArea ref={scrollRef} className="flex-1">
         <div className="mx-auto max-w-[760px] px-6 pb-10">
           <div className="selectable">
             <div className="text-[12px] text-muted">
@@ -257,6 +267,10 @@ export function JobDetail({ jobId, version, onSetState, onMatched }: Props) {
                 Başvuru sayfası
               </Button>
             )}
+            <Button variant="outline" onClick={() => onPrepare(job.id)} title="CV, ön yazı ve form cevapları taslağı">
+              <FileText size={14} />
+              Başvuru hazırla
+            </Button>
             <Separator vertical className="mx-1 h-5" />
             <Button
               variant="outline"

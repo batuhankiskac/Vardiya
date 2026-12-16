@@ -10,6 +10,7 @@ import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { ProviderForm } from "./ProviderForm";
+import { TypstSection } from "./TypstSection";
 
 const customPreset: llm.Preset = {
   id: "",
@@ -257,6 +258,10 @@ export function SettingsPage() {
                 </div>
               ))}
             </div>
+          </Section>
+
+          <Section title="Başvuru paketi" hint="CV'yi PDF'e çeviren Typst aracı ve doğrulama ayarı. Typst yoksa: macOS'ta brew install typst, Windows'ta winget install --id Typst.Typst.">
+            <TypstSection />
           </Section>
 
           <Section title="Kullanım" hint="Çağrı, token ve tahmini maliyet. Fiyatlar yaklaşıktır; abonelik sağlayıcılarında maliyet yerine plan kotası harcanır.">

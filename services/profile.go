@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"os"
 	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -45,6 +46,11 @@ type ProfileDoc struct {
 	Issues  []profile.Issue  `json:"issues"`
 	Exists  bool             `json:"exists"`  // a profile file is on disk
 	Version string           `json:"version"` // profile.MatchVersion
+	// LoadError is set when profile.yaml exists but cannot be parsed. Profile
+	// is then nil and YAML holds the raw file text, so the raw-YAML tab can
+	// show the error and let the user repair the file (saving the empty form
+	// would otherwise overwrite it).
+	LoadError string `json:"loadError"`
 }
 
 func doc(p *profile.Profile, exists bool) ProfileDoc {
@@ -63,7 +69,11 @@ func nonNilIssues(i []profile.Issue) []profile.Issue {
 func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
 	p, err := s.file.Load()
 	if err != nil {
-		return ProfileDoc{}, err
+		raw, rerr := os.ReadFile(s.file.Path)
+		if rerr != nil {
+			return ProfileDoc{}, err // not a parse problem: report the original error
+		}
+		return ProfileDoc{YAML: string(raw), Issues: []profile.Issue{}, Exists: true, LoadError: err.Error()}, nil
 	}
 	return doc(p, s.file.Exists()), nil
 }

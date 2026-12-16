@@ -417,3 +417,37 @@ type MatchProgress struct {
 	LastError string `json:"lastError"`
 	Summary   string `json:"summary"` // set when the run finished
 }
+
+// ApplicationRow is the stored form of an application package: the generated
+// parts are JSON strings owned by internal/apply (store stays free of it).
+type ApplicationRow struct {
+	ID             int64  `json:"id"`
+	JobID          int64  `json:"jobId"`
+	Status         string `json:"status"`
+	Lang           string `json:"lang"`
+	Selection      string `json:"selection"`
+	Bullets        string `json:"bullets"`
+	Letter         string `json:"letter"`
+	Answers        string `json:"answers"`
+	ProfileVersion string `json:"profileVersion"`
+	PDFPath        string `json:"pdfPath"`
+	CreatedAt      string `json:"createdAt"`
+	UpdatedAt      string `json:"updatedAt"`
+}
+
+// ApplicationSummary is one row of the "Başvurular" list.
+type ApplicationSummary struct {
+	ID             int64  `json:"id"`
+	JobID          int64  `json:"jobId"`
+	Status         string `json:"status"`
+	Lang           string `json:"lang"`
+	UpdatedAt      string `json:"updatedAt"`
+	PDFPath        string `json:"pdfPath"`
+	ProfileVersion string `json:"profileVersion"`
+	Title          string `json:"title"`
+	Company        string `json:"company"`
+	URL            string `json:"url"`
+	ApplyURL       string `json:"applyUrl"`
+	DeadlineAt     string `json:"deadlineAt"`
+	UserState      string `json:"userState"`
+}

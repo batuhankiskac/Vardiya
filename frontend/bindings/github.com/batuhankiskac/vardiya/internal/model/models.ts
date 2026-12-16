@@ -25,6 +25,25 @@ export enum ATS {
 };
 
 /**
+ * ApplicationSummary is one row of the "Başvurular" list.
+ */
+export interface ApplicationSummary {
+    "id": number;
+    "jobId": number;
+    "status": string;
+    "lang": string;
+    "updatedAt": string;
+    "pdfPath": string;
+    "profileVersion": string;
+    "title": string;
+    "company": string;
+    "url": string;
+    "applyUrl": string;
+    "deadlineAt": string;
+    "userState": string;
+}
+
+/**
  * Company is one curated employer entry: which ATS board to read and how.
  */
 export interface Company {

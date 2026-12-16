@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/data"
+	"github.com/batuhankiskac/vardiya/internal/apply"
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
@@ -36,6 +37,7 @@ func init() {
 	application.RegisterEvent[model.FetchProgress](services.EventCollectProgress)
 	application.RegisterEvent[model.PipelineProgress](services.EventPipelineProgress)
 	application.RegisterEvent[model.MatchProgress](services.EventMatchProgress)
+	application.RegisterEvent[services.ApplyProgress](services.EventApplyProgress)
 }
 
 // dataDir returns os.UserConfigDir()/Vardiya, creating it. All local data
@@ -112,6 +114,14 @@ func main() {
 			app.Event.Emit(services.EventMatchProgress, p)
 		}
 	}
+	// Application packages: quality-routed generation, typst rendering.
+	applyEng := &apply.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr, DataDir: dir}
+	applySvc := services.NewApplyService(applyEng, st, profFile)
+	applySvc.Emit = func(p services.ApplyProgress) {
+		if app != nil {
+			app.Event.Emit(services.EventApplyProgress, p)
+		}
+	}
 	sourceSvc := services.NewSourceService(st, collector, yt)
 	sourceSvc.Emit = func(p model.FetchProgress) {
 		if app != nil {
@@ -130,6 +140,7 @@ func main() {
 			application.NewService(pipeSvc),
 			application.NewService(services.NewProfileService(profFile, st, llmMgr)),
 			application.NewService(services.NewMatchService(engine, st, profFile)),
+			application.NewService(applySvc),
 			application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		},
 		Assets: application.AssetOptions{

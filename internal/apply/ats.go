@@ -1,0 +1,160 @@
+package apply
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"unicode"
+
+	"github.com/batuhankiskac/vardiya/internal/pdftext"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+	"github.com/batuhankiskac/vardiya/internal/typst"
+)
+
+// ATSCheck is one line of the readability report.
+type ATSCheck struct {
+	Name   string `json:"name"`
+	OK     bool   `json:"ok"`
+	Detail string `json:"detail"`
+}
+
+// ATSReport is the result of re-reading the rendered PDF like a parser would.
+type ATSReport struct {
+	Method string     `json:"method"` // pdftotext | go-pdf
+	Pages  int        `json:"pages"`
+	Text   string     `json:"text"`
+	Checks []ATSCheck `json:"checks"`
+	OK     bool       `json:"ok"`
+}
+
+// squash folds text and removes whitespace, so line breaks and spacing
+// differences of the extractor do not matter when looking for a string.
+func squash(s string) string {
+	var sb strings.Builder
+	for _, r := range textnorm.Fold(s) {
+		if !unicode.IsSpace(r) {
+			sb.WriteRune(r)
+		}
+	}
+	return sb.String()
+}
+
+// CheckPDF extracts the text of the rendered CV and verifies what an ATS
+// needs: the name and e-mail are readable, the section headings are present
+// in the template's order, every Turkish letter survived, the key skills are
+// found and nothing looks garbled. cv is what was rendered (the expected
+// text); keySkills are skills worth finding (emphasised + posting overlap).
+func CheckPDF(ctx context.Context, pdf []byte, cv typst.CV, keySkills []string) (ATSReport, error) {
+	text, method, err := pdftext.Extract(ctx, pdf)
+	if err != nil {
+		return ATSReport{}, fmt.Errorf("PDF'den metin çıkarılamadı: %w", err)
+	}
+	pages, _ := pdftext.Pages(pdf)
+	return ATSFromText(text, method, pages, cv, keySkills), nil
+}
+
+// ATSFromText is CheckPDF without the extraction (pure, testable).
+func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string) ATSReport {
+	r := ATSReport{Method: method, Pages: pages, Text: text, Checks: []ATSCheck{}}
+	sq := squash(text)
+	add := func(name string, ok bool, detail string) {
+		r.Checks = append(r.Checks, ATSCheck{Name: name, OK: ok, Detail: detail})
+	}
+
+	add("Metin çıkarılabiliyor", len([]rune(strings.TrimSpace(text))) >= 150, fmt.Sprintf("%d karakter (%s)", len([]rune(text)), method))
+	add("Sayfa sayısı", pages <= 1, fmt.Sprintf("%d sayfa", pages))
+	add("Ad okunuyor", cv.Name == "" || strings.Contains(sq, squash(cv.Name)), cv.Name)
+	for _, c := range cv.Contact {
+		if strings.Contains(c.Text, "@") {
+			add("E-posta okunuyor", strings.Contains(sq, squash(c.Text)), c.Text)
+		}
+	}
+
+	// Headings must appear, in the order of the template, after the contact block.
+	pos, last, order, missing := 0, -1, true, []string{}
+	var heads []string
+	for _, s := range cv.Sections {
+		heads = append(heads, s.Heading)
+		i := strings.Index(sq[maxInt(last, 0):], squash(s.Heading))
+		if i < 0 {
+			if !strings.Contains(sq, squash(s.Heading)) {
+				missing = append(missing, s.Heading)
+			} else {
+				order = false
+			}
+			continue
+		}
+		pos = maxInt(last, 0) + i
+		last = pos + len(squash(s.Heading))
+	}
+	add("Bölüm başlıkları bulunuyor", len(missing) == 0, strings.Join(heads, " · ")+missingNote(missing))
+	add("Bölüm sırası korunuyor", order, "okuma sırası şablondaki sırayla aynı olmalı")
+
+	// Entry titles in order (reading order of the body).
+	var probes []string
+	for _, s := range cv.Sections {
+		for _, e := range s.Entries {
+			if e.Title != "" {
+				probes = append(probes, e.Title)
+			}
+		}
+	}
+	probeOK, bad, at := true, "", 0
+	for _, p := range probes {
+		i := strings.Index(sq[at:], squash(p))
+		if i < 0 {
+			probeOK, bad = false, p
+			break
+		}
+		at += i + len(squash(p))
+	}
+	add("Başlık/kurum adları sırayla okunuyor", probeOK, firstNonEmpty(bad, fmt.Sprintf("%d kayıt", len(probes))))
+
+	// Turkish letters must survive extraction.
+	want := map[rune]bool{}
+	for _, ch := range CVText(cv) {
+		if strings.ContainsRune("ğüşıöçĞÜŞİÖÇâî", ch) {
+			want[ch] = true
+		}
+	}
+	var lost []string
+	for ch := range want {
+		if !strings.ContainsRune(text, ch) {
+			lost = append(lost, string(ch))
+		}
+	}
+	add("Türkçe karakterler korunuyor", len(lost) == 0, firstNonEmpty(strings.Join(lost, " "), fmt.Sprintf("%d farklı harf denendi", len(want))))
+
+	garbled := strings.Contains(text, "\uFFFD") || strings.Contains(text, "(cid:")
+	add("Bozuk karakter yok", !garbled, "")
+
+	var lostSkills []string
+	for _, s := range keySkills {
+		if !strings.Contains(sq, squash(s)) {
+			lostSkills = append(lostSkills, s)
+		}
+	}
+	add("Anahtar beceriler okunuyor", len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), fmt.Sprintf("%d beceri", len(keySkills))))
+
+	r.OK = true
+	for _, c := range r.Checks {
+		if !c.OK {
+			r.OK = false
+		}
+	}
+	return r
+}
+
+func missingNote(m []string) string {
+	if len(m) == 0 {
+		return ""
+	}
+	return " (eksik: " + strings.Join(m, ", ") + ")"
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}

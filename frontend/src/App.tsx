@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Inbox, Database, Loader2, Settings, User } from "lucide-react";
+import { Inbox, Database, FileText, Loader2, Settings, User } from "lucide-react";
 import { cn } from "./lib/cn";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
@@ -10,11 +10,13 @@ import { InboxPage } from "./features/inbox/InboxPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ProfilePage } from "./features/profile/ProfilePage";
+import { ApplicationsPage } from "./features/applications/ApplicationsPage";
 
-type Screen = "inbox" | "profile" | "sources" | "settings";
+type Screen = "inbox" | "applications" | "profile" | "sources" | "settings";
 
 const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
+  { id: "applications", label: "Başvurular", icon: FileText },
   { id: "profile", label: "Profil", icon: User },
   { id: "sources", label: "Kaynaklar", icon: Database },
   { id: "settings", label: "Ayarlar", icon: Settings },
@@ -22,6 +24,8 @@ const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>("inbox");
+  const [packageJobId, setPackageJobId] = useState<number | null>(null);
+  const [inboxRefresh, setInboxRefresh] = useState(0);
   const progress = useFetchProgress();
   const pipeline = usePipelineProgress();
   const matching = useMatchProgress();
@@ -55,14 +59,30 @@ export default function App() {
               Çekiliyor {progress.done}/{progress.total}
             </div>
           ) : (
-            <span>v0.3 · yerel veri</span>
+            <span>v0.4 · yerel veri</span>
           )}
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">
         {/* Both screens stay mounted so the inbox keeps filters and scroll. */}
         <div className={cn("min-h-0 flex-1", screen === "inbox" ? "flex" : "hidden")}>
-          <InboxPage progress={progress} pipeline={pipeline} matching={matching} active={screen === "inbox"} onOpenProfile={() => setScreen("profile")} />
+          <InboxPage progress={progress} pipeline={pipeline} matching={matching} active={screen === "inbox"} onOpenProfile={() => setScreen("profile")}
+            onPrepare={(id) => {
+              setPackageJobId(id);
+              setScreen("applications");
+            }}
+            refreshKey={inboxRefresh}
+          />
+        </div>
+        <div className={cn("min-h-0 flex-1", screen === "applications" ? "flex" : "hidden")}>
+          <ApplicationsPage
+            jobId={packageJobId}
+            active={screen === "applications"}
+            onOpen={setPackageJobId}
+            onOpenProfile={() => setScreen("profile")}
+            onOpenSettings={() => setScreen("settings")}
+            onChanged={() => setInboxRefresh((v) => v + 1)}
+          />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
           <ProfilePage />

@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from "react";
+import { Loader2, RotateCcw } from "lucide-react";
+import { ApplyService, apply } from "../../lib/api";
+import { Badge, type BadgeTone } from "../../components/ui/badge";
+import { ScrollArea } from "../../components/ui/scroll-area";
+import { TextArea } from "../profile/fields";
+import { errText } from "../../lib/errors";
+import { ConfirmButton, CopyButton, Flags } from "./shared";
+
+interface Props {
+  jobId: number;
+  view: apply.View;
+  onView: (v: apply.View) => void;
+  onRegenerate: () => void;
+  busy: boolean;
+}
+
+const sourceLabel: Record<string, [string, BadgeTone]> = {
+  bank: ["Cevap bankası", "success"],
+  profile: ["Profil tercihleri", "accent"],
+  generated: ["Üretildi", "outline"],
+  user: ["Senin metnin", "warning"],
+  empty: ["Boş", "neutral"],
+};
+
+export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+  const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries((view.answers ?? []).map((a) => [a.key, a.text])));
+  const baseline = useRef(JSON.stringify(texts));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const json = JSON.stringify(texts);
+    if (json === baseline.current) return;
+    const t = setTimeout(() => {
+      const my = ++seq.current;
+      setSaving(true);
+      ApplyService.SaveAnswers(jobId, Object.entries(texts).map(([key, text]) => ({ key, text })))
+        .then((v) => {
+          if (my !== seq.current || !v) return;
+          baseline.current = json;
+          setError("");
+          onView(v);
+        })
+        .catch((e) => my === seq.current && setError(errText(e)))
+        .finally(() => my === seq.current && setSaving(false));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [texts, jobId, onView]);
+
+  const anyUser = (view.answers ?? []).some((a) => a.source === "user") || JSON.stringify(texts) !== baseline.current;
+  const flagsByKey = new Map((view.answerViews ?? []).map((a) => [a.key, a.flags]));
+
+  return (
+    <ScrollArea className="flex-1">
+      <div className="mx-auto max-w-[760px] space-y-4 px-6 py-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-[13px] font-semibold">Form cevapları</h2>
+          {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
+          <span className="flex-1" />
+          <ConfirmButton needsConfirm={anyUser} disabled={busy} warn="Düzenlemelerin silinir." onConfirm={onRegenerate}>
+            <RotateCcw size={12} />
+            Cevapları yeniden oluştur
+          </ConfirmButton>
+        </div>
+        <p className="text-[12px] text-muted">Önce cevap bankandaki karşılıklar, sonra profil tercihlerin, en son olgulara dayalı taslak kullanılır. Maaş beklentisini uygulama yazmaz.</p>
+        {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+        {(view.answers ?? []).map((a) => {
+          const text = texts[a.key] ?? "";
+          const [lbl, tone] = sourceLabel[a.source] ?? [a.source, "neutral" as BadgeTone];
+          const changed = text !== a.text;
+          return (
+            <section key={a.key} className="rounded-md border border-border bg-panel/50 p-3">
+              <div className="mb-1.5 flex items-center gap-2">
+                <h3 className="text-[12.5px] font-medium">{a.question}</h3>
+                <Badge tone={changed ? "warning" : tone}>{changed ? "Senin metnin" : lbl}</Badge>
+                <span className="flex-1" />
+                <CopyButton text={text} />
+              </div>
+              <TextArea rows={3} value={text} placeholder="Boş: kendi cevabını yaz." onChange={(e) => setTexts((t) => ({ ...t, [a.key]: e.target.value }))} />
+              {a.note && !text.trim() && <p className="mt-1 text-[11.5px] text-subtle">{a.note}</p>}
+              {a.note && text.trim() && a.source === "bank" && <p className="mt-1 text-[11.5px] text-subtle">{a.note}</p>}
+              {(a.factIds ?? []).length > 0 && (
+                <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-subtle">
+                  Dayandığı olgular:
+                  {(a.factIds ?? []).map((id) => (
+                    <code key={id} className="rounded bg-hover px-1 text-muted">
+                      {id}
+                    </code>
+                  ))}
+                </p>
+              )}
+              <Flags flags={flagsByKey.get(a.key)} />
+            </section>
+          );
+        })}
+      </div>
+    </ScrollArea>
+  );
+}

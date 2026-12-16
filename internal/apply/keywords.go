@@ -1,0 +1,121 @@
+package apply
+
+import (
+	"sort"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+	"github.com/batuhankiskac/vardiya/internal/typst"
+)
+
+// Keyword statuses.
+const (
+	KWShown   = "shown"   // in the profile and visible on the CV
+	KWHidden  = "hidden"  // in the profile but not on this CV: consider emphasising
+	KWMissing = "missing" // not in the profile: an honest gap
+)
+
+// Keyword is one skill the posting asks for.
+type Keyword struct {
+	Term     string   `json:"term"`
+	Required bool     `json:"required"` // false = nice to have
+	Status   string   `json:"status"`
+	FactIDs  []string `json:"factIds"` // profile facts that show it (for "hidden")
+}
+
+// Keywords compares the posting's required and nice skills with the profile
+// and with the text that is actually on the CV. A keyword counts as present
+// when the profile names it (or an alias) as a skill or in a bullet's tech
+// list, or the fact text mentions it. Absent ones are reported as honest gaps:
+// nothing here ever adds them to the CV.
+func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
+	lx := NewLexicon(p)
+	profHay := newHay(append(factTextList(p), skillNames(p)...))
+	cvHay := newHay([]string{cvText})
+	texts := factTexts(p)
+	var out []Keyword
+	seen := map[string]bool{}
+	add := func(term string, required bool) {
+		term = strings.TrimSpace(term)
+		key := textnorm.Fold(term)
+		if term == "" || seen[key] {
+			return
+		}
+		seen[key] = true
+		k := Keyword{Term: term, Required: required, Status: KWMissing, FactIDs: []string{}}
+		group := lx.groupOf(key)
+		inProfile := hasTechGroup(lx, profHay, group) || containsWords(profHay.folded, key)
+		if inProfile {
+			k.Status = KWHidden
+			if hasTechGroup(lx, cvHay, group) || containsWords(cvHay.folded, key) {
+				k.Status = KWShown
+			}
+			for id, t := range texts {
+				ft := newHay([]string{t})
+				if hasTechGroup(lx, ft, group) || containsWords(ft.folded, key) {
+					k.FactIDs = append(k.FactIDs, id)
+				}
+			}
+			sort.Strings(k.FactIDs)
+		}
+		out = append(out, k)
+	}
+	for _, s := range j.SkillsRequired {
+		add(s, true)
+	}
+	for _, s := range j.SkillsNice {
+		add(s, false)
+	}
+	return out
+}
+
+func containsWords(folded, term string) bool {
+	return term != "" && len(termSpans(folded, term)) > 0
+}
+
+func factTextList(p *profile.Profile) []string {
+	var out []string
+	for _, f := range profile.Facts(p) {
+		out = append(out, f.Text)
+	}
+	return out
+}
+
+func skillNames(p *profile.Profile) []string {
+	var out []string
+	for _, g := range p.Skills {
+		for _, s := range g.Items {
+			out = append(out, s.Name)
+			out = append(out, s.Aliases...)
+		}
+	}
+	return out
+}
+
+// CVText flattens the template data to the plain text of the CV, in the
+// order the template prints it.
+func CVText(cv typst.CV) string {
+	var sb strings.Builder
+	sb.WriteString(cv.Name + "\n")
+	for _, c := range cv.Contact {
+		sb.WriteString(c.Text + "\n")
+	}
+	for _, s := range cv.Sections {
+		sb.WriteString(s.Heading + "\n")
+		for _, e := range s.Entries {
+			sb.WriteString(e.Title + " " + e.Subtitle + " " + e.Dates + " " + e.Meta + "\n")
+			for _, b := range e.Bullets {
+				sb.WriteString(b + "\n")
+			}
+		}
+		for _, l := range s.Lines {
+			sb.WriteString(l.Label + " " + l.Text + "\n")
+		}
+		if s.Text != "" {
+			sb.WriteString(s.Text + "\n")
+		}
+	}
+	return sb.String()
+}
