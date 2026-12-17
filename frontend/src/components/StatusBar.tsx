@@ -23,7 +23,7 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
       {pipeline.active ? (
         <span className="flex min-w-0 items-center gap-1.5" title={pipeline.current}>
           <Sparkles size={11} className="shrink-0 text-lacivert" />
-          <span className="tabular-nums">
+          <span>
             Ayrıştırılıyor {finished}/{pipeline.total}
           </span>
           {pipeline.failed > 0 && <span className="text-danger">{pipeline.failed} hata</span>}
@@ -31,7 +31,7 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
         </span>
       ) : (
         pipeline.total > 0 && (
-          <span className="flex items-center gap-1.5 tabular-nums">
+          <span className="flex items-center gap-1.5">
             <Sparkles size={11} className="text-subtle" />
             Ayrıştırma bitti: {pipeline.done} tamam
             {pipeline.failed > 0 && <span className="ml-1.5 text-danger">{pipeline.failed} hata</span>}
@@ -41,7 +41,7 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
       {matching.active && (
         <span className="flex min-w-0 items-center gap-1.5" title={matching.current}>
           <Loader2 size={11} className="animate-spin" />
-          <span className="tabular-nums">
+          <span>
             {matching.phase === "rerank" ? `Puanlanıyor ${matching.reranked}/${matching.toRerank}` : "Eşleştiriliyor…"}
           </span>
           {matching.failed > 0 && <span className="text-danger">{matching.failed} hata</span>}

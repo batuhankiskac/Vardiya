@@ -285,7 +285,7 @@ export default function App() {
             (progress.running ? (
               <div className="flex items-center gap-1.5 text-muted">
                 <Loader2 size={12} className="animate-spin" />
-                <span className="tabular-nums">
+                <span>
                   Çekiliyor {progress.done}/{progress.total}
                 </span>
               </div>

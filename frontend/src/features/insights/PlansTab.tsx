@@ -29,7 +29,7 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-[18px] font-bold">{plan.skill}</h2>
-        <Badge tone="warning">Öneri</Badge>
+        <Badge tone="outline">Öneri</Badge>
         {plan.saved && <Badge tone="success">Kaydedildi</Badge>}
         {plan.stale && <Badge tone="outline">Profil değişti</Badge>}
         <span className="flex-1" />

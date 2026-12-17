@@ -19,7 +19,7 @@ const sourceLabel: Record<string, [string, BadgeTone]> = {
   bank: ["Cevap bankası", "success"],
   profile: ["Profil tercihleri", "accent"],
   generated: ["Üretildi", "outline"],
-  user: ["Senin metnin", "warning"],
+  user: ["Senin metnin", "accent"],
   empty: ["Boş", "neutral"],
 };
 
@@ -74,7 +74,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             <section key={a.key} className="border-t border-grid pt-3">
               <div className="mb-1.5 flex items-center gap-2">
                 <h3 className="text-[13px] font-semibold">{a.question}</h3>
-                <Badge tone={changed ? "warning" : tone}>{changed ? "Senin metnin" : lbl}</Badge>
+                <Badge tone={changed ? "accent" : tone}>{changed ? "Senin metnin" : lbl}</Badge>
                 <span className="flex-1" />
                 <CopyButton text={text} />
               </div>

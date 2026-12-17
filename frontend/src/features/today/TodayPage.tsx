@@ -75,7 +75,7 @@ function Section({ title, right, children }: { title: string; right?: React.Reac
 }
 
 /** Row grid: time/date column | what | action. */
-const rowClass = "grid grid-cols-[120px_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-grid py-2 tabular-nums";
+const rowClass = "grid grid-cols-[120px_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-grid py-2";
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="py-3 text-[13px] text-muted">{children}</p>;
@@ -165,7 +165,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
       <MatchEdge score={m.score} scored />
       <div className="flex items-center justify-end gap-2 pt-0.5">
         {m.fresh && <span className="text-[12px] font-semibold text-lacivert">Yeni</span>}
-        <span className="text-[15px] font-bold" title="Uygunluk puanı">
+        <span className="num text-[15px] font-bold" title="Uygunluk puanı">
           {m.score}
         </span>
       </div>
@@ -284,7 +284,7 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
           {/* The day's one big figure. */}
           <div className="flex flex-wrap items-end gap-x-10 gap-y-3 pt-6">
             <div className="flex items-end gap-3">
-              <span className="text-[34px] leading-none font-[750] tracking-tight tabular-nums">{data ? matches.length : "–"}</span>
+              <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? matches.length : "–"}</span>
               <span className="pb-1 text-[15px] font-semibold">yeni ve uygun ilan</span>
             </div>
             {data && (
@@ -380,14 +380,21 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
 
           {since && (
             <Section title="Dünden beri">
-              <div className={cn(rowClass, "text-[13px]")}>
+              <div className={cn(rowClass, "items-start text-[13px]")}>
                 <span className="text-right font-semibold">{since.newJobs}</span>
-                <span className="min-w-0 truncate">
-                  yeni ilan
+                <div className="min-w-0">
+                  <span>yeni ilan</span>
                   {(since.bySource ?? []).length > 0 && (
-                    <span className="ml-3 text-muted">{(since.bySource ?? []).map((s) => `${sourceLabels[s.source] ?? s.source} ${s.count}`).join(", ")}</span>
+                    <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-[12px]" aria-label="Kaynağa göre">
+                      {(since.bySource ?? []).map((s) => (
+                        <li key={s.source} className="flex gap-1.5">
+                          <span className="text-muted">{sourceLabels[s.source] ?? s.source}</span>
+                          <span className="font-semibold">{s.count}</span>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                </span>
+                </div>
                 <span />
               </div>
               {(since.closedSaved ?? []).length > 0 ? (

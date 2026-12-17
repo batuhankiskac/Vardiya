@@ -5,7 +5,6 @@ import { cn } from "../lib/cn";
  * fill in proportion to the score; an unscored job shows an empty outline.
  */
 
-const EDGE_SEGMENTS = 5;
 const BAR_SEGMENTS = 10;
 
 function filled(score: number, segments: number): number {
@@ -13,19 +12,24 @@ function filled(score: number, segments: number): number {
 }
 
 /**
- * A 4px vertical bar for a list row's left edge (absolute; the row must be
- * `relative`). Segments fill from the bottom.
+ * A 4px vertical bar on a list row's left edge (absolute; the row must be
+ * `relative`). Full row height: a faint track with the hi-vis fill rising
+ * from the bottom in proportion to the score, so even low scores read.
+ * Unscored jobs show an empty outline.
  */
 export function MatchEdge({ score, scored, stale, className }: { score: number; scored: boolean; stale?: boolean; className?: string }) {
-  const n = scored ? filled(score, EDGE_SEGMENTS) : 0;
+  const pct = Math.max(0, Math.min(100, score));
   return (
-    <span aria-hidden className={cn("absolute inset-y-1.5 left-0 flex w-1 flex-col-reverse gap-px", stale && "opacity-50", className)}>
-      {Array.from({ length: EDGE_SEGMENTS }, (_, i) => (
-        <span
-          key={i}
-          className={cn("min-h-0 flex-1", !scored ? "border-y border-r border-grid-strong/70" : i < n ? "bg-hivis" : "bg-grid")}
-        />
-      ))}
+    <span
+      aria-hidden
+      className={cn(
+        "absolute inset-y-0 left-0 flex w-1 flex-col justify-end",
+        scored ? "bg-grid" : "border-r border-dashed border-grid-strong",
+        stale && "opacity-50",
+        className,
+      )}
+    >
+      {scored && <span className="hivis-fill w-full" style={{ height: `${Math.max(pct, 4)}%` }} />}
     </span>
   );
 }
@@ -38,7 +42,7 @@ export function MatchSegments({ score, stale, className }: { score: number; stal
   const n = filled(score, BAR_SEGMENTS);
   const row = (fill: boolean) =>
     Array.from({ length: BAR_SEGMENTS }, (_, i) => (
-      <span key={i} className={cn("h-full flex-1", fill ? (i < n ? "bg-hivis" : "bg-transparent") : "bg-grid")} />
+      <span key={i} className={cn("h-full flex-1", fill ? (i < n ? "hivis-fill" : "bg-transparent") : "bg-grid")} />
     ));
   return (
     <div

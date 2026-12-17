@@ -330,7 +330,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           </Button>
           <span className="flex flex-1 items-center gap-1.5">
             {jobs.loading && <Loader2 size={12} className="animate-spin" />}
-            <span className="font-semibold text-ink tabular-nums">{jobs.total.toLocaleString("tr-TR")}</span> ilan
+            <span className="font-semibold text-ink">{jobs.total.toLocaleString("tr-TR")}</span> ilan
           </span>
           <Select
             className="w-[150px]"
@@ -343,31 +343,33 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             ]}
           />
         </div>
-        <ExtractBar
-          filter={filter}
-          selectedId={selectedId}
-          onQueued={() => {
-            reload();
-            setDetailVersion((v) => v + 1);
-          }}
-          onAdded={(id) => {
-            setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
-            setQuery("");
-            setSelectedId(id);
-            reload();
-          }}
-        />
-        <MatchBar
-          filter={filter}
-          setFilter={setFilter}
-          progress={matching}
-          selectedId={selectedId}
-          onOpenProfile={onOpenProfile}
-          onChanged={() => {
-            reload();
-            setDetailVersion((v) => v + 1);
-          }}
-        />
+        <div className="flex shrink-0 flex-wrap items-center gap-1 border-y border-grid bg-paper px-2 py-1.5">
+          <ExtractBar
+            filter={filter}
+            selectedId={selectedId}
+            onQueued={() => {
+              reload();
+              setDetailVersion((v) => v + 1);
+            }}
+            onAdded={(id) => {
+              setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
+              setQuery("");
+              setSelectedId(id);
+              reload();
+            }}
+          />
+          <MatchBar
+            filter={filter}
+            setFilter={setFilter}
+            progress={matching}
+            selectedId={selectedId}
+            onOpenProfile={onOpenProfile}
+            onChanged={() => {
+              reload();
+              setDetailVersion((v) => v + 1);
+            }}
+          />
+        </div>
         {jobs.error && <div className="border-b border-grid px-3 py-2 text-[13px] text-risk selectable">İlanlar yüklenemedi: {jobs.error}</div>}
         {items.length === 0 && !jobs.loading ? (
           progress.running ? (

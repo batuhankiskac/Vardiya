@@ -57,8 +57,8 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
           )}
         </td>
         <td className="px-2 py-1.5 text-muted">{label(sourceLabels, c.ats)}</td>
-        <td className="px-2 py-1.5 text-right tabular-nums">{r.jobCount}</td>
-        <td className="px-2 py-1.5 text-right text-muted tabular-nums">{r.closedCount || ""}</td>
+        <td className="num px-2 py-1.5 text-right">{r.jobCount}</td>
+        <td className="num px-2 py-1.5 text-right text-muted">{r.closedCount || ""}</td>
         <td className="px-2 py-1.5 text-muted" title={formatDateTime(r.lastFetchAt)}>
           {r.lastFetchAt ? relativeTime(r.lastFetchAt) : "Hiç"}
           {r.lastDurationMs > 0 && <span className="ml-2 text-subtle">{formatDuration(r.lastDurationMs)}</span>}

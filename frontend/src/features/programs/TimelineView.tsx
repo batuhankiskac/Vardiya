@@ -84,7 +84,7 @@ function Row({ it, from, to, todayPct, months, selected, onSelect }: { it: Progr
             title={`${it.program.company}: ${it.window.open || "?"} – ${it.window.close || "?"}${verified ? "" : " (tahmini)"}`}
           />
         )}
-        <div aria-hidden className="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-hivis" style={{ left: `${todayPct}%` }} />
+        <div aria-hidden className="absolute inset-y-0 w-[2px] -translate-x-1/2 hivis-fill" style={{ left: `${todayPct}%` }} />
       </div>
     </button>
   );

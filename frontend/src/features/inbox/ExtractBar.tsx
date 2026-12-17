@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
-import { Link2, Mail, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link2, Mail, Plus } from "lucide-react";
 import { PipelineService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
-import { Checkbox } from "../../components/ui/checkbox";
 import { errText } from "../../lib/errors";
 import { useCommand } from "../../lib/commands";
 import { AddUrlDialog } from "./AddUrlDialog";
@@ -18,20 +17,15 @@ interface Props {
 
 /**
  * Extraction controls of the inbox: selected job, whole filtered list (with a
- * confirmation that shows how many jobs will be sent to the provider), the
- * auto-extract toggle for new jobs, and "URL ile ekle".
+ * confirmation that shows how many jobs will be sent to the provider), and
+ * the "Ekle" menu (URL, e-posta). The auto-extract toggle lives in Ayarlar.
  */
 export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
-  const [auto, setAuto] = useState(false);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
-
-  useEffect(() => {
-    PipelineService.AutoExtract().then(setAuto).catch(() => {});
-  }, []);
 
   const report = (text: string) => {
     setMsg(text);
@@ -75,39 +69,58 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
       .finally(() => setBusy(false));
   };
 
-  const toggleAuto = (on: boolean) => {
-    setAuto(on);
-    PipelineService.SetAutoExtract(on).catch((e) => {
-      setAuto(!on);
-      report(errText(e));
-    });
+  // "Ekle" menu: URL and e-mail import share one button to keep the toolbar to one row.
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
+  const pick = (fn: () => void) => {
+    setMenu(false);
+    fn();
   };
 
+  // Rendered as `contents` inside the inbox action row: buttons are row items,
+  // confirmations and messages take a full line below them (order-2).
   return (
-    <div className="shrink-0 border-b border-grid bg-paper px-3 py-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="sm" variant="outline" disabled={busy || selectedId == null} onClick={extractSelected} title="Seçili ilanı ayrıştır">
-          <Sparkles size={12} />
-          Ayrıştır
+    <div className="contents">
+      <Button size="sm" variant="outline" disabled={busy || selectedId == null} onClick={extractSelected} title="Seçili ilanı ayrıştır">
+        Ayrıştır
+      </Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={askFiltered} title="Filtrelenmiş listedeki ilanları ayrıştır">
+        Listeyi ayrıştır
+      </Button>
+      <span ref={menuRef} className="relative order-1 ml-auto">
+        <Button size="sm" variant="ghost" active={menu} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} title="İlanı elle ekle">
+          <Plus size={12} />
+          Ekle
         </Button>
-        <Button size="sm" variant="outline" disabled={busy} onClick={askFiltered} title="Filtrelenmiş listedeki ilanları ayrıştır">
-          <Sparkles size={12} />
-          Listeyi ayrıştır
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setAddOpen(true)} title="Bir ilan adresini yapıştırarak ekle">
-          <Link2 size={12} />
-          URL ile ekle
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEmailOpen(true)} title="İş alarmı e-postalarından (.eml/.mbox, yapıştır, IMAP) ilan ekle">
-          <Mail size={12} />
-          E-posta ile ekle
-        </Button>
-      </div>
+        {menu && (
+          <div role="menu" className="anim-pop absolute top-7 right-0 z-30 w-[220px] rounded-lg border border-grid bg-sheet py-1 shadow-pop">
+            <button type="button" role="menuitem" className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover" onClick={() => pick(() => setAddOpen(true))}>
+              <Link2 size={13} className="text-muted" />
+              URL ile ekle
+            </button>
+            <button type="button" role="menuitem" className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover" onClick={() => pick(() => setEmailOpen(true))} title="İş alarmı e-postalarından (.eml/.mbox, yapıştır, IMAP) ilan ekle">
+              <Mail size={13} className="text-muted" />
+              E-posta ile ekle
+            </button>
+          </div>
+        )}
+      </span>
       {confirm !== null && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
-          <span>
-            {confirm.toLocaleString("tr-TR")} ilan seçili sağlayıcıya gönderilecek (kota/maliyet kullanır).
-          </span>
+        <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
+          <span>{confirm.toLocaleString("tr-TR")} ilan seçili sağlayıcıya gönderilecek (kota/maliyet kullanır).</span>
           <Button size="sm" variant="primary" onClick={doFiltered}>
             Onayla
           </Button>
@@ -116,10 +129,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
           </Button>
         </div>
       )}
-      <div className="mt-0.5 flex items-center justify-between gap-2">
-        <Checkbox checked={auto} onChange={toggleAuto} label="Yeni ilanları otomatik ayrıştır" />
-      </div>
-      {msg && <div className="px-1.5 pb-0.5 text-[12px] text-muted selectable">{msg}</div>}
+      {msg && <div className="order-2 basis-full px-1.5 text-[12px] text-muted selectable">{msg}</div>}
       <AddUrlDialog open={addOpen} onClose={() => setAddOpen(false)} onAdded={onAdded} />
       <EmailImportDialog open={emailOpen} onClose={() => setEmailOpen(false)} onAdded={onQueued} />
     </div>

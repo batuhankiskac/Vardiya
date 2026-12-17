@@ -28,9 +28,11 @@
   --selected: #dce3ee;
   --hivis: #f2c230;
   --hivis-ink: #1b2433;
+  /* Hi-vis fills (match bars, now-line) need an edge on light paper to reach 3:1. */
+  --hivis-edge: color-mix(in srgb, #1b2433 45%, transparent);
   --ok: #2f7d5b;
   --risk: #b3412f;
-  --warn: #8c5e00;
+  --warn: #a0520f;
   --scrim: rgb(20 26 35 / 0.36);
   color-scheme: light;
 }
@@ -52,9 +54,10 @@
     --selected: #26344b;
     --hivis: #f2c230;
     --hivis-ink: #1b2433;
+    --hivis-edge: transparent;
     --ok: #5dbb8e;
     --risk: #e07a68;
-    --warn: #e0b451;
+    --warn: #d99a5e;
     --scrim: rgb(8 11 16 / 0.6);
     color-scheme: dark;
   }
@@ -76,9 +79,10 @@
   --selected: #26344b;
   --hivis: #f2c230;
   --hivis-ink: #1b2433;
+  --hivis-edge: transparent;
   --ok: #5dbb8e;
   --risk: #e07a68;
-  --warn: #e0b451;
+  --warn: #d99a5e;
   --scrim: rgb(8 11 16 / 0.6);
   color-scheme: dark;
 }
@@ -173,13 +177,11 @@ input[type="radio"] {
 }
 
 /*
- * Tabular figures where numbers line up (tables, label/value grids). Applied
- * per element rather than on body: tabular punctuation spaces out prose.
+ * Tabular figures only on pure small numbers (scores, lane counts): in
+ * Schibsted Grotesk "tnum" also widens . , : so it must never touch text,
+ * dates or locale-formatted numbers ("2.294", "57,6 sn").
  */
-td,
-th,
-dd,
-.tabular-nums {
+.num {
   font-variant-numeric: tabular-nums;
 }
 
@@ -204,6 +206,12 @@ dd,
 }
 
 /* Estimated windows (Programlar, Gantt): hatched instead of solid. */
+/* Hi-vis data fill: the yellow plus a thin ink edge in the light theme. */
+.hivis-fill {
+  background-color: var(--hivis);
+  box-shadow: inset 0 0 0 1px var(--hivis-edge);
+}
+
 .hatch {
   background-image: repeating-linear-gradient(
     -45deg,

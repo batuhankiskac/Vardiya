@@ -7,14 +7,14 @@ import { relativeTime } from "../../lib/format";
 
 function Num({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
-    <div className="flex items-center gap-4 border-b border-grid py-2.5 last:border-0">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-grid py-2.5 last:border-0">
+      <div className="min-w-[220px] flex-1">
         <div className="text-[13px] font-semibold">{label}</div>
         <div className="text-[12px] text-subtle">{hint}</div>
       </div>
       <Input
         type="number"
-        className="w-[90px] text-right"
+        className="w-[90px] shrink-0 text-right"
         min={min}
         max={max}
         value={value}

@@ -121,7 +121,7 @@ export function SourcesPage({ progress }: Props) {
           <div className="h-1 overflow-hidden bg-hover">
             <div className="h-full bg-lacivert transition-[width] duration-300" style={{ width: `${running ? pct : 100}%` }} />
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-muted tabular-nums">
+          <div className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-muted">
             {running ? (
               <span>
                 Çekiliyor: {progress.done}/{progress.total} şirket

@@ -3,7 +3,7 @@ import { Badge, type BadgeTone } from "../../components/ui/badge";
 /** Display data of the quality flags computed by internal/quality. */
 export const flagMeta: Record<string, { label: string; tone: BadgeTone; hint: string }> = {
   suspicious: { label: "Şüpheli", tone: "danger", hint: "İlan şüpheli görünüyor" },
-  stale: { label: "Eski", tone: "warning", hint: "İlan eski olabilir" },
+  stale: { label: "Eski", tone: "outline", hint: "İlan eski olabilir" },
   duplicate: { label: "Diğer kaynaklarda da var", tone: "outline", hint: "Aynı ilan diğer kaynaklarda da var" },
   no_apply_link: { label: "Bağlantı yok", tone: "warning", hint: "Başvuru bağlantısı yok" },
 };

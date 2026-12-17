@@ -38,3 +38,22 @@ export function formatDuration(ms: number): string {
   if (ms < 1000) return `${ms} ms`;
   return `${(ms / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn`;
 }
+
+/** Compact age for dense list columns: "şimdi", "12 dk", "5 sa", "3 gün", "5 ay", "2 yıl". */
+export function shortAge(iso: string, now = Date.now()): string {
+  const d = parse(iso);
+  if (!d) return "";
+  const sec = Math.max(0, Math.round((now - d.getTime()) / 1000));
+  if (sec < 60) return "şimdi";
+  if (sec < 3600) return `${Math.round(sec / 60)} dk`;
+  if (sec < 86400) return `${Math.round(sec / 3600)} sa`;
+  if (sec < 86400 * 30) return `${Math.round(sec / 86400)} gün`;
+  if (sec < 86400 * 365) return `${Math.round(sec / (86400 * 30))} ay`;
+  return `${Math.round(sec / (86400 * 365))} yıl`;
+}
+
+/** Full date and time for tooltips. */
+export function fullDateTime(iso: string): string {
+  const d = parse(iso);
+  return d ? `${dateFmt.format(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
+}

@@ -16,7 +16,7 @@ export function BarList({ title, rows, labelOf, max, className }: { title: strin
             <span className="h-2 overflow-hidden bg-hover">
               <span className="block h-full bg-lacivert" style={{ width: `${Math.max(2, (r.count / top) * 100)}%` }} />
             </span>
-            <span className="text-right tabular-nums">{r.count}</span>
+            <span className="text-right">{r.count}</span>
           </li>
         ))}
       </ul>

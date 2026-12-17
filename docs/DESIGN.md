@@ -107,3 +107,10 @@ labels above headings, no "A · B · C" meta strings (use spacing/columns or a s
   "LinkedIn (e-posta)"; empty states and load errors name the fix. The "→" left in the TranslateDialog (base → translation) and
   the keyword-filter hint, and the "›" in tracking history, are data glyphs, not button decoration.
 - **Not changed:** behaviour, bindings, Go code; the window minimum in Go is still 960×600 (the layout was checked at 1024×680).
+
+### Review fixes (real data, 2,294 jobs)
+- Tabular figures only via `.num` on pure integers (scores, lane/source counts). Schibsted's `tnum` widens `.` `,` `:`, so it never applies to text, dates or locale numbers.
+- Staleness ("Eski"), "Öneri", "Düzenlendi" and "Abonelik" badges are neutral/outline. `--warn` moved to orange-brown (#a0520f / #d99a5e) so it never reads as hi-vis.
+- Inbox: one action row (Ayrıştır, Listeyi ayrıştır, Eşleştir, Seçiliyi puanla, "Ekle" menu for URL / e-posta). Toggles sit on a second line. "Yeni ilanları otomatik ayrıştır" moved to Ayarlar > Genel.
+- List age is compact ("12 sa", "3 gün", "5 ay") with the full date as a tooltip. The match edge runs the full row height over a faint track.
+- Hi-vis data fills get a thin ink edge in the light theme (`.hivis-fill`) to reach 3:1 against paper.

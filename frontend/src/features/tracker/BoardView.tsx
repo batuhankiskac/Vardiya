@@ -43,7 +43,7 @@ function Card({ job, selected, onSelect }: { job: TrackedJob; selected: boolean;
         <Building2 size={11} className="shrink-0" />
         <span className="truncate">{job.company}</span>
         {job.matchScore >= 0 && (
-          <span className="ml-auto font-bold text-ink tabular-nums" title="Uygunluk puanı">
+          <span className="num ml-auto font-bold text-ink" title="Uygunluk puanı">
             {job.matchScore}
           </span>
         )}
@@ -92,9 +92,12 @@ export function BoardView({ jobs, selectedId, onSelect, onMove }: Props) {
           >
             <div className="flex items-baseline gap-2 border-b border-grid px-3 py-2.5">
               <span className="text-[13px] font-bold">{stateLabels[st]}</span>
-              <span className="ml-auto text-[13px] text-muted tabular-nums">{col.length}</span>
+              <span className="num ml-auto text-[13px] text-muted">{col.length}</span>
             </div>
             <div className="scroll-thin flex min-h-[60px] flex-1 flex-col gap-1.5 overflow-y-auto p-2">
+              {st === boardStates[0] && jobs.length === 0 && (
+                <p className="px-1 py-1 text-[13px] text-muted">Gelen Kutusu'nda bir ilanı kaydet; burada görünür.</p>
+              )}
               {col.map((j) => (
                 <Card key={j.id} job={j} selected={j.id === selectedId} onSelect={() => onSelect(j.id)} />
               ))}

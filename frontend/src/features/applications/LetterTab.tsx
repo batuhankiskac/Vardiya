@@ -52,7 +52,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
       <div className="max-w-[760px] space-y-3 px-6 py-4">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-[18px] font-bold">Ön yazı</h2>
-          {view.letter?.edited && <Badge tone="warning">Düzenlendi</Badge>}
+          {view.letter?.edited && <Badge tone="neutral">Düzenlendi</Badge>}
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
           <CopyButton text={text} />

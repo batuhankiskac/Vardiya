@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BackgroundSetting } from "../tracker/BackgroundSetting";
+import { AutoExtractSetting } from "./AutoExtractSetting";
 import { Plus } from "lucide-react";
 import { SettingsService, llm, model, type ProviderView, type SettingsSnapshot } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -38,7 +39,7 @@ const emptySnap: SettingsSnapshot = {
 };
 
 function kindBadge(p: ProviderView) {
-  if (p.isCli) return <Badge tone="warning">Abonelik</Badge>;
+  if (p.isCli) return <Badge tone="neutral">Abonelik</Badge>;
   if (!p.needsKey) return <Badge tone="outline">Yerel</Badge>;
   return <Badge tone="accent">API</Badge>;
 }
@@ -160,6 +161,7 @@ export function SettingsPage() {
 
           <Section title="Uygulama">
             <BackgroundSetting />
+            <AutoExtractSetting />
           </Section>
 
           <Section title="Otomatik pilot" hint="Yeni ilanları günlük bütçe içinde eleyip puanlar ve uygun olanları bildirir.">
@@ -297,13 +299,13 @@ export function SettingsPage() {
                       <tr key={u.providerId + u.model} className="border-t border-grid">
                         <td className="px-2 py-1.5">{providerName(u.providerId)}</td>
                         <td className="px-2 py-1.5 text-muted">{u.model}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{u.calls}</td>
-                        <td className="px-2 py-1.5 text-right text-muted tabular-nums">{u.cacheHits}</td>
-                        <td className={cn("px-2 py-1.5 text-right tabular-nums", u.errors > 0 ? "text-danger" : "text-muted")}>{u.errors}</td>
-                        <td className="px-2 py-1.5 text-right text-muted tabular-nums">
+                        <td className="px-2 py-1.5 text-right">{u.calls}</td>
+                        <td className="px-2 py-1.5 text-right text-muted">{u.cacheHits}</td>
+                        <td className={cn("px-2 py-1.5 text-right", u.errors > 0 ? "text-danger" : "text-muted")}>{u.errors}</td>
+                        <td className="px-2 py-1.5 text-right text-muted">
                           {u.tokensIn.toLocaleString("tr-TR")} / {u.tokensOut.toLocaleString("tr-TR")}
                         </td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">
+                        <td className="px-2 py-1.5 text-right">
                           {u.costKnown ? `$${u.costUsd.toFixed(4)}` : <span className="text-subtle">abonelik / bilinmiyor</span>}
                         </td>
                       </tr>
@@ -314,7 +316,7 @@ export function SettingsPage() {
                       <td className="px-2 py-1.5 font-semibold" colSpan={6}>
                         Toplam (bilinen fiyatlı)
                       </td>
-                      <td className="px-2 py-1.5 text-right font-semibold tabular-nums">${totalCost.toFixed(4)}</td>
+                      <td className="px-2 py-1.5 text-right font-semibold">${totalCost.toFixed(4)}</td>
                     </tr>
                   </tfoot>
                 </table>

@@ -5,7 +5,7 @@ import { model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { MatchEdge } from "../../components/MatchMeter";
 import { cn } from "../../lib/cn";
-import { relativeTime } from "../../lib/format";
+import { fullDateTime, shortAge } from "../../lib/format";
 import { countryLabel, extractionLabels } from "../../lib/labels";
 import { FlagBadges } from "./FlagBadges";
 
@@ -51,7 +51,7 @@ export function ExtractionMark({ status }: { status: string }) {
 export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
   if (j.matchStatus === "ranked") {
     return (
-      <span className={cn("w-7 text-right text-[13px] font-bold tabular-nums", j.matchStale && "text-subtle")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
+      <span className={cn("num w-7 text-right text-[13px] font-bold", j.matchStale && "text-subtle")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
         {Math.round(j.matchScore)}
         {j.matchStale ? "↻" : ""}
       </span>
@@ -123,16 +123,16 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                 <ExtractionMark status={j.extractionStatus} />
               </div>
               <div className="flex min-w-0 items-center gap-3 text-[12px] text-muted">
-                <span className="shrink-0 text-ink">{j.company}</span>
-                <span className="min-w-0 truncate">{placeText(j)}</span>
-                <span className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+                <span className="max-w-[45%] shrink-0 truncate text-ink">{j.company}</span>
+                <span className="min-w-0 flex-1 truncate">{placeText(j)}</span>
+                <span className="flex shrink-0 items-center gap-1 pl-1">
                   <FlagBadges codes={j.flags} compact />
                   <MatchMark j={j} />
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />
                   {j.closed && <Badge tone="danger">Kapandı</Badge>}
-                  <span className="w-[68px] text-right text-[12px] text-subtle tabular-nums">
-                    {relativeTime(j.postedAt || j.firstSeenAt)}
+                  <span className="w-[44px] text-right text-[12px] whitespace-nowrap text-subtle" title={fullDateTime(j.postedAt || j.firstSeenAt)}>
+                    {shortAge(j.postedAt || j.firstSeenAt)}
                   </span>
                 </span>
               </div>

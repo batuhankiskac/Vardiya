@@ -155,7 +155,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
                   <div className="mb-1 flex items-center gap-1.5">
                     <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
                     {bv?.generated && !bv.edited && <Badge tone="outline">Yeniden yazıldı</Badge>}
-                    {bv?.edited && <Badge tone="warning">Düzenlendi</Badge>}
+                    {bv?.edited && <Badge tone="neutral">Düzenlendi</Badge>}
                     {!changed && !bv?.generated && <Badge tone="outline">Ana metin</Badge>}
                     <span className="flex-1" />
                     {changed && (
