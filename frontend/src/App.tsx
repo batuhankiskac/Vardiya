@@ -291,7 +291,7 @@ export default function App() {
               </div>
             ) : (
               <div className="flex flex-col leading-tight">
-                <span>Sürüm 0.5</span>
+                <span>Sürüm 0.6</span>
                 <span>Yerel veri</span>
               </div>
             ))}
