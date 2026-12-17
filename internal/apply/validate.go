@@ -152,8 +152,12 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		switch {
 		case src.words[st]:
 		case c.JobCounts && job.words[st]:
+		case genericCVWords[f] || translatedIn(src, st):
+			// plain translation of a cited fact's word / section heading
 		case prof.words[st]:
 			add(Flag{FlagProper, SevWarn, w.text, fmt.Sprintf("%q kaynak olguda yok, profilin başka yerinde geçiyor.", w.text)})
+		case translatedIn(prof, st):
+			add(Flag{FlagProper, SevWarn, w.text, fmt.Sprintf("%q kaynak olguda yok, profilin başka yerinde (çeviri olarak) geçiyor.", w.text)})
 		default:
 			add(Flag{FlagProper, SevError, w.text, fmt.Sprintf("%q profilde ve ilanda yok: uydurma ad/kurum olabilir.", w.text)})
 		}

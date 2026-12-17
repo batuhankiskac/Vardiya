@@ -187,9 +187,26 @@ func (s *Store) Enqueue(ctx context.Context, kind, key, payload string, priority
 	return true, tx.Commit()
 }
 
-// ClaimNext atomically moves the best runnable pending item to running.
-// It returns (zero, false) when nothing is runnable now.
+// KindRerank is the queue kind of match reranking. It is claimed only by
+// match.Engine (ClaimNextKind); ClaimNext never hands it to the generic
+// pipeline workers.
+const KindRerank = "rerank"
+
+// ClaimNext atomically moves the best runnable pending item of any kind
+// except KindRerank to running. It returns (zero, false) when nothing is
+// runnable now.
 func (s *Store) ClaimNext(ctx context.Context, now time.Time) (QueueItem, bool, error) {
+	return s.claim(ctx, now, "", KindRerank)
+}
+
+// ClaimNextKind is ClaimNext restricted to one kind.
+func (s *Store) ClaimNextKind(ctx context.Context, now time.Time, kind string) (QueueItem, bool, error) {
+	return s.claim(ctx, now, kind, "")
+}
+
+// claim picks the best runnable pending item; kind selects one kind when set,
+// except excludes one kind when set.
+func (s *Store) claim(ctx context.Context, now time.Time, kind, except string) (QueueItem, bool, error) {
 	nowS := model.FormatTime(now)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -198,7 +215,8 @@ func (s *Store) ClaimNext(ctx context.Context, now time.Time) (QueueItem, bool, 
 	defer tx.Rollback()
 	var it QueueItem
 	err = tx.QueryRowContext(ctx, `SELECT id, kind, key, payload, attempts, max_attempts FROM job_queue
-		WHERE state = 'pending' AND next_run_at <= ? ORDER BY priority DESC, id LIMIT 1`, nowS).Scan(
+		WHERE state = 'pending' AND next_run_at <= ? AND (? = '' OR kind = ?) AND kind <> ? ORDER BY priority DESC, id LIMIT 1`,
+		nowS, kind, kind, except).Scan(
 		&it.ID, &it.Kind, &it.Key, &it.Payload, &it.Attempts, &it.MaxAttempts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return it, false, nil
@@ -243,6 +261,30 @@ func (s *Store) ResetRunning(ctx context.Context) (int, error) {
 	}
 	n, _ := r.RowsAffected()
 	return int(n), nil
+}
+
+// ResetRunningKind is ResetRunning for one kind.
+func (s *Store) ResetRunningKind(ctx context.Context, kind string) (int, error) {
+	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='pending', updated_at=? WHERE state='running' AND kind = ?`,
+		model.FormatTime(time.Now()), kind)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := r.RowsAffected()
+	return int(n), nil
+}
+
+// DeleteUnfinished removes pending and running items of a kind (the user
+// cancelled the work, or it can no longer succeed).
+func (s *Store) DeleteUnfinished(ctx context.Context, kind string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM job_queue WHERE state IN ('pending','running') AND kind = ?`, kind)
+	return err
+}
+
+// DeleteItem removes one queue item.
+func (s *Store) DeleteItem(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM job_queue WHERE id = ?`, id)
+	return err
 }
 
 // QueueCounts returns counts per state for one kind ("" = all kinds).

@@ -99,10 +99,11 @@ type Engine struct {
 	// per-provider limit in llm.Manager applies on top.
 	Workers int
 
-	mu      sync.Mutex
-	running bool
-	cancel  context.CancelFunc
-	prog    model.MatchProgress
+	mu            sync.Mutex
+	running       bool
+	cancel        context.CancelFunc
+	userCancelled bool // Cancel() was called for the current run (vs. app shutdown)
+	prog          model.MatchProgress
 }
 
 // NewEngine builds an engine with no-op defaults for Emit and Now.
@@ -160,6 +161,7 @@ func (e *Engine) Start(ctx context.Context, req RunRequest) error {
 		return ErrBusy
 	}
 	e.running = true
+	e.userCancelled = false
 	rctx, cancel := context.WithCancel(ctx)
 	e.cancel = cancel
 	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
@@ -200,6 +202,7 @@ func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, erro
 		return Result{}, ErrBusy
 	}
 	e.running = true
+	e.userCancelled = false
 	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
 	e.mu.Unlock()
 	defer func() {
@@ -233,6 +236,7 @@ var ErrBusy = errors.New("eşleştirme zaten sürüyor")
 func (e *Engine) Cancel() {
 	e.mu.Lock()
 	c := e.cancel
+	e.userCancelled = true
 	e.mu.Unlock()
 	if c != nil {
 		c()
@@ -425,17 +429,55 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 	return "bm25"
 }
 
+// rerank sends the top candidates to the LLM through the SQLite job queue
+// (kind store.KindRerank): every candidate is enqueued first, then workers
+// claim items until none are left. An app quit mid-run leaves the items
+// pending/running in the database and Resume picks them up on the next start;
+// the LLM cache (keyed by the full prompt) makes already-answered items free,
+// so a resumed run never pays twice for the same job.
 func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand, cfg Settings, pv, at string, selected bool, res *Result) {
 	if e.LLM == nil {
 		res.Warning = "LLM sağlayıcısı yok; yalnızca ön eleme yapıldı"
 		e.saveUnranked(ctx, top, pv, at, res)
 		return
 	}
+	if pend, run, _, _, err := e.Store.QueueCounts(ctx, store.KindRerank); err == nil && pend+run == 0 {
+		// New batch: finished/failed rows of earlier batches are not shown again.
+		_ = e.Store.PurgeFinished(ctx, store.KindRerank)
+		_ = e.Store.PurgeFailed(ctx, store.KindRerank)
+	}
+	for _, c := range top {
+		pl, _ := json.Marshal(rerankPayload{JobID: c.row.Job.ID, Hash: c.hash, Pre: c.pre, Method: res.Method,
+			Filter: c.filter, Forced: selected, Profile: pv, At: at})
+		if _, err := e.Store.Enqueue(ctx, store.KindRerank, fmt.Sprintf("rerank:%d", c.row.Job.ID), string(pl), 0); err != nil {
+			slog.Warn("enqueue rerank", "job", c.row.Job.ID, "err", err)
+			res.Failed++
+		}
+	}
+	e.drain(ctx, prof, cfg, pv, res)
+}
+
+// rerankPayload is what a queued rerank item needs to finish after a
+// restart: the local prefilter outcome and the run's settings. The job itself
+// is re-read from the database.
+type rerankPayload struct {
+	JobID   int64                  `json:"jobId"`
+	Hash    string                 `json:"hash"`
+	Pre     float64                `json:"pre"`
+	Method  string                 `json:"method"`
+	Filter  model.HardFilterResult `json:"filter"`
+	Forced  bool                   `json:"forced"`
+	Profile string                 `json:"profile"` // profile version the run started with
+	At      string                 `json:"at"`
+}
+
+// drain works off every pending rerank item with Engine.Workers goroutines
+// and returns when the queue has no runnable item left.
+func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings, pv string, res *Result) {
 	valid := profile.FactIDs(prof)
 	profText := profile.PromptText(prof, e.Now())
 	task := llm.Task{Class: cfg.RerankClass, Name: "match", PromptVersion: PromptVersion, Validate: validateRubric}
 	workers := max(1, e.Workers)
-	jobs := make(chan *cand)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	var fatal error
@@ -443,15 +485,39 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for c := range jobs {
-				if ctx.Err() != nil {
+			for {
+				mu.Lock()
+				stop := fatal != nil
+				mu.Unlock()
+				if stop || ctx.Err() != nil {
 					return
 				}
+				it, ok, err := e.Store.ClaimNextKind(ctx, e.Now(), store.KindRerank)
+				if err != nil || !ok {
+					return
+				}
+				var pl rerankPayload
+				if json.Unmarshal([]byte(it.Payload), &pl) != nil || pl.Profile != pv {
+					// Unreadable, or queued against an older profile: the result
+					// would be stale on arrival. A fresh run re-enqueues it.
+					_ = e.Store.DeleteItem(context.WithoutCancel(ctx), it.ID)
+					continue
+				}
+				rows, err := e.Store.MatchRows(ctx, []int64{pl.JobID})
+				if err != nil || len(rows) == 0 {
+					_ = e.Store.DeleteItem(context.WithoutCancel(ctx), it.ID)
+					continue
+				}
+				c := &cand{row: rows[0], filter: pl.Filter, pre: pl.Pre, hash: pl.Hash, method: pl.Method}
 				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
-				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, at, selected)
+				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced)
 				if err == nil {
 					err = e.Store.SaveMatch(ctx, c.row.Job.ID, rec)
 				}
+				if ctx.Err() != nil && err != nil {
+					return // interrupted: the item stays running and is resumed later
+				}
+				bg := context.WithoutCancel(ctx)
 				mu.Lock()
 				if err != nil {
 					res.Failed++
@@ -462,6 +528,15 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 					res.Ranked++
 				}
 				mu.Unlock()
+				if err != nil {
+					_, _ = e.Store.FailItem(bg, it, err.Error(), time.Time{})
+					// Keep the prefilter result for a failed rerank.
+					fail := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: pl.At,
+						Reasons: model.MatchReasons{Filter: c.filter, Method: c.method, Prefilter: c.pre}}
+					_ = e.Store.SaveMatch(bg, c.row.Job.ID, fail)
+				} else {
+					_ = e.Store.CompleteItem(bg, it.ID)
+				}
 				e.publish(func(p *model.MatchProgress) {
 					p.Reranked++
 					p.Done++
@@ -470,35 +545,82 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 						p.LastError = err.Error()
 					}
 				})
-				if err != nil {
-					// Keep the prefilter result for a failed rerank.
-					fail := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
-						Reasons: model.MatchReasons{Filter: c.filter, Method: res.Method, Prefilter: c.pre}}
-					_ = e.Store.SaveMatch(context.WithoutCancel(ctx), c.row.Job.ID, fail)
-				}
 			}
 		}()
 	}
-feed:
-	for _, c := range top {
-		mu.Lock()
-		stop := fatal != nil
-		mu.Unlock()
-		if stop {
-			break
-		}
-		select {
-		case jobs <- c:
-		case <-ctx.Done():
-			break feed
-		}
-	}
-	close(jobs)
 	wg.Wait()
-	if fatal != nil {
+	bg := context.WithoutCancel(ctx)
+	switch {
+	case fatal != nil:
+		// A permanent error (no provider, bad key) fails every remaining item too.
 		res.Warning = fatal.Error()
+		_ = e.Store.DeleteUnfinished(bg, store.KindRerank)
+	case ctx.Err() != nil:
+		e.mu.Lock()
+		user := e.userCancelled
+		e.mu.Unlock()
+		if user {
+			_ = e.Store.DeleteUnfinished(bg, store.KindRerank)
+		} else {
+			// Shutdown: put in-flight items back so the next start resumes them.
+			_, _ = e.Store.ResetRunningKind(bg, store.KindRerank)
+		}
 	}
 	e.publish(func(p *model.MatchProgress) { p.Current = "" })
+}
+
+// Resume continues rerank items an earlier process left in the queue. It
+// returns how many items it will work on (0 = nothing to do, or a run is
+// active). Call it once at startup after the pipeline reset interrupted items.
+func (e *Engine) Resume(ctx context.Context) (int, error) {
+	e.mu.Lock()
+	if e.running {
+		e.mu.Unlock()
+		return 0, nil
+	}
+	e.mu.Unlock()
+	if _, err := e.Store.ResetRunningKind(ctx, store.KindRerank); err != nil {
+		return 0, err
+	}
+	pend, _, _, _, err := e.Store.QueueCounts(ctx, store.KindRerank)
+	if err != nil || pend == 0 {
+		return 0, err
+	}
+	prof, err := e.Profile()
+	if err != nil || prof.Empty() || e.LLM == nil {
+		return 0, nil // nothing to resume with; items wait for the next run
+	}
+	e.mu.Lock()
+	if e.running {
+		e.mu.Unlock()
+		return 0, nil
+	}
+	e.running = true
+	e.userCancelled = false
+	rctx, cancel := context.WithCancel(ctx)
+	e.cancel = cancel
+	e.prog = model.MatchProgress{Active: true, Phase: "rerank", Total: pend, ToRerank: pend}
+	e.mu.Unlock()
+	go func() {
+		defer func() {
+			cancel()
+			e.mu.Lock()
+			e.running = false
+			e.mu.Unlock()
+		}()
+		var res Result
+		cfg := LoadSettings(rctx, e.Store)
+		e.drain(rctx, prof, cfg, profile.MatchVersion(prof), &res)
+		res.Total = res.Ranked + res.Failed
+		e.publish(func(p *model.MatchProgress) {
+			p.Active, p.Phase, p.Current = false, "done", ""
+			p.Summary = res.Summary()
+			if res.Warning != "" {
+				p.LastError = res.Warning
+			}
+		})
+	}()
+	return pend, nil
 }
 
 func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, res *Result) {

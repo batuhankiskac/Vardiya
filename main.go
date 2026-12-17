@@ -168,7 +168,15 @@ func main() {
 			log.Printf("quality scan: %v", err)
 		}
 	}
-	go scanQuality()
+	go func() {
+		// One-time: fold pre-alignment feed rows into their ATS jobs, then scan.
+		if n, err := collect.MergeFeedDuplicatesOnce(context.Background(), st, time.Now()); err != nil {
+			log.Printf("feed duplicate cleanup: %v", err)
+		} else if n > 0 {
+			log.Printf("feed duplicate cleanup: merged %d jobs", n)
+		}
+		scanQuality()
+	}()
 
 	// Autopilot: filters, extracts and reranks only the jobs a fetch brought
 	// in, within daily budgets. It owns extraction of new jobs while it is on.

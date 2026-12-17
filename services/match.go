@@ -3,6 +3,9 @@ package services
 import (
 	"context"
 	"errors"
+	"log/slog"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -26,6 +29,17 @@ type MatchService struct {
 // NewMatchService binds the service.
 func NewMatchService(e *match.Engine, st *store.Store, f profile.File) *MatchService {
 	return &MatchService{engine: e, store: st, file: f}
+}
+
+// ServiceStartup resumes rerank items a previous session left in the queue
+// (the app was quit mid-run). It runs on the app lifetime context.
+func (s *MatchService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	if n, err := s.engine.Resume(ctx); err != nil {
+		slog.Warn("resume matching", "err", err)
+	} else if n > 0 {
+		slog.Info("matching resumed", "items", n)
+	}
+	return nil
 }
 
 // MatchStatus is what the inbox needs to decide what to offer.

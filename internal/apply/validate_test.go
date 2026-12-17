@@ -1,6 +1,8 @@
 package apply
 
 import (
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"os"
 	"strings"
 	"testing"
 
@@ -185,5 +187,36 @@ experience:
 	fs := Check(lx, "Used Frob daily.", corpusFor(p, []string{"exp.x.b1"}, nil))
 	if len(fs) != 0 {
 		t.Fatalf("alias from profile skills should be allowed: %v", kinds(fs))
+	}
+}
+
+// Rephrasing a Turkish fact into English must not flag plain translations as
+// invented names; real inventions stay errors.
+func TestCheckTranslatedTerms(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/profile.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := profile.Parse(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lx := NewLexicon(p)
+	c := letterCorpus(p, []string{"exp.atolye.b1"}, model.Job{Company: "Acme"})
+	cases := []struct {
+		name, text string
+		wantErr    bool
+	}{
+		{"degree and field", "I study Computer Engineering at a technical university.", false},
+		{"role", "I worked as a Summer Intern at Atölye Yazılım on a Go REST service.", false},
+		{"section words", "Education and Experience: Software Development.", false},
+		{"invented company", "I worked as a Summer Intern at Trendyol.", true},
+		{"invented field", "I study Aerospace Engineering.", true},
+	}
+	for _, tc := range cases {
+		fs := Check(lx, tc.text, c)
+		if HasErrors(fs) != tc.wantErr {
+			t.Errorf("%s: %q -> %s (wantErr=%v)", tc.name, tc.text, kinds(fs), tc.wantErr)
+		}
 	}
 }
