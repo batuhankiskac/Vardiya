@@ -12,7 +12,7 @@ export function BulletsEditor({ bullets, onChange }: { bullets: profile.Bullet[]
       <div className="mb-1 text-[12px] text-muted">Maddeler (her biri kanıt olarak anılabilir)</div>
       <div className="space-y-2">
         {list.map((b, i) => (
-          <div key={b.id || `nb-${i}`} className="rounded-sm border border-grid bg-panel/50 p-2">
+          <div key={b.id || `nb-${i}`} className="border-l-2 border-grid py-1 pl-3">
             <div className="mb-1 flex items-center gap-2">
               <IdTag id={b.id} />
               <span className="flex-1" />

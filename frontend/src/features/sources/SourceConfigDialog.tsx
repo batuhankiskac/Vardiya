@@ -44,7 +44,7 @@ export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
   };
 
   return (
-    <Dialog open title={`${source.company.name} · ayarlar`} onClose={onClose} className="w-[560px]">
+    <Dialog open title={`${source.company.name} ayarları`} onClose={onClose} className="w-[560px]">
       <div className="space-y-3 text-[13px]">
         <p className="text-muted">
           {label(sourceLabels, source.company.ats)} kaynağından gelen ilanlardan yalnızca başlığı, kategorisi ya da etiketleri bu anahtar

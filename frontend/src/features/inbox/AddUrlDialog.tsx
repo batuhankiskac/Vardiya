@@ -73,7 +73,7 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
             placeholder="https://…"
             spellCheck={false}
           />
-          {error && <div className="text-[12px] text-danger">{error}</div>}
+          {error && <div className="text-[13px] text-risk">{error}</div>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={close}>
               Vazgeç

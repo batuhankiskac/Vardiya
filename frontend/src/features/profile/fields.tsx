@@ -85,7 +85,7 @@ export function Toolbar({ index, count, onMove, onRemove }: { index: number; cou
 }
 
 export function IdTag({ id }: { id: string }) {
-  if (!id) return <span className="text-[12px] text-subtle italic">yeni · kayıtta kimlik verilir</span>;
+  if (!id) return <span className="text-[12px] text-subtle">Yeni kayıt, kimliği kaydedince verilir</span>;
   return <code className="selectable rounded-xs bg-hover px-1 text-[12px] text-muted">{id}</code>;
 }
 
@@ -113,17 +113,17 @@ interface CardListProps<T> {
 export function CardList<T>({ title, items, onChange, empty, addLabel, heading, idOf, render }: CardListProps<T>) {
   return (
     <section className="mt-5 first:mt-0">
-      <h2 className="mb-2 text-[13px] font-semibold">{title}</h2>
+      <h2 className="mb-2 text-[18px] font-bold">{title}</h2>
       <div className="space-y-3">
-        {items.length === 0 && <p className="text-[12px] text-subtle">Henüz kayıt yok.</p>}
+        {items.length === 0 && <p className="text-[13px] text-muted">Henüz kayıt yok. Aşağıdaki düğmeyle ekle.</p>}
         {items.map((it, i) => (
-          <div key={idOf(it) || `new-${i}`} className="rounded-lg border border-border bg-elevated">
-            <div className="flex items-center gap-2 border-b border-grid px-3 py-1.5">
+          <div key={idOf(it) || `new-${i}`} className="border-t border-grid">
+            <div className="flex items-center gap-2 py-1.5">
               <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{heading(it) || "(adsız)"}</span>
               <IdTag id={idOf(it)} />
               <Toolbar index={i} count={items.length} onMove={(d) => onChange(moved(items, i, d))} onRemove={() => onChange(items.filter((_, k) => k !== i))} />
             </div>
-            <div className="p-3">{render(it, (patch) => onChange(items.map((x, k) => (k === i ? { ...x, ...patch } : x))))}</div>
+            <div className="pb-3">{render(it, (patch) => onChange(items.map((x, k) => (k === i ? { ...x, ...patch } : x))))}</div>
           </div>
         ))}
       </div>

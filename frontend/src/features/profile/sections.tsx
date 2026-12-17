@@ -64,7 +64,7 @@ export function EducationSection({ p, set }: SectionProps) {
       onChange={(v) => set((d) => void (d.education = v))}
       addLabel="Okul ekle"
       empty={() => ({ id: "", school: "", degree: "Lisans", field: "", start: "", end: "", gpa: 0, gpaScale: 4, classYear: 0, notes: "" })}
-      heading={(e) => [e.school, e.field].filter(Boolean).join(" · ")}
+      heading={(e) => [e.school, e.field].filter(Boolean).join(", ")}
       idOf={(e) => e.id}
       render={(e, u) => (
         <div className="space-y-3">
@@ -182,17 +182,17 @@ export function SkillsSection({ p, set }: SectionProps) {
   const groups = p.skills ?? [];
   return (
     <div>
-      <h2 className="mb-2 text-[13px] font-semibold">Beceriler</h2>
+      <h2 className="mb-2 text-[18px] font-bold">Beceriler</h2>
       <p className="mb-3 text-[12px] text-subtle">Seviyeyi kendin belirle; eşleştirme bu seviyeyi değiştirmez. Takma adlar ilandaki farklı yazımları yakalar (örn. Postgres, PostgreSQL).</p>
       <div className="space-y-3">
         {groups.map((g, gi) => (
-          <div key={gi} className="rounded-lg border border-border bg-elevated">
-            <div className="flex items-center gap-2 border-b border-grid px-3 py-1.5">
+          <div key={gi} className="border-t border-grid">
+            <div className="flex items-center gap-2 py-1.5">
               <Input className="max-w-[240px]" value={g.name} placeholder="Grup adı (Diller, Araçlar…)" onChange={(e) => set((d) => void (d.skills![gi].name = e.target.value))} />
               <span className="flex-1" />
               <Toolbar index={gi} count={groups.length} onMove={(dl) => set((d) => void (d.skills = moved(d.skills!, gi, dl)))} onRemove={() => set((d) => void d.skills!.splice(gi, 1))} />
             </div>
-            <div className="space-y-1.5 p-3">
+            <div className="space-y-1.5 pb-3 pl-3">
               {(g.items ?? []).map((s, si) => (
                 <div key={s.id || `ns-${si}`} className="flex items-center gap-2">
                   <Input className="w-[160px]" value={s.name} placeholder="Beceri" onChange={(e) => set((d) => void (d.skills![gi].items![si].name = e.target.value))} />
@@ -239,7 +239,7 @@ export function LanguagesSection({ p, set }: SectionProps) {
         onChange={(v) => set((d) => void (d.languages = v))}
         addLabel="Dil ekle"
         empty={() => ({ id: "", language: "", level: "", note: "" })}
-        heading={(e) => [e.language, e.level].filter(Boolean).join(" · ")}
+        heading={(e) => [e.language, e.level].filter(Boolean).join(", ")}
         idOf={(e) => e.id}
         render={(e, u) => (
           <div className={grid3}>

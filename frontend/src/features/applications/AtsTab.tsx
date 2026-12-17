@@ -58,7 +58,7 @@ export function AtsTab({ jobId, version }: { jobId: number; version: string }) {
             </ul>
             <details>
               <summary className="cursor-default text-[12px] text-muted hover:text-fg">Çıkarılan metin ({report.method}, {report.pages} sayfa)</summary>
-              <pre className="selectable mt-1.5 max-h-[420px] overflow-auto rounded-sm border border-border bg-panel/60 p-3 text-[12px] leading-relaxed whitespace-pre-wrap">{report.text}</pre>
+              <pre className="selectable mt-1.5 max-h-[420px] overflow-auto rounded-sm border border-border bg-paper p-3 text-[12px] leading-relaxed whitespace-pre-wrap">{report.text}</pre>
             </details>
           </>
         )}

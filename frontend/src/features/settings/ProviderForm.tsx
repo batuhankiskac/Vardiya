@@ -174,7 +174,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
         </Field>
       </div>
 
-      {error && <div className="text-[12px] text-danger">{error}</div>}
+      {error && <div className="text-[13px] text-risk">{error}</div>}
       {test && (
         <div className={`flex items-start gap-1.5 text-[12px] ${test.ok ? "text-success" : "text-danger"}`}>
           {test.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <XCircle size={14} className="mt-0.5 shrink-0" />}

@@ -26,13 +26,13 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
   return (
     <>
       <tr className={cn("border-t border-grid hover:bg-hover/60", off && "opacity-55")}>
-        <td className="w-8 pr-0 pl-4">
+        <td className="w-8 pr-0 pl-6">
           <input
             type="checkbox"
             checked={!off}
             onChange={(e) => onToggle(e.target.checked)}
             title={off ? "Kapalı: \"Tümünü çek\" ve zamanlanmış çekimde atlanır" : "Açık"}
-            className="accent-[var(--accent)]"
+            aria-label={`${c.name} kaynağını aç/kapat`}
           />
         </td>
         <td className="max-w-[340px] px-2 py-1.5">
@@ -61,14 +61,14 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
         <td className="px-2 py-1.5 text-right text-muted tabular-nums">{r.closedCount || ""}</td>
         <td className="px-2 py-1.5 text-muted" title={formatDateTime(r.lastFetchAt)}>
           {r.lastFetchAt ? relativeTime(r.lastFetchAt) : "Hiç"}
-          {r.lastDurationMs > 0 && <span className="text-subtle"> · {formatDuration(r.lastDurationMs)}</span>}
+          {r.lastDurationMs > 0 && <span className="ml-2 text-subtle">{formatDuration(r.lastDurationMs)}</span>}
         </td>
         <td className="max-w-[240px] px-2 py-1.5">
           {r.lastError ? (
             <button
               type="button"
               onClick={() => setOpen(!open)}
-              className="flex max-w-full items-center gap-1 text-danger cursor-default"
+              className="flex max-w-full items-center gap-1 rounded-sm text-risk cursor-default"
               title="Hata ayrıntısı için tıkla"
             >
               {open ? <ChevronDown size={13} className="shrink-0" /> : <ChevronRight size={13} className="shrink-0" />}
@@ -76,14 +76,14 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
               <span className="truncate">{r.lastError}</span>
             </button>
           ) : r.lastSuccessAt ? (
-            <span className="flex items-center gap-1 text-success">
+            <span className="flex items-center gap-1 text-ok">
               <CheckCircle2 size={13} /> Çalışıyor
             </span>
           ) : (
             <span className="text-subtle">Bekliyor</span>
           )}
         </td>
-        <td className="px-4 py-1.5 text-right whitespace-nowrap">
+        <td className="px-6 py-1.5 text-right whitespace-nowrap">
           <Button size="sm" variant="ghost" onClick={onConfig} title="Anahtar kelime filtresi ve arama ayarları">
             <Settings2 size={12} />
             Ayarlar
@@ -102,15 +102,21 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
         </td>
       </tr>
       {open && r.lastError && (
-        <tr className="bg-danger/5">
+        <tr className="bg-risk/5">
           <td />
           <td colSpan={7} className="px-2 pb-2 text-[12px]">
-            <div className="selectable whitespace-pre-wrap text-danger">{r.lastError}</div>
-            <div className="mt-1 text-[12px] text-subtle">
-              Son deneme {formatDateTime(r.lastFetchAt)}
-              {r.lastSuccessAt ? ` · son başarılı çekim ${formatDateTime(r.lastSuccessAt)}` : " · hiç başarılı çekim yok"}. Önceki ilanlar korunur; bir
-              sonraki çekimde yeniden denenir.
-            </div>
+            <div className="selectable whitespace-pre-wrap text-risk">{r.lastError}</div>
+            <dl className="mt-1 flex flex-wrap gap-x-6 text-[12px]">
+              <div className="flex gap-1.5">
+                <dt className="text-subtle">Son deneme</dt>
+                <dd className="text-muted">{formatDateTime(r.lastFetchAt)}</dd>
+              </div>
+              <div className="flex gap-1.5">
+                <dt className="text-subtle">Son başarılı çekim</dt>
+                <dd className="text-muted">{r.lastSuccessAt ? formatDateTime(r.lastSuccessAt) : "Hiç yok"}</dd>
+              </div>
+            </dl>
+            <p className="mt-1 text-[12px] text-muted">Önceki ilanlar korunur; bir sonraki çekimde yeniden denenir. Sürerse kaynağın Ayarlar'ından adresi kontrol et.</p>
           </td>
         </tr>
       )}

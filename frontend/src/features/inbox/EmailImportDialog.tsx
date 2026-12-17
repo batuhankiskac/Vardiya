@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileUp, Loader2, Mail, Server } from "lucide-react";
+import { FileUp, Loader2, Mail } from "lucide-react";
 import { EmailService, emailimport, type EmailAddSummary, type EmailPreview } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
+import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
@@ -92,16 +93,14 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
         <ResultView result={result} onDone={close} />
       ) : (
         <div className="space-y-3">
-          <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" active={tab === "file"} onClick={() => setTab("file")}>
-              <FileUp size={12} />
-              Dosya / yapıştır
-            </Button>
-            <Button size="sm" variant="outline" active={tab === "imap"} onClick={() => setTab("imap")}>
-              <Server size={12} />
-              IMAP
-            </Button>
-          </div>
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: "file", label: "Dosya ya da yapıştır" },
+              { id: "imap", label: "IMAP" },
+            ]}
+          />
 
           {tab === "file" ? (
             <FileTab busy={busy === "read"} onRead={read} onError={setError} />
@@ -122,7 +121,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
                 {selectable.length > 0 && (
                   <button
                     type="button"
-                    className="ml-auto cursor-default text-accent hover:underline"
+                    className="ml-auto cursor-default rounded-sm font-semibold text-lacivert hover:underline"
                     onClick={() => setPicked(picked.size === selectable.length ? new Set() : new Set(selectable.map((c) => c.key)))}
                   >
                     {picked.size === selectable.length ? "Seçimi kaldır" : "Tümünü seç"}
@@ -130,11 +129,11 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
                 )}
               </div>
               {candidates.length === 0 ? (
-                <p className="rounded-sm border border-border px-3 py-4 text-center text-[13px] text-subtle">
+                <p className="border-y border-grid py-4 text-[13px] text-muted">
                   Bu e-postalarda tanınan bir ilan bağlantısı bulunamadı. Desteklenenler: LinkedIn, Kariyer.net, Youthall, Indeed, Glassdoor.
                 </p>
               ) : (
-                <ul className="scroll-thin max-h-[300px] divide-y divide-border/60 overflow-auto rounded-sm border border-border">
+                <ul className="scroll-thin max-h-[300px] divide-y divide-grid overflow-auto border-y border-grid">
                   {candidates.map((c) => (
                     <CandidateRow
                       key={c.key}
@@ -178,7 +177,7 @@ function CandidateRow({ c, checked, onChange }: { c: emailimport.Candidate; chec
       <input type="checkbox" className="shrink-0" checked={checked} disabled={c.exists} onChange={(e) => onChange(e.target.checked)} aria-label={c.title || c.url} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-semibold">{c.title || c.url}</div>
-        <div className="truncate text-[12px] text-muted">{[c.company, c.location].filter(Boolean).join(" · ") || "Şirket/konum e-postada yok"}</div>
+        <div className="truncate text-[12px] text-muted">{[c.company, c.location].filter(Boolean).join(", ") || "Şirket ve konum e-postada yok"}</div>
       </div>
       <Badge tone="outline">{label(sourceLabels, c.source)}</Badge>
       {c.fetchPage && !c.exists && <Badge tone="neutral" title="Ekleyince ilan sayfası (robots.txt'e uyularak) indirilir">sayfa indirilir</Badge>}
@@ -329,7 +328,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] text-subtle">
           {saved || (lastCheck ? `Son kontrol: ${formatDate(lastCheck)}` : "Henüz kontrol edilmedi")}
-          {hasPw && !saved && " · şifre kayıtlı"}
+          {hasPw && !saved && <span className="ml-3">Şifre kayıtlı</span>}
         </span>
         <div className="flex gap-2">
           <Button variant="ghost" disabled={busy} onClick={() => void save()}>
@@ -361,12 +360,12 @@ function ResultView({ result, onDone }: { result: EmailAddSummary; onDone: () =>
       <ul className="list-disc space-y-0.5 pl-4 text-[13px]">
         <li>{result.created} ilan havuza eklendi</li>
         {result.existing > 0 && <li>{result.existing} ilan zaten havuzdaydı</li>}
-        {result.failed > 0 && <li className="text-danger">{result.failed} ilan eklenemedi</li>}
+        {result.failed > 0 && <li className="text-risk">{result.failed} ilan eklenemedi</li>}
       </ul>
       {problems.length > 0 && (
         <ul className="selectable scroll-thin max-h-[160px] space-y-1 overflow-auto text-[12px] text-muted">
           {problems.map((i) => (
-            <li key={i.key} className={i.error ? "text-danger" : "text-warning"}>
+            <li key={i.key} className={i.error ? "text-risk" : "text-warning"}>
               {i.key}: {i.error || i.warning}
             </li>
           ))}

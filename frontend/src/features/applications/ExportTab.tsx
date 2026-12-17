@@ -53,7 +53,7 @@ export function ExportTab({ jobId, view }: Props) {
   return (
     <ScrollArea className="min-w-0 flex-1">
       <div className="max-w-[820px] space-y-6 px-6 py-5">
-        {error && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-[12px] text-danger">{error}</div>}
+        {error && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-[13px] text-risk">{error}</div>}
 
         <section className="space-y-2">
           <div className="flex items-center gap-2">
@@ -82,7 +82,7 @@ export function ExportTab({ jobId, view }: Props) {
           </div>
           <p className="text-[12px] text-muted">CV'deki olgulardan yazılır ve doğrulayıcıdan geçer; kopyalamadan önce oku, kendi sesine uydur.</p>
           {li && (
-            <div className="space-y-2 rounded-sm border border-border bg-panel/50 p-3">
+            <div className="space-y-2 rounded-sm border border-border bg-paper p-3">
               <div className="flex items-center gap-2 text-[12px] text-subtle">
                 Başlık ({[...li.headline].length} karakter)
                 <span className="flex-1" />
@@ -113,7 +113,7 @@ export function ExportTab({ jobId, view }: Props) {
           </div>
           <p className="text-[12px] text-muted">Aynı olgular seçili şablonla diğer dilde yeniden yazılır ve başvuru klasörüne ayrı PDF olarak kaydedilir. Bu paketteki CV değişmez.</p>
           {variant && (
-            <div className="space-y-2 rounded-sm border border-border bg-panel/50 p-3 text-[13px]">
+            <div className="space-y-2 rounded-sm border border-border bg-paper p-3 text-[13px]">
               <p className="selectable">
                 Kaydedildi: <code>{variant.path}</code> ({variant.pages} sayfa)
               </p>

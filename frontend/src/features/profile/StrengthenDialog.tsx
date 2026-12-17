@@ -111,7 +111,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           <div className="scroll-thin max-h-[48vh] space-y-1.5 overflow-auto pr-1">
             {weak.length === 0 && <p className="text-[13px] text-subtle">Güçlendirilecek kısa madde bulunamadı.</p>}
             {weak.map((w) => (
-              <label key={w.id} className="flex cursor-default items-start gap-2 rounded-sm border border-grid bg-panel/50 px-2.5 py-2">
+              <label key={w.id} className="flex cursor-default items-start gap-2 rounded-sm border border-grid bg-paper px-2.5 py-2">
                 <input
                   type="checkbox"
                   className="mt-0.5"
@@ -151,7 +151,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           <p className="text-[12px] text-muted">Bildiğin kadarını kısaca yaz; boş bıraktığın soru kullanılmaz. Bilmediğin sayıyı tahmin etme.</p>
           <div className="scroll-thin max-h-[54vh] space-y-4 overflow-auto pr-1">
             {questions.map((b) => (
-              <section key={b.id} className="rounded-sm border border-grid bg-panel/50 p-2.5">
+              <section key={b.id} className="rounded-sm border border-grid bg-paper p-2.5">
                 <div className="mb-1.5 text-[12px] font-semibold text-muted">{byId.get(b.id)?.item}</div>
                 <p className="selectable mb-2 text-[13px] font-semibold">{byId.get(b.id)?.text}</p>
                 <div className="space-y-2">
@@ -188,7 +188,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           <div className="scroll-thin max-h-[54vh] space-y-3 overflow-auto pr-1">
             {proposals.length === 0 && <p className="text-[13px] text-subtle">Cevap yazılmadığı için öneri çıkmadı.</p>}
             {proposals.map((p) => (
-              <div key={p.bulletId} className="rounded-sm border border-grid bg-panel/50 p-2.5">
+              <div key={p.bulletId} className="rounded-sm border border-grid bg-paper p-2.5">
                 <label className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-muted">
                   <input
                     type="checkbox"
@@ -202,7 +202,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
                   />
                   {p.item}
                 </label>
-                <p className="selectable mb-1 text-[12px] text-danger line-through">{p.old}</p>
+                <p className="selectable mb-1 text-[13px] text-risk line-through">{p.old}</p>
                 <TextArea rows={2} value={texts[p.bulletId] ?? ""} onChange={(e) => setTexts({ ...texts, [p.bulletId]: e.target.value })} />
                 <Flags flags={p.flags} />
                 <p className="selectable mt-1 text-[12px] text-subtle">Kanıt (cevapların): {p.evidence}</p>

@@ -151,7 +151,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             return (
               <div key={d.factId}>
                 {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[12px] font-semibold text-muted">{bv.item}</div>}
-                <div className={cn("rounded-sm border bg-panel/50 p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
+                <div className={cn("rounded-sm border bg-paper p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
                   <div className="mb-1 flex items-center gap-1.5">
                     <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
                     {bv?.generated && !bv.edited && <Badge tone="outline">Yeniden yazıldı</Badge>}
@@ -223,7 +223,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         </div>
       </ScrollArea>
 
-      <ScrollArea className="w-[44%] max-w-[560px] shrink-0 bg-panel/40">
+      <ScrollArea className="w-[44%] max-w-[560px] shrink-0 bg-paper">
         <div className="space-y-2 p-4">
           <div className="flex items-center gap-2 text-[12px] text-subtle">
             <span>Önizleme</span>

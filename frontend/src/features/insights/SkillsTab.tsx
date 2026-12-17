@@ -25,7 +25,7 @@ function Trend({ s }: { s: insights.SkillStat }) {
   if (Math.abs(pp) < 1) return <span className="text-[12px] text-subtle">Sabit</span>;
   const up = pp > 0;
   return (
-    <span className={up ? "inline-flex items-center gap-0.5 text-[12px] text-ok" : "inline-flex items-center gap-0.5 text-[12px] text-danger"} title="Son 4 hafta ile önceki 4 hafta arasındaki pay farkı (yüzde puanı)">
+    <span className={up ? "inline-flex items-center gap-0.5 text-[12px] text-ok" : "inline-flex items-center gap-0.5 text-[13px] text-risk"} title="Son 4 hafta ile önceki 4 hafta arasındaki pay farkı (yüzde puanı)">
       {up ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
       {up ? "+" : ""}
       {pp.toFixed(0)} p

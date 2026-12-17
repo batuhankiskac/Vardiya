@@ -63,7 +63,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
     <Dialog open={open} title={card ? `Şirket: ${card.name}` : "Şirket"} onClose={onClose} className="w-[680px]">
       <div className="max-h-[68vh] space-y-3 overflow-y-auto pr-1">
         {error && (
-          <div className="flex items-start gap-1.5 text-[12px] text-danger">
+          <div className="flex items-start gap-1.5 text-[13px] text-risk">
             <AlertCircle size={13} className="mt-0.5 shrink-0" />
             <span className="selectable">{error}</span>
           </div>

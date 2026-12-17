@@ -59,19 +59,21 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   const next = () => (last ? finish() : setStep(step + 1));
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg">
+    <div className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet">
       <div className={cn("flex shrink-0 items-center justify-between px-5", isMac ? "h-12 pt-3" : "h-10")} style={dragStyle}>
-        <div className="text-[13px] font-semibold tracking-tight">Vardiya kurulumu</div>
-        <button type="button" onClick={finish} className="flex cursor-default items-center gap-1 text-[12px] text-muted hover:text-fg" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
+        <div className="text-[15px] font-[750] tracking-tight">Vardiya kurulumu</div>
+        <button type="button" onClick={finish} className="flex cursor-default items-center gap-1 rounded-sm text-[13px] text-muted hover:text-ink" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
           <X size={13} /> Sihirbazı kapat
         </button>
       </div>
-      <div className="flex w-full max-w-[640px] min-h-0 flex-1 flex-col px-6 pb-6">
-        <ol className="mb-5 flex items-center gap-1.5">
+      <div className="mx-auto flex w-full max-w-[680px] min-h-0 flex-1 flex-col px-6 pb-6">
+        <ol className="mb-6 flex items-center gap-1">
           {steps.map((s, i) => (
             <li key={s} className="flex flex-1 flex-col gap-1">
-              <div className={cn("h-1 rounded-full", i <= step ? "bg-accent" : "bg-border")} />
-              <span className={cn("text-[11px]", i === step ? "font-semibold text-fg" : "text-subtle")}>{s}</span>
+              <div className={cn("h-1", i <= step ? "bg-lacivert" : "bg-grid")} />
+              <span aria-current={i === step ? "step" : undefined} className={cn("text-[12px]", i === step ? "font-semibold text-ink" : "text-muted")}>
+                {s}
+              </span>
             </li>
           ))}
         </ol>
@@ -82,7 +84,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
           {step === 3 && <PrefsStep onChanged={() => setChanged(true)} />}
           {step === 4 && <FetchStep fetch={fetch} />}
         </div>
-        <div className="mt-4 flex shrink-0 items-center justify-between border-t border-border pt-3">
+        <div className="mt-4 flex shrink-0 items-center justify-between border-t border-grid pt-3">
           <Button variant="ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
             Geri
           </Button>
@@ -104,8 +106,8 @@ export function Onboarding({ open, fetch, onClose }: Props) {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="mb-3 rounded-lg border border-border bg-elevated p-4">
-      <h3 className="mb-1.5 text-[13px] font-semibold">{title}</h3>
+    <section className="mb-4 border-t border-grid pt-3">
+      <h3 className="mb-1.5 text-[15px] font-bold">{title}</h3>
       {children}
     </section>
   );
@@ -114,12 +116,12 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 function Welcome() {
   return (
     <div>
-      <h1 className="text-[20px] font-semibold tracking-tight">Vardiya'ya hoş geldin</h1>
-      <p className="mt-2 text-[13.5px] leading-relaxed text-muted">
+      <h1 className="text-[24px] leading-tight font-[750] tracking-tight">Vardiya'ya hoş geldin</h1>
+      <p className="mt-2 max-w-[72ch] text-[15px] leading-[1.55] text-muted">
         Staj ve iş ilanlarını şirketlerin herkese açık panolarından tek bir yerel havuzda toplar, profiline göre sıralar ve her ilan için neden uygun olduğunu
         (ya da olmadığını) gösterir.
       </p>
-      <div className="mt-4 rounded-lg bg-accent-soft px-4 py-3 text-[13px] leading-relaxed">
+      <div className="mt-4 border-l-2 border-lacivert bg-accent-soft px-4 py-3 text-[13px] leading-relaxed">
         <span className="font-semibold">Başvuruyu sen gönderirsin.</span> Vardiya hiçbir başvuruyu kendiliğinden göndermez, hiçbir formu doldurmaz; yalnız
         bulur, sıralar ve (ilerleyen sürümlerde) taslak hazırlar.
       </div>
@@ -192,12 +194,12 @@ function ProviderStep({ onChanged }: { onChanged: () => void }) {
 
   return (
     <div>
-      <h2 className="text-[16px] font-semibold">Yapay zekâ sağlayıcısı</h2>
+      <h2 className="text-[18px] font-bold">Yapay zekâ sağlayıcısı</h2>
       <p className="mt-1 mb-3 text-[13px] text-muted">
         İlan ayrıştırma, eşleştirme puanı ve CV içe aktarma bir dil modeli kullanır. Sağlayıcı olmadan da ilanlar toplanır ve aranır.
       </p>
       {routed && (
-        <div className="mb-3 flex items-center gap-1.5 rounded-sm bg-success/15 px-3 py-2 text-[13px] text-success">
+        <div className="mb-3 flex items-center gap-1.5 border-l-2 border-ok bg-ok/10 px-3 py-2 text-[13px] text-ok">
           <Check size={13} /> Seçili sağlayıcı: {routed}
         </div>
       )}
@@ -288,12 +290,12 @@ function ProfileStep({ onChanged }: { onChanged: () => void }) {
 
   return (
     <div>
-      <h2 className="text-[16px] font-semibold">Profilin</h2>
+      <h2 className="text-[18px] font-bold">Profilin</h2>
       <p className="mt-1 mb-3 text-[13px] text-muted">
         Eşleştirme için ana profile ihtiyaç var: eğitim, deneyim, projeler, beceriler. Vardiya yalnız profilinde yazanı kullanır, uydurmaz.
       </p>
       {exists && (
-        <div className="mb-3 flex items-center gap-1.5 rounded-sm bg-success/15 px-3 py-2 text-[13px] text-success">
+        <div className="mb-3 flex items-center gap-1.5 border-l-2 border-ok bg-ok/10 px-3 py-2 text-[13px] text-ok">
           <Check size={13} /> Profil dosyası var. Aşağıdaki seçenekler üzerine ekler/yazar; istersen bu adımı atla.
         </div>
       )}
@@ -363,7 +365,7 @@ function PrefsStep({ onChanged }: { onChanged: () => void }) {
 
   return (
     <div>
-      <h2 className="text-[16px] font-semibold">Ne arıyorsun?</h2>
+      <h2 className="text-[18px] font-bold">Ne arıyorsun?</h2>
       <p className="mt-1 mb-3 text-[13px] text-muted">Bunlar sert filtrelerde ve sıralamada kullanılır. İlan bir şey söylemiyorsa elenmez.</p>
       <div className="grid grid-cols-2 gap-3">
         <Card title="Rol alanları">
@@ -407,7 +409,7 @@ function FetchStep({ fetch }: { fetch: model.FetchProgress }) {
 
   return (
     <div>
-      <h2 className="text-[16px] font-semibold">İlk çekme</h2>
+      <h2 className="text-[18px] font-bold">İlk çekme</h2>
       <p className="mt-1 mb-3 text-[13px] text-muted">
         Şirketlerin herkese açık iş panolarından ilanlar çekilir (nazikçe, sırayla). Birkaç dakika sürebilir; sihirbazı kapatsan da arka planda devam eder.
       </p>
@@ -416,16 +418,19 @@ function FetchStep({ fetch }: { fetch: model.FetchProgress }) {
           <div>
             <div className="mb-1.5 flex items-center gap-1.5 text-[13px]">
               <Loader2 size={13} className="animate-spin" />
-              <span className="tabular-nums">
-                {fetch.done}/{fetch.total} kaynak · {fetch.newJobs.toLocaleString("tr-TR")} yeni ilan
+              <span className="flex gap-3">
+                <span>
+                  {fetch.done}/{fetch.total} kaynak
+                </span>
+                <span>{fetch.newJobs.toLocaleString("tr-TR")} yeni ilan</span>
               </span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-border">
-              <div className="h-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-1.5 overflow-hidden bg-grid">
+              <div className="h-full bg-lacivert transition-[width]" style={{ width: `${pct}%` }} />
             </div>
           </div>
         ) : finished ? (
-          <div className="flex items-center gap-1.5 text-[13px] text-success">
+          <div className="flex items-center gap-1.5 text-[13px] text-ok">
             <Check size={13} /> Bitti: {fetch.newJobs.toLocaleString("tr-TR")} yeni ilan{fetch.failed > 0 ? `, ${fetch.failed} kaynakta hata` : ""}.
           </div>
         ) : (
@@ -433,7 +438,7 @@ function FetchStep({ fetch }: { fetch: model.FetchProgress }) {
             İlanları şimdi çek
           </Button>
         )}
-        {err && <div className="mt-2 text-[12px] text-danger">{err}</div>}
+        {err && <div className="mt-2 text-[13px] text-risk">{err}</div>}
       </Card>
       <p className="text-[12px] text-subtle">Bitir'e basınca Gelen Kutusu açılır. Cmd/Ctrl+K ile her şeye hızlıca ulaşabilirsin.</p>
     </div>

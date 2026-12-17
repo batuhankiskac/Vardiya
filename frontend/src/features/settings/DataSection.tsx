@@ -105,7 +105,7 @@ export function DataSection() {
         Yedek: veritabanı kopyası, profile.yaml ve başvuru dosyaları tek zip'te. API anahtarları işletim sistemi anahtarlığında durur ve yedeğe girmez; yeni
         bilgisayarda anahtarları yeniden girmen gerekir.
       </p>
-      {error && <div className="mb-2 text-[12px] text-danger">{error}</div>}
+      {error && <div className="mb-2 text-[13px] text-risk">{error}</div>}
 
       {pending && (
         <div className="mb-3 border-l-2 border-warning bg-warning/8 px-4 py-3 text-[13px] leading-relaxed">

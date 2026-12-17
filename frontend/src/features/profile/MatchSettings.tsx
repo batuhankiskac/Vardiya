@@ -50,7 +50,7 @@ export function MatchSettings() {
           ]}
         />
       </Field>
-      <div className="space-y-2 rounded-lg border border-border bg-elevated p-3">
+      <div className="space-y-2 border-y border-grid py-3">
         <div className="text-[13px] font-semibold">Ön eleme (yerel ve ücretsiz)</div>
         <p className="text-[12px] text-muted">
           Gömme (embedding) varsa profil ile ilan arasındaki kosinüs benzerliği, yoksa Türkçe/İngilizce anahtar kelime örtüşmesi (BM25) kullanılır. Otomatik kipte yerel Ollama'da bge-m3 aranır (localhost:11434).

@@ -96,7 +96,7 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
             <div className="scroll-thin max-h-[50vh] space-y-1.5 overflow-auto pr-1">
               {props.length === 0 && <p className="text-[13px] text-subtle">Çevrilecek etiket yok (hepsi zaten aynı ya da teknoloji adı).</p>}
               {props.map((p) => (
-                <label key={p.key} className="flex items-center gap-2 rounded-sm border border-grid bg-panel/50 px-2.5 py-1.5">
+                <label key={p.key} className="flex items-center gap-2 rounded-sm border border-grid bg-paper px-2.5 py-1.5">
                   <input
                     type="checkbox"
                     checked={picked.has(p.key)}

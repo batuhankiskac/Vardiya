@@ -85,7 +85,7 @@ export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
             Kaydet
           </Button>
         </div>
-        {error && <p className="text-[12px] text-danger">{error}</p>}
+        {error && <p className="text-[13px] text-risk">{error}</p>}
       </div>
     </Dialog>
   );
