@@ -60,7 +60,7 @@ export function ProgramsPage({ active }: { active: boolean }) {
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={cn("flex shrink-0 items-center gap-3 px-4", headerClass)} style={dragStyle}>
-          <h1 className="text-[14px] font-semibold">Programlar</h1>
+          <h1 className="text-[24px] leading-none font-[750] tracking-tight">Programlar</h1>
           <div className="flex gap-1" style={noDragStyle}>
             <Button size="sm" variant="ghost" active={view === "timeline"} onClick={() => setView("timeline")}>
               Takvim

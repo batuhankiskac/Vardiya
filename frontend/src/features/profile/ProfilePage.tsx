@@ -219,7 +219,7 @@ export function ProfilePage() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">Profil</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Profil</h1>
         {dirty && <Badge tone="warning">Kaydedilmedi</Badge>}
         {!exists && !dirty && <Badge tone="outline">Profil henüz yok</Badge>}
         <span className="flex-1" />

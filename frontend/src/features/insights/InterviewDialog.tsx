@@ -27,7 +27,7 @@ function Outline({ q, facts }: { q: interview.Question; facts: Record<string, st
   ];
   return (
     <div className="rounded-md border border-border bg-panel/60 px-3 py-2">
-      <div className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">Cevap taslağı (STAR)</div>
+      <div className="mb-1 text-[13px] font-bold">Cevap taslağı (STAR)</div>
       <dl className="grid grid-cols-[3.5rem_1fr] gap-x-3 gap-y-1 text-[12.5px]">
         {rows
           .filter(([, v]) => v)

@@ -129,7 +129,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
           <ArrowLeft size={13} />
           Başvurular
         </Button>
-        <h1 className="selectable min-w-0 truncate text-[14px] font-semibold">{title}</h1>
+        <h1 className="selectable min-w-0 truncate text-[24px] leading-tight font-[750] tracking-tight">{title}</h1>
         {view && <Badge tone={view.status === "applied" ? "success" : view.status === "ready" ? "accent" : "neutral"}>{statusLabel[view.status] ?? view.status}</Badge>}
         {view && <Badge tone="outline">{view.lang === "tr" ? "Türkçe" : "English"}</Badge>}
         {view?.stale && <Badge tone="warning">Profil değişti</Badge>}

@@ -36,8 +36,8 @@ export function MarketTab({ active, onOpenJob }: { active: boolean; onOpenJob: (
         <Stat label="Bu hafta yeni" value={rep.newThisWeek} hint="son 7 gün" />
         <Stat label="Yakında kapanıyor" value={rep.closingSoon} hint="14 gün içinde son başvuru" />
       </div>
-      <section className="rounded-lg border border-border bg-panel/60 px-3.5 py-3">
-        <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">Haftalık yeni ilan (12 hafta)</h3>
+      <section className="border-t border-grid pt-4">
+        <h3 className="mb-2 text-[13px] font-bold">Haftalık yeni ilan (12 hafta)</h3>
         <Sparkline values={weekly} width={420} height={48} title="Haftalık yeni ilan sayısı" />
         <div className="mt-1 flex justify-between text-[10.5px] text-subtle">
           <span>{rep.weeks?.[0] ? formatDate(rep.weeks[0]) : ""}</span>
@@ -52,8 +52,8 @@ export function MarketTab({ active, onOpenJob }: { active: boolean; onOpenJob: (
         <BarList title="Şehre göre (ilk 10)" rows={rep.byCity ?? []} labelOf={(v) => v || "Belirtilmemiş"} className="col-span-2" />
       </div>
       {(rep.closing ?? []).length > 0 && (
-        <section className="rounded-lg border border-border bg-panel/60 px-3.5 py-3">
-          <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">Yakında kapanıyor</h3>
+        <section className="border-t border-grid pt-4">
+          <h3 className="mb-2 text-[13px] font-bold">Yakında kapanıyor</h3>
           <ul className="divide-y divide-border text-[12.5px]">
             {(rep.closing ?? []).map((c) => (
               <li key={c.id}>

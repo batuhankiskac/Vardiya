@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
+import { MatchSegments } from "../../components/MatchMeter";
 import { formatDate, relativeTime } from "../../lib/format";
 import { aggregatorSources, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
@@ -85,13 +86,13 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
   };
 
   return (
-    <section className="mt-4 rounded-lg border border-border bg-panel/60 px-3.5 py-3">
+    <section className="mt-6 border-t border-grid pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wide text-subtle uppercase">Ayrıştırılan bilgiler</h3>
+        <h3 className="text-[15px] font-bold">Ayrıştırılan bilgiler</h3>
         <Badge tone={done ? "success" : job.extractionStatus === "failed" ? "danger" : "outline"}>
           {extractionLabels[job.extractionStatus] ?? job.extractionStatus}
         </Badge>
-        {done && job.extractedAt && <span className="text-[11px] text-subtle">{formatDate(job.extractedAt)}</span>}
+        {done && job.extractedAt && <span className="text-[12px] text-subtle">{formatDate(job.extractedAt)}</span>}
         <Button size="sm" variant="ghost" className="ml-auto" active={editing} onClick={() => setEditing((v) => !v)} title="Çıkarılan alanları elle düzelt">
           <Pencil size={12} />
           Düzenle
@@ -109,35 +110,35 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
       </div>
       {editing && <FieldsEditor job={job} onChanged={onEdited} />}
       {(error || job.extractionStatus === "failed") && (
-        <div className="mt-2 flex items-start gap-1.5 text-[12px] text-danger">
+        <div className="mt-2 flex items-start gap-1.5 text-[13px] text-risk">
           <AlertCircle size={13} className="mt-0.5 shrink-0" />
           <span className="selectable">{error || job.extractionError}</span>
         </div>
       )}
       {!done && job.extractionStatus !== "failed" && !error && (
-        <p className="mt-2 text-[12px] text-subtle">
+        <p className="mt-2 text-[13px] text-muted">
           {job.extractionStatus === "queued" ? "Sırada, birazdan hazır olur." : "Bu ilan henüz ayrıştırılmadı: yetenekler, koşullar ve özet burada görünecek."}
         </p>
       )}
       {done && (
         <div className="mt-2.5 space-y-3">
-          {job.summary && <p className="selectable text-[13px] leading-relaxed">{job.summary}</p>}
+          {job.summary && <p className="selectable max-w-[72ch] text-[15px] leading-[1.55]">{job.summary}</p>}
           {skillsReq.length > 0 && (
             <div>
-              <div className="mb-1 text-[11px] text-subtle">Aranan yetenekler</div>
+              <div className="mb-1 text-[12px] font-semibold text-muted">Aranan yetenekler</div>
               <Chips items={skillsReq} tone="accent" />
             </div>
           )}
           {skillsNice.length > 0 && (
             <div>
-              <div className="mb-1 text-[11px] text-subtle">Artı olacak yetenekler</div>
+              <div className="mb-1 text-[12px] font-semibold text-muted">Artı olacak yetenekler</div>
               <Chips items={skillsNice} tone="outline" />
             </div>
           )}
           {(reqRows.length > 0 || other.length > 0) && (
             <div>
-              <div className="mb-1 text-[11px] text-subtle">Koşullar</div>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-[12.5px]">
+              <div className="mb-1 text-[12px] font-semibold text-muted">Koşullar</div>
+              <dl className="grid grid-cols-[140px_1fr] gap-x-4 gap-y-0.5 text-[13px]">
                 {reqRows.map(([k, v]) => (
                   <div key={k} className="contents">
                     <dt className="text-muted">{k}</dt>
@@ -146,7 +147,7 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
                 ))}
               </dl>
               {other.length > 0 && (
-                <ul className="selectable mt-1 list-disc space-y-0.5 pl-4 text-[12.5px]">
+                <ul className="selectable mt-1 list-disc space-y-0.5 pl-4 text-[13px]">
                   {other.map((o) => (
                     <li key={o}>{o}</li>
                   ))}
@@ -155,11 +156,11 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
             </div>
           )}
           {reqRows.length === 0 && other.length === 0 && skillsReq.length === 0 && (
-            <p className="text-[12px] text-subtle">İlanda belirgin bir koşul ya da yetenek bulunamadı.</p>
+            <p className="text-[13px] text-muted">İlanda belirgin bir koşul ya da yetenek bulunamadı.</p>
           )}
           {evidence.length > 0 && (
-            <details className="text-[12px]">
-              <summary className="cursor-default text-muted hover:text-fg">Kanıt alıntıları ({evidence.length})</summary>
+            <details className="text-[13px]">
+              <summary className="cursor-default rounded-sm text-muted hover:text-ink">Kanıt alıntıları ({evidence.length})</summary>
               <ul className="mt-1.5 space-y-1">
                 {evidence.map((e) => (
                   <li key={e.field} className="selectable">
@@ -213,17 +214,22 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
     return (
       <div className="flex min-w-0 flex-1 flex-col bg-bg">
         {header}
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-[13px] text-subtle">
+        <div className="flex flex-1 items-center justify-center px-8">
           {error ? (
-            <span className="text-danger">{error}</span>
+            <p className="max-w-[46ch] text-[13px] text-risk selectable">İlan açılamadı: {error}. Listeden yeniden seç.</p>
           ) : (
-            <>
-              <span>Ayrıntıları görmek için bir ilan seçin</span>
-              <span className="flex items-center gap-1 text-[12px]">
-                <Kbd>j</Kbd>
-                <Kbd>k</Kbd> gezin · <Kbd>/</Kbd> ara
+            <div className="flex max-w-[46ch] flex-col items-start gap-2 border-l-2 border-grid pl-4">
+              <span className="text-[15px] font-semibold">Ayrıntıları görmek için listeden bir ilan seç</span>
+              <span className="flex items-center gap-4 text-[13px] text-muted">
+                <span className="flex items-center gap-1">
+                  <Kbd>J</Kbd>
+                  <Kbd>K</Kbd> gez
+                </span>
+                <span className="flex items-center gap-1">
+                  <Kbd>/</Kbd> ara
+                </span>
               </span>
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -239,31 +245,95 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
     <div className="flex min-w-0 flex-1 flex-col bg-bg">
       {header}
       <ScrollArea ref={scrollRef} className="flex-1">
-        <div className="mx-auto max-w-[760px] px-6 pb-10">
-          <div className="selectable">
-            <div className="text-[12px] text-muted">
-              <span className="font-medium text-fg/80">{job.company}</span>
-              {job.department && <span> · {job.department}</span>}
+        <div className="max-w-[820px] px-8 pb-12">
+          <div className="selectable pt-1">
+            <div className="flex flex-wrap gap-x-3 text-[13px]">
+              <span className="font-semibold">{job.company}</span>
+              {job.department && <span className="text-muted">{job.department}</span>}
             </div>
-            <h1 className="mt-1 text-[19px] leading-snug font-semibold tracking-tight">{job.title}</h1>
-            <div className="mt-1 text-[12.5px] text-muted">{placeText(job)}</div>
+            <h1 className="mt-1 text-[24px] leading-tight font-[750] tracking-tight">{job.title}</h1>
+            <div className="mt-1 text-[13px] text-muted">{placeText(job)}</div>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <Badge tone={job.employmentType === "internship" ? "accent" : job.employmentType === "new_grad" ? "success" : "neutral"}>
-              {label(typeLabels, job.employmentType)}
-            </Badge>
-            <Badge tone={job.remote === "remote" ? "warning" : "outline"}>{label(remoteLabels, job.remote)}</Badge>
-            {job.country && <Badge tone="outline">{countryLabel(job.country)}</Badge>}
-            {job.roleCategory && job.roleCategory !== "other" && <Badge tone="outline">{label(roleLabels, job.roleCategory)}</Badge>}
-            {job.seniority && job.seniority !== "intern" && <Badge tone="outline">{label(seniorityLabels, job.seniority)}</Badge>}
-            <Badge tone="outline" title={isAggregator ? "İlan bu toplayıcıdan geldi; ilana git bağlantısı kaynağın sayfasıdır" : undefined}>
-              {isAggregator ? "via " : ""}
-              {label(sourceLabels, job.source)}
-            </Badge>
+          {/* The memorable thing: the segmented match bar, filling once per opened job. */}
+          <div className="mt-4 flex items-center gap-4">
+            {job.matchStatus === "ranked" ? (
+              <>
+                <MatchSegments key={job.id} score={job.matchScore} stale={job.matchStale} />
+                <span className="shrink-0 text-[15px]">
+                  <span className="font-bold">{Math.round(job.matchScore)}</span>
+                  <span className="text-muted"> / 100 uygunluk</span>
+                </span>
+              </>
+            ) : (
+              <>
+                <div aria-hidden className="h-2.5 w-full max-w-[320px] border border-dashed border-grid-strong" />
+                <span className="shrink-0 text-[13px] text-muted">{job.matchStatus === "filtered_out" ? "Sert filtreyle elendi" : "Henüz puanlanmadı"}</span>
+              </>
+            )}
+          </div>
+
+          <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-2.5 text-[13px]">
+            <div>
+              <dt className="text-[12px] text-muted">Tür</dt>
+              <dd>{label(typeLabels, job.employmentType)}</dd>
+            </div>
+            <div>
+              <dt className="text-[12px] text-muted">Çalışma şekli</dt>
+              <dd>{label(remoteLabels, job.remote)}</dd>
+            </div>
+            {job.country && (
+              <div>
+                <dt className="text-[12px] text-muted">Ülke</dt>
+                <dd>{countryLabel(job.country)}</dd>
+              </div>
+            )}
+            {job.roleCategory && job.roleCategory !== "other" && (
+              <div>
+                <dt className="text-[12px] text-muted">Rol</dt>
+                <dd>{label(roleLabels, job.roleCategory)}</dd>
+              </div>
+            )}
+            {job.seniority && job.seniority !== "intern" && (
+              <div>
+                <dt className="text-[12px] text-muted">Kıdem</dt>
+                <dd>{label(seniorityLabels, job.seniority)}</dd>
+              </div>
+            )}
+            <div title={isAggregator ? "İlan bu toplayıcıdan geldi; ilana git bağlantısı kaynağın sayfasıdır" : undefined}>
+              <dt className="text-[12px] text-muted">{isAggregator ? "Toplayıcı kaynak" : "Kaynak"}</dt>
+              <dd>{label(sourceLabels, job.source)}</dd>
+            </div>
+            {job.postedAt && (
+              <div>
+                <dt className="text-[12px] text-muted">Yayın</dt>
+                <dd>
+                  {formatDate(job.postedAt)} <span className="text-muted">({relativeTime(job.postedAt)})</span>
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-[12px] text-muted">İlk görülme</dt>
+              <dd>{formatDate(job.firstSeenAt)}</dd>
+            </div>
+            {job.deadlineAt && (
+              <div>
+                <dt className="text-[12px] text-muted">Son başvuru</dt>
+                <dd className="font-semibold">{formatDate(job.deadlineAt)}</dd>
+              </div>
+            )}
+            {job.salaryText && (
+              <div>
+                <dt className="text-[12px] text-muted">Ücret</dt>
+                <dd className="selectable">{job.salaryText}</dd>
+              </div>
+            )}
+          </dl>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 empty:hidden">
             <ProgramBadge company={job.company} title={job.title} />
             {job.closed && <Badge tone="danger">Kapandı</Badge>}
-            {saved && <Badge tone="warning">Kaydedildi</Badge>}
+            {saved && <Badge tone="accent">Kaydedildi</Badge>}
             {hidden && <Badge tone="neutral">Gizlendi</Badge>}
           </div>
 
@@ -313,40 +383,15 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
             </Button>
           </div>
 
-          <section className="mt-4 rounded-lg border border-border bg-panel/60 px-3.5 py-3">
-            <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">Takip</h3>
+          <section className="mt-6 border-t border-grid pt-4">
+            <h3 className="mb-2 text-[15px] font-bold">Takip</h3>
             <TrackingBox jobId={job.id} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           </section>
 
           <MatchPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
 
-          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[12px]">
-            {job.postedAt && (
-              <>
-                <dt className="text-subtle">Yayın</dt>
-                <dd>
-                  {formatDate(job.postedAt)} <span className="text-subtle">({relativeTime(job.postedAt)})</span>
-                </dd>
-              </>
-            )}
-            <dt className="text-subtle">İlk görülme</dt>
-            <dd>{formatDate(job.firstSeenAt)}</dd>
-            {job.deadlineAt && (
-              <>
-                <dt className="text-subtle">Son başvuru</dt>
-                <dd>{formatDate(job.deadlineAt)}</dd>
-              </>
-            )}
-            {job.salaryText && (
-              <>
-                <dt className="text-subtle">Ücret</dt>
-                <dd className="selectable">{job.salaryText}</dd>
-              </>
-            )}
-          </dl>
-
-          <Separator className="my-5" />
+          <h3 className="mt-6 border-t border-grid pt-4 pb-2 text-[15px] font-bold">İlan metni</h3>
 
           {job.descriptionHtml ? (
             <div
@@ -356,18 +401,18 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
               dangerouslySetInnerHTML={{ __html: job.descriptionHtml }}
             />
           ) : (
-            <p className="text-[13px] text-subtle">Bu ilan için açıklama yok. Ayrıntılar için ilana gidin.</p>
+            <p className="text-[13px] text-muted">Bu ilan için açıklama yok. Ayrıntılar için "İlana git" ile kaynağı aç.</p>
           )}
 
           {extraPostings.length > 0 && (
             <div className="mt-6">
-              <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">Aynı ilanın diğer bağlantıları</h3>
-              <ul className="space-y-0.5 text-[12px]">
+              <h3 className="mb-1 text-[15px] font-bold">Aynı ilanın diğer bağlantıları</h3>
+              <ul className="space-y-0.5 text-[13px]">
                 {extraPostings.map((p) => (
                   <li key={p.source + p.sourceId}>
                     <button
                       type="button"
-                      className={cn("text-accent hover:underline cursor-default", !p.active && "line-through opacity-60")}
+                      className={cn("rounded-sm text-lacivert hover:underline cursor-default", !p.active && "line-through opacity-60")}
                       onClick={() => openExternal(p.url)}
                     >
                       {p.url}
@@ -379,7 +424,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           )}
         </div>
       </ScrollArea>
-      <InterviewDialog jobId={job.id} title={`${job.company} · ${job.title}`} open={dialog === "interview"} onClose={() => setDialog(null)} />
+      <InterviewDialog jobId={job.id} title={`${job.company}: ${job.title}`} open={dialog === "interview"} onClose={() => setDialog(null)} />
       <CompanyDialog jobId={job.id} open={dialog === "company"} onClose={() => setDialog(null)} />
     </div>
   );

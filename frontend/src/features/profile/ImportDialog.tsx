@@ -106,7 +106,7 @@ export function ImportDialog({ open, onClose, onApplied }: Props) {
           <div className="scroll-thin max-h-[52vh] space-y-4 overflow-auto pr-1">
             {grouped.map(([section, list]) => (
               <section key={section}>
-                <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">{sectionLabels[section] ?? section}</h3>
+                <h3 className="mb-1 text-[13px] font-bold">{sectionLabels[section] ?? section}</h3>
                 <div className="space-y-1.5">
                   {list.map((c) => (
                     <label key={c.key} className="flex cursor-default items-start gap-2 rounded-md border border-border/70 bg-panel/50 px-2.5 py-2">

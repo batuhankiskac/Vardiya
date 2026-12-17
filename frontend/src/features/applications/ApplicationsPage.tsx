@@ -58,7 +58,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">Başvurular</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Başvurular</h1>
         {rows && <span className="text-[12px] text-subtle">{rows.length}</span>}
       </div>
       <ScrollArea className="flex-1">

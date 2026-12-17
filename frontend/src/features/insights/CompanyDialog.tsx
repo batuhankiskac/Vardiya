@@ -94,7 +94,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
               )}
             </div>
             <section>
-              <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">Havuzdaki ilanları</h3>
+              <h3 className="mb-1 text-[13px] font-bold">Havuzdaki ilanları</h3>
               <ul className="divide-y divide-border rounded-md border border-border text-[12.5px]">
                 {jobs.map((j) => (
                   <li key={j.id} className={"flex items-center gap-2 px-3 py-1.5" + (j.id === jobId ? " bg-selected/60" : "")}>
@@ -111,7 +111,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
               </ul>
             </section>
             <section>
-              <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">Notlarım</h3>
+              <h3 className="mb-1 text-[13px] font-bold">Notlarım</h3>
               <TextArea rows={4} value={notes} placeholder="Bu şirket hakkında notların: kültür, tanıdıklar, mülakat deneyimi…" onChange={(e) => { setNotes(e.target.value); setSavedAt(false); }} />
               <div className="mt-1.5 flex items-center gap-2">
                 <Button size="sm" variant="outline" disabled={saving || notes.trim() === card.notes} onClick={saveNotes}>

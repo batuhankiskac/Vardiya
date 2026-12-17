@@ -125,7 +125,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
                 />
                 <span className="min-w-0 flex-1 text-[12.5px]">
                   <span className="flex items-center gap-1.5">
-                    <span className="text-[11px] tracking-wide text-subtle uppercase">{w.item}</span>
+                    <span className="text-[12px] font-semibold text-muted">{w.item}</span>
                     <Badge tone="outline">{w.why}</Badge>
                   </span>
                   <span className="selectable block">{w.text}</span>
@@ -152,7 +152,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           <div className="scroll-thin max-h-[54vh] space-y-4 overflow-auto pr-1">
             {questions.map((b) => (
               <section key={b.id} className="rounded-md border border-border/70 bg-panel/50 p-2.5">
-                <div className="mb-1.5 text-[11px] tracking-wide text-subtle uppercase">{byId.get(b.id)?.item}</div>
+                <div className="mb-1.5 text-[12px] font-semibold text-muted">{byId.get(b.id)?.item}</div>
                 <p className="selectable mb-2 text-[12.5px] font-medium">{byId.get(b.id)?.text}</p>
                 <div className="space-y-2">
                   {(b.questions ?? []).map((q, i) => (
@@ -189,7 +189,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
             {proposals.length === 0 && <p className="text-[12.5px] text-subtle">Cevap yazılmadığı için öneri çıkmadı.</p>}
             {proposals.map((p) => (
               <div key={p.bulletId} className="rounded-md border border-border/70 bg-panel/50 p-2.5">
-                <label className="mb-1.5 flex items-center gap-2 text-[11px] tracking-wide text-subtle uppercase">
+                <label className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-muted">
                   <input
                     type="checkbox"
                     checked={accepted.has(p.bulletId)}

@@ -150,7 +150,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             const err = flags.some((f) => f.severity === "error");
             return (
               <div key={d.factId}>
-                {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[11px] font-medium tracking-wide text-subtle uppercase">{bv.item}</div>}
+                {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[12px] font-semibold text-muted">{bv.item}</div>}
                 <div className={cn("rounded-md border bg-panel/50 p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
                   <div className="mb-1 flex items-center gap-1.5">
                     <code className="rounded bg-hover px-1 text-[11px] text-muted">{d.factId}</code>

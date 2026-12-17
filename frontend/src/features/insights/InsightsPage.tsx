@@ -21,7 +21,7 @@ export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">İçgörüler</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">İçgörüler</h1>
       </div>
       <div className="flex shrink-0 items-center gap-1 border-b border-border px-4">
         {tabs.map((t) => (

@@ -42,8 +42,8 @@ export function FieldsEditor({ job, onChanged }: Props) {
   );
 
   return (
-    <div className="mt-3 rounded-md border border-border bg-elevated p-3">
-      <p className="mb-2 text-[11.5px] text-subtle">Elle girdiğin değer kalıcıdır: yeniden ayrıştırma ve pano yenilemesi bunu ezmez; sert filtreler bu değerleri kullanır.</p>
+    <div className="mt-3 border-l-2 border-lacivert py-1 pl-3">
+      <p className="mb-2 max-w-[72ch] text-[12px] text-muted">Elle girdiğin değer kalıcıdır: yeniden ayrıştırma ve pano yenilemesi bunu ezmez; sert filtreler bu değerleri kullanır.</p>
       <div className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5">
         <Row field="employment_type" label="Çalışma türü">
           <Select value={job.employmentType} onValueChange={(v) => save("employment_type", v)} options={opts(typeLabels)} />
@@ -88,7 +88,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
           {text("gpa_min", req.gpaMin ? String(req.gpaMin) : "", "2.5")}
         </Row>
       </div>
-      {error && <div className="selectable mt-2 text-[12px] text-danger">{error}</div>}
+      {error && <div className="selectable mt-2 text-[13px] text-risk">{error}</div>}
     </div>
   );
 }

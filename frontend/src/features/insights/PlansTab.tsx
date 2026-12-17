@@ -58,7 +58,7 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
         </div>
       )}
       {(plan.weeks ?? []).map((w) => (
-        <section key={w.week} className="rounded-lg border border-border bg-panel/60 px-3.5 py-3">
+        <section key={w.week} className="border-t border-grid pt-4">
           <h3 className="text-[12.5px] font-semibold">
             {w.week}. hafta <span className="font-normal text-muted">· {w.goal}</span>
           </h3>
@@ -175,7 +175,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   return (
     <div className="grid grid-cols-[200px_1fr] gap-4">
       <aside className="space-y-1">
-        <h3 className="text-[11px] font-semibold tracking-wide text-subtle uppercase">Kayıtlı planlar</h3>
+        <h3 className="text-[13px] font-bold">Kayıtlı planlar</h3>
         {saved.length === 0 && <p className="text-[12px] text-subtle">Henüz kayıtlı plan yok. "Beceriler" sekmesinden bir eksik beceri için plan oluştur.</p>}
         {saved.map((p) => {
           const pct = p.total > 0 ? Math.round(((p.done ?? []).length / p.total) * 100) : 0;

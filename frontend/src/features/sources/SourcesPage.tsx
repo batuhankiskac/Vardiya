@@ -82,7 +82,7 @@ export function SourcesPage({ progress }: Props) {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-3 px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">Kaynaklar</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Kaynaklar</h1>
         <span className="text-[12px] text-muted tabular-nums">
           {rows.length} kaynak · {totalJobs.toLocaleString("tr-TR")} açık ilan
           {failing > 0 && <span className="text-danger"> · {failing} hatalı</span>}
@@ -136,7 +136,7 @@ export function SourcesPage({ progress }: Props) {
       )}
       {error && <div className="px-4 pb-2 text-[12px] text-danger">{error}</div>}
       {yt && (
-        <div className="mx-4 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-panel/60 px-3.5 py-2.5 text-[12.5px]">
+        <div className="mx-4 mb-3 flex flex-wrap items-center gap-3 border-t border-grid pt-3 text-[12.5px]">
           <div>
             <div className="font-medium">Youthall</div>
             <div className="text-[11.5px] text-subtle">Staj ve yetenek programları · sitemap + sayfa verisi (JSON-LD) · en az 2 sn arayla, artımlı</div>
@@ -182,7 +182,7 @@ export function SourcesPage({ progress }: Props) {
               </div>
               <table className="w-full border-collapse text-[12.5px]">
                 <thead>
-                  <tr className="text-left text-[11px] tracking-wide text-subtle uppercase">
+                  <tr className="text-left text-[12px] font-semibold text-muted">
                     <th className="w-8 pl-4" />
                     <th className="px-2 py-1.5 font-semibold">Kaynak</th>
                     <th className="px-2 py-1.5 font-semibold">Tür</th>

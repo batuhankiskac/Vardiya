@@ -84,7 +84,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   };
 
   return (
-    <div className="shrink-0 border-b border-border px-3 py-1.5">
+    <div className="shrink-0 border-b border-grid bg-paper px-3 py-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <Button size="sm" variant="outline" disabled={busy || selectedId == null} onClick={extractSelected} title="Seçili ilanı ayrıştır">
           <Sparkles size={12} />
@@ -104,7 +104,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
         </Button>
       </div>
       {confirm !== null && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-2 py-1.5 text-[12px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
           <span>
             {confirm.toLocaleString("tr-TR")} ilan seçili sağlayıcıya gönderilecek (kota/maliyet kullanır).
           </span>
@@ -119,7 +119,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
       <div className="mt-0.5 flex items-center justify-between gap-2">
         <Checkbox checked={auto} onChange={toggleAuto} label="Yeni ilanları otomatik ayrıştır" />
       </div>
-      {msg && <div className="px-1.5 pb-0.5 text-[11.5px] text-muted">{msg}</div>}
+      {msg && <div className="px-1.5 pb-0.5 text-[12px] text-muted selectable">{msg}</div>}
       <AddUrlDialog open={addOpen} onClose={() => setAddOpen(false)} onAdded={onAdded} />
       <EmailImportDialog open={emailOpen} onClose={() => setEmailOpen(false)} onAdded={onQueued} />
     </div>

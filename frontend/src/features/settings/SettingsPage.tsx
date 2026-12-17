@@ -130,7 +130,7 @@ export function SettingsPage() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">Ayarlar</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Ayarlar</h1>
       </div>
       <ScrollArea className="flex-1">
         <div className="mx-auto max-w-[860px] px-6 pb-12">
@@ -282,7 +282,7 @@ export function SettingsPage() {
               <div className="overflow-hidden rounded-lg border border-border bg-elevated">
                 <table className="w-full border-collapse text-[12.5px]">
                   <thead>
-                    <tr className="text-left text-[11px] tracking-wide text-subtle uppercase">
+                    <tr className="text-left text-[12px] font-semibold text-muted">
                       <th className="px-4 py-2 font-semibold">Sağlayıcı</th>
                       <th className="px-2 py-2 font-semibold">Model</th>
                       <th className="px-2 py-2 text-right font-semibold">Çağrı</th>

@@ -214,10 +214,10 @@ body {
 /* The detail match bar fills once when a job opens. */
 @keyframes match-fill {
   from {
-    transform: scaleX(0);
+    clip-path: inset(0 100% 0 0);
   }
   to {
-    transform: scaleX(1);
+    clip-path: inset(0 0 0 0);
   }
 }
 .anim-pop {
@@ -227,7 +227,6 @@ body {
   animation: fade-in 120ms ease-out;
 }
 .anim-fill {
-  transform-origin: left center;
   animation: match-fill 200ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {

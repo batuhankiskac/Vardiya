@@ -60,7 +60,7 @@ export function TrackerPage({ active }: { active: boolean }) {
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={cn("flex shrink-0 items-center gap-3 px-4", headerClass)} style={dragStyle}>
-          <h1 className="text-[14px] font-semibold">Takip</h1>
+          <h1 className="text-[24px] leading-none font-[750] tracking-tight">Takip</h1>
           <div className="flex gap-1" style={noDragStyle}>
             {views.map((v) => (
               <Button key={v.id} size="sm" variant="ghost" active={view === v.id} onClick={() => setView(v.id)}>

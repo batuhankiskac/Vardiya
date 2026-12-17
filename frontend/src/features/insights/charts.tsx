@@ -4,8 +4,8 @@ import { cn } from "../../lib/cn";
 export function BarList({ title, rows, labelOf, max, className }: { title: string; rows: Array<{ value: string; count: number }>; labelOf?: (v: string) => string; max?: number; className?: string }) {
   const top = max ?? Math.max(1, ...rows.map((r) => r.count));
   return (
-    <section className={cn("rounded-lg border border-border bg-panel/60 px-3.5 py-3", className)}>
-      <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">{title}</h3>
+    <section className={cn("border-t border-grid pt-4", className)}>
+      <h3 className="mb-2 text-[13px] font-bold">{title}</h3>
       {rows.length === 0 && <p className="text-[12px] text-subtle">Veri yok.</p>}
       <ul className="space-y-1">
         {rows.map((r) => (
@@ -42,7 +42,7 @@ export function Sparkline({ values, width = 96, height = 22, className, title }:
 /** A number with a caption. */
 export function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
   return (
-    <div className="rounded-lg border border-border bg-panel/60 px-3.5 py-2.5">
+    <div className="border-t border-grid pt-3">
       <div className="text-[20px] leading-tight font-semibold tabular-nums">{value}</div>
       <div className="text-[11.5px] text-muted">{label}</div>
       {hint && <div className="text-[11px] text-subtle">{hint}</div>}

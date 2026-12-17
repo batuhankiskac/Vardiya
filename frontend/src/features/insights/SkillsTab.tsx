@@ -93,8 +93,8 @@ export function SkillsTab({ active, onPlan }: Props) {
           {!rep.hasProfile && <p className="rounded-md bg-warning/10 px-3 py-2 text-[12.5px] text-warning">Profilin boş: hangi yeteneklere sahip olduğun karşılaştırılamıyor.</p>}
 
           {rep.hasProfile && (rep.missing ?? []).length > 0 && (
-            <section className="rounded-lg border border-border bg-panel/60 px-3.5 py-3">
-              <h3 className="mb-0.5 text-[11px] font-semibold tracking-wide text-subtle uppercase">En çok aranan, profilinde olmayanlar</h3>
+            <section className="border-t border-grid pt-4">
+              <h3 className="mb-0.5 text-[13px] font-bold">En çok aranan, profilinde olmayanlar</h3>
               <p className="mb-2 text-[11.5px] text-subtle">Bir beceri için öneri niteliğinde 2-6 haftalık öğrenme planı oluşturabilirsin.</p>
               <ul className="divide-y divide-border">
                 {(rep.missing ?? []).slice(0, 8).map((s) => (
@@ -114,8 +114,8 @@ export function SkillsTab({ active, onPlan }: Props) {
             </section>
           )}
 
-          <section className="rounded-lg border border-border bg-panel/60 px-3.5 py-3">
-            <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">Aranan yetenekler</h3>
+          <section className="border-t border-grid pt-4">
+            <h3 className="mb-2 text-[13px] font-bold">Aranan yetenekler</h3>
             {skills.length === 0 && <p className="text-[12.5px] text-subtle">Bu kapsamda ayrıştırılmış yetenek yok.</p>}
             <ul className="space-y-1">
               {rows.map((s) => (

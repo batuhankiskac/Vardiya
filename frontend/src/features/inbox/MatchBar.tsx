@@ -70,7 +70,7 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
   const topN = status?.settings.topN ?? 40;
 
   return (
-    <div className="shrink-0 border-b border-border px-3 py-1.5">
+    <div className="shrink-0 border-b border-grid bg-paper px-3 py-1.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <Button size="sm" variant="outline" disabled={busy || progress.active || !!noProfile} onClick={ask} title="Listedeki ilanları profile göre eşleştir">
           <Target size={12} />
@@ -82,9 +82,9 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         </Button>
         {progress.active && (
           <>
-            <span className="flex items-center gap-1.5 text-[11.5px] text-muted tabular-nums">
+            <span className="flex items-center gap-1.5 text-[12px] text-muted">
               <Loader2 size={11} className="animate-spin" />
-              {progress.phase === "rerank" ? `puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress.phase === "prefilter" ? "ön eleme…" : "filtreleniyor…"}
+              {progress.phase === "rerank" ? `Puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress.phase === "prefilter" ? "Ön eleme…" : "Filtreleniyor…"}
             </span>
             <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title="Durdur">
               <X size={12} />
@@ -93,16 +93,16 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         )}
       </div>
       {noProfile && (
-        <div className="mt-1.5 text-[12px] text-muted">
+        <div className="mt-1.5 text-[13px] text-muted">
           Eşleştirmek için önce{" "}
-          <button type="button" className="cursor-default text-accent hover:underline" onClick={onOpenProfile}>
+          <button type="button" className="cursor-default rounded-sm font-semibold text-lacivert hover:underline" onClick={onOpenProfile}>
             profilini doldur
           </button>
           .
         </div>
       )}
       {status && status.stale > 0 && !progress.active && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-2 py-1 text-[12px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1 text-[13px]">
           <span>Profil değişti: {status.stale} sonuç eski.</span>
           <Button size="sm" variant="primary" disabled={busy} onClick={ask}>
             Yeniden eşleştir
@@ -110,7 +110,7 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         </div>
       )}
       {confirm !== null && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-2 py-1.5 text-[12px]">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
           <span>
             {confirm.toLocaleString("tr-TR")} ilan elenip ön elemeden geçirilecek (yerel, ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanacak (kota/maliyet kullanır).
           </span>
@@ -130,8 +130,8 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         />
         <Checkbox checked={!!filter.hideFilteredOut} onChange={(on) => setFilter({ ...filter, hideFilteredOut: on } as model.JobFilter)} label="Elenenleri gizle" />
       </div>
-      {(msg || (!progress.active && progress.summary)) && <div className="px-1.5 pb-0.5 text-[11.5px] text-muted selectable">{msg || progress.summary}</div>}
-      {!progress.active && progress.lastError && !msg && <div className="px-1.5 pb-0.5 text-[11.5px] text-danger selectable">{progress.lastError}</div>}
+      {(msg || (!progress.active && progress.summary)) && <div className="px-1.5 pb-0.5 text-[12px] text-muted selectable">{msg || progress.summary}</div>}
+      {!progress.active && progress.lastError && !msg && <div className="px-1.5 pb-0.5 text-[12px] text-risk selectable">{progress.lastError}</div>}
     </div>
   );
 }

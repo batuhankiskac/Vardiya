@@ -64,7 +64,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
           </div>
 
           <section>
-            <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">Başvuru dönemi</h3>
+            <h3 className="mb-1 text-[13px] font-bold">Başvuru dönemi</h3>
             <div>{windowText(it)}</div>
             {it.window.confidence !== "verified" && it.window.source && (
               <p className="mt-0.5 text-[12px] text-muted">Kaynak: {it.window.source}. Resmi duyuru çıkınca kesin tarihi aşağıdan gir.</p>
@@ -82,7 +82,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
           </section>
 
           <section className="space-y-1">
-            <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">Koşullar</h3>
+            <h3 className="mb-1 text-[13px] font-bold">Koşullar</h3>
             {p.location && <div>Yer: {p.location}</div>}
             {p.classes && p.classes.length > 0 && <div>Sınıf: {p.classes.join(", ")}{p.newGradOk ? " ve yeni mezun" : ""}</div>}
             {(!p.classes || p.classes.length === 0) && p.newGradOk && <div>Yeni mezunlara açık</div>}
@@ -97,7 +97,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
           </section>
 
           <section className="space-y-2">
-            <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">Takip</h3>
+            <h3 className="mb-1 text-[13px] font-bold">Takip</h3>
             {it.tracking.tracked ? (
               <>
                 <Select value={lead} onValueChange={setLead} options={leadOptions} />
