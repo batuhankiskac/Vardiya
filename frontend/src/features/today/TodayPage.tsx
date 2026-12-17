@@ -75,7 +75,7 @@ function Section({ title, right, children }: { title: string; right?: React.Reac
 }
 
 /** Row grid: time/date column | what | action. */
-const rowClass = "grid grid-cols-[120px_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-grid py-2";
+const rowClass = "grid grid-cols-[120px_minmax(0,1fr)_auto] items-center gap-x-4 border-b border-grid py-2 tabular-nums";
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="py-3 text-[13px] text-muted">{children}</p>;
@@ -284,7 +284,7 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
           {/* The day's one big figure. */}
           <div className="flex flex-wrap items-end gap-x-10 gap-y-3 pt-6">
             <div className="flex items-end gap-3">
-              <span className="text-[34px] leading-none font-[750] tracking-tight">{data ? matches.length : "–"}</span>
+              <span className="text-[34px] leading-none font-[750] tracking-tight tabular-nums">{data ? matches.length : "–"}</span>
               <span className="pb-1 text-[15px] font-semibold">yeni ve uygun ilan</span>
             </div>
             {data && (

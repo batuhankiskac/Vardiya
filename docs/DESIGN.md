@@ -72,3 +72,38 @@ labels above headings, no "A · B · C" meta strings (use spacing/columns or a s
 - Near-black + single bright accent → dark theme is blue-tinted ink with a yellow that carries meaning, and the light theme is primary
   quality, not an afterthought; kept, justified by the hi-vis vest/roster subject.
 - Middle-dot meta strings, caps eyebrows, mono labels → explicitly banned above (current UI has them; remove).
+
+## Decisions during build
+- **Surface mapping.** The working area (lists, detail, settings) is *sheet*; *paper* is the recessed ground: rail, toolbars,
+  filter column, status bar, palette footer. Old role names (`bg`, `panel`, `accent`, `danger`…) stay as aliases of the roster
+  tokens in `@theme`, so every utility reads one palette; new code uses `paper/sheet/ink/grid/lacivert/hivis/ok/risk`.
+- **Extra tokens the plan left open.** `ink-muted` is a solid ~70% ink (#545C6A light, #9BA2AD dark) instead of 62% so muted meta
+  text stays ≥ 4.5:1 on paper; `ink-subtle` (#6A7280 / #858D9A) is only for low-value meta (≥ 4.2:1 on paper, ≥ 4.5:1 on sheet).
+  `warn` (#8C5E00 / #E0B451) carries "attention" text (stale profile, closing soon) so hi-vis never becomes text. `grid-strong`
+  (#9AA2AE / #4A5568) outlines inputs and checkboxes, because grid on sheet is too faint for a control boundary. `field` (white /
+  paper-dark) is the input fill.
+- **Contrast checked:** ink on paper/sheet ≥ 12:1 both themes; lacivert on sheet 8.2:1 (light) / 7.1:1 (dark); white on lacivert
+  8.6:1, dark ink on dark lacivert 7.9:1; risk on sheet 5.4:1; ok on sheet 4.8:1 light (on paper 4.3:1, kept as the plan's value,
+  used for short status words only); hi-vis only as fill with ink text (#1B2433 on #F2C230 ≈ 10:1).
+- **Focus** lives in `@layer base` (2px hi-vis outline, 1px ink ring via box-shadow) so the palette's own field can opt out;
+  kit components no longer carry their own focus rings. Native checkboxes take `accent-color: lacivert`.
+- **Tabular figures** are per element (`td/th/dd` and `tabular-nums`), not on body: Schibsted's tabular punctuation spaced out
+  prose ("0 . 5").
+- **Hi-vis is used for:** the match bars, the rail/palette/punch notch, the Gantt now-line and its "Bugün" tag, the focus ring,
+  the "+N new" count on saved views, and flag counts on the package tabs (things to review). Nothing else.
+- **Match bar:** list rows get a 4px vertical bar of 5 segments filling from the bottom (dashed outline when unscored, 50% when
+  stale); the detail sheet gets a 10-segment bar that reveals with a 200ms clip-path fill, keyed by job id, off under reduced
+  motion. Unscored jobs show an empty dashed bar with "Henüz puanlanmadı". The score badge colours were dropped in favour of
+  the number in ink next to the bar.
+- **Inbox filters** stay a facet column (too many facets with counts for a toolbar) but it folds: a "Filtreler" toggle in the list
+  toolbar, remembered in localStorage, folded by default under 1280px so the detail sheet keeps room at 1024×680. The list column
+  is `clamp(320px, 32vw, 420px)`.
+- **Rail** collapses to icons (52px) with a toggle at the bottom, remembered in localStorage.
+- **Crowded headers** (Programlar, Profil, package screen) split into a title row and a paper toolbar row underneath.
+- **Tabs** are a shared kit component (`ui/tabs.tsx`): ink label over a 2px lacivert rule; inline variant for header switches.
+- **Settings** groups keep form panels only where a form is being edited (provider form: 6px paper panel); everything else is
+  ruled rows.
+- **Copy:** "Başvuruldu" button became "Başvurdum", "Hazır" became "Hazır olarak işaretle"; e-mail source labels read
+  "LinkedIn (e-posta)"; empty states and load errors name the fix. The "→" left in the TranslateDialog (base → translation) and
+  the keyword-filter hint, and the "›" in tracking history, are data glyphs, not button decoration.
+- **Not changed:** behaviour, bindings, Go code; the window minimum in Go is still 960×600 (the layout was checked at 1024×680).

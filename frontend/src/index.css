@@ -145,7 +145,6 @@ body {
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.45;
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   overflow: hidden;
@@ -171,6 +170,17 @@ body {
 input[type="checkbox"],
 input[type="radio"] {
   accent-color: var(--lacivert);
+}
+
+/*
+ * Tabular figures where numbers line up (tables, label/value grids). Applied
+ * per element rather than on body: tabular punctuation spaces out prose.
+ */
+td,
+th,
+dd,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Text the user may want to copy. */

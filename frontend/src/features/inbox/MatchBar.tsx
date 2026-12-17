@@ -82,7 +82,7 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         </Button>
         {progress.active && (
           <>
-            <span className="flex items-center gap-1.5 text-[12px] text-muted">
+            <span className="flex items-center gap-1.5 text-[12px] text-muted tabular-nums">
               <Loader2 size={11} className="animate-spin" />
               {progress.phase === "rerank" ? `Puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress.phase === "prefilter" ? "Ön eleme…" : "Filtreleniyor…"}
             </span>

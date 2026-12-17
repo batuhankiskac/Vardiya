@@ -285,12 +285,14 @@ export default function App() {
             (progress.running ? (
               <div className="flex items-center gap-1.5 text-muted">
                 <Loader2 size={12} className="animate-spin" />
-                Çekiliyor {progress.done}/{progress.total}
+                <span className="tabular-nums">
+                  Çekiliyor {progress.done}/{progress.total}
+                </span>
               </div>
             ) : (
               <div className="flex flex-col leading-tight">
                 <span>Sürüm 0.5</span>
-                <span>Veriler bu bilgisayarda</span>
+                <span>Yerel veri</span>
               </div>
             ))}
           <div className={cn("flex gap-1", railCollapsed && "flex-col")}>
@@ -300,7 +302,7 @@ export default function App() {
               className="flex h-6 cursor-default items-center rounded-sm border border-grid-strong/60 px-1.5 text-[11px] font-semibold text-muted hover:text-ink"
               title="Komut paleti"
             >
-              {mod}K
+              {isMac ? "⌘K" : "Ctrl K"}
             </button>
             <button
               type="button"

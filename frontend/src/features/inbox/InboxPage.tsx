@@ -57,9 +57,11 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // The facet column can fold away so the detail sheet keeps its width on small windows.
   const [filtersOpen, setFiltersOpen] = useState(() => {
     try {
-      return localStorage.getItem(FILTERS_KEY) !== "0";
+      const v = localStorage.getItem(FILTERS_KEY);
+      // No stored choice yet: open on roomy windows, folded on small ones.
+      return v === null ? window.innerWidth >= 1280 : v !== "0";
     } catch {
-      return true;
+      return window.innerWidth >= 1280;
     }
   });
   const toggleFilters = () =>
@@ -328,7 +330,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           </Button>
           <span className="flex flex-1 items-center gap-1.5">
             {jobs.loading && <Loader2 size={12} className="animate-spin" />}
-            <span className="font-semibold text-ink">{jobs.total.toLocaleString("tr-TR")}</span> ilan
+            <span className="font-semibold text-ink tabular-nums">{jobs.total.toLocaleString("tr-TR")}</span> ilan
           </span>
           <Select
             className="w-[150px]"

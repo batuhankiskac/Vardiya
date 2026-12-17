@@ -48,7 +48,7 @@ export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
                   +{v.new}
                 </span>
               )}
-              <span className="text-[12px] text-subtle">{v.total}</span>
+              <span className="text-[12px] text-subtle tabular-nums">{v.total}</span>
             </span>
           </div>
         ))}

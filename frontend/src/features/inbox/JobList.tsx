@@ -51,7 +51,7 @@ export function ExtractionMark({ status }: { status: string }) {
 export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
   if (j.matchStatus === "ranked") {
     return (
-      <span className={cn("w-7 text-right text-[13px] font-bold", j.matchStale && "text-subtle")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
+      <span className={cn("w-7 text-right text-[13px] font-bold tabular-nums", j.matchStale && "text-subtle")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
         {Math.round(j.matchScore)}
         {j.matchStale ? "↻" : ""}
       </span>
@@ -63,7 +63,7 @@ export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number;
 }
 
 export function RemoteBadge({ remote }: { remote: string }) {
-  if (remote === "remote") return <Badge tone="warning">Uzaktan</Badge>;
+  if (remote === "remote") return <Badge tone="neutral">Uzaktan</Badge>;
   if (remote === "hybrid") return <Badge tone="outline">Hibrit</Badge>;
   return null;
 }
@@ -131,7 +131,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />
                   {j.closed && <Badge tone="danger">Kapandı</Badge>}
-                  <span className="w-[68px] text-right text-[12px] text-subtle">
+                  <span className="w-[68px] text-right text-[12px] text-subtle tabular-nums">
                     {relativeTime(j.postedAt || j.firstSeenAt)}
                   </span>
                 </span>
