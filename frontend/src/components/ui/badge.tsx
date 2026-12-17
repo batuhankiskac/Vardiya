@@ -5,18 +5,18 @@ export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger" 
 
 const tones: Record<BadgeTone, string> = {
   neutral: "bg-hover text-muted",
-  accent: "bg-accent-soft text-accent",
-  success: "bg-success/15 text-success",
-  warning: "bg-warning/15 text-warning",
-  danger: "bg-danger/15 text-danger",
-  outline: "border border-border text-muted",
+  accent: "bg-accent-soft text-lacivert",
+  success: "bg-ok/12 text-ok",
+  warning: "bg-warning/12 text-warning",
+  danger: "bg-risk/12 text-risk",
+  outline: "border border-grid-strong/60 text-muted",
 };
 
 export function Badge({ className, tone = "neutral", ...props }: HTMLAttributes<HTMLSpanElement> & { tone?: BadgeTone }) {
   return (
     <span
       className={cn(
-        "inline-flex h-[18px] shrink-0 items-center rounded px-1.5 text-[11px] font-medium whitespace-nowrap",
+        "inline-flex h-[18px] shrink-0 items-center rounded-sm px-1.5 text-[11.5px] font-semibold whitespace-nowrap",
         tones[tone],
         className,
       )}

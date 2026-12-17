@@ -78,7 +78,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
         id: `job:${j.id}`,
         group: "İlanlar",
         label: j.title,
-        hint: [j.company, j.city].filter(Boolean).join(" · "),
+        hint: [j.company, j.city].filter(Boolean).join(", "),
         icon: <Briefcase size={14} />,
         run: () => onOpenJob(j),
       });
@@ -119,15 +119,15 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
 
   let lastGroup = "";
   return (
-    <div className="fixed inset-0 z-[65] flex items-start justify-center bg-black/40 pt-[12vh]" onMouseDown={onClose}>
+    <div className="anim-fade fixed inset-0 z-[65] flex items-start justify-center bg-[var(--scrim)] pt-[12vh]" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-label="Komut paleti"
-        className="w-[560px] max-w-[92vw] overflow-hidden rounded-xl border border-border bg-elevated shadow-2xl"
+        className="anim-pop w-[560px] max-w-[92vw] overflow-hidden rounded-lg border border-grid bg-sheet shadow-pop"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
-        <div className="flex h-11 items-center gap-2 border-b border-border px-3">
+        <div className="flex h-12 items-center gap-2 border-b border-grid px-3">
           <Search size={15} className="shrink-0 text-subtle" />
           <input
             ref={inputRef}
@@ -135,28 +135,29 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Komut, ekran veya ilan ara…"
             spellCheck={false}
-            className="h-full flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-subtle select-text"
+            className="h-full flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-subtle select-text focus-visible:shadow-none focus-visible:outline-none"
           />
           <Kbd>Esc</Kbd>
         </div>
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1 scroll-thin">
-          {results.length === 0 && <div className="px-4 py-6 text-center text-[12.5px] text-subtle">Eşleşen sonuç yok</div>}
+          {results.length === 0 && <div className="px-4 py-6 text-[13px] text-muted">Eşleşen sonuç yok. Başka bir kelime dene ya da ilan adının iki harfini yaz.</div>}
           {results.map((it, i) => {
             const header = it.group !== lastGroup ? it.group : null;
             lastGroup = it.group;
             return (
               <div key={it.id}>
-                {header && <div className="px-3 pt-2 pb-1 text-[10.5px] font-semibold tracking-wide text-subtle uppercase">{header}</div>}
+                {header && <div className="px-3 pt-3 pb-1 text-[12px] font-semibold text-subtle">{header}</div>}
                 <button
                   type="button"
                   data-index={i}
                   onMouseMove={() => setCursor(i)}
                   onClick={() => runAt(i)}
-                  className={cn("flex h-8 w-full items-center gap-2.5 px-3 text-left text-[13px] cursor-default", i === cursor ? "bg-selected" : "hover:bg-hover")}
+                  className={cn("relative flex h-8 w-full items-center gap-2.5 px-3 text-left text-[13px] cursor-default", i === cursor ? "bg-selected" : "hover:bg-hover")}
                 >
+                  {i === cursor && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-hivis" />}
                   <span className="shrink-0 text-muted">{it.icon}</span>
                   <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                  {it.hint && <span className="max-w-[200px] shrink-0 truncate text-[11.5px] text-subtle">{it.hint}</span>}
+                  {it.hint && <span className="max-w-[200px] shrink-0 truncate text-[12px] text-subtle">{it.hint}</span>}
                   {it.shortcut && (
                     <span className="flex shrink-0 items-center gap-1">
                       {it.shortcut.map((k) => (
@@ -169,12 +170,17 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
             );
           })}
         </div>
-        <div className="flex h-8 items-center justify-between border-t border-border px-3 text-[11px] text-subtle">
+        <div className="flex h-8 items-center justify-between border-t border-grid bg-paper px-3 text-[12px] text-subtle">
           <span className="flex items-center gap-1">
             <Command size={11} /> Vardiya
           </span>
           <span className="flex items-center gap-1">
-            <CornerDownLeft size={11} /> çalıştır · ↑↓ gez
+            <span className="flex items-center gap-3">
+              <span className="flex items-center gap-1">
+                <CornerDownLeft size={11} /> çalıştır
+              </span>
+              <span>↑↓ gez</span>
+            </span>
           </span>
         </div>
       </div>

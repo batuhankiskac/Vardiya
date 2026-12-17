@@ -1,105 +1,135 @@
 @import "tailwindcss";
+@import "@fontsource-variable/schibsted-grotesk";
 
 /*
- * Design tokens. Light values are the default; dark values apply when the OS
- * prefers dark (Tailwind's default `dark:` variant is media-based too, so the
- * app follows the OS theme with no toggle in v0.1).
+ * Design tokens (docs/DESIGN.md, "shift roster"). Light is the default and
+ * the OS theme is followed; the palette's "Tema değiştir" sets data-theme on
+ * <html>, which beats the media query.
+ *
+ * Roles: paper = recessed app ground (rail, toolbars, status bar),
+ * sheet = the working surface (lists, detail, dialogs), ink = text,
+ * grid = rules and borders, lacivert = action, hi-vis = "needs you"
+ * (match fill, now-line, focus ring; never text on light), ok/risk = status.
  */
-:root {
-  --bg: #fbfbfc;
-  --panel: #f4f4f6;
-  --elevated: #ffffff;
-  --border: #e4e4e8;
-  --fg: #18181b;
-  --muted: #6b6b76;
-  --subtle: #9a9aa5;
-  --accent: #5b5bd6;
-  --accent-fg: #ffffff;
-  --accent-soft: #ececfb;
-  --hover: #ebebef;
-  --selected: #e6e6f7;
-  --danger: #d03a3a;
-  --success: #23885d;
-  --warning: #b7791f;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111113;
-    --panel: #17171a;
-    --elevated: #1c1c20;
-    --border: #2a2a30;
-    --fg: #ededf0;
-    --muted: #9b9ba6;
-    --subtle: #6c6c77;
-    --accent: #7c7cf0;
-    --accent-fg: #ffffff;
-    --accent-soft: #25254a;
-    --hover: #222227;
-    --selected: #26263f;
-    --danger: #f06b6b;
-    --success: #4cc38a;
-    --warning: #e0a84a;
-  }
-}
-
-/* Explicit override from the palette ("Temayı değiştir"); beats the OS media query above. */
+:root,
 :root[data-theme="light"] {
-  --bg: #fbfbfc;
-  --panel: #f4f4f6;
-  --elevated: #ffffff;
-  --border: #e4e4e8;
-  --fg: #18181b;
-  --muted: #6b6b76;
-  --subtle: #9a9aa5;
-  --accent: #5b5bd6;
-  --accent-fg: #ffffff;
-  --accent-soft: #ececfb;
-  --hover: #ebebef;
-  --selected: #e6e6f7;
-  --danger: #d03a3a;
-  --success: #23885d;
-  --warning: #b7791f;
+  --paper: #eceef1;
+  --sheet: #f8f9fa;
+  --field: #ffffff;
+  --ink: #1b2433;
+  --ink-muted: #545c6a;
+  --ink-subtle: #6a7280;
+  --grid: #cdd2da;
+  --grid-strong: #9aa2ae;
+  --lacivert: #2b4c7e;
+  --lacivert-ink: #ffffff;
+  --lacivert-soft: #dde5f1;
+  --hover: #e4e7ec;
+  --selected: #dce3ee;
+  --hivis: #f2c230;
+  --hivis-ink: #1b2433;
+  --ok: #2f7d5b;
+  --risk: #b3412f;
+  --warn: #8c5e00;
+  --scrim: rgb(20 26 35 / 0.36);
   color-scheme: light;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #141a23;
+    --sheet: #1b2330;
+    --field: #141a23;
+    --ink: #e4e8ee;
+    --ink-muted: #9ba2ad;
+    --ink-subtle: #858d9a;
+    --grid: #2a3341;
+    --grid-strong: #4a5568;
+    --lacivert: #8db0e6;
+    --lacivert-ink: #141a23;
+    --lacivert-soft: #22324a;
+    --hover: #222b39;
+    --selected: #26344b;
+    --hivis: #f2c230;
+    --hivis-ink: #1b2433;
+    --ok: #5dbb8e;
+    --risk: #e07a68;
+    --warn: #e0b451;
+    --scrim: rgb(8 11 16 / 0.6);
+    color-scheme: dark;
+  }
+}
+
 :root[data-theme="dark"] {
-  --bg: #111113;
-  --panel: #17171a;
-  --elevated: #1c1c20;
-  --border: #2a2a30;
-  --fg: #ededf0;
-  --muted: #9b9ba6;
-  --subtle: #6c6c77;
-  --accent: #7c7cf0;
-  --accent-fg: #ffffff;
-  --accent-soft: #25254a;
-  --hover: #222227;
-  --selected: #26263f;
-  --danger: #f06b6b;
-  --success: #4cc38a;
-  --warning: #e0a84a;
+  --paper: #141a23;
+  --sheet: #1b2330;
+  --field: #141a23;
+  --ink: #e4e8ee;
+  --ink-muted: #9ba2ad;
+  --ink-subtle: #858d9a;
+  --grid: #2a3341;
+  --grid-strong: #4a5568;
+  --lacivert: #8db0e6;
+  --lacivert-ink: #141a23;
+  --lacivert-soft: #22324a;
+  --hover: #222b39;
+  --selected: #26344b;
+  --hivis: #f2c230;
+  --hivis-ink: #1b2433;
+  --ok: #5dbb8e;
+  --risk: #e07a68;
+  --warn: #e0b451;
+  --scrim: rgb(8 11 16 / 0.6);
   color-scheme: dark;
 }
 
+/*
+ * Utility names. The roster names (paper, sheet, ink, grid, lacivert, hivis,
+ * ok, risk) are the vocabulary; the older role names stay as aliases so every
+ * screen reads from the same tokens.
+ */
 @theme inline {
-  --color-bg: var(--bg);
-  --color-panel: var(--panel);
-  --color-elevated: var(--elevated);
-  --color-border: var(--border);
-  --color-fg: var(--fg);
-  --color-muted: var(--muted);
-  --color-subtle: var(--subtle);
-  --color-accent: var(--accent);
-  --color-accent-fg: var(--accent-fg);
-  --color-accent-soft: var(--accent-soft);
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-grid: var(--grid);
+  --color-grid-strong: var(--grid-strong);
+  --color-lacivert: var(--lacivert);
+  --color-hivis: var(--hivis);
+  --color-hivis-ink: var(--hivis-ink);
+  --color-ok: var(--ok);
+  --color-risk: var(--risk);
+
+  --color-bg: var(--sheet);
+  --color-panel: var(--paper);
+  --color-elevated: var(--sheet);
+  --color-border: var(--grid);
+  --color-fg: var(--ink);
+  --color-muted: var(--ink-muted);
+  --color-subtle: var(--ink-subtle);
+  --color-accent: var(--lacivert);
+  --color-accent-fg: var(--lacivert-ink);
+  --color-accent-soft: var(--lacivert-soft);
   --color-hover: var(--hover);
   --color-selected: var(--selected);
-  --color-danger: var(--danger);
-  --color-success: var(--success);
-  --color-warning: var(--warning);
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --color-danger: var(--risk);
+  --color-success: var(--ok);
+  --color-warning: var(--warn);
+
+  --font-sans: "Schibsted Grotesk Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+
+  /* Radius hierarchy: 2px controls/badges/tiles, 6px panels/dialogs, rows square. */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+
+  /* The only shadow: popovers, dialogs, the palette, toasts. */
+  --shadow-pop: 0 12px 32px -8px rgb(10 16 28 / 0.28), 0 2px 6px rgb(10 16 28 / 0.12);
 }
 
 html,
@@ -110,14 +140,26 @@ body,
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--fg);
+  background: var(--sheet);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.45;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   overflow: hidden;
+}
+
+/* Keyboard focus: 2px hi-vis outline with a 1px ink ring inside, on every theme. */
+:focus {
+  outline: none;
+}
+:focus-visible,
+.focus-proxy {
+  outline: 2px solid var(--hivis);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px var(--ink);
 }
 
 /* Text the user may want to copy. */
@@ -131,8 +173,8 @@ body {
   height: 10px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted) 35%, transparent);
-  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink-muted) 35%, transparent);
+  border-radius: 6px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
@@ -140,11 +182,68 @@ body {
   background: transparent;
 }
 
+/* Estimated windows (Programlar, Gantt): hatched instead of solid. */
+.hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--lacivert) 55%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lacivert) 60%, transparent);
+}
+
+/* Motion only on response: dialogs and the palette fade+scale once. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The detail match bar fills once when a job opens. */
+@keyframes match-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.anim-pop {
+  animation: pop-in 120ms ease-out;
+}
+.anim-fade {
+  animation: fade-in 120ms ease-out;
+}
+.anim-fill {
+  transform-origin: left center;
+  animation: match-fill 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-pop,
+  .anim-fade,
+  .anim-fill {
+    animation: none;
+  }
+}
+
 /* Sanitized job description HTML (see collect.SanitizeHTML for the allowed tags). */
 .job-html {
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 72ch;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .job-html p,
@@ -161,9 +260,9 @@ body {
 .job-html h4,
 .job-html h5,
 .job-html h6 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 1.2em 0 0.5em;
+  font-size: 15px;
+  font-weight: 650;
+  margin: 1.2em 0 0.4em;
 }
 .job-html ul {
   list-style: disc;
@@ -177,21 +276,21 @@ body {
   margin: 0.2em 0;
 }
 .job-html a {
-  color: var(--accent);
+  color: var(--lacivert);
   text-decoration: underline;
   cursor: pointer;
 }
 .job-html strong,
 .job-html b {
-  font-weight: 600;
+  font-weight: 650;
 }
 .job-html pre,
 .job-html code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
 }
 .job-html td,
 .job-html th {
-  border: 1px solid var(--border);
+  border: 1px solid var(--grid);
   padding: 4px 6px;
 }

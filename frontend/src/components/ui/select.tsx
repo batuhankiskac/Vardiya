@@ -17,10 +17,7 @@ export function Select({ options, onValueChange, className, ...props }: SelectPr
   return (
     <div className={cn("relative", className)}>
       <select
-        className={cn(
-          "h-7 w-full appearance-none rounded-md border border-border bg-elevated pr-7 pl-2 text-[13px] text-fg",
-          "outline-none focus:border-accent focus:ring-2 focus:ring-accent/20",
-        )}
+        className="h-7 w-full appearance-none rounded-sm border border-grid-strong/70 bg-field pr-7 pl-2 text-[13px] text-ink focus:border-lacivert"
         onChange={(e) => onValueChange(e.target.value)}
         {...props}
       >

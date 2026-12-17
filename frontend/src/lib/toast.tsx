@@ -32,7 +32,7 @@ export function toast(text: string, tone: ToastTone = "info"): void {
 }
 
 const icons = { info: Info, success: CheckCircle2, error: AlertCircle } as const;
-const toneClass: Record<ToastTone, string> = { info: "text-accent", success: "text-success", error: "text-danger" };
+const toneClass: Record<ToastTone, string> = { info: "text-lacivert", success: "text-ok", error: "text-risk" };
 
 /** Mount once near the root. */
 export function Toaster() {
@@ -52,7 +52,7 @@ export function Toaster() {
           <div
             key={t.id}
             role="status"
-            className="pointer-events-auto flex max-w-[380px] items-start gap-2 rounded-lg border border-border bg-elevated px-3 py-2 text-[12.5px] shadow-lg"
+            className="anim-pop pointer-events-auto flex max-w-[380px] items-start gap-2 rounded-lg border border-grid bg-sheet px-3 py-2 text-[13px] shadow-pop"
           >
             <Icon size={14} className={cn("mt-0.5 shrink-0", toneClass[t.tone])} />
             <span className="min-w-0 flex-1 break-words">{t.text}</span>

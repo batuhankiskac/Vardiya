@@ -20,34 +20,35 @@ export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
 
   return (
     <>
-      <div className="mt-0.5 flex flex-col gap-0.5 pl-3">
+      <div className="flex flex-col pb-1">
         {views.map((v) => (
           <div
             key={v.id}
             className={cn(
-              "group flex h-6 items-center rounded-md pr-1 text-[12.5px]",
-              activeId === v.id ? "bg-selected text-fg font-medium" : "text-muted hover:bg-hover hover:text-fg",
+              "group relative flex h-7 items-center pr-3 pl-7 text-[13px]",
+              activeId === v.id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink",
             )}
           >
-            <button type="button" onClick={() => onOpen(v)} className="flex min-w-0 flex-1 items-center gap-1.5 pl-1.5 text-left cursor-default" title={v.name}>
+            {activeId === v.id && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-hivis" />}
+            <button type="button" onClick={() => onOpen(v)} className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-default" title={v.name}>
               <Bookmark size={11} strokeWidth={1.8} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate">{v.name}</span>
             </button>
-            <span className="hidden shrink-0 items-center group-hover:flex">
-              <button type="button" aria-label="Yeniden adlandır" className="cursor-default p-0.5 text-subtle hover:text-fg" onClick={() => setRenaming(v)}>
+            <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
+              <button type="button" aria-label="Yeniden adlandır" className="cursor-default rounded-sm p-0.5 text-subtle hover:text-ink" onClick={() => setRenaming(v)}>
                 <Pencil size={11} />
               </button>
-              <button type="button" aria-label="Sil" className="cursor-default p-0.5 text-subtle hover:text-danger" onClick={() => setDeleting(v)}>
+              <button type="button" aria-label="Sil" className="cursor-default rounded-sm p-0.5 text-subtle hover:text-risk" onClick={() => setDeleting(v)}>
                 <Trash2 size={11} />
               </button>
             </span>
-            <span className="flex shrink-0 items-center gap-1 group-hover:hidden">
+            <span className="flex shrink-0 items-center gap-1.5 group-focus-within:hidden group-hover:hidden">
               {v.new > 0 && (
-                <span className="rounded bg-accent px-1 text-[10.5px] leading-[15px] font-semibold text-accent-fg tabular-nums" title={`Son bakışından beri ${v.new} yeni ilan`}>
+                <span className="rounded-xs bg-hivis px-1 text-[11px] leading-[15px] font-semibold text-hivis-ink" title={`Son bakışından beri ${v.new} yeni ilan`}>
                   +{v.new}
                 </span>
               )}
-              <span className="text-[11px] text-subtle tabular-nums">{v.total}</span>
+              <span className="text-[12px] text-subtle">{v.total}</span>
             </span>
           </div>
         ))}
