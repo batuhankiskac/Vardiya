@@ -308,7 +308,8 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
                 <button
                   key={`${it.kind}-${it.jobId}-${it.at}`}
                   type="button"
-                  onClick={() => onOpenTracker()}
+                  onClick={() => onOpenJob(it.jobId, it.title, it.state)}
+                  title="Gelen kutusunda aç"
                   className="flex w-full cursor-default items-center gap-2 rounded-md py-1.5 text-left text-[12.5px] hover:bg-hover"
                 >
                   {it.kind === "deadline" ? <Hourglass size={13} className={late ? "text-danger" : "text-muted"} /> : <CalendarClock size={13} className={late ? "text-danger" : "text-muted"} />}

@@ -6,7 +6,7 @@ import { formatDate } from "../../lib/format";
 import { label, remoteLabels, roleLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { BarList, Sparkline, Stat } from "./charts";
 
-export function MarketTab({ active }: { active: boolean }) {
+export function MarketTab({ active, onOpenJob }: { active: boolean; onOpenJob: (id: number, title: string) => void }) {
   const [rep, setRep] = useState<insights.MarketReport | null>(null);
   const [error, setError] = useState("");
 
@@ -56,11 +56,18 @@ export function MarketTab({ active }: { active: boolean }) {
           <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">Yakında kapanıyor</h3>
           <ul className="divide-y divide-border text-[12.5px]">
             {(rep.closing ?? []).map((c) => (
-              <li key={c.id} className="flex items-center gap-2 py-1.5">
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">{c.company}</span> <span className="text-muted">· {c.title}</span>
-                </span>
-                <span className="shrink-0 text-[11.5px] text-subtle">{c.daysLeft === 0 ? "bugün" : `${c.daysLeft} gün`}</span>
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpenJob(c.id, c.title)}
+                  title="Gelen kutusunda aç"
+                  className="flex w-full cursor-default items-center gap-2 rounded px-1 py-1.5 text-left hover:bg-hover"
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">{c.company}</span> <span className="text-muted">· {c.title}</span>
+                  </span>
+                  <span className="shrink-0 text-[11.5px] text-subtle">{c.daysLeft === 0 ? "bugün" : `${c.daysLeft} gün`}</span>
+                </button>
               </li>
             ))}
           </ul>

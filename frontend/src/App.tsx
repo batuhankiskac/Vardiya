@@ -328,7 +328,14 @@ export default function App() {
           <ProgramsPage active={screen === "programs"} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "insights" ? "flex" : "hidden")}>
-          <InsightsPage active={screen === "insights"} />
+          <InsightsPage
+            active={screen === "insights"}
+            onOpenJob={(id, title) => {
+              go("inbox");
+              setActiveViewId(null);
+              setFocusJob({ id, title, userState: "" as model.UserState });
+            }}
+          />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
           <ProfilePage key={`profile-${epoch}`} />

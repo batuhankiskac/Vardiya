@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -25,7 +26,13 @@ import (
 func main() {
 	dbPath := flag.String("db", "", "database path (default: temp file, removed at exit)")
 	only := flag.String("only", "", "fetch a single company slug")
+	adhoc := flag.String("adhoc", "", "fetch one board without any database, as <ats>:<board> (e.g. workable:yodeck) and print the normalized jobs")
 	flag.Parse()
+
+	if *adhoc != "" {
+		adhocFetch(*adhoc)
+		return
+	}
 
 	if *dbPath == "" {
 		dir, err := os.MkdirTemp("", "vardiya-fetchcheck-")
@@ -93,6 +100,29 @@ func main() {
 	fmt.Printf("postings returned: %d, jobs stored: %d (open %d)\n", p.JobsSeen, stats.Jobs, stats.Open)
 	fmt.Printf("internships: %d, new grad: %d, Turkey: %d, remote: %d\n", stats.Internships, stats.NewGrad, stats.Turkey, stats.Remote)
 	fmt.Printf("elapsed: %s\n", time.Since(start).Round(time.Second))
+}
+
+// adhocFetch runs one adapter through the production polite client (rate
+// limit, User-Agent, 429 backoff) and prints what the adapter understood.
+// Nothing is stored; use it to verify an adapter against a live endpoint.
+func adhocFetch(spec string) {
+	ats, board, ok := strings.Cut(spec, ":")
+	if !ok {
+		fail(fmt.Errorf("-adhoc wants <ats>:<board>, got %q", spec))
+	}
+	src, ok := sources.DefaultRegistry()[model.ATS(ats)]
+	if !ok {
+		fail(fmt.Errorf("unknown ats %q", ats))
+	}
+	client := collect.NewPoliteClient(time.Second, map[string]time.Duration{"apply.workable.com": 3 * time.Second}, 30*time.Second)
+	res, err := src.Fetch(context.Background(), client, sources.Request{Company: model.Company{Slug: board, Name: board, ATS: model.ATS(ats), Board: board}})
+	if err != nil {
+		fail(err)
+	}
+	fmt.Printf("%d jobs\n", len(res.Jobs))
+	for _, j := range res.Jobs {
+		fmt.Printf("%s | %s | %s | type=%s remote=%s country=%s posted=%s | desc=%d bytes\n  %s\n", j.SourceID, j.Title, j.LocationText, j.EmploymentHint, j.RemoteHint, j.CountryHint, j.PostedAt, len(j.DescriptionHTML), j.URL)
+	}
 }
 
 func fail(err error) {

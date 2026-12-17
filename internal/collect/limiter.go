@@ -3,9 +3,16 @@ package collect
 import (
 	"context"
 	"net/http"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
+
+// maxRetryAfter caps how long one request waits for a 429 Retry-After. A
+// longer hint is returned to the caller as the 429 it is: the fetch fails and
+// the next scheduled run tries again instead of blocking a worker for minutes.
+const maxRetryAfter = 30 * time.Second
 
 // HostLimiter enforces a minimum interval between requests to the same host.
 // Reservations are handed out in order: each caller reserves the next free
@@ -76,12 +83,59 @@ type politeClient struct {
 	userAgent string
 }
 
+// Do sends r after the host slot. A 429 on a body-less request is retried once
+// after the server's Retry-After (default 5 s, capped at maxRetryAfter); the
+// host's limiter slot is pushed back by the same amount so other workers also
+// back off. Second 429s are returned unchanged for the adapter to report.
 func (c *politeClient) Do(r *http.Request) (*http.Response, error) {
 	if err := c.limiter.Wait(r.Context(), r.URL.Host); err != nil {
 		return nil, err
 	}
 	r.Header.Set("User-Agent", c.userAgent)
+	resp, err := c.http.Do(r)
+	if err != nil || resp.StatusCode != http.StatusTooManyRequests || r.Body != nil {
+		return resp, err
+	}
+	wait, ok := parseRetryAfter(resp.Header.Get("Retry-After"), c.limiter.nowFunc())
+	if !ok {
+		wait = 5 * time.Second
+	}
+	if wait > maxRetryAfter {
+		return resp, nil
+	}
+	resp.Body.Close()
+	c.limiter.Defer(r.URL.Host, wait)
+	if err := c.limiter.Wait(r.Context(), r.URL.Host); err != nil {
+		return nil, err
+	}
 	return c.http.Do(r)
+}
+
+// Defer pushes the next free slot of host at least d into the future.
+func (l *HostLimiter) Defer(host string, d time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if at := l.nowFunc().Add(d); at.After(l.next[host]) {
+		l.next[host] = at
+	}
+}
+
+// parseRetryAfter reads delta-seconds or an HTTP date.
+func parseRetryAfter(v string, now time.Time) (time.Duration, bool) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, false
+	}
+	if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+		return time.Duration(n) * time.Second, true
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		if d := t.Sub(now); d > 0 {
+			return d, true
+		}
+		return 0, true
+	}
+	return 0, false
 }
 
 // NewPoliteClient returns the production HTTP client: per-host rate limit
