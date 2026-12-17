@@ -18,15 +18,16 @@ function Row({ it, danger, onSelect }: { it: DeadlineItem; danger: boolean; onSe
     <button
       type="button"
       onClick={() => onSelect(it.jobId)}
-      className="flex w-full cursor-default items-center gap-3 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover"
+      className="grid w-full cursor-default grid-cols-[16px_130px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-grid px-2 py-2 text-left text-[13px] hover:bg-hover"
     >
-      <Icon size={14} className={danger ? "text-danger" : "text-muted"} />
-      <span className={cn("w-[130px] shrink-0 tabular-nums", danger && "text-danger")}>{whenLabel(it.at)}</span>
-      <span className="font-medium">{it.label}</span>
-      <span className="truncate text-muted">
-        {it.company} · {it.title}
+      <Icon size={14} className={danger ? "text-risk" : "text-muted"} />
+      <span className={cn("text-right", danger && "font-semibold text-risk")}>{whenLabel(it.at)}</span>
+      <span className="flex min-w-0 gap-x-3 truncate">
+        <span className="font-semibold">{it.label}</span>
+        <span>{it.company}</span>
+        <span className="truncate text-muted">{it.title}</span>
       </span>
-      <Badge className="ml-auto" tone="outline">
+      <Badge tone="outline">
         {stateLabels[it.state] ?? it.state}
       </Badge>
     </button>
@@ -37,10 +38,10 @@ function Row({ it, danger, onSelect }: { it: DeadlineItem; danger: boolean; onSe
 export function DeadlinesView({ data, onSelect }: { data: DeadlineGroups | null; onSelect: (id: number) => void }) {
   const total = data ? groups.reduce((n, g) => n + (data[g.key]?.length ?? 0), 0) : 0;
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
+    <div className="scroll-thin min-h-0 flex-1 overflow-auto px-6 pb-6">
       {data && total === 0 && (
-        <p className="py-8 text-center text-[13px] text-subtle">
-          Yaklaşan son tarih ya da sonraki adım yok. Bir ilana son başvuru tarihi veya sonraki adım ekleyin.
+        <p className="py-8 text-[13px] text-muted">
+          Yaklaşan son tarih ya da sonraki adım yok. Bir ilanın Takip bölümüne son başvuru tarihi ya da sonraki adım ekle.
         </p>
       )}
       {data &&
@@ -48,9 +49,9 @@ export function DeadlinesView({ data, onSelect }: { data: DeadlineGroups | null;
           const items = data[g.key] ?? [];
           if (items.length === 0) return null;
           return (
-            <section key={g.key} className="mb-4">
-              <h3 className={cn("mb-1 text-[11px] font-semibold tracking-wide uppercase", g.tone === "danger" ? "text-danger" : "text-subtle")}>
-                {g.label} <span className="font-normal">{items.length}</span>
+            <section key={g.key} className="pt-5">
+              <h3 className={cn("flex items-baseline gap-2 border-b border-grid pb-1.5 text-[15px] font-bold", g.tone === "danger" && "text-risk")}>
+                {g.label} <span className="text-[13px] font-normal text-muted">{items.length}</span>
               </h3>
               {items.map((it) => (
                 <Row key={`${it.kind}-${it.jobId}-${it.at}`} it={it} danger={g.tone === "danger"} onSelect={onSelect} />

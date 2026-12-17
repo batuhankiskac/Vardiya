@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
+import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
@@ -59,18 +60,14 @@ export function TrackerPage({ active }: { active: boolean }) {
   return (
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={cn("flex shrink-0 items-center gap-3 px-4", headerClass)} style={dragStyle}>
+        <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
           <h1 className="text-[24px] leading-none font-[750] tracking-tight">Takip</h1>
-          <div className="flex gap-1" style={noDragStyle}>
-            {views.map((v) => (
-              <Button key={v.id} size="sm" variant="ghost" active={view === v.id} onClick={() => setView(v.id)}>
-                {v.label}
-              </Button>
-            ))}
+          <div className="ml-4" style={noDragStyle}>
+            <Tabs variant="inline" items={views} value={view} onChange={setView} />
           </div>
-          {error && <span className="text-[12px] text-danger">{error}</span>}
+          {error && <span className="text-[13px] text-risk selectable">{error}</span>}
         </div>
-        <div className="px-4 pb-3">
+        <div className="border-y border-grid bg-paper px-6 py-2.5">
           <WeeklyCard summary={summary} />
         </div>
         {view === "board" && <BoardView jobs={boardJobs} selectedId={selected} onSelect={setSelected} onMove={move} />}
@@ -78,19 +75,20 @@ export function TrackerPage({ active }: { active: boolean }) {
         {view === "deadlines" && <DeadlinesView data={deadlines} onSelect={setSelected} />}
       </div>
       {job && (
-        <aside className="flex w-[340px] shrink-0 flex-col border-l border-border bg-panel">
+        <aside className="flex w-[340px] shrink-0 flex-col border-l border-grid bg-sheet">
           <div className={cn("flex shrink-0 items-start gap-2 px-4 pb-2", isMac ? "min-h-12 pt-3" : "min-h-10 pt-2")} style={dragStyle}>
             <div className="min-w-0 flex-1" style={noDragStyle}>
-              <div className="truncate text-[12px] text-muted">{job.company}</div>
-              <div className="text-[14px] leading-snug font-semibold">{job.title}</div>
+              <div className="truncate text-[13px] font-semibold">{job.company}</div>
+              <div className="text-[18px] leading-snug font-bold">{job.title}</div>
             </div>
-            <Button size="icon" variant="ghost" style={noDragStyle} onClick={() => setSelected(null)} title="Kapat">
+            <Button size="icon" variant="ghost" style={noDragStyle} onClick={() => setSelected(null)} title="Kapat" aria-label="Kapat">
               <X size={14} />
             </Button>
           </div>
           <ScrollArea className="flex-1">
             <div className="space-y-3 px-4 pt-3 pb-6">
               <Button size="sm" variant="outline" onClick={() => openExternal(job.url)}>
+                <ExternalLink size={12} />
                 İlana git
               </Button>
               <TrackingBox jobId={job.id} full onChanged={reload} />

@@ -86,9 +86,9 @@ export function TrackingBox({ jobId, full, onChanged }: Props) {
       })
       .catch((e) => setError(errText(e)));
 
-  if (!info) return <div className="text-[12px] text-subtle">{error || "Yükleniyor…"}</div>;
+  if (!info) return <div className={error ? "text-[13px] text-risk" : "text-[13px] text-muted"}>{error || "Yükleniyor…"}</div>;
 
-  const label = "mb-0.5 block text-[11px] text-subtle";
+  const label = "mb-0.5 block text-[12px] font-semibold text-muted";
   return (
     <div className="space-y-2.5" onBlur={save}>
       <div>
@@ -126,7 +126,7 @@ export function TrackingBox({ jobId, full, onChanged }: Props) {
           rows={full ? 6 : 3}
           placeholder="Serbest notlar"
           onChange={(e) => edit(setNotes)(e.target.value)}
-          className="selectable w-full resize-y rounded-md border border-border bg-elevated px-2 py-1.5 text-[13px] outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20"
+          className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] placeholder:text-subtle focus:border-lacivert"
         />
       </div>
       <div className="flex items-center gap-2">
@@ -134,19 +134,26 @@ export function TrackingBox({ jobId, full, onChanged }: Props) {
           Kaydet
         </Button>
         {saved && !dirty && (
-          <span className="flex items-center gap-1 text-[11px] text-success">
+          <span className="flex items-center gap-1 text-[12px] text-ok">
             <Check size={12} /> Kaydedildi
           </span>
         )}
-        {error && <span className="text-[11px] text-danger">{error}</span>}
+        {error && <span className="text-[12px] text-risk selectable">{error}</span>}
       </div>
       {full && (info.history ?? []).length > 0 && (
         <div>
           <span className={label}>Geçmiş</span>
-          <ul className="space-y-0.5 text-[12px] text-muted">
+          <ul className="text-[12px]">
             {[...(info.history ?? [])].reverse().map((h, i) => (
-              <li key={i}>
-                <span className="text-subtle">{formatDateTime(h.at)}</span> · {stateLabels[h.from] ?? h.from} → {stateLabels[h.to] ?? h.to}
+              <li key={i} className="grid grid-cols-[120px_1fr] gap-x-3 border-b border-grid py-1 last:border-b-0">
+                <span className="text-muted">{formatDateTime(h.at)}</span>
+                <span className="flex gap-1.5">
+                  <span className="text-muted">{stateLabels[h.from] ?? h.from}</span>
+                  <span aria-label="durumundan" className="text-subtle">
+                    ›
+                  </span>
+                  <span>{stateLabels[h.to] ?? h.to}</span>
+                </span>
               </li>
             ))}
           </ul>

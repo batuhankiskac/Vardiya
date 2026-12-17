@@ -151,15 +151,20 @@ body {
   overflow: hidden;
 }
 
-/* Keyboard focus: 2px hi-vis outline with a 1px ink ring inside, on every theme. */
-:focus {
-  outline: none;
-}
-:focus-visible,
-.focus-proxy {
-  outline: 2px solid var(--hivis);
-  outline-offset: 1px;
-  box-shadow: 0 0 0 1px var(--ink);
+/*
+ * Keyboard focus: 2px hi-vis outline with a 1px ink ring inside, on every
+ * theme. In the base layer so a utility can opt out where focus is shown
+ * another way (the palette's search field).
+ */
+@layer base {
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--hivis);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 1px var(--ink);
+  }
 }
 
 /* Text the user may want to copy. */

@@ -18,17 +18,23 @@ export function TimelineView({ items, selectedId, onSelect }: { items: ProgramVi
   const todayPct = fraction(today, from, to) * 100;
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
+    <div className="scroll-thin min-h-0 flex-1 overflow-auto border-t border-grid px-6 pb-6">
       <div className="min-w-[760px]">
-        <div className="sticky top-0 z-10 flex border-b border-border bg-bg">
+        <div className="sticky top-0 z-10 flex border-b border-grid bg-sheet">
           <div className="w-[230px] shrink-0" />
           <div className="relative flex min-w-0 flex-1">
             {months.map((m) => (
-              <div key={m.getTime()} className="flex-1 border-l border-border/60 px-1 py-1 text-[11px] text-subtle">
+              <div key={m.getTime()} className="flex-1 border-l border-grid px-1.5 py-1.5 text-[12px] text-muted">
                 {monthNames[m.getMonth()]}
-                {m.getMonth() === 0 && <span className="ml-1 text-fg/70">{m.getFullYear()}</span>}
+                {m.getMonth() === 0 && <span className="ml-1 font-semibold text-ink">{m.getFullYear()}</span>}
               </div>
             ))}
+            <span
+              className="absolute bottom-0 -translate-x-1/2 rounded-xs bg-hivis px-1 text-[11px] leading-[15px] font-semibold text-hivis-ink"
+              style={{ left: `${todayPct}%` }}
+            >
+              Bugün
+            </span>
           </div>
         </div>
         {items.map((it) => (
@@ -57,28 +63,28 @@ function Row({ it, from, to, todayPct, months, selected, onSelect }: { it: Progr
     <button
       type="button"
       onClick={() => onSelect(it.program.id)}
-      className={cn("flex w-full cursor-default items-center border-b border-border/40 text-left hover:bg-hover", selected && "bg-selected")}
+      className={cn("flex w-full cursor-default items-center border-b border-grid text-left hover:bg-hover", selected && "bg-selected")}
     >
-      <div className="w-[230px] shrink-0 truncate px-1 py-1.5 text-[12.5px]">
-        <span className="font-medium">{it.program.company}</span>
-        <span className="text-muted"> · {it.program.name}</span>
+      <div className="flex w-[230px] shrink-0 gap-2 truncate px-1 py-1.5 text-[13px]">
+        <span className="shrink-0 font-semibold">{it.program.company}</span>
+        <span className="truncate text-muted">{it.program.name}</span>
       </div>
       <div className="relative h-7 min-w-0 flex-1">
         {Array.from({ length: months }, (_, i) => (
-          <div key={i} className="absolute inset-y-0 border-l border-border/40" style={{ left: `${(i / months) * 100}%` }} />
+          <div key={i} className="absolute inset-y-0 border-l border-grid" style={{ left: `${(i / months) * 100}%` }} />
         ))}
         {bar && (
           <div
             className={cn(
-              "absolute top-1.5 h-4 rounded-sm",
-              live ? "bg-success" : verified ? "bg-accent" : "bg-accent/35 [background-image:repeating-linear-gradient(45deg,transparent_0_4px,rgb(255_255_255/0.25)_4px_8px)]",
-              it.tracking.tracked && "ring-1 ring-accent",
+              "absolute top-1.5 h-4 rounded-xs",
+              live ? "bg-ok" : verified ? "bg-lacivert" : "hatch",
+              it.tracking.tracked && "outline outline-1 outline-offset-1 outline-ink/50",
             )}
             style={{ left: `${bar.left}%`, width: `${bar.width}%` }}
             title={`${it.program.company}: ${it.window.open || "?"} – ${it.window.close || "?"}${verified ? "" : " (tahmini)"}`}
           />
         )}
-        <div className="absolute inset-y-0 w-px bg-danger" style={{ left: `${todayPct}%` }} />
+        <div aria-hidden className="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-hivis" style={{ left: `${todayPct}%` }} />
       </div>
     </button>
   );

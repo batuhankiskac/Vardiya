@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { cn } from "../../lib/cn";
 import { dragStyle, headerClass } from "../../lib/platform";
+import { Tabs } from "../../components/ui/tabs";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { SkillsTab } from "./SkillsTab";
 import { PlansTab, type PlanRequest } from "./PlansTab";
@@ -20,26 +21,12 @@ export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
+      <div className={cn("flex shrink-0 items-center gap-2 px-6", headerClass)} style={dragStyle}>
         <h1 className="text-[24px] leading-none font-[750] tracking-tight">İçgörüler</h1>
       </div>
-      <div className="flex shrink-0 items-center gap-1 border-b border-border px-4">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "-mb-px flex h-8 items-center border-b-2 px-2.5 text-[12.5px] cursor-default",
-              tab === t.id ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs className="shrink-0 px-6" items={tabs} value={tab} onChange={setTab} />
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-[960px] px-6 py-4 pb-10">
+        <div className="max-w-[1040px] px-6 pt-5 pb-12">
           <div className={tab === "skills" ? "" : "hidden"}>
             <SkillsTab
               active={active && tab === "skills"}

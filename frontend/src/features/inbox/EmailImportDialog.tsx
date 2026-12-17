@@ -228,7 +228,7 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         rows={5}
         spellCheck={false}
         placeholder="Ya da e-postanın tamamını (kaynağı) ya da yalnızca metnini buraya yapıştır…"
-        className="selectable w-full resize-y rounded-md border border-border bg-elevated px-2 py-1.5 text-[12.5px] text-fg outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20"
+        className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[12.5px] text-fg placeholder:text-subtle focus:border-lacivert"
       />
       <div className="flex justify-end">
         <Button variant="outline" disabled={busy || !text.trim()} onClick={() => onRead(EmailService.ParseText(text))}>

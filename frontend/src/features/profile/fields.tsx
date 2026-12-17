@@ -20,8 +20,8 @@ export function TextArea({ className, ...props }: React.TextareaHTMLAttributes<H
   return (
     <textarea
       className={cn(
-        "w-full resize-y rounded-md border border-border bg-elevated px-2 py-1.5 text-[13px] text-fg select-text",
-        "placeholder:text-subtle outline-none focus:border-accent focus:ring-2 focus:ring-accent/20",
+        "w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] text-fg select-text",
+        "placeholder:text-subtle focus:border-lacivert",
         className,
       )}
       {...props}

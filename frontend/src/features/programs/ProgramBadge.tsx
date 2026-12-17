@@ -17,8 +17,8 @@ export function ProgramBadge({ company, title }: { company: string; title: strin
   }, [company, title]);
   if (!link) return null;
   return (
-    <Badge tone={link.status === "open" ? "success" : "accent"} title={`${link.company} · ${link.name}`}>
-      Takip ettiğin program{link.status === "open" ? " · başvurular açık" : ""}
+    <Badge tone={link.status === "open" ? "success" : "accent"} title={`${link.company}: ${link.name}`}>
+      {link.status === "open" ? "Takip ettiğin program, başvurular açık" : "Takip ettiğin program"}
     </Badge>
   );
 }

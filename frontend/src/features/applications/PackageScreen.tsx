@@ -3,6 +3,7 @@ import { ArrowLeft, Building2, Check, ExternalLink, FolderOpen, Loader2, Message
 import { Events } from "@wailsio/runtime";
 import { ApplyProgress, ApplyService, JobService, SystemService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
+import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
@@ -277,21 +278,23 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       {header}
-      <div className="flex shrink-0 items-center gap-1 border-b border-border px-4">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={cn(
-              "-mb-px flex h-8 items-center gap-1.5 border-b-2 px-2.5 text-[12.5px] cursor-default",
-              tab === t.id ? "border-accent font-medium text-fg" : "border-transparent text-muted hover:text-fg",
-            )}
-          >
-            {t.label}
-            {!!t.badge && <span className="rounded bg-hover px-1 text-[10.5px] text-muted">{t.badge}</span>}
-          </button>
-        ))}
+      <div className="flex shrink-0 items-end gap-1 border-b border-grid px-6">
+        <Tabs
+          variant="inline"
+          className="h-9"
+          value={tab}
+          onChange={setTab}
+          items={tabs.map((t) => ({
+            id: t.id,
+            label: t.label,
+            // Flags to review need the user: hi-vis count.
+            badge: t.badge ? (
+              <span className="rounded-xs bg-hivis px-1 text-[11px] font-semibold text-hivis-ink" title={`${t.badge} işaret gözden geçirilmeli`}>
+                {t.badge}
+              </span>
+            ) : undefined,
+          }))}
+        />
         <span className="flex-1" />
         {busy && (
           <span className="flex items-center gap-1.5 text-[12px] text-muted">
@@ -301,10 +304,10 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         )}
       </div>
       {(error || msg || view.stale) && (
-        <div className="shrink-0 space-y-1 px-4 pt-2 text-[12px]">
-          {error && <div className="selectable rounded-md bg-danger/10 px-3 py-1.5 text-danger">{error}</div>}
-          {msg && <div className="selectable rounded-md bg-accent-soft px-3 py-1.5">{msg}</div>}
-          {view.stale && <div className="rounded-md bg-warning/10 px-3 py-1.5 text-warning">Profilin bu paket oluşturulduktan sonra değişti. İstersen CV'yi yeniden oluştur; düzenlemelerin yeniden oluşturulan bölümde silinir.</div>}
+        <div className="shrink-0 space-y-1 px-6 pt-2 text-[13px]">
+          {error && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-risk">{error}</div>}
+          {msg && <div className="selectable border-l-2 border-lacivert bg-accent-soft px-3 py-1.5">{msg}</div>}
+          {view.stale && <div className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-warning">Profilin bu paket oluşturulduktan sonra değişti. İstersen CV'yi yeniden oluştur; düzenlemelerin yeniden oluşturulan bölümde silinir.</div>}
         </div>
       )}
       <div className="flex min-h-0 flex-1">

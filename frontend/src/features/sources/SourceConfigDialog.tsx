@@ -11,7 +11,7 @@ interface Props {
 }
 
 const areaClass =
-  "w-full rounded-md border border-border bg-elevated px-2 py-1.5 text-[12.5px] text-fg select-text outline-none focus:border-accent focus:ring-2 focus:ring-accent/20";
+  "w-full rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[12.5px] text-fg select-text focus:border-lacivert";
 
 const toLines = (s: string) => s.split(/[\n,]/).map((l) => l.trim()).filter(Boolean);
 

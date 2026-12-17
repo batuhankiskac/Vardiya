@@ -43,13 +43,13 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
   };
 
   return (
-    <aside className="flex w-[360px] shrink-0 flex-col border-l border-border bg-panel">
+    <aside className="flex w-[360px] shrink-0 flex-col border-l border-grid bg-sheet">
       <div className={cn("flex shrink-0 items-start gap-2 px-4 pb-2", isMac ? "min-h-12 pt-3" : "min-h-10 pt-2")} style={dragStyle}>
         <div className="min-w-0 flex-1" style={noDragStyle}>
-          <div className="truncate text-[12px] text-muted">{p.company}</div>
-          <div className="text-[14px] leading-snug font-semibold">{p.name}</div>
+          <div className="truncate text-[13px] font-semibold">{p.company}</div>
+          <div className="text-[18px] leading-snug font-bold">{p.name}</div>
         </div>
-        <Button size="icon" variant="ghost" style={noDragStyle} onClick={onClose} title="Kapat">
+        <Button size="icon" variant="ghost" style={noDragStyle} onClick={onClose} title="Kapat" aria-label="Kapat">
           <X size={14} />
         </Button>
       </div>
@@ -63,8 +63,8 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
             {p.source === "user" && <Badge tone="outline">Eklediğin</Badge>}
           </div>
 
-          <section>
-            <h3 className="mb-1 text-[13px] font-bold">Başvuru dönemi</h3>
+          <section className="border-t border-grid pt-3">
+            <h3 className="mb-1 text-[15px] font-bold">Başvuru dönemi</h3>
             <div>{windowText(it)}</div>
             {it.window.confidence !== "verified" && it.window.source && (
               <p className="mt-0.5 text-[12px] text-muted">Kaynak: {it.window.source}. Resmi duyuru çıkınca kesin tarihi aşağıdan gir.</p>
@@ -81,13 +81,38 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
             </div>
           </section>
 
-          <section className="space-y-1">
-            <h3 className="mb-1 text-[13px] font-bold">Koşullar</h3>
-            {p.location && <div>Yer: {p.location}</div>}
-            {p.classes && p.classes.length > 0 && <div>Sınıf: {p.classes.join(", ")}{p.newGradOk ? " ve yeni mezun" : ""}</div>}
+          <section className="space-y-1 border-t border-grid pt-3">
+            <h3 className="mb-1 text-[15px] font-bold">Koşullar</h3>
+            <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-0.5">
+              {p.location && (
+                <>
+                  <dt className="text-muted">Yer</dt>
+                  <dd>{p.location}</dd>
+                </>
+              )}
+              {p.classes && p.classes.length > 0 && (
+                <>
+                  <dt className="text-muted">Sınıf</dt>
+                  <dd>
+                    {p.classes.join(", ")}
+                    {p.newGradOk ? " ve yeni mezun" : ""}
+                  </dd>
+                </>
+              )}
+              {p.departments && p.departments.length > 0 && (
+                <>
+                  <dt className="text-muted">Bölüm</dt>
+                  <dd>{p.departments.join(", ")}</dd>
+                </>
+              )}
+              {p.minGpa > 0 && (
+                <>
+                  <dt className="text-muted">En az ortalama</dt>
+                  <dd>{p.minGpa}</dd>
+                </>
+              )}
+            </dl>
             {(!p.classes || p.classes.length === 0) && p.newGradOk && <div>Yeni mezunlara açık</div>}
-            {p.departments && p.departments.length > 0 && <div>Bölüm: {p.departments.join(", ")}</div>}
-            {p.minGpa > 0 && <div>En az ortalama: {p.minGpa}</div>}
             <ul className="list-disc pl-4 text-[12px] text-muted">
               {(it.eligibility.reasons ?? []).map((r) => (
                 <li key={r}>{r}</li>
@@ -96,8 +121,8 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
             {p.notes && <p className="text-[12px] text-muted">{p.notes}</p>}
           </section>
 
-          <section className="space-y-2">
-            <h3 className="mb-1 text-[13px] font-bold">Takip</h3>
+          <section className="space-y-2 border-t border-grid pt-3">
+            <h3 className="mb-1 text-[15px] font-bold">Takip</h3>
             {it.tracking.tracked ? (
               <>
                 <Select value={lead} onValueChange={setLead} options={leadOptions} />
@@ -115,7 +140,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
                 {it.tracking.checkedAt && <p className="text-[12px] text-muted">Son kontrol: {dayLabel(it.tracking.checkedAt.slice(0, 10), true)}</p>}
                 {it.tracking.status === "open" && it.tracking.applyUrl && (
                   <Button size="sm" variant="primary" onClick={() => openExternal(it.tracking.applyUrl)}>
-                    Başvuruya git <ExternalLink size={12} />
+                    <ExternalLink size={12} /> Başvuruya git
                   </Button>
                 )}
               </>
@@ -133,7 +158,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
           <div className="flex flex-wrap gap-2">
             {p.url && (
               <Button size="sm" variant="outline" onClick={() => openExternal(p.url)}>
-                Program sayfası <ExternalLink size={12} />
+                <ExternalLink size={12} /> Program sayfası
               </Button>
             )}
             {p.source !== "seed" && (
