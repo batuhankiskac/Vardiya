@@ -159,10 +159,13 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		return pass, ""
 	}
 	if j.Remote == model.RemoteRemote {
-		if p.Preferences.RemoteOK {
-			return pass, ""
+		if !p.Preferences.RemoteOK {
+			return fail, "uzaktan ilan; uzaktan çalışma tercihte kapalı"
 		}
-		return fail, "uzaktan ilan; uzaktan çalışma tercihte kapalı"
+		if remoteRestrictedAbroad(j) {
+			return fail, "uzaktan ama yalnız " + j.Country + " içinden başvuruya açık görünüyor"
+		}
+		return pass, ""
 	}
 	hay := textnorm.Key(j.City + " " + j.LocationText)
 	for _, c := range cities {
@@ -174,6 +177,21 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		return unknown, "ilan şehri belirtmiyor"
 	}
 	return fail, "şehir " + j.City + ", tercih edilen şehirlerde yok"
+}
+
+// globalRemoteRe marks remote postings open beyond one country (or open to Turkey).
+var globalRemoteRe = regexp.MustCompile(`\b(worldwide|anywhere|global|emea|europe|avrupa|turkey|turkiye|istanbul|international|utc|gmt|cet|timezone)\b`)
+
+// remoteRestrictedAbroad reports a remote posting whose location names a single
+// foreign country ("Remote · India", "Remote - US"). Such roles almost always
+// require residence there, so a user in Turkey should not see them ranked
+// (a live autopilot run scored an India-only intern at 80). The user's home
+// country is Turkey: the app is built for Turkish job seekers (see SPEC).
+func remoteRestrictedAbroad(j model.Job) bool {
+	if j.Country == "" || strings.EqualFold(j.Country, "TR") {
+		return false
+	}
+	return !globalRemoteRe.MatchString(textnorm.Fold(j.LocationText))
 }
 
 var (
