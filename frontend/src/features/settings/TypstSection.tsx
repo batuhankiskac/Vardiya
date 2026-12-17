@@ -29,9 +29,9 @@ export function TypstSection() {
       .catch((e) => setMsg(errText(e)));
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-elevated px-4 py-3 text-[12.5px]">
+    <div className="space-y-3 border-y border-grid py-3 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">Typst</span>
+        <span className="font-semibold">Typst</span>
         {st && (st.typstOk ? <Badge tone="success">{st.typstVersion}</Badge> : <Badge tone="danger">Bulunamadı</Badge>)}
         {st?.typstOk && <span className="min-w-0 truncate text-[12px] text-subtle">{st.typstPath}</span>}
       </div>
@@ -53,7 +53,7 @@ export function TypstSection() {
         />
         <span>
           Yeniden yazılan CV maddelerini ucuz modelle de doğrula
-          <span className="block text-[11.5px] text-muted">"Toplu" sağlayıcıyla tek çağrı; kaynak olgunun desteklemediği ifadeleri işaretler. Kod tabanlı doğrulama bundan bağımsız her zaman çalışır.</span>
+          <span className="block text-[12px] text-muted">"Toplu" sağlayıcıyla tek çağrı; kaynak olgunun desteklemediği ifadeleri işaretler. Kod tabanlı doğrulama bundan bağımsız her zaman çalışır.</span>
         </span>
       </label>
       {msg && <p className="selectable text-[12px] text-muted">{msg}</p>}

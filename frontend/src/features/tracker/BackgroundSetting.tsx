@@ -8,7 +8,7 @@ export function BackgroundSetting() {
     TrackerService.BackgroundEnabled().then(setOn).catch(() => {});
   }, []);
   return (
-    <label className="flex cursor-default items-start gap-2 rounded-lg border border-border bg-elevated px-4 py-3 text-[13px]">
+    <label className="flex cursor-default items-start gap-2 border-y border-grid py-3 text-[13px]">
       <input
         type="checkbox"
         className="mt-0.5"

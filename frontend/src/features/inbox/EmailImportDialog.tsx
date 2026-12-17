@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { FileUp, Loader2, Mail, Server } from "lucide-react";
+import { FileUp, Loader2, Mail } from "lucide-react";
 import { EmailService, emailimport, type EmailAddSummary, type EmailPreview } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
+import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
@@ -92,16 +93,14 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
         <ResultView result={result} onDone={close} />
       ) : (
         <div className="space-y-3">
-          <div className="flex gap-1.5">
-            <Button size="sm" variant="outline" active={tab === "file"} onClick={() => setTab("file")}>
-              <FileUp size={12} />
-              Dosya / yapıştır
-            </Button>
-            <Button size="sm" variant="outline" active={tab === "imap"} onClick={() => setTab("imap")}>
-              <Server size={12} />
-              IMAP
-            </Button>
-          </div>
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: "file", label: "Dosya ya da yapıştır" },
+              { id: "imap", label: "IMAP" },
+            ]}
+          />
 
           {tab === "file" ? (
             <FileTab busy={busy === "read"} onRead={read} onError={setError} />
@@ -109,7 +108,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
             <ImapTab busy={busy === "read"} onRead={read} onError={setError} />
           )}
 
-          {error && <div className="selectable text-[12px] text-danger">{error}</div>}
+          {error && <div className="selectable text-[13px] text-risk">{error}</div>}
 
           {preview && (
             <div className="space-y-2">
@@ -122,7 +121,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
                 {selectable.length > 0 && (
                   <button
                     type="button"
-                    className="ml-auto cursor-default text-accent hover:underline"
+                    className="ml-auto cursor-default rounded-sm font-semibold text-lacivert hover:underline"
                     onClick={() => setPicked(picked.size === selectable.length ? new Set() : new Set(selectable.map((c) => c.key)))}
                   >
                     {picked.size === selectable.length ? "Seçimi kaldır" : "Tümünü seç"}
@@ -130,11 +129,11 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
                 )}
               </div>
               {candidates.length === 0 ? (
-                <p className="rounded-md border border-border px-3 py-4 text-center text-[12.5px] text-subtle">
+                <p className="border-y border-grid py-4 text-[13px] text-muted">
                   Bu e-postalarda tanınan bir ilan bağlantısı bulunamadı. Desteklenenler: LinkedIn, Kariyer.net, Youthall, Indeed, Glassdoor.
                 </p>
               ) : (
-                <ul className="scroll-thin max-h-[300px] divide-y divide-border/60 overflow-auto rounded-md border border-border">
+                <ul className="scroll-thin max-h-[300px] divide-y divide-grid overflow-auto border-y border-grid">
                   {candidates.map((c) => (
                     <CandidateRow
                       key={c.key}
@@ -151,7 +150,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
                 </ul>
               )}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] text-subtle">
+                <span className="text-[12px] text-subtle">
                   LinkedIn, Indeed ve Glassdoor sayfaları indirilmez: yalnızca e-postadaki bilgiler ve bağlantı saklanır.
                 </span>
                 <div className="flex gap-2">
@@ -177,8 +176,8 @@ function CandidateRow({ c, checked, onChange }: { c: emailimport.Candidate; chec
     <li className={cn("flex items-center gap-2 px-2.5 py-1.5", c.exists && "opacity-60")}>
       <input type="checkbox" className="shrink-0" checked={checked} disabled={c.exists} onChange={(e) => onChange(e.target.checked)} aria-label={c.title || c.url} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium">{c.title || c.url}</div>
-        <div className="truncate text-[12px] text-muted">{[c.company, c.location].filter(Boolean).join(" · ") || "Şirket/konum e-postada yok"}</div>
+        <div className="truncate text-[13px] font-semibold">{c.title || c.url}</div>
+        <div className="truncate text-[12px] text-muted">{[c.company, c.location].filter(Boolean).join(", ") || "Şirket ve konum e-postada yok"}</div>
       </div>
       <Badge tone="outline">{label(sourceLabels, c.source)}</Badge>
       {c.fetchPage && !c.exists && <Badge tone="neutral" title="Ekleyince ilan sayfası (robots.txt'e uyularak) indirilir">sayfa indirilir</Badge>}
@@ -211,7 +210,7 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
           void readFiles(Array.from(e.dataTransfer.files));
         }}
         className={cn(
-          "flex flex-col items-center gap-1.5 rounded-md border border-dashed px-4 py-5 text-center text-[12.5px] text-muted",
+          "flex flex-col items-center gap-1.5 rounded-sm border border-dashed px-4 py-5 text-center text-[13px] text-muted",
           over ? "border-accent bg-accent-soft" : "border-border",
         )}
       >
@@ -228,7 +227,7 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         rows={5}
         spellCheck={false}
         placeholder="Ya da e-postanın tamamını (kaynağı) ya da yalnızca metnini buraya yapıştır…"
-        className="selectable w-full resize-y rounded-md border border-border bg-elevated px-2 py-1.5 text-[12.5px] text-fg outline-none placeholder:text-subtle focus:border-accent focus:ring-2 focus:ring-accent/20"
+        className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] text-fg placeholder:text-subtle focus:border-lacivert"
       />
       <div className="flex justify-end">
         <Button variant="outline" disabled={busy || !text.trim()} onClick={() => onRead(EmailService.ParseText(text))}>
@@ -327,9 +326,9 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         </Field>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11.5px] text-subtle">
+        <span className="text-[12px] text-subtle">
           {saved || (lastCheck ? `Son kontrol: ${formatDate(lastCheck)}` : "Henüz kontrol edilmedi")}
-          {hasPw && !saved && " · şifre kayıtlı"}
+          {hasPw && !saved && <span className="ml-3">Şifre kayıtlı</span>}
         </span>
         <div className="flex gap-2">
           <Button variant="ghost" disabled={busy} onClick={() => void save()}>
@@ -348,7 +347,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
 function Field({ label: text, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-[11px] text-subtle">{text}</span>
+      <span className="text-[12px] text-subtle">{text}</span>
       {children}
     </label>
   );
@@ -358,15 +357,15 @@ function ResultView({ result, onDone }: { result: EmailAddSummary; onDone: () =>
   const problems = (result.items ?? []).filter((i) => i.error || i.warning);
   return (
     <div className="space-y-3 text-[13px]">
-      <ul className="list-disc space-y-0.5 pl-4 text-[12.5px]">
+      <ul className="list-disc space-y-0.5 pl-4 text-[13px]">
         <li>{result.created} ilan havuza eklendi</li>
         {result.existing > 0 && <li>{result.existing} ilan zaten havuzdaydı</li>}
-        {result.failed > 0 && <li className="text-danger">{result.failed} ilan eklenemedi</li>}
+        {result.failed > 0 && <li className="text-risk">{result.failed} ilan eklenemedi</li>}
       </ul>
       {problems.length > 0 && (
         <ul className="selectable scroll-thin max-h-[160px] space-y-1 overflow-auto text-[12px] text-muted">
           {problems.map((i) => (
-            <li key={i.key} className={i.error ? "text-danger" : "text-warning"}>
+            <li key={i.key} className={i.error ? "text-risk" : "text-warning"}>
               {i.key}: {i.error || i.warning}
             </li>
           ))}

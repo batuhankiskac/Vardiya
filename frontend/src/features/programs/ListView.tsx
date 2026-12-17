@@ -34,21 +34,21 @@ export function windowText(it: ProgramView): string {
 
 export function ListView({ items, selectedId, onSelect }: { items: ProgramView[]; selectedId: number | null; onSelect: (id: number) => void }) {
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
+    <div className="scroll-thin min-h-0 flex-1 overflow-auto border-t border-grid px-6 pb-6">
       {items.map((it) => (
         <button
           key={it.program.id}
           type="button"
           onClick={() => onSelect(it.program.id)}
-          className={cn("flex w-full cursor-default items-center gap-3 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-hover", selectedId === it.program.id && "bg-selected")}
+          className={cn("flex w-full cursor-default items-center gap-3 border-b border-grid px-2 py-2 text-left text-[13px] hover:bg-hover", selectedId === it.program.id && "bg-selected")}
         >
-          {it.tracking.tracked ? <Bell size={14} className="shrink-0 text-accent" /> : <BellOff size={14} className="shrink-0 text-subtle" />}
-          <span className="min-w-0 flex-1 truncate">
-            <span className="font-medium">{it.program.company}</span>
-            <span className="text-muted"> · {it.program.name}</span>
+          {it.tracking.tracked ? <Bell size={14} className="shrink-0 text-lacivert" aria-label="Takipte" /> : <BellOff size={14} className="shrink-0 text-subtle" aria-label="Takipte değil" />}
+          <span className="flex min-w-0 flex-1 gap-3 truncate">
+            <span className="shrink-0 font-semibold">{it.program.company}</span>
+            <span className="truncate text-muted">{it.program.name}</span>
           </span>
           <Badge tone="outline">{typeLabels[it.program.type] ?? it.program.type}</Badge>
-          <span className="w-[170px] shrink-0 truncate text-right text-[12px] text-muted tabular-nums">{windowText(it)}</span>
+          <span className="w-[170px] shrink-0 truncate text-right text-[12px] text-muted">{windowText(it)}</span>
           <StatusBadge it={it} />
           <EligibilityBadge it={it} />
         </button>

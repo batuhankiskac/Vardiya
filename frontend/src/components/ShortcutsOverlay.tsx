@@ -15,7 +15,7 @@ const groups: Group[] = [
     rows: [
       { keys: [mod, "K"], label: "Komut paleti" },
       { keys: ["?"], label: "Bu kısayol listesi" },
-      { keys: [mod, "1…4"], label: "Bugün / Gelen Kutusu / Başvurular / Takip" },
+      { keys: [mod, "1…9"], label: "Ekranlar arasında geç (menü sırasıyla)" },
       { keys: ["Esc"], label: "Pencereyi veya paleti kapat" },
     ],
   },
@@ -31,7 +31,7 @@ const groups: Group[] = [
     ],
   },
   {
-    title: "Palette",
+    title: "Komut paleti",
     rows: [
       { keys: ["↑", "↓"], label: "Sonuçlar arasında gez" },
       { keys: ["Enter"], label: "Seçileni çalıştır" },
@@ -46,9 +46,9 @@ export function ShortcutsOverlay({ open, onClose }: { open: boolean; onClose: ()
       <div className="flex flex-col gap-4">
         {groups.map((g) => (
           <section key={g.title}>
-            <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">{g.title}</h3>
+            <h3 className="mb-1 text-[13px] font-semibold text-muted">{g.title}</h3>
             {g.rows.map((r) => (
-              <div key={r.label} className="flex items-center justify-between py-1 text-[13px]">
+              <div key={r.label} className="flex items-center justify-between border-b border-grid py-1.5 text-[13px] last:border-b-0">
                 <span>{r.label}</span>
                 <span className="flex items-center gap-1">
                   {r.keys.map((k) => (

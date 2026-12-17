@@ -8,14 +8,16 @@ interface Props {
   children?: ReactNode;
 }
 
-/** Centered empty state: what is missing and what to do about it. */
+/** Empty state: what is missing and what to do next. A left-aligned block, centred in the pane. */
 export function EmptyState({ icon, title, hint, children }: Props) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
-      {icon && <div className="text-subtle">{icon}</div>}
-      <div className="text-[13px] font-medium">{title}</div>
-      {hint && <p className="max-w-[300px] text-[12px] leading-relaxed text-muted">{hint}</p>}
-      {children && <div className="mt-1 flex flex-wrap items-center justify-center gap-2">{children}</div>}
+    <div className="flex flex-1 items-center justify-center px-8 py-8">
+      <div className="flex max-w-[46ch] flex-col items-start gap-2 border-l-2 border-grid pl-4">
+        {icon && <div className="text-subtle">{icon}</div>}
+        <div className="text-[15px] font-semibold">{title}</div>
+        {hint && <p className="text-[13px] leading-relaxed text-muted">{hint}</p>}
+        {children && <div className="mt-1 flex flex-wrap items-center gap-2">{children}</div>}
+      </div>
     </div>
   );
 }

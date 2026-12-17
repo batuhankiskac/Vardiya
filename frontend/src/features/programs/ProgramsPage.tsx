@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
+import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Select } from "../../components/ui/select";
@@ -59,33 +60,49 @@ export function ProgramsPage({ active }: { active: boolean }) {
   return (
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={cn("flex shrink-0 items-center gap-3 px-4", headerClass)} style={dragStyle}>
-          <h1 className="text-[14px] font-semibold">Programlar</h1>
-          <div className="flex gap-1" style={noDragStyle}>
-            <Button size="sm" variant="ghost" active={view === "timeline"} onClick={() => setView("timeline")}>
-              Takvim
-            </Button>
-            <Button size="sm" variant="ghost" active={view === "list"} onClick={() => setView("list")}>
-              Liste
-            </Button>
+        <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
+          <h1 className="text-[24px] leading-none font-[750] tracking-tight">Programlar</h1>
+          <div className="ml-4" style={noDragStyle}>
+            <Tabs
+              variant="inline"
+              value={view}
+              onChange={setView}
+              items={[
+                { id: "timeline", label: "Takvim" },
+                { id: "list", label: "Liste" },
+              ]}
+            />
           </div>
-          <div className="flex items-center gap-3" style={noDragStyle}>
-            <Select className="w-[150px]" value={type} onValueChange={setType} options={typeOptions} />
-            <Checkbox checked={eligibleOnly} onChange={setEligibleOnly} label="Bana uygun" />
-            <Checkbox checked={trackedOnly} onChange={setTrackedOnly} label="Takip ettiklerim" />
-          </div>
+          {error && <span className="text-[13px] text-risk selectable">{error}</span>}
           <div className="ml-auto" style={noDragStyle}>
-            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
               <Plus size={13} /> Program ekle
             </Button>
           </div>
-          {error && <span className="text-[12px] text-danger">{error}</span>}
         </div>
-        <p className="px-4 pb-2 text-[12px] text-muted">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-grid bg-paper px-6 py-1.5">
+          <Select className="w-[160px]" value={type} onValueChange={setType} options={typeOptions} />
+          <Checkbox checked={eligibleOnly} onChange={setEligibleOnly} label="Bana uygun" />
+          <Checkbox checked={trackedOnly} onChange={setTrackedOnly} label="Takip ettiklerim" />
+          {view === "timeline" && (
+            <span className="ml-auto flex items-center gap-4 text-[12px] text-muted">
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden className="h-2.5 w-5 rounded-xs bg-lacivert" /> Kesin tarih
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden className="hatch h-2.5 w-5 rounded-xs" /> Tahmini
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span aria-hidden className="h-2.5 w-5 rounded-xs bg-ok" /> Başvurular açık
+              </span>
+            </span>
+          )}
+        </div>
+        <p className="max-w-[90ch] px-6 py-2 text-[12px] text-muted">
           Yıllık yetenek programlarının başvuru pencereleri yılda bir kez açılır. Çizgili çubuklar tahmindir (geçen yıl ya da tipik ay); kesin tarihi resmi duyurudan girince dolu çubuğa dönüşür.
         </p>
         {shown.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-subtle">{items.length === 0 ? "Program listesi yükleniyor…" : "Bu filtrelerle program yok."}</p>
+          <p className="px-6 py-8 text-[13px] text-muted">{items.length === 0 ? "Program listesi yükleniyor…" : "Bu filtrelerle program yok. Filtreleri kaldır ya da \"Program ekle\" ile kendin ekle."}</p>
         ) : view === "timeline" ? (
           <TimelineView items={shown} selectedId={selected} onSelect={setSelected} />
         ) : (

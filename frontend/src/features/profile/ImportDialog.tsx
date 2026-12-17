@@ -87,7 +87,7 @@ export function ImportDialog({ open, onClose, onApplied }: Props) {
             CV'nin metnini yapıştır. Model yalnızca CV'de yazanı yapılandırır (yeni bilgi eklemez); her kayıt CV'den birebir alıntıyla gelir ve alıntısı CV'de bulunmayanlar elenir. Hiçbir şey sen onaylamadan kaydedilmez. Kaliteli görev sağlayıcısını kullanır.
           </p>
           <TextArea rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder="CV metni…" spellCheck={false} />
-          {error && <div className="text-[12px] text-danger selectable">{error}</div>}
+          {error && <div className="text-[13px] text-risk selectable">{error}</div>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>
               Vazgeç
@@ -106,10 +106,10 @@ export function ImportDialog({ open, onClose, onApplied }: Props) {
           <div className="scroll-thin max-h-[52vh] space-y-4 overflow-auto pr-1">
             {grouped.map(([section, list]) => (
               <section key={section}>
-                <h3 className="mb-1 text-[11px] font-semibold tracking-wide text-subtle uppercase">{sectionLabels[section] ?? section}</h3>
+                <h3 className="mb-1 text-[13px] font-bold">{sectionLabels[section] ?? section}</h3>
                 <div className="space-y-1.5">
                   {list.map((c) => (
-                    <label key={c.key} className="flex cursor-default items-start gap-2 rounded-md border border-border/70 bg-panel/50 px-2.5 py-2">
+                    <label key={c.key} className="flex cursor-default items-start gap-2 rounded-sm border border-grid bg-paper px-2.5 py-2">
                       <input
                         type="checkbox"
                         className="mt-0.5"
@@ -121,9 +121,9 @@ export function ImportDialog({ open, onClose, onApplied }: Props) {
                           setPicked(n);
                         }}
                       />
-                      <span className="min-w-0 flex-1 text-[12.5px]">
+                      <span className="min-w-0 flex-1 text-[13px]">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-medium">{c.title}</span>
+                          <span className="font-semibold">{c.title}</span>
                           {c.op === "update" && <Badge tone="warning">değişiyor</Badge>}
                           {c.op === "fill" && <Badge tone="success">yeni</Badge>}
                           {c.duplicate && <Badge tone="outline">zaten var</Badge>}
@@ -135,7 +135,7 @@ export function ImportDialog({ open, onClose, onApplied }: Props) {
                           </span>
                         ))}
                         {c.quote && c.section !== "basics" && c.section !== "bullet" && (
-                          <span className="selectable mt-0.5 block text-[11.5px] text-subtle">
+                          <span className="selectable mt-0.5 block text-[12px] text-subtle">
                             CV'de: <q>{c.quote}</q>
                           </span>
                         )}
@@ -145,9 +145,9 @@ export function ImportDialog({ open, onClose, onApplied }: Props) {
                 </div>
               </section>
             ))}
-            {changes.length === 0 && <p className="text-[12.5px] text-subtle">Eklenecek yeni bir şey bulunamadı.</p>}
+            {changes.length === 0 && <p className="text-[13px] text-subtle">Eklenecek yeni bir şey bulunamadı.</p>}
           </div>
-          {error && <div className="text-[12px] text-danger selectable">{error}</div>}
+          {error && <div className="text-[13px] text-risk selectable">{error}</div>}
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setProp(null)}>
               Geri

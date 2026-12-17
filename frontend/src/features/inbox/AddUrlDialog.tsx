@@ -44,7 +44,7 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
       {result ? (
         <div className="space-y-3 text-[13px]">
           <div>
-            <div className="font-medium">{result.title}</div>
+            <div className="font-semibold">{result.title}</div>
             <div className="text-muted">{result.company}</div>
           </div>
           <ul className="list-disc space-y-0.5 pl-4 text-[12px] text-muted">
@@ -73,7 +73,7 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
             placeholder="https://…"
             spellCheck={false}
           />
-          {error && <div className="text-[12px] text-danger">{error}</div>}
+          {error && <div className="text-[13px] text-risk">{error}</div>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={close}>
               Vazgeç

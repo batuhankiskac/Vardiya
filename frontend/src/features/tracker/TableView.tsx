@@ -43,15 +43,15 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
   }, [jobs, key, asc]);
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
-      <table className="w-full text-left text-[12.5px]">
-        <thead className="sticky top-0 bg-bg text-[11px] text-subtle">
+    <div className="scroll-thin min-h-0 flex-1 overflow-auto px-6 pb-6">
+      <table className="w-full text-left text-[13px]">
+        <thead className="sticky top-0 bg-sheet text-[12px] text-muted">
           <tr>
             {columns.map((c) => (
-              <th key={c.key} className="py-1.5 pr-3 font-medium">
+              <th key={c.key} className="border-b border-grid py-2 pr-3 font-semibold">
                 <button
                   type="button"
-                  className="inline-flex cursor-default items-center gap-1 hover:text-fg"
+                  className="inline-flex cursor-default items-center gap-1 rounded-sm hover:text-ink"
                   onClick={() => {
                     if (c.key === key) setAsc(!asc);
                     else {
@@ -72,25 +72,30 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
             <tr
               key={j.id}
               onClick={() => onSelect(j.id)}
-              className={cn("cursor-default border-t border-border hover:bg-hover", j.id === selectedId && "bg-selected")}
+              className={cn("cursor-default border-b border-grid hover:bg-hover", j.id === selectedId && "bg-selected")}
             >
-              <td className="py-1.5 pr-3 text-muted">{j.company}</td>
-              <td className="py-1.5 pr-3 font-medium">{j.title}</td>
+              <td className="py-2 pr-3">{j.company}</td>
+              <td className="py-2 pr-3 font-semibold">{j.title}</td>
               <td className="py-1.5 pr-3">
                 <Badge tone={j.state === "offer" ? "success" : j.state === "rejected" ? "danger" : j.state === "interview" ? "accent" : "neutral"}>
                   {stateLabels[j.state]}
                 </Badge>
               </td>
-              <td className={cn("py-1.5 pr-3", isOverdue(j.deadline) ? "text-danger" : "text-muted")}>{whenLabel(j.deadline)}</td>
-              <td className={cn("py-1.5 pr-3", isOverdue(j.nextActionAt) ? "text-danger" : "text-muted")}>
-                {j.nextActionAt ? `${j.nextAction || "Sonraki adım"} · ${whenLabel(j.nextActionAt)}` : ""}
+              <td className={cn("py-2 pr-3", isOverdue(j.deadline) ? "font-semibold text-risk" : "text-muted")}>{whenLabel(j.deadline)}</td>
+              <td className={cn("py-2 pr-3", isOverdue(j.nextActionAt) ? "font-semibold text-risk" : "text-muted")}>
+                {j.nextActionAt && (
+                  <span className="flex gap-2">
+                    <span>{j.nextAction || "Sonraki adım"}</span>
+                    <span>{whenLabel(j.nextActionAt)}</span>
+                  </span>
+                )}
               </td>
-              <td className="py-1.5 pr-3 text-subtle">{relativeTime(j.stateChangedAt)}</td>
+              <td className="py-2 pr-3 text-muted">{relativeTime(j.stateChangedAt)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className="py-8 text-center text-[13px] text-subtle">Henüz takip edilen ilan yok.</p>}
+      {rows.length === 0 && <p className="py-8 text-[13px] text-muted">Henüz takip edilen ilan yok. Gelen Kutusu'nda bir ilanı kaydet; burada görünür.</p>}
     </div>
   );
 }

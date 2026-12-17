@@ -65,7 +65,7 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
 
   return (
     <Dialog open={open} title="Şirket ekle" onClose={onClose}>
-      <div className="space-y-3 text-[12.5px]">
+      <div className="space-y-3 text-[13px]">
         <p className="text-muted">Şirketin kariyer sayfasının kullandığı ATS türünü ve pano adını (slug) gir. Önce "Test et" ile panonun gerçekten çalıştığını doğrula.</p>
         <div className="grid grid-cols-[110px_1fr] items-center gap-x-3 gap-y-2">
           <label>Şirket adı</label>
@@ -88,20 +88,43 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
             </>
           )}
         </div>
-        <div className="text-[11.5px] text-subtle">{hint}</div>
+        <div className="text-[12px] text-subtle">{hint}</div>
         {probe && (
-          <div className="rounded-md border border-border bg-panel/60 p-2.5">
-            <div className="flex items-center gap-1.5 font-medium text-success">
+          <div className="border-l-2 border-ok py-1 pl-3">
+            <div className="flex items-center gap-1.5 font-semibold text-ok">
               <CheckCircle2 size={14} /> Pano çalışıyor
             </div>
-            <div className="mt-1 text-muted tabular-nums">
-              {probe.jobs} ilan · {probe.turkey} Türkiye · {probe.remote} uzaktan · {probe.internships} staj
-            </div>
-            {probe.sample.length > 0 && <div className="mt-1 truncate text-[11.5px] text-subtle">{probe.sample.join(" · ")}</div>}
+            <dl className="mt-1 flex gap-5 text-muted">
+              <div className="flex gap-1">
+                <dd className="font-semibold text-ink">{probe.jobs}</dd>
+                <dt>ilan</dt>
+              </div>
+              <div className="flex gap-1">
+                <dd className="font-semibold text-ink">{probe.turkey}</dd>
+                <dt>Türkiye</dt>
+              </div>
+              <div className="flex gap-1">
+                <dd className="font-semibold text-ink">{probe.remote}</dd>
+                <dt>uzaktan</dt>
+              </div>
+              <div className="flex gap-1">
+                <dd className="font-semibold text-ink">{probe.internships}</dd>
+                <dt>staj</dt>
+              </div>
+            </dl>
+            {probe.sample.length > 0 && (
+              <ul className="mt-1 text-[12px] text-muted">
+                {probe.sample.map((t, i) => (
+                  <li key={i} className="truncate">
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            )}
             {probe.jobs === 0 && <div className="mt-1 text-warning">Pano var ama şu an açık ilan yok.</div>}
           </div>
         )}
-        {error && <div className="text-danger">{error}</div>}
+        {error && <div className="text-risk selectable">{error}</div>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Vazgeç

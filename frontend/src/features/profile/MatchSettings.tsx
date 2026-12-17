@@ -31,7 +31,7 @@ export function MatchSettings() {
 
   return (
     <div className="max-w-[560px] space-y-4">
-      <h2 className="text-[13px] font-semibold">Eşleştirme ayarları</h2>
+      <h2 className="text-[18px] font-bold">Eşleştirme ayarları</h2>
       <div className="grid grid-cols-2 gap-3">
         <Field label='"Sadece bana uygun" eşiği (0-100)'>
           <Input type="number" min={0} max={100} value={s.threshold} onChange={(e) => setS({ ...s, threshold: num(e.target.value, 60) })} />
@@ -50,9 +50,9 @@ export function MatchSettings() {
           ]}
         />
       </Field>
-      <div className="space-y-2 rounded-lg border border-border bg-elevated p-3">
-        <div className="text-[12.5px] font-medium">Ön eleme (yerel ve ücretsiz)</div>
-        <p className="text-[11.5px] text-muted">
+      <div className="space-y-2 border-y border-grid py-3">
+        <div className="text-[13px] font-semibold">Ön eleme (yerel ve ücretsiz)</div>
+        <p className="text-[12px] text-muted">
           Gömme (embedding) varsa profil ile ilan arasındaki kosinüs benzerliği, yoksa Türkçe/İngilizce anahtar kelime örtüşmesi (BM25) kullanılır. Otomatik kipte yerel Ollama'da bge-m3 aranır (localhost:11434).
         </p>
         <Field label="Kip">

@@ -47,7 +47,7 @@ export function NameDialog({ open, title, initial, submitLabel, onClose, onSubmi
         maxLength={80}
       />
       {hint && <p className="mt-2 text-[12px] text-muted">{hint}</p>}
-      {error && <p className="mt-2 text-[12px] text-danger">{error}</p>}
+      {error && <p className="mt-2 text-[13px] text-risk">{error}</p>}
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Vazgeç
@@ -73,7 +73,7 @@ export function DeleteViewDialog({ view, onClose, onDeleted }: DeleteProps) {
       <p className="text-[13px]">
         “{view?.name}” görünümü silinsin mi? İlanlar silinmez, yalnız kayıtlı filtre kalkar.
       </p>
-      {error && <p className="mt-2 text-[12px] text-danger">{error}</p>}
+      {error && <p className="mt-2 text-[13px] text-risk">{error}</p>}
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Vazgeç

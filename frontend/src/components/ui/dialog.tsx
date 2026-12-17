@@ -20,16 +20,17 @@ export function Dialog({ open, title, onClose, children, className }: DialogProp
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[14vh]" onMouseDown={onClose}>
+    <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-[var(--scrim)] pt-[12vh]" onMouseDown={onClose}>
       <div
         role="dialog"
+        aria-modal="true"
         aria-label={title}
-        className={cn("w-[520px] max-w-[92vw] rounded-lg border border-border bg-elevated shadow-xl", className)}
+        className={cn("anim-pop w-[520px] max-w-[92vw] rounded-lg border border-grid bg-sheet shadow-pop", className)}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex h-10 items-center justify-between border-b border-border px-4">
-          <h2 className="text-[13px] font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="text-muted hover:text-fg cursor-default" aria-label="Kapat">
+        <div className="flex h-11 items-center justify-between border-b border-grid pr-2 pl-4">
+          <h2 className="text-[15px] font-bold">{title}</h2>
+          <button type="button" onClick={onClose} className="flex h-7 w-7 cursor-default items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink" aria-label="Kapat">
             <X size={15} />
           </button>
         </div>

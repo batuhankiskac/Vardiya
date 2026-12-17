@@ -27,9 +27,9 @@ const roleOrder = ["software", "data", "devops-cloud", "security", "hardware-emb
 
 function Section({ title, children, extra }: { title: string; children: ReactNode; extra?: ReactNode }) {
   return (
-    <section className="px-2 py-2">
+    <section className="border-b border-grid px-2 py-2.5 last:border-b-0">
       <div className="mb-1 flex items-center justify-between px-1.5">
-        <h3 className="text-[11px] font-semibold tracking-wide text-subtle uppercase">{title}</h3>
+        <h3 className="text-[13px] font-semibold">{title}</h3>
         {extra}
       </div>
       {children}
@@ -73,13 +73,13 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
         {rows.length > limit && (
           <button
             type="button"
-            className="ml-1.5 h-6 text-[12px] text-accent cursor-default hover:underline"
+            className="ml-1.5 h-6 rounded-sm text-[12px] font-semibold text-lacivert cursor-default hover:underline"
             onClick={() => setExpanded({ ...expanded, [key]: !open })}
           >
             {open ? "Daha az göster" : `Tümünü göster (${rows.length})`}
           </button>
         )}
-        {rows.length === 0 && <div className="px-1.5 text-[12px] text-subtle">Sonuç yok</div>}
+        {rows.length === 0 && <div className="px-1.5 text-[12px] text-subtle">Bu listede değer yok</div>}
       </>
     );
   };
@@ -94,9 +94,9 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
     !!filter.hideSuspicious;
 
   return (
-    <div className="flex w-[232px] shrink-0 flex-col border-r border-border bg-panel">
+    <div className="flex w-[216px] shrink-0 flex-col border-r border-grid bg-paper">
       <div className={cn("flex shrink-0 items-center justify-between px-3", headerClass)} style={dragStyle}>
-        <span className="text-[13px] font-medium">Filtreler</span>
+        <span className="text-[15px] font-bold">Filtreler</span>
         {active && (
           <Button size="sm" variant="ghost" onClick={onReset} style={noDragStyle} title="Filtreleri sıfırla">
             <RotateCcw size={12} />
@@ -133,7 +133,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
           <Checkbox
             checked={techOnly}
             onChange={(on) => onChange({ ...filter, roleCategories: on ? [...technicalRoles] : [] } as model.JobFilter)}
-            label={<span className="font-medium">Sadece yazılım/teknik</span>}
+            label={<span className="font-semibold">Sadece yazılım ve teknik</span>}
           />
           {ordered(facets.roles ?? [], roleOrder).map((f) => (
             <Checkbox

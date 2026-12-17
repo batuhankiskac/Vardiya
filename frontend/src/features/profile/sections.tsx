@@ -37,7 +37,7 @@ export function BasicsSection({ p, set }: SectionProps) {
         </Field>
       </div>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Bağlantılar (GitHub, LinkedIn, portfolyo)</div>
+        <div className="mb-1 text-[12px] text-muted">Bağlantılar (GitHub, LinkedIn, portfolyo)</div>
         {links.map((l, i) => (
           <div key={i} className="mb-1.5 flex items-center gap-2">
             <Input className="w-[140px]" value={l.label} placeholder="Etiket" onChange={(e) => set((d) => void (d.basics.links![i].label = e.target.value))} />
@@ -64,7 +64,7 @@ export function EducationSection({ p, set }: SectionProps) {
       onChange={(v) => set((d) => void (d.education = v))}
       addLabel="Okul ekle"
       empty={() => ({ id: "", school: "", degree: "Lisans", field: "", start: "", end: "", gpa: 0, gpaScale: 4, classYear: 0, notes: "" })}
-      heading={(e) => [e.school, e.field].filter(Boolean).join(" · ")}
+      heading={(e) => [e.school, e.field].filter(Boolean).join(", ")}
       idOf={(e) => e.id}
       render={(e, u) => (
         <div className="space-y-3">
@@ -182,17 +182,17 @@ export function SkillsSection({ p, set }: SectionProps) {
   const groups = p.skills ?? [];
   return (
     <div>
-      <h2 className="mb-2 text-[13px] font-semibold">Beceriler</h2>
+      <h2 className="mb-2 text-[18px] font-bold">Beceriler</h2>
       <p className="mb-3 text-[12px] text-subtle">Seviyeyi kendin belirle; eşleştirme bu seviyeyi değiştirmez. Takma adlar ilandaki farklı yazımları yakalar (örn. Postgres, PostgreSQL).</p>
       <div className="space-y-3">
         {groups.map((g, gi) => (
-          <div key={gi} className="rounded-lg border border-border bg-elevated">
-            <div className="flex items-center gap-2 border-b border-border/70 px-3 py-1.5">
+          <div key={gi} className="border-t border-grid">
+            <div className="flex items-center gap-2 py-1.5">
               <Input className="max-w-[240px]" value={g.name} placeholder="Grup adı (Diller, Araçlar…)" onChange={(e) => set((d) => void (d.skills![gi].name = e.target.value))} />
               <span className="flex-1" />
               <Toolbar index={gi} count={groups.length} onMove={(dl) => set((d) => void (d.skills = moved(d.skills!, gi, dl)))} onRemove={() => set((d) => void d.skills!.splice(gi, 1))} />
             </div>
-            <div className="space-y-1.5 p-3">
+            <div className="space-y-1.5 pb-3 pl-3">
               {(g.items ?? []).map((s, si) => (
                 <div key={s.id || `ns-${si}`} className="flex items-center gap-2">
                   <Input className="w-[160px]" value={s.name} placeholder="Beceri" onChange={(e) => set((d) => void (d.skills![gi].items![si].name = e.target.value))} />
@@ -239,7 +239,7 @@ export function LanguagesSection({ p, set }: SectionProps) {
         onChange={(v) => set((d) => void (d.languages = v))}
         addLabel="Dil ekle"
         empty={() => ({ id: "", language: "", level: "", note: "" })}
-        heading={(e) => [e.language, e.level].filter(Boolean).join(" · ")}
+        heading={(e) => [e.language, e.level].filter(Boolean).join(", ")}
         idOf={(e) => e.id}
         render={(e, u) => (
           <div className={grid3}>
@@ -295,13 +295,13 @@ export function PreferencesSection({ p, set }: SectionProps) {
   const pr = p.preferences;
   return (
     <div className="space-y-4">
-      <h2 className="text-[13px] font-semibold">Tercihler</h2>
+      <h2 className="text-[18px] font-bold">Tercihler</h2>
       <p className="text-[12px] text-subtle">Bu seçimler eşleştirmede sert filtre olarak kullanılır: ilan bilgisi yoksa elemez, yalnızca açıkça çelişiyorsa eler.</p>
       <Field label="Hedef roller (virgülle)">
         <TagsInput value={pr.targetRoles} placeholder="Backend geliştirici stajyeri, Yazılım stajyeri" onChange={(v) => set((d) => void (d.preferences.targetRoles = v))} />
       </Field>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Rol kategorileri (boş = hepsi)</div>
+        <div className="mb-1 text-[12px] text-muted">Rol kategorileri (boş = hepsi)</div>
         <div className="grid grid-cols-3">
           {Object.entries(roleLabels).map(([k, l]) => (
             <Checkbox key={k} label={l} checked={(pr.roleCategories ?? []).includes(k)} onChange={(on) => set((d) => void (d.preferences.roleCategories = toggle(d.preferences.roleCategories, k, on)))} />
@@ -309,7 +309,7 @@ export function PreferencesSection({ p, set }: SectionProps) {
         </div>
       </div>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Çalışma türleri (boş = hepsi)</div>
+        <div className="mb-1 text-[12px] text-muted">Çalışma türleri (boş = hepsi)</div>
         <div className="grid grid-cols-3">
           {typeChoices.map((k) => (
             <Checkbox key={k} label={typeLabels[k]} checked={(pr.employmentTypes ?? []).includes(k)} onChange={(on) => set((d) => void (d.preferences.employmentTypes = toggle(d.preferences.employmentTypes, k, on)))} />
@@ -335,7 +335,7 @@ export function PreferencesSection({ p, set }: SectionProps) {
         <Checkbox label="Okulum zorunlu staj istiyor" checked={pr.mandatoryInternship} onChange={(v) => set((d) => void (d.preferences.mandatoryInternship = v))} />
       </div>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Başvuru dilleri</div>
+        <div className="mb-1 text-[12px] text-muted">Başvuru dilleri</div>
         <div className="flex gap-4">
           {[
             ["tr", "Türkçe"],

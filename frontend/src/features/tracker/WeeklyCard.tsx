@@ -9,14 +9,14 @@ export function WeeklyCard({ summary }: { summary: WeeklySummary | null }) {
     ["Teklif", summary?.offers ?? 0],
   ];
   return (
-    <div className="flex items-center gap-6 rounded-lg border border-border bg-panel/60 px-4 py-2.5">
-      <span className="text-[11px] font-semibold tracking-wide text-subtle uppercase">Bu hafta</span>
+    <dl className="flex items-baseline gap-8">
+      <span className="text-[13px] font-bold">Bu hafta</span>
       {items.map(([k, v]) => (
         <div key={k} className="flex items-baseline gap-1.5">
-          <span className="text-[18px] font-semibold tabular-nums">{v}</span>
-          <span className="text-[12px] text-muted">{k}</span>
+          <dd className="order-1 text-[18px] font-bold">{v}</dd>
+          <dt className="order-2 text-[12px] text-muted">{k}</dt>
         </div>
       ))}
-    </div>
+    </dl>
   );
 }

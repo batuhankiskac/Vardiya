@@ -52,13 +52,13 @@ export function ExportTab({ jobId, view }: Props) {
 
   return (
     <ScrollArea className="min-w-0 flex-1">
-      <div className="mx-auto max-w-[820px] space-y-6 px-6 py-5">
-        {error && <div className="selectable rounded-md bg-danger/10 px-3 py-1.5 text-[12px] text-danger">{error}</div>}
+      <div className="max-w-[820px] space-y-6 px-6 py-5">
+        {error && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-[13px] text-risk">{error}</div>}
 
         <section className="space-y-2">
           <div className="flex items-center gap-2">
             <FileText size={14} className="text-muted" />
-            <h2 className="text-[13px] font-semibold">Düz metin CV</h2>
+            <h2 className="text-[18px] font-bold">Düz metin CV</h2>
             <span className="flex-1" />
             <Button size="sm" variant="outline" disabled={busy === "plain"} onClick={() => run("plain", ApplyService.PlainTextCV(jobId), setPlain)}>
               {busy === "plain" && <Loader2 size={12} className="animate-spin" />}
@@ -73,7 +73,7 @@ export function ExportTab({ jobId, view }: Props) {
         <section className="space-y-2">
           <div className="flex items-center gap-2">
             <UserRound size={14} className="text-muted" />
-            <h2 className="text-[13px] font-semibold">LinkedIn başlık ve Hakkında önerisi</h2>
+            <h2 className="text-[18px] font-bold">LinkedIn başlık ve Hakkında önerisi</h2>
             <span className="flex-1" />
             <Button size="sm" variant="outline" disabled={busy === "li"} onClick={() => run("li", ApplyService.LinkedIn(jobId), setLi)}>
               {busy === "li" && <Loader2 size={12} className="animate-spin" />}
@@ -82,21 +82,21 @@ export function ExportTab({ jobId, view }: Props) {
           </div>
           <p className="text-[12px] text-muted">CV'deki olgulardan yazılır ve doğrulayıcıdan geçer; kopyalamadan önce oku, kendi sesine uydur.</p>
           {li && (
-            <div className="space-y-2 rounded-md border border-border bg-panel/50 p-3">
-              <div className="flex items-center gap-2 text-[11.5px] text-subtle">
+            <div className="space-y-2 rounded-sm border border-border bg-paper p-3">
+              <div className="flex items-center gap-2 text-[12px] text-subtle">
                 Başlık ({[...li.headline].length} karakter)
                 <span className="flex-1" />
                 <CopyButton text={li.headline} />
               </div>
-              <p className="selectable text-[13px] font-medium">{li.headline}</p>
-              <div className="flex items-center gap-2 text-[11.5px] text-subtle">
+              <p className="selectable text-[13px] font-semibold">{li.headline}</p>
+              <div className="flex items-center gap-2 text-[12px] text-subtle">
                 Hakkında ({li.about.split(/\s+/).filter(Boolean).length} kelime)
                 <span className="flex-1" />
                 <CopyButton text={li.about} />
               </div>
               <p className="selectable text-[13px] leading-relaxed whitespace-pre-wrap">{li.about}</p>
               <Flags flags={li.flags} />
-              <p className="text-[11px] text-subtle">Dayandığı olgular: {(li.factIds ?? []).join(", ") || "yok"}</p>
+              <p className="text-[12px] text-subtle">Dayandığı olgular: {(li.factIds ?? []).join(", ") || "yok"}</p>
             </div>
           )}
         </section>
@@ -104,7 +104,7 @@ export function ExportTab({ jobId, view }: Props) {
         <section className="space-y-2">
           <div className="flex items-center gap-2">
             <Languages size={14} className="text-muted" />
-            <h2 className="text-[13px] font-semibold">{otherName} CV sürümü</h2>
+            <h2 className="text-[18px] font-bold">{otherName} CV sürümü</h2>
             <span className="flex-1" />
             <Button size="sm" variant="outline" disabled={busy === "lang"} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other), setVariant)}>
               {busy === "lang" && <Loader2 size={12} className="animate-spin" />}
@@ -113,7 +113,7 @@ export function ExportTab({ jobId, view }: Props) {
           </div>
           <p className="text-[12px] text-muted">Aynı olgular seçili şablonla diğer dilde yeniden yazılır ve başvuru klasörüne ayrı PDF olarak kaydedilir. Bu paketteki CV değişmez.</p>
           {variant && (
-            <div className="space-y-2 rounded-md border border-border bg-panel/50 p-3 text-[12.5px]">
+            <div className="space-y-2 rounded-sm border border-border bg-paper p-3 text-[13px]">
               <p className="selectable">
                 Kaydedildi: <code>{variant.path}</code> ({variant.pages} sayfa)
               </p>

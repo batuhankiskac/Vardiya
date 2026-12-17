@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2, Target, X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { MatchService, model, type MatchStatus } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
@@ -69,40 +69,35 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
   const threshold = status?.settings.threshold ?? 60;
   const topN = status?.settings.topN ?? 40;
 
+  // Rendered as `contents` inside the inbox action row (see ExtractBar).
   return (
-    <div className="shrink-0 border-b border-border px-3 py-1.5">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Button size="sm" variant="outline" disabled={busy || progress.active || !!noProfile} onClick={ask} title="Listedeki ilanları profile göre eşleştir">
-          <Target size={12} />
-          Eşleştir
-        </Button>
-        <Button size="sm" variant="outline" disabled={busy || progress.active || selectedId == null || !!noProfile} onClick={runSelected} title="Seçili ilanı LLM ile puanla (sert filtreye takılsa da)">
-          <Target size={12} />
-          Seçiliyi puanla
-        </Button>
-        {progress.active && (
-          <>
-            <span className="flex items-center gap-1.5 text-[11.5px] text-muted tabular-nums">
-              <Loader2 size={11} className="animate-spin" />
-              {progress.phase === "rerank" ? `puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress.phase === "prefilter" ? "ön eleme…" : "filtreleniyor…"}
-            </span>
-            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title="Durdur">
-              <X size={12} />
-            </Button>
-          </>
-        )}
-      </div>
+    <div className="contents">
+      <Button size="sm" variant="outline" disabled={busy || progress.active || !!noProfile} onClick={ask} title="Listedeki ilanları profile göre eşleştir">
+        Eşleştir
+      </Button>
+      <Button size="sm" variant="outline" disabled={busy || progress.active || selectedId == null || !!noProfile} onClick={runSelected} title="Seçili ilanı LLM ile puanla (sert filtreye takılsa da)">
+        Seçiliyi puanla
+      </Button>
+      {progress.active && (
+        <span className="flex items-center gap-1 text-[12px] text-muted">
+          <Loader2 size={11} className="animate-spin" />
+          {progress.phase === "rerank" ? `Puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress.phase === "prefilter" ? "Ön eleme…" : "Filtreleniyor…"}
+          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title="Durdur" aria-label="Puanlamayı durdur">
+            <X size={12} />
+          </Button>
+        </span>
+      )}
       {noProfile && (
-        <div className="mt-1.5 text-[12px] text-muted">
+        <div className="order-2 mt-1 basis-full text-[13px] text-muted">
           Eşleştirmek için önce{" "}
-          <button type="button" className="cursor-default text-accent hover:underline" onClick={onOpenProfile}>
+          <button type="button" className="cursor-default rounded-sm font-semibold text-lacivert hover:underline" onClick={onOpenProfile}>
             profilini doldur
           </button>
           .
         </div>
       )}
       {status && status.stale > 0 && !progress.active && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-2 py-1 text-[12px]">
+        <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1 text-[13px]">
           <span>Profil değişti: {status.stale} sonuç eski.</span>
           <Button size="sm" variant="primary" disabled={busy} onClick={ask}>
             Yeniden eşleştir
@@ -110,7 +105,7 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         </div>
       )}
       {confirm !== null && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-2 py-1.5 text-[12px]">
+        <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
           <span>
             {confirm.toLocaleString("tr-TR")} ilan elenip ön elemeden geçirilecek (yerel, ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanacak (kota/maliyet kullanır).
           </span>
@@ -122,7 +117,7 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
           </Button>
         </div>
       )}
-      <div className="mt-0.5 flex flex-wrap items-center gap-x-3">
+      <div className="order-3 -ml-1.5 flex basis-full flex-wrap items-center gap-x-3">
         <Checkbox
           checked={(filter.minScore ?? 0) > 0}
           onChange={(on) => setFilter({ ...filter, minScore: on ? threshold : 0 } as model.JobFilter)}
@@ -130,8 +125,8 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         />
         <Checkbox checked={!!filter.hideFilteredOut} onChange={(on) => setFilter({ ...filter, hideFilteredOut: on } as model.JobFilter)} label="Elenenleri gizle" />
       </div>
-      {(msg || (!progress.active && progress.summary)) && <div className="px-1.5 pb-0.5 text-[11.5px] text-muted selectable">{msg || progress.summary}</div>}
-      {!progress.active && progress.lastError && !msg && <div className="px-1.5 pb-0.5 text-[11.5px] text-danger selectable">{progress.lastError}</div>}
+      {(msg || (!progress.active && progress.summary)) && <div className="order-3 basis-full px-0.5 text-[12px] text-muted selectable">{msg || progress.summary}</div>}
+      {!progress.active && progress.lastError && !msg && <div className="order-3 basis-full px-0.5 text-[12px] text-risk selectable">{progress.lastError}</div>}
     </div>
   );
 }

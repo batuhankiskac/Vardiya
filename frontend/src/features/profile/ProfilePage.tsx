@@ -206,7 +206,7 @@ export function ProfilePage() {
             </p>
             <TextArea className="h-[60vh] font-mono text-[12px] leading-relaxed" value={yamlText} spellCheck={false} onChange={(e) => onYaml(e.target.value)} />
             {yamlCheck?.error && (
-              <div className="selectable flex items-start gap-1.5 text-[12px] text-danger">
+              <div className="selectable flex items-start gap-1.5 text-[13px] text-risk">
                 <AlertCircle size={13} className="mt-0.5 shrink-0" />
                 <span>{yamlCheck.error}</span>
               </div>
@@ -218,29 +218,12 @@ export function ProfilePage() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">Profil</h1>
+      <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Profil</h1>
         {dirty && <Badge tone="warning">Kaydedilmedi</Badge>}
         {!exists && !dirty && <Badge tone="outline">Profil henüz yok</Badge>}
         <span className="flex-1" />
         <div className="flex items-center gap-1.5" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
-          {!exists && (
-            <Button size="sm" variant="ghost" onClick={loadExample}>
-              Örnek profili yükle
-            </Button>
-          )}
-          <Button size="sm" variant="outline" disabled={dirty || !!loadError} onClick={() => setImportOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "CV metnini yapıştırıp olguları çıkar"}>
-            <FileUp size={13} />
-            CV metninden içe aktar
-          </Button>
-          <Button size="sm" variant="outline" disabled={dirty || !!loadError} onClick={() => setTranslateOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Okul, rol, proje, beceri adlarının EN/TR karşılığı"}>
-            <Languages size={13} />
-            Etiketleri çevir
-          </Button>
-          <Button size="sm" variant="outline" disabled={dirty || !!loadError} onClick={() => setStrengthenOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Kısa maddeleri sorularla somutlaştır"}>
-            <Wand2 size={13} />
-            Maddeleri güçlendir
-          </Button>
           <Button size="sm" variant="ghost" disabled={!dirty} onClick={revert}>
             <RotateCcw size={12} />
             Geri al
@@ -251,36 +234,56 @@ export function ProfilePage() {
           </Button>
         </div>
       </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-grid bg-paper px-6 py-1.5">
+          {!exists && (
+            <Button size="sm" variant="ghost" onClick={loadExample}>
+              Örnek profili yükle
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setImportOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "CV metnini yapıştırıp olguları çıkar"}>
+            <FileUp size={13} />
+            CV metninden içe aktar
+          </Button>
+          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setTranslateOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Okul, rol, proje, beceri adlarının EN/TR karşılığı"}>
+            <Languages size={13} />
+            Etiketleri çevir
+          </Button>
+          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setStrengthenOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Kısa maddeleri sorularla somutlaştır"}>
+            <Wand2 size={13} />
+            Maddeleri güçlendir
+          </Button>
+      </div>
       <div className="flex min-h-0 flex-1">
-        <nav className="flex w-[176px] shrink-0 flex-col gap-0.5 border-r border-border px-2 py-2">
+        <nav className="flex w-[176px] shrink-0 flex-col border-t border-r border-grid py-2" aria-label="Profil bölümleri">
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
               disabled={!!loadError && t.id !== "yaml"}
               onClick={() => setTab(t.id)}
-              className={cn("h-7 rounded-md px-2 text-left text-[12.5px] cursor-default disabled:opacity-40", tab === t.id ? "bg-selected font-medium text-fg" : "text-muted hover:bg-hover hover:text-fg")}
+              aria-current={tab === t.id ? "page" : undefined}
+              className={cn("relative h-8 px-4 text-left text-[13px] cursor-default disabled:opacity-40", tab === t.id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink")}
             >
+              {tab === t.id && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-lacivert" />}
               {t.label}
             </button>
           ))}
         </nav>
-        <ScrollArea className="flex-1">
-          <div className="mx-auto max-w-[800px] px-6 pt-4 pb-14">
+        <ScrollArea className="flex-1 border-t border-grid">
+          <div className="max-w-[800px] px-6 pt-4 pb-14">
             {loadError && (
-              <div className="selectable mb-3 rounded-md border border-danger/50 bg-danger/10 px-3 py-2 text-[12px] text-danger">
+              <div className="selectable mb-3 border-l-2 border-risk bg-risk/8 px-3 py-2 text-[13px] text-risk">
                 profile.yaml okunamadı, bu yüzden form kapalı. Ham YAML'ı düzeltip Kaydet'e bas (hata ayrıca aşağıda). Dosya kaydedilene kadar değişmez.
                 <br />
                 {loadError}
               </div>
             )}
-            {msg && <div className="mb-3 rounded-md bg-accent-soft px-3 py-1.5 text-[12px] selectable">{msg}</div>}
+            {msg && <div className="mb-3 border-l-2 border-lacivert bg-accent-soft px-3 py-1.5 text-[13px] selectable">{msg}</div>}
             {yamlIssues.length > 0 && tab !== "matching" && (
-              <details className="mb-4 rounded-md border border-border bg-panel/60 px-3 py-2 text-[12px]" open={errorCount > 0}>
-                <summary className="cursor-default">
-                  {errorCount > 0 ? <span className="text-danger">{errorCount} hata</span> : null}
-                  {errorCount > 0 && yamlIssues.length > errorCount ? " · " : null}
-                  {yamlIssues.length > errorCount ? <span className="text-warning">{yamlIssues.length - errorCount} uyarı</span> : null}
+              <details className="mb-4 border-l-2 border-grid-strong px-3 py-2 text-[13px]" open={errorCount > 0}>
+                <summary className="cursor-default rounded-sm">
+                  {errorCount > 0 ? <span className="mr-3 font-semibold text-risk">{errorCount} hata</span> : null}
+                  {yamlIssues.length > errorCount ? <span className="font-semibold text-warning">{yamlIssues.length - errorCount} uyarı</span> : null}
                 </summary>
                 <ul className="mt-1.5 space-y-1">
                   {yamlIssues.map((i, k) => (

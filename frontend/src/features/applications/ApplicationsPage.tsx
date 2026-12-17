@@ -57,13 +57,13 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex shrink-0 items-center gap-2 px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">Başvurular</h1>
-        {rows && <span className="text-[12px] text-subtle">{rows.length}</span>}
+      <div className={cn("flex shrink-0 items-baseline gap-3 border-b border-grid px-6", headerClass)} style={dragStyle}>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Başvurular</h1>
+        {rows && <span className="text-[13px] text-muted">{rows.length} paket</span>}
       </div>
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-[900px] px-6 pb-10">
-          {error && <p className="selectable mb-2 text-[12px] text-danger">{error}</p>}
+        <div className="max-w-[1040px] px-6 pb-12">
+          {error && <p className="selectable mt-3 text-[13px] text-risk">Başvurular yüklenemedi: {error}</p>}
           {rows === null && (
             <div className="flex items-center gap-2 py-8 text-[13px] text-subtle">
               <Loader2 size={14} className="animate-spin" />
@@ -71,29 +71,29 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
             </div>
           )}
           {rows && rows.length === 0 && (
-            <div className="flex flex-col items-center gap-2 py-16 text-center text-[13px] text-subtle">
-              <FileText size={22} strokeWidth={1.5} />
-              <span>Henüz başvuru paketi yok.</span>
-              <span className="text-[12px]">Gelen Kutusu'nda bir ilan seçip "Başvuru hazırla"ya bas.</span>
+            <div className="mt-10 flex max-w-[46ch] flex-col items-start gap-2 border-l-2 border-grid pl-4">
+              <FileText size={20} strokeWidth={1.5} className="text-subtle" />
+              <span className="text-[15px] font-semibold">Henüz başvuru paketi yok</span>
+              <span className="text-[13px] text-muted">Gelen Kutusu'nda bir ilan seç ve "Başvuru hazırla"ya bas.</span>
             </div>
           )}
-          <ul className="divide-y divide-border">
+          <ul>
             {(rows ?? []).map((r) => (
               <li key={r.id}>
-                <button type="button" onClick={() => onOpen(r.jobId)} className="flex w-full items-center gap-3 px-2 py-2.5 text-left cursor-default hover:bg-hover">
+                <button type="button" onClick={() => onOpen(r.jobId)} className="flex w-full items-center gap-3 border-b border-grid px-2 py-2.5 text-left cursor-default hover:bg-hover">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px] font-medium">{r.title}</div>
-                    <div className="truncate text-[12px] text-muted">
-                      {r.company}
-                      {r.deadlineAt && <span className="text-subtle"> · son başvuru {formatDate(r.deadlineAt)}</span>}
+                    <div className="truncate text-[13px] font-semibold">{r.title}</div>
+                    <div className="flex gap-3 truncate text-[12px] text-muted">
+                      <span className="text-ink">{r.company}</span>
+                      {r.deadlineAt && <span>Son başvuru {formatDate(r.deadlineAt)}</span>}
                     </div>
                   </div>
                   <Badge tone="outline">{r.lang === "tr" ? "TR" : "EN"}</Badge>
                   <Badge tone={statusTone[r.status] ?? "neutral"}>{statusLabel[r.status] ?? r.status}</Badge>
-                  <span className="w-[84px] text-right text-[11.5px] text-subtle">{relativeTime(r.updatedAt)}</span>
+                  <span className="w-[84px] text-right text-[12px] text-muted">{relativeTime(r.updatedAt)}</span>
                   <span
                     role="link"
-                    className="text-[12px] text-accent hover:underline"
+                    className="text-[12px] font-semibold text-lacivert hover:underline"
                     onClick={(e) => {
                       e.stopPropagation();
                       if (r.url) SystemService.OpenURL(r.url).catch(() => {});

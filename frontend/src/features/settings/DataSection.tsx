@@ -14,10 +14,10 @@ function mb(n: number): string {
 
 function Row({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-4 border-b border-border/70 py-2.5 last:border-0">
+    <div className="flex items-center gap-4 border-b border-grid py-2.5 last:border-0">
       <div className="min-w-0 flex-1">
-        <div className="text-[13px] font-medium">{title}</div>
-        <div className="truncate text-[11.5px] text-subtle" title={hint}>
+        <div className="text-[13px] font-semibold">{title}</div>
+        <div className="truncate text-[12px] text-subtle" title={hint}>
           {hint}
         </div>
       </div>
@@ -100,16 +100,16 @@ export function DataSection() {
 
   return (
     <section className="mt-6">
-      <h2 className="text-[13px] font-semibold">Veri</h2>
+      <h2 className="text-[18px] font-bold">Veri</h2>
       <p className="mt-0.5 mb-2 text-[12px] text-muted">
         Yedek: veritabanı kopyası, profile.yaml ve başvuru dosyaları tek zip'te. API anahtarları işletim sistemi anahtarlığında durur ve yedeğe girmez; yeni
         bilgisayarda anahtarları yeniden girmen gerekir.
       </p>
-      {error && <div className="mb-2 text-[12px] text-danger">{error}</div>}
+      {error && <div className="mb-2 text-[13px] text-risk">{error}</div>}
 
       {pending && (
-        <div className="mb-3 rounded-lg border border-warning/50 bg-warning/10 px-4 py-3 text-[12.5px] leading-relaxed">
-          <div className="font-medium">{pending.kind === "import" ? "Yedek içe aktarılmaya hazır." : "Veritabanı sıfırlanmaya hazır."}</div>
+        <div className="mb-3 border-l-2 border-warning bg-warning/8 px-4 py-3 text-[13px] leading-relaxed">
+          <div className="font-semibold">{pending.kind === "import" ? "Yedek içe aktarılmaya hazır." : "Veritabanı sıfırlanmaya hazır."}</div>
           <div className="mt-0.5 text-muted">
             Değişiklik uygulamayı kapatıp yeniden açtığında uygulanır. Önceki verinin otomatik yedeği: <span className="selectable break-all">{pending.preBackup}</span>
           </div>
@@ -132,7 +132,7 @@ export function DataSection() {
         </div>
       )}
 
-      <div className="rounded-lg border border-border bg-elevated px-4">
+      <div className="border-y border-grid">
         <Row title="Dışa aktar" hint="Tüm veriyi bir zip dosyasına kaydet (kaydetme penceresi açılır).">
           <Button variant="outline" disabled={busy !== ""} onClick={exportAll}>
             <Download size={13} /> Yedek al…
@@ -169,11 +169,11 @@ export function DataSection() {
         {preview && (
           <div className="text-[13px]">
             <p>Bu yedek şu an kullandığın verinin yerine geçecek:</p>
-            <ul className="mt-2 space-y-0.5 text-[12.5px] text-muted">
+            <ul className="mt-2 space-y-0.5 text-[13px] text-muted">
               <li>Alınma zamanı: {preview.createdAt ? new Date(preview.createdAt).toLocaleString("tr-TR") : "bilinmiyor"}</li>
-              <li>
-                {preview.jobs.toLocaleString("tr-TR")} ilan · {preview.hasProfile ? "profil var" : "profil yok (mevcut profilin kalır)"} · {preview.applications} başvuru dosyası
-              </li>
+              <li>İlan: {preview.jobs.toLocaleString("tr-TR")}</li>
+              <li>Profil: {preview.hasProfile ? "var" : "yok (mevcut profilin kalır)"}</li>
+              <li>Başvuru dosyası: {preview.applications}</li>
               <li>Boyut: {mb(preview.bytes)}</li>
             </ul>
             <p className="mt-3 text-[12px] text-muted">Önce mevcut verinin otomatik yedeği alınır. Geri yükleme uygulamayı yeniden açtığında tamamlanır.</p>

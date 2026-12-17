@@ -5,7 +5,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { formatDateTime } from "../../lib/format";
 import { errText } from "../../lib/errors";
-import { filterLabels, rubricStatusLabels, rubricWeightLabels, scoreTone } from "../../lib/labels";
+import { filterLabels, rubricStatusLabels, rubricWeightLabels } from "../../lib/labels";
 
 const statusTone: Record<string, "success" | "warning" | "danger" | "neutral"> = {
   met: "success",
@@ -33,40 +33,35 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
   };
 
   return (
-    <section className="mt-4 rounded-lg border border-border bg-panel/60 px-3.5 py-3">
+    <section className="mt-6 border-t border-grid pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wide text-subtle uppercase">Uygunluk</h3>
-        {ranked && (
-          <Badge tone={scoreTone(job.matchScore)} className="tabular-nums">
-            {Math.round(job.matchScore)} / 100
-          </Badge>
-        )}
+        <h3 className="text-[15px] font-bold">Uygunluk</h3>
         {job.matchStatus === "filtered_out" && <Badge tone="danger">Sert filtreyle elendi</Badge>}
         {job.matchStatus === "prefiltered" && <Badge tone="outline">Yalnızca ön eleme</Badge>}
         {job.matchStale && <Badge tone="warning">Profil değişti, yeniden eşleştir</Badge>}
-        {job.matchedAt && <span className="text-[11px] text-subtle">{formatDateTime(job.matchedAt)}</span>}
+        {job.matchedAt && <span className="text-[12px] text-subtle">{formatDateTime(job.matchedAt)}</span>}
         <Button size="sm" variant="outline" className="ml-auto" disabled={busy} onClick={run} title="Bu ilanı LLM ile puanla; sert filtreye takılsa da çalışır">
           <Target size={12} />
           {ranked ? "Yeniden puanla" : "Puanla"}
         </Button>
       </div>
       {error && (
-        <div className="mt-2 flex items-start gap-1.5 text-[12px] text-danger">
+        <div className="mt-2 flex items-start gap-1.5 text-[13px] text-risk">
           <AlertCircle size={13} className="mt-0.5 shrink-0" />
           <span className="selectable">{error}</span>
         </div>
       )}
-      {!r && !error && <p className="mt-2 text-[12px] text-subtle">Bu ilan henüz eşleştirilmedi.</p>}
+      {!r && !error && <p className="mt-2 text-[13px] text-muted">Bu ilan henüz eşleştirilmedi. Puan almak için "Puanla"ya bas.</p>}
       {r && (
         <div className="mt-2.5 space-y-3">
-          {ranked && r.verdict && <p className="selectable text-[13px] leading-relaxed">{r.verdict}</p>}
+          {ranked && r.verdict && <p className="selectable max-w-[72ch] text-[15px] leading-[1.55]">{r.verdict}</p>}
           {failed.length > 0 && (
             <div>
-              <div className="mb-1 flex items-center gap-1 text-[11px] text-danger">
+              <div className="mb-1 flex items-center gap-1 text-[12px] font-semibold text-risk">
                 <Ban size={11} />
                 Sert filtre{r.forced ? " (elendi ama sen puanlattın)" : ""}
               </div>
-              <ul className="selectable space-y-0.5 text-[12.5px]">
+              <ul className="selectable space-y-0.5 text-[13px]">
                 {failed.map((f) => (
                   <li key={f.filter}>
                     <span className="text-muted">{filterLabels[f.filter] ?? f.filter}:</span> {f.detail}
@@ -77,14 +72,14 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
           )}
           {ranked && (r.rubric ?? []).length > 0 && (
             <div>
-              <div className="mb-1 text-[11px] text-subtle">Gereksinimler</div>
-              <ul className="space-y-1.5">
+              <div className="mb-1 text-[12px] font-semibold text-muted">Gereksinimler</div>
+              <ul className="border-t border-grid">
                 {(r.rubric ?? []).map((row, i) => (
-                  <li key={i} className="rounded-md border border-border/70 bg-elevated px-2.5 py-1.5 text-[12.5px]">
+                  <li key={i} className="border-b border-grid py-2 text-[13px]">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={statusTone[row.status] ?? "neutral"}>{rubricStatusLabels[row.status] ?? row.status}</Badge>
-                      <span className="selectable font-medium">{row.text}</span>
-                      <span className="text-[11px] text-subtle">
+                      <span className="selectable font-semibold">{row.text}</span>
+                      <span className="text-[12px] text-subtle">
                         {rubricWeightLabels[row.weight] ?? row.weight}
                         {row.weightSource === "estimated" ? " (tahmin)" : ""}
                       </span>
@@ -93,7 +88,7 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
                     {(row.factIds ?? []).length > 0 && (
                       <div className="mt-1 flex flex-wrap gap-1">
                         {(row.factIds ?? []).map((id) => (
-                          <code key={id} className="rounded bg-hover px-1 text-[10.5px] text-muted" title="Profildeki kanıt">
+                          <code key={id} className="rounded-xs bg-hover px-1 text-[11px] text-muted" title="Profildeki kanıt">
                             {id}
                           </code>
                         ))}
@@ -102,12 +97,12 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
                   </li>
                 ))}
               </ul>
-              {r.capped && <p className="mt-1 text-[11.5px] text-warning">Karşılanmayan bir şart olduğu için puan en çok 60 ile sınırlandı.</p>}
+              {r.capped && <p className="mt-1 text-[12px] text-warning">Karşılanmayan bir şart olduğu için puan en çok 60 ile sınırlandı.</p>}
             </div>
           )}
           {ranked && (r.gaps ?? []).length > 0 && (
             <div>
-              <div className="mb-1 text-[11px] text-subtle">Eksikler</div>
+              <div className="mb-1 text-[12px] font-semibold text-muted">Eksikler</div>
               <div className="flex flex-wrap gap-1">
                 {(r.gaps ?? []).map((g) => (
                   <Badge key={g} tone="outline">
@@ -118,13 +113,13 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
             </div>
           )}
           {job.matchStatus === "prefiltered" && (
-            <p className="text-[12px] text-muted">
+            <p className="text-[13px] text-muted">
               Ön eleme puanı {Math.round(r.prefilter * 100)}/100 ({r.method === "embedding" ? "gömme benzerliği" : "anahtar kelime"}). LLM ile puanlamak için "Puanla".
             </p>
           )}
           {unknown.length > 0 && (
-            <details className="text-[12px]">
-              <summary className="cursor-default text-muted hover:text-fg">Belirsiz kalan koşullar ({unknown.length}): elemez</summary>
+            <details className="text-[13px]">
+              <summary className="cursor-default rounded-sm text-muted hover:text-ink">Belirsiz kalan koşullar ({unknown.length}): elemez</summary>
               <ul className="selectable mt-1 space-y-0.5">
                 {unknown.map((f) => (
                   <li key={f.filter}>
@@ -135,9 +130,20 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
             </details>
           )}
           {ranked && r.model && (
-            <div className="text-[11px] text-subtle">
-              {r.provider} · {r.model} · {r.method === "embedding" ? "gömme" : "anahtar kelime"} ön elemesi
-            </div>
+            <dl className="flex flex-wrap gap-x-6 text-[12px]">
+              <div className="flex gap-1.5">
+                <dt className="text-subtle">Sağlayıcı</dt>
+                <dd className="text-muted">{r.provider}</dd>
+              </div>
+              <div className="flex gap-1.5">
+                <dt className="text-subtle">Model</dt>
+                <dd className="text-muted">{r.model}</dd>
+              </div>
+              <div className="flex gap-1.5">
+                <dt className="text-subtle">Ön eleme</dt>
+                <dd className="text-muted">{r.method === "embedding" ? "Gömme" : "Anahtar kelime"}</dd>
+              </div>
+            </dl>
           )}
         </div>
       )}

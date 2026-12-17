@@ -3,9 +3,10 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlertCircle, CheckCircle2, Clock, Star } from "lucide-react";
 import { model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
+import { MatchEdge } from "../../components/MatchMeter";
 import { cn } from "../../lib/cn";
-import { relativeTime } from "../../lib/format";
-import { countryLabel, extractionLabels, scoreTone } from "../../lib/labels";
+import { fullDateTime, shortAge } from "../../lib/format";
+import { countryLabel, extractionLabels } from "../../lib/labels";
 import { FlagBadges } from "./FlagBadges";
 
 const ROW = 58;
@@ -50,19 +51,19 @@ export function ExtractionMark({ status }: { status: string }) {
 export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
   if (j.matchStatus === "ranked") {
     return (
-      <Badge tone={scoreTone(j.matchScore)} className={cn("tabular-nums", j.matchStale && "opacity-50")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
+      <span className={cn("num w-7 text-right text-[13px] font-bold", j.matchStale && "text-subtle")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
         {Math.round(j.matchScore)}
-        {j.matchStale ? " ↻" : ""}
-      </Badge>
+        {j.matchStale ? "↻" : ""}
+      </span>
     );
   }
   if (j.matchStatus === "filtered_out") return <Badge tone="outline" title="Sert filtreler elendi">Elendi</Badge>;
-  if (j.matchStatus === "prefiltered") return <Badge tone="outline" title="Ön elemeden geçti, henüz LLM ile puanlanmadı">ön</Badge>;
+  if (j.matchStatus === "prefiltered") return <Badge tone="outline" title="Ön elemeden geçti, henüz LLM ile puanlanmadı">Ön eleme</Badge>;
   return null;
 }
 
 export function RemoteBadge({ remote }: { remote: string }) {
-  if (remote === "remote") return <Badge tone="warning">Uzaktan</Badge>;
+  if (remote === "remote") return <Badge tone="neutral">Uzaktan</Badge>;
   if (remote === "hybrid") return <Badge tone="outline">Hibrit</Badge>;
   return null;
 }
@@ -108,30 +109,30 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
               data-index={v.index}
               onMouseDown={() => onSelect(j.id)}
               className={cn(
-                "absolute left-0 flex w-full flex-col justify-center gap-0.5 border-b border-border/60 px-3",
+                "absolute left-0 flex w-full flex-col justify-center gap-0.5 border-b border-grid pr-3 pl-4",
                 selected ? "bg-selected" : "hover:bg-hover",
                 j.closed && "opacity-55",
                 j.matchStatus === "filtered_out" && "opacity-60",
               )}
               style={{ top: v.start, height: ROW }}
             >
+              <MatchEdge score={j.matchScore} scored={j.matchStatus === "ranked"} stale={j.matchStale} />
               <div className="flex min-w-0 items-center gap-1.5">
-                {j.userState === "saved" && <Star size={12} className="shrink-0 fill-warning text-warning" />}
-                <span className="truncate text-[13px] font-medium">{j.title}</span>
+                {j.userState === "saved" && <Star size={12} className="shrink-0 fill-lacivert text-lacivert" aria-label="Kaydedildi" />}
+                <span className="truncate text-[13px] font-semibold">{j.title}</span>
                 <ExtractionMark status={j.extractionStatus} />
               </div>
-              <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted">
-                <span className="shrink-0 font-medium text-fg/80">{j.company}</span>
-                <span className="text-subtle">·</span>
-                <span className="min-w-0 truncate">{placeText(j)}</span>
-                <span className="ml-auto flex shrink-0 items-center gap-1 pl-1">
+              <div className="flex min-w-0 items-center gap-3 text-[12px] text-muted">
+                <span className="max-w-[45%] shrink-0 truncate text-ink">{j.company}</span>
+                <span className="min-w-0 flex-1 truncate">{placeText(j)}</span>
+                <span className="flex shrink-0 items-center gap-1 pl-1">
                   <FlagBadges codes={j.flags} compact />
                   <MatchMark j={j} />
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />
                   {j.closed && <Badge tone="danger">Kapandı</Badge>}
-                  <span className="w-[68px] text-right text-[11px] text-subtle tabular-nums">
-                    {relativeTime(j.postedAt || j.firstSeenAt)}
+                  <span className="w-[44px] text-right text-[12px] whitespace-nowrap text-subtle" title={fullDateTime(j.postedAt || j.firstSeenAt)}>
+                    {shortAge(j.postedAt || j.firstSeenAt)}
                   </span>
                 </span>
               </div>

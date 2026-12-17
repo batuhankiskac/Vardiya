@@ -20,12 +20,12 @@ interface Props {
 }
 
 function Trend({ s }: { s: insights.SkillStat }) {
-  if (!s.trendKnown) return <span className="text-[11px] text-subtle">—</span>;
+  if (!s.trendKnown) return <span className="text-[12px] text-subtle">—</span>;
   const pp = s.trendPp;
-  if (Math.abs(pp) < 1) return <span className="text-[11px] text-subtle">sabit</span>;
+  if (Math.abs(pp) < 1) return <span className="text-[12px] text-subtle">Sabit</span>;
   const up = pp > 0;
   return (
-    <span className={up ? "inline-flex items-center gap-0.5 text-[11px] text-success" : "inline-flex items-center gap-0.5 text-[11px] text-danger"} title="Son 4 hafta ile önceki 4 hafta arasındaki pay farkı (yüzde puanı)">
+    <span className={up ? "inline-flex items-center gap-0.5 text-[12px] text-ok" : "inline-flex items-center gap-0.5 text-[13px] text-risk"} title="Son 4 hafta ile önceki 4 hafta arasındaki pay farkı (yüzde puanı)">
       {up ? <TrendingUp size={11} /> : <TrendingDown size={11} />}
       {up ? "+" : ""}
       {pp.toFixed(0)} p
@@ -60,7 +60,7 @@ export function SkillsTab({ active, onPlan }: Props) {
   const rows = showAll ? skills : skills.slice(0, 25);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <Select className="w-[230px]" value={scope} onValueChange={setScope} options={scopes} />
         {scope === "top" && (
@@ -71,10 +71,10 @@ export function SkillsTab({ active, onPlan }: Props) {
             options={[20, 50, 100, 200].map((n) => ({ value: String(n), label: `İlk ${n}` }))}
           />
         )}
-        <span className="text-[11.5px] text-subtle">Sayılar, ayrıştırılmış ilanlardaki aranan ve artı olacak yeteneklerden gelir; yapay zekâ kullanılmaz.</span>
+        <span className="text-[12px] text-subtle">Sayılar, ayrıştırılmış ilanlardaki aranan ve artı olacak yeteneklerden gelir; yapay zekâ kullanılmaz.</span>
       </div>
 
-      {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+      {error && <p className="selectable text-[13px] text-risk">{error}</p>}
       {!rep && !error && (
         <div className="flex items-center gap-2 py-8 text-[13px] text-subtle">
           <Loader2 size={14} className="animate-spin" />
@@ -84,24 +84,24 @@ export function SkillsTab({ active, onPlan }: Props) {
 
       {rep && (
         <>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-6">
             <Stat label="Kapsamdaki ilan" value={rep.jobs} />
             <Stat label="Yeteneği ayrıştırılmış" value={rep.withSkills} hint={rep.jobs > rep.withSkills ? "Gelen Kutusu'ndan ayrıştır" : undefined} />
             <Stat label="Farklı yetenek" value={skills.length} />
           </div>
-          {rep.scope === "top" && rep.jobs === 0 && <p className="text-[12.5px] text-muted">Henüz puanlanmış ilan yok: Gelen Kutusu'nda "Eşleştir" çalıştır.</p>}
-          {!rep.hasProfile && <p className="rounded-md bg-warning/10 px-3 py-2 text-[12.5px] text-warning">Profilin boş: hangi yeteneklere sahip olduğun karşılaştırılamıyor.</p>}
+          {rep.scope === "top" && rep.jobs === 0 && <p className="text-[13px] text-muted">Henüz puanlanmış ilan yok: Gelen Kutusu'nda "Eşleştir" çalıştır.</p>}
+          {!rep.hasProfile && <p className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px] text-warning">Profilin boş: hangi yeteneklere sahip olduğun karşılaştırılamıyor.</p>}
 
           {rep.hasProfile && (rep.missing ?? []).length > 0 && (
-            <section className="rounded-lg border border-border bg-panel/60 px-3.5 py-3">
-              <h3 className="mb-0.5 text-[11px] font-semibold tracking-wide text-subtle uppercase">En çok aranan, profilinde olmayanlar</h3>
-              <p className="mb-2 text-[11.5px] text-subtle">Bir beceri için öneri niteliğinde 2-6 haftalık öğrenme planı oluşturabilirsin.</p>
-              <ul className="divide-y divide-border">
+            <section className="border-t border-grid pt-4">
+              <h3 className="mb-0.5 text-[15px] font-bold">En çok aranan, profilinde olmayanlar</h3>
+              <p className="mb-2 text-[12px] text-subtle">Bir beceri için öneri niteliğinde 2-6 haftalık öğrenme planı oluşturabilirsin.</p>
+              <ul className="border-t border-grid">
                 {(rep.missing ?? []).slice(0, 8).map((s) => (
-                  <li key={s.key} className="flex items-center gap-2 py-1.5 text-[12.5px]">
-                    <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
-                    <span className="shrink-0 text-[11.5px] text-muted">
-                      {s.count} ilan · %{Math.round(s.share * 100)}
+                  <li key={s.key} className="flex items-center gap-2 border-b border-grid py-1.5 text-[13px]">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
+                    <span className="shrink-0 text-[12px] text-muted">
+                      {s.count} ilan, %{Math.round(s.share * 100)}
                     </span>
                     <Trend s={s} />
                     <Button size="sm" variant="outline" onClick={() => onPlan(s.name, s.count)}>
@@ -114,21 +114,21 @@ export function SkillsTab({ active, onPlan }: Props) {
             </section>
           )}
 
-          <section className="rounded-lg border border-border bg-panel/60 px-3.5 py-3">
-            <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-subtle uppercase">Aranan yetenekler</h3>
-            {skills.length === 0 && <p className="text-[12.5px] text-subtle">Bu kapsamda ayrıştırılmış yetenek yok.</p>}
+          <section className="border-t border-grid pt-4">
+            <h3 className="mb-2 text-[15px] font-bold">Aranan yetenekler</h3>
+            {skills.length === 0 && <p className="text-[13px] text-subtle">Bu kapsamda ayrıştırılmış yetenek yok.</p>}
             <ul className="space-y-1">
               {rows.map((s) => (
-                <li key={s.key} className="grid grid-cols-[minmax(0,11rem)_1fr_auto_auto_auto] items-center gap-3 text-[12.5px]">
-                  <span className="truncate font-medium" title={s.name}>
+                <li key={s.key} className="grid grid-cols-[minmax(0,11rem)_1fr_auto_auto_auto] items-center gap-3 text-[13px]">
+                  <span className="truncate font-semibold" title={s.name}>
                     {s.name}
                   </span>
-                  <span className="flex h-2 overflow-hidden rounded bg-hover" title={`${s.required} zorunlu, ${s.nice} artı`}>
-                    <span className="block h-full bg-accent/80" style={{ width: `${(s.required / max) * 100}%` }} />
-                    <span className="block h-full bg-accent/35" style={{ width: `${(s.nice / max) * 100}%` }} />
+                  <span className="flex h-2 overflow-hidden rounded-xs bg-hover" title={`${s.required} zorunlu, ${s.nice} artı`}>
+                    <span className="block h-full bg-lacivert" style={{ width: `${(s.required / max) * 100}%` }} />
+                    <span className="block h-full bg-lacivert/35" style={{ width: `${(s.nice / max) * 100}%` }} />
                   </span>
-                  <span className="w-[5.5rem] text-right text-[11.5px] text-muted tabular-nums">
-                    {s.count} ilan · %{Math.round(s.share * 100)}
+                  <span className="w-[5.5rem] text-right text-[12px] text-muted">
+                    {s.count} ilan, %{Math.round(s.share * 100)}
                   </span>
                   <span className="flex w-[8.5rem] items-center justify-end gap-1.5">
                     <Sparkline values={s.weekly ?? []} width={56} height={16} title="Haftalık ilan sayısı (12 hafta)" />
@@ -154,7 +154,7 @@ export function SkillsTab({ active, onPlan }: Props) {
                 {showAll ? "İlk 25'i göster" : `Tümünü göster (${skills.length})`}
               </Button>
             )}
-            <p className="mt-2 text-[11px] text-subtle">Koyu çubuk: zorunlu, açık çubuk: artı olacak. "Var" rozetinin üzerine gelince profildeki kanıt ID'leri görünür.</p>
+            <p className="mt-2 text-[12px] text-subtle">Koyu çubuk: zorunlu, açık çubuk: artı olacak. "Var" rozetinin üzerine gelince profildeki kanıt ID'leri görünür.</p>
           </section>
         </>
       )}

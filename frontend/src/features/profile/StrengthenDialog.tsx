@@ -109,9 +109,9 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
             Kısa ya da sayısız maddeler için sana sorular sorulur. Yeni madde yalnızca senin yazdığın cevaplardan oluşturulur (uydurma yok); cevapların profilde kanıt olarak saklanır ve yeni madde yeni bir olgu kimliği alır. Eski madde profilde kalır.
           </p>
           <div className="scroll-thin max-h-[48vh] space-y-1.5 overflow-auto pr-1">
-            {weak.length === 0 && <p className="text-[12.5px] text-subtle">Güçlendirilecek kısa madde bulunamadı.</p>}
+            {weak.length === 0 && <p className="text-[13px] text-subtle">Güçlendirilecek kısa madde bulunamadı.</p>}
             {weak.map((w) => (
-              <label key={w.id} className="flex cursor-default items-start gap-2 rounded-md border border-border/70 bg-panel/50 px-2.5 py-2">
+              <label key={w.id} className="flex cursor-default items-start gap-2 rounded-sm border border-grid bg-paper px-2.5 py-2">
                 <input
                   type="checkbox"
                   className="mt-0.5"
@@ -123,9 +123,9 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
                     setPicked(n);
                   }}
                 />
-                <span className="min-w-0 flex-1 text-[12.5px]">
+                <span className="min-w-0 flex-1 text-[13px]">
                   <span className="flex items-center gap-1.5">
-                    <span className="text-[11px] tracking-wide text-subtle uppercase">{w.item}</span>
+                    <span className="text-[12px] font-semibold text-muted">{w.item}</span>
                     <Badge tone="outline">{w.why}</Badge>
                   </span>
                   <span className="selectable block">{w.text}</span>
@@ -133,7 +133,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
               </label>
             ))}
           </div>
-          {error && <div className="selectable text-[12px] text-danger">{error}</div>}
+          {error && <div className="selectable text-[13px] text-risk">{error}</div>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>
               Vazgeç
@@ -151,9 +151,9 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           <p className="text-[12px] text-muted">Bildiğin kadarını kısaca yaz; boş bıraktığın soru kullanılmaz. Bilmediğin sayıyı tahmin etme.</p>
           <div className="scroll-thin max-h-[54vh] space-y-4 overflow-auto pr-1">
             {questions.map((b) => (
-              <section key={b.id} className="rounded-md border border-border/70 bg-panel/50 p-2.5">
-                <div className="mb-1.5 text-[11px] tracking-wide text-subtle uppercase">{byId.get(b.id)?.item}</div>
-                <p className="selectable mb-2 text-[12.5px] font-medium">{byId.get(b.id)?.text}</p>
+              <section key={b.id} className="rounded-sm border border-grid bg-paper p-2.5">
+                <div className="mb-1.5 text-[12px] font-semibold text-muted">{byId.get(b.id)?.item}</div>
+                <p className="selectable mb-2 text-[13px] font-semibold">{byId.get(b.id)?.text}</p>
                 <div className="space-y-2">
                   {(b.questions ?? []).map((q, i) => (
                     <label key={i} className="block">
@@ -169,7 +169,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
               </section>
             ))}
           </div>
-          {error && <div className="selectable text-[12px] text-danger">{error}</div>}
+          {error && <div className="selectable text-[13px] text-risk">{error}</div>}
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setStep("pick")}>
               Geri
@@ -186,10 +186,10 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
         <div className="space-y-3">
           <p className="text-[12px] text-muted">Önerileri düzenleyip onayla. Kırmızı uyarılı olanlar cevaplarında olmayan bir bilgi içeriyor; düzeltmeden eklenmez (işaretsiz gelir).</p>
           <div className="scroll-thin max-h-[54vh] space-y-3 overflow-auto pr-1">
-            {proposals.length === 0 && <p className="text-[12.5px] text-subtle">Cevap yazılmadığı için öneri çıkmadı.</p>}
+            {proposals.length === 0 && <p className="text-[13px] text-subtle">Cevap yazılmadığı için öneri çıkmadı.</p>}
             {proposals.map((p) => (
-              <div key={p.bulletId} className="rounded-md border border-border/70 bg-panel/50 p-2.5">
-                <label className="mb-1.5 flex items-center gap-2 text-[11px] tracking-wide text-subtle uppercase">
+              <div key={p.bulletId} className="rounded-sm border border-grid bg-paper p-2.5">
+                <label className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-muted">
                   <input
                     type="checkbox"
                     checked={accepted.has(p.bulletId)}
@@ -202,14 +202,14 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
                   />
                   {p.item}
                 </label>
-                <p className="selectable mb-1 text-[12px] text-danger line-through">{p.old}</p>
+                <p className="selectable mb-1 text-[13px] text-risk line-through">{p.old}</p>
                 <TextArea rows={2} value={texts[p.bulletId] ?? ""} onChange={(e) => setTexts({ ...texts, [p.bulletId]: e.target.value })} />
                 <Flags flags={p.flags} />
-                <p className="selectable mt-1 text-[11px] text-subtle">Kanıt (cevapların): {p.evidence}</p>
+                <p className="selectable mt-1 text-[12px] text-subtle">Kanıt (cevapların): {p.evidence}</p>
               </div>
             ))}
           </div>
-          {error && <div className="selectable text-[12px] text-danger">{error}</div>}
+          {error && <div className="selectable text-[13px] text-risk">{error}</div>}
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setStep("ask")}>
               Geri

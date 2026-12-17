@@ -14,6 +14,8 @@ import {
   Loader2,
   Mail,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Settings,
   Sparkles,
@@ -65,6 +67,7 @@ const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
 
 const screenIds = nav.map((n) => n.id);
 const SCREEN_KEY = "ui.screen";
+const RAIL_KEY = "vardiya.rail-collapsed";
 
 function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
@@ -81,6 +84,23 @@ export default function App() {
   useBackgroundToasts(progress, pipeline, matching);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(RAIL_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleRail = useCallback(() => {
+    setRailCollapsed((c) => {
+      try {
+        localStorage.setItem(RAIL_KEY, c ? "0" : "1");
+      } catch {
+        /* storage may be unavailable */
+      }
+      return !c;
+    });
+  }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [wizardOpen, setWizardOpen] = useState(false);
   // The wizard may write the profile and providers behind the mounted pages' back; remount them after it.
@@ -204,7 +224,7 @@ export default function App() {
       { id: "act:save", group: "Eylemler", label: "Filtreyi görünüm olarak kaydet", hint: "Sol menüye ekler", icon: <Bookmark size={14} />, keywords: "kayıtlı arama smart view", run: () => inboxAction("save-view") },
       { id: "act:search", group: "Eylemler", label: "İlanlarda ara", hint: "Arama kutusuna git", icon: <Inbox size={14} />, run: () => inboxAction("focus-search") },
       { id: "act:theme", group: "Eylemler", label: "Tema değiştir", hint: "Sistem / açık / koyu", icon: <Moon size={14} />, keywords: "karanlık aydınlık dark light", run: cycleTheme },
-      { id: "act:backup", group: "Eylemler", label: "Yedek al ve veri ayarları", hint: "Ayarlar → Veri", icon: <Download size={14} />, keywords: "export dışa aktar yedekle sıfırla", run: () => go("settings") },
+      { id: "act:backup", group: "Eylemler", label: "Yedek al ve veri ayarları", hint: "Ayarlar, Veri bölümü", icon: <Download size={14} />, keywords: "export dışa aktar yedekle sıfırla", run: () => go("settings") },
       { id: "act:wizard", group: "Eylemler", label: "Kurulum sihirbazını aç", icon: <Wand2 size={14} />, keywords: "onboarding başlangıç", run: () => setWizardOpen(true) },
       { id: "act:help", group: "Eylemler", label: "Klavye kısayollarını göster", icon: <HelpCircle size={14} />, shortcut: ["?"], keywords: "yardım shortcuts", run: () => setShortcutsOpen(true) },
     ];
@@ -212,7 +232,7 @@ export default function App() {
       id: `view:${v.id}`,
       group: "Görünümler",
       label: v.name,
-      hint: v.new > 0 ? `${v.total} ilan · +${v.new} yeni` : `${v.total} ilan`,
+      hint: v.new > 0 ? `${v.total} ilan, ${v.new} yeni` : `${v.total} ilan`,
       icon: <Bookmark size={14} />,
       run: () => openView(v),
     }));
@@ -221,54 +241,79 @@ export default function App() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-[188px] shrink-0 flex-col border-r border-border bg-panel">
+      <aside className={cn("flex shrink-0 flex-col border-r border-grid bg-paper", railCollapsed ? "w-[52px]" : "w-[180px]")}>
         {/* On macOS the traffic lights sit in this strip. */}
         <div className={cn("shrink-0", isMac ? "h-10" : "h-3")} style={dragStyle} />
-        <div className="px-4 pb-2 text-[13px] font-semibold tracking-tight">Vardiya</div>
-        <nav className="flex min-h-0 flex-col gap-0.5 overflow-y-auto px-2 scroll-thin">
-          {nav.map(({ id, label, icon: Icon }) => (
-            <div key={id}>
-              <button
-                type="button"
-                onClick={() => (id === "inbox" ? showAllInbox() : go(id))}
-                className={cn(
-                  "flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] cursor-default",
-                  screen === id && (id !== "inbox" || activeViewId === null) ? "bg-selected text-fg font-medium" : "text-muted hover:bg-hover hover:text-fg",
+        <div className={cn("pb-3 text-[15px] font-[750] tracking-tight", railCollapsed ? "px-0 text-center" : "px-4")}>{railCollapsed ? "V" : "Vardiya"}</div>
+        <nav className="flex min-h-0 flex-col overflow-y-auto scroll-thin" aria-label="Ekranlar">
+          {nav.map(({ id, label, icon: Icon }) => {
+            const selected = screen === id && (id !== "inbox" || activeViewId === null);
+            return (
+              <div key={id}>
+                <button
+                  type="button"
+                  onClick={() => (id === "inbox" ? showAllInbox() : go(id))}
+                  aria-current={selected ? "page" : undefined}
+                  title={railCollapsed ? label : undefined}
+                  className={cn(
+                    "relative flex h-8 w-full items-center gap-2.5 text-left text-[13px] cursor-default",
+                    railCollapsed ? "justify-center" : "px-4",
+                    selected ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink",
+                  )}
+                >
+                  {/* The punch-card notch: a 3px hi-vis tick on the left edge. */}
+                  {selected && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-hivis" />}
+                  <Icon size={15} strokeWidth={selected ? 2.1 : 1.8} className="shrink-0" />
+                  {!railCollapsed && label}
+                </button>
+                {id === "inbox" && !railCollapsed && (
+                  <SavedViewsNav
+                    views={views}
+                    activeId={screen === "inbox" ? activeViewId : null}
+                    onOpen={openView}
+                    onDeleted={(deleted) => {
+                      if (deleted === activeViewId) setActiveViewId(null);
+                    }}
+                  />
                 )}
-              >
-                <Icon size={15} strokeWidth={1.8} />
-                {label}
-              </button>
-              {id === "inbox" && (
-                <SavedViewsNav
-                  views={views}
-                  activeId={screen === "inbox" ? activeViewId : null}
-                  onOpen={openView}
-                  onDeleted={(deleted) => {
-                    if (deleted === activeViewId) setActiveViewId(null);
-                  }}
-                />
-              )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </nav>
-        <div className="mt-auto flex items-center justify-between px-3 py-3 text-[11px] text-subtle">
-          {progress.running ? (
-            <div className="flex items-center gap-1.5 text-muted">
-              <Loader2 size={12} className="animate-spin" />
-              Çekiliyor {progress.done}/{progress.total}
-            </div>
-          ) : (
-            <span>v0.5 · yerel veri</span>
-          )}
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="cursor-default rounded border border-border bg-elevated px-1 font-mono text-[10px] text-muted hover:text-fg"
-            title="Komut paleti"
-          >
-            {mod}K
-          </button>
+        <div className={cn("mt-auto flex gap-2 py-3 text-[12px] text-subtle", railCollapsed ? "flex-col items-center" : "items-end justify-between px-4")}>
+          {!railCollapsed &&
+            (progress.running ? (
+              <div className="flex items-center gap-1.5 text-muted">
+                <Loader2 size={12} className="animate-spin" />
+                <span>
+                  Çekiliyor {progress.done}/{progress.total}
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-col leading-tight">
+                <span>Sürüm 0.5</span>
+                <span>Yerel veri</span>
+              </div>
+            ))}
+          <div className={cn("flex gap-1", railCollapsed && "flex-col")}>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="flex h-6 cursor-default items-center rounded-sm border border-grid-strong/60 px-1.5 text-[11px] font-semibold text-muted hover:text-ink"
+              title="Komut paleti"
+            >
+              {isMac ? "⌘K" : "Ctrl K"}
+            </button>
+            <button
+              type="button"
+              onClick={toggleRail}
+              className="flex h-6 w-6 cursor-default items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
+              title={railCollapsed ? "Menüyü genişlet" : "Menüyü daralt"}
+              aria-label={railCollapsed ? "Menüyü genişlet" : "Menüyü daralt"}
+            >
+              {railCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
+            </button>
+          </div>
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">

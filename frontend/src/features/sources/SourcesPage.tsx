@@ -81,14 +81,15 @@ export function SourcesPage({ progress }: Props) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex shrink-0 items-center gap-3 px-4", headerClass)} style={dragStyle}>
-        <h1 className="text-[14px] font-semibold">Kaynaklar</h1>
-        <span className="text-[12px] text-muted tabular-nums">
-          {rows.length} kaynak · {totalJobs.toLocaleString("tr-TR")} açık ilan
-          {failing > 0 && <span className="text-danger"> · {failing} hatalı</span>}
+      <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Kaynaklar</h1>
+        <span className="flex gap-3 text-[13px] text-muted">
+          <span>{rows.length} kaynak</span>
+          <span>{totalJobs.toLocaleString("tr-TR")} açık ilan</span>
+          {failing > 0 && <span className="font-semibold text-risk">{failing} hatalı</span>}
         </span>
         <div className="ml-auto flex items-center gap-2" style={noDragStyle}>
-          <label className="flex items-center gap-1.5 text-[12px] text-muted" title="Uygulama açıkken seçilen aralıkla tüm açık kaynaklar çekilir">
+          <label className="flex items-center gap-1.5 text-[13px] text-muted" title="Uygulama açıkken seçilen aralıkla tüm açık kaynaklar çekilir">
             Otomatik yenile
             <Select
               className="w-[110px]"
@@ -104,23 +105,23 @@ export function SourcesPage({ progress }: Props) {
               ]}
             />
           </label>
-          <Button variant="outline" onClick={() => setAdding(true)}>
-            <Plus size={14} />
+          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+            <Plus size={12} />
             Şirket ekle
           </Button>
-          <Button variant="primary" disabled={running} onClick={() => start(SourceService.FetchAll)}>
-            <RefreshCw size={14} className={cn(running && "animate-spin")} />
+          <Button size="sm" variant="primary" disabled={running} onClick={() => start(SourceService.FetchAll)}>
+            <RefreshCw size={12} className={cn(running && "animate-spin")} />
             Tümünü çek
           </Button>
         </div>
       </div>
 
       {(running || progress.finishedAt) && (
-        <div className="shrink-0 px-4 pb-3">
-          <div className="h-1 overflow-hidden rounded bg-hover">
-            <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${running ? pct : 100}%` }} />
+        <div className="shrink-0 px-6 pb-3">
+          <div className="h-1 overflow-hidden bg-hover">
+            <div className="h-full bg-lacivert transition-[width] duration-300" style={{ width: `${running ? pct : 100}%` }} />
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-muted tabular-nums">
+          <div className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-muted">
             {running ? (
               <span>
                 Çekiliyor: {progress.done}/{progress.total} şirket
@@ -134,21 +135,21 @@ export function SourcesPage({ progress }: Props) {
           </div>
         </div>
       )}
-      {error && <div className="px-4 pb-2 text-[12px] text-danger">{error}</div>}
+      {error && <div className="px-6 pb-2 text-[13px] text-risk selectable">{error}</div>}
       {yt && (
-        <div className="mx-4 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-panel/60 px-3.5 py-2.5 text-[12.5px]">
+        <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-t border-grid bg-paper px-6 py-3 text-[13px]">
           <div>
-            <div className="font-medium">Youthall</div>
-            <div className="text-[11.5px] text-subtle">Staj ve yetenek programları · sitemap + sayfa verisi (JSON-LD) · en az 2 sn arayla, artımlı</div>
+            <div className="font-semibold">Youthall</div>
+            <div className="text-[12px] text-muted">Staj ve yetenek programları. Site haritası ve sayfa verisinden (JSON-LD), en az 2 sn arayla, artımlı çekilir.</div>
           </div>
-          <span className="text-muted tabular-nums">
+          <span className="text-muted">
             {yt.open.toLocaleString("tr-TR")} açık / {yt.jobs.toLocaleString("tr-TR")} ilan
           </span>
           <span className="text-muted" title={formatDateTime(yt.lastRunAt)}>
-            {yt.lastRunAt ? `Son çalışma ${relativeTime(yt.lastRunAt)} · ${yt.lastFetched} sayfa, ${yt.lastNew} yeni` : "Hiç çalışmadı"}
+            {yt.lastRunAt ? `Son çalışma ${relativeTime(yt.lastRunAt)}: ${yt.lastFetched} sayfa, ${yt.lastNew} yeni` : "Hiç çalışmadı"}
           </span>
           {yt.lastError && (
-            <span className="flex max-w-[320px] items-center gap-1 text-danger" title={yt.lastError}>
+            <span className="flex max-w-[320px] items-center gap-1 text-risk" title={yt.lastError}>
               <AlertCircle size={13} className="shrink-0" />
               <span className="truncate">{yt.lastError}</span>
             </span>
@@ -174,23 +175,25 @@ export function SourcesPage({ progress }: Props) {
           .filter((g) => g.rows.length > 0)
           .map((g) => (
             <section key={g.kind} className="pb-3">
-              <div className="sticky top-0 z-10 flex items-baseline gap-2 bg-bg px-4 pt-3 pb-1.5">
-                <h2 className="text-[12.5px] font-semibold">{g.title}</h2>
-                <span className="text-[11.5px] text-subtle">
-                  {g.rows.length} kaynak · {g.rows.reduce((n, r) => n + r.jobCount, 0).toLocaleString("tr-TR")} açık ilan · {g.hint}
+              <div className="sticky top-0 z-10 flex items-baseline gap-3 border-b border-grid bg-sheet px-6 pt-4 pb-2">
+                <h2 className="text-[18px] font-bold">{g.title}</h2>
+                <span className="flex gap-3 text-[12px] text-muted">
+                  <span>{g.rows.length} kaynak</span>
+                  <span>{g.rows.reduce((n, r) => n + r.jobCount, 0).toLocaleString("tr-TR")} açık ilan</span>
+                  <span className="text-subtle">{g.hint}</span>
                 </span>
               </div>
-              <table className="w-full border-collapse text-[12.5px]">
+              <table className="w-full border-collapse text-[13px]">
                 <thead>
-                  <tr className="text-left text-[11px] tracking-wide text-subtle uppercase">
-                    <th className="w-8 pl-4" />
+                  <tr className="text-left text-[12px] font-semibold text-muted">
+                    <th className="w-8 pl-6" />
                     <th className="px-2 py-1.5 font-semibold">Kaynak</th>
                     <th className="px-2 py-1.5 font-semibold">Tür</th>
                     <th className="px-2 py-1.5 text-right font-semibold">Açık</th>
                     <th className="px-2 py-1.5 text-right font-semibold">Kapanan</th>
                     <th className="px-2 py-1.5 font-semibold">Son çekim</th>
                     <th className="px-2 py-1.5 font-semibold">Durum</th>
-                    <th className="px-4 py-1.5" />
+                    <th className="px-6 py-1.5" />
                   </tr>
                 </thead>
                 <tbody>

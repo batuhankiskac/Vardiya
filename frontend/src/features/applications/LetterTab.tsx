@@ -49,10 +49,10 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
   const words = wordCount(text);
   return (
     <ScrollArea className="flex-1">
-      <div className="mx-auto max-w-[760px] space-y-3 px-6 py-4">
+      <div className="max-w-[760px] space-y-3 px-6 py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[13px] font-semibold">Ön yazı</h2>
-          {view.letter?.edited && <Badge tone="warning">Düzenlendi</Badge>}
+          <h2 className="text-[18px] font-bold">Ön yazı</h2>
+          {view.letter?.edited && <Badge tone="neutral">Düzenlendi</Badge>}
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
           <CopyButton text={text} />
@@ -62,10 +62,10 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
           </ConfirmButton>
         </div>
         <label className="block">
-          <span className="text-[11.5px] text-muted">Motivasyon notun (isteğe bağlı, kendi cümlen: ön yazıda yalnızca bundan ve ilandaki somut ayrıntılardan yararlanılır)</span>
+          <span className="text-[12px] text-muted">Motivasyon notun (isteğe bağlı, kendi cümlen: ön yazıda yalnızca bundan ve ilandaki somut ayrıntılardan yararlanılır)</span>
           <Input className="mt-1" value={note} placeholder="Örn. Robotik yazılım alanında staj yapmak istiyorum çünkü ..." onChange={(e) => setNote(e.target.value)} />
         </label>
-        {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+        {error && <p className="selectable text-[13px] text-risk">{error}</p>}
         <TextArea rows={16} value={text} placeholder="Ön yazı henüz yok." onChange={(e) => setText(e.target.value)} className="leading-relaxed" />
         <div className="flex items-center gap-3 text-[12px]">
           <span className={cn(words > 250 ? "text-danger" : words > 200 ? "text-warning" : "text-muted")}>{words} kelime</span>
@@ -74,7 +74,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             <span className="flex flex-wrap items-center gap-1 text-subtle">
               Dayandığı olgular:
               {(view.letter.factIds ?? []).map((id) => (
-                <code key={id} className="rounded bg-hover px-1 text-[11px] text-muted">
+                <code key={id} className="rounded-xs bg-hover px-1 text-[12px] text-muted">
                   {id}
                 </code>
               ))}

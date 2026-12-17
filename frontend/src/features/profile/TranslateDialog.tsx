@@ -78,8 +78,8 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
         {!props ? (
           <div className="flex items-end gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-[11.5px] text-muted">Hedef dil</span>
-              <select className="h-8 rounded-md border border-border bg-elevated px-2 text-[13px]" value={lang} onChange={(e) => setLang(e.target.value as "en" | "tr")}>
+              <span className="text-[12px] text-muted">Hedef dil</span>
+              <select className="h-8 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] focus:border-lacivert" value={lang} onChange={(e) => setLang(e.target.value as "en" | "tr")}>
                 <option value="en">English (İngilizce CV)</option>
                 <option value="tr">Türkçe (Türkçe CV)</option>
               </select>
@@ -94,9 +94,9 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
         ) : (
           <>
             <div className="scroll-thin max-h-[50vh] space-y-1.5 overflow-auto pr-1">
-              {props.length === 0 && <p className="text-[12.5px] text-subtle">Çevrilecek etiket yok (hepsi zaten aynı ya da teknoloji adı).</p>}
+              {props.length === 0 && <p className="text-[13px] text-subtle">Çevrilecek etiket yok (hepsi zaten aynı ya da teknoloji adı).</p>}
               {props.map((p) => (
-                <label key={p.key} className="flex items-center gap-2 rounded-md border border-border/70 bg-panel/50 px-2.5 py-1.5">
+                <label key={p.key} className="flex items-center gap-2 rounded-sm border border-grid bg-paper px-2.5 py-1.5">
                   <input
                     type="checkbox"
                     checked={picked.has(p.key)}
@@ -107,8 +107,8 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
                       setPicked(n);
                     }}
                   />
-                  <span className="w-[84px] shrink-0 text-[11px] text-subtle">{p.kind}</span>
-                  <span className="selectable min-w-0 flex-1 truncate text-[12.5px]" title={p.base}>
+                  <span className="w-[84px] shrink-0 text-[12px] text-subtle">{p.kind}</span>
+                  <span className="selectable min-w-0 flex-1 truncate text-[13px]" title={p.base}>
                     {p.base}
                   </span>
                   <span className="text-subtle">→</span>
@@ -116,7 +116,7 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
                 </label>
               ))}
             </div>
-            {error && <div className="selectable text-[12px] text-danger">{error}</div>}
+            {error && <div className="selectable text-[13px] text-risk">{error}</div>}
             <div className="flex justify-between">
               <Button variant="ghost" onClick={() => setProps(null)}>
                 Geri
@@ -128,7 +128,7 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
             </div>
           </>
         )}
-        {!props && error && <div className="selectable text-[12px] text-danger">{error}</div>}
+        {!props && error && <div className="selectable text-[13px] text-risk">{error}</div>}
       </div>
     </Dialog>
   );

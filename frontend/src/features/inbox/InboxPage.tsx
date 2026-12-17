@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX } from "lucide-react";
+import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX, SlidersHorizontal } from "lucide-react";
 import { JobService, SavedSearchService, SourceService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/EmptyState";
 import { Input } from "../../components/ui/input";
 import { Kbd } from "../../components/ui/kbd";
 import { Select } from "../../components/ui/select";
-import { Separator } from "../../components/ui/separator";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 import { FilterPanel } from "./FilterPanel";
@@ -20,6 +19,8 @@ import { defaultFilter, normalizeFilter, sameFilter } from "../saved/viewFilter"
 import { emitCommand, useCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
+
+const FILTERS_KEY = "vardiya.inbox-filters";
 
 function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
@@ -53,6 +54,25 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<JobListHandle>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  // The facet column can fold away so the detail sheet keeps its width on small windows.
+  const [filtersOpen, setFiltersOpen] = useState(() => {
+    try {
+      const v = localStorage.getItem(FILTERS_KEY);
+      // No stored choice yet: open on roomy windows, folded on small ones.
+      return v === null ? window.innerWidth >= 1280 : v !== "0";
+    } catch {
+      return window.innerWidth >= 1280;
+    }
+  });
+  const toggleFilters = () =>
+    setFiltersOpen((o) => {
+      try {
+        localStorage.setItem(FILTERS_KEY, o ? "0" : "1");
+      } catch {
+        /* storage may be unavailable */
+      }
+      return !o;
+    });
   // Selection requested by the palette; honoured until the list contains it.
   const wanted = useRef<{ id: number; until: number } | null>(null);
 
@@ -273,9 +293,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   return (
     <div className="flex min-w-0 flex-1">
-      <FilterPanel filter={filter} facets={jobs.facets} onChange={setFilter} onReset={resetFilters} />
-      <div className="flex w-[400px] shrink-0 flex-col border-r border-border">
-        <div className={cn("flex shrink-0 items-center gap-2 px-3", headerClass)} style={dragStyle}>
+      {filtersOpen && <FilterPanel filter={filter} facets={jobs.facets} onChange={setFilter} onReset={resetFilters} />}
+      <div className="flex w-[clamp(320px,32vw,420px)] shrink-0 flex-col border-r border-grid">
+        <div className={cn("flex shrink-0 items-center gap-2 bg-paper px-3", headerClass)} style={dragStyle}>
           <div className="relative flex-1" style={noDragStyle}>
             <Search size={13} className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-subtle" />
             <Input
@@ -302,10 +322,15 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             </Button>
           </div>
         </div>
-        <div className="flex h-8 shrink-0 items-center justify-between px-3 text-[12px] text-muted">
-          <span className="flex items-center gap-1.5 tabular-nums">
+        <div className="flex h-9 shrink-0 items-center gap-2 bg-paper px-3 text-[12px] text-muted">
+          <Button size="sm" variant="ghost" active={filtersOpen} onClick={toggleFilters} aria-pressed={filtersOpen} title={filtersOpen ? "Filtre sütununu gizle" : "Filtre sütununu göster"}>
+            <SlidersHorizontal size={12} />
+            Filtreler
+            {!noFilters && <span aria-label="Filtre uygulanıyor" className="h-1.5 w-1.5 rounded-full bg-lacivert" />}
+          </Button>
+          <span className="flex flex-1 items-center gap-1.5">
             {jobs.loading && <Loader2 size={12} className="animate-spin" />}
-            {jobs.total.toLocaleString("tr-TR")} ilan
+            <span className="font-semibold text-ink">{jobs.total.toLocaleString("tr-TR")}</span> ilan
           </span>
           <Select
             className="w-[150px]"
@@ -318,33 +343,34 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             ]}
           />
         </div>
-        <Separator />
-        <ExtractBar
-          filter={filter}
-          selectedId={selectedId}
-          onQueued={() => {
-            reload();
-            setDetailVersion((v) => v + 1);
-          }}
-          onAdded={(id) => {
-            setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
-            setQuery("");
-            setSelectedId(id);
-            reload();
-          }}
-        />
-        <MatchBar
-          filter={filter}
-          setFilter={setFilter}
-          progress={matching}
-          selectedId={selectedId}
-          onOpenProfile={onOpenProfile}
-          onChanged={() => {
-            reload();
-            setDetailVersion((v) => v + 1);
-          }}
-        />
-        {jobs.error && <div className="px-3 py-2 text-[12px] text-danger">{jobs.error}</div>}
+        <div className="flex shrink-0 flex-wrap items-center gap-1 border-y border-grid bg-paper px-2 py-1.5">
+          <ExtractBar
+            filter={filter}
+            selectedId={selectedId}
+            onQueued={() => {
+              reload();
+              setDetailVersion((v) => v + 1);
+            }}
+            onAdded={(id) => {
+              setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
+              setQuery("");
+              setSelectedId(id);
+              reload();
+            }}
+          />
+          <MatchBar
+            filter={filter}
+            setFilter={setFilter}
+            progress={matching}
+            selectedId={selectedId}
+            onOpenProfile={onOpenProfile}
+            onChanged={() => {
+              reload();
+              setDetailVersion((v) => v + 1);
+            }}
+          />
+        </div>
+        {jobs.error && <div className="border-b border-grid px-3 py-2 text-[13px] text-risk selectable">İlanlar yüklenemedi: {jobs.error}</div>}
         {items.length === 0 && !jobs.loading ? (
           progress.running ? (
             <EmptyState icon={<Loader2 size={20} className="animate-spin" />} title="İlanlar çekiliyor…" hint="Yeni ilanlar geldikçe liste kendiliğinden dolar." />
@@ -358,7 +384,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
               </Button>
             </EmptyState>
           ) : (
-            <EmptyState icon={<SearchX size={22} />} title="Bu filtrelerle eşleşen ilan yok" hint="Filtreleri gevşetmeyi ya da aramayı değiştirmeyi dene.">
+            <EmptyState icon={<SearchX size={22} />} title="Bu filtrelerle eşleşen ilan yok" hint="Filtreleri gevşet ya da aramayı değiştir.">
               <Button variant="outline" onClick={resetFilters}>
                 Filtreleri temizle
               </Button>

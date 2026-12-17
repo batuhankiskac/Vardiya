@@ -9,8 +9,10 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     <input
       ref={ref}
       className={cn(
-        "h-7 w-full rounded-md border border-border bg-elevated px-2 text-[13px] text-fg",
-        "placeholder:text-subtle outline-none focus:border-accent focus:ring-2 focus:ring-accent/20",
+        // Full width unless the caller sets a width (cn does not merge conflicting classes).
+        !/(^|\s)(w-|flex-1)/.test(className ?? "") && "w-full",
+        "h-7 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] text-ink",
+        "placeholder:text-subtle focus:border-lacivert",
         "select-text",
         className,
       )}
