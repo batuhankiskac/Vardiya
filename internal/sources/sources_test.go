@@ -13,8 +13,8 @@ import (
 )
 
 // Fixtures in testdata/ are trimmed recordings of the live endpoints taken on
-// 2026-12-16 (except workable_example.json, which is hand-written because
-// Workable answered 429 to every live request that day).
+// 2026-12-16 (workable_yodeck.json was recorded on 2026-12-17, after Workable
+// answered 429 to every request on the 16th; two jobs, descriptions truncated).
 
 // fixtureServer serves path -> fixture file; anything else is 404. It also
 // records requests so tests can assert on query strings and headers.
@@ -153,23 +153,23 @@ func TestAshby(t *testing.T) {
 }
 
 func TestWorkable(t *testing.T) {
-	srv, seen := fixtureServer(t, map[string]string{"/api/v1/widget/accounts/example": "workable_example.json"})
-	res := fetch(t, &Workable{BaseURL: srv.URL}, "example")
+	srv, seen := fixtureServer(t, map[string]string{"/api/v1/widget/accounts/yodeck": "workable_yodeck.json"})
+	res := fetch(t, &Workable{BaseURL: srv.URL}, "yodeck")
 	if got := (*seen)[0].URL.Query().Get("details"); got != "true" {
 		t.Errorf("details = %q", got)
 	}
 	if len(res.Jobs) != 2 {
 		t.Fatalf("jobs = %d", len(res.Jobs))
 	}
-	in, be := res.Jobs[0], res.Jobs[1]
-	if in.EmploymentHint != model.EmploymentInternship || in.CountryHint != "Turkey" || in.LocationText != "İstanbul, Turkey" {
-		t.Errorf("intern: %+v", in)
+	fs, rem := res.Jobs[0], res.Jobs[1]
+	if fs.EmploymentHint != model.EmploymentFullTime || fs.CountryHint != "Greece" || fs.LocationText != "Athens, Greece" {
+		t.Errorf("full stack: %+v", fs)
 	}
-	if in.PostedAt != "2026-12-01T00:00:00Z" || in.SourceID != "A1B2C3D4E5" {
-		t.Errorf("intern fields: %q %q", in.PostedAt, in.SourceID)
+	if fs.PostedAt != "2026-12-14T00:00:00Z" || fs.SourceID != "372BD790AB" || fs.URL != "https://apply.workable.com/j/372BD790AB" {
+		t.Errorf("full stack fields: %q %q %q", fs.PostedAt, fs.SourceID, fs.URL)
 	}
-	if be.RemoteHint != model.RemoteRemote || !strings.Contains(be.LocationText, "Remote") {
-		t.Errorf("remote job: %+v", be)
+	if rem.RemoteHint != model.RemoteRemote || !strings.Contains(rem.LocationText, "Remote") {
+		t.Errorf("remote job: %+v", rem)
 	}
 }
 

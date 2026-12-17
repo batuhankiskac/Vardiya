@@ -132,40 +132,39 @@ func (s *SourceService) SetAutoRefreshHours(ctx context.Context, hours int) erro
 	return s.store.SetSetting(ctx, settingAutoRefreshHours, strconv.Itoa(hours))
 }
 
+// settingLastFullFetch holds the end time (model.TimeFormat) of the last
+// "fetch everything" run, manual or scheduled; the scheduler reads it so a
+// restart continues the interval instead of restarting it.
+const settingLastFullFetch = "sources.last_full_fetch"
+
 // startScheduler runs the auto-refresh loop until ctx ends. The interval is
-// read on every tick so a change in the UI applies without a restart; the
-// clock starts when the app starts or when the last run (manual or
-// scheduled) finished, whichever is later.
+// read on every tick so a change in the UI applies without a restart. The
+// decision logic lives in collect.Scheduler (unit tested with a fake clock).
 func (s *SourceService) startScheduler(ctx context.Context) {
-	go func() {
-		last := time.Now()
-		t := time.NewTicker(time.Minute)
-		defer t.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
+	sch := collect.NewScheduler(collect.Scheduler{
+		Now:   time.Now,
+		Hours: s.AutoRefreshHours,
+		LastRun: func(ctx context.Context) (time.Time, bool) {
+			v, err := s.store.GetSetting(ctx, settingLastFullFetch)
+			if err != nil {
+				return time.Time{}, false
 			}
-			p := s.collector.Progress()
-			if p.Running || s.ytRunning.Load() {
-				last = time.Now()
-				continue
-			}
-			if fin, err := time.Parse(model.TimeFormat, p.FinishedAt); err == nil && fin.After(last) {
-				last = fin
-			}
-			h, err := s.AutoRefreshHours(ctx)
-			if err != nil || h <= 0 || time.Since(last) < time.Duration(h)*time.Hour {
-				continue
-			}
-			last = time.Now()
+			t, err := time.Parse(model.TimeFormat, v)
+			return t, err == nil
+		},
+		Busy: func() bool { return s.collector.Progress().Running || s.ytRunning.Load() },
+		Run: func(ctx context.Context) error {
 			if err := s.FetchAll(); err != nil {
-				continue
+				return err
 			}
 			s.waitIdle(ctx)
-			_ = s.FetchYouthall()
-		}
+			return s.FetchYouthall()
+		},
+	})
+	t := time.NewTicker(time.Minute)
+	go func() {
+		defer t.Stop()
+		sch.Loop(ctx, t.C)
 	}()
 }
 

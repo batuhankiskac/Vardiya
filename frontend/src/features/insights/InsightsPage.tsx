@@ -14,7 +14,7 @@ const tabs: Array<{ id: Tab; label: string }> = [
   { id: "market", label: "Piyasa" },
 ];
 
-export function InsightsPage({ active }: { active: boolean }) {
+export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob: (id: number, title: string) => void }) {
   const [tab, setTab] = useState<Tab>("skills");
   const [request, setRequest] = useState<PlanRequest | null>(null);
 
@@ -53,7 +53,7 @@ export function InsightsPage({ active }: { active: boolean }) {
             <PlansTab active={active && tab === "plans"} request={request} />
           </div>
           <div className={tab === "market" ? "" : "hidden"}>
-            <MarketTab active={active && tab === "market"} />
+            <MarketTab active={active && tab === "market"} onOpenJob={onOpenJob} />
           </div>
         </div>
       </ScrollArea>

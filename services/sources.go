@@ -79,6 +79,9 @@ var ErrFetchRunning = errors.New("bir çekme işlemi zaten sürüyor")
 func (s *SourceService) FetchAll() error {
 	return s.start(func(ctx context.Context) error {
 		_, err := s.collector.FetchAll(ctx)
+		if err == nil {
+			_ = s.store.SetSetting(context.Background(), settingLastFullFetch, model.FormatTime(time.Now()))
+		}
 		return err
 	})
 }

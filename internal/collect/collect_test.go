@@ -207,3 +207,55 @@ func TestPoliteClientSetsUserAgentAndWaits(t *testing.T) {
 		t.Errorf("requests not spaced: %v", gap)
 	}
 }
+
+func TestPoliteClientRetriesOnceOn429(t *testing.T) {
+	var n int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		if n == 1 {
+			w.Header().Set("Retry-After", "1")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.Write([]byte("ok"))
+	}))
+	defer srv.Close()
+	var slept []time.Duration
+	l := NewHostLimiter(0, nil)
+	l.sleepCtx = func(_ context.Context, d time.Duration) error { slept = append(slept, d); return nil }
+	c := &politeClient{http: srv.Client(), limiter: l, userAgent: UserAgent}
+	req, _ := http.NewRequest("GET", srv.URL, nil)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 || n != 2 {
+		t.Errorf("status %d after %d requests", resp.StatusCode, n)
+	}
+	if len(slept) != 2 || slept[1] < 900*time.Millisecond {
+		t.Errorf("did not back off by Retry-After: %v", slept)
+	}
+}
+
+func TestPoliteClientGivesUpOnLongRetryAfter(t *testing.T) {
+	var n int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		w.Header().Set("Retry-After", "3600")
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+	l := NewHostLimiter(0, nil)
+	l.sleepCtx = func(context.Context, time.Duration) error { return nil }
+	c := &politeClient{http: srv.Client(), limiter: l, userAgent: UserAgent}
+	req, _ := http.NewRequest("GET", srv.URL, nil)
+	resp, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 429 || n != 1 {
+		t.Errorf("status %d after %d requests", resp.StatusCode, n)
+	}
+}
