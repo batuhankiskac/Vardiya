@@ -18,9 +18,9 @@ interface Props {
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11.5px] font-medium text-muted">{label}</span>
+      <span className="mb-1 block text-[12px] font-semibold text-muted">{label}</span>
       {children}
-      {hint && <span className="mt-0.5 block text-[11px] text-subtle">{hint}</span>}
+      {hint && <span className="mt-0.5 block text-[12px] text-subtle">{hint}</span>}
     </label>
   );
 }
@@ -107,9 +107,9 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-elevated p-4">
+    <div className="space-y-3 rounded-lg border border-grid bg-paper p-4">
       {isCli && (
-        <div className="rounded-md bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
+        <div className="border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
           {notice}
           {kind === "cli_vibe" && <div className="mt-1 text-muted">Vibe çıktı biçimi bu sürümde canlı doğrulanmadı.</div>}
           {kind === "cli_opencode" && <div className="mt-1 text-muted">OpenCode isteğe bağlıdır; kurulu değilse çalışmaz ve çıktı biçimi doğrulanmadı.</div>}

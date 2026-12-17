@@ -46,7 +46,7 @@ function kindBadge(p: ProviderView) {
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="mt-6">
-      <h2 className="text-[13px] font-semibold">{title}</h2>
+      <h2 className="text-[18px] font-bold">{title}</h2>
       {hint && <p className="mt-0.5 mb-2 text-[12px] text-muted">{hint}</p>}
       {!hint && <div className="mb-2" />}
       {children}
@@ -73,10 +73,10 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
 
   const dirty = providerId !== value.providerId || modelName !== value.model;
   return (
-    <div className="grid grid-cols-[1fr_210px_210px_auto] items-center gap-3 border-b border-border/70 py-2.5 last:border-0">
+    <div className="grid grid-cols-[1fr_210px_210px_auto] items-center gap-3 border-b border-grid py-2.5 last:border-0">
       <div>
-        <div className="text-[13px] font-medium">{title}</div>
-        <div className="text-[11.5px] text-subtle">{hint}</div>
+        <div className="text-[13px] font-semibold">{title}</div>
+        <div className="text-[12px] text-subtle">{hint}</div>
       </div>
       <Select
         value={providerId}
@@ -129,18 +129,18 @@ export function SettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex shrink-0 items-center px-4", headerClass)} style={dragStyle}>
+      <div className={cn("flex shrink-0 items-center border-b border-grid px-6", headerClass)} style={dragStyle}>
         <h1 className="text-[24px] leading-none font-[750] tracking-tight">Ayarlar</h1>
       </div>
       <ScrollArea className="flex-1">
-        <div className="mx-auto max-w-[860px] px-6 pb-12">
-          {error && <div className="mb-2 text-[12px] text-danger">{error}</div>}
+        <div className="max-w-[860px] px-6 pb-12">
+          {error && <div className="mt-3 text-[13px] text-risk selectable">Ayarlar yüklenemedi: {error}</div>}
 
           <Section
             title="Görev yönlendirme"
             hint="Her iş türü için hangi sağlayıcının ve modelin kullanılacağını seç. Toplu işler çok sayıda ve ucuz olmalı; kaliteli işler az ve önemlidir."
           >
-            <div className="rounded-lg border border-border bg-elevated px-4">
+            <div className="border-y border-grid">
               <RouteRow
                 title="Toplu işler"
                 hint="İlan ayrıştırma, ön eleme"
@@ -167,22 +167,22 @@ export function SettingsPage() {
           </Section>
 
           <Section title="Sağlayıcılar">
-            <div className="mb-3 rounded-md bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
-              <span className="font-medium">Abonelik sağlayıcıları (Claude Code, Mistral Vibe, OpenCode):</span> {snap.subscriptionNotice}
+            <div className="mb-3 border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
+              <span className="font-semibold">Abonelik sağlayıcıları (Claude Code, Mistral Vibe, OpenCode):</span> {snap.subscriptionNotice}
             </div>
-            <div className="overflow-hidden rounded-lg border border-border bg-elevated">
-              {providers.length === 0 && <div className="px-4 py-3 text-[12.5px] text-subtle">Henüz sağlayıcı yok. Aşağıdan ekle.</div>}
+            <div className="border-y border-grid">
+              {providers.length === 0 && <div className="px-2 py-3 text-[13px] text-muted">Henüz sağlayıcı yok. Aşağıdan bir tür seçip ekle.</div>}
               {providers.map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => setEditing(editing === p.id ? null : p.id)}
                   className={cn(
-                    "flex w-full items-center gap-3 border-b border-border/70 px-4 py-2 text-left last:border-0 cursor-default hover:bg-hover",
+                    "flex w-full items-center gap-3 border-b border-grid px-2 py-2 text-left last:border-0 cursor-default hover:bg-hover",
                     editing === p.id && "bg-selected",
                   )}
                 >
-                  <span className="min-w-[170px] text-[13px] font-medium">{p.name}</span>
+                  <span className="min-w-[170px] text-[13px] font-semibold">{p.name}</span>
                   {kindBadge(p)}
                   <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{p.model || "model seçilmedi"}</span>
                   {p.isCli ? (
@@ -257,10 +257,10 @@ export function SettingsPage() {
           </Section>
 
           <Section title="Algılanan CLI araçları" hint="Bu makinede kurulu komut satırı ajanları. Kurulu olanlar sağlayıcı listesine otomatik eklenir.">
-            <div className="overflow-hidden rounded-lg border border-border bg-elevated">
+            <div className="border-y border-grid">
               {(snap.clis ?? []).map((c) => (
-                <div key={c.binary} className="flex items-center gap-3 border-b border-border/70 px-4 py-2 last:border-0">
-                  <span className="w-[120px] text-[13px] font-medium">{c.name}</span>
+                <div key={c.binary} className="flex items-center gap-3 border-b border-grid px-2 py-2 last:border-0">
+                  <span className="w-[120px] text-[13px] font-semibold">{c.name}</span>
                   {c.found ? <Badge tone="success">Kurulu</Badge> : <Badge tone="outline">{c.optional ? "Kurulu değil (isteğe bağlı)" : "Bulunamadı"}</Badge>}
                   <span className="min-w-0 flex-1 truncate text-[12px] text-subtle" title={c.path || c.unchecked}>
                     {c.found ? c.path : ""}
@@ -277,25 +277,25 @@ export function SettingsPage() {
 
           <Section title="Kullanım" hint="Çağrı, token ve tahmini maliyet. Fiyatlar yaklaşıktır; abonelik sağlayıcılarında maliyet yerine plan kotası harcanır.">
             {usage.length === 0 ? (
-              <div className="rounded-lg border border-border bg-elevated px-4 py-3 text-[12.5px] text-subtle">Henüz çağrı yapılmadı.</div>
+              <div className="border-y border-grid py-3 text-[13px] text-muted">Henüz çağrı yapılmadı.</div>
             ) : (
-              <div className="overflow-hidden rounded-lg border border-border bg-elevated">
-                <table className="w-full border-collapse text-[12.5px]">
+              <div className="border-y border-grid">
+                <table className="w-full border-collapse text-[13px]">
                   <thead>
                     <tr className="text-left text-[12px] font-semibold text-muted">
-                      <th className="px-4 py-2 font-semibold">Sağlayıcı</th>
+                      <th className="px-2 py-2 font-semibold">Sağlayıcı</th>
                       <th className="px-2 py-2 font-semibold">Model</th>
                       <th className="px-2 py-2 text-right font-semibold">Çağrı</th>
                       <th className="px-2 py-2 text-right font-semibold">Önbellek</th>
                       <th className="px-2 py-2 text-right font-semibold">Hata</th>
                       <th className="px-2 py-2 text-right font-semibold">Token (gir/çık)</th>
-                      <th className="px-4 py-2 text-right font-semibold">Tahmini maliyet</th>
+                      <th className="px-2 py-2 text-right font-semibold">Tahmini maliyet</th>
                     </tr>
                   </thead>
                   <tbody>
                     {usage.map((u) => (
-                      <tr key={u.providerId + u.model} className="border-t border-border/70">
-                        <td className="px-4 py-1.5">{providerName(u.providerId)}</td>
+                      <tr key={u.providerId + u.model} className="border-t border-grid">
+                        <td className="px-2 py-1.5">{providerName(u.providerId)}</td>
                         <td className="px-2 py-1.5 text-muted">{u.model}</td>
                         <td className="px-2 py-1.5 text-right tabular-nums">{u.calls}</td>
                         <td className="px-2 py-1.5 text-right text-muted tabular-nums">{u.cacheHits}</td>
@@ -303,7 +303,7 @@ export function SettingsPage() {
                         <td className="px-2 py-1.5 text-right text-muted tabular-nums">
                           {u.tokensIn.toLocaleString("tr-TR")} / {u.tokensOut.toLocaleString("tr-TR")}
                         </td>
-                        <td className="px-4 py-1.5 text-right tabular-nums">
+                        <td className="px-2 py-1.5 text-right tabular-nums">
                           {u.costKnown ? `$${u.costUsd.toFixed(4)}` : <span className="text-subtle">abonelik / bilinmiyor</span>}
                         </td>
                       </tr>
@@ -311,10 +311,10 @@ export function SettingsPage() {
                   </tbody>
                   <tfoot>
                     <tr className="border-t border-border text-[12px]">
-                      <td className="px-4 py-1.5 font-medium" colSpan={6}>
+                      <td className="px-2 py-1.5 font-semibold" colSpan={6}>
                         Toplam (bilinen fiyatlı)
                       </td>
-                      <td className="px-4 py-1.5 text-right font-medium tabular-nums">${totalCost.toFixed(4)}</td>
+                      <td className="px-2 py-1.5 text-right font-semibold tabular-nums">${totalCost.toFixed(4)}</td>
                     </tr>
                   </tfoot>
                 </table>

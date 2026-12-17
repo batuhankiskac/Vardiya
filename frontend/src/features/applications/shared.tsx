@@ -12,7 +12,7 @@ export function Flags({ flags }: { flags: apply.Flag[] | null | undefined }) {
   return (
     <ul className="mt-1 space-y-0.5">
       {list.map((f, i) => (
-        <li key={i} className={cn("selectable flex items-start gap-1.5 text-[11.5px]", f.severity === "error" ? "text-danger" : "text-warning")}>
+        <li key={i} className={cn("selectable flex items-start gap-1.5 text-[12px]", f.severity === "error" ? "text-danger" : "text-warning")}>
           {f.severity === "error" ? <AlertCircle size={12} className="mt-[1px] shrink-0" /> : <AlertTriangle size={12} className="mt-[1px] shrink-0" />}
           <span>{f.message}</span>
         </li>

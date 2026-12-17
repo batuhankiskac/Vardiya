@@ -9,9 +9,9 @@ import { cn } from "../../lib/cn";
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cn("flex min-w-0 flex-col gap-1", className)}>
-      <span className="text-[11.5px] text-muted">{label}</span>
+      <span className="text-[12px] text-muted">{label}</span>
       {children}
-      {hint && <span className="text-[11px] text-subtle">{hint}</span>}
+      {hint && <span className="text-[12px] text-subtle">{hint}</span>}
     </label>
   );
 }
@@ -85,8 +85,8 @@ export function Toolbar({ index, count, onMove, onRemove }: { index: number; cou
 }
 
 export function IdTag({ id }: { id: string }) {
-  if (!id) return <span className="text-[10.5px] text-subtle italic">yeni · kayıtta kimlik verilir</span>;
-  return <code className="selectable rounded bg-hover px-1 text-[10.5px] text-muted">{id}</code>;
+  if (!id) return <span className="text-[12px] text-subtle italic">yeni · kayıtta kimlik verilir</span>;
+  return <code className="selectable rounded-xs bg-hover px-1 text-[12px] text-muted">{id}</code>;
 }
 
 /** Reorder helper: returns a copy of list with the item moved by delta. */
@@ -118,8 +118,8 @@ export function CardList<T>({ title, items, onChange, empty, addLabel, heading, 
         {items.length === 0 && <p className="text-[12px] text-subtle">Henüz kayıt yok.</p>}
         {items.map((it, i) => (
           <div key={idOf(it) || `new-${i}`} className="rounded-lg border border-border bg-elevated">
-            <div className="flex items-center gap-2 border-b border-border/70 px-3 py-1.5">
-              <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{heading(it) || "(adsız)"}</span>
+            <div className="flex items-center gap-2 border-b border-grid px-3 py-1.5">
+              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{heading(it) || "(adsız)"}</span>
               <IdTag id={idOf(it)} />
               <Toolbar index={i} count={items.length} onMove={(d) => onChange(moved(items, i, d))} onRemove={() => onChange(items.filter((_, k) => k !== i))} />
             </div>

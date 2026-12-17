@@ -25,7 +25,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
   const kw = (c.keywords ?? []).length;
   return (
     <>
-      <tr className={cn("border-t border-border/70 hover:bg-hover/60", off && "opacity-55")}>
+      <tr className={cn("border-t border-grid hover:bg-hover/60", off && "opacity-55")}>
         <td className="w-8 pr-0 pl-4">
           <input
             type="checkbox"
@@ -37,7 +37,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
         </td>
         <td className="max-w-[340px] px-2 py-1.5">
           <div className="flex items-center gap-1.5">
-            <span className="font-medium">{c.name}</span>
+            <span className="font-semibold">{c.name}</span>
             {c.userAdded && <Badge tone="outline">Elle eklendi</Badge>}
             {(c.countries ?? []).length > 0 && (
               <Badge tone="outline" title="Yalnız bu ülkelerdeki ilanlar tutulur">
@@ -51,7 +51,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
             )}
           </div>
           {c.note && (
-            <div className="truncate text-[11.5px] text-subtle" title={c.note}>
+            <div className="truncate text-[12px] text-subtle" title={c.note}>
               {c.note}
             </div>
           )}
@@ -106,7 +106,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
           <td />
           <td colSpan={7} className="px-2 pb-2 text-[12px]">
             <div className="selectable whitespace-pre-wrap text-danger">{r.lastError}</div>
-            <div className="mt-1 text-[11.5px] text-subtle">
+            <div className="mt-1 text-[12px] text-subtle">
               Son deneme {formatDateTime(r.lastFetchAt)}
               {r.lastSuccessAt ? ` · son başarılı çekim ${formatDateTime(r.lastSuccessAt)}` : " · hiç başarılı çekim yok"}. Önceki ilanlar korunur; bir
               sonraki çekimde yeniden denenir.

@@ -27,9 +27,9 @@ export function AtsTab({ jobId, version }: { jobId: number; version: string }) {
 
   return (
     <ScrollArea className="flex-1">
-      <div className="mx-auto max-w-[760px] space-y-3 px-6 py-4">
+      <div className="max-w-[760px] space-y-3 px-6 py-4">
         <div className="flex items-center gap-2">
-          <h2 className="text-[13px] font-semibold">ATS kontrolü</h2>
+          <h2 className="text-[18px] font-bold">ATS kontrolü</h2>
           {report && (
             <span className={report.ok ? "text-[12px] text-success" : "text-[12px] text-warning"}>{report.ok ? "Her şey okunuyor" : "Dikkat edilecek noktalar var"}</span>
           )}
@@ -42,15 +42,15 @@ export function AtsTab({ jobId, version }: { jobId: number; version: string }) {
         <p className="text-[12px] text-muted">
           CV PDF'e çevrilir, metni geri okunur: ad, e-posta, bölüm başlıkları, sıra, Türkçe karakterler ve anahtar beceriler bir başvuru sisteminin göreceği gibi kontrol edilir. Gerçek bir ATS'nin ayrıştırmasının aynısı olduğu doğrulanmış değildir.
         </p>
-        {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+        {error && <p className="selectable text-[13px] text-risk">{error}</p>}
         {report && (
           <>
             <ul className="space-y-1">
               {(report.checks ?? []).map((c) => (
-                <li key={c.name} className="selectable flex items-start gap-2 text-[12.5px]">
+                <li key={c.name} className="selectable flex items-start gap-2 text-[13px]">
                   {c.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0 text-success" /> : <XCircle size={14} className="mt-0.5 shrink-0 text-danger" />}
                   <span>
-                    <span className="font-medium">{c.name}</span>
+                    <span className="font-semibold">{c.name}</span>
                     {c.detail && <span className="text-muted"> — {c.detail}</span>}
                   </span>
                 </li>
@@ -58,7 +58,7 @@ export function AtsTab({ jobId, version }: { jobId: number; version: string }) {
             </ul>
             <details>
               <summary className="cursor-default text-[12px] text-muted hover:text-fg">Çıkarılan metin ({report.method}, {report.pages} sayfa)</summary>
-              <pre className="selectable mt-1.5 max-h-[420px] overflow-auto rounded-md border border-border bg-panel/60 p-3 text-[11.5px] leading-relaxed whitespace-pre-wrap">{report.text}</pre>
+              <pre className="selectable mt-1.5 max-h-[420px] overflow-auto rounded-sm border border-border bg-panel/60 p-3 text-[12px] leading-relaxed whitespace-pre-wrap">{report.text}</pre>
             </details>
           </>
         )}

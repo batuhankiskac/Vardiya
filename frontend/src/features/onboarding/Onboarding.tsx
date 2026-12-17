@@ -66,12 +66,12 @@ export function Onboarding({ open, fetch, onClose }: Props) {
           <X size={13} /> Sihirbazı kapat
         </button>
       </div>
-      <div className="mx-auto flex w-full max-w-[640px] min-h-0 flex-1 flex-col px-6 pb-6">
+      <div className="flex w-full max-w-[640px] min-h-0 flex-1 flex-col px-6 pb-6">
         <ol className="mb-5 flex items-center gap-1.5">
           {steps.map((s, i) => (
             <li key={s} className="flex flex-1 flex-col gap-1">
               <div className={cn("h-1 rounded-full", i <= step ? "bg-accent" : "bg-border")} />
-              <span className={cn("text-[11px]", i === step ? "font-medium text-fg" : "text-subtle")}>{s}</span>
+              <span className={cn("text-[11px]", i === step ? "font-semibold text-fg" : "text-subtle")}>{s}</span>
             </li>
           ))}
         </ol>
@@ -193,26 +193,26 @@ function ProviderStep({ onChanged }: { onChanged: () => void }) {
   return (
     <div>
       <h2 className="text-[16px] font-semibold">Yapay zekâ sağlayıcısı</h2>
-      <p className="mt-1 mb-3 text-[12.5px] text-muted">
+      <p className="mt-1 mb-3 text-[13px] text-muted">
         İlan ayrıştırma, eşleştirme puanı ve CV içe aktarma bir dil modeli kullanır. Sağlayıcı olmadan da ilanlar toplanır ve aranır.
       </p>
       {routed && (
-        <div className="mb-3 flex items-center gap-1.5 rounded-md bg-success/15 px-3 py-2 text-[12.5px] text-success">
+        <div className="mb-3 flex items-center gap-1.5 rounded-sm bg-success/15 px-3 py-2 text-[13px] text-success">
           <Check size={13} /> Seçili sağlayıcı: {routed}
         </div>
       )}
       <Card title="Aboneliğini kullan (önerilen)">
-        <div className="mb-2 rounded-md bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
-          <span className="font-medium">Abonelik bildirimi:</span> {snap.subscriptionNotice}
+        <div className="mb-2 border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
+          <span className="font-semibold">Abonelik bildirimi:</span> {snap.subscriptionNotice}
         </div>
         {cliPresets.length === 0 ? (
-          <p className="text-[12.5px] text-muted">Bu bilgisayarda Claude Code veya Mistral Vibe bulunamadı. Kurduysan uygulamayı yeniden aç; yoksa aşağıdan API anahtarı ekle.</p>
+          <p className="text-[13px] text-muted">Bu bilgisayarda Claude Code veya Mistral Vibe bulunamadı. Kurduysan uygulamayı yeniden aç; yoksa aşağıdan API anahtarı ekle.</p>
         ) : (
           cliPresets.map((c) => (
-            <div key={c.binary} className="flex items-center gap-3 border-t border-border/70 py-2 first:border-0">
-              <span className="w-[120px] text-[13px] font-medium">{c.name}</span>
+            <div key={c.binary} className="flex items-center gap-3 border-t border-grid py-2 first:border-0">
+              <span className="w-[120px] text-[13px] font-semibold">{c.name}</span>
               <Badge tone="success">Kurulu</Badge>
-              <span className="min-w-0 flex-1 truncate text-[11.5px] text-subtle" title={c.path}>
+              <span className="min-w-0 flex-1 truncate text-[12px] text-subtle" title={c.path}>
                 {c.path}
               </span>
               <Button size="sm" variant="primary" disabled={busy !== ""} onClick={() => useCli(c.preset)}>
@@ -249,7 +249,7 @@ function ProviderStep({ onChanged }: { onChanged: () => void }) {
           </div>
         )}
       </Card>
-      {note && <div className="text-[12.5px] text-muted">{note}</div>}
+      {note && <div className="text-[13px] text-muted">{note}</div>}
     </div>
   );
 }
@@ -289,11 +289,11 @@ function ProfileStep({ onChanged }: { onChanged: () => void }) {
   return (
     <div>
       <h2 className="text-[16px] font-semibold">Profilin</h2>
-      <p className="mt-1 mb-3 text-[12.5px] text-muted">
+      <p className="mt-1 mb-3 text-[13px] text-muted">
         Eşleştirme için ana profile ihtiyaç var: eğitim, deneyim, projeler, beceriler. Vardiya yalnız profilinde yazanı kullanır, uydurmaz.
       </p>
       {exists && (
-        <div className="mb-3 flex items-center gap-1.5 rounded-md bg-success/15 px-3 py-2 text-[12.5px] text-success">
+        <div className="mb-3 flex items-center gap-1.5 rounded-sm bg-success/15 px-3 py-2 text-[13px] text-success">
           <Check size={13} /> Profil dosyası var. Aşağıdaki seçenekler üzerine ekler/yazar; istersen bu adımı atla.
         </div>
       )}
@@ -311,7 +311,7 @@ function ProfileStep({ onChanged }: { onChanged: () => void }) {
         </Button>
       </Card>
       <p className="text-[12px] text-subtle">Ya da atla ve profili sonra Profil ekranından elle doldur.</p>
-      {msg && <div className="mt-2 text-[12.5px] text-muted">{msg}</div>}
+      {msg && <div className="mt-2 text-[13px] text-muted">{msg}</div>}
       <ImportDialog
         open={importOpen}
         onClose={() => setImportOpen(false)}
@@ -337,7 +337,7 @@ function PrefsStep({ onChanged }: { onChanged: () => void }) {
       .catch((e) => setMsg(errText(e)));
   }, []);
 
-  if (!prefs) return <div className="text-[12.5px] text-muted">{msg || "Yükleniyor…"}</div>;
+  if (!prefs) return <div className="text-[13px] text-muted">{msg || "Yükleniyor…"}</div>;
   const toggle = (key: "roleCategories" | "employmentTypes", v: string, on: boolean) => {
     const cur = prefs[key] ?? [];
     setPrefs({ ...prefs, [key]: on ? [...cur, v] : cur.filter((x) => x !== v) });
@@ -364,7 +364,7 @@ function PrefsStep({ onChanged }: { onChanged: () => void }) {
   return (
     <div>
       <h2 className="text-[16px] font-semibold">Ne arıyorsun?</h2>
-      <p className="mt-1 mb-3 text-[12.5px] text-muted">Bunlar sert filtrelerde ve sıralamada kullanılır. İlan bir şey söylemiyorsa elenmez.</p>
+      <p className="mt-1 mb-3 text-[13px] text-muted">Bunlar sert filtrelerde ve sıralamada kullanılır. İlan bir şey söylemiyorsa elenmez.</p>
       <div className="grid grid-cols-2 gap-3">
         <Card title="Rol alanları">
           {roleOrder.map((r) => (
@@ -375,7 +375,7 @@ function PrefsStep({ onChanged }: { onChanged: () => void }) {
           {typeOrder.map((t) => (
             <Checkbox key={t} checked={(prefs.employmentTypes ?? []).includes(t)} onChange={(on) => toggle("employmentTypes", t, on)} label={typeLabels[t]} />
           ))}
-          <div className="mt-2 border-t border-border/70 pt-2">
+          <div className="mt-2 border-t border-grid pt-2">
             <Checkbox checked={prefs.remoteOk} onChange={(on) => setPrefs({ ...prefs, remoteOk: on })} label="Uzaktan çalışmaya açığım" />
           </div>
         </Card>
@@ -390,7 +390,7 @@ function PrefsStep({ onChanged }: { onChanged: () => void }) {
         <Button variant="primary" disabled={busy} onClick={save}>
           Tercihleri kaydet
         </Button>
-        {msg && <span className="text-[12.5px] text-muted">{msg}</span>}
+        {msg && <span className="text-[13px] text-muted">{msg}</span>}
       </div>
     </div>
   );
@@ -408,13 +408,13 @@ function FetchStep({ fetch }: { fetch: model.FetchProgress }) {
   return (
     <div>
       <h2 className="text-[16px] font-semibold">İlk çekme</h2>
-      <p className="mt-1 mb-3 text-[12.5px] text-muted">
+      <p className="mt-1 mb-3 text-[13px] text-muted">
         Şirketlerin herkese açık iş panolarından ilanlar çekilir (nazikçe, sırayla). Birkaç dakika sürebilir; sihirbazı kapatsan da arka planda devam eder.
       </p>
       <Card title="Durum">
         {fetch.running ? (
           <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px]">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[13px]">
               <Loader2 size={13} className="animate-spin" />
               <span className="tabular-nums">
                 {fetch.done}/{fetch.total} kaynak · {fetch.newJobs.toLocaleString("tr-TR")} yeni ilan
@@ -425,7 +425,7 @@ function FetchStep({ fetch }: { fetch: model.FetchProgress }) {
             </div>
           </div>
         ) : finished ? (
-          <div className="flex items-center gap-1.5 text-[12.5px] text-success">
+          <div className="flex items-center gap-1.5 text-[13px] text-success">
             <Check size={13} /> Bitti: {fetch.newJobs.toLocaleString("tr-TR")} yeni ilan{fetch.failed > 0 ? `, ${fetch.failed} kaynakta hata` : ""}.
           </div>
         ) : (

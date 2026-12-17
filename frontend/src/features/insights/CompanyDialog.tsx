@@ -60,7 +60,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
   const jobs = card?.jobs ?? [];
   const history = card?.history;
   return (
-    <Dialog open={open} title={card ? `Şirket · ${card.name}` : "Şirket"} onClose={onClose} className="w-[680px]">
+    <Dialog open={open} title={card ? `Şirket: ${card.name}` : "Şirket"} onClose={onClose} className="w-[680px]">
       <div className="max-h-[68vh] space-y-3 overflow-y-auto pr-1">
         {error && (
           <div className="flex items-start gap-1.5 text-[12px] text-danger">
@@ -95,17 +95,18 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
             </div>
             <section>
               <h3 className="mb-1 text-[13px] font-bold">Havuzdaki ilanları</h3>
-              <ul className="divide-y divide-border rounded-md border border-border text-[12.5px]">
+              <ul className="border-t border-grid text-[13px]">
                 {jobs.map((j) => (
-                  <li key={j.id} className={"flex items-center gap-2 px-3 py-1.5" + (j.id === jobId ? " bg-selected/60" : "")}>
-                    <span className="min-w-0 flex-1 truncate">
-                      {j.title}
-                      <span className="text-subtle"> · {[j.city, label(typeLabels, j.employmentType)].filter(Boolean).join(" · ")}</span>
+                  <li key={j.id} className={"flex items-center gap-2 border-b border-grid px-2 py-1.5" + (j.id === jobId ? " bg-selected" : "")}>
+                    <span className="flex min-w-0 flex-1 gap-3 truncate">
+                      <span className="truncate">{j.title}</span>
+                      {j.city && <span className="shrink-0 text-muted">{j.city}</span>}
+                      <span className="shrink-0 text-muted">{label(typeLabels, j.employmentType)}</span>
                     </span>
                     {j.matchStatus === "ranked" && <Badge tone="outline">{Math.round(j.matchScore)}</Badge>}
                     {j.closed && <Badge tone="danger">Kapandı</Badge>}
                     {j.userState !== "new" && <Badge tone={j.userState === "rejected" ? "danger" : "accent"}>{label(stateLabels, j.userState)}</Badge>}
-                    <span className="shrink-0 text-[11px] text-subtle">{formatDate(j.firstSeenAt)}</span>
+                    <span className="shrink-0 text-[12px] text-subtle">{formatDate(j.firstSeenAt)}</span>
                   </li>
                 ))}
               </ul>
@@ -118,7 +119,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
                   {saving && <Loader2 size={12} className="animate-spin" />}
                   Notu kaydet
                 </Button>
-                {savedAt && <span className="text-[11.5px] text-success">Kaydedildi</span>}
+                {savedAt && <span className="text-[12px] text-success">Kaydedildi</span>}
               </div>
             </section>
           </>

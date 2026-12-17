@@ -117,7 +117,7 @@ export function SourcesPage({ progress }: Props) {
 
       {(running || progress.finishedAt) && (
         <div className="shrink-0 px-4 pb-3">
-          <div className="h-1 overflow-hidden rounded bg-hover">
+          <div className="h-1 overflow-hidden rounded-xs bg-hover">
             <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${running ? pct : 100}%` }} />
           </div>
           <div className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-muted tabular-nums">
@@ -136,10 +136,10 @@ export function SourcesPage({ progress }: Props) {
       )}
       {error && <div className="px-4 pb-2 text-[12px] text-danger">{error}</div>}
       {yt && (
-        <div className="mx-4 mb-3 flex flex-wrap items-center gap-3 border-t border-grid pt-3 text-[12.5px]">
+        <div className="mx-4 mb-3 flex flex-wrap items-center gap-3 border-t border-grid pt-3 text-[13px]">
           <div>
-            <div className="font-medium">Youthall</div>
-            <div className="text-[11.5px] text-subtle">Staj ve yetenek programları · sitemap + sayfa verisi (JSON-LD) · en az 2 sn arayla, artımlı</div>
+            <div className="font-semibold">Youthall</div>
+            <div className="text-[12px] text-subtle">Staj ve yetenek programları · sitemap + sayfa verisi (JSON-LD) · en az 2 sn arayla, artımlı</div>
           </div>
           <span className="text-muted tabular-nums">
             {yt.open.toLocaleString("tr-TR")} açık / {yt.jobs.toLocaleString("tr-TR")} ilan
@@ -175,12 +175,12 @@ export function SourcesPage({ progress }: Props) {
           .map((g) => (
             <section key={g.kind} className="pb-3">
               <div className="sticky top-0 z-10 flex items-baseline gap-2 bg-bg px-4 pt-3 pb-1.5">
-                <h2 className="text-[12.5px] font-semibold">{g.title}</h2>
-                <span className="text-[11.5px] text-subtle">
+                <h2 className="text-[18px] font-bold">{g.title}</h2>
+                <span className="text-[12px] text-subtle">
                   {g.rows.length} kaynak · {g.rows.reduce((n, r) => n + r.jobCount, 0).toLocaleString("tr-TR")} açık ilan · {g.hint}
                 </span>
               </div>
-              <table className="w-full border-collapse text-[12.5px]">
+              <table className="w-full border-collapse text-[13px]">
                 <thead>
                   <tr className="text-left text-[12px] font-semibold text-muted">
                     <th className="w-8 pl-4" />

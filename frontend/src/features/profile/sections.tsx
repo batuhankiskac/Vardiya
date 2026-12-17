@@ -37,7 +37,7 @@ export function BasicsSection({ p, set }: SectionProps) {
         </Field>
       </div>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Bağlantılar (GitHub, LinkedIn, portfolyo)</div>
+        <div className="mb-1 text-[12px] text-muted">Bağlantılar (GitHub, LinkedIn, portfolyo)</div>
         {links.map((l, i) => (
           <div key={i} className="mb-1.5 flex items-center gap-2">
             <Input className="w-[140px]" value={l.label} placeholder="Etiket" onChange={(e) => set((d) => void (d.basics.links![i].label = e.target.value))} />
@@ -187,7 +187,7 @@ export function SkillsSection({ p, set }: SectionProps) {
       <div className="space-y-3">
         {groups.map((g, gi) => (
           <div key={gi} className="rounded-lg border border-border bg-elevated">
-            <div className="flex items-center gap-2 border-b border-border/70 px-3 py-1.5">
+            <div className="flex items-center gap-2 border-b border-grid px-3 py-1.5">
               <Input className="max-w-[240px]" value={g.name} placeholder="Grup adı (Diller, Araçlar…)" onChange={(e) => set((d) => void (d.skills![gi].name = e.target.value))} />
               <span className="flex-1" />
               <Toolbar index={gi} count={groups.length} onMove={(dl) => set((d) => void (d.skills = moved(d.skills!, gi, dl)))} onRemove={() => set((d) => void d.skills!.splice(gi, 1))} />
@@ -295,13 +295,13 @@ export function PreferencesSection({ p, set }: SectionProps) {
   const pr = p.preferences;
   return (
     <div className="space-y-4">
-      <h2 className="text-[13px] font-semibold">Tercihler</h2>
+      <h2 className="text-[18px] font-bold">Tercihler</h2>
       <p className="text-[12px] text-subtle">Bu seçimler eşleştirmede sert filtre olarak kullanılır: ilan bilgisi yoksa elemez, yalnızca açıkça çelişiyorsa eler.</p>
       <Field label="Hedef roller (virgülle)">
         <TagsInput value={pr.targetRoles} placeholder="Backend geliştirici stajyeri, Yazılım stajyeri" onChange={(v) => set((d) => void (d.preferences.targetRoles = v))} />
       </Field>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Rol kategorileri (boş = hepsi)</div>
+        <div className="mb-1 text-[12px] text-muted">Rol kategorileri (boş = hepsi)</div>
         <div className="grid grid-cols-3">
           {Object.entries(roleLabels).map(([k, l]) => (
             <Checkbox key={k} label={l} checked={(pr.roleCategories ?? []).includes(k)} onChange={(on) => set((d) => void (d.preferences.roleCategories = toggle(d.preferences.roleCategories, k, on)))} />
@@ -309,7 +309,7 @@ export function PreferencesSection({ p, set }: SectionProps) {
         </div>
       </div>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Çalışma türleri (boş = hepsi)</div>
+        <div className="mb-1 text-[12px] text-muted">Çalışma türleri (boş = hepsi)</div>
         <div className="grid grid-cols-3">
           {typeChoices.map((k) => (
             <Checkbox key={k} label={typeLabels[k]} checked={(pr.employmentTypes ?? []).includes(k)} onChange={(on) => set((d) => void (d.preferences.employmentTypes = toggle(d.preferences.employmentTypes, k, on)))} />
@@ -335,7 +335,7 @@ export function PreferencesSection({ p, set }: SectionProps) {
         <Checkbox label="Okulum zorunlu staj istiyor" checked={pr.mandatoryInternship} onChange={(v) => set((d) => void (d.preferences.mandatoryInternship = v))} />
       </div>
       <div>
-        <div className="mb-1 text-[11.5px] text-muted">Başvuru dilleri</div>
+        <div className="mb-1 text-[12px] text-muted">Başvuru dilleri</div>
         <div className="flex gap-4">
           {[
             ["tr", "Türkçe"],

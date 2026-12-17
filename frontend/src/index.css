@@ -167,6 +167,12 @@ body {
   }
 }
 
+/* Native checkboxes and radios outside the kit take the action colour. */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--lacivert);
+}
+
 /* Text the user may want to copy. */
 .selectable {
   user-select: text;

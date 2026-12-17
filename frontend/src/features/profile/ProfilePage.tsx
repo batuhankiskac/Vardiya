@@ -259,24 +259,24 @@ export function ProfilePage() {
               type="button"
               disabled={!!loadError && t.id !== "yaml"}
               onClick={() => setTab(t.id)}
-              className={cn("h-7 rounded-md px-2 text-left text-[12.5px] cursor-default disabled:opacity-40", tab === t.id ? "bg-selected font-medium text-fg" : "text-muted hover:bg-hover hover:text-fg")}
+              className={cn("h-7 rounded-sm px-2 text-left text-[13px] cursor-default disabled:opacity-40", tab === t.id ? "bg-selected font-semibold text-fg" : "text-muted hover:bg-hover hover:text-fg")}
             >
               {t.label}
             </button>
           ))}
         </nav>
         <ScrollArea className="flex-1">
-          <div className="mx-auto max-w-[800px] px-6 pt-4 pb-14">
+          <div className="max-w-[800px] px-6 pt-4 pb-14">
             {loadError && (
-              <div className="selectable mb-3 rounded-md border border-danger/50 bg-danger/10 px-3 py-2 text-[12px] text-danger">
+              <div className="selectable mb-3 rounded-sm border border-danger/50 bg-danger/10 px-3 py-2 text-[12px] text-danger">
                 profile.yaml okunamadı, bu yüzden form kapalı. Ham YAML'ı düzeltip Kaydet'e bas (hata ayrıca aşağıda). Dosya kaydedilene kadar değişmez.
                 <br />
                 {loadError}
               </div>
             )}
-            {msg && <div className="mb-3 rounded-md bg-accent-soft px-3 py-1.5 text-[12px] selectable">{msg}</div>}
+            {msg && <div className="mb-3 border-l-2 border-lacivert bg-accent-soft px-3 py-1.5 text-[12px] selectable">{msg}</div>}
             {yamlIssues.length > 0 && tab !== "matching" && (
-              <details className="mb-4 rounded-md border border-border bg-panel/60 px-3 py-2 text-[12px]" open={errorCount > 0}>
+              <details className="mb-4 rounded-sm border border-border bg-panel/60 px-3 py-2 text-[12px]" open={errorCount > 0}>
                 <summary className="cursor-default">
                   {errorCount > 0 ? <span className="text-danger">{errorCount} hata</span> : null}
                   {errorCount > 0 && yamlIssues.length > errorCount ? " · " : null}

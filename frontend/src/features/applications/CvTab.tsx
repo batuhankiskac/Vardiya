@@ -28,7 +28,7 @@ function Diff({ master, text }: { master: string; text: string }) {
   return (
     <p className="selectable text-[12px] leading-relaxed">
       {parts.map((p, i) => (
-        <span key={i} className={cn(p.kind === "add" && "rounded bg-success/15 text-success", p.kind === "del" && "text-danger line-through", "mr-1")}>
+        <span key={i} className={cn(p.kind === "add" && "rounded-xs bg-ok/15 text-ok", p.kind === "del" && "text-danger line-through", "mr-1")}>
           {p.text}
         </span>
       ))}
@@ -111,7 +111,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
       <ScrollArea className="min-w-0 flex-1 border-r border-border">
         <div className="space-y-3 px-5 py-4">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[13px] font-semibold">CV maddeleri</h2>
+            <h2 className="text-[18px] font-bold">CV maddeleri</h2>
             {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
             <span className="flex-1" />
             <ConfirmButton
@@ -128,7 +128,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
           {view.selection?.rationale && <p className="selectable text-[12px] text-muted">{view.selection.rationale}</p>}
           {(view.emphasized ?? []).length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[11px] text-subtle">Öne çıkan beceriler:</span>
+              <span className="text-[12px] text-subtle">Öne çıkan beceriler:</span>
               {(view.emphasized ?? []).map((s) => (
                 <Badge key={s} tone="accent">
                   {s}
@@ -137,9 +137,9 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             </div>
           )}
           {(view.selection?.dropped ?? []).length > 0 && (
-            <p className="text-[11.5px] text-warning">Modelin önerdiği {(view.selection.dropped ?? []).length} geçersiz kimlik atıldı: {(view.selection.dropped ?? []).join(", ")}</p>
+            <p className="text-[12px] text-warning">Modelin önerdiği {(view.selection.dropped ?? []).length} geçersiz kimlik atıldı: {(view.selection.dropped ?? []).join(", ")}</p>
           )}
-          {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+          {error && <p className="selectable text-[13px] text-risk">{error}</p>}
 
           {draft.map((d, i) => {
             const bv = bvById.get(d.factId);
@@ -151,9 +151,9 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             return (
               <div key={d.factId}>
                 {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[12px] font-semibold text-muted">{bv.item}</div>}
-                <div className={cn("rounded-md border bg-panel/50 p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
+                <div className={cn("rounded-sm border bg-panel/50 p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
                   <div className="mb-1 flex items-center gap-1.5">
-                    <code className="rounded bg-hover px-1 text-[11px] text-muted">{d.factId}</code>
+                    <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
                     {bv?.generated && !bv.edited && <Badge tone="outline">Yeniden yazıldı</Badge>}
                     {bv?.edited && <Badge tone="warning">Düzenlendi</Badge>}
                     {!changed && !bv?.generated && <Badge tone="outline">Ana metin</Badge>}
@@ -178,10 +178,10 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
                   <Flags flags={flags} />
                   {changed && (
                     <details className="mt-1.5">
-                      <summary className="cursor-default text-[11.5px] text-muted hover:text-fg">Ana olguyla fark</summary>
-                      <div className="mt-1 space-y-1 rounded bg-bg/60 p-2">
+                      <summary className="cursor-default text-[12px] text-muted hover:text-fg">Ana olguyla fark</summary>
+                      <div className="mt-1 space-y-1 border-l-2 border-grid py-1 pl-2">
                         <Diff master={master} text={d.text} />
-                        <p className="selectable text-[11px] text-subtle">Ana metin: {master}</p>
+                        <p className="selectable text-[12px] text-subtle">Ana metin: {master}</p>
                       </div>
                     </details>
                   )}
@@ -189,12 +189,12 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
               </div>
             );
           })}
-          {draft.length === 0 && <p className="text-[12.5px] text-subtle">CV'de madde yok. Aşağıdan profilindeki bir maddeyi ekleyebilirsin.</p>}
+          {draft.length === 0 && <p className="text-[13px] text-subtle">CV'de madde yok. Aşağıdan profilindeki bir maddeyi ekleyebilirsin.</p>}
 
           {addable.length > 0 && (
             <div className="flex items-center gap-2 pt-1">
               <select
-                className="h-7 min-w-0 flex-1 rounded-md border border-border bg-elevated px-2 text-[12px]"
+                className="h-7 min-w-0 flex-1 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] focus:border-lacivert"
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
               >
@@ -225,10 +225,10 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
 
       <ScrollArea className="w-[44%] max-w-[560px] shrink-0 bg-panel/40">
         <div className="space-y-2 p-4">
-          <div className="flex items-center gap-2 text-[11.5px] text-subtle">
+          <div className="flex items-center gap-2 text-[12px] text-subtle">
             <span>Önizleme</span>
             <select
-              className="h-6 rounded-md border border-border bg-elevated px-1.5 text-[11.5px] text-fg"
+              className="h-6 rounded-sm border border-grid-strong/70 bg-field px-1.5 text-[12px] text-ink focus:border-lacivert"
               value={view.template || "classic"}
               title="CV şablonu (ikisi de tek sütun, ATS uyumlu)"
               onChange={(e) =>
@@ -247,9 +247,9 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             {pages > 1 && <Badge tone="danger">{pages} sayfa</Badge>}
           </div>
           {warning && <p className="text-[12px] text-warning">{warning}</p>}
-          {previewErr && <p className="selectable text-[12px] text-danger">{previewErr}</p>}
+          {previewErr && <p className="selectable text-[13px] text-risk">{previewErr}</p>}
           {images.map((src, i) => (
-            <img key={i} src={src} alt={`CV sayfa ${i + 1}`} className="w-full rounded border border-border bg-white shadow-sm" draggable={false} />
+            <img key={i} src={src} alt={`CV sayfa ${i + 1}`} className="w-full rounded-xs border border-grid bg-white" draggable={false} />
           ))}
         </div>
       </ScrollArea>

@@ -11,7 +11,7 @@ interface Props {
 }
 
 const areaClass =
-  "w-full rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[12.5px] text-fg select-text focus:border-lacivert";
+  "w-full rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] text-fg select-text focus:border-lacivert";
 
 const toLines = (s: string) => s.split(/[\n,]/).map((l) => l.trim()).filter(Boolean);
 
@@ -45,21 +45,21 @@ export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
 
   return (
     <Dialog open title={`${source.company.name} · ayarlar`} onClose={onClose} className="w-[560px]">
-      <div className="space-y-3 text-[12.5px]">
+      <div className="space-y-3 text-[13px]">
         <p className="text-muted">
           {label(sourceLabels, source.company.ats)} kaynağından gelen ilanlardan yalnızca başlığı, kategorisi ya da etiketleri bu anahtar
           kelimelerden en az biriyle eşleşenler havuza alınır. Boş bırakırsan hepsi alınır. Değişiklik bir sonraki çekimde geçerli olur.
         </p>
         <div>
-          <div className="mb-1 font-medium">Anahtar kelime filtresi</div>
+          <div className="mb-1 font-semibold">Anahtar kelime filtresi</div>
           <textarea className={areaClass} rows={6} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="Her satıra ya da virgülle bir kelime: intern, junior, yazılım ..." />
-          <div className="mt-1 text-[11.5px] text-subtle">Kelime başı eşleşir ("intern" → "internship"); 3 harfe kadar olanlar tam kelime olmalıdır ("ai" → "air" değil).</div>
+          <div className="mt-1 text-[12px] text-subtle">Kelime başı eşleşir ("intern" → "internship"); 3 harfe kadar olanlar tam kelime olmalıdır ("ai" → "air" değil).</div>
         </div>
         {q && (
           <div>
-            <div className="mb-1 font-medium">{q.title}</div>
+            <div className="mb-1 font-semibold">{q.title}</div>
             <textarea className={areaClass} rows={4} value={queries} onChange={(e) => setQueries(e.target.value)} />
-            <div className="mt-1 text-[11.5px] text-subtle">{q.hint} Boş bırakırsan varsayılanlar kullanılır.</div>
+            <div className="mt-1 text-[12px] text-subtle">{q.hint} Boş bırakırsan varsayılanlar kullanılır.</div>
           </div>
         )}
         {error && <div className="text-danger">{error}</div>}

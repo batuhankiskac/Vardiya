@@ -109,7 +109,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
             <ImapTab busy={busy === "read"} onRead={read} onError={setError} />
           )}
 
-          {error && <div className="selectable text-[12px] text-danger">{error}</div>}
+          {error && <div className="selectable text-[13px] text-risk">{error}</div>}
 
           {preview && (
             <div className="space-y-2">
@@ -130,11 +130,11 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
                 )}
               </div>
               {candidates.length === 0 ? (
-                <p className="rounded-md border border-border px-3 py-4 text-center text-[12.5px] text-subtle">
+                <p className="rounded-sm border border-border px-3 py-4 text-center text-[13px] text-subtle">
                   Bu e-postalarda tanınan bir ilan bağlantısı bulunamadı. Desteklenenler: LinkedIn, Kariyer.net, Youthall, Indeed, Glassdoor.
                 </p>
               ) : (
-                <ul className="scroll-thin max-h-[300px] divide-y divide-border/60 overflow-auto rounded-md border border-border">
+                <ul className="scroll-thin max-h-[300px] divide-y divide-border/60 overflow-auto rounded-sm border border-border">
                   {candidates.map((c) => (
                     <CandidateRow
                       key={c.key}
@@ -151,7 +151,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
                 </ul>
               )}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] text-subtle">
+                <span className="text-[12px] text-subtle">
                   LinkedIn, Indeed ve Glassdoor sayfaları indirilmez: yalnızca e-postadaki bilgiler ve bağlantı saklanır.
                 </span>
                 <div className="flex gap-2">
@@ -177,7 +177,7 @@ function CandidateRow({ c, checked, onChange }: { c: emailimport.Candidate; chec
     <li className={cn("flex items-center gap-2 px-2.5 py-1.5", c.exists && "opacity-60")}>
       <input type="checkbox" className="shrink-0" checked={checked} disabled={c.exists} onChange={(e) => onChange(e.target.checked)} aria-label={c.title || c.url} />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium">{c.title || c.url}</div>
+        <div className="truncate text-[13px] font-semibold">{c.title || c.url}</div>
         <div className="truncate text-[12px] text-muted">{[c.company, c.location].filter(Boolean).join(" · ") || "Şirket/konum e-postada yok"}</div>
       </div>
       <Badge tone="outline">{label(sourceLabels, c.source)}</Badge>
@@ -211,7 +211,7 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
           void readFiles(Array.from(e.dataTransfer.files));
         }}
         className={cn(
-          "flex flex-col items-center gap-1.5 rounded-md border border-dashed px-4 py-5 text-center text-[12.5px] text-muted",
+          "flex flex-col items-center gap-1.5 rounded-sm border border-dashed px-4 py-5 text-center text-[13px] text-muted",
           over ? "border-accent bg-accent-soft" : "border-border",
         )}
       >
@@ -228,7 +228,7 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         rows={5}
         spellCheck={false}
         placeholder="Ya da e-postanın tamamını (kaynağı) ya da yalnızca metnini buraya yapıştır…"
-        className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[12.5px] text-fg placeholder:text-subtle focus:border-lacivert"
+        className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] text-fg placeholder:text-subtle focus:border-lacivert"
       />
       <div className="flex justify-end">
         <Button variant="outline" disabled={busy || !text.trim()} onClick={() => onRead(EmailService.ParseText(text))}>
@@ -327,7 +327,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         </Field>
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11.5px] text-subtle">
+        <span className="text-[12px] text-subtle">
           {saved || (lastCheck ? `Son kontrol: ${formatDate(lastCheck)}` : "Henüz kontrol edilmedi")}
           {hasPw && !saved && " · şifre kayıtlı"}
         </span>
@@ -348,7 +348,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
 function Field({ label: text, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-[11px] text-subtle">{text}</span>
+      <span className="text-[12px] text-subtle">{text}</span>
       {children}
     </label>
   );
@@ -358,7 +358,7 @@ function ResultView({ result, onDone }: { result: EmailAddSummary; onDone: () =>
   const problems = (result.items ?? []).filter((i) => i.error || i.warning);
   return (
     <div className="space-y-3 text-[13px]">
-      <ul className="list-disc space-y-0.5 pl-4 text-[12.5px]">
+      <ul className="list-disc space-y-0.5 pl-4 text-[13px]">
         <li>{result.created} ilan havuza eklendi</li>
         {result.existing > 0 && <li>{result.existing} ilan zaten havuzdaydı</li>}
         {result.failed > 0 && <li className="text-danger">{result.failed} ilan eklenemedi</li>}

@@ -65,7 +65,7 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
 
   return (
     <Dialog open={open} title="Şirket ekle" onClose={onClose}>
-      <div className="space-y-3 text-[12.5px]">
+      <div className="space-y-3 text-[13px]">
         <p className="text-muted">Şirketin kariyer sayfasının kullandığı ATS türünü ve pano adını (slug) gir. Önce "Test et" ile panonun gerçekten çalıştığını doğrula.</p>
         <div className="grid grid-cols-[110px_1fr] items-center gap-x-3 gap-y-2">
           <label>Şirket adı</label>
@@ -88,16 +88,16 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
             </>
           )}
         </div>
-        <div className="text-[11.5px] text-subtle">{hint}</div>
+        <div className="text-[12px] text-subtle">{hint}</div>
         {probe && (
-          <div className="rounded-md border border-border bg-panel/60 p-2.5">
-            <div className="flex items-center gap-1.5 font-medium text-success">
+          <div className="rounded-sm border border-border bg-panel/60 p-2.5">
+            <div className="flex items-center gap-1.5 font-semibold text-success">
               <CheckCircle2 size={14} /> Pano çalışıyor
             </div>
             <div className="mt-1 text-muted tabular-nums">
               {probe.jobs} ilan · {probe.turkey} Türkiye · {probe.remote} uzaktan · {probe.internships} staj
             </div>
-            {probe.sample.length > 0 && <div className="mt-1 truncate text-[11.5px] text-subtle">{probe.sample.join(" · ")}</div>}
+            {probe.sample.length > 0 && <div className="mt-1 truncate text-[12px] text-subtle">{probe.sample.join(" · ")}</div>}
             {probe.jobs === 0 && <div className="mt-1 text-warning">Pano var ama şu an açık ilan yok.</div>}
           </div>
         )}

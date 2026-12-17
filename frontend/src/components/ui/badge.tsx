@@ -16,7 +16,7 @@ export function Badge({ className, tone = "neutral", ...props }: HTMLAttributes<
   return (
     <span
       className={cn(
-        "inline-flex h-[18px] shrink-0 items-center rounded-sm px-1.5 text-[11.5px] font-semibold whitespace-nowrap",
+        "inline-flex h-[18px] shrink-0 items-center rounded-sm px-1.5 text-[12px] font-semibold whitespace-nowrap",
         tones[tone],
         className,
       )}

@@ -44,7 +44,7 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
       {result ? (
         <div className="space-y-3 text-[13px]">
           <div>
-            <div className="font-medium">{result.title}</div>
+            <div className="font-semibold">{result.title}</div>
             <div className="text-muted">{result.company}</div>
           </div>
           <ul className="list-disc space-y-0.5 pl-4 text-[12px] text-muted">

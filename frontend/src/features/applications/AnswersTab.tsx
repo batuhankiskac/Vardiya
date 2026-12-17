@@ -54,9 +54,9 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
 
   return (
     <ScrollArea className="flex-1">
-      <div className="mx-auto max-w-[760px] space-y-4 px-6 py-4">
+      <div className="max-w-[760px] space-y-4 px-6 py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[13px] font-semibold">Form cevapları</h2>
+          <h2 className="text-[18px] font-bold">Form cevapları</h2>
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
           <ConfirmButton needsConfirm={anyUser} disabled={busy} warn="Düzenlemelerin silinir." onConfirm={onRegenerate}>
@@ -65,27 +65,27 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
           </ConfirmButton>
         </div>
         <p className="text-[12px] text-muted">Önce cevap bankandaki karşılıklar, sonra profil tercihlerin, en son olgulara dayalı taslak kullanılır. Maaş beklentisini uygulama yazmaz.</p>
-        {error && <p className="selectable text-[12px] text-danger">{error}</p>}
+        {error && <p className="selectable text-[13px] text-risk">{error}</p>}
         {(view.answers ?? []).map((a) => {
           const text = texts[a.key] ?? "";
           const [lbl, tone] = sourceLabel[a.source] ?? [a.source, "neutral" as BadgeTone];
           const changed = text !== a.text;
           return (
-            <section key={a.key} className="rounded-md border border-border bg-panel/50 p-3">
+            <section key={a.key} className="border-t border-grid pt-3">
               <div className="mb-1.5 flex items-center gap-2">
-                <h3 className="text-[12.5px] font-medium">{a.question}</h3>
+                <h3 className="text-[13px] font-semibold">{a.question}</h3>
                 <Badge tone={changed ? "warning" : tone}>{changed ? "Senin metnin" : lbl}</Badge>
                 <span className="flex-1" />
                 <CopyButton text={text} />
               </div>
               <TextArea rows={3} value={text} placeholder="Boş: kendi cevabını yaz." onChange={(e) => setTexts((t) => ({ ...t, [a.key]: e.target.value }))} />
-              {a.note && !text.trim() && <p className="mt-1 text-[11.5px] text-subtle">{a.note}</p>}
-              {a.note && text.trim() && a.source === "bank" && <p className="mt-1 text-[11.5px] text-subtle">{a.note}</p>}
+              {a.note && !text.trim() && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
+              {a.note && text.trim() && a.source === "bank" && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
               {(a.factIds ?? []).length > 0 && (
-                <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-subtle">
+                <p className="mt-1 flex flex-wrap items-center gap-1 text-[12px] text-subtle">
                   Dayandığı olgular:
                   {(a.factIds ?? []).map((id) => (
-                    <code key={id} className="rounded bg-hover px-1 text-muted">
+                    <code key={id} className="rounded-xs bg-hover px-1 text-muted">
                       {id}
                     </code>
                   ))}
