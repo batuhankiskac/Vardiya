@@ -103,3 +103,53 @@ func TestFetchAllHonoursDisabledAndMinGap(t *testing.T) {
 		t.Fatalf("third run: %+v, want only remotive", p)
 	}
 }
+
+// Feed rows stored before alignEmployerKeys (key "dream games|...") are folded
+// into the ATS job once; tracked rows and unrelated employers stay untouched.
+func TestMergeFeedDuplicatesOnce(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "m.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	if err := st.SyncCompanies(ctx, []model.Company{{Slug: "dreamgames", Name: "Dream Games", ATS: model.ATSGreenhouse, Board: "dreamgames"}}); err != nil {
+		t.Fatal(err)
+	}
+	mk := func(src model.ATS, id, company, slug, title string) model.Job {
+		return model.Job{CanonicalKey: CanonicalKey(slug, title, "İstanbul"), Source: src, SourceID: id, URL: "https://x/" + id,
+			Title: title, Company: company, CompanySlug: slug, City: "İstanbul",
+			Postings: []model.Posting{{Source: src, SourceID: id, URL: "https://x/" + id}}}
+	}
+	jobs := []model.Job{
+		mk(model.ATSGreenhouse, "g1", "Dream Games", "dreamgames", "Backend Intern"),
+		mk(model.ATSRemoteOK, "r1", "Dream Games", "Dream Games", "Backend Intern"), // duplicate
+		mk(model.ATSGreenhouse, "g2", "Dream Games", "dreamgames", "Data Intern"),
+		mk(model.ATSRemoteOK, "r2", "Dream Games", "Dream Games", "Data Intern"), // tracked: must stay
+		mk(model.ATSRemoteOK, "r3", "Other Co", "Other Co", "Backend Intern"),    // unknown employer
+	}
+	ids, _, err := st.UpsertJobs(ctx, "2026-12-01T00:00:00Z", jobs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetUserState(ctx, ids[3], model.StateApplied); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := st.GetSetting(ctx, SettingFeedDupCleanup); v != "pending" {
+		t.Fatalf("migration must arm the cleanup, got %q", v)
+	}
+	n, err := MergeFeedDuplicatesOnce(ctx, st, time.Now())
+	if err != nil || n != 1 {
+		t.Fatalf("merged %d, %v", n, err)
+	}
+	info, err := st.Duplicates(ctx, ids[0])
+	if err != nil || len(info.Merged) != 1 || info.Merged[0].ID != ids[1] {
+		t.Fatalf("kept job should list the merged feed row: %+v %v", info, err)
+	}
+	if info, _ := st.Duplicates(ctx, ids[2]); len(info.Merged) != 0 {
+		t.Fatal("tracked duplicate must not be merged")
+	}
+	if n, _ := MergeFeedDuplicatesOnce(ctx, st, time.Now()); n != 0 {
+		t.Fatal("cleanup must run only once")
+	}
+}

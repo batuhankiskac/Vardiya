@@ -77,10 +77,11 @@ func TestConfirmedTranslationIsTheSameFact(t *testing.T) {
 			t.Errorf("confirmed translation flagged: %+v", f)
 		}
 	}
-	// Without the variants the same names are errors (the translation is what grounds them).
+	// Without the variants, plain dictionary translations of the Turkish labels
+	// are still accepted (terms.go) but a real invention stays an error.
 	q := bilingual(t)
 	q.Education[0].SchoolEN, q.Experience[0].CompanyEN, q.Experience[0].RoleEN, q.Education[0].FieldEN = "", "", "", ""
-	if !HasErrors(Check(NewLexicon(q), "Worked at Example University as a Freelance Web Developer.", corpusFor(q, []string{"exp.a.b1"}, nil))) {
+	if !HasErrors(Check(NewLexicon(q), "Worked at Trendyol as a Freelance Web Developer.", corpusFor(q, []string{"exp.a.b1"}, nil))) {
 		t.Error("unconfirmed names must still be flagged")
 	}
 	// Skill name variants are synonyms for the tech detector.

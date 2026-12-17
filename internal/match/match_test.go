@@ -3,6 +3,7 @@ package match
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -261,16 +262,27 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
+	return newEnvOn(t, st, &fakeProv{fn: answer}, true)
+}
+
+// newEnvOn wires an engine onto st; seed inserts the sample jobs and provider
+// (skipped when reopening an existing database).
+func newEnvOn(t *testing.T, st *store.Store, prov *fakeProv, seed bool) *env {
+	t.Helper()
 	ctx := context.Background()
-	prov := &fakeProv{fn: answer}
-	if err := st.SaveProvider(ctx, model.ProviderConfig{ID: "fake", Name: "Fake", Kind: "openai", Preset: "openai", Model: "m"}); err != nil {
-		t.Fatal(err)
+	var err error
+	if seed {
+		if err := st.SaveProvider(ctx, model.ProviderConfig{ID: "fake", Name: "Fake", Kind: "openai", Preset: "openai", Model: "m"}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	mgr := llm.NewManager(st, &llm.MemoryKeys{})
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	mgr.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return prov, nil }
-	if err := mgr.SetRoute(ctx, llm.ClassBulk, llm.Route{ProviderID: "fake", Model: "m"}); err != nil {
-		t.Fatal(err)
+	if seed {
+		if err := mgr.SetRoute(ctx, llm.ClassBulk, llm.Route{ProviderID: "fake", Model: "m"}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	e := &env{st: st, prov: prov, prof: ex(t)}
 	e.eng = NewEngine(st, mgr, func() (*profile.Profile, error) { return e.prof, nil })
@@ -289,6 +301,13 @@ func newEnv(t *testing.T) *env {
 		mk("Marketing Intern", "Gamma", "İstanbul", model.EmploymentInternship, "Sosyal medya kampanyaları ve içerik üretimi için stajyer aranıyor."),
 		mk("Senior Platform Engineer", "Delta", "İstanbul", model.EmploymentFullTime, "Senior engineer for our platform team with ten years of Go and Kubernetes."),
 		mk("Intern in Ankara", "Eps", "Ankara", model.EmploymentInternship, "Go backend internship in Ankara, onsite."),
+	}
+	if !seed {
+		e.ids, err = st.JobIDs(ctx, model.JobFilter{}, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e
 	}
 	ids, _, err := st.UpsertJobs(ctx, "2026-12-01T00:00:00Z", jobs)
 	if err != nil {
@@ -534,5 +553,73 @@ func TestEmbeddingFailureFallsBackToBM25(t *testing.T) {
 	res, err := e.eng.Execute(context.Background(), RunRequest{IDs: e.ids[:2]})
 	if err != nil || res.Method != "bm25" {
 		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+// A run interrupted by quitting the app (context cancelled mid-run, database
+// closed) is finished by Resume after reopening the database, and no job is
+// sent to the LLM twice.
+func TestRerankResumesAfterRestart(t *testing.T) {
+	path := t.TempDir() + "/v.db"
+	st, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, quit := context.WithCancel(context.Background())
+	prov := &fakeProv{}
+	prov.fn = func(user string) (string, error) {
+		if prov.calls.Load() == 2 {
+			quit() // "quit the app" while the second answer is in flight
+		}
+		return answer(user)
+	}
+	e := newEnvOn(t, st, prov, true)
+	e.eng.Workers = 1
+	var jobIDs []int64
+	for _, id := range e.ids[:2] {
+		jobIDs = append(jobIDs, id)
+	}
+	if _, err := e.eng.Execute(ctx, RunRequest{IDs: jobIDs}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected cancel, got %v", err)
+	}
+	if pend, run, _, _, _ := st.QueueCounts(context.Background(), store.KindRerank); pend+run == 0 {
+		t.Fatal("interrupted items must stay in the queue")
+	}
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	st2, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st2.Close() })
+	prov.fn = answer
+	e2 := newEnvOn(t, st2, prov, false)
+	e2.eng.Workers = 1
+	n, err := e2.eng.Resume(context.Background())
+	if err != nil || n == 0 {
+		t.Fatalf("resume = %d %v", n, err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for e2.eng.Active() && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	// The first job finished before the quit and must not be asked again; only
+	// the in-flight second one is repeated (its answer never reached the cache).
+	if got := prov.calls.Load(); got != 3 {
+		t.Fatalf("llm calls = %d, want 3 (2 jobs + 1 interrupted retry)", got)
+	}
+	if prov.users[0] == prov.users[2] || prov.users[1] != prov.users[2] {
+		t.Fatalf("unexpected prompt sequence after resume")
+	}
+	for _, id := range jobIDs {
+		j, err := st2.GetJob(context.Background(), id)
+		if err != nil || j.MatchStatus != model.MatchRanked {
+			t.Fatalf("job %d status %q err %v", id, j.MatchStatus, err)
+		}
+	}
+	if pend, run, _, _, _ := st2.QueueCounts(context.Background(), store.KindRerank); pend+run != 0 {
+		t.Fatalf("queue not drained: %d/%d", pend, run)
 	}
 }
