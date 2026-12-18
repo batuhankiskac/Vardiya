@@ -33,6 +33,17 @@ func (s *InsightsService) Market(ctx context.Context) (insights.MarketReport, er
 	return s.ins.Market(ctx)
 }
 
+// Funnel reports stage reach counts, per-source and per-role outcomes,
+// score-bucket outcomes and a threshold recommendation from the tracker
+// history and stored match scores.
+func (s *InsightsService) Funnel(ctx context.Context) (insights.FunnelReport, error) {
+	rows, err := s.store.FunnelJobs(ctx)
+	if err != nil {
+		return insights.FunnelReport{}, err
+	}
+	return insights.Funnel(rows), nil
+}
+
 // Plans lists the saved learning plans.
 func (s *InsightsService) Plans(ctx context.Context) ([]insights.Plan, error) {
 	return s.ins.ListPlans(ctx)

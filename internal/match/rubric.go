@@ -118,36 +118,133 @@ func firstNonEmpty(s ...string) string {
 	return ""
 }
 
-// Weight and status coefficients of the score formula.
-var (
-	weightValue = map[string]float64{"must": 3, "should": 2, "nice": 1}
-	statusValue = map[string]float64{"met": 1, "partial": 0.5, "unknown": 0.3, "not_met": 0}
-)
+// ScoringConfig are the tunable coefficients of the post-hoc rubric score
+// formula, stored with the matching settings. The defaults are the historical
+// hard-coded values (must=3, should=2, nice=1; met=1, partial=0.5,
+// unknown=0.3, not_met=0; cap=60).
+type ScoringConfig struct {
+	Must    float64 `json:"must"`
+	Should  float64 `json:"should"`
+	Nice    float64 `json:"nice"`
+	Met     float64 `json:"met"`
+	Partial float64 `json:"partial"`
+	Unknown float64 `json:"unknown"`
+	NotMet  float64 `json:"notMet"`
+	Cap     int     `json:"cap"`
+}
 
-// mustCap is the score ceiling when a stated or structural must-have is not
-// met. The numbers are a starting point, to be calibrated on real results.
-const mustCap = 60
+// DefaultScoringConfig returns the starting coefficients, to be calibrated
+// on real outcomes.
+func DefaultScoringConfig() ScoringConfig {
+	return ScoringConfig{Must: 3, Should: 2, Nice: 1, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 60}
+}
 
-// Score computes the 0-100 score from the rubric rows:
+// Validate checks sensible bounds: weights > 0, status values in [0,1] and
+// the cap in [0,100].
+func (c ScoringConfig) Validate() error {
+	if !(c.Must > 0) || math.IsInf(c.Must, 0) {
+		return fmt.Errorf("şart (must) ağırlığı 0'dan büyük olmalı")
+	}
+	if !(c.Should > 0) || math.IsInf(c.Should, 0) {
+		return fmt.Errorf("beklenen (should) ağırlığı 0'dan büyük olmalı")
+	}
+	if !(c.Nice > 0) || math.IsInf(c.Nice, 0) {
+		return fmt.Errorf("artı (nice) ağırlığı 0'dan büyük olmalı")
+	}
+	statuses := []struct {
+		name  string
+		value float64
+	}{
+		{"karşılandı (met)", c.Met},
+		{"kısmen (partial)", c.Partial},
+		{"bilinmiyor (unknown)", c.Unknown},
+		{"karşılanmadı (not_met)", c.NotMet},
+	}
+	for _, s := range statuses {
+		if !(s.value >= 0 && s.value <= 1) {
+			return fmt.Errorf("%s durum değeri 0 ile 1 arasında olmalı", s.name)
+		}
+	}
+	if c.Cap < 0 || c.Cap > 100 {
+		return fmt.Errorf("puan sınırı 0 ile 100 arasında olmalı")
+	}
+	return nil
+}
+
+// scoringWithDefaults replaces invalid or missing coefficients with defaults
+// (used when loading legacy or partially written settings).
+func scoringWithDefaults(c ScoringConfig) ScoringConfig {
+	d := DefaultScoringConfig()
+	validWeight := func(v float64) bool { return v > 0 && !math.IsInf(v, 0) && !math.IsNaN(v) }
+	validStatus := func(v float64) bool { return v >= 0 && v <= 1 && !math.IsNaN(v) }
+	if !validWeight(c.Must) {
+		c.Must = d.Must
+	}
+	if !validWeight(c.Should) {
+		c.Should = d.Should
+	}
+	if !validWeight(c.Nice) {
+		c.Nice = d.Nice
+	}
+	if !validStatus(c.Met) {
+		c.Met = d.Met
+	}
+	if !validStatus(c.Partial) {
+		c.Partial = d.Partial
+	}
+	if !validStatus(c.Unknown) {
+		c.Unknown = d.Unknown
+	}
+	if !validStatus(c.NotMet) {
+		c.NotMet = d.NotMet
+	}
+	if c.Cap < 0 || c.Cap > 100 {
+		c.Cap = d.Cap
+	}
+	return c
+}
+
+// Score computes the 0-100 score from the rubric rows using the default
+// scoring config. See ScoreWith.
+func Score(rows []model.RubricRow) (score int, capped bool) {
+	return ScoreWith(rows, DefaultScoringConfig())
+}
+
+// ScoreWith computes the 0-100 score from the rubric rows using cfg:
 //
 //	score = 100 * Σ(weight × status) / Σ(weight)
 //
-// with weight must=3, should=2, nice=1 (an "estimated" must counts as
-// should), status met=1, partial=0.5, unknown=0.3, not_met=0, and the result
-// capped at 60 when a stated/structural must-have is not met. capped reports
-// whether the cap applied.
-func Score(rows []model.RubricRow) (score int, capped bool) {
+// Weights are must/should/nice from cfg; an "estimated" must counts as should
+// (its weight becomes cfg.Should). Status values are met/partial/unknown/
+// not_met from cfg. The result is capped at cfg.Cap when a stated or
+// structural must-have has status "not_met"; capped reports whether the cap
+// applied.
+func ScoreWith(rows []model.RubricRow, cfg ScoringConfig) (score int, capped bool) {
+	statuses := map[string]float64{
+		"met": cfg.Met, "partial": cfg.Partial, "unknown": cfg.Unknown, "not_met": cfg.NotMet,
+	}
 	var num, den float64
 	mustMissed := false
 	for _, r := range rows {
-		w := weightValue[r.Weight]
-		if w == 0 {
+		var w float64
+		switch r.Weight {
+		case "must":
+			if r.WeightSource == "estimated" {
+				w = cfg.Should
+			} else {
+				w = cfg.Must
+			}
+		case "should":
+			w = cfg.Should
+		case "nice":
+			w = cfg.Nice
+		default:
 			continue
 		}
-		if r.WeightSource == "estimated" && w > weightValue["should"] {
-			w = weightValue["should"]
+		if w <= 0 {
+			continue
 		}
-		num += w * statusValue[r.Status]
+		num += w * statuses[r.Status]
 		den += w
 		if r.Weight == "must" && r.WeightSource != "estimated" && r.Status == "not_met" {
 			mustMissed = true
@@ -157,8 +254,9 @@ func Score(rows []model.RubricRow) (score int, capped bool) {
 		return 0, false
 	}
 	v := 100 * num / den
-	if mustMissed && v > mustCap {
-		v, capped = mustCap, true
+	cap := float64(cfg.Cap)
+	if mustMissed && v > cap {
+		v, capped = cap, true
 	}
 	return int(math.Round(v)), capped
 }

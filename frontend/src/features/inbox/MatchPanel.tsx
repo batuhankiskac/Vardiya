@@ -97,7 +97,7 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
                   </li>
                 ))}
               </ul>
-              {r.capped && <p className="mt-1 text-[12px] text-warning">Karşılanmayan bir şart olduğu için puan en çok 60 ile sınırlandı.</p>}
+              {r.capped && <p className="mt-1 text-[12px] text-warning">Karşılanmayan bir şart olduğu için puan ayarlardaki üst sınıra çekildi.</p>}
             </div>
           )}
           {ranked && (r.gaps ?? []).length > 0 && (
