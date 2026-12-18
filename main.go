@@ -215,6 +215,9 @@ func main() {
 			return notifier.SendNotification(notifications.NotificationOptions{ID: n.Key, Title: n.Title, Body: n.Body})
 		}
 		programsSvc.Send = trackerSvc.Send
+		sourceSvc.Notify = func(key, title, body string) error {
+			return notifier.SendNotification(notifications.NotificationOptions{ID: key, Title: title, Body: body})
+		}
 		ap.Notify = func(title, body string) error {
 			return notifier.SendNotification(notifications.NotificationOptions{
 				ID: "autopilot:" + time.Now().Format(time.RFC3339Nano), Title: title, Body: body})

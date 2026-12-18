@@ -9,6 +9,7 @@ import { formatDateTime, relativeTime } from "../../lib/format";
 import { AddCompanyDialog } from "./AddCompanyDialog";
 import { SourceConfigDialog } from "./SourceConfigDialog";
 import { SourceRow } from "./SourceRow";
+import { Watchlist } from "./Watchlist";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 
@@ -171,6 +172,7 @@ export function SourcesPage({ progress }: Props) {
       <Separator />
 
       <ScrollArea className="flex-1">
+        <Watchlist refreshKey={`${progress.done}:${progress.running}`} />
         {groups
           .filter((g) => g.rows.length > 0)
           .map((g) => (
