@@ -48,9 +48,18 @@ func newDataDir(t *testing.T, marker string, jobs int) (string, *store.Store) {
 		}
 	}
 	write("profile.yaml", "basics:\n  name: "+marker+"\n")
+	write("profile.active", "ai\n")
+	write("profiles/backend.yaml", "basics:\n  name: backend-"+marker+"\n")
+	write("profiles/ai.yaml", "basics:\n  name: ai-"+marker+"\n")
 	write("applications/42/cv.txt", "cv of "+marker)
-	// Never exported: backups of the profile, env files, earlier archives, logs.
+	// Never exported: backups of the profile/variants, invalid names, nested
+	// files, env files, earlier archives, logs.
 	write("profile.yaml.bak", "old "+secret)
+	write("profiles/backend.yaml.bak", "old "+secret)
+	write("profiles/Bad.yaml", secret)
+	write("profiles/main.yaml", secret)
+	write("profiles/not-yaml.txt", secret)
+	write("profiles/nested/x.yaml", secret)
 	write("secrets.env", "ANTHROPIC_API_KEY="+secret)
 	write("backups/old.zip", secret)
 	write("vardiya.log", secret)
@@ -93,7 +102,7 @@ func TestExportContainsOnlyAllowlistAndNoSecrets(t *testing.T) {
 		}
 	}
 	sort.Strings(names)
-	want := "applications/42/cv.txt,manifest.json,profile.yaml,vardiya.db"
+	want := "applications/42/cv.txt,manifest.json,profile.active,profile.yaml,profiles/ai.yaml,profiles/backend.yaml,vardiya.db"
 	if got := strings.Join(names, ","); got != want {
 		t.Fatalf("entries = %s, want %s", got, want)
 	}
@@ -118,6 +127,13 @@ func TestImportRestoresDataAfterRestart(t *testing.T) {
 	}
 
 	dir, st := newDataDir(t, "beta", 1)
+	// Stale state from the target must not survive the restore.
+	if err := os.WriteFile(filepath.Join(dir, "profile.active"), []byte("backend\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "profiles", "stale.yaml"), []byte("basics:\n  name: stale\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	pre, err := PreBackup(ctx, st.DB(), dir, "t", "pre-import")
 	if err != nil {
 		t.Fatal(err)
@@ -153,12 +169,25 @@ func TestImportRestoresDataAfterRestart(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(dir, "profile.yaml")); !strings.Contains(string(b), "alpha") {
 		t.Fatalf("profile not restored: %s", b)
 	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "profile.active")); strings.TrimSpace(string(b)) != "ai" {
+		t.Fatalf("active pointer not restored: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "profiles", "backend.yaml")); !strings.Contains(string(b), "backend-alpha") {
+		t.Fatalf("variant not restored: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "profiles", "ai.yaml")); !strings.Contains(string(b), "ai-alpha") {
+		t.Fatalf("active variant not restored: %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "profiles", "stale.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("stale variant survived restore: %v", err)
+	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "applications", "42", "cv.txt")); string(b) != "cv of alpha" {
 		t.Fatalf("applications not restored: %q", b)
 	}
 	// The pre-import backup still holds what was replaced.
 	old := readZip(t, pre)
-	if !strings.Contains(old["profile.yaml"], "beta") || old["applications/42/cv.txt"] != "cv of beta" {
+	if !strings.Contains(old["profile.yaml"], "beta") || old["applications/42/cv.txt"] != "cv of beta" ||
+		strings.TrimSpace(old["profile.active"]) != "backend" || !strings.Contains(old["profiles/backend.yaml"], "backend-beta") {
 		t.Fatalf("pre-import backup lacks previous data: %v", old)
 	}
 	if len(ListBackups(dir)) != 2 { // the planted old.zip plus the pre-import backup
@@ -181,19 +210,31 @@ func TestStageImportRejectsBadArchives(t *testing.T) {
 		return p
 	}
 	cases := map[string]map[string]string{
-		"zip slip":     {"../evil": "x", "manifest.json": "{}", "vardiya.db": "x"},
-		"stray file":   {"secrets.env": "x", "manifest.json": "{}", "vardiya.db": "x"},
-		"no manifest":  {"vardiya.db": "x"},
-		"wrong app":    {"manifest.json": `{"format":1,"app":"other"}`, "vardiya.db": "x"},
-		"newer schema": {"manifest.json": `{"format":1,"app":"vardiya","schemaVersion":99999}`, "vardiya.db": "x"},
-		"not a db":     {"manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "not sqlite"},
+		"zip slip":       {"../evil": "x", "manifest.json": "{}", "vardiya.db": "x"},
+		"stray file":     {"secrets.env": "x", "manifest.json": "{}", "vardiya.db": "x"},
+		"no manifest":    {"vardiya.db": "x"},
+		"wrong app":      {"manifest.json": `{"format":1,"app":"other"}`, "vardiya.db": "x"},
+		"newer schema":   {"manifest.json": `{"format":1,"app":"vardiya","schemaVersion":99999}`, "vardiya.db": "x"},
+		"not a db":       {"manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "not sqlite"},
+		"variant parent": {"profiles/../evil.yaml": "x", "manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "x"},
+		"variant nested": {"profiles/nested/evil.yaml": "x", "manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "x"},
+		"variant bad":    {"profiles/Bad.yaml": "x", "manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "x"},
+		"variant main":   {"profiles/main.yaml": "x", "manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "x"},
+		"variant bak":    {"profiles/backend.yaml.bak": "x", "manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "x"},
+		"pointer bad":    {"profile.active": "../../evil\n", "manifest.json": `{"format":1,"app":"vardiya","schemaVersion":1}`, "vardiya.db": "x"},
 	}
 	for name, files := range cases {
-		if _, err := StageImport(build(files), dir); err == nil {
+		zp := build(files)
+		if _, err := StageImport(zp, dir); err == nil {
 			t.Errorf("%s: expected an error", name)
 		}
 		if HasPending(dir) {
 			t.Errorf("%s: left a pending restore behind", name)
+		}
+		if strings.HasPrefix(name, "variant ") || name == "pointer bad" {
+			if _, err := Inspect(zp); err == nil {
+				t.Errorf("%s: Inspect expected an error", name)
+			}
 		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, "..", "evil")); err == nil {
@@ -217,7 +258,75 @@ func TestResetDropsDatabaseKeepsProfile(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "profile.yaml")); err != nil {
 		t.Fatal("profile removed by reset")
 	}
+	if _, err := os.Stat(filepath.Join(dir, "profile.active")); !os.IsNotExist(err) {
+		t.Fatal("active variant pointer kept by reset")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "profiles")); !os.IsNotExist(err) {
+		t.Fatal("variants kept by reset")
+	}
 	if kind, _ := ApplyPending(dir); kind != "" {
 		t.Fatalf("second apply = %q", kind)
+	}
+}
+
+func TestRestoreLegacyBackupWithoutVariantsClearsStaleVariants(t *testing.T) {
+	srcDir, srcStore := newDataDir(t, "legacy", 2)
+	// Mimic an older backup taken before variants existed.
+	if err := os.Remove(filepath.Join(srcDir, "profile.active")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(srcDir, "profiles")); err != nil {
+		t.Fatal(err)
+	}
+	zipPath := filepath.Join(t.TempDir(), "legacy.zip")
+	if _, err := Export(ctx, srcStore.DB(), srcDir, "old", zipPath); err != nil {
+		t.Fatal(err)
+	}
+	files := readZip(t, zipPath)
+	for name := range files {
+		if name == "profile.active" || strings.HasPrefix(name, "profiles/") {
+			t.Fatalf("legacy archive unexpectedly contains %q", name)
+		}
+	}
+	if _, err := Inspect(zipPath); err != nil {
+		t.Fatalf("inspect legacy archive: %v", err)
+	}
+
+	dir, st := newDataDir(t, "current", 1)
+	st.Close()
+	if _, err := StageImport(zipPath, dir); err != nil {
+		t.Fatal(err)
+	}
+	kind, err := ApplyPending(dir)
+	if err != nil || kind != "restore" {
+		t.Fatalf("apply = %q, %v", kind, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "profile.active")); !os.IsNotExist(err) {
+		t.Fatalf("stale active pointer survived legacy restore: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "profiles")); !os.IsNotExist(err) {
+		t.Fatalf("stale variants survived legacy restore: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "profile.yaml")); !strings.Contains(string(b), "legacy") {
+		t.Fatalf("profile not restored from legacy archive: %s", b)
+	}
+}
+
+func TestSafeNameVariants(t *testing.T) {
+	good := []string{"profile.active", "profiles/backend.yaml", "profiles/ai-2.yaml", "profiles/a.yaml"}
+	for _, n := range good {
+		if !safeName(n) {
+			t.Errorf("safeName(%q) = false, want true", n)
+		}
+	}
+	bad := []string{
+		"profiles/", "profiles//x.yaml", "profiles/../x.yaml", "profiles/a/b.yaml",
+		"profiles/Bad.yaml", "profiles/main.yaml", "profiles/default.yaml",
+		"profiles/x.yaml.bak", "profiles/.yaml", "profiles/x.yaml/", "profiles/../profile.active",
+	}
+	for _, n := range bad {
+		if safeName(n) {
+			t.Errorf("safeName(%q) = true, want false", n)
+		}
 	}
 }

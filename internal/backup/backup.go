@@ -5,13 +5,16 @@
 //   - vardiya.db       a consistent copy made with VACUUM INTO (never the live
 //     file plus -wal/-shm, which could be torn)
 //   - profile.yaml     the master profile, when present
+//   - profile.active   the active variant pointer, when valid
+//   - profiles/*.yaml  named profile variants, when present
 //   - applications/**  generated application files, when present
 //
 // API keys live in the OS keychain and are not part of the data dir, and the
-// allowlist keeps stray files (profile.yaml.bak, env files, logs, earlier
-// backups) out as well. A restore cannot replace the open database in
-// place, so Stage* only prepares <dataDir>/pending and ApplyPending (called by
-// main before the database is opened) performs the swap at the next launch.
+// allowlist keeps stray files (profile.yaml.bak, variant .bak files, env
+// files, logs, earlier backups) out as well. A restore cannot replace the open
+// database in place, so Stage* only prepares <dataDir>/pending and
+// ApplyPending (called by main before the database is opened) performs the
+// swap at the next launch.
 package backup
 
 import (
@@ -32,6 +35,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
@@ -39,10 +43,13 @@ const (
 	// FormatVersion is bumped when the zip layout changes incompatibly.
 	FormatVersion = 1
 
-	manifestName = "manifest.json"
-	dbName       = "vardiya.db"
-	profileName  = "profile.yaml"
-	appsDir      = "applications"
+	manifestName    = "manifest.json"
+	dbName          = "vardiya.db"
+	profileName     = profile.FileName
+	pointerName     = profile.PointerFileName
+	profilesDir     = profile.VariantsDirName
+	appsDir         = "applications"
+	maxPointerBytes = 256
 
 	// BackupsDir holds automatic pre-import / pre-reset backups inside the data dir.
 	BackupsDir = "backups"
@@ -104,6 +111,32 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 			return fail(err)
 		}
 		m.HasProfile = true
+	}
+	if p := filepath.Join(dataDir, pointerName); isRegular(p) {
+		if b, err := os.ReadFile(p); err == nil && len(b) <= maxPointerBytes && validPointerContent(b) {
+			if err := addFile(zw, pointerName, p); err != nil {
+				return fail(err)
+			}
+		}
+	}
+	variantsRoot := filepath.Join(dataDir, profilesDir)
+	if st, err := os.Stat(variantsRoot); err == nil && st.IsDir() {
+		entries, err := os.ReadDir(variantsRoot)
+		if err != nil {
+			return fail(err)
+		}
+		for _, e := range entries {
+			if !e.Type().IsRegular() {
+				continue
+			}
+			entry := profilesDir + "/" + e.Name()
+			if !safeName(entry) {
+				continue
+			}
+			if err := addFile(zw, entry, filepath.Join(variantsRoot, e.Name())); err != nil {
+				return fail(err)
+			}
+		}
 	}
 	root := filepath.Join(dataDir, appsDir)
 	if st, err := os.Stat(root); err == nil && st.IsDir() {
@@ -191,10 +224,50 @@ func safeName(name string) bool {
 		return false
 	}
 	switch name {
-	case manifestName, dbName, profileName:
+	case manifestName, dbName, profileName, pointerName:
 		return true
 	}
-	return strings.HasPrefix(name, appsDir+"/") && !strings.HasSuffix(name, "/")
+	if strings.HasPrefix(name, appsDir+"/") {
+		return !strings.HasSuffix(name, "/")
+	}
+	rest, ok := strings.CutPrefix(name, profilesDir+"/")
+	if !ok || strings.Contains(rest, "/") || strings.HasSuffix(rest, "/") {
+		return false
+	}
+	slug, ok := strings.CutSuffix(rest, ".yaml")
+	return ok && profile.IsVariantSlug(slug)
+}
+
+// validPointerContent accepts an empty pointer (main), "main", or a valid
+// variant slug. The active pointer is plain text and must stay tiny.
+func validPointerContent(b []byte) bool {
+	slug := strings.TrimSpace(string(b))
+	if slug == "" || slug == profile.DefaultVariant {
+		return true
+	}
+	return profile.IsActiveSlug(slug)
+}
+
+func validatePointerEntry(f *zip.File) error {
+	if f.UncompressedSize64 > maxPointerBytes {
+		return errors.New("profil işaretçisi çok büyük")
+	}
+	rc, err := f.Open()
+	if err != nil {
+		return err
+	}
+	defer rc.Close()
+	b, err := io.ReadAll(io.LimitReader(rc, maxPointerBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(b) > maxPointerBytes {
+		return errors.New("profil işaretçisi çok büyük")
+	}
+	if !validPointerContent(b) {
+		return errors.New("geçersiz profil işaretçisi")
+	}
+	return nil
 }
 
 func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
@@ -220,6 +293,10 @@ func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
 			manifest = f
 		case dbName:
 			db = f
+		case pointerName:
+			if err := validatePointerEntry(f); err != nil {
+				return m, nil, err
+			}
 		}
 	}
 	if total > maxTotalBytes {
@@ -300,7 +377,7 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 }
 
 // StageReset schedules a database reset for the next launch (profile and
-// applications are kept).
+// applications are kept; active variant state is cleared on apply).
 func StageReset(dataDir string) error {
 	os.RemoveAll(filepath.Join(dataDir, pendingDir))
 	return os.WriteFile(filepath.Join(dataDir, resetFlag), []byte("1"), filePerm)
@@ -339,6 +416,9 @@ func ApplyPending(dataDir string) (string, error) {
 		if err := dropDB(); err != nil {
 			return "", err
 		}
+		if err := removeVariants(dataDir); err != nil {
+			return "", err
+		}
 		return "reset", os.Remove(flag)
 	}
 
@@ -357,6 +437,22 @@ func ApplyPending(dataDir string) (string, error) {
 			return "", err
 		}
 	}
+	// Replace the whole variant state, including legacy backups that have no
+	// variant entries: stale pointer/variant files from before the restore
+	// must not linger next to the restored profile.
+	if err := removeVariants(dataDir); err != nil {
+		return "", err
+	}
+	if p := filepath.Join(pending, pointerName); isRegular(p) {
+		if err := os.Rename(p, filepath.Join(dataDir, pointerName)); err != nil {
+			return "", err
+		}
+	}
+	if st, err := os.Stat(filepath.Join(pending, profilesDir)); err == nil && st.IsDir() {
+		if err := os.Rename(filepath.Join(pending, profilesDir), filepath.Join(dataDir, profilesDir)); err != nil {
+			return "", err
+		}
+	}
 	if st, err := os.Stat(filepath.Join(pending, appsDir)); err == nil && st.IsDir() {
 		live := filepath.Join(dataDir, appsDir)
 		if err := os.RemoveAll(live); err != nil {
@@ -367,6 +463,14 @@ func ApplyPending(dataDir string) (string, error) {
 		}
 	}
 	return "restore", os.RemoveAll(pending)
+}
+
+// removeVariants clears the active pointer and named variant directory.
+func removeVariants(dataDir string) error {
+	if err := os.Remove(filepath.Join(dataDir, pointerName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return os.RemoveAll(filepath.Join(dataDir, profilesDir))
 }
 
 // checkDB opens the staged database read-only and verifies it is a Vardiya

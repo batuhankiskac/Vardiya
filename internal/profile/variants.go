@@ -60,6 +60,12 @@ func validActiveSlug(slug string) error {
 	return nil
 }
 
+// IsVariantSlug reports whether slug is a valid name for an extra variant.
+func IsVariantSlug(slug string) bool { return validExtraSlug(slug) == nil }
+
+// IsActiveSlug reports whether slug is valid in the active pointer ("main" allowed).
+func IsActiveSlug(slug string) bool { return validActiveSlug(slug) == nil }
+
 func (f File) pointerPath() string { return filepath.Join(filepath.Dir(f.Path), PointerFileName) }
 func (f File) variantsDir() string { return filepath.Join(filepath.Dir(f.Path), VariantsDirName) }
 

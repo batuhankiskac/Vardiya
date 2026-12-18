@@ -83,6 +83,7 @@ export function ProfilePage() {
   const checkSeq = useRef(0);
 
   const adopt = useCallback((doc: ProfileDoc) => {
+    checkSeq.current++; // invalidate pending YAML validations of the previous variant
     if (doc.loadError) {
       // The empty draft is never saved: dirty stays false until the YAML parses.
       const p = emptyProfile();
@@ -102,6 +103,10 @@ export function ProfilePage() {
     setSavedJson(JSON.stringify(p));
     setExists(doc.exists);
     setIssues(doc.issues ?? []);
+    // New document (variant switch/save): the raw YAML tab must show this
+    // variant's text, not the previous variant's editor buffer.
+    setYamlText(doc.yaml ?? "");
+    setYamlCheck(null);
   }, []);
 
   const loadVariants = useCallback(() => {
