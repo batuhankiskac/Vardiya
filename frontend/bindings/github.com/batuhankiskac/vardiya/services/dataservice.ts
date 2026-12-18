@@ -41,6 +41,21 @@ export function ExportBackup(): $CancellablePromise<$models.ExportResult> {
 }
 
 /**
+ * ExportJobsCSV asks where to save, then writes every job as UTF-8 CSV
+ * (notlar ve eşleştirme puanı dahil).
+ */
+export function ExportJobsCSV(): $CancellablePromise<$models.ExportResult> {
+    return $Call.ByID(3715438322);
+}
+
+/**
+ * GetAutoBackupInfo returns the scheduled interval and last auto backup time.
+ */
+export function GetAutoBackupInfo(): $CancellablePromise<$models.AutoBackupInfo> {
+    return $Call.ByID(3977836829);
+}
+
+/**
  * Info returns the data folder, automatic backups and pending state.
  */
 export function Info(): $CancellablePromise<$models.DataInfo> {
@@ -81,4 +96,12 @@ export function Quit(): $CancellablePromise<void> {
  */
 export function ResetDB(): $CancellablePromise<$models.PendingResult> {
     return $Call.ByID(3762394933);
+}
+
+/**
+ * SetAutoBackupHours sets the scheduled backup interval: 0 (off), 24
+ * (daily) or 168 (weekly).
+ */
+export function SetAutoBackupHours(hours: number): $CancellablePromise<void> {
+    return $Call.ByID(2866184704, hours);
 }

@@ -5,5 +5,6 @@ export type {
     Feedback,
     Prep,
     Question,
+    Rubric,
     STAR
 } from "./models.js";

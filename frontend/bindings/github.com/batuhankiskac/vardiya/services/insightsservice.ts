@@ -50,10 +50,11 @@ export function Funnel(): $CancellablePromise<insights$0.FunnelReport> {
 }
 
 /**
- * GenerateInterview builds the questions (replacing an existing prep when force).
+ * GenerateInterview builds the questions in lang ("tr", "en", or "" for the
+ * posting-language heuristic), replacing an existing prep when force.
  */
-export function GenerateInterview(jobID: number, force: boolean): $CancellablePromise<interview$0.Prep | null> {
-    return $Call.ByID(4213918337, jobID, force);
+export function GenerateInterview(jobID: number, force: boolean, lang: string): $CancellablePromise<interview$0.Prep | null> {
+    return $Call.ByID(4213918337, jobID, force, lang);
 }
 
 /**

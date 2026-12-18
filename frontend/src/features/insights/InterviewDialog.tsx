@@ -5,7 +5,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { TextArea } from "../profile/fields";
-import { CopyButton } from "../applications/shared";
+import { CopyButton } from "../../components/CopyButton";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 

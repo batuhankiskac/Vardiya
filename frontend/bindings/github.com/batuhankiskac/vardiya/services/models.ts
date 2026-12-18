@@ -53,6 +53,19 @@ export interface ApplyStatus {
 }
 
 /**
+ * AutoBackupInfo is the scheduled backup setting and last run shown in the
+ * Veri section.
+ */
+export interface AutoBackupInfo {
+    "hours": number;
+
+    /**
+     * model.TimeFormat or "" when never run
+     */
+    "last": string;
+}
+
+/**
  * DataInfo is the summary shown in the Veri section.
  */
 export interface DataInfo {

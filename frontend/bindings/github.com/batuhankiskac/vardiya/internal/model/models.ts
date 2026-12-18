@@ -38,6 +38,12 @@ export enum ATS {
      * Turkish platform with an auth-free JSON search gateway.
      */
     ATSKariyer = "kariyer",
+
+    /**
+     * Turkish job platforms read from public HTML pages.
+     */
+    ATSSecretCV = "secretcv",
+    ATSISKUR = "iskur",
 };
 
 /**
@@ -521,6 +527,11 @@ export interface JobFilter {
      * HideSuspicious drops jobs flagged "suspicious" by internal/quality.
      */
     "hideSuspicious": boolean;
+
+    /**
+     * HideStale drops jobs flagged "stale" by internal/quality.
+     */
+    "hideStale": boolean;
 }
 
 /**

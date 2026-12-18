@@ -44,6 +44,7 @@ export type {
     AppInfo,
     ApplyProgress,
     ApplyStatus,
+    AutoBackupInfo,
     DataInfo,
     DigestExport,
     EmailAddItem,

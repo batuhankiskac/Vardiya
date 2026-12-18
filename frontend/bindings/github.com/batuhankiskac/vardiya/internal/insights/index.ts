@@ -7,6 +7,8 @@ export type {
     CompanyCard,
     CompanyHistory,
     CompanyJob,
+    CompanyOutcomes,
+    CompanyTransition,
     DemandReport,
     FunnelGroup,
     FunnelReport,

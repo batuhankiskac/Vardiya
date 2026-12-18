@@ -13,6 +13,7 @@ export interface Feedback {
      * claims the profile does not back
      */
     "unsupported": string[] | null;
+    "rubric": Rubric | null;
     "at": string;
 }
 
@@ -22,6 +23,17 @@ export interface Feedback {
 export interface Prep {
     "jobId": number;
     "questions": Question[] | null;
+
+    /**
+     * Ask lists smart questions the candidate can ask the interviewer.
+     */
+    "ask": string[] | null;
+
+    /**
+     * Language is the language the questions were generated in (tr | en; ""
+     * for preps stored before language selection existed).
+     */
+    "language": string;
 
     /**
      * Facts maps every cited fact ID to its profile text (for display).
@@ -58,6 +70,21 @@ export interface Question {
     "answer": string;
     "answeredAt": string;
     "feedback": Feedback | null;
+}
+
+/**
+ * Rubric is the structured 1-5 assessment of a practice answer. Missing on
+ * feedback stored by older versions (nil), so the UI treats it as optional.
+ */
+export interface Rubric {
+    "structure": number;
+    "evidence": number;
+    "result": number;
+    "clarity": number;
+    "structureNote": string;
+    "evidenceNote": string;
+    "resultNote": string;
+    "clarityNote": string;
 }
 
 /**

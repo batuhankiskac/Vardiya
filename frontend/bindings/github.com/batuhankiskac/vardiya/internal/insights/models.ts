@@ -33,8 +33,33 @@ export interface CompanyCard {
      */
     "jobs": CompanyJob[] | null;
     "open": number;
+
+    /**
+     * current user_state snapshot
+     */
     "history": CompanyHistory;
+
+    /**
+     * Reached counts distinct jobs that ever reached each stage (current
+     * state plus recorded history).
+     */
+    "reached": CompanyHistory;
+
+    /**
+     * Outcomes is the ever-reached subset for the outcome stages.
+     */
+    "outcomes": CompanyOutcomes;
+
+    /**
+     * Transitions lists recent recorded state changes, newest first.
+     */
+    "transitions": CompanyTransition[] | null;
     "notes": string;
+
+    /**
+     * NotesUpdatedAt is the last saved time of the notes ("" when none).
+     */
+    "notesUpdatedAt": string;
 }
 
 /**
@@ -63,6 +88,28 @@ export interface CompanyJob {
     "appStatus": string;
     "matchStatus": string;
     "matchScore": number;
+}
+
+/**
+ * CompanyOutcomes counts the distinct company jobs that ever reached each
+ * outcome stage.
+ */
+export interface CompanyOutcomes {
+    "applied": number;
+    "interview": number;
+    "offer": number;
+    "rejected": number;
+}
+
+/**
+ * CompanyTransition is one recorded user-state change of a company job.
+ */
+export interface CompanyTransition {
+    "jobId": number;
+    "jobTitle": string;
+    "from": string;
+    "to": string;
+    "at": string;
 }
 
 /**
