@@ -101,6 +101,95 @@ export interface DemandReport {
 }
 
 /**
+ * FunnelGroup is the outcome breakdown of one source or role category.
+ */
+export interface FunnelGroup {
+    "value": string;
+    "applied": number;
+
+    /**
+     * distinct jobs ever reaching interview or offer
+     */
+    "interviewOrOffer": number;
+    "rejected": number;
+    "offer": number;
+}
+
+/**
+ * FunnelReport is the "Huni" tab.
+ * 
+ * Definitions:
+ *   - A job "reached" a stage when its current user_state is that stage OR
+ *     job_state_history has a to_state entry for it, so stage counts describe
+ *     the ever-reached funnel rather than the current board.
+ *   - Discovered counts every job row, including hidden and closed jobs.
+ *   - Responses counts distinct jobs that reached interview, offer or rejected.
+ *   - ResponseRate, InterviewRate and OfferRate divide the ever-reached
+ *     counts by Applied (0 when no job reached applied).
+ *   - BySource and ByRole count jobs that reached each outcome, grouped by
+ *     source and role_category (empty keys are kept as-is).
+ *   - ScoreBuckets and ThresholdAdvice only include jobs that ever reached
+ *     applied and have a non-null match_score. Buckets are <40, 40-59, 60-74
+ *     and 75+. Recommended picks the candidate threshold (40..90 step 5) with
+ *     at least FunnelMinSample scored applied jobs and the highest positive
+ *     (interview or offer) rate; ties prefer the lower threshold.
+ */
+export interface FunnelReport {
+    "totals": FunnelTotals;
+    "bySource": FunnelGroup[] | null;
+    "byRole": FunnelGroup[] | null;
+    "scoreBuckets": ScoreBucket[] | null;
+    "thresholdAdvice": ThresholdAdvice;
+
+    /**
+     * at least one job ever reached applied
+     */
+    "hasData": boolean;
+
+    /**
+     * ever-applied jobs with a match_score
+     */
+    "appliedWithScore": number;
+}
+
+/**
+ * FunnelTotals are the ever-reached stage counts and the conversion rates
+ * derived from them.
+ */
+export interface FunnelTotals {
+    /**
+     * every job row in the database
+     */
+    "discovered": number;
+    "saved": number;
+    "preparing": number;
+    "applied": number;
+    "interview": number;
+    "offer": number;
+    "rejected": number;
+
+    /**
+     * distinct jobs reaching interview, offer or rejected
+     */
+    "responses": number;
+
+    /**
+     * responses / applied (0 when applied = 0)
+     */
+    "responseRate": number;
+
+    /**
+     * interview / applied (0 when applied = 0)
+     */
+    "interviewRate": number;
+
+    /**
+     * offer / applied (0 when applied = 0)
+     */
+    "offerRate": number;
+}
+
+/**
  * MarketReport is the "Piyasa" tab. Counts cover open, non-hidden jobs.
  */
 export interface MarketReport {
@@ -200,6 +289,18 @@ export interface Resource {
 }
 
 /**
+ * ScoreBucket is the outcome breakdown of one fit-score band among
+ * ever-applied jobs with a score.
+ */
+export interface ScoreBucket {
+    "label": string;
+    "applied": number;
+    "interviewOrOffer": number;
+    "rejected": number;
+    "offer": number;
+}
+
+/**
  * SkillStat is one skill's demand.
  */
 export interface SkillStat {
@@ -255,6 +356,39 @@ export interface Task {
      */
     "id": string;
     "text": string;
+}
+
+/**
+ * ThresholdAdvice is the calibration recommendation for the "only suitable"
+ * threshold. Recommended is nil until FunnelMinSample jobs share a candidate
+ * threshold and at least one positive outcome exists.
+ */
+export interface ThresholdAdvice {
+    "recommended": number | null;
+    "minSample": number;
+    "reason": string;
+    "candidates": ThresholdCandidate[] | null;
+}
+
+/**
+ * ThresholdCandidate is the outcome of requiring match_score >= Threshold
+ * among ever-applied jobs with a score.
+ */
+export interface ThresholdCandidate {
+    "threshold": number;
+
+    /**
+     * applied jobs with score >= threshold
+     */
+    "sample": number;
+    "interviewOrOffer": number;
+    "rejected": number;
+    "offer": number;
+
+    /**
+     * interviewOrOffer / sample (0 when sample = 0)
+     */
+    "positiveRate": number;
 }
 
 /**

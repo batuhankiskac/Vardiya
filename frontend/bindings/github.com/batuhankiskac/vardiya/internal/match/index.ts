@@ -3,5 +3,7 @@
 
 export type {
     EmbeddingConfig,
+    RescoreResult,
+    ScoringConfig,
     Settings
 } from "./models.js";

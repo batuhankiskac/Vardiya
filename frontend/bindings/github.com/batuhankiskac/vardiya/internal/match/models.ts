@@ -16,6 +16,43 @@ export interface EmbeddingConfig {
 }
 
 /**
+ * RescoreResult reports what a post-hoc rescore pass touched.
+ */
+export interface RescoreResult {
+    /**
+     * ranked rows whose score was recomputed and stored
+     */
+    "updated": number;
+
+    /**
+     * ranked rows without parseable rubric rows
+     */
+    "skipped": number;
+
+    /**
+     * rows whose update failed
+     */
+    "failed": number;
+}
+
+/**
+ * ScoringConfig are the tunable coefficients of the post-hoc rubric score
+ * formula, stored with the matching settings. The defaults are the historical
+ * hard-coded values (must=3, should=2, nice=1; met=1, partial=0.5,
+ * unknown=0.3, not_met=0; cap=60).
+ */
+export interface ScoringConfig {
+    "must": number;
+    "should": number;
+    "nice": number;
+    "met": number;
+    "partial": number;
+    "unknown": number;
+    "notMet": number;
+    "cap": number;
+}
+
+/**
  * Settings are the user-tunable matching knobs, stored in the settings table.
  */
 export interface Settings {
@@ -34,4 +71,9 @@ export interface Settings {
      */
     "rerankClass": string;
     "embedding": EmbeddingConfig;
+
+    /**
+     * rubric score weights and cap
+     */
+    "scoring": ScoringConfig;
 }

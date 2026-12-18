@@ -41,6 +41,20 @@ export function CheckYAML(text: string): $CancellablePromise<$models.YAMLCheck> 
 }
 
 /**
+ * CreateVariant copies the active profile to a new variant and makes it active.
+ */
+export function CreateVariant(slug: string): $CancellablePromise<$models.ProfileDoc> {
+    return $Call.ByID(4063346088, slug);
+}
+
+/**
+ * DeleteVariant removes a named variant; the default and active variants are refused.
+ */
+export function DeleteVariant(slug: string): $CancellablePromise<void> {
+    return $Call.ByID(3079155677, slug);
+}
+
+/**
  * Example returns the fictional example profile (not saved) so the user can
  * look at the format or try matching.
  */
@@ -93,6 +107,14 @@ export function SaveYAML(text: string): $CancellablePromise<$models.SaveResult> 
 }
 
 /**
+ * SetActiveVariant switches the active variant and records its profile version
+ * so match results and packages are judged against the chosen variant.
+ */
+export function SetActiveVariant(slug: string): $CancellablePromise<$models.ProfileDoc> {
+    return $Call.ByID(2839300928, slug);
+}
+
+/**
  * StrengthenApply adds the accepted bullets (text possibly edited by the
  * user) as new facts with new IDs; the answers are kept as their evidence.
  */
@@ -122,6 +144,13 @@ export function StrengthenQuestions(ids: string[] | null): $CancellablePromise<p
  */
 export function TranslateLabels(lang: string): $CancellablePromise<profile$0.LabelProposal[] | null> {
     return $Call.ByID(2729287500, lang);
+}
+
+/**
+ * Variants lists the default profile plus every named variant.
+ */
+export function Variants(): $CancellablePromise<profile$0.VariantInfo[] | null> {
+    return $Call.ByID(2605564729);
 }
 
 /**

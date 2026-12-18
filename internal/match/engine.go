@@ -83,6 +83,11 @@ func SaveSettings(ctx context.Context, st *store.Store, s Settings) error {
 	default:
 		return errors.New("bilinmeyen gömme kipi")
 	}
+	// Callers that predate configurable scoring pass a zero Scoring block; an
+	// explicit zero field inside a non-zero block is still rejected below.
+	if s.Scoring == (ScoringConfig{}) {
+		s.Scoring = DefaultScoringConfig()
+	}
 	if err := s.Scoring.Validate(); err != nil {
 		return err
 	}

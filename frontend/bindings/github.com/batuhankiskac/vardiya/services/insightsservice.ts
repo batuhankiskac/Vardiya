@@ -41,6 +41,15 @@ export function DeleteInterview(jobID: number): $CancellablePromise<void> {
 }
 
 /**
+ * Funnel reports stage reach counts, per-source and per-role outcomes,
+ * score-bucket outcomes and a threshold recommendation from the tracker
+ * history and stored match scores.
+ */
+export function Funnel(): $CancellablePromise<insights$0.FunnelReport> {
+    return $Call.ByID(2666846033);
+}
+
+/**
  * GenerateInterview builds the questions (replacing an existing prep when force).
  */
 export function GenerateInterview(jobID: number, force: boolean): $CancellablePromise<interview$0.Prep | null> {

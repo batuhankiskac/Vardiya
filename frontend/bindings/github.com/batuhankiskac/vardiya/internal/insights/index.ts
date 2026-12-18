@@ -8,11 +8,17 @@ export type {
     CompanyHistory,
     CompanyJob,
     DemandReport,
+    FunnelGroup,
+    FunnelReport,
+    FunnelTotals,
     MarketReport,
     Plan,
     Project,
     Resource,
+    ScoreBucket,
     SkillStat,
     Task,
+    ThresholdAdvice,
+    ThresholdCandidate,
     Week
 } from "./models.js";

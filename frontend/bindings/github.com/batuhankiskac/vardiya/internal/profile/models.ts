@@ -363,6 +363,17 @@ export interface Strengthened {
 }
 
 /**
+ * VariantInfo is one row of the variant picker on the Profile screen.
+ */
+export interface VariantInfo {
+    "slug": string;
+    "isDefault": boolean;
+    "active": boolean;
+    "exists": boolean;
+    "error": string;
+}
+
+/**
  * WeakBullet is a bullet worth strengthening.
  */
 export interface WeakBullet {

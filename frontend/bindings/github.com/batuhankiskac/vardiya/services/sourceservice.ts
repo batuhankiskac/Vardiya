@@ -114,6 +114,27 @@ export function TestCompany(ats: model$0.ATS, board: string, region: string): $C
 }
 
 /**
+ * UnwatchCompany stops watching an employer.
+ */
+export function UnwatchCompany(slug: string): $CancellablePromise<void> {
+    return $Call.ByID(3873513320, slug);
+}
+
+/**
+ * WatchCompany adds an employer to the watchlist (or updates its name).
+ */
+export function WatchCompany(slug: string, name: string): $CancellablePromise<void> {
+    return $Call.ByID(906896687, slug, name);
+}
+
+/**
+ * Watchlist returns the watched employers with their current open job counts.
+ */
+export function Watchlist(): $CancellablePromise<model$0.WatchedCompany[] | null> {
+    return $Call.ByID(2300347776);
+}
+
+/**
  * YouthallStatus returns the Youthall run state and job counts.
  */
 export function YouthallStatus(): $CancellablePromise<$models.YouthallInfo> {

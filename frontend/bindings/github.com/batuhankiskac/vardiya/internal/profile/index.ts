@@ -24,5 +24,6 @@ export type {
     Skill,
     SkillGroup,
     Strengthened,
+    VariantInfo,
     WeakBullet
 } from "./models.js";

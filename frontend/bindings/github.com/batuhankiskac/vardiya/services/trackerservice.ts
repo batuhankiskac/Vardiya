@@ -30,6 +30,15 @@ export function Deadlines(): $CancellablePromise<model$0.DeadlineGroups> {
 }
 
 /**
+ * ExportCalendar writes deadlines, next actions and tracked program windows
+ * as an RFC 5545 .ics file where the user chooses. Path is empty when the
+ * dialog is cancelled. Nothing is sent anywhere.
+ */
+export function ExportCalendar(): $CancellablePromise<model$0.CalendarExport> {
+    return $Call.ByID(2149953326);
+}
+
+/**
  * GetTracking returns notes, next action, contact, deadline and state history.
  */
 export function GetTracking(id: number): $CancellablePromise<model$0.TrackingInfo> {

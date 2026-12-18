@@ -15,6 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as emailimport$0 from "../internal/emailimport/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as model$0 from "../internal/model/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -34,6 +37,17 @@ export function AddCandidates(items: emailimport$0.Candidate[] | null): $Cancell
  */
 export function CheckIMAP(): $CancellablePromise<$models.EmailPreview> {
     return $Call.ByID(997973409);
+}
+
+/**
+ * CheckResponses scans new mailbox messages for application responses
+ * (acknowledgements, interview invitations, offers, rejections), matches the
+ * unambiguous ones to tracked applied/interview jobs and advances their
+ * state monotonically. Every classified message is recorded in
+ * email_responses for UI history and dedup, even when unmatched.
+ */
+export function CheckResponses(): $CancellablePromise<model$0.EmailResponseSummary> {
+    return $Call.ByID(1190742262);
 }
 
 /**
@@ -63,6 +77,13 @@ export function ParseText(text: string): $CancellablePromise<$models.EmailPrevie
  */
 export function PickFiles(): $CancellablePromise<$models.EmailPreview> {
     return $Call.ByID(1629889558);
+}
+
+/**
+ * ResponseLog returns recent detected response e-mails for the tracker panel.
+ */
+export function ResponseLog(limit: number): $CancellablePromise<model$0.EmailResponse[] | null> {
+    return $Call.ByID(3256365645, limit);
 }
 
 /**

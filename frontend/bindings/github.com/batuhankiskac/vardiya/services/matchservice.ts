@@ -50,6 +50,14 @@ export function Progress(): $CancellablePromise<model$0.MatchProgress> {
 }
 
 /**
+ * RescoreRanked recomputes and stores the scores of all ranked jobs with the
+ * current scoring config, leaving their rubric rows intact.
+ */
+export function RescoreRanked(): $CancellablePromise<match$0.RescoreResult> {
+    return $Call.ByID(270457075);
+}
+
+/**
  * SaveSettings stores the matching settings.
  */
 export function SaveSettings(v: match$0.Settings): $CancellablePromise<void> {

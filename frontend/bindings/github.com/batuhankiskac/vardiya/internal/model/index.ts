@@ -11,9 +11,12 @@ export {
 
 export type {
     ApplicationSummary,
+    CalendarExport,
     Company,
     DeadlineGroups,
     DeadlineItem,
+    EmailResponse,
+    EmailResponseSummary,
     Evidence,
     FacetCount,
     Facets,
@@ -40,5 +43,6 @@ export type {
     TrackingInfo,
     TrackingUpdate,
     UsageSummary,
+    WatchedCompany,
     WeeklySummary
 } from "./models.js";

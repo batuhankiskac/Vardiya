@@ -277,6 +277,7 @@ export interface View {
     "letter": Letter;
     "answers": AnswerItem[] | null;
     "profileVersion": string;
+    "profileVariant": string;
     "pdfPath": string;
     "createdAt": string;
     "updatedAt": string;

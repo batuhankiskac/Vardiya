@@ -51,12 +51,23 @@ export interface ApplicationSummary {
     "updatedAt": string;
     "pdfPath": string;
     "profileVersion": string;
+    "profileVariant": string;
     "title": string;
     "company": string;
     "url": string;
     "applyUrl": string;
     "deadlineAt": string;
     "userState": string;
+}
+
+/**
+ * CalendarExport is the outcome of "Takvimi dışa aktar". Path is empty when
+ * the user cancelled the save dialog.
+ */
+export interface CalendarExport {
+    "path": string;
+    "bytes": number;
+    "events": number;
 }
 
 /**
@@ -171,6 +182,66 @@ export interface DeadlineItem {
      */
     "label": string;
     "at": string;
+}
+
+/**
+ * EmailResponse is one processed application-response e-mail. JobTitle and
+ * Company are joined from jobs for display; JobID is 0 when the e-mail could
+ * not be matched unambiguously.
+ */
+export interface EmailResponse {
+    "messageId": string;
+    "jobId": number;
+    "jobTitle": string;
+    "company": string;
+    "kind": string;
+    "subject": string;
+    "fromAddr": string;
+    "receivedAt": string;
+    "fromState": string;
+    "toState": string;
+    "excerpt": string;
+    "createdAt": string;
+}
+
+/**
+ * EmailResponseSummary is the result of one response scan.
+ */
+export interface EmailResponseSummary {
+    /**
+     * messages fetched and parsed
+     */
+    "scanned": number;
+
+    /**
+     * classified as an application response
+     */
+    "detected": number;
+
+    /**
+     * jobs whose tracker state advanced
+     */
+    "updated": number;
+
+    /**
+     * responses with no unique tracked job
+     */
+    "unmatched": number;
+
+    /**
+     * already processed Message-IDs
+     */
+    "duplicates": number;
+
+    /**
+     * messages over the IMAP size limit
+     */
+    "skipped": number;
+
+    /**
+     * the per-check cap was hit
+     */
+    "more": boolean;
 }
 
 /**
@@ -940,6 +1011,24 @@ export enum UserState {
     StateOffer = "offer",
     StateRejected = "rejected",
 };
+
+/**
+ * WatchedCompany is one employer on the target-company watchlist.
+ */
+export interface WatchedCompany {
+    "slug": string;
+    "name": string;
+
+    /**
+     * currently open jobs of this company
+     */
+    "openJobs": number;
+
+    /**
+     * when the watch was added
+     */
+    "createdAt": string;
+}
 
 /**
  * WeeklySummary counts state transitions since the start of the current week.
