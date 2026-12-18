@@ -3,7 +3,9 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -31,11 +33,17 @@ type SourceService struct {
 	// AfterRun is called after every fetch run with the time it started, so
 	// the pipeline can auto-extract new jobs.
 	AfterRun func(since string)
+	// Notify shows a native notification for a newly seen watched-company
+	// job (set by main; nil when native notifications are unavailable). Key is
+	// the dedup key recorded in the store after a successful send.
+	Notify func(key, title, body string) error
 
 	ytRunning atomic.Bool
 
-	mu  sync.Mutex
-	ctx context.Context
+	mu              sync.Mutex
+	ctx             context.Context
+	watchMu         sync.Mutex
+	watchRetrySince string // earliest run start with an unsent watch notification
 }
 
 // NewSourceService binds the service to a store and collector.
@@ -72,6 +80,129 @@ func (s *SourceService) Progress() model.FetchProgress {
 	return s.collector.Progress()
 }
 
+// Watchlist returns the watched employers with their current open job counts.
+func (s *SourceService) Watchlist(ctx context.Context) ([]model.WatchedCompany, error) {
+	return s.store.ListWatchedCompanies(ctx)
+}
+
+// WatchCompany adds an employer to the watchlist (or updates its name).
+func (s *SourceService) WatchCompany(ctx context.Context, slug, name string) error {
+	slug = strings.TrimSpace(slug)
+	if slug == "" {
+		return errors.New("şirket seçilemedi")
+	}
+	return s.store.AddWatchedCompany(ctx, slug, name)
+}
+
+// UnwatchCompany stops watching an employer.
+func (s *SourceService) UnwatchCompany(ctx context.Context, slug string) error {
+	slug = strings.TrimSpace(slug)
+	if slug == "" {
+		return errors.New("şirket seçilemedi")
+	}
+	return s.store.RemoveWatchedCompany(ctx, slug)
+}
+
+const maxWatchNotifications = 5
+
+func watchNotifyKey(id int64) string { return fmt.Sprintf("watch:%d", id) }
+
+func watchedJobName(j model.WatchedJob) string {
+	if n := strings.TrimSpace(j.WatchedName); n != "" {
+		return n
+	}
+	if n := strings.TrimSpace(j.Company); n != "" {
+		return n
+	}
+	return j.CompanySlug
+}
+
+func watchedJobBody(j model.WatchedJob, name string) string {
+	if j.Company != "" && !strings.EqualFold(j.Company, name) {
+		return j.Title + " · " + j.Company
+	}
+	return j.Title
+}
+
+// notifyWatchedJobs sends at most maxWatchNotifications per-job notifications
+// for watched-company jobs first seen since the run start, plus one summary
+// for the rest. A watched job is marked notified only after its notification
+// succeeded; failed sends are retried from the earliest failing run start on
+// the next run. With Notify nil nothing is sent or marked.
+func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
+	if s.Notify == nil {
+		return
+	}
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	if s.watchRetrySince != "" && s.watchRetrySince < since {
+		since = s.watchRetrySince
+	}
+	jobs, err := s.store.NewWatchedJobs(ctx, since)
+	if err != nil {
+		slog.Error("watchlist scan failed", "err", err)
+		s.watchRetrySince = since
+		return
+	}
+	pending := make([]model.WatchedJob, 0, len(jobs))
+	for _, j := range jobs {
+		done, err := s.store.Notified(ctx, watchNotifyKey(j.ID))
+		if err != nil {
+			slog.Error("watchlist notified check failed", "job", j.ID, "err", err)
+			s.watchRetrySince = since
+			return
+		}
+		if !done {
+			pending = append(pending, j)
+		}
+	}
+	if len(pending) == 0 {
+		s.watchRetrySince = ""
+		return
+	}
+	failed := false
+	individual := pending
+	var rest []model.WatchedJob
+	if len(pending) > maxWatchNotifications {
+		individual = pending[:maxWatchNotifications]
+		rest = pending[maxWatchNotifications:]
+	}
+	for _, j := range individual {
+		name := watchedJobName(j)
+		key := watchNotifyKey(j.ID)
+		if err := s.Notify(key, "Yeni ilan: "+name, watchedJobBody(j, name)); err != nil {
+			slog.Warn("watchlist notification failed", "job", j.ID, "err", err)
+			failed = true
+			continue
+		}
+		if err := s.store.MarkNotified(ctx, key, time.Now()); err != nil {
+			slog.Warn("watchlist notification mark failed", "job", j.ID, "err", err)
+		}
+	}
+	if len(rest) > 0 {
+		summaryKey := fmt.Sprintf("watch:summary:%d", rest[0].ID)
+		body := fmt.Sprintf("%s dahil %d yeni ilan var", rest[0].Title, len(rest))
+		if err := s.Notify(summaryKey, "Takip edilen şirketlerde yeni ilanlar", body); err != nil {
+			slog.Warn("watchlist summary notification failed", "count", len(rest), "err", err)
+			failed = true
+		} else {
+			if err := s.store.MarkNotified(ctx, summaryKey, time.Now()); err != nil {
+				slog.Warn("watchlist summary mark failed", "err", err)
+			}
+			for _, j := range rest {
+				if err := s.store.MarkNotified(ctx, watchNotifyKey(j.ID), time.Now()); err != nil {
+					slog.Warn("watchlist notification mark failed", "job", j.ID, "err", err)
+				}
+			}
+		}
+	}
+	if failed {
+		s.watchRetrySince = since
+	} else {
+		s.watchRetrySince = ""
+	}
+}
+
 // ErrFetchRunning is returned when a fetch is already in progress.
 var ErrFetchRunning = errors.New("bir çekme işlemi zaten sürüyor")
 
@@ -104,12 +235,14 @@ func (s *SourceService) start(run func(context.Context) error) error {
 	ctx := s.lifetime()
 	go func() {
 		since := model.FormatTime(time.Now())
-		defer func() {
-			if s.AfterRun != nil {
-				s.AfterRun(since)
-			}
-		}()
-		if err := run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		err := run(ctx)
+		if err == nil {
+			s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
+		}
+		if s.AfterRun != nil {
+			s.AfterRun(since)
+		}
+		if err != nil && !errors.Is(err, context.Canceled) {
 			if errors.Is(err, collect.ErrBusy) {
 				return
 			}
@@ -173,6 +306,9 @@ func (s *SourceService) FetchYouthall() error {
 			prog.LastError = res.LastError
 		}
 		emit(prog)
+		if err == nil {
+			s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
+		}
 	}()
 	return nil
 }

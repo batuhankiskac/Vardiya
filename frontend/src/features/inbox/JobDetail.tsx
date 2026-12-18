@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, MessageSquareText, Building2 } from "lucide-react";
-import { JobService, PipelineService, SystemService, model } from "../../lib/api";
+import { Bell, BellOff, EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, MessageSquareText, Building2 } from "lucide-react";
+import { JobService, PipelineService, SourceService, SystemService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Kbd } from "../../components/ui/kbd";
@@ -10,6 +10,7 @@ import { MatchSegments } from "../../components/MatchMeter";
 import { formatDate, relativeTime } from "../../lib/format";
 import { aggregatorSources, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 import { placeText } from "./JobList";
@@ -182,6 +183,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   const [error, setError] = useState("");
   const [local, setLocal] = useState(0);
   const [dialog, setDialog] = useState<"interview" | "company" | null>(null);
+  const [watched, setWatched] = useState(false);
+  const [watchBusy, setWatchBusy] = useState(false);
 
   useEffect(() => {
     if (jobId == null) {
@@ -200,6 +203,41 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
       alive = false;
     };
   }, [jobId, version, local]);
+
+  const watchSlug = job?.companySlug ?? "";
+  useEffect(() => {
+    if (!watchSlug) {
+      setWatched(false);
+      return;
+    }
+    let alive = true;
+    SourceService.Watchlist()
+      .then((list) => {
+        if (alive) setWatched((list ?? []).some((w) => w.slug === watchSlug));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [watchSlug, job?.id]);
+
+  const toggleWatch = () => {
+    if (!job || !job.companySlug || watchBusy) return;
+    const slug = job.companySlug;
+    const name = job.company || slug;
+    const next = !watched;
+    setWatchBusy(true);
+    (next ? SourceService.WatchCompany(slug, name) : SourceService.UnwatchCompany(slug))
+      .then(() => {
+        setWatched(next);
+        toast(
+          next ? `${name} takip ediliyor: yeni ilan açılınca bildirim gelir` : `${name} takipten çıkarıldı`,
+          next ? "success" : "info",
+        );
+      })
+      .catch((e) => toast(errText(e), "error"))
+      .finally(() => setWatchBusy(false));
+  };
 
   // A newly selected job starts at the top, not where the previous one was scrolled to.
   // (Refetches of the same job keep the scroll position.)
@@ -247,9 +285,22 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
       <ScrollArea ref={scrollRef} className="flex-1">
         <div className="max-w-[820px] px-8 pb-12">
           <div className="selectable pt-1">
-            <div className="flex flex-wrap gap-x-3 text-[13px]">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               <span className="font-semibold">{job.company}</span>
               {job.department && <span className="text-muted">{job.department}</span>}
+              {job.companySlug && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  active={watched}
+                  disabled={watchBusy}
+                  onClick={toggleWatch}
+                  title={watched ? "Bu şirketin yeni ilanları için bildirim almayı bırak" : "Bu şirketin yeni ilanları için bildirim al"}
+                >
+                  {watched ? <BellOff size={12} /> : <Bell size={12} />}
+                  {watched ? "Takipten çıkar" : "Şirketi takip et"}
+                </Button>
+              )}
             </div>
             <h1 className="mt-1 text-[24px] leading-tight font-[750] tracking-tight">{job.title}</h1>
             <div className="mt-1 text-[13px] text-muted">{placeText(job)}</div>
