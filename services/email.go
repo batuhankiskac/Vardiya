@@ -2,11 +2,14 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -20,16 +23,19 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/qualityscan"
 	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 )
 
 // Settings keys and the keychain id of the IMAP password. The password is
 // only ever in the OS keychain; the settings rows hold no secret.
 const (
-	settingIMAPConfig = "email.imap.config"
-	settingIMAPState  = "email.imap.state"
-	settingIMAPLast   = "email.imap.last_check"
-	keyIMAPPassword   = "email-imap-password"
+	settingIMAPConfig        = "email.imap.config"
+	settingIMAPState         = "email.imap.state"
+	settingIMAPLast          = "email.imap.last_check"
+	settingIMAPResponseState = "email.imap.response_state"
+	settingIMAPResponseLast  = "email.imap.response_last_check"
+	keyIMAPPassword          = "email-imap-password"
 
 	maxImportFileBytes = 64 << 20
 	maxAddBatch        = 200
@@ -46,12 +52,16 @@ type EmailService struct {
 
 	// fetchIMAP is emailimport.FetchNew; tests replace it.
 	fetchIMAP func(context.Context, emailimport.IMAPConfig, string, emailimport.IMAPState) (emailimport.FetchResult, error)
-	checking  sync.Mutex
+	// fetchResponses is emailimport.FetchResponses (whole folder, no sender filter).
+	fetchResponses   func(context.Context, emailimport.IMAPConfig, string, emailimport.IMAPState) (emailimport.FetchResult, error)
+	checking         sync.Mutex
+	responseChecking sync.Mutex
 }
 
 // NewEmailService binds the service.
 func NewEmailService(st *store.Store, p *pipeline.Pipeline, f *webfetch.Fetcher, keys llm.KeyStore) *EmailService {
-	return &EmailService{store: st, pipe: p, fetcher: f, keys: keys, fetchIMAP: emailimport.FetchNew}
+	return &EmailService{store: st, pipe: p, fetcher: f, keys: keys,
+		fetchIMAP: emailimport.FetchNew, fetchResponses: emailimport.FetchResponses}
 }
 
 // EmailPreview is what the dialog shows before anything is added.
@@ -295,6 +305,9 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 		if err := s.store.SetSetting(ctx, settingIMAPState, "{}"); err != nil {
 			return err
 		}
+		if err := s.store.SetSetting(ctx, settingIMAPResponseState, "{}"); err != nil {
+			return err
+		}
 	}
 	b, _ := json.Marshal(cfg)
 	if err := s.store.SetSetting(ctx, settingIMAPConfig, string(b)); err != nil {
@@ -346,4 +359,368 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 	}
 	_ = s.store.SetSetting(ctx, settingIMAPLast, model.FormatTime(time.Now()))
 	return pv, nil
+}
+
+// ServiceStartup runs the response scan in the background when IMAP is
+// configured with a stored password: once shortly after launch, then hourly.
+// Job-alert imports still run only when the user presses "Şimdi kontrol et".
+func (s *EmailService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	go func() {
+		select {
+		case <-time.After(20 * time.Second):
+		case <-ctx.Done():
+			return
+		}
+		tick := time.NewTicker(CheckInterval)
+		defer tick.Stop()
+		for {
+			s.autoCheckResponses(ctx)
+			select {
+			case <-tick.C:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return nil
+}
+
+func (s *EmailService) autoCheckResponses(ctx context.Context) {
+	cfg, _ := s.loadIMAP(ctx)
+	if cfg.Host == "" {
+		return
+	}
+	if _, err := s.keys.Get(keyIMAPPassword); err != nil {
+		return
+	}
+	if _, err := s.CheckResponses(ctx); err != nil && ctx.Err() == nil {
+		slog.Warn("email response check", "err", err)
+	}
+}
+
+func (s *EmailService) loadResponseState(ctx context.Context) emailimport.IMAPState {
+	var st emailimport.IMAPState
+	if v, err := s.store.GetSetting(ctx, settingIMAPResponseState); err == nil {
+		_ = json.Unmarshal([]byte(v), &st)
+	}
+	return st
+}
+
+// CheckResponses scans new mailbox messages for application responses
+// (acknowledgements, interview invitations, offers, rejections), matches the
+// unambiguous ones to tracked applied/interview jobs and advances their
+// state monotonically. Every classified message is recorded in
+// email_responses for UI history and dedup, even when unmatched.
+func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseSummary, error) {
+	var sum model.EmailResponseSummary
+	if !s.responseChecking.TryLock() {
+		return sum, errors.New("yanıt taraması zaten çalışıyor")
+	}
+	defer s.responseChecking.Unlock()
+
+	cfg, _ := s.loadIMAP(ctx)
+	if cfg.Host == "" {
+		return sum, errors.New("önce IMAP ayarlarını kaydet")
+	}
+	pw, err := s.keys.Get(keyIMAPPassword)
+	if err != nil {
+		return sum, errors.New("uygulama şifresi kayıtlı değil")
+	}
+	state := s.loadResponseState(ctx)
+	res, err := s.fetchResponses(ctx, cfg, pw, state)
+	if err != nil {
+		return sum, err
+	}
+	sum.Skipped, sum.More = res.Skipped, res.More
+
+	targets, err := s.store.ListResponseTargets(ctx)
+	if err != nil {
+		return sum, err
+	}
+	current := make(map[int64]model.UserState, len(targets))
+	for _, t := range targets {
+		current[t.JobID] = model.UserState(t.State)
+	}
+	now := time.Now()
+	for _, raw := range res.Messages {
+		if err := ctx.Err(); err != nil {
+			return sum, err
+		}
+		m, err := emailimport.ParseMessage(raw)
+		if err != nil {
+			continue
+		}
+		sum.Scanned++
+		mid := responseMessageID(m)
+		exists, err := s.store.EmailResponseExists(ctx, mid)
+		if err != nil {
+			return sum, err
+		}
+		if exists {
+			sum.Duplicates++
+			continue
+		}
+		resp, ok := emailimport.ClassifyResponse(m)
+		if !ok {
+			continue
+		}
+		sum.Detected++
+
+		target, matched, _ := matchResponseTarget(resp, m, targets)
+		rec := model.EmailResponse{
+			MessageID:  mid,
+			Kind:       string(resp.Kind),
+			Subject:    cutRunes(strings.TrimSpace(m.Subject), 300),
+			FromAddr:   cutRunes(m.From, 200),
+			ReceivedAt: m.DateString(),
+			Excerpt:    cutRunes(resp.Excerpt, 500),
+		}
+		if rec.ReceivedAt == "" {
+			rec.ReceivedAt = model.FormatTime(now)
+		}
+		if matched {
+			rec.JobID = target.JobID
+			from := current[target.JobID]
+			if from == "" {
+				from = model.UserState(target.State)
+			}
+			to, changes := nextResponseState(resp.Kind, from)
+			rec.FromState, rec.ToState = string(from), string(to)
+			if changes {
+				if err := s.store.SetUserState(ctx, target.JobID, to); err != nil {
+					return sum, err
+				}
+				current[target.JobID] = to
+				// Update the in-memory target so later messages in the same
+				// batch see the new state.
+				for i := range targets {
+					if targets[i].JobID == target.JobID {
+						targets[i].State = string(to)
+					}
+				}
+			}
+			inserted, err := s.store.RecordEmailResponse(ctx, rec)
+			if err != nil {
+				return sum, err
+			}
+			if !inserted {
+				sum.Duplicates++
+				continue
+			}
+			if changes {
+				sum.Updated++
+			}
+		} else {
+			sum.Unmatched++
+			inserted, err := s.store.RecordEmailResponse(ctx, rec)
+			if err != nil {
+				return sum, err
+			}
+			if !inserted {
+				sum.Duplicates++
+			}
+		}
+	}
+
+	b, _ := json.Marshal(res.State)
+	if err := s.store.SetSetting(ctx, settingIMAPResponseState, string(b)); err != nil {
+		return sum, err
+	}
+	_ = s.store.SetSetting(ctx, settingIMAPResponseLast, model.FormatTime(now))
+	return sum, nil
+}
+
+// ResponseLog returns recent detected response e-mails for the tracker panel.
+func (s *EmailService) ResponseLog(ctx context.Context, limit int) ([]model.EmailResponse, error) {
+	return s.store.ListEmailResponses(ctx, limit)
+}
+
+func responseMessageID(m emailimport.Message) string {
+	if id := strings.Trim(strings.TrimSpace(m.MessageID), "<>"); strings.TrimSpace(id) != "" {
+		return cutRunes(strings.TrimSpace(id), 512)
+	}
+	h := sha256.New()
+	h.Write([]byte(m.From))
+	h.Write([]byte{0})
+	h.Write([]byte(m.Subject))
+	h.Write([]byte{0})
+	h.Write([]byte(m.Date.UTC().Format(time.RFC3339)))
+	h.Write([]byte{0})
+	h.Write([]byte(m.Text))
+	h.Write([]byte{0})
+	h.Write([]byte(m.HTML))
+	return fmt.Sprintf("derived:%x", h.Sum(nil)[:12])
+}
+
+func cutRunes(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) > n {
+		return string(r[:n])
+	}
+	return string(r)
+}
+
+// nextResponseState applies only monotonic tracker transitions:
+// applied→interview, applied|interview→offer, applied|interview→rejected.
+// Acknowledgements never change state; offer/rejected and new/saved/preparing/
+// hidden are never downgraded or touched.
+func nextResponseState(kind emailimport.ResponseKind, current model.UserState) (model.UserState, bool) {
+	switch kind {
+	case emailimport.ResponseInterview:
+		if current == model.StateApplied {
+			return model.StateInterview, true
+		}
+	case emailimport.ResponseOffer:
+		if current == model.StateApplied || current == model.StateInterview {
+			return model.StateOffer, true
+		}
+	case emailimport.ResponseRejected:
+		if current == model.StateApplied || current == model.StateInterview {
+			return model.StateRejected, true
+		}
+	}
+	return current, false
+}
+
+var jobBoardHosts = map[string]bool{
+	"linkedin.com": true, "indeed.com": true, "glassdoor.com": true, "kariyer.net": true,
+	"youthall.com": true, "greenhouse.io": true, "lever.co": true, "ashbyhq.com": true,
+	"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
+}
+
+func hostUnder(host string, domains map[string]bool) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	for d := range domains {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+func hostOf(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimPrefix(u.Hostname(), "www."))
+}
+
+func registrable(host string) string {
+	parts := strings.Split(host, ".")
+	if len(parts) < 2 {
+		return host
+	}
+	return strings.Join(parts[len(parts)-2:], ".")
+}
+
+func compactKey(s string) string {
+	return strings.ReplaceAll(textnorm.Key(s), " ", "")
+}
+
+// matchResponseTarget matches one response's company/title hints to the
+// applied/interview jobs. It requires a normalized company match (name, slug
+// or web/email domain) — never a fuzzy match — and returns ambiguous=true
+// when more than one job fits (including after title hints).
+func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targets []model.ResponseTarget) (model.ResponseTarget, bool, bool) {
+	hints := append([]string(nil), resp.CompanyHints...)
+	if resp.Company != "" {
+		hints = append(hints, resp.Company)
+	}
+	var hintKeys []string
+	seenHint := map[string]bool{}
+	for _, h := range hints {
+		k := textnorm.Key(h)
+		if k == "" || len([]rune(k)) < 2 || seenHint[k] {
+			continue
+		}
+		seenHint[k] = true
+		hintKeys = append(hintKeys, k)
+	}
+	senderHost := hostOf(m.FromDomain())
+	senderBase := registrable(senderHost)
+	if senderHost == "" || hostUnder(senderHost, jobBoardHosts) {
+		senderHost, senderBase = "", ""
+	}
+
+	var matched []model.ResponseTarget
+	seenJob := map[int64]bool{}
+	for _, t := range targets {
+		if seenJob[t.JobID] {
+			continue
+		}
+		// Only jobs currently in applied/interview can be advanced; a job
+		// already moved to offer/rejected earlier in this batch is ignored.
+		if t.State != string(model.StateApplied) && t.State != string(model.StateInterview) {
+			continue
+		}
+		companyKey := textnorm.Key(t.Company)
+		slugKey := textnorm.Key(t.CompanySlug)
+		slugCompact := compactKey(t.CompanySlug)
+		companyCompact := compactKey(t.Company)
+		hit := false
+		for _, hk := range hintKeys {
+			hCompact := strings.ReplaceAll(hk, " ", "")
+			switch {
+			case hk == companyKey || hk == slugKey:
+				hit = true
+			case hCompact != "" && (hCompact == slugCompact || hCompact == companyCompact):
+				hit = true
+			case len([]rune(hk)) >= 3 && companyKey != "" &&
+				(strings.HasPrefix(companyKey, hk+" ") || strings.HasPrefix(hk, companyKey+" ")):
+				// Word-boundary shorter name ("acme" vs "acme teknoloji"); not
+				// a substring/Levenshtein match.
+				hit = true
+			}
+			if hit {
+				break
+			}
+		}
+		if !hit && senderBase != "" {
+			for _, raw := range []string{t.Website, t.URL} {
+				h := hostOf(raw)
+				if h == "" || hostUnder(h, jobBoardHosts) {
+					continue
+				}
+				if senderHost == h || senderBase == registrable(h) {
+					hit = true
+					break
+				}
+			}
+		}
+		if hit {
+			seenJob[t.JobID] = true
+			matched = append(matched, t)
+		}
+	}
+	if len(matched) == 0 {
+		return model.ResponseTarget{}, false, false
+	}
+	if len(matched) > 1 && strings.TrimSpace(resp.Title) != "" {
+		tk := textnorm.Key(resp.Title)
+		var narrowed []model.ResponseTarget
+		for _, t := range matched {
+			jk := textnorm.Key(t.Title)
+			if jk == "" || tk == "" {
+				continue
+			}
+			if jk == tk || strings.HasPrefix(jk, tk+" ") || strings.HasPrefix(tk, jk+" ") {
+				narrowed = append(narrowed, t)
+			}
+		}
+		if len(narrowed) == 1 {
+			return narrowed[0], true, false
+		}
+	}
+	if len(matched) > 1 {
+		return model.ResponseTarget{}, false, true
+	}
+	return matched[0], true, false
 }

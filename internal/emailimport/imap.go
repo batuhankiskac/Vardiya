@@ -124,6 +124,18 @@ func dial(cfg IMAPConfig) (*imapclient.Client, error) {
 // returns their raw bytes. It never changes anything on the server: the
 // mailbox is opened with EXAMINE and bodies are fetched with BODY.PEEK.
 func FetchNew(ctx context.Context, cfg IMAPConfig, password string, st IMAPState) (FetchResult, error) {
+	return fetch(ctx, cfg, password, st, true)
+}
+
+// FetchResponses reads recent messages from the whole folder (no sender
+// filter) so employer replies can be scanned as well as job-board alerts. It
+// uses the same read-only, BODY.PEEK path and the same UID state shape as
+// FetchNew, in its own state key at the service layer.
+func FetchResponses(ctx context.Context, cfg IMAPConfig, password string, st IMAPState) (FetchResult, error) {
+	return fetch(ctx, cfg, password, st, false)
+}
+
+func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, filterSenders bool) (FetchResult, error) {
 	var res FetchResult
 	if err := cfg.Validate(); err != nil {
 		return res, err
@@ -166,20 +178,32 @@ func FetchNew(ctx context.Context, cfg IMAPConfig, password string, st IMAPState
 	} else {
 		base.Since = time.Now().Add(-firstRunLookback)
 	}
-	senders := cfg.Senders
-	if len(senders) == 0 {
-		senders = DefaultSenders
-	}
 	seen := map[imap.UID]bool{}
-	for _, s := range senders {
-		crit := base
-		crit.Header = []imap.SearchCriteriaHeaderField{{Key: "From", Value: s}}
-		data, err := c.UIDSearch(&crit, nil).Wait()
+	if filterSenders {
+		senders := cfg.Senders
+		if len(senders) == 0 {
+			senders = DefaultSenders
+		}
+		for _, s := range senders {
+			crit := base
+			crit.Header = []imap.SearchCriteriaHeaderField{{Key: "From", Value: s}}
+			data, err := c.UIDSearch(&crit, nil).Wait()
+			if err != nil {
+				return res, fmt.Errorf("arama başarısız: %w", err)
+			}
+			for _, u := range data.AllUIDs() {
+				if u > last { // "n:*" always includes the newest message
+					seen[u] = true
+				}
+			}
+		}
+	} else {
+		data, err := c.UIDSearch(&base, nil).Wait()
 		if err != nil {
 			return res, fmt.Errorf("arama başarısız: %w", err)
 		}
 		for _, u := range data.AllUIDs() {
-			if u > last { // "n:*" always includes the newest message
+			if u > last {
 				seen[u] = true
 			}
 		}

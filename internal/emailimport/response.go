@@ -1,0 +1,535 @@
+package emailimport
+
+import (
+	"regexp"
+	"strings"
+	"unicode"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// ResponseKind is the outcome an application-response e-mail reports.
+type ResponseKind string
+
+const (
+	ResponseInterview ResponseKind = "interview"
+	ResponseOffer     ResponseKind = "offer"
+	ResponseRejected  ResponseKind = "rejected"
+	ResponseReceived  ResponseKind = "received" // acknowledgement, no state change
+)
+
+// Response is what ClassifyResponse found in one message. Company/Title are
+// best-effort hints: the caller decides whether they match a tracked job.
+type Response struct {
+	Kind         ResponseKind `json:"kind"`
+	Company      string       `json:"company"`
+	CompanyHints []string     `json:"companyHints"`
+	Title        string       `json:"title"`
+	Excerpt      string       `json:"excerpt"`
+}
+
+// normWords folds Turkish/English text and keeps only letters, digits and a
+// few technical characters, surrounded by single spaces. Phrase matching runs
+// on this form so punctuation and line breaks never break a signal.
+func normWords(s string) string {
+	f := textnorm.Fold(s)
+	var b strings.Builder
+	for _, r := range f {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '+' || r == '#' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte(' ')
+		}
+	}
+	return " " + strings.Join(strings.Fields(b.String()), " ") + " "
+}
+
+func anchor(phrase string) string {
+	w := strings.Fields(normWords(phrase))
+	if len(w) == 0 {
+		return ""
+	}
+	return " " + strings.Join(w, " ")
+}
+
+var (
+	digestSubjects = phrases(
+		"job alert", "job alerts", "alert", "alerts", "is alarmi", "is uyarisi",
+		"is ilani", "is ilanlari", "yeni ilan", "yeni ilanlar", "is firsatlari",
+		"jobs for you", "recommended jobs", "jobs you may be interested in",
+		"new jobs", "weekly jobs", "job matches", "kariyer firsatlari",
+	)
+
+	promoMarkers = phrases(
+		"newsletter", "bulten", "webinar", "discount", "indirim", "kampanya",
+		"promotion", "promo code", "subscribe", "abone", "sponsor", "tips",
+		"ipucu", "ipuclari", "rehber", "guide", "blog", "makale", "article",
+		"survey", "anket", "special offer", "ozel teklif", "kayit ol",
+	)
+	applicationContext = phrases(
+		"basvuru", "application", "aday", "candidate", "pozisyon", "position",
+		"job offer", "offer letter", "offer of employment", "is teklifi",
+		"interview invitation", "mulakat daveti", "mulakat davet",
+		"invite you to an interview", "davet ediyoruz",
+	)
+
+	cancelWords = []string{
+		"iptal", "cancel", "withdraw", "vazgec",
+	}
+	cancelPhrases = phrases(
+		"geri cek", "geri cekil", "geri alindi", "geri alinmistir",
+	)
+
+	// Suppressors for signals that describe a change to an existing process
+	// rather than a new outcome. "Cancellation" is handled globally above.
+	updateWords = []string{
+		"reschedul", "postpone", "ertele", "guncelle", "updated", "update", "changed", "degisiklik",
+	}
+
+	rejectStrong = phrases(
+		"not moving forward", "not be moving forward", "not going to move forward",
+		"decided not to move forward", "move forward with other candidates",
+		"move forward with other applicants", "not selected", "not chosen",
+		"not shortlisted", "application unsuccessful", "application was unsuccessful",
+		"unsuccessful application", "unable to offer", "cannot offer", "not able to offer",
+		"basvurunuz olumsuz", "basvurunuzun olumsuz", "olumsuz sonucland",
+		"basvurunuzu degerlendiremedik", "basvurunuz degerlendirilemedi",
+		"sureciniz sonlandir", "surec sonlandirildi", "basvurunuz sonlandir",
+		"reddedil", "reddedilmistir", "rejected", "reject your application",
+		"decided to reject", "decided not to proceed", "not to proceed",
+		"will not be proceeding", "will not proceed", "won t be proceeding",
+		"will not be moving forward", "won t be moving forward",
+	)
+	rejectSoft = phrases(
+		"maalesef", "ne yazik ki", "unfortunately", "regret to inform",
+		"regret to let you know", "sorry to inform", "uzgunuz",
+	)
+	rejectContextWords = []string{
+		"basvuru", "basvur", "application", "aday", "candidate", "pozisyon",
+		"position", "mulakat", "interview", "degerlendir", "surec", "process",
+		"applied", "ilan",
+	}
+
+	offerPhrases = phrases(
+		"is teklifi", "offer letter", "offer of employment", "employment offer",
+		"job offer", "we are pleased to offer", "we are delighted to offer",
+		"we would like to offer you", "we are excited to offer you",
+		"pleased to offer you", "delighted to offer you", "extend an offer",
+		"extend you an offer", "offer you the position", "offer you a position",
+		"offer you the role", "offer for the position", "teklif sunuyoruz",
+		"teklif etmek", "teklif etmek istiyoruz", "teklif vermek istiyoruz",
+	)
+	offerWords = []string{"teklif"}
+
+	interviewNegativeWords = []string{
+		"tips", "ipucu", "ipuclari", "hazirlik", "rehber", "guide", "sorular",
+		"questions", "newsletter", "bulten", "webinar", "survey", "anket",
+	}
+	interviewPhrases = phrases(
+		"interview invitation", "invite you to an interview", "invited to an interview",
+		"invitation to interview", "schedule an interview", "interview request",
+		"mulakat daveti", "mulakata davet", "mulakat icin davet",
+		"mulakat planla", "mulakat programi", "gorusmeye davet", "davet ediyoruz",
+	)
+	interviewWords = []string{"mulakat", "interview"}
+	davetWords     = []string{"davet", "invite", "invited", "invitation"}
+	davetContext   = []string{"gorusme", "interview", "mulakat", "tanisma", "online"}
+
+	receivedPhrases = phrases(
+		"basvurunuz alin", "basvurunuzu ald", "basvurunuz teslim alin",
+		"basvurunuz kaydedil", "basvurunuz bize ulas", "basvurunuz icin tesekkur",
+		"basvuru icin tesekkur", "basvuru yaptiginiz icin tesekkur",
+		"basvurunuz basariyla", "application received", "we received your application",
+		"we have received your application", "received your application",
+		"thank you for applying", "thanks for applying",
+		"application has been received", "application was received",
+		"application submitted successfully",
+	)
+)
+
+func phrases(ss ...string) []string {
+	out := make([]string, 0, len(ss))
+	for _, s := range ss {
+		if a := anchor(s); a != "" {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func has(norm string, anchors []string) bool {
+	for _, a := range anchors {
+		if a != "" && strings.Contains(norm, a) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasWord(words []string, stems ...string) bool {
+	for _, w := range words {
+		for _, st := range stems {
+			if strings.HasPrefix(w, st) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func messageBody(m Message) string {
+	if strings.TrimSpace(m.Text) != "" {
+		return m.Text
+	}
+	if m.HTML == "" {
+		return ""
+	}
+	var parts []string
+	for _, it := range htmlItems(m.HTML) {
+		switch it.kind {
+		case 't', 'l':
+			if it.text != "" {
+				parts = append(parts, it.text)
+			}
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func looksLikeDigest(m Message) bool {
+	subj := normWords(m.Subject)
+	if has(subj, digestSubjects) {
+		return true
+	}
+	// A digest carries several job links; a response e-mail may include one
+	// "view job" link in its footer and must not be skipped for that.
+	return len(Extract([]Message{m})) >= 2
+}
+
+func looksPromotional(norm string) bool {
+	return has(norm, promoMarkers) && !has(norm, applicationContext)
+}
+
+// ClassifyResponse detects an application outcome in a parsed message.
+// It is deliberately conservative: digests, newsletters, cancellations,
+// reschedules and generic mail return false, and an ambiguous mix of signals
+// prefers rejection over an offer/interview.
+func ClassifyResponse(m Message) (Response, bool) {
+	if looksLikeDigest(m) {
+		return Response{}, false
+	}
+	body := messageBody(m)
+	full := m.Subject + "\n" + body
+	norm := normWords(full)
+	words := strings.Fields(norm)
+
+	if looksPromotional(norm) {
+		return Response{}, false
+	}
+	// A cancelled/withdrawn process must not look like a fresh outcome.
+	if hasWord(words, cancelWords...) || has(norm, cancelPhrases) {
+		return Response{}, false
+	}
+
+	mk := func(kind ResponseKind) (Response, bool) {
+		r := Response{Kind: kind, Excerpt: excerptOf(body)}
+		r.Company, r.CompanyHints = companyHints(m, full)
+		r.Title = titleHint(m.Subject, body)
+		return r, true
+	}
+
+	strongReject := has(norm, rejectStrong)
+	softReject := has(norm, rejectSoft) && hasWord(words, rejectContextWords...)
+	update := hasWord(words, updateWords...)
+	offer := has(norm, offerPhrases) || hasWord(words, offerWords...) ||
+		(hasWord(words, "offer") && (has(normWords(m.Subject), phrases("offer")) ||
+			hasWord(words, "job", "position", "role", "employment", "congratulat", "pleased", "delighted", "excited", "letter", "extend")))
+	interview := interviewSignal(norm, words)
+	received := has(norm, receivedPhrases) && !hasWord(words, "alinmadi", "alinamadi") &&
+		!has(norm, phrases("not received", "have not received", "did not receive", "could not receive"))
+
+	if strongReject {
+		return mk(ResponseRejected)
+	}
+	if offer && !update {
+		return mk(ResponseOffer)
+	}
+	if interview && !update {
+		return mk(ResponseInterview)
+	}
+	if softReject {
+		return mk(ResponseRejected)
+	}
+	if received {
+		return mk(ResponseReceived)
+	}
+	return Response{}, false
+}
+
+func interviewSignal(norm string, words []string) bool {
+	if hasWord(words, interviewNegativeWords...) {
+		return false
+	}
+	if has(norm, interviewPhrases) {
+		return true
+	}
+	if hasWord(words, interviewWords...) {
+		// A plain "interview" in an invite-ish context; suppressors above
+		// keep preparation content and update mails out.
+		return true
+	}
+	return hasWord(words, davetWords...) && hasWord(words, davetContext...)
+}
+
+func excerptOf(body string) string {
+	s := clean(body)
+	r := []rune(s)
+	if len(r) > 400 {
+		return strings.TrimSpace(string(r[:400])) + "…"
+	}
+	return s
+}
+
+var freeMailDomains = map[string]bool{
+	"gmail.com": true, "googlemail.com": true, "outlook.com": true, "hotmail.com": true,
+	"live.com": true, "msn.com": true, "yahoo.com": true, "icloud.com": true,
+	"me.com": true, "proton.me": true, "protonmail.com": true, "mail.com": true,
+	"yandex.com": true, "yandex.ru": true, "gmx.com": true, "aol.com": true,
+}
+
+var jobBoardDomains = map[string]bool{
+	"linkedin.com": true, "indeed.com": true, "glassdoor.com": true, "kariyer.net": true,
+	"youthall.com": true, "greenhouse.io": true, "lever.co": true, "ashbyhq.com": true,
+	"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
+}
+
+func hostIsAny(host string, domains map[string]bool) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	for d := range domains {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+// domainCompany returns the likely company label of a sender domain:
+// "hr@mail.acme.com" -> "acme", free mail and job-board domains -> "".
+func domainCompany(domain string) string {
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if domain == "" || hostIsAny(domain, freeMailDomains) || hostIsAny(domain, jobBoardDomains) {
+		return ""
+	}
+	labels := strings.Split(domain, ".")
+	if len(labels) < 2 {
+		return ""
+	}
+	// Drop the TLD (and a two-label public suffix such as com.tr / co.uk).
+	if len(labels) >= 3 {
+		sld, tld := labels[len(labels)-2], labels[len(labels)-1]
+		switch sld {
+		case "co", "com", "org", "net", "edu", "gov", "ac", "gen":
+			if len([]rune(tld)) == 2 {
+				labels = labels[:len(labels)-2]
+			} else {
+				labels = labels[:len(labels)-1]
+			}
+		default:
+			labels = labels[:len(labels)-1]
+		}
+	} else {
+		labels = labels[:1]
+	}
+	// Drop generic mail/recruiting subdomains in front.
+	for len(labels) > 1 {
+		switch labels[len(labels)-1] {
+		case "mail", "email", "hr", "jobs", "careers", "recruiting", "noreply", "no-reply":
+			labels = labels[:len(labels)-1]
+			continue
+		}
+		break
+	}
+	base := labels[len(labels)-1]
+	if base == "" || len([]rune(base)) < 2 {
+		return ""
+	}
+	return base
+}
+
+var senderSuffixes = []string{
+	"insan kaynaklari", "insan kaynaklari ekibi", "human resources", "human resources team",
+	"talent acquisition", "talent acquisition team", "talent team", "talent", "recruiting team",
+	"recruiting", "recruitment team", "recruitment", "careers team", "careers", "career",
+	"kariyer ekibi", "kariyer", "ise alim ekibi", "ise alim", "hr team", "hr", "ik",
+	"team", "ekip", "ekibi", "noreply", "no reply", "no-reply", "notifications", "notification",
+	"bildirim", "support", "destek", "hello", "merhaba", "jobs", "job", "apply", "applications",
+	"application", "ak",
+}
+
+func cleanHint(s string) string {
+	s = clean(s)
+	s = strings.Trim(s, " \t\r\n-|·:.,;()[]\"'")
+	// Cut trailing bracketed/list noise and strip leading greetings.
+	for _, g := range []string{"merhaba ", "sayin ", "hello ", "hi ", "dear ", "sevgili "} {
+		if strings.HasPrefix(strings.ToLower(s), g) {
+			s = strings.TrimSpace(s[len(g):])
+		}
+	}
+	if i := strings.IndexAny(s, "()[]<>\"\r\n"); i > 0 {
+		s = strings.TrimSpace(s[:i])
+	}
+	if r := []rune(s); len(r) > 80 {
+		s = strings.TrimSpace(string(r[:80]))
+	}
+	switch textnorm.Key(s) {
+	case "", "the", "our", "your", "a", "an", "you", "we", "team", "ekip", "hr", "ik",
+		"careers", "kariyer", "recruiting", "recruitment", "noreply", "no reply",
+		"notifications", "bildirim", "support", "destek",
+		"the position", "the role", "this position", "this role", "pozisyon", "rol":
+		return ""
+	}
+	return s
+}
+
+func stripSenderSuffixes(name string) string {
+	fields := strings.Fields(clean(name))
+	for len(fields) > 0 {
+		folded := make([]string, len(fields))
+		for i, f := range fields {
+			folded[i] = strings.TrimFunc(textnorm.Fold(f), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		}
+		trimmed := false
+		for _, suf := range senderSuffixes {
+			sw := strings.Fields(suf)
+			if len(sw) == 0 || len(sw) > len(folded) {
+				continue
+			}
+			match := true
+			for i := range sw {
+				if folded[len(folded)-len(sw)+i] != sw[i] {
+					match = false
+					break
+				}
+			}
+			if match {
+				fields = fields[:len(fields)-len(sw)]
+				trimmed = true
+				break
+			}
+		}
+		if !trimmed {
+			break
+		}
+	}
+	s := strings.Trim(strings.Join(fields, " "), " -|·:.,()")
+	// "Careers at Acme" / "Jobs - Acme" style prefixes.
+	low := strings.ToLower(s)
+	for _, pre := range []string{"careers at ", "jobs at ", "recruiting at ", "hr at ", "talent at ", "team at ", "careers ", "jobs "} {
+		if strings.HasPrefix(low, pre) {
+			s = s[len(pre):]
+			break
+		}
+	}
+	return strings.Trim(s, " -|·:.,()")
+}
+
+var (
+	reAtCompany     = regexp.MustCompile(`(?i:\b(?:at|with)\b)\s+([\p{Lu}\p{N}][\p{L}\p{N}&.'\-]*(?:\s+[\p{Lu}\p{N}][\p{L}\p{N}&.'\-]*){0,5})`)
+	reEkibiCompany  = regexp.MustCompile(`([\p{Lu}\p{N}][\p{L}\p{N}&.'\-]*(?:\s+[\p{Lu}\p{N}][\p{L}\p{N}&.'\-]*){0,5})\s+(?:ekibimiz(?:e|den)?|firmam[ıi]z|[şŞ][iıİI]rketimiz|ekibinde|ekibine|ekibinden|firmas[ıi](?:nda|na)?|[şŞ][iıİI]rketinde|[şŞ][iıİI]rketine)\b`)
+	reSubjectFor    = regexp.MustCompile(`(?i)^\s*(?:your\s+|sizin\s+)?(?:application|başvuru(?:nuz)?)\s*(?:for|için|:|-)\s*(.+)$`)
+	reApplicationAt = regexp.MustCompile(`(?i)(?:applying|applied|application)\s+(?:for|to)\s+(?:the\s+|our\s+)?([\p{L}\p{N}][\p{L}\p{N}/&+.,'\- ]{1,60}?)\s+(?:position|role|opening|job|internship|staj[ıi]?)?\s*(?:at|with|için|i[çc]in)\b`)
+	reOfferTitle    = regexp.MustCompile(`(?i)(?:offer you|offering you|position of|role of|opening for)\s+(?:the\s+|a\s+|an\s+)?([\p{L}\p{N}][\p{L}\p{N}/&+.'\- ]{1,60}?)\s+(?:position|role|opening|job|internship)\b`)
+	reForTitle      = regexp.MustCompile(`(?i)\bfor\s+(?:the\s+|our\s+)?([\p{L}\p{N}][\p{L}\p{N}/&+.'\- ]{1,60}?)\s+(?:position|role|opening|job|internship)\b`)
+	rePositionOf    = regexp.MustCompile(`(?i)(?:position|role|opening|pozisyon|rol)\s*(?:of|as|için|:|-)\s*([\p{L}\p{N}][\p{L}\p{N}/&+.'\- ]{1,60}?)(?:\s+(?:at|with)\b|[.,\n;])`)
+	reIcinFor       = regexp.MustCompile(`(?i)([\p{L}\p{N}][\p{L}\p{N}/&+.,'\- ]{1,60}?)\s+(?:pozisyonu|rolü|rolu)\s+(?:için|icin)\b`)
+)
+
+func companyHints(m Message, full string) (string, []string) {
+	var hints []string
+	seen := map[string]bool{}
+	add := func(s string) {
+		s = cleanHint(s)
+		if s == "" {
+			return
+		}
+		k := textnorm.Key(s)
+		if k == "" || seen[k] {
+			return
+		}
+		// Do not let a generic word like "merhaba" through as a company.
+		if len(k) < 2 {
+			return
+		}
+		seen[k] = true
+		hints = append(hints, s)
+	}
+	if n := stripSenderSuffixes(m.FromName); n != "" {
+		add(n)
+	}
+	if c := domainCompany(m.FromDomain()); c != "" {
+		add(c)
+	}
+	for _, match := range reAtCompany.FindAllStringSubmatch(full, 6) {
+		if len(match) > 1 {
+			add(match[1])
+		}
+	}
+	for _, match := range reEkibiCompany.FindAllStringSubmatch(full, 6) {
+		for _, g := range match[1:] {
+			if g != "" {
+				add(g)
+			}
+		}
+	}
+	// A hint that swallowed a greeting ("Merhaba Acme") is trimmed to the
+	// remaining words.
+	for i, h := range hints {
+		hints[i] = cleanHint(h)
+	}
+	if len(hints) == 0 {
+		return "", nil
+	}
+	return hints[0], hints
+}
+
+func titleHint(subject, body string) string {
+	if m := reSubjectFor.FindStringSubmatch(strings.TrimSpace(subject)); len(m) > 1 {
+		if t := cleanTitle(m[1]); t != "" {
+			return t
+		}
+	}
+	for _, re := range []*regexp.Regexp{reApplicationAt, reOfferTitle, reForTitle, rePositionOf, reIcinFor} {
+		full := subject + "\n" + body
+		if m := re.FindStringSubmatch(full); len(m) > 1 {
+			if t := cleanTitle(m[1]); t != "" {
+				return t
+			}
+		}
+	}
+	return ""
+}
+
+func cleanTitle(s string) string {
+	s = clean(s)
+	s = strings.Trim(s, " \t\r\n-|·:.,;()[]\"'")
+	for _, sep := range []string{" at ", " with ", " için ", " icin ", " | ", " — ", " - "} {
+		if i := strings.Index(strings.ToLower(s), sep); i > 0 {
+			s = strings.TrimSpace(s[:i])
+		}
+	}
+	for _, suffix := range []string{" position", " role", " opening", " pozisyonu", " rolü", " için", " icin"} {
+		low := strings.ToLower(s)
+		if strings.HasSuffix(low, suffix) {
+			s = strings.TrimSpace(s[:len(s)-len(suffix)])
+		}
+	}
+	if r := []rune(s); len(r) > 80 {
+		s = strings.TrimSpace(string(r[:80]))
+	}
+	switch textnorm.Key(s) {
+	case "", "the", "a", "an", "this", "that", "our", "your", "position", "role",
+		"interview", "application", "basvuru", "pozisyon":
+		return ""
+	}
+	return s
+}
