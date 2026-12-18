@@ -109,3 +109,13 @@ func (s *MatchService) GetSettings(ctx context.Context) match.Settings {
 func (s *MatchService) SaveSettings(ctx context.Context, v match.Settings) error {
 	return match.SaveSettings(ctx, s.store, v)
 }
+
+// RescoreRanked recomputes and stores the scores of all ranked jobs with the
+// current scoring config, leaving their rubric rows intact.
+func (s *MatchService) RescoreRanked(ctx context.Context) (match.RescoreResult, error) {
+	if s.engine != nil && s.engine.Active() {
+		return match.RescoreResult{}, match.ErrBusy
+	}
+	cfg := match.LoadSettings(ctx, s.store).Scoring
+	return match.RescoreRanked(ctx, s.store, cfg)
+}

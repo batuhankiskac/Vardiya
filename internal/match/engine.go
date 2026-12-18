@@ -30,6 +30,7 @@ type Settings struct {
 	Threshold   int             `json:"threshold"`   // "Sadece bana uygun" minimum score (default 60)
 	RerankClass string          `json:"rerankClass"` // "bulk" (default) or "quality"
 	Embedding   EmbeddingConfig `json:"embedding"`
+	Scoring     ScoringConfig   `json:"scoring"` // rubric score weights and cap
 }
 
 // SettingKey is the settings-table key of Settings.
@@ -37,7 +38,7 @@ const SettingKey = "match.settings"
 
 // DefaultSettings are used until the user changes something.
 func DefaultSettings() Settings {
-	return Settings{TopN: 40, Threshold: 60, RerankClass: llm.ClassBulk, Embedding: EmbeddingConfig{Mode: "auto"}}
+	return Settings{TopN: 40, Threshold: 60, RerankClass: llm.ClassBulk, Embedding: EmbeddingConfig{Mode: "auto"}, Scoring: DefaultScoringConfig()}
 }
 
 // LoadSettings reads the stored settings, filling gaps with defaults.
@@ -58,6 +59,7 @@ func LoadSettings(ctx context.Context, st *store.Store) Settings {
 	if s.Embedding.Mode == "" {
 		s.Embedding.Mode = "auto"
 	}
+	s.Scoring = scoringWithDefaults(s.Scoring)
 	return s
 }
 
@@ -81,8 +83,65 @@ func SaveSettings(ctx context.Context, st *store.Store, s Settings) error {
 	default:
 		return errors.New("bilinmeyen gömme kipi")
 	}
+	if err := s.Scoring.Validate(); err != nil {
+		return err
+	}
 	b, _ := json.Marshal(s)
 	return st.SetSetting(ctx, SettingKey, string(b))
+}
+
+// RescoreResult reports what a post-hoc rescore pass touched.
+type RescoreResult struct {
+	Updated int `json:"updated"` // ranked rows whose score was recomputed and stored
+	Skipped int `json:"skipped"` // ranked rows without parseable rubric rows
+	Failed  int `json:"failed"`  // rows whose update failed
+}
+
+// RescoreRanked recomputes the score of every ranked job from its stored
+// rubric rows and cfg, updating jobs.match_score and the capped flag inside
+// jobs.match_reasons while leaving the rubric rows untouched. Ranked rows
+// without parseable rubric JSON are skipped.
+func RescoreRanked(ctx context.Context, st *store.Store, cfg ScoringConfig) (RescoreResult, error) {
+	rows, err := st.RankedMatches(ctx)
+	if err != nil {
+		return RescoreResult{}, err
+	}
+	var res RescoreResult
+	for _, row := range rows {
+		var raw map[string]json.RawMessage
+		if row.Reasons == "" || json.Unmarshal([]byte(row.Reasons), &raw) != nil {
+			res.Skipped++
+			continue
+		}
+		rb, ok := raw["rubric"]
+		if !ok {
+			res.Skipped++
+			continue
+		}
+		var rubric []model.RubricRow
+		if json.Unmarshal(rb, &rubric) != nil || len(rubric) == 0 {
+			res.Skipped++
+			continue
+		}
+		score, capped := ScoreWith(rubric, cfg)
+		cb, err := json.Marshal(capped)
+		if err != nil {
+			res.Failed++
+			continue
+		}
+		raw["capped"] = cb
+		reasons, err := json.Marshal(raw)
+		if err != nil {
+			res.Failed++
+			continue
+		}
+		if err := st.UpdateMatchScore(ctx, row.ID, float64(score), string(reasons)); err != nil {
+			res.Failed++
+			continue
+		}
+		res.Updated++
+	}
+	return res, nil
 }
 
 // Engine runs matching. One run at a time.
@@ -510,7 +569,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 				}
 				c := &cand{row: rows[0], filter: pl.Filter, pre: pl.Pre, hash: pl.Hash, method: pl.Method}
 				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
-				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced)
+				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced, cfg.Scoring)
 				if err == nil {
 					err = e.Store.SaveMatch(ctx, c.row.Job.ID, rec)
 				}
@@ -633,7 +692,7 @@ func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, r
 	}
 }
 
-func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool) (store.MatchRecord, error) {
+func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool, scoring ScoringConfig) (store.MatchRecord, error) {
 	j := c.row.Job
 	if len(strings.TrimSpace(j.DescriptionText)) < 20 {
 		return store.MatchRecord{}, llm.Permanent(fmt.Errorf("%s: ilan metni boş", j.Title))
@@ -653,7 +712,7 @@ func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, 
 	if len(rows) == 0 {
 		return store.MatchRecord{}, errors.New("model hiç gereksinim döndürmedi")
 	}
-	score, capped := Score(rows)
+	score, capped := ScoreWith(rows, scoring)
 	gaps := []string{}
 	for _, g := range r.Gaps {
 		if g = strings.TrimSpace(g); g != "" && len(gaps) < 5 {

@@ -90,6 +90,46 @@ func (s *Store) SaveMatch(ctx context.Context, id int64, r MatchRecord) error {
 	return nil
 }
 
+// RankedMatchRow is a ranked job's stored score and reasons JSON, used by
+// the post-hoc rescore pass.
+type RankedMatchRow struct {
+	ID      int64
+	Score   float64
+	Reasons string
+}
+
+// RankedMatches loads every job with match_status = 'ranked', ordered by id.
+func (s *Store) RankedMatches(ctx context.Context) ([]RankedMatchRow, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, COALESCE(match_score, 0), COALESCE(match_reasons, '')
+		FROM jobs WHERE match_status = 'ranked' ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []RankedMatchRow{}
+	for rows.Next() {
+		var r RankedMatchRow
+		if err := rows.Scan(&r.ID, &r.Score, &r.Reasons); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// UpdateMatchScore updates a ranked job's score and reasons JSON without
+// touching its rubric rows.
+func (s *Store) UpdateMatchScore(ctx context.Context, id int64, score float64, reasons string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET match_score = ?, match_reasons = ? WHERE id = ? AND match_status = 'ranked'`, score, reasons, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // MatchCounts reports how many jobs have a match result and how many of
 // those are stale.
 func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error) {

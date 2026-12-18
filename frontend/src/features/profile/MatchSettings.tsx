@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { MatchService, SettingsService, matchModels, type ProviderView } from "../../lib/api";
+import { InsightsService, MatchService, SettingsService, insights, matchModels, type ProviderView } from "../../lib/api";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
@@ -7,27 +8,116 @@ import { errText } from "../../lib/errors";
 import { Field } from "./fields";
 
 type Settings = matchModels.Settings;
+type Scoring = matchModels.ScoringConfig;
+type ScoringText = Record<keyof Scoring, string>;
 
-/** Matching knobs: threshold, rerank budget, which provider class scores, embeddings. */
+const defaultScoring: Scoring = { must: 3, should: 2, nice: 1, met: 1, partial: 0.5, unknown: 0.3, notMet: 0, cap: 60 };
+
+function scoringToText(c: Scoring): ScoringText {
+  return {
+    must: String(c.must),
+    should: String(c.should),
+    nice: String(c.nice),
+    met: String(c.met),
+    partial: String(c.partial),
+    unknown: String(c.unknown),
+    notMet: String(c.notMet),
+    cap: String(c.cap),
+  };
+}
+
+function scoringFromText(t: ScoringText): Scoring {
+  const n = (v: string) => {
+    const x = Number(v);
+    return Number.isFinite(x) ? x : 0;
+  };
+  return {
+    must: n(t.must),
+    should: n(t.should),
+    nice: n(t.nice),
+    met: n(t.met),
+    partial: n(t.partial),
+    unknown: n(t.unknown),
+    notMet: n(t.notMet),
+    cap: n(t.cap),
+  };
+}
+
+/** Matching knobs: threshold, rerank budget, provider class, embeddings and score calibration. */
 export function MatchSettings() {
   const [s, setS] = useState<Settings | null>(null);
+  const [scoringText, setScoringText] = useState<ScoringText | null>(null);
   const [providers, setProviders] = useState<ProviderView[]>([]);
   const [msg, setMsg] = useState("");
+  const [msgError, setMsgError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [funnel, setFunnel] = useState<insights.FunnelReport | null>(null);
+  const [funnelError, setFunnelError] = useState("");
+
+  const refreshFunnel = () =>
+    InsightsService.Funnel()
+      .then((r) => {
+        setFunnel(r);
+        setFunnelError("");
+      })
+      .catch((e) => setFunnelError(errText(e)));
 
   useEffect(() => {
-    MatchService.GetSettings().then(setS).catch((e) => setMsg(errText(e)));
+    MatchService.GetSettings()
+      .then((v) => {
+        setS(v);
+        setScoringText(scoringToText(v.scoring ?? defaultScoring));
+      })
+      .catch((e) => setMsg(errText(e)));
     SettingsService.Snapshot()
       .then((snap) => setProviders((snap.providers ?? []).filter((p) => p.kind === "openai")))
       .catch(() => {});
+    refreshFunnel();
   }, []);
-  if (!s) return <div className="text-[12px] text-muted">{msg || "Yükleniyor…"}</div>;
+
+  if (!s || !scoringText) return <div className="text-[12px] text-muted">{msg || "Yükleniyor…"}</div>;
 
   const num = (v: string, fallback: number) => (v === "" || Number.isNaN(Number(v)) ? fallback : Number(v));
-  const save = () =>
-    MatchService.SaveSettings(s).then(
-      () => setMsg("Kaydedildi"),
-      (e) => setMsg(errText(e)),
-    );
+  const setScoring = (key: keyof Scoring, value: string) => setScoringText({ ...scoringText, [key]: value });
+  const resetScoring = () => {
+    setScoringText(scoringToText(defaultScoring));
+    setMsg("Varsayılan puan ağırlıkları yüklendi; uygulamak için Kaydet'e bas.");
+    setMsgError(false);
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setMsg("");
+    setMsgError(false);
+    const scoring = scoringFromText(scoringText);
+    const next: Settings = { ...s, scoring };
+    try {
+      await MatchService.SaveSettings(next);
+    } catch (e) {
+      setMsg(errText(e));
+      setMsgError(true);
+      setBusy(false);
+      return;
+    }
+    setS(next);
+    setScoringText(scoringToText(scoring));
+    try {
+      const res = await MatchService.RescoreRanked();
+      const parts = [`${res.updated} ilanın puanı yeniden hesaplandı`];
+      if (res.skipped) parts.push(`${res.skipped} atlandı`);
+      if (res.failed) parts.push(`${res.failed} başarısız`);
+      setMsg(`Kaydedildi. ${parts.join(", ")}.`);
+      setMsgError(false);
+    } catch (e) {
+      setMsg(`Ayarlar kaydedildi, ancak puanlar yeniden hesaplanamadı: ${errText(e)}`);
+      setMsgError(true);
+    }
+    await refreshFunnel();
+    setBusy(false);
+  };
+
+  const advice = funnel?.thresholdAdvice;
+  const recommended = advice?.recommended;
 
   return (
     <div className="max-w-[560px] space-y-4">
@@ -81,11 +171,106 @@ export function MatchSettings() {
           </div>
         )}
       </div>
+
+      <div className="space-y-3 border-t border-grid pt-4">
+        <div>
+          <h3 className="text-[15px] font-bold">Puan ağırlıkları / kalibrasyon</h3>
+          <p className="text-[12px] text-muted">
+            Puan = 100 × Σ(ağırlık × durum) / Σ(ağırlık). "Tahmin" kaynaklı şartlar beklenen ağırlığıyla sayılır. Kaydettiğinde puanlı ilanların puanı yeniden hesaplanır; rubric satırları değişmez.
+          </p>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Şart (must) ağırlığı">
+            <Input type="number" min={0.1} step={0.1} value={scoringText.must} onChange={(e) => setScoring("must", e.target.value)} />
+          </Field>
+          <Field label="Beklenen (should) ağırlığı">
+            <Input type="number" min={0.1} step={0.1} value={scoringText.should} onChange={(e) => setScoring("should", e.target.value)} />
+          </Field>
+          <Field label="Artı (nice) ağırlığı">
+            <Input type="number" min={0.1} step={0.1} value={scoringText.nice} onChange={(e) => setScoring("nice", e.target.value)} />
+          </Field>
+        </div>
+        <div className="grid grid-cols-4 gap-3">
+          <Field label="Karşılandı (met)">
+            <Input type="number" min={0} max={1} step={0.05} value={scoringText.met} onChange={(e) => setScoring("met", e.target.value)} />
+          </Field>
+          <Field label="Kısmen (partial)">
+            <Input type="number" min={0} max={1} step={0.05} value={scoringText.partial} onChange={(e) => setScoring("partial", e.target.value)} />
+          </Field>
+          <Field label="Bilinmiyor (unknown)">
+            <Input type="number" min={0} max={1} step={0.05} value={scoringText.unknown} onChange={(e) => setScoring("unknown", e.target.value)} />
+          </Field>
+          <Field label="Karşılanmadı (not met)">
+            <Input type="number" min={0} max={1} step={0.05} value={scoringText.notMet} onChange={(e) => setScoring("notMet", e.target.value)} />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 items-end gap-3">
+          <Field label="Şart karşılanmazsa puan üst sınırı (0-100)" hint="Karşılanmayan bir şart olduğunda puan bu değeri geçemez.">
+            <Input type="number" min={0} max={100} step={1} value={scoringText.cap} onChange={(e) => setScoring("cap", e.target.value)} />
+          </Field>
+          <div>
+            <Button variant="outline" disabled={busy} onClick={resetScoring}>
+              Varsayılanlara dön
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-2 border-t border-grid pt-4">
+        <h3 className="text-[15px] font-bold">Huni ve eşik önerisi</h3>
+        {funnelError && <p className="selectable text-[12px] text-risk">Huni verisi alınamadı: {funnelError}</p>}
+        {!funnel && !funnelError && <p className="text-[12px] text-muted">Yükleniyor…</p>}
+        {funnel && !funnel.hasData && (
+          <p className="text-[13px] text-muted">Henüz başvuru verisi yok. İlanları Başvuruldu olarak işaretledikçe eşik önerisi burada oluşur.</p>
+        )}
+        {funnel && funnel.hasData && (
+          <>
+            <p className="selectable text-[13px] text-muted">{advice?.reason}</p>
+            {recommended !== null && recommended !== undefined && (
+              <div className="flex items-center gap-2">
+                <Badge tone="accent">Önerilen eşik: {recommended}</Badge>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || recommended === s.threshold}
+                  onClick={() => setS({ ...s, threshold: recommended })}
+                >
+                  Eşiğe uygula
+                </Button>
+              </div>
+            )}
+            <table className="w-full text-left text-[12px]">
+              <thead>
+                <tr className="text-muted">
+                  <th className="border-b border-grid py-1.5 pr-3 font-semibold">Puan aralığı</th>
+                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Başvuru</th>
+                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Mülakat/Teklif</th>
+                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Red</th>
+                  <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">Teklif</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(funnel.scoreBuckets ?? []).map((b) => (
+                  <tr key={b.label} className="border-b border-grid">
+                    <td className="num py-1.5 pr-3">{b.label}</td>
+                    <td className="num px-2 py-1.5 text-right">{b.applied}</td>
+                    <td className="num px-2 py-1.5 text-right">{b.interviewOrOffer}</td>
+                    <td className="num px-2 py-1.5 text-right">{b.rejected}</td>
+                    <td className="num py-1.5 pl-2 text-right">{b.offer}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        <p className="text-[12px] text-subtle">Ayrıntılı aşama, kaynak ve rol tabloları için İçgörüler &gt; Huni sekmesine bak.</p>
+      </div>
+
       <div className="flex items-center gap-3">
-        <Button variant="primary" onClick={save}>
-          Kaydet
+        <Button variant="primary" disabled={busy} onClick={save}>
+          {busy ? "Kaydediliyor…" : "Kaydet"}
         </Button>
-        {msg && <span className="text-[12px] text-muted">{msg}</span>}
+        {msg && <span className={msgError ? "selectable text-[12px] text-risk" : "text-[12px] text-muted"}>{msg}</span>}
       </div>
     </div>
   );

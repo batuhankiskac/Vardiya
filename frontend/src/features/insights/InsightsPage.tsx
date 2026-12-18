@@ -6,13 +6,15 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { SkillsTab } from "./SkillsTab";
 import { PlansTab, type PlanRequest } from "./PlansTab";
 import { MarketTab } from "./MarketTab";
+import { FunnelView } from "./FunnelView";
 
-type Tab = "skills" | "plans" | "market";
+type Tab = "skills" | "plans" | "market" | "funnel";
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: "skills", label: "Beceriler" },
   { id: "plans", label: "Öğrenme planları" },
   { id: "market", label: "Piyasa" },
+  { id: "funnel", label: "Huni" },
 ];
 
 export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob: (id: number, title: string) => void }) {
@@ -41,6 +43,9 @@ export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob
           </div>
           <div className={tab === "market" ? "" : "hidden"}>
             <MarketTab active={active && tab === "market"} onOpenJob={onOpenJob} />
+          </div>
+          <div className={tab === "funnel" ? "" : "hidden"}>
+            <FunnelView active={active && tab === "funnel"} />
           </div>
         </div>
       </ScrollArea>

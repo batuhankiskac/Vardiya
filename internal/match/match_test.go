@@ -55,8 +55,16 @@ func TestHardFilters(t *testing.T) {
 		{"full time not wanted", with(func(j *model.Job) { j.EmploymentType = model.EmploymentFullTime }), "employment_type"},
 		{"other city", with(func(j *model.Job) { j.City = "Ankara"; j.LocationText = "Ankara" }), "location"},
 		{"remote ok", with(func(j *model.Job) { j.City = "Berlin"; j.Remote = model.RemoteRemote }), ""},
-		{"remote one foreign country", with(func(j *model.Job) { j.LocationText = "Remote · India"; j.Country = "IN"; j.Remote = model.RemoteRemote }), FilterLocation},
-		{"remote worldwide", with(func(j *model.Job) { j.LocationText = "Remote, Worldwide"; j.Country = "US"; j.Remote = model.RemoteRemote }), ""},
+		{"remote one foreign country", with(func(j *model.Job) {
+			j.LocationText = "Remote · India"
+			j.Country = "IN"
+			j.Remote = model.RemoteRemote
+		}), FilterLocation},
+		{"remote worldwide", with(func(j *model.Job) {
+			j.LocationText = "Remote, Worldwide"
+			j.Country = "US"
+			j.Remote = model.RemoteRemote
+		}), ""},
 		{"remote Turkey", with(func(j *model.Job) { j.LocationText = "Remote"; j.Country = "TR"; j.Remote = model.RemoteRemote }), ""},
 		{"city from location text", with(func(j *model.Job) { j.City = ""; j.LocationText = "Istanbul, Turkey" }), ""},
 		{"unknown city never excludes", with(func(j *model.Job) { j.City = "" }), ""},
@@ -624,5 +632,209 @@ func TestRerankResumesAfterRestart(t *testing.T) {
 	}
 	if pend, run, _, _, _ := st2.QueueCounts(context.Background(), store.KindRerank); pend+run != 0 {
 		t.Fatalf("queue not drained: %d/%d", pend, run)
+	}
+}
+
+func TestScoreWithConfig(t *testing.T) {
+	row := func(w, src, st string) model.RubricRow {
+		return model.RubricRow{Weight: w, WeightSource: src, Status: st}
+	}
+	mixed := []model.RubricRow{row("must", "stated", "met"), row("should", "stated", "partial"), row("nice", "stated", "unknown")}
+	if s, capped := Score(mixed); s != 72 || capped {
+		t.Fatalf("Score must keep the default result: %d %v", s, capped)
+	}
+	if s, capped := ScoreWith(mixed, DefaultScoringConfig()); s != 72 || capped {
+		t.Fatalf("ScoreWith(default) = %d %v", s, capped)
+	}
+	cappedRows := []model.RubricRow{row("must", "stated", "not_met"), row("should", "stated", "met"), row("should", "stated", "met"), row("nice", "stated", "met")}
+	custom := ScoringConfig{Must: 1, Should: 1, Nice: 1, Met: 1, Partial: 0.25, Unknown: 0.1, NotMet: 0, Cap: 100}
+	cases := []struct {
+		name   string
+		cfg    ScoringConfig
+		rows   []model.RubricRow
+		score  int
+		capped bool
+	}{
+		{"custom status values", custom, mixed, 45, false},
+		{"custom cap", ScoringConfig{Must: 3, Should: 2, Nice: 1, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 50}, cappedRows, 50, true},
+		{"cap not reached", ScoringConfig{Must: 3, Should: 2, Nice: 1, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 80}, cappedRows, 63, false},
+		{"cap zero", ScoringConfig{Must: 3, Should: 2, Nice: 1, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 0}, []model.RubricRow{row("must", "stated", "not_met"), row("nice", "stated", "met")}, 0, true},
+		{"estimated must uses should weight", ScoringConfig{Must: 1, Should: 2, Nice: 1, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 60},
+			[]model.RubricRow{row("must", "estimated", "met"), row("should", "stated", "not_met")}, 50, false},
+		{"unknown weight skipped", ScoringConfig{Must: 3, Should: 2, Nice: 1, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 60},
+			[]model.RubricRow{row("bogus", "stated", "met"), row("should", "stated", "met")}, 100, false},
+		{"empty", DefaultScoringConfig(), nil, 0, false},
+	}
+	for _, c := range cases {
+		s, capped := ScoreWith(c.rows, c.cfg)
+		if s != c.score || capped != c.capped {
+			t.Errorf("%s: score=%d capped=%v, want %d %v", c.name, s, capped, c.score, c.capped)
+		}
+	}
+}
+
+func TestScoringConfigValidate(t *testing.T) {
+	if err := DefaultScoringConfig().Validate(); err != nil {
+		t.Fatalf("default invalid: %v", err)
+	}
+	zeroCap := DefaultScoringConfig()
+	zeroCap.Cap = 0
+	if err := zeroCap.Validate(); err != nil {
+		t.Errorf("cap 0 must be valid: %v", err)
+	}
+	cases := []struct {
+		name string
+		edit func(*ScoringConfig)
+	}{
+		{"must zero", func(c *ScoringConfig) { c.Must = 0 }},
+		{"must negative", func(c *ScoringConfig) { c.Must = -1 }},
+		{"should zero", func(c *ScoringConfig) { c.Should = 0 }},
+		{"nice zero", func(c *ScoringConfig) { c.Nice = 0 }},
+		{"met above 1", func(c *ScoringConfig) { c.Met = 1.1 }},
+		{"partial negative", func(c *ScoringConfig) { c.Partial = -0.1 }},
+		{"unknown above 1", func(c *ScoringConfig) { c.Unknown = 2 }},
+		{"notMet negative", func(c *ScoringConfig) { c.NotMet = -0.01 }},
+		{"cap negative", func(c *ScoringConfig) { c.Cap = -1 }},
+		{"cap above 100", func(c *ScoringConfig) { c.Cap = 101 }},
+	}
+	for _, c := range cases {
+		cfg := DefaultScoringConfig()
+		c.edit(&cfg)
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("%s: validation accepted %+v", c.name, cfg)
+		}
+	}
+}
+
+func TestSettingsScoringDefaultsAndRoundTrip(t *testing.T) {
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+
+	def := DefaultSettings()
+	if got := LoadSettings(ctx, st); got.Scoring != def.Scoring {
+		t.Fatalf("fresh scoring = %+v, want %+v", got.Scoring, def.Scoring)
+	}
+	custom := def
+	custom.TopN = 25
+	custom.Threshold = 55
+	custom.Scoring = ScoringConfig{Must: 4, Should: 2.5, Nice: 1.5, Met: 1, Partial: 0.4, Unknown: 0.2, NotMet: 0.1, Cap: 50}
+	if err := SaveSettings(ctx, st, custom); err != nil {
+		t.Fatal(err)
+	}
+	got := LoadSettings(ctx, st)
+	if got.Scoring != custom.Scoring || got.TopN != 25 || got.Threshold != 55 || got.RerankClass != llm.ClassBulk {
+		t.Fatalf("roundtrip = %+v", got)
+	}
+
+	// Legacy settings without the scoring key load the defaults.
+	if err := st.SetSetting(ctx, SettingKey, `{"topN":30,"threshold":65,"rerankClass":"bulk","embedding":{"mode":"auto"}}`); err != nil {
+		t.Fatal(err)
+	}
+	got = LoadSettings(ctx, st)
+	if got.TopN != 30 || got.Threshold != 65 || got.Scoring != DefaultScoringConfig() {
+		t.Fatalf("legacy load = %+v", got)
+	}
+
+	// Invalid fields in a stored scoring object fall back to defaults while
+	// valid custom values survive.
+	if err := st.SetSetting(ctx, SettingKey, `{"topN":30,"threshold":65,"rerankClass":"bulk","embedding":{"mode":"auto"},"scoring":{"must":0,"should":4,"met":1.5,"partial":0.4,"cap":200}}`); err != nil {
+		t.Fatal(err)
+	}
+	want := DefaultScoringConfig()
+	want.Should = 4
+	want.Partial = 0.4
+	if got := LoadSettings(ctx, st); got.Scoring != want {
+		t.Fatalf("sanitized scoring = %+v, want %+v", got.Scoring, want)
+	}
+
+	// SaveSettings rejects invalid scoring and leaves the stored settings alone.
+	bad := def
+	bad.Scoring.Must = 0
+	if err := SaveSettings(ctx, st, bad); err == nil {
+		t.Fatal("invalid scoring accepted")
+	}
+	if got := LoadSettings(ctx, st); got.Scoring != want {
+		t.Fatalf("rejected save mutated settings: %+v", got.Scoring)
+	}
+}
+
+func TestRescoreRanked(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	rubric := []model.RubricRow{
+		{Text: "Go", Weight: "must", WeightSource: "stated", Status: "not_met"},
+		{Text: "Docker", Weight: "nice", WeightSource: "stated", Status: "met"},
+	}
+	before, _ := json.Marshal(rubric)
+	reasons := model.MatchReasons{Method: "bm25", Rubric: rubric, Verdict: "v", Capped: false}
+	if err := e.st.SaveMatch(ctx, e.ids[0], store.MatchRecord{Status: model.MatchRanked, Score: 83, Reasons: reasons,
+		Profile: "p", Hash: "h", At: "2026-12-16T12:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	// Ranked without rubric rows: skipped.
+	if err := e.st.SaveMatch(ctx, e.ids[1], store.MatchRecord{Status: model.MatchRanked, Score: 50,
+		Reasons: model.MatchReasons{Method: "bm25"}, Profile: "p", Hash: "h", At: "2026-12-16T12:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+	// Ranked with unparseable reasons: skipped.
+	if _, err := e.st.DB().Exec(`UPDATE jobs SET match_status = 'ranked', match_score = 12, match_reasons = 'not-json' WHERE id = ?`, e.ids[2]); err != nil {
+		t.Fatal(err)
+	}
+	// Non-ranked rows are not touched even when they have rubric rows.
+	if err := e.st.SaveMatch(ctx, e.ids[3], store.MatchRecord{Status: model.MatchPrefiltered, Score: 11,
+		Reasons: model.MatchReasons{Method: "bm25", Rubric: rubric}, Profile: "p", Hash: "h", At: "2026-12-16T12:00:00Z"}); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := ScoringConfig{Must: 1, Should: 1, Nice: 5, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 40}
+	res, err := RescoreRanked(ctx, e.st, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Updated != 1 || res.Skipped != 2 || res.Failed != 0 {
+		t.Fatalf("rescore = %+v", res)
+	}
+	j, err := e.st.GetJob(ctx, e.ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	// must not_met (weight 1) + nice met (weight 5) => 83 raw, capped at 40.
+	if j.MatchScore != 40 || j.MatchReasons == nil || !j.MatchReasons.Capped {
+		t.Fatalf("rescored job: score=%v reasons=%+v", j.MatchScore, j.MatchReasons)
+	}
+	after, _ := json.Marshal(j.MatchReasons.Rubric)
+	if string(before) != string(after) {
+		t.Errorf("rubric rows changed:\nbefore %s\nafter  %s", before, after)
+	}
+	// The skipped rows keep their stored values.
+	skippedJob, _ := e.st.GetJob(ctx, e.ids[1])
+	if skippedJob.MatchScore != 50 {
+		t.Errorf("ranked row without rubric was modified: %v", skippedJob.MatchScore)
+	}
+	pre, _ := e.st.GetJob(ctx, e.ids[3])
+	if pre.MatchScore != 11 || pre.MatchStatus != model.MatchPrefiltered {
+		t.Errorf("unranked row was modified: %+v", pre)
+	}
+}
+
+func TestExecuteUsesConfiguredScoring(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	s := DefaultSettings()
+	s.Scoring = ScoringConfig{Must: 1, Should: 1, Nice: 5, Met: 1, Partial: 0.5, Unknown: 0.3, NotMet: 0, Cap: 60}
+	if err := SaveSettings(ctx, e.st, s); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.eng.Execute(ctx, RunRequest{IDs: e.ids[:1], Selected: true}); err != nil {
+		t.Fatal(err)
+	}
+	j := e.job(t, 0)
+	// Fake answer: must met (weight 1) + nice not_met (weight 5) => 100/6 => 17.
+	if j.MatchStatus != model.MatchRanked || j.MatchScore != 17 {
+		t.Fatalf("job score = %v status %q, want 17 ranked", j.MatchScore, j.MatchStatus)
 	}
 }
