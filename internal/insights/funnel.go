@@ -9,15 +9,19 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
-// FunnelMinSample is the minimum number of ever-applied jobs with a fit score
-// at or above a candidate threshold before a threshold can be recommended.
+// FunnelMinSample is the minimum number of ever-applied jobs with a ranked
+// fit score at or above a candidate threshold before a threshold can be
+// recommended.
 const FunnelMinSample = 10
 
 // funnelThresholds are the candidate score thresholds (40..90 step 5).
 var funnelThresholds = []int{40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90}
 
 // FunnelTotals are the ever-reached stage counts and the conversion rates
-// derived from them.
+// derived from them. Rates use only jobs in the ever-applied cohort as
+// numerator over Applied (0 when applied = 0), so a direct state jump to
+// interview/offer/rejected without an applied entry still appears in stage
+// counts but can never push a rate above 100%.
 type FunnelTotals struct {
 	Discovered    int     `json:"discovered"` // every job row in the database
 	Saved         int     `json:"saved"`
@@ -27,9 +31,9 @@ type FunnelTotals struct {
 	Offer         int     `json:"offer"`
 	Rejected      int     `json:"rejected"`
 	Responses     int     `json:"responses"`     // distinct jobs reaching interview, offer or rejected
-	ResponseRate  float64 `json:"responseRate"`  // responses / applied (0 when applied = 0)
-	InterviewRate float64 `json:"interviewRate"` // interview / applied (0 when applied = 0)
-	OfferRate     float64 `json:"offerRate"`     // offer / applied (0 when applied = 0)
+	ResponseRate  float64 `json:"responseRate"`  // applied jobs with interview/offer/rejected / applied
+	InterviewRate float64 `json:"interviewRate"` // applied jobs reaching interview / applied
+	OfferRate     float64 `json:"offerRate"`     // applied jobs reaching offer / applied
 }
 
 // FunnelGroup is the outcome breakdown of one source or role category.
@@ -41,8 +45,8 @@ type FunnelGroup struct {
 	Offer            int    `json:"offer"`
 }
 
-// ScoreBucket is the outcome breakdown of one fit-score band among
-// ever-applied jobs with a score.
+// ScoreBucket is the outcome breakdown of one ranked-fit-score band among
+// ever-applied jobs with a ranked score (match_status = 'ranked').
 type ScoreBucket struct {
 	Label            string `json:"label"`
 	Applied          int    `json:"applied"`
@@ -51,8 +55,8 @@ type ScoreBucket struct {
 	Offer            int    `json:"offer"`
 }
 
-// ThresholdCandidate is the outcome of requiring match_score >= Threshold
-// among ever-applied jobs with a score.
+// ThresholdCandidate is the outcome of requiring the ranked match_score >=
+// Threshold among ever-applied jobs with a ranked score.
 type ThresholdCandidate struct {
 	Threshold        int     `json:"threshold"`
 	Sample           int     `json:"sample"` // applied jobs with score >= threshold
@@ -80,15 +84,19 @@ type ThresholdAdvice struct {
 //     the ever-reached funnel rather than the current board.
 //   - Discovered counts every job row, including hidden and closed jobs.
 //   - Responses counts distinct jobs that reached interview, offer or rejected.
-//   - ResponseRate, InterviewRate and OfferRate divide the ever-reached
-//     counts by Applied (0 when no job reached applied).
+//   - ResponseRate, InterviewRate and OfferRate count only jobs that ever
+//     reached applied in the numerator and divide by Applied (0 when no job
+//     reached applied), so rates stay within 0..1 even when jobs jump directly
+//     to interview/offer/rejected without an applied history entry.
 //   - BySource and ByRole count jobs that reached each outcome, grouped by
 //     source and role_category (empty keys are kept as-is).
 //   - ScoreBuckets and ThresholdAdvice only include jobs that ever reached
-//     applied and have a non-null match_score. Buckets are <40, 40-59, 60-74
-//     and 75+. Recommended picks the candidate threshold (40..90 step 5) with
-//     at least FunnelMinSample scored applied jobs and the highest positive
-//     (interview or offer) rate; ties prefer the lower threshold.
+//     applied and have a non-null ranked match_score (match_status =
+//     'ranked'); filtered/prefiltered placeholder zeros are excluded. Buckets
+//     are <40, 40-59, 60-74 and 75+. Recommended picks the candidate threshold
+//     (40..90 step 5) with at least FunnelMinSample scored applied jobs and
+//     the highest positive (interview or offer) rate; ties prefer the lower
+//     threshold.
 type FunnelReport struct {
 	Totals           FunnelTotals    `json:"totals"`
 	BySource         []FunnelGroup   `json:"bySource"`
@@ -96,7 +104,7 @@ type FunnelReport struct {
 	ScoreBuckets     []ScoreBucket   `json:"scoreBuckets"`
 	ThresholdAdvice  ThresholdAdvice `json:"thresholdAdvice"`
 	HasData          bool            `json:"hasData"`          // at least one job ever reached applied
-	AppliedWithScore int             `json:"appliedWithScore"` // ever-applied jobs with a match_score
+	AppliedWithScore int             `json:"appliedWithScore"` // ever-applied jobs with a ranked match_score
 }
 
 var funnelBucketLabels = []string{"<40", "40-59", "60-74", "75+"}
@@ -127,6 +135,7 @@ func Funnel(rows []store.FunnelJob) FunnelReport {
 	bySource := map[string]*funnelAcc{}
 	byRole := map[string]*funnelAcc{}
 	totals := &rep.Totals
+	var appliedResponses, appliedInterview, appliedOffer int
 
 	for _, row := range rows {
 		totals.Discovered++
@@ -157,6 +166,17 @@ func Funnel(rows []store.FunnelJob) FunnelReport {
 		}
 		if interviewOrOffer || rejected {
 			totals.Responses++
+		}
+		if applied {
+			if interviewOrOffer || rejected {
+				appliedResponses++
+			}
+			if interview {
+				appliedInterview++
+			}
+			if offer {
+				appliedOffer++
+			}
 		}
 
 		if applied || interviewOrOffer || rejected || offer {
@@ -200,9 +220,9 @@ func Funnel(rows []store.FunnelJob) FunnelReport {
 	rep.HasData = totals.Applied > 0
 	if totals.Applied > 0 {
 		applied := float64(totals.Applied)
-		totals.ResponseRate = float64(totals.Responses) / applied
-		totals.InterviewRate = float64(totals.Interview) / applied
-		totals.OfferRate = float64(totals.Offer) / applied
+		totals.ResponseRate = float64(appliedResponses) / applied
+		totals.InterviewRate = float64(appliedInterview) / applied
+		totals.OfferRate = float64(appliedOffer) / applied
 	}
 	for i, b := range buckets {
 		rep.ScoreBuckets[i].Applied = b.applied

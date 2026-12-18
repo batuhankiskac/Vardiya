@@ -677,10 +677,10 @@ func TestScoringConfigValidate(t *testing.T) {
 	if err := DefaultScoringConfig().Validate(); err != nil {
 		t.Fatalf("default invalid: %v", err)
 	}
-	zeroCap := DefaultScoringConfig()
-	zeroCap.Cap = 0
-	if err := zeroCap.Validate(); err != nil {
-		t.Errorf("cap 0 must be valid: %v", err)
+	cap100 := DefaultScoringConfig()
+	cap100.Cap = 100
+	if err := cap100.Validate(); err != nil {
+		t.Errorf("cap 100 must be valid: %v", err)
 	}
 	cases := []struct {
 		name string
@@ -694,6 +694,7 @@ func TestScoringConfigValidate(t *testing.T) {
 		{"partial negative", func(c *ScoringConfig) { c.Partial = -0.1 }},
 		{"unknown above 1", func(c *ScoringConfig) { c.Unknown = 2 }},
 		{"notMet negative", func(c *ScoringConfig) { c.NotMet = -0.01 }},
+		{"cap zero", func(c *ScoringConfig) { c.Cap = 0 }},
 		{"cap negative", func(c *ScoringConfig) { c.Cap = -1 }},
 		{"cap above 100", func(c *ScoringConfig) { c.Cap = 101 }},
 	}
@@ -751,13 +752,21 @@ func TestSettingsScoringDefaultsAndRoundTrip(t *testing.T) {
 		t.Fatalf("sanitized scoring = %+v, want %+v", got.Scoring, want)
 	}
 
+	// A stored cap of 0 (writable before validation tightened) also falls back
+	// to the default instead of zeroing every missed must-have.
+	st.SetSetting(ctx, SettingKey, `{"topN":30,"threshold":65,"rerankClass":"bulk","embedding":{"mode":"auto"},"scoring":{"must":4,"should":4,"nice":1,"met":1,"partial":0.4,"unknown":0.3,"notMet":0,"cap":0}}`)
+	got = LoadSettings(ctx, st)
+	if got.Scoring.Cap != DefaultScoringConfig().Cap {
+		t.Fatalf("cap 0 load = %d, want %d", got.Scoring.Cap, DefaultScoringConfig().Cap)
+	}
+
 	// SaveSettings rejects invalid scoring and leaves the stored settings alone.
 	bad := def
 	bad.Scoring.Must = 0
 	if err := SaveSettings(ctx, st, bad); err == nil {
 		t.Fatal("invalid scoring accepted")
 	}
-	if got := LoadSettings(ctx, st); got.Scoring != want {
+	if got := LoadSettings(ctx, st); got.Scoring.Cap != DefaultScoringConfig().Cap {
 		t.Fatalf("rejected save mutated settings: %+v", got.Scoring)
 	}
 }

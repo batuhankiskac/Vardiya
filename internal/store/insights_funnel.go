@@ -9,7 +9,8 @@ import (
 // FunnelJob is the raw projection of one job used by the funnel report.
 // HistoryStates holds the distinct "to_state" values recorded in
 // job_state_history; UserState is the job's current state. MatchScore is nil
-// when the job has never been scored.
+// unless the job has match_status = 'ranked'; filtered/prefiltered rows store
+// 0 as a placeholder and are returned as nil.
 type FunnelJob struct {
 	ID            int64
 	Source        string
@@ -19,12 +20,16 @@ type FunnelJob struct {
 	HistoryStates []string
 }
 
-// FunnelJobs loads every job with the states it ever reached, its score and
-// grouping dimensions. Jobs without history rows are returned with an empty
-// HistoryStates slice. History only records transitions made after the
-// tracker shipped; the current user_state is always included by the caller.
+// FunnelJobs loads every job with the states it ever reached, its ranked
+// score and grouping dimensions. Only match_status = 'ranked' rows carry a
+// real score; other statuses return NULL so placeholder zeros never enter the
+// funnel buckets or threshold samples. Jobs without history rows are returned
+// with an empty HistoryStates slice. History only records transitions made
+// after the tracker shipped; the current user_state is always included by the
+// caller.
 func (s *Store) FunnelJobs(ctx context.Context) ([]FunnelJob, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.role_category, j.user_state, j.match_score,
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.role_category, j.user_state,
+		CASE WHEN j.match_status = 'ranked' THEN j.match_score ELSE NULL END,
 		COALESCE((SELECT GROUP_CONCAT(DISTINCT h.to_state) FROM job_state_history h WHERE h.job_id = j.id), '')
 		FROM jobs j ORDER BY j.id`)
 	if err != nil {

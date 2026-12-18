@@ -82,16 +82,19 @@ func TestFunnelAggregation(t *testing.T) {
 		frow("greenhouse", "", "new", nil, nil),
 		// jumped straight to interview without ever applying
 		frow("remoteok", "software", "interview", []string{"interview"}, new(70.0)),
+		// applied but unscored (or unranked, which is returned as nil): counted
+		// as applied, excluded from score buckets and threshold samples
+		frow("lever", "software", "applied", []string{"applied"}, nil),
 	}
 	rep := Funnel(rows)
 	want := FunnelTotals{
-		Discovered: 7, Saved: 4, Preparing: 1, Applied: 4, Interview: 4, Offer: 1, Rejected: 2,
-		Responses: 5, ResponseRate: 5.0 / 4.0, InterviewRate: 4.0 / 4.0, OfferRate: 1.0 / 4.0,
+		Discovered: 8, Saved: 4, Preparing: 1, Applied: 5, Interview: 4, Offer: 1, Rejected: 2,
+		Responses: 5, ResponseRate: 4.0 / 5.0, InterviewRate: 3.0 / 5.0, OfferRate: 1.0 / 5.0,
 	}
 	if rep.Totals != want {
 		t.Errorf("totals = %+v\nwant     %+v", rep.Totals, want)
 	}
-	if !rep.HasData || rep.AppliedWithScore != 4 || rep.Totals.Discovered != 7 {
+	if !rep.HasData || rep.AppliedWithScore != 4 || rep.Totals.Discovered != 8 {
 		t.Errorf("hasData=%v appliedWithScore=%d", rep.HasData, rep.AppliedWithScore)
 	}
 
@@ -100,7 +103,7 @@ func TestFunnelAggregation(t *testing.T) {
 		t.Fatalf("bySource = %+v", rep.BySource)
 	}
 	lever, _ := funnelGroup(rep.BySource, "lever")
-	if lever != (FunnelGroup{Value: "lever", Applied: 3, InterviewOrOffer: 2, Rejected: 1, Offer: 1}) {
+	if lever != (FunnelGroup{Value: "lever", Applied: 4, InterviewOrOffer: 2, Rejected: 1, Offer: 1}) {
 		t.Errorf("lever = %+v", lever)
 	}
 	gh, _ := funnelGroup(rep.BySource, "greenhouse")
@@ -120,7 +123,7 @@ func TestFunnelAggregation(t *testing.T) {
 		t.Fatalf("byRole = %+v", rep.ByRole)
 	}
 	sw, _ := funnelGroup(rep.ByRole, "software")
-	if sw != (FunnelGroup{Value: "software", Applied: 3, InterviewOrOffer: 3, Rejected: 1, Offer: 1}) {
+	if sw != (FunnelGroup{Value: "software", Applied: 4, InterviewOrOffer: 3, Rejected: 1, Offer: 1}) {
 		t.Errorf("software = %+v", sw)
 	}
 	data, _ := funnelGroup(rep.ByRole, "data")
@@ -188,6 +191,19 @@ func appliedRows(scores []float64, outcomes []string) []store.FunnelJob {
 }
 
 func TestFunnelThresholdRecommendation(t *testing.T) {
+	// A direct jump to rejected/interview without an applied record must never
+	// push conversion rates above 100%: rates use the applied cohort numerator.
+	rates := Funnel([]store.FunnelJob{
+		frow("lever", "software", "interview", []string{"applied", "interview"}, new(75.0)),
+		frow("lever", "software", "rejected", []string{"rejected"}, new(80.0)),
+	})
+	if rates.Totals.Applied != 1 || rates.Totals.Responses != 2 || rates.Totals.Interview != 1 || rates.Totals.Rejected != 1 {
+		t.Errorf("rate fixture totals = %+v", rates.Totals)
+	}
+	if !close(rates.Totals.ResponseRate, 1) || !close(rates.Totals.InterviewRate, 1) || !close(rates.Totals.OfferRate, 0) {
+		t.Errorf("rates = response %v interview %v offer %v", rates.Totals.ResponseRate, rates.Totals.InterviewRate, rates.Totals.OfferRate)
+	}
+
 	// Below the minimum sample: never recommended.
 	few := Funnel(appliedRows([]float64{80, 80, 80, 80, 80}, []string{"offer", "interview", "interview", "interview", "interview"}))
 	if few.ThresholdAdvice.Recommended != nil {

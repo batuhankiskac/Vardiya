@@ -140,7 +140,7 @@ func DefaultScoringConfig() ScoringConfig {
 }
 
 // Validate checks sensible bounds: weights > 0, status values in [0,1] and
-// the cap in [0,100].
+// the cap in [1,100] (cap 0 would zero every missed must-have).
 func (c ScoringConfig) Validate() error {
 	if !(c.Must > 0) || math.IsInf(c.Must, 0) {
 		return fmt.Errorf("şart (must) ağırlığı 0'dan büyük olmalı")
@@ -165,8 +165,8 @@ func (c ScoringConfig) Validate() error {
 			return fmt.Errorf("%s durum değeri 0 ile 1 arasında olmalı", s.name)
 		}
 	}
-	if c.Cap < 0 || c.Cap > 100 {
-		return fmt.Errorf("puan sınırı 0 ile 100 arasında olmalı")
+	if c.Cap < 1 || c.Cap > 100 {
+		return fmt.Errorf("puan sınırı 1 ile 100 arasında olmalı")
 	}
 	return nil
 }
@@ -198,7 +198,7 @@ func scoringWithDefaults(c ScoringConfig) ScoringConfig {
 	if !validStatus(c.NotMet) {
 		c.NotMet = d.NotMet
 	}
-	if c.Cap < 0 || c.Cap > 100 {
+	if c.Cap < 1 || c.Cap > 100 {
 		c.Cap = d.Cap
 	}
 	return c
