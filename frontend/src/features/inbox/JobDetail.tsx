@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { Bell, BellOff, EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, MessageSquareText, Building2 } from "lucide-react";
+import { Bell, BellOff, EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, Loader2, MessageSquareText, Building2 } from "lucide-react";
 import { JobService, PipelineService, SourceService, SystemService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -183,8 +183,12 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   const [error, setError] = useState("");
   const [local, setLocal] = useState(0);
   const [dialog, setDialog] = useState<"interview" | "company" | null>(null);
-  const [watched, setWatched] = useState(false);
-  const [watchBusy, setWatchBusy] = useState(false);
+  const [watchState, setWatchState] = useState<{ slug: string; watched: boolean }>({ slug: "", watched: false });
+  const [watchLoadingSlug, setWatchLoadingSlug] = useState<string | null>(null);
+  const [watchBusySlug, setWatchBusySlug] = useState<string | null>(null);
+  const [watchError, setWatchError] = useState<{ slug: string; text: string }>({ slug: "", text: "" });
+  const [watchReload, setWatchReload] = useState(0);
+  const watchSeq = useRef(0);
 
   useEffect(() => {
     if (jobId == null) {
@@ -205,38 +209,65 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   }, [jobId, version, local]);
 
   const watchSlug = job?.companySlug ?? "";
+  const watched = watchState.slug === watchSlug && watchState.watched;
+  const watchLoading = !!watchSlug && (watchState.slug !== watchSlug || watchLoadingSlug === watchSlug);
+  const watchBusy = watchBusySlug === watchSlug;
+  const watchErr = watchError.slug === watchSlug ? watchError.text : "";
+
   useEffect(() => {
+    const seq = ++watchSeq.current;
+    setWatchBusySlug(null);
+    setWatchError({ slug: watchSlug, text: "" });
     if (!watchSlug) {
-      setWatched(false);
-      return;
+      setWatchLoadingSlug(null);
+      setWatchState({ slug: "", watched: false });
+      return () => {
+        watchSeq.current++;
+      };
     }
-    let alive = true;
+    setWatchLoadingSlug(watchSlug);
     SourceService.Watchlist()
       .then((list) => {
-        if (alive) setWatched((list ?? []).some((w) => w.slug === watchSlug));
+        if (seq !== watchSeq.current) return;
+        setWatchState({ slug: watchSlug, watched: (list ?? []).some((w) => w.slug === watchSlug) });
+        setWatchLoadingSlug((cur) => (cur === watchSlug ? null : cur));
       })
-      .catch(() => {});
+      .catch((e) => {
+        if (seq !== watchSeq.current) return;
+        setWatchState({ slug: watchSlug, watched: false });
+        setWatchLoadingSlug((cur) => (cur === watchSlug ? null : cur));
+        setWatchError({ slug: watchSlug, text: errText(e) });
+      });
     return () => {
-      alive = false;
+      watchSeq.current++;
     };
-  }, [watchSlug, job?.id]);
+  }, [watchSlug, job?.id, watchReload]);
 
   const toggleWatch = () => {
-    if (!job || !job.companySlug || watchBusy) return;
+    if (!job || !job.companySlug || watchBusy || watchLoading) return;
     const slug = job.companySlug;
     const name = job.company || slug;
     const next = !watched;
-    setWatchBusy(true);
+    const seq = ++watchSeq.current;
+    setWatchBusySlug(slug);
+    setWatchError({ slug, text: "" });
     (next ? SourceService.WatchCompany(slug, name) : SourceService.UnwatchCompany(slug))
       .then(() => {
-        setWatched(next);
+        if (seq !== watchSeq.current) return;
+        setWatchState({ slug, watched: next });
+        setWatchBusySlug((cur) => (cur === slug ? null : cur));
         toast(
           next ? `${name} takip ediliyor: yeni ilan açılınca bildirim gelir` : `${name} takipten çıkarıldı`,
           next ? "success" : "info",
         );
       })
-      .catch((e) => toast(errText(e), "error"))
-      .finally(() => setWatchBusy(false));
+      .catch((e) => {
+        if (seq !== watchSeq.current) return;
+        const msg = errText(e);
+        setWatchBusySlug((cur) => (cur === slug ? null : cur));
+        setWatchError({ slug, text: msg });
+        toast(msg, "error");
+      });
   };
 
   // A newly selected job starts at the top, not where the previous one was scrolled to.
@@ -289,17 +320,47 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
               <span className="font-semibold">{job.company}</span>
               {job.department && <span className="text-muted">{job.department}</span>}
               {job.companySlug && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  active={watched}
-                  disabled={watchBusy}
-                  onClick={toggleWatch}
-                  title={watched ? "Bu şirketin yeni ilanları için bildirim almayı bırak" : "Bu şirketin yeni ilanları için bildirim al"}
-                >
-                  {watched ? <BellOff size={12} /> : <Bell size={12} />}
-                  {watched ? "Takipten çıkar" : "Şirketi takip et"}
-                </Button>
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    active={watched}
+                    disabled={watchLoading || watchBusy}
+                    onClick={toggleWatch}
+                    title={
+                      watchLoading
+                        ? "Takip durumu yükleniyor"
+                        : watched
+                          ? "Bu şirketin yeni ilanları için bildirim almayı bırak"
+                          : "Bu şirketin yeni ilanları için bildirim al"
+                    }
+                  >
+                    {watchLoading ? (
+                      <>
+                        <Loader2 size={12} className="animate-spin" />
+                        Takip durumu…
+                      </>
+                    ) : (
+                      <>
+                        {watched ? <BellOff size={12} /> : <Bell size={12} />}
+                        {watched ? "Takipten çıkar" : "Şirketi takip et"}
+                      </>
+                    )}
+                  </Button>
+                  {watchErr && (
+                    <span className="inline-flex items-center gap-1 text-[12px] text-risk" title={watchErr}>
+                      <AlertCircle size={12} className="shrink-0" />
+                      <span className="max-w-[220px] truncate selectable">{watchErr}</span>
+                      <button
+                        type="button"
+                        className="cursor-default underline hover:text-ink"
+                        onClick={() => setWatchReload((v) => v + 1)}
+                      >
+                        Tekrar dene
+                      </button>
+                    </span>
+                  )}
+                </span>
               )}
             </div>
             <h1 className="mt-1 text-[24px] leading-tight font-[750] tracking-tight">{job.title}</h1>
