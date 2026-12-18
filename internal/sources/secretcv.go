@@ -352,7 +352,15 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 				Company:      card.Company,
 				LocationText: card.Location,
 			}
-			if !req.Known[rj.SourceID] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText) {
+			known := req.Known[rj.SourceID]
+			matches := MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText)
+			if !known && matches {
+				if len(fresh) >= limit {
+					// Keep beyond-cap new postings out of the listing: if they
+					// were stored without their detail they would be "known"
+					// next run and never get a description.
+					continue
+				}
 				fresh = append(fresh, len(res.Jobs))
 			}
 			res.Jobs = append(res.Jobs, rj)
@@ -380,12 +388,18 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 		}
 		if t := timeFrom(d.DatePosted); t != "" {
 			j.PostedAt = t
+			addStructured(j, "posted_at")
 		}
 		if t := timeFrom(d.ValidThrough); t != "" {
 			j.DeadlineAt = t
+			addStructured(j, "deadline")
 		}
 		if d.EmploymentType != "" {
-			j.EmploymentHint = turkishEmploymentHint(d.EmploymentType)
+			hint := turkishEmploymentHint(d.EmploymentType)
+			j.EmploymentHint = hint
+			if hint != model.EmploymentUnknown {
+				addStructured(j, "employment_type")
+			}
 		}
 		if j.Company == "" {
 			j.Company = d.Company
@@ -395,12 +409,23 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 		}
 		if j.CityHint == "" && (d.Locality != "" || d.Region != "") {
 			j.CityHint = firstNonEmpty(d.Locality, d.Region)
+			addStructured(j, "city")
 		}
-		if j.CountryHint == "" {
+		if j.CountryHint == "" && d.Country != "" {
 			j.CountryHint = d.Country
+			addStructured(j, "country")
 		}
 	}
 	return res, nil
+}
+
+func addStructured(j *RawJob, key string) {
+	for _, existing := range j.Structured {
+		if existing == key {
+			return
+		}
+	}
+	j.Structured = append(j.Structured, key)
 }
 
 func secretCVDescriptionHTML(s string) string {

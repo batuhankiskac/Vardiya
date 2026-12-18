@@ -112,9 +112,9 @@ func (s *Store) TouchCompany(ctx context.Context, companySlug, seenAt string) er
 	return tx.Commit()
 }
 
-// protectedFields are the columns an extraction or the user may decide; a
-// board refresh must not overwrite them once field_src says "llm" or "user".
-var protectedFields = []string{"employment_type", "remote", "city", "country", "seniority", "language", "role_category", "deadline"}
+// protectedFields are the columns an extraction, the user or structured
+// JSON-LD may decide; a listing-only board refresh must not overwrite them.
+var protectedFields = []string{"posted_at", "employment_type", "remote", "city", "country", "seniority", "language", "role_category", "deadline"}
 
 // IsProtected reports whether src is a rank the collector must not override.
 func IsProtected(src string) bool { return src == SrcLLM || src == SrcUser }
@@ -164,46 +164,69 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		return 0, false, err
 	}
 
-	// Keep what an extraction or the user decided (field_src), and record
-	// fresh structured-data (jsonld) provenance for the rest.
+	// Keep what an extraction, the user or JSON-LD decided (field_src), and
+	// record fresh structured-data provenance for the rest. A listing-only
+	// refresh of a feed source carries no description or detail hints, so it
+	// must not erase the stored detail or its FTS index entry.
 	var cur struct {
 		et, remote, city, country, seniority, language, role, deadline, src string
+		descHTML, descText, posted                                          string
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT employment_type, remote, city, country, seniority, language,
-		role_category, deadline_at, field_src FROM jobs WHERE id = ?`, id).Scan(
-		&cur.et, &cur.remote, &cur.city, &cur.country, &cur.seniority, &cur.language, &cur.role, &cur.deadline, &cur.src); err != nil {
+		role_category, deadline_at, field_src, description_html, description_text, posted_at FROM jobs WHERE id = ?`, id).Scan(
+		&cur.et, &cur.remote, &cur.city, &cur.country, &cur.seniority, &cur.language, &cur.role, &cur.deadline, &cur.src,
+		&cur.descHTML, &cur.descText, &cur.posted); err != nil {
 		return 0, false, err
 	}
 	src := parseFieldSrc(cur.src)
-	if IsProtected(src["employment_type"]) {
+	if j.DescriptionHTML == "" && j.DescriptionText == "" && (cur.descHTML != "" || cur.descText != "") {
+		j.DescriptionHTML, j.DescriptionText = cur.descHTML, cur.descText
+		if cur.language != "" {
+			j.Language = cur.language
+		}
+	}
+	keep := func(field string) bool {
+		old := src[field]
+		if IsProtected(old) {
+			return true
+		}
+		// A JSON-LD value survives a listing-only refresh that has no fresh
+		// JSON-LD provenance; fresh JSON-LD (same rank) may still update it.
+		return rank(old) > rank(j.FieldSrc[field])
+	}
+	if keep("employment_type") || (j.EmploymentType == model.EmploymentUnknown && cur.et != "" && cur.et != string(model.EmploymentUnknown)) {
 		j.EmploymentType = model.EmploymentType(cur.et)
 	}
-	if IsProtected(src["remote"]) {
+	if keep("remote") || (j.Remote == model.RemoteUnknown && cur.remote != "" && cur.remote != string(model.RemoteUnknown)) {
 		j.Remote = model.Remote(cur.remote)
 	}
-	if IsProtected(src["city"]) {
+	if keep("city") || (j.City == "" && cur.city != "") {
 		j.City = cur.city
 	}
-	if IsProtected(src["country"]) {
+	if keep("country") || (j.Country == "" && cur.country != "") {
 		j.Country = cur.country
 	}
-	if IsProtected(src["seniority"]) {
+	if keep("seniority") || (j.Seniority == "" && cur.seniority != "") {
 		j.Seniority = cur.seniority
 	}
-	if IsProtected(src["language"]) {
+	if keep("language") || (j.Language == "" && cur.language != "") {
 		j.Language = cur.language
 	}
-	if IsProtected(src["role_category"]) || j.RoleCategory == "" {
+	if keep("role_category") || j.RoleCategory == "" {
 		j.RoleCategory = cur.role
 	}
-	if IsProtected(src["deadline"]) {
+	if keep("deadline") || (j.DeadlineAt == "" && cur.deadline != "") {
 		j.DeadlineAt = cur.deadline
 	}
+	if keep("posted_at") || (j.PostedAt == "" && cur.posted != "") {
+		j.PostedAt = cur.posted
+	}
 	for _, f := range protectedFields {
-		if !IsProtected(src[f]) {
-			if v, ok := j.FieldSrc[f]; ok {
-				src[f] = v
-			}
+		if keep(f) {
+			continue
+		}
+		if v, ok := j.FieldSrc[f]; ok {
+			src[f] = v
 		}
 	}
 

@@ -65,6 +65,10 @@ func structuredSources(j model.Job, r sources.RawJob) map[string]string {
 	src := map[string]string{}
 	for _, f := range r.Structured {
 		switch f {
+		case "posted_at":
+			if j.PostedAt != "" {
+				src[f] = "jsonld"
+			}
 		case "employment_type":
 			if j.EmploymentType != model.EmploymentUnknown && j.EmploymentType == r.EmploymentHint {
 				src[f] = "jsonld"

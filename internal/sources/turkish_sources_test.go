@@ -12,7 +12,10 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
-const secretCVFirstDetail = "/mcdonald-s-turkey/maslak-1453-misafir-deneyim-lideri-is-ilanlari-1888946"
+const (
+	secretCVFirstDetail  = "/mcdonald-s-turkey/maslak-1453-misafir-deneyim-lideri-is-ilanlari-1888946"
+	secretCVSecondDetail = "/atasun-optik/optisyen-istanbul-anadolu-yakasi-is-ilanlari-1888964"
+)
 
 func serveRecorded(t *testing.T, w http.ResponseWriter, name string) {
 	t.Helper()
@@ -73,6 +76,13 @@ func TestSecretCVListAndDetail(t *testing.T) {
 	if j.EmploymentHint != model.EmploymentFullTime || j.CountryHint != "TR" {
 		t.Errorf("hints: employment=%q country=%q", j.EmploymentHint, j.CountryHint)
 	}
+	wantStructured := map[string]bool{"posted_at": true, "deadline": true, "employment_type": true, "city": true, "country": true}
+	for _, f := range j.Structured {
+		delete(wantStructured, f)
+	}
+	if len(wantStructured) != 0 {
+		t.Errorf("RawJob.Structured missing %v (got %v)", wantStructured, j.Structured)
+	}
 	second := res.Jobs[1]
 	if second.SourceID != "1888964" || second.Title != "Optisyen- İstanbul (Anadolu Yakası)" || second.Company != "Atasun Optik" {
 		t.Errorf("second job fields: %+v", second)
@@ -88,6 +98,99 @@ func TestSecretCVListAndDetail(t *testing.T) {
 	}
 	if len(res.Jobs) != 2 || res.Jobs[0].DescriptionHTML != "" {
 		t.Errorf("known fetch changed result: %+v", res.Jobs)
+	}
+}
+
+// New matching postings beyond DetailLimit must not be stored without their
+// detail; they stay unknown and are detailed on the next run.
+func TestSecretCVDetailCapProgress(t *testing.T) {
+	detailReqs := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/is-ilanlari/staj-is-ilanlari":
+			serveRecorded(t, w, "secretcv_list.html")
+		case secretCVFirstDetail, secretCVSecondDetail:
+			detailReqs[r.URL.Path]++
+			serveRecorded(t, w, "secretcv_detail.html")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	s := &SecretCV{BaseURL: srv.URL, SiteURL: "https://www.secretcv.com", DetailLimit: 1}
+	co := model.Company{
+		Slug: "secretcv", Name: "SecretCV", ATS: model.ATSSecretCV, Board: "feed",
+		Queries: []string{"is-ilanlari/staj-is-ilanlari"}, Keywords: []string{"misafir", "optisyen"},
+	}
+	res := fetchFeed(t, s, co, nil)
+	if len(res.Jobs) != 1 || res.Jobs[0].SourceID != "1888946" || res.Jobs[0].DescriptionHTML == "" {
+		t.Fatalf("first run must store only the detailed posting: %+v", res.Jobs)
+	}
+	if detailReqs[secretCVFirstDetail] != 1 || detailReqs[secretCVSecondDetail] != 0 {
+		t.Fatalf("first run detail requests: %v", detailReqs)
+	}
+	res = fetchFeed(t, s, co, map[string]bool{"1888946": true})
+	if len(res.Jobs) != 2 {
+		t.Fatalf("second run jobs = %d, want known + next new", len(res.Jobs))
+	}
+	if res.Jobs[0].SourceID != "1888946" || res.Jobs[0].DescriptionHTML != "" {
+		t.Errorf("known row refresh: %+v", res.Jobs[0])
+	}
+	if res.Jobs[1].SourceID != "1888964" || res.Jobs[1].DescriptionHTML == "" {
+		t.Errorf("second new posting must get its detail next run: %+v", res.Jobs[1])
+	}
+	if detailReqs[secretCVSecondDetail] != 1 {
+		t.Errorf("second detail requests = %v", detailReqs)
+	}
+	res = fetchFeed(t, s, co, map[string]bool{"1888946": true, "1888964": true})
+	if len(res.Jobs) != 2 || detailReqs[secretCVFirstDetail] != 1 || detailReqs[secretCVSecondDetail] != 1 {
+		t.Errorf("known-only run changed detail requests: %v", detailReqs)
+	}
+}
+
+func TestISKURDetailCapProgress(t *testing.T) {
+	detailGets := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == iskurSearchPath && r.Method == http.MethodGet:
+			serveRecorded(t, w, "iskur_form.html")
+		case r.URL.Path == iskurSearchPath && r.Method == http.MethodPost:
+			serveRecorded(t, w, "iskur_search.html")
+		case r.URL.Path == iskurDetailPath && r.Method == http.MethodGet:
+			detailGets++
+			serveRecorded(t, w, "iskur_detail.html")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	s := &ISKUR{BaseURL: srv.URL, SiteURL: "https://esube.iskur.gov.tr", DetailLimit: 1}
+	co := model.Company{
+		Slug: "iskur", Name: "İŞKUR", ATS: model.ATSISKUR, Board: "feed",
+		Queries: []string{"yazılım"}, Keywords: []string{"yazılım", "bilgi işlem"},
+	}
+	res := fetchFeed(t, s, co, nil)
+	if len(res.Jobs) != 1 || res.Jobs[0].SourceID != "00009942110" || res.Jobs[0].DescriptionHTML == "" {
+		t.Fatalf("first run must store only the detailed row: %+v", res.Jobs)
+	}
+	if detailGets != 1 {
+		t.Fatalf("first detail requests = %d, want 1", detailGets)
+	}
+	known := map[string]bool{res.Jobs[0].SourceID: true}
+	res = fetchFeed(t, s, co, known)
+	if len(res.Jobs) != 2 {
+		t.Fatalf("second run jobs = %d, want known + next new", len(res.Jobs))
+	}
+	if res.Jobs[1].Title != "Yazılım Geliştirme/Bilgisayar Yazılım Teknisyeni" || res.Jobs[1].DescriptionHTML == "" {
+		t.Errorf("next new row must get detail: %+v", res.Jobs[1])
+	}
+	if detailGets != 2 {
+		t.Errorf("second detail requests = %d, want 2", detailGets)
+	}
+	known[res.Jobs[1].SourceID] = true
+	res = fetchFeed(t, s, co, known)
+	if len(res.Jobs) != 2 || detailGets != 2 {
+		t.Errorf("known-only run jobs=%d detailGets=%d", len(res.Jobs), detailGets)
 	}
 }
 
@@ -153,8 +256,8 @@ func TestISKURSearchAndDetail(t *testing.T) {
 	if _, ok := posted["ctl04$ctlEngelli"]; ok {
 		t.Error("unchecked checkbox was submitted")
 	}
-	if len(res.Jobs) != 2 {
-		t.Fatalf("jobs = %d, want 2", len(res.Jobs))
+	if len(res.Jobs) != 1 {
+		t.Fatalf("jobs = %d, want 1 (DetailLimit 1; second matching row waits for next run)", len(res.Jobs))
 	}
 	j := res.Jobs[0]
 	if j.SourceID != "00009942110" || j.Title != "Bilgi İşlem Destek Sorumlusu" || j.Company != "İŞKUR" {
@@ -172,17 +275,12 @@ func TestISKURSearchAndDetail(t *testing.T) {
 	if !strings.Contains(j.DescriptionHTML, "Şirketimizin merkez") {
 		t.Errorf("detail description missing: %.80q", j.DescriptionHTML)
 	}
-	second := res.Jobs[1]
-	if second.Title != "Yazılım Geliştirme/Bilgisayar Yazılım Teknisyeni" {
-		t.Errorf("second row: %+v", second)
-	}
-	if second.DescriptionHTML != "" { // DetailLimit capped details at 1.
-		t.Errorf("second row got a detail beyond the cap")
-	}
-
 	// Known postings do not trigger detail requests again.
-	known := map[string]bool{res.Jobs[0].SourceID: true, res.Jobs[1].SourceID: true}
-	_ = fetchFeed(t, s, co, known)
+	known := map[string]bool{"00009942110": true, "00009941763": true}
+	res = fetchFeed(t, s, co, known)
+	if len(res.Jobs) != 2 {
+		t.Errorf("known listing refresh jobs = %d, want 2", len(res.Jobs))
+	}
 	if detailGets != 1 {
 		t.Errorf("known postings refreshed details: %d", detailGets)
 	}
