@@ -47,6 +47,17 @@ func (e *Engine) variant() string {
 	return strings.TrimSpace(e.Variant())
 }
 
+// loadProfile loads the active profile and the variant slug it belongs to
+// back-to-back, so a concurrent switch cannot pair one variant's content with
+// another variant's name in a stored package.
+func (e *Engine) loadProfile() (*profile.Profile, string, error) {
+	p, err := e.Profile()
+	if err != nil {
+		return nil, "", err
+	}
+	return p, e.variant(), nil
+}
+
 func (e *Engine) now() time.Time {
 	if e.Now != nil {
 		return e.Now()
@@ -348,7 +359,7 @@ func (g *Generator) GenerateCV(ctx context.Context, p *profile.Profile, j model.
 // its view. Letter and answers fail softly: the CV is stored either way and
 // the failure is reported in View.Warnings.
 func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, progress Progress) (*View, error) {
-	p, err := e.Profile()
+	p, variant, err := e.loadProfile()
 	if err != nil {
 		return nil, fmt.Errorf("profil okunamadı: %w", err)
 	}
@@ -367,7 +378,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if err != nil {
 		return nil, err
 	}
-	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p), ProfileVariant: e.variant(),
+	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p), ProfileVariant: variant,
 		Letter: Letter{FactIDs: []string{}}, Answers: []AnswerItem{}}
 	e.mu.Lock()
 	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
@@ -436,7 +447,8 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	if err != nil {
 		return nil, err
 	}
-	a.ProfileVariant = e.variant()
+	variant := e.variant()
+	a.ProfileVariant = variant
 	g := e.generator(ctx)
 	var warns []string
 	switch section {
