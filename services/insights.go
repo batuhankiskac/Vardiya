@@ -76,9 +76,10 @@ func (s *InsightsService) Interview(ctx context.Context, jobID int64) (*intervie
 	return s.iv.Get(ctx, jobID)
 }
 
-// GenerateInterview builds the questions (replacing an existing prep when force).
-func (s *InsightsService) GenerateInterview(ctx context.Context, jobID int64, force bool) (*interview.Prep, error) {
-	return s.iv.Generate(ctx, jobID, force)
+// GenerateInterview builds the questions in lang ("tr", "en", or "" for the
+// posting-language heuristic), replacing an existing prep when force.
+func (s *InsightsService) GenerateInterview(ctx context.Context, jobID int64, force bool, lang string) (*interview.Prep, error) {
+	return s.iv.Generate(ctx, jobID, force, lang)
 }
 
 // SaveInterviewAnswer stores the user's practice answer.

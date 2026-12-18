@@ -85,15 +85,19 @@ func newEngine(t *testing.T, f *fakeRunner) (*Engine, int64, *profile.Profile) {
 	return &Engine{Store: st, LLM: f, Profile: func() (*profile.Profile, error) { return p, nil }}, ids[0], p
 }
 
-// qs builds a model reply of n filler company questions plus the given ones.
+// reply builds a model reply of 4 filler company questions plus the given ones.
 func reply(extra ...string) string {
+	return replyAsk(`["Ekip yapısı nasıl?"]`, extra...)
+}
+
+func replyAsk(askJSON string, extra ...string) string {
 	var qs []string
 	filler := `{"kind":"company","text":"Neden biz?","why_tr":"motivasyon","skill":"","fact_ids":[],"star":{"situation_tr":"","task_tr":"","action_tr":"","result_tr":""},"prepare_tr":"Şirketi araştır."}`
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		qs = append(qs, filler)
 	}
 	qs = append(qs, extra...)
-	return `{"questions":[` + strings.Join(qs, ",") + `]}`
+	return `{"questions":[` + strings.Join(qs, ",") + `],"ask":` + askJSON + `}`
 }
 
 const goodQ = `{"kind":"technical","text":"REST servisinde sayfalamayı nasıl yaptın?","why_tr":"Go yeteneği","skill":"Go","fact_ids":["exp.atolye.b1"],
@@ -103,11 +107,11 @@ func TestGenerateGroundsAnswersOnProfileFacts(t *testing.T) {
 	ctx := context.Background()
 	f := &fakeRunner{answers: map[string]string{"interview_questions": reply(goodQ)}}
 	e, jobID, _ := newEngine(t, f)
-	prep, err := e.Generate(ctx, jobID, false)
+	prep, err := e.Generate(ctx, jobID, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(prep.Questions) != 5 || prep.Stale || prep.GeneratedBy != "fake m" {
+	if len(prep.Questions) != 5 || prep.Stale || prep.GeneratedBy != "fake m" || prep.Language != "en" {
 		t.Fatalf("prep = %+v", prep)
 	}
 	var tech, company *Question
@@ -132,7 +136,7 @@ func TestGenerateGroundsAnswersOnProfileFacts(t *testing.T) {
 		t.Errorf("prompt lacks the profile facts or the job:\n%s", f.users["interview_questions"])
 	}
 	// A second Generate without force reads the stored prep.
-	if _, err := e.Generate(ctx, jobID, false); err != nil || f.calls["interview_questions"] != 1 {
+	if _, err := e.Generate(ctx, jobID, false, ""); err != nil || f.calls["interview_questions"] != 1 {
 		t.Fatalf("calls = %d err=%v", f.calls["interview_questions"], err)
 	}
 }
@@ -142,7 +146,7 @@ func TestUnknownFactIDsAreRejected(t *testing.T) {
 	bad := strings.Replace(goodQ, `"exp.atolye.b1"`, `"exp.madeup.b7"`, 1)
 	f := &fakeRunner{answers: map[string]string{"interview_questions": reply(bad)}}
 	e, jobID, _ := newEngine(t, f)
-	_, err := e.Generate(ctx, jobID, false)
+	_, err := e.Generate(ctx, jobID, false, "")
 	if err == nil || !strings.Contains(err.Error(), "unknown fact ID") {
 		t.Fatalf("a reply citing an unknown fact ID must be rejected, got %v", err)
 	}
@@ -156,14 +160,14 @@ func TestNumbersBeyondCitedFactsAreRejected(t *testing.T) {
 	invented := strings.Replace(goodQ, "Sayfalama ve filtreleme uç noktalarını ekledim.", "Gecikmeyi %40 azalttım.", 1)
 	f := &fakeRunner{answers: map[string]string{"interview_questions": reply(invented)}}
 	e, jobID, _ := newEngine(t, f)
-	if _, err := e.Generate(ctx, jobID, false); err == nil || !strings.Contains(err.Error(), "40") {
+	if _, err := e.Generate(ctx, jobID, false, ""); err == nil || !strings.Contains(err.Error(), "40") {
 		t.Fatalf("an invented number must be rejected, got %v", err)
 	}
 	// A number the cited facts do state is fine.
 	ok := strings.Replace(goodQ, `"fact_ids":["exp.atolye.b1"]`, `"fact_ids":["exp.atolye.b2"]`, 1)
 	ok = strings.Replace(ok, "Sayfalama ve filtreleme uç noktalarını ekledim.", "CI süresini 12 dakikadan 8 dakikaya indirdim.", 1)
 	f.answers["interview_questions"] = reply(ok)
-	if _, err := e.Generate(ctx, jobID, false); err != nil {
+	if _, err := e.Generate(ctx, jobID, false, ""); err != nil {
 		t.Fatalf("numbers stated by the cited fact must pass: %v", err)
 	}
 }
@@ -175,7 +179,7 @@ func TestOutlineWithoutFactsIsDropped(t *testing.T) {
 	 "star":{"situation_tr":"Büyük bir ekipte liderdim.","task_tr":"t","action_tr":"a","result_tr":"r"},"prepare_tr":""}`
 	f := &fakeRunner{answers: map[string]string{"interview_questions": reply(fabricated)}}
 	e, jobID, _ := newEngine(t, f)
-	prep, err := e.Generate(ctx, jobID, false)
+	prep, err := e.Generate(ctx, jobID, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +196,7 @@ func TestPersistencePracticeAndFeedback(t *testing.T) {
 		"interview_feedback":  `{"summary_tr":"İyi başlangıç.","strengths_tr":["Somut"],"improve_tr":["Sonucu ekle"],"unsupported_tr":[]}`,
 	}}
 	e, jobID, _ := newEngine(t, f)
-	prep, err := e.Generate(ctx, jobID, false)
+	prep, err := e.Generate(ctx, jobID, false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +252,223 @@ func TestEmptyProfileIsRefused(t *testing.T) {
 	f := &fakeRunner{}
 	e, jobID, _ := newEngine(t, f)
 	e.Profile = func() (*profile.Profile, error) { return profile.New(), nil }
-	if _, err := e.Generate(context.Background(), jobID, false); err == nil || f.calls["interview_questions"] != 0 {
+	if _, err := e.Generate(context.Background(), jobID, false, ""); err == nil || f.calls["interview_questions"] != 0 {
 		t.Fatalf("no profile => no model call, got err=%v calls=%v", err, f.calls)
+	}
+}
+
+func TestGenerateCompanyContextLanguageAndAsk(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeRunner{answers: map[string]string{"interview_questions": replyAsk(
+		`["Ekip yapısı nasıl?","Ofisteki 40 kişilik ekip nasıl çalışıyor?"]`, goodQ)}}
+	e, jobID, _ := newEngine(t, f)
+	if err := e.Store.SyncCompanies(ctx, []model.Company{{Slug: "acme", Name: "Acme Robotics", Website: "https://acme.example",
+		ATS: model.ATSLever, Board: "acme"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Store.SetCompanyNotes(ctx, "acme", "Ofiste 40 kişilik ekip; ürün odaklı."); err != nil {
+		t.Fatal(err)
+	}
+	prep, err := e.Generate(ctx, jobID, false, "tr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := f.users["interview_questions"]
+	for _, want := range []string{"Acme Robotics", "https://acme.example", "Ofiste 40 kişilik ekip; ürün odaklı.", "Output language: Turkish (tr)"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt missing %q:\n%s", want, prompt)
+		}
+	}
+	if prep.Language != "tr" || len(prep.Ask) != 2 || prep.Ask[0] != "Ekip yapısı nasıl?" {
+		t.Fatalf("prep = %+v", prep)
+	}
+	// The company notes and the ask questions survive a reload.
+	again, err := e.Get(ctx, jobID)
+	if err != nil || again == nil || again.Language != "tr" || len(again.Ask) != 2 {
+		t.Fatalf("reloaded = %+v err=%v", again, err)
+	}
+}
+
+func TestLanguageSelectionAndHeuristic(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name string
+		lang string
+		want string
+	}{
+		{"explicit en", "en", "en"},
+		{"explicit tr", "tr", "tr"},
+		{"posting heuristic en", "", "en"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeRunner{answers: map[string]string{"interview_questions": reply(goodQ)}}
+			e, jobID, _ := newEngine(t, f)
+			prep, err := e.Generate(ctx, jobID, false, c.lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if prep.Language != c.want {
+				t.Errorf("language = %q, want %q", prep.Language, c.want)
+			}
+			name := "English"
+			if c.want == "tr" {
+				name = "Turkish"
+			}
+			if phrase := "Output language: " + name + " (" + c.want + ")"; !strings.Contains(f.users["interview_questions"], phrase) {
+				t.Errorf("prompt missing %q:\n%s", phrase, f.users["interview_questions"])
+			}
+		})
+	}
+	// Turkish posting defaults to Turkish when no language is requested.
+	f := &fakeRunner{answers: map[string]string{"interview_questions": reply(goodQ)}}
+	e, jobID, _ := newEngine(t, f)
+	if _, err := e.Store.DB().Exec(`UPDATE jobs SET language = 'tr' WHERE id = ?`, jobID); err != nil {
+		t.Fatal(err)
+	}
+	prep, err := e.Generate(ctx, jobID, false, "")
+	if err != nil || prep.Language != "tr" {
+		t.Fatalf("turkish posting heuristic: prep=%+v err=%v", prep, err)
+	}
+	// Invalid language is rejected before any model call.
+	bad := &fakeRunner{}
+	eb, badJob, _ := newEngine(t, bad)
+	if _, err := eb.Generate(ctx, badJob, false, "de"); err == nil || !strings.Contains(err.Error(), "desteklenmeyen dil") {
+		t.Fatalf("invalid language error = %v", err)
+	}
+	if bad.calls["interview_questions"] != 0 {
+		t.Errorf("invalid language must not call the model")
+	}
+}
+
+func TestAskQuestionsAreSanitizedAndBounded(t *testing.T) {
+	ctx := context.Background()
+	items := []string{"  Ekip   yapısı nasıl? ", "", "Ekip yapısı nasıl?", strings.Repeat("Uzun ", 100)}
+	for i := range 12 {
+		items = append(items, "Soru "+string(rune('A'+i))+"?")
+	}
+	b, err := json.Marshal(items)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeRunner{answers: map[string]string{"interview_questions": replyAsk(string(b), goodQ)}}
+	e, jobID, _ := newEngine(t, f)
+	prep, err := e.Generate(ctx, jobID, false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prep.Ask) != maxAsk {
+		t.Fatalf("ask len = %d, want %d: %v", len(prep.Ask), maxAsk, prep.Ask)
+	}
+	if prep.Ask[0] != "Ekip yapısı nasıl?" {
+		t.Errorf("first ask = %q", prep.Ask[0])
+	}
+	if n := len([]rune(prep.Ask[2])); n > maxAskChars {
+		t.Errorf("long ask not clipped: %d runes", n)
+	}
+	for i, s := range prep.Ask {
+		if strings.TrimSpace(s) == "" || s != strings.TrimSpace(s) || strings.Contains(s, "  ") {
+			t.Errorf("ask %d not sanitized: %q", i, s)
+		}
+	}
+}
+
+func TestInventedNumberInAskIsRejected(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeRunner{answers: map[string]string{"interview_questions": replyAsk(`["Bütçeniz 500 milyon mu?"]`, goodQ)}}
+	e, jobID, _ := newEngine(t, f)
+	if _, err := e.Generate(ctx, jobID, false, ""); err == nil || !strings.Contains(err.Error(), "500") {
+		t.Fatalf("invented number in ask must be rejected, got %v", err)
+	}
+	if p, _ := e.Get(ctx, jobID); p != nil {
+		t.Error("nothing may be stored after a rejected reply")
+	}
+}
+
+func TestOldStoredPrepWithoutNewFieldsLoads(t *testing.T) {
+	ctx := context.Background()
+	e, jobID, _ := newEngine(t, &fakeRunner{})
+	old := `{"questions":[{"id":"q1","kind":"company","text":"Neden biz?","why":"","skill":"","factIds":[],"grounded":false,
+		"star":null,"prepare":"Şirketi araştır.","answer":"","answeredAt":"",
+		"feedback":{"summary":"Eski geri bildirim","strengths":[],"improve":[],"unsupported":[],"at":"2026-12-16T10:00:00Z"}}],
+		"generatedBy":"fake m"}`
+	if err := e.Store.PutPrep(ctx, store.PrepRow{JobID: jobID, Data: old}); err != nil {
+		t.Fatal(err)
+	}
+	prep, err := e.Get(ctx, jobID)
+	if err != nil || prep == nil {
+		t.Fatalf("old prep: %+v err=%v", prep, err)
+	}
+	if prep.Ask == nil || len(prep.Ask) != 0 || prep.Language != "" {
+		t.Errorf("old prep should default ask/language: %+v", prep)
+	}
+	if len(prep.Questions) != 1 || prep.Questions[0].Feedback == nil || prep.Questions[0].Feedback.Rubric != nil {
+		t.Errorf("old feedback should load without rubric: %+v", prep.Questions)
+	}
+}
+
+func TestFeedbackRubricAndCompanyContext(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeRunner{answers: map[string]string{
+		"interview_questions": reply(goodQ),
+		"interview_feedback": `{"summary":"Güçlü ama sonuç eksik.","strengths":["Somut"],"improve":["Sonucu ekle"],"unsupported":[],
+			"rubric":{"structure":4,"evidence":5,"result":2,"clarity":4,
+			"structure_note":"STAR tamam.","evidence_note":"Olgulara dayanıyor.","result_note":"Sonuç eksik.","clarity_note":"Akıcı."}}`,
+	}}
+	e, jobID, _ := newEngine(t, f)
+	if err := e.Store.SetCompanyNotes(ctx, "acme", "Mülakatta sistem tasarımı sordular."); err != nil {
+		t.Fatal(err)
+	}
+	prep, err := e.Generate(ctx, jobID, false, "tr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	qid := prep.Questions[len(prep.Questions)-1].ID
+	if _, err := e.SaveAnswer(ctx, jobID, qid, "Sayfalama ekledim ve gecikmeyi 40 kat düşürdüm."); err != nil {
+		t.Fatal(err)
+	}
+	out, err := e.Feedback(ctx, jobID, qid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fb := out.Questions[len(out.Questions)-1].Feedback
+	if fb == nil || fb.Summary != "Güçlü ama sonuç eksik." || fb.Rubric == nil {
+		t.Fatalf("feedback = %+v", fb)
+	}
+	if fb.Rubric.Structure != 4 || fb.Rubric.Evidence != 5 || fb.Rubric.Result != 2 || fb.Rubric.Clarity != 4 ||
+		fb.Rubric.StructureNote != "STAR tamam." || fb.Rubric.ResultNote != "Sonuç eksik." {
+		t.Errorf("rubric = %+v", fb.Rubric)
+	}
+	if len(fb.Unsupported) != 1 || !strings.Contains(fb.Unsupported[0], "40") {
+		t.Errorf("number flag missing: %+v", fb.Unsupported)
+	}
+	if !strings.Contains(f.users["interview_feedback"], "Mülakatta sistem tasarımı sordular.") {
+		t.Errorf("feedback prompt lacks company notes:\n%s", f.users["interview_feedback"])
+	}
+	// Old stored feedback without rubric loads back-compatibly.
+	again, _ := e.Get(ctx, jobID)
+	if again.Questions[len(again.Questions)-1].Feedback.Rubric == nil {
+		t.Error("rubric should persist")
+	}
+}
+
+func TestFeedbackRejectsOutOfRangeRubric(t *testing.T) {
+	ctx := context.Background()
+	f := &fakeRunner{answers: map[string]string{
+		"interview_questions": reply(goodQ),
+		"interview_feedback": `{"summary":"x","strengths":[],"improve":[],"unsupported":[],
+			"rubric":{"structure":6,"evidence":3,"result":3,"clarity":3,"structure_note":"","evidence_note":"","result_note":"","clarity_note":""}}`,
+	}}
+	e, jobID, _ := newEngine(t, f)
+	prep, err := e.Generate(ctx, jobID, false, "tr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	qid := prep.Questions[len(prep.Questions)-1].ID
+	if _, err := e.SaveAnswer(ctx, jobID, qid, "Kısa cevap."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Feedback(ctx, jobID, qid); err == nil || !strings.Contains(err.Error(), "rubric structure") {
+		t.Fatalf("out-of-range rubric must be rejected, got %v", err)
 	}
 }

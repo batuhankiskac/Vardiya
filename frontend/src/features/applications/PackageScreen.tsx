@@ -157,7 +157,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
               <Building2 size={12} />
               Şirket
             </Button>
-            <InterviewDialog jobId={jobId} title={title} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
+            <InterviewDialog jobId={jobId} title={title} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
             <CompanyDialog jobId={jobId} open={dialog === "company"} onClose={() => setDialog(null)} />
           </>
         )}
