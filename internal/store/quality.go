@@ -74,6 +74,19 @@ func (s *Store) ReplaceFlags(ctx context.Context, flags map[int64][]model.JobFla
 // recently or with an unknown date) stay open. Saved/tracked/applied rows are
 // left alone. Returns the number of jobs newly closed.
 func (s *Store) CloseOldStaleJobs(ctx context.Context, now time.Time) (int, error) {
+	return s.closeOldStaleJobs(ctx, now, nil)
+}
+
+type staleCandidate struct {
+	id       int64
+	postedAt string
+}
+
+// closeOldStaleJobs selects candidates with a Go timestamp parse and then
+// re-checks every mutable condition (state, closed, flag, posted_at, tracking,
+// application) inside the guarded UPDATE. between, when set, runs between the
+// two phases so tests can reproduce a concurrent user save.
+func (s *Store) closeOldStaleJobs(ctx context.Context, now time.Time, between func() error) (int, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.posted_at
 		FROM jobs j
 		JOIN job_flags f ON f.job_id = j.id AND f.code = ?
@@ -83,23 +96,27 @@ func (s *Store) CloseOldStaleJobs(ctx context.Context, now time.Time) (int, erro
 	if err != nil {
 		return 0, err
 	}
-	var ids []int64
+	var candidates []staleCandidate
 	for rows.Next() {
-		var id int64
-		var postedAt string
-		if err := rows.Scan(&id, &postedAt); err != nil {
+		var c staleCandidate
+		if err := rows.Scan(&c.id, &c.postedAt); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		if p := model.ParseTime(postedAt); !p.IsZero() && now.Sub(p) > quality.StaleAfter {
-			ids = append(ids, id)
+		if p := model.ParseTime(c.postedAt); !p.IsZero() && now.Sub(p) > quality.StaleAfter {
+			candidates = append(candidates, c)
 		}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}
-	if len(ids) == 0 {
+	if between != nil {
+		if err := between(); err != nil {
+			return 0, err
+		}
+	}
+	if len(candidates) == 0 {
 		return 0, nil
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -107,14 +124,18 @@ func (s *Store) CloseOldStaleJobs(ctx context.Context, now time.Time) (int, erro
 		return 0, err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs SET closed = 1 WHERE id = ? AND user_state = 'new' AND closed = 0`)
+	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs SET closed = 1
+		WHERE id = ? AND user_state = 'new' AND closed = 0 AND posted_at = ?
+			AND EXISTS (SELECT 1 FROM job_flags WHERE job_id = ? AND code = ?)
+			AND NOT EXISTS (SELECT 1 FROM job_tracking WHERE job_id = ?)
+			AND NOT EXISTS (SELECT 1 FROM applications WHERE job_id = ?)`)
 	if err != nil {
 		return 0, err
 	}
 	defer stmt.Close()
 	closed := 0
-	for _, id := range ids {
-		res, err := stmt.ExecContext(ctx, id)
+	for _, c := range candidates {
+		res, err := stmt.ExecContext(ctx, c.id, c.postedAt, c.id, quality.CodeStale, c.id, c.id)
 		if err != nil {
 			return 0, err
 		}

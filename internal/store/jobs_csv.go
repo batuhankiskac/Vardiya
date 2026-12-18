@@ -15,9 +15,22 @@ var jobCSVHeader = []string{
 	"last_seen_at", "closed", "user_state", "match_score", "match_status", "notes",
 }
 
+// csvSafe neutralizes a string cell that a spreadsheet app could interpret as
+// a formula. Numeric columns are formatted separately and never pass here.
+func csvSafe(v string) string {
+	if v == "" {
+		return v
+	}
+	switch v[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + v
+	}
+	return v
+}
+
 // JobsCSV writes every job as UTF-8 CSV with an Excel-friendly BOM, a header
-// row and encoding/csv quoting. Rows are ordered by id so exports are
-// deterministic.
+// row and encoding/csv quoting. Untrusted string cells are formula-safe.
+// Rows are ordered by id so exports are deterministic.
 func (s *Store) JobsCSV(ctx context.Context, w io.Writer) (int, error) {
 	if _, err := io.WriteString(w, "\ufeff"); err != nil {
 		return 0, err
@@ -50,11 +63,11 @@ func (s *Store) JobsCSV(ctx context.Context, w io.Writer) (int, error) {
 			return n, err
 		}
 		rec := []string{
-			strconv.FormatInt(id, 10), title, company, slug, source, url, applyURL,
-			city, country, remote, employmentType, seniority,
-			roleCategory, language, postedAt, deadlineAt, firstSeenAt,
-			lastSeenAt, strconv.FormatBool(closed == 1), state,
-			strconv.FormatFloat(matchScore, 'f', -1, 64), matchStatus, notes,
+			strconv.FormatInt(id, 10), csvSafe(title), csvSafe(company), csvSafe(slug), csvSafe(source), csvSafe(url), csvSafe(applyURL),
+			csvSafe(city), csvSafe(country), csvSafe(remote), csvSafe(employmentType), csvSafe(seniority),
+			csvSafe(roleCategory), csvSafe(language), csvSafe(postedAt), csvSafe(deadlineAt), csvSafe(firstSeenAt),
+			csvSafe(lastSeenAt), strconv.FormatBool(closed == 1), csvSafe(state),
+			strconv.FormatFloat(matchScore, 'f', -1, 64), csvSafe(matchStatus), csvSafe(notes),
 		}
 		if err := cw.Write(rec); err != nil {
 			return n, err
