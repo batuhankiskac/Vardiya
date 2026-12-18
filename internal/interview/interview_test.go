@@ -46,14 +46,16 @@ type fakeRunner struct {
 	answers map[string]string
 	calls   map[string]int
 	users   map[string]string
+	systems map[string]string
 }
 
 func (f *fakeRunner) Run(_ context.Context, t llm.Task, req llm.Request) (llm.Response, error) {
 	if f.calls == nil {
-		f.calls, f.users = map[string]int{}, map[string]string{}
+		f.calls, f.users, f.systems = map[string]int{}, map[string]string{}, map[string]string{}
 	}
 	f.calls[t.Name]++
 	f.users[t.Name] = req.User
+	f.systems[t.Name] = req.System
 	raw := json.RawMessage(f.answers[t.Name])
 	if t.Validate != nil {
 		if err := t.Validate(raw); err != nil {
@@ -184,8 +186,50 @@ func TestOutlineWithoutFactsIsDropped(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := prep.Questions[len(prep.Questions)-1]
-	if q.Kind != KindBehavioral || q.Grounded || q.STAR != nil || q.Prepare != defaultPrepTR {
-		t.Errorf("ungrounded outline must be dropped: %+v", q)
+	if q.Kind != KindBehavioral || q.Grounded || q.STAR != nil || q.Prepare != wantDefaultPrepEN {
+		t.Errorf("ungrounded outline must be dropped with English fallback: %+v", q)
+	}
+}
+
+const wantDefaultPrepEN = "No profile fact supports this question. I am not inventing an answer outline: prepare a relevant project, course or experience first, then add it to your profile."
+
+func TestUngroundedPrepareFallbackFollowsLanguage(t *testing.T) {
+	ctx := context.Background()
+	noPrepare := `{"kind":"behavioral","text":"Tell me about a conflict.","why":"teamwork","skill":"","fact_ids":[],"star":{"situation":"","task":"","action":"","result":""},"prepare":""}`
+	cases := []struct {
+		name string
+		lang string
+		want string
+	}{
+		{"english", "en", wantDefaultPrepEN},
+		{"turkish", "tr", defaultPrepTR},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeRunner{answers: map[string]string{"interview_questions": reply(noPrepare)}}
+			e, jobID, _ := newEngine(t, f)
+			prep, err := e.Generate(ctx, jobID, false, c.lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			q := prep.Questions[len(prep.Questions)-1]
+			if q.Grounded || q.STAR != nil || q.Prepare != c.want {
+				t.Errorf("fallback prepare = %q, want %q (q=%+v)", q.Prepare, c.want, q)
+			}
+		})
+	}
+	// A Turkish posting with no explicit language also keeps the Turkish fallback.
+	f := &fakeRunner{answers: map[string]string{"interview_questions": reply(noPrepare)}}
+	e, jobID, _ := newEngine(t, f)
+	if _, err := e.Store.DB().Exec(`UPDATE jobs SET language = 'tr' WHERE id = ?`, jobID); err != nil {
+		t.Fatal(err)
+	}
+	prep, err := e.Generate(ctx, jobID, false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q := prep.Questions[len(prep.Questions)-1]; q.Prepare != defaultPrepTR {
+		t.Errorf("Turkish posting fallback = %q, want %q", q.Prepare, defaultPrepTR)
 	}
 }
 
@@ -470,5 +514,60 @@ func TestFeedbackRejectsOutOfRangeRubric(t *testing.T) {
 	}
 	if _, err := e.Feedback(ctx, jobID, qid); err == nil || !strings.Contains(err.Error(), "rubric structure") {
 		t.Fatalf("out-of-range rubric must be rejected, got %v", err)
+	}
+}
+
+func TestFeedbackLanguageFollowsPrep(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name         string
+		lang         string
+		promptPhrase string
+		warning      string
+		forbidden    string
+	}{
+		{"english", "en", "Output language: English (en)", "not in your profile", "profilinde"},
+		{"turkish", "tr", "Output language: Turkish (tr)", "profilinde geçmiyor", "not in your profile"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeRunner{answers: map[string]string{
+				"interview_questions": reply(goodQ),
+				"interview_feedback": `{"summary":"ok","strengths":[],"improve":[],"unsupported":[],
+					"rubric":{"structure":3,"evidence":3,"result":3,"clarity":3,"structure_note":"a","evidence_note":"b","result_note":"c","clarity_note":"d"}}`,
+			}}
+			e, jobID, _ := newEngine(t, f)
+			prep, err := e.Generate(ctx, jobID, false, c.lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			qid := prep.Questions[len(prep.Questions)-1].ID
+			if _, err := e.SaveAnswer(ctx, jobID, qid, "I reduced latency by 40 percent."); err != nil {
+				t.Fatal(err)
+			}
+			out, err := e.Feedback(ctx, jobID, qid)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(f.users["interview_feedback"], c.promptPhrase) {
+				t.Errorf("feedback prompt missing %q:\n%s", c.promptPhrase, f.users["interview_feedback"])
+			}
+			if strings.Contains(f.systems["interview_feedback"], "Write the feedback in Turkish") {
+				t.Errorf("feedback system prompt hardcodes Turkish:\n%s", f.systems["interview_feedback"])
+			}
+			fb := out.Questions[len(out.Questions)-1].Feedback
+			if fb == nil || len(fb.Unsupported) == 0 {
+				t.Fatalf("missing language warning: %+v", fb)
+			}
+			found := false
+			for _, u := range fb.Unsupported {
+				if strings.Contains(u, "40") && strings.Contains(u, c.warning) && !strings.Contains(u, c.forbidden) {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("warnings = %+v, want language %q with %q", fb.Unsupported, c.lang, c.warning)
+			}
+		})
 	}
 }

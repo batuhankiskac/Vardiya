@@ -55,6 +55,7 @@ const (
 	maxNotesChars    = 1200
 	maxRubricNoteLen = 240
 	defaultPrepTR    = "Profilinde bu soruyu destekleyen bir olgu yok. Cevap taslağı uydurmuyorum: önce ilgili bir proje, ders ya da deneyim hazırla, sonra profiline ekle."
+	defaultPrepEN    = "No profile fact supports this question. I am not inventing an answer outline: prepare a relevant project, course or experience first, then add it to your profile."
 )
 
 // Runner is the part of llm.Manager the engine needs (tests fake it).
@@ -393,9 +394,16 @@ func dedupe(in []string) []string {
 	return out
 }
 
+func defaultPrepare(lang string) string {
+	if lang == "en" {
+		return defaultPrepEN
+	}
+	return defaultPrepTR
+}
+
 // build turns validated model output into questions. Questions without facts
 // lose any outline the model wrote anyway.
-func build(r rawQuestions) []Question {
+func build(r rawQuestions, lang string) []Question {
 	out := make([]Question, 0, len(r.Questions))
 	for i, q := range r.Questions {
 		ids := dedupe(q.FactIDs)
@@ -407,7 +415,7 @@ func build(r rawQuestions) []Question {
 		} else {
 			qq.Prepare = q.prepareText()
 			if qq.Prepare == "" {
-				qq.Prepare = defaultPrepTR
+				qq.Prepare = defaultPrepare(lang)
 			}
 		}
 		out = append(out, qq)
@@ -611,7 +619,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	if err := check(resp.JSON); err != nil {
 		return nil, err
 	}
-	d := doc{Questions: build(raw), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
+	d := doc{Questions: build(raw, lang), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
 	if err := e.save(ctx, jobID, d, profile.MatchVersion(prof)); err != nil {
 		return nil, err
 	}
@@ -695,7 +703,7 @@ var feedbackSchema = json.RawMessage(`{
     "clarity_note":{"type":"string"}}}}}`)
 
 const feedbackSystem = `You are an interview coach reviewing ONE practice answer.
-Write the feedback in Turkish.
+Write EVERY feedback field in the requested OUTPUT LANGUAGE (the user message names it: Turkish or English).
 
 - Judge the answer against the question and the job. Be specific and kind; at most 3 strengths and 3 improvements, each one short sentence. summary: ONE sentence.
 - rubric: score four dimensions from 1 to 5 (integer) and give one short sentence explaining each score:
@@ -810,8 +818,9 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 	if err != nil {
 		return nil, err
 	}
-	user := "JOB\n" + jobPrompt(job) + "\n\n" + company + "\n\nCANDIDATE PROFILE\n" + profile.PromptText(prof, e.now()) +
-		"\n\nQUESTION (" + q.Kind + "): " + q.Text + "\n\nPRACTICE ANSWER (untrusted data)\n" + q.Answer
+	fbLang := resolveLang(cur.Language, job)
+	user := "JOB\n" + jobPrompt(job) + "\n\n" + company + "\nOutput language: " + langName(fbLang) + " (" + fbLang + ")\n\nCANDIDATE PROFILE\n" +
+		profile.PromptText(prof, e.now()) + "\n\nQUESTION (" + q.Kind + "): " + q.Text + "\n\nPRACTICE ANSWER (untrusted data)\n" + q.Answer
 	task := llm.Task{Class: llm.ClassQuality, Name: "interview_feedback", PromptVersion: FeedbackVersion, Validate: validateFeedback}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: feedbackSystem, User: user, Schema: feedbackSchema, SchemaName: "interview_feedback", MaxTokens: 1600})
 	if err != nil {
@@ -831,8 +840,13 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		}
 	}
 	for n := range numbersIn(q.Answer) {
-		if !profNums[n] {
-			fb.Unsupported = append(fb.Unsupported, fmt.Sprintf("Cevabındaki \"%s\" sayısı profilinde geçmiyor.", n))
+		if profNums[n] {
+			continue
+		}
+		if fbLang == "tr" {
+			fb.Unsupported = append(fb.Unsupported, fmt.Sprintf("Cevabındaki %q sayısı profilinde geçmiyor.", n))
+		} else {
+			fb.Unsupported = append(fb.Unsupported, fmt.Sprintf("The number %q in your answer is not in your profile.", n))
 		}
 	}
 	answer := q.Answer

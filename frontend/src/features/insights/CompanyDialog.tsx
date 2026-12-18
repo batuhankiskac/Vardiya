@@ -58,12 +58,12 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
 
   const saveNotes = () => {
     if (!card || saving) return;
+    const text = notes.trim();
     setSaving(true);
     setError("");
-    InsightsService.SaveCompanyNotes(card.slug, notes.trim())
+    InsightsService.SaveCompanyNotes(card.slug, text)
       .then(() => {
-        const at = nowISO();
-        setCard((c) => (c ? { ...c, notes: notes.trim(), notesUpdatedAt: at } : c));
+        setCard((c) => (c ? { ...c, notes: text, notesUpdatedAt: text ? nowISO() : "" } : c));
         setSavedAt(true);
       })
       .catch((e) => setError(errText(e)))
