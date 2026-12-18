@@ -26,21 +26,36 @@ function scoringToText(c: Scoring): ScoringText {
   };
 }
 
-function scoringFromText(t: ScoringText): Scoring {
-  const n = (v: string) => {
-    const x = Number(v);
-    return Number.isFinite(x) ? x : 0;
+function scoringFromText(t: ScoringText): { ok: true; value: Scoring } | { ok: false; error: string } {
+  const parse = (raw: string): number | null => {
+    const text = raw.trim();
+    if (text === "") return null;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : null;
   };
-  return {
-    must: n(t.must),
-    should: n(t.should),
-    nice: n(t.nice),
-    met: n(t.met),
-    partial: n(t.partial),
-    unknown: n(t.unknown),
-    notMet: n(t.notMet),
-    cap: n(t.cap),
-  };
+  const must = parse(t.must);
+  const should = parse(t.should);
+  const nice = parse(t.nice);
+  if (must === null || should === null || nice === null || must <= 0 || should <= 0 || nice <= 0) {
+    return { ok: false, error: "Puan ağırlıkları boş olamaz ve 0'dan büyük bir sayı olmalı." };
+  }
+  const met = parse(t.met);
+  const partial = parse(t.partial);
+  const unknown = parse(t.unknown);
+  const notMet = parse(t.notMet);
+  if (
+    met === null || met < 0 || met > 1 ||
+    partial === null || partial < 0 || partial > 1 ||
+    unknown === null || unknown < 0 || unknown > 1 ||
+    notMet === null || notMet < 0 || notMet > 1
+  ) {
+    return { ok: false, error: "Durum değerleri boş olamaz ve 0 ile 1 arasında olmalı (örn. 0,5)." };
+  }
+  const cap = parse(t.cap);
+  if (cap === null || !Number.isInteger(cap) || cap < 1 || cap > 100) {
+    return { ok: false, error: "Puan üst sınırı 1 ile 100 arasında bir tam sayı olmalı." };
+  }
+  return { ok: true, value: { must, should, nice, met, partial, unknown, notMet, cap } };
 }
 
 /** Matching knobs: threshold, rerank budget, provider class, embeddings and score calibration. */
@@ -86,10 +101,16 @@ export function MatchSettings() {
   };
 
   const save = async () => {
+    const parsed = scoringFromText(scoringText);
+    if (!parsed.ok) {
+      setMsg(parsed.error);
+      setMsgError(true);
+      return;
+    }
     setBusy(true);
     setMsg("");
     setMsgError(false);
-    const scoring = scoringFromText(scoringText);
+    const scoring = parsed.value;
     const next: Settings = { ...s, scoring };
     try {
       await MatchService.SaveSettings(next);
@@ -205,8 +226,8 @@ export function MatchSettings() {
           </Field>
         </div>
         <div className="grid grid-cols-2 items-end gap-3">
-          <Field label="Şart karşılanmazsa puan üst sınırı (0-100)" hint="Karşılanmayan bir şart olduğunda puan bu değeri geçemez.">
-            <Input type="number" min={0} max={100} step={1} value={scoringText.cap} onChange={(e) => setScoring("cap", e.target.value)} />
+          <Field label="Şart karşılanmazsa puan üst sınırı (1-100)" hint="Karşılanmayan bir şart olduğunda puan bu değeri geçemez.">
+            <Input type="number" min={1} max={100} step={1} value={scoringText.cap} onChange={(e) => setScoring("cap", e.target.value)} />
           </Field>
           <div>
             <Button variant="outline" disabled={busy} onClick={resetScoring}>

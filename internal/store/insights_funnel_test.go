@@ -28,6 +28,7 @@ func TestFunnelJobs(t *testing.T) {
 	b := funnelJob(t, s, "B", "greenhouse", "data")
 	c := funnelJob(t, s, "C", "lever", "software")
 	d := funnelJob(t, s, "D", "lever", "software") // no state history at all
+	e := funnelJob(t, s, "E", "lever", "software")
 
 	for _, st := range []model.UserState{model.StateSaved, model.StatePreparing, model.StateApplied, model.StateInterview} {
 		if err := s.SetUserState(ctx, a, st); err != nil {
@@ -42,13 +43,21 @@ func TestFunnelJobs(t *testing.T) {
 	if err := s.SetUserState(ctx, c, model.StateSaved); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB().Exec(`UPDATE jobs SET match_score = ? WHERE id = ?`, 82.5, a); err != nil {
+	if err := s.SetUserState(ctx, e, model.StateApplied); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB().Exec(`UPDATE jobs SET match_score = ? WHERE id = ?`, 55.0, b); err != nil {
+	if _, err := s.DB().Exec(`UPDATE jobs SET match_status = 'ranked', match_score = ? WHERE id = ?`, 82.5, a); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.DB().Exec(`UPDATE jobs SET match_score = ? WHERE id = ?`, 70.0, d); err != nil {
+	if _, err := s.DB().Exec(`UPDATE jobs SET match_status = 'ranked', match_score = ? WHERE id = ?`, 55.0, b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`UPDATE jobs SET match_status = 'ranked', match_score = ? WHERE id = ?`, 70.0, d); err != nil {
+		t.Fatal(err)
+	}
+	// Filtered-out/prefiltered rows store match_score = 0 as a placeholder;
+	// only ranked rows carry a real fit score.
+	if _, err := s.DB().Exec(`UPDATE jobs SET match_status = 'filtered_out', match_score = 0 WHERE id = ?`, e); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,8 +65,8 @@ func TestFunnelJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 4 {
-		t.Fatalf("rows = %d, want 4", len(rows))
+	if len(rows) != 5 {
+		t.Fatalf("rows = %d, want 5", len(rows))
 	}
 	byID := map[int64]FunnelJob{}
 	for _, r := range rows {
@@ -102,6 +111,11 @@ func TestFunnelJobs(t *testing.T) {
 	}
 	if rd.MatchScore == nil || *rd.MatchScore != 70 {
 		t.Errorf("D score = %v", rd.MatchScore)
+	}
+
+	re := byID[e]
+	if re.UserState != "applied" || re.MatchScore != nil {
+		t.Errorf("filtered_out row must have nil score: %+v", re)
 	}
 }
 
