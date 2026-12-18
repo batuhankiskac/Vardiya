@@ -154,7 +154,8 @@ func (c *Checker) Run(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	sent := 0
-	for _, n := range Due(Items(jobs), now) {
+	notices := append(Due(Items(jobs), now), FollowUpNotices(jobs, now)...)
+	for _, n := range notices {
 		done, err := c.Store.Notified(ctx, n.Key)
 		if err != nil {
 			return sent, err

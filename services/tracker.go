@@ -2,13 +2,18 @@ package services
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/programs"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
@@ -106,4 +111,82 @@ func (s *TrackerService) SetBackgroundEnabled(ctx context.Context, on bool) erro
 		v = "1"
 	}
 	return s.store.SetSetting(ctx, SettingBackground, v)
+}
+
+// calendarEvents collects deadline/next-action events plus the open/close
+// dates of tracked talent-program windows.
+func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.CalendarEvent, error) {
+	jobs, err := s.store.ListTracked(ctx)
+	if err != nil {
+		return nil, err
+	}
+	events := tracker.EventsFromJobs(jobs)
+	repo := &programs.Repo{DB: s.store.DB()}
+	tracked, err := repo.TrackedPrograms(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	for _, it := range tracked {
+		w := programs.NextWindow(it.Program, now)
+		label := it.Program.Company + " — " + it.Program.Name
+		conf := ""
+		if w.Confidence != programs.Verified {
+			conf = " (tahmini)"
+		}
+		addDay := func(uidSuffix, date, summary, desc string) {
+			if date == "" {
+				return
+			}
+			d, err := time.ParseInLocation(programs.DateLayout, date, time.UTC)
+			if err != nil {
+				return
+			}
+			events = append(events, tracker.CalendarEvent{
+				UID:         fmt.Sprintf("vardiya-program-%d-%s@vardiya", it.Program.ID, uidSuffix),
+				Start:       d,
+				AllDay:      true,
+				Summary:     summary,
+				Description: desc + conf,
+			})
+		}
+		addDay("open", w.Open, "Başvuru açılıyor: "+label, "Program başvuru penceresi açılıyor")
+		addDay("close", w.Close, "Son tarih: "+label, "Program başvuru penceresi kapanıyor")
+	}
+	return events, nil
+}
+
+// ExportCalendar writes deadlines, next actions and tracked program windows
+// as an RFC 5545 .ics file where the user chooses. Path is empty when the
+// dialog is cancelled. Nothing is sent anywhere.
+func (s *TrackerService) ExportCalendar(ctx context.Context) (model.CalendarExport, error) {
+	app := application.Get()
+	if app == nil {
+		return model.CalendarExport{}, errors.New("uygulama hazır değil")
+	}
+	now := time.Now()
+	events, err := s.calendarEvents(ctx)
+	if err != nil {
+		return model.CalendarExport{}, err
+	}
+	body := tracker.BuildICS(events, now)
+	dest, err := app.Dialog.SaveFile().
+		SetMessage("Takvimi kaydet").
+		SetFilename("vardiya-takvimi-"+now.Format("2006-01-02")+".ics").
+		AddFilter("iCalendar", "*.ics").
+		CanCreateDirectories(true).
+		PromptForSingleSelection()
+	if err != nil {
+		return model.CalendarExport{}, err
+	}
+	if dest == "" {
+		return model.CalendarExport{Events: len(events)}, nil
+	}
+	if !strings.EqualFold(filepath.Ext(dest), ".ics") {
+		dest += ".ics"
+	}
+	if err := os.WriteFile(dest, []byte(body), 0o644); err != nil {
+		return model.CalendarExport{}, err
+	}
+	return model.CalendarExport{Path: dest, Bytes: len(body), Events: len(events)}, nil
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, X } from "lucide-react";
+import { Download, ExternalLink, Loader2, X } from "lucide-react";
 import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
@@ -7,9 +7,10 @@ import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, isMac, noDragStyle } from "../../lib/platform";
 import { openExternal } from "../inbox/JobDetail";
-import { JobService, TrackerService, type DeadlineGroups, type TrackedJob, type WeeklySummary } from "./api";
+import { JobService, TrackerService, type CalendarExport, type DeadlineGroups, type TrackedJob, type WeeklySummary } from "./api";
 import { BoardView } from "./BoardView";
 import { DeadlinesView } from "./DeadlinesView";
+import { EmailResponsesPanel } from "./EmailResponsesPanel";
 import { TableView } from "./TableView";
 import { TrackingBox } from "./TrackingBox";
 import { WeeklyCard } from "./WeeklyCard";
@@ -29,6 +30,8 @@ export function TrackerPage({ active }: { active: boolean }) {
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [calendarMsg, setCalendarMsg] = useState("");
 
   const reload = useCallback(() => {
     Promise.all([TrackerService.ListTracked(), TrackerService.Deadlines(), TrackerService.WeeklySummary()])
@@ -45,6 +48,18 @@ export function TrackerPage({ active }: { active: boolean }) {
   useEffect(() => {
     if (active) reload();
   }, [active, reload]);
+
+  const exportCalendar = () => {
+    setExporting(true);
+    setCalendarMsg("");
+    setError("");
+    TrackerService.ExportCalendar()
+      .then((r: CalendarExport) => {
+        setCalendarMsg(r.path ? `Takvim kaydedildi: ${r.path} (${r.events} etkinlik)` : "Dışa aktarma iptal edildi.");
+      })
+      .catch((e) => setError(errText(e)))
+      .finally(() => setExporting(false));
+  };
 
   const move = (id: number, state: string) => {
     // Optimistic: the card jumps at once, reload reconciles (or reverts on error).
@@ -66,10 +81,22 @@ export function TrackerPage({ active }: { active: boolean }) {
             <Tabs variant="inline" items={views} value={view} onChange={setView} />
           </div>
           {error && <span className="text-[13px] text-risk selectable">{error}</span>}
+          <div className="ml-auto flex items-center gap-2" style={noDragStyle}>
+            {calendarMsg && (
+              <span className="max-w-[280px] truncate text-[12px] text-muted" title={calendarMsg}>
+                {calendarMsg}
+              </span>
+            )}
+            <Button size="sm" variant="outline" disabled={exporting} onClick={exportCalendar}>
+              {exporting ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
+              Takvimi dışa aktar (.ics)
+            </Button>
+          </div>
         </div>
         <div className="border-y border-grid bg-paper px-6 py-2.5">
           <WeeklyCard summary={summary} />
         </div>
+        <EmailResponsesPanel active={active} onUpdated={reload} />
         {view === "board" && <BoardView jobs={boardJobs} selectedId={selected} onSelect={setSelected} onMove={move} />}
         {view === "table" && <TableView jobs={boardJobs} selectedId={selected} onSelect={setSelected} />}
         {view === "deadlines" && <DeadlinesView data={deadlines} onSelect={setSelected} />}
