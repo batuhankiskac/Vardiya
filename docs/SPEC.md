@@ -181,6 +181,63 @@ dark and light themes.
   `no_apply_link`. Flags are hints; the inbox filter "Şüphelileri gizle" uses them. Rescans run at startup, after every fetch run and after
   e-mail imports. "Birleştir" records a row in `job_merges`: the duplicate is hidden everywhere and its links show on the kept job.
 
+## v0.7 design notes
+
+- **Application-response email tracking:** `internal/emailimport` classifies TR/EN response emails conservatively
+  (interview invitation needs invitation language; offer phrases reject "offer you an interview"; reschedule/update
+  suppresses soft-rejection; explicit ack/rejection precedence). IMAP uses a separate response state key and does not
+  restrict senders to the job-alert list (same read-only folder/config, `BODY.PEEK`, 100/check cap, 30d first lookback).
+  `services.EmailService.CheckResponses` matches applied/interview jobs by normalized company/slug/registered domain
+  (public-suffix aware) and applies only monotonic transitions through `Store.SetUserState` (`applied→interview/offer`,
+  `interview→offer`, `applied|interview→rejected`); every processed message is recorded in `email_responses` (migration
+  1001, PK `message_id`), unmatched/ambiguous messages keep `job_id=0`. Hourly background scan runs only when IMAP
+  config+password exist.
+- **Follow-ups & calendar:** applied jobs at >=7 and >=14 days since `AppliedAt` emit notices with stable keys
+  `followup:<jobID>:<appliedAt>:<milestone>` through the existing `notified` dedup; future `next_action_at` suppresses
+  them. `.ics` export is dependency-free RFC 5545 (CRLF, 75-octet UTF-8-safe folding, TEXT escaping, stable UIDs,
+  all-day DATE vs UTC times) from tracked deadlines/next actions and tracked program windows.
+- **Funnel & calibration:** `store.FunnelJobs` + `insights.Funnel` count ever-reached stages (union of current
+  `user_state` and `job_state_history.to_state`). Score buckets/threshold advice only use `match_status='ranked'` scores
+  (unranked placeholder zeros are NULL); rates use the ever-applied cohort as numerator/denominator so they stay 0..1.
+  Threshold advice requires `FunnelMinSample=10` scored applied jobs and a positive outcome. `match.ScoringConfig`
+  (must/should/nice weights >0, status values 0..1, cap 1..100; defaults 3/2/1, 1/.5/.3/0, 60) is stored in
+  `match.settings`; omitted zero legacy blocks default, partial invalid blocks are rejected. `RescoreRanked` recomputes
+  scores/capped flags from stored rubric rows without LLM calls and preserves rubric rows.
+- **Interview prep & company card:** prompts are v2 and include company name/website/notes; generation takes `lang`
+  (`tr`/`en`, empty = posting heuristic); `Prep` gains `Ask[]` (grounded, deduped, 8 max, 240 runes, invented numbers
+  rejected) and `Feedback.Rubric` (1–5 structure/evidence/result/clarity + notes, validated/sanitized); feedback prompt
+  and code warnings follow the prep language; ungrounded fallback guidance is TR or EN. Legacy stored preps/feedback
+  deserialize with new fields empty. Company card adds ever-reached counts, outcomes, recent transitions (SQL over
+  `job_state_history`) and `notesUpdatedAt`.
+- **Company watchlist:** `watched_companies(company_slug PK, company_name, created_at)` (migration 1002). SourceService
+  exposes `Watchlist/WatchCompany/UnwatchCompany`; after each fetch run (even if it returns an error/cancel after work,
+  using `context.WithoutCancel`) new open jobs for watched slugs with `first_seen_at >= runStart` notify through the
+  main-wired notifier with `notified` key `watch:<jobID>` marked only after a successful send; nil notifier does
+  nothing.
+- **Profile variants:** default profile stays `profile.yaml` (slug `main`); extra variants live at
+  `profiles/<slug>.yaml` (slug `[a-z0-9-]{1,32}`, `main`/`default` reserved), active pointer `profile.active` (atomic
+  write). `profile.File.Load/Save` transparently target the active variant; corrupt/missing active variant surfaces a
+  clear error. `ProfileService` adds `Variants/CreateVariant/SetActiveVariant/DeleteVariant` and syncs
+  `settings.profile.version` to the active variant's `MatchVersion`. `applications.profile_variant` (migration 1003)
+  captures the variant loaded at the start of generation/regeneration (never re-read after LLM calls); saves/status
+  updates preserve it. Backups include `profile.active` and valid `profiles/*.yaml` files; restore/reset clears stale
+  variant files.
+- **Sources & Youthall:** SecretCV (robots-respecting category pages only, no query/search pagination, JSON-LD details,
+  <=10 details/run, 3s host interval, jsonld provenance recorded in `RawJob.Structured`) and İŞKUR (stateless ASP.NET
+  form POST search + public detail, <=10 details, 3s interval, employer hidden → company İŞKUR) adapters; new
+  postings beyond the per-run detail cap are not stored so later runs fetch their details, and listing-only refreshes
+  preserve previously stored descriptions. Eleman.net is intentionally absent (ToS forbids copying/storage). Curated
+  Workable boards verified live 2026-12-19 added to `companies.yaml`. Scheduler: fresh DB startup runs FetchAll then
+  Youthall; scheduled refresh still attempts Youthall when FetchAll fails/busy (decision logic unit-tested with fake
+  hooks).
+- **Inbox/data polish:** `JobFilter.HideStale` excludes `stale` flags (default on in frontend; focus-job and palette
+  overrides off; old saved views keep their stored value). `qualityscan` calls `CloseOldStaleJobs` after flag replacement:
+  closes only `user_state='new'`, open, untracked, unapplied jobs having a `stale` flag and parsed `posted_at` older than
+  60 days, with the exclusions rechecked atomically in the UPDATE. Scheduled backup (`data.auto_backup_hours` 0/24/168,
+  `data.last_auto_backup`) runs from DataService startup, writes `backups/auto-*.zip` via PreBackup and prunes to the
+  newest 10. Jobs CSV export is UTF-8 BOM, 23 columns, `encoding/csv` quoting, prefixes `'` to string cells starting with
+  `= + - @` tab/CR, keeps numeric cells numeric.
+
 ## Roadmap
 
 Each version must be complete and verified (tests, vet, build, app launches and the new screens work)
