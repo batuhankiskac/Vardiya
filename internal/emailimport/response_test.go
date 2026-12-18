@@ -60,6 +60,11 @@ func TestClassifyResponsePositives(t *testing.T) {
 			ResponseRejected, "umbrella", "",
 		},
 		{
+			"rejection after interviewing",
+			parseTestMessage(t, "From: Acme HR <hr@acme.com>\nSubject: Your application\nContent-Type: text/plain\n\nThank you for interviewing with us at Acme. Unfortunately, we have decided to move forward with another candidate.\n"),
+			ResponseRejected, "acme", "",
+		},
+		{
 			"unable to offer is rejection",
 			parseTestMessage(t, "From: Hooli HR <hr@hooli.com>\nSubject: Your application\nContent-Type: text/plain\n\nDear candidate, we are unable to offer you the position at this time. Thank you for your interest.\n"),
 			ResponseRejected, "hooli", "",
@@ -68,6 +73,31 @@ func TestClassifyResponsePositives(t *testing.T) {
 			"en subject offer",
 			parseTestMessage(t, "From: Acme HR <hr@acme.com>\nSubject: Offer – Software Engineer Intern\nContent-Type: text/plain\n\nCongratulations! Your offer package is attached.\n"),
 			ResponseOffer, "acme", "",
+		},
+		{
+			"invite with questions boilerplate",
+			parseTestMessage(t, "From: Acme HR <hr@acme.com>\nSubject: Next steps\nContent-Type: text/plain\n\nWe would like to invite you to an interview for the Backend Intern role. If you have any questions, reply to this email.\n"),
+			ResponseInterview, "acme", "",
+		},
+		{
+			"offer phrased at interview",
+			parseTestMessage(t, "From: Acme HR <hr@acme.com>\nSubject: Next steps\nContent-Type: text/plain\n\nWe are delighted to offer you an interview for the Software Engineer position at Acme.\n"),
+			ResponseInterview, "acme", "",
+		},
+		{
+			"would like to offer interview",
+			parseTestMessage(t, "From: Acme HR <hr@acme.com>\nSubject: Next steps\nContent-Type: text/plain\n\nWe would like to offer you an interview for the Backend Intern role.\n"),
+			ResponseInterview, "acme", "",
+		},
+		{
+			"application received with interview mention",
+			parseTestMessage(t, "From: Acme HR <hr@acme.com>\nSubject: Your application\nContent-Type: text/plain\n\nWe received your application for the Backend Intern position. You may be contacted for an interview.\n"),
+			ResponseReceived, "acme", "",
+		},
+		{
+			"offer with thanks for applying",
+			parseTestMessage(t, "From: Initech Recruiting <recruiting@initech.com>\nSubject: Next steps\nContent-Type: text/plain\n\nThank you for applying to the Data Analyst position at Initech. We are pleased to offer you the Data Analyst position.\n"),
+			ResponseOffer, "initech", "",
 		},
 		{
 			"html only body",
@@ -144,6 +174,14 @@ func TestClassifyResponseNegatives(t *testing.T) {
 		{
 			"marketing offer with discount",
 			"From: Shop <sales@shop.example>\nSubject: Special offer\nContent-Type: text/plain\n\nMaalesef bu hafta indirimli kurslarımız var. Hemen kayıt olun!\n",
+		},
+		{
+			"rescheduled interview with unfortunately",
+			"From: Acme HR <hr@acme.com>\nSubject: Interview reschedule\nContent-Type: text/plain\n\nUnfortunately, your interview has been rescheduled to next week. We will confirm a new time.\n",
+		},
+		{
+			"tr interview update with maalesef",
+			"From: Acme HR <hr@acme.com>\nSubject: Mülakat güncellemesi\nContent-Type: text/plain\n\nMaalesef mülakatınız ertelendi. Yeni tarih için bize dönün.\n",
 		},
 		{
 			"generic thanks without application",

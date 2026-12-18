@@ -613,12 +613,39 @@ func hostOf(raw string) string {
 	return strings.ToLower(strings.TrimPrefix(u.Hostname(), "www."))
 }
 
+// multiLabelSuffixes are common public suffixes made of two labels: the
+// registrable domain of acme.com.tr is acme.com.tr, not com.tr.
+var multiLabelSuffixes = map[string]bool{
+	"com.tr": true, "org.tr": true, "net.tr": true, "gov.tr": true, "edu.tr": true,
+	"gen.tr": true, "biz.tr": true, "info.tr": true, "av.tr": true, "dr.tr": true,
+	"bel.tr": true, "pol.tr": true, "k12.tr": true,
+	"co.uk": true, "org.uk": true, "me.uk": true, "ltd.uk": true, "plc.uk": true,
+	"net.uk": true, "ac.uk": true, "gov.uk": true, "edu.uk": true,
+	"com.au": true, "net.au": true, "org.au": true, "edu.au": true, "gov.au": true,
+	"asn.au": true, "id.au": true,
+	"co.nz": true, "net.nz": true, "org.nz": true, "govt.nz": true, "ac.nz": true,
+	"com.de": true, "com.br": true, "net.br": true, "org.br": true,
+	"co.jp": true, "ne.jp": true, "or.jp": true, "ac.jp": true, "go.jp": true,
+	"co.in": true, "net.in": true, "org.in": true, "gov.in": true, "ac.in": true,
+	"co.za": true, "org.za": true, "com.mx": true, "com.sg": true, "com.hk": true,
+	"com.tw": true, "com.cn": true, "net.cn": true, "org.cn": true, "com.ar": true,
+	"com.ua": true, "com.ru": true, "co.kr": true, "or.kr": true, "ac.kr": true,
+}
+
 func registrable(host string) string {
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
 	parts := strings.Split(host, ".")
 	if len(parts) < 2 {
 		return host
 	}
-	return strings.Join(parts[len(parts)-2:], ".")
+	take := 2
+	if len(parts) >= 3 && multiLabelSuffixes[parts[len(parts)-2]+"."+parts[len(parts)-1]] {
+		take = 3
+	}
+	if len(parts) < take {
+		return host
+	}
+	return strings.Join(parts[len(parts)-take:], ".")
 }
 
 func compactKey(s string) string {
