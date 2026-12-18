@@ -134,6 +134,22 @@ func TestNormalizeAndCanonicalKey(t *testing.T) {
 	}
 }
 
+func TestNormalizeJSONLDProvenance(t *testing.T) {
+	co := model.Company{Slug: "secretcv", Name: "SecretCV", ATS: model.ATSSecretCV}
+	raw := sources.RawJob{
+		SourceID: "1", URL: "https://www.secretcv.com/x", Title: "Yazılım Mühendisi",
+		PostedAt: "2026-12-01T00:00:00Z", DeadlineAt: "2026-12-31T20:59:59Z",
+		EmploymentHint: model.EmploymentFullTime, CityHint: "İstanbul", CountryHint: "TR",
+		Structured: []string{"posted_at", "deadline", "employment_type", "city", "country"},
+	}
+	j := Normalize(co, raw)
+	for _, field := range []string{"posted_at", "deadline", "employment_type", "city", "country"} {
+		if j.FieldSrc[field] != "jsonld" {
+			t.Errorf("field_src[%s] = %q, want jsonld (all: %v)", field, j.FieldSrc[field], j.FieldSrc)
+		}
+	}
+}
+
 func TestDedup(t *testing.T) {
 	co := model.Company{Slug: "acme", Name: "Acme", ATS: model.ATSGreenhouse}
 	a := Normalize(co, sources.RawJob{SourceID: "1", URL: "https://a/1", Title: "Backend Engineer", LocationText: "Istanbul", PostedAt: "2026-12-10T00:00:00Z", DescriptionHTML: "<p>short</p>"})

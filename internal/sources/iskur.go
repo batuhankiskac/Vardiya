@@ -99,7 +99,15 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 				EmploymentHint: turkishEmploymentHint(row.WorkType),
 				DeadlineAt:     parseDotDateTRT(row.Deadline),
 			}
-			if !req.Known[rj.SourceID] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText) {
+			known := req.Known[rj.SourceID]
+			matches := MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText)
+			if !known && matches {
+				if len(fresh) >= limit {
+					// Leave beyond-cap new postings unknown until a later run:
+					// storing them detail-less would make them Known and starve
+					// them of detail forever.
+					continue
+				}
 				fresh = append(fresh, len(res.Jobs))
 			}
 			res.Jobs = append(res.Jobs, rj)
