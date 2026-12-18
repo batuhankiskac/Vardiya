@@ -4,9 +4,13 @@ import { DataService, type DataInfo, type ImportPreview } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
+import { Select } from "../../components/ui/select";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
+import { formatDateTime } from "../../lib/format";
 import { toast } from "../../lib/toast";
+import { ExportJobsCSV, GetAutoBackupInfo, SetAutoBackupHours } from "../../../bindings/github.com/batuhankiskac/vardiya/services/dataservice";
+import type { AutoBackupInfo } from "../../../bindings/github.com/batuhankiskac/vardiya/services/models";
 
 function mb(n: number): string {
   return (n / (1024 * 1024)).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " MB";
@@ -35,6 +39,7 @@ type Pending = { kind: "import" | "reset"; preBackup: string } | null;
  */
 export function DataSection() {
   const [info, setInfo] = useState<DataInfo | null>(null);
+  const [auto, setAuto] = useState<AutoBackupInfo | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [resetStep, setResetStep] = useState<0 | 1 | 2>(0);
   const [resetText, setResetText] = useState("");
@@ -45,6 +50,9 @@ export function DataSection() {
   const load = useCallback(() => {
     DataService.Info()
       .then(setInfo)
+      .catch(() => {});
+    GetAutoBackupInfo()
+      .then(setAuto)
       .catch(() => {});
   }, []);
   useEffect(load, [load]);
@@ -70,6 +78,19 @@ export function DataSection() {
         `Yedek kaydedildi (${mb(r.bytes)}, ${r.jobs.toLocaleString("tr-TR")} ilan${r.hasProfile ? ", profil" : ""}${r.applications ? `, ${r.applications} başvuru dosyası` : ""}).`,
         "success",
       );
+    });
+
+  const exportCsv = () =>
+    run("csv", async () => {
+      const r = await ExportJobsCSV();
+      if (!r.path) return;
+      toast(`${r.jobs.toLocaleString("tr-TR")} ilan CSV olarak kaydedildi (${r.bytes.toLocaleString("tr-TR")} bayt).`, "success");
+    });
+
+  const changeAutoHours = (v: string) =>
+    run("auto", async () => {
+      await SetAutoBackupHours(Number(v));
+      toast(Number(v) === 0 ? "Otomatik yedek kapatıldı." : `Otomatik yedek ${v === "24" ? "günlük" : "haftalık"} olarak ayarlandı.`, "success");
     });
 
   const pick = () =>
@@ -143,12 +164,37 @@ export function DataSection() {
             <Upload size={13} /> Yedekten yükle…
           </Button>
         </Row>
+        <Row title="CSV dışa aktar" hint="Tüm ilanlar (notlar ve eşleştirme puanı dahil) UTF-8 CSV olarak kaydedilir; Excel uyumluluğu için BOM eklenir.">
+          <Button variant="outline" disabled={busy !== ""} onClick={exportCsv}>
+            <Download size={13} /> İlanları CSV olarak dışa aktar…
+          </Button>
+        </Row>
+        <Row
+          title="Otomatik yedek"
+          hint={
+            auto
+              ? `Son otomatik yedek: ${auto.last ? formatDateTime(auto.last) : "henüz yok"}. Yedekler Veri klasöründeki backups/ altına auto-*.zip olarak yazılır; API anahtarları yedeğe girmez ve son 10 otomatik yedek saklanır.`
+              : "Yedekler Veri klasöründeki backups/ altına auto-*.zip olarak yazılır; API anahtarları yedeğe girmez ve son 10 otomatik yedek saklanır."
+          }
+        >
+          <Select
+            className="w-[120px]"
+            value={String(auto?.hours ?? 0)}
+            disabled={busy !== ""}
+            onValueChange={changeAutoHours}
+            options={[
+              { value: "0", label: "Kapalı" },
+              { value: "24", label: "Günlük" },
+              { value: "168", label: "Haftalık" },
+            ]}
+          />
+        </Row>
         <Row title="Veri klasörü" hint={info?.dir ?? ""}>
           <Button variant="outline" onClick={() => DataService.OpenDataFolder().catch((e) => setError(errText(e)))}>
             <FolderOpen size={13} /> Aç
           </Button>
         </Row>
-        <Row title="Otomatik yedekler" hint={info && (info.backups ?? []).length > 0 ? `${(info.backups ?? []).length} adet (içe aktarma/sıfırlama öncesi alınanlar)` : "Henüz yok"}>
+        <Row title="Otomatik yedekler" hint={info && (info.backups ?? []).length > 0 ? `${(info.backups ?? []).length} adet (içe aktarma/sıfırlama/planlı yedekler)` : "Henüz yok"}>
           <Button variant="outline" onClick={() => DataService.OpenBackupsFolder().catch((e) => setError(errText(e)))}>
             <FolderOpen size={13} /> Aç
           </Button>

@@ -100,6 +100,9 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	if f.HideSuspicious {
 		where = append(where, "j.id NOT IN (SELECT job_id FROM job_flags WHERE code = 'suspicious')")
 	}
+	if f.HideStale {
+		where = append(where, "j.id NOT IN (SELECT job_id FROM job_flags WHERE code = 'stale')")
+	}
 	if f.HideClosed {
 		where = append(where, "j.closed = 0")
 	}

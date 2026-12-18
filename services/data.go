@@ -1,20 +1,64 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/backup"
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
+
+const (
+	// settingAutoBackupHours is the scheduled backup interval in hours:
+	// 0 = off, 24 = daily, 168 = weekly.
+	settingAutoBackupHours = "data.auto_backup_hours"
+	// settingLastAutoBackup is when the scheduler last wrote an auto backup
+	// (model.TimeFormat).
+	settingLastAutoBackup = "data.last_auto_backup"
+	// autoBackupCheckInterval is how often the scheduler checks if a backup
+	// is due while the app runs.
+	autoBackupCheckInterval = 10 * time.Minute
+	// autoBackupKeep is how many auto-*.zip archives are kept.
+	autoBackupKeep = 10
+)
+
+// AutoBackupDue reports whether a scheduled backup should run now for the
+// stored interval in hours and the last run timestamp. 0 disables backups;
+// a never-run or unreadable timestamp is due as soon as backups are enabled.
+func AutoBackupDue(last string, hours int, now time.Time) bool {
+	if hours <= 0 {
+		return false
+	}
+	t := model.ParseTime(last)
+	if t.IsZero() {
+		return true
+	}
+	return !now.Before(t.Add(time.Duration(hours) * time.Hour))
+}
+
+func validAutoBackupHours(hours int) bool {
+	return hours == 0 || hours == 24 || hours == 168
+}
+
+// AutoBackupInfo is the scheduled backup setting and last run shown in the
+// Veri section.
+type AutoBackupInfo struct {
+	Hours int    `json:"hours"`
+	Last  string `json:"last"` // model.TimeFormat or "" when never run
+}
 
 // DataService serves Settings → Veri: export, import, reset and the data
 // folder. Imports and resets cannot swap the open database, so they are
@@ -71,6 +115,123 @@ func (s *DataService) Info() DataInfo {
 		b = []string{}
 	}
 	return DataInfo{Dir: s.dataDir, Backups: b, Pending: backup.HasPending(s.dataDir)}
+}
+
+// ServiceStartup runs the scheduled auto-backup check shortly after launch
+// and then periodically while the app runs; the loop ends with ctx.
+func (s *DataService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	go func() {
+		select {
+		case <-time.After(10 * time.Second):
+		case <-ctx.Done():
+			return
+		}
+		tick := time.NewTicker(autoBackupCheckInterval)
+		defer tick.Stop()
+		for {
+			if err := s.runAutoBackup(ctx, time.Now()); err != nil && !errors.Is(err, context.Canceled) {
+				slog.Warn("auto backup", "err", err)
+			}
+			select {
+			case <-tick.C:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return nil
+}
+
+func (s *DataService) autoBackupHours(ctx context.Context) (int, error) {
+	v, err := s.store.GetSetting(ctx, settingAutoBackupHours)
+	if errors.Is(err, store.ErrNoSetting) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || !validAutoBackupHours(n) {
+		return 0, nil
+	}
+	return n, nil
+}
+
+// GetAutoBackupInfo returns the scheduled interval and last auto backup time.
+func (s *DataService) GetAutoBackupInfo(ctx context.Context) (AutoBackupInfo, error) {
+	hours, err := s.autoBackupHours(ctx)
+	if err != nil {
+		return AutoBackupInfo{}, err
+	}
+	last, err := s.store.GetSetting(ctx, settingLastAutoBackup)
+	if errors.Is(err, store.ErrNoSetting) {
+		last, err = "", nil
+	}
+	if err != nil {
+		return AutoBackupInfo{}, err
+	}
+	return AutoBackupInfo{Hours: hours, Last: last}, nil
+}
+
+// SetAutoBackupHours sets the scheduled backup interval: 0 (off), 24
+// (daily) or 168 (weekly).
+func (s *DataService) SetAutoBackupHours(ctx context.Context, hours int) error {
+	if !validAutoBackupHours(hours) {
+		return errors.New("otomatik yedek aralığı 0, 24 ya da 168 saat olmalı")
+	}
+	return s.store.SetSetting(ctx, settingAutoBackupHours, strconv.Itoa(hours))
+}
+
+// runAutoBackup writes one auto backup when the configured interval is due,
+// prunes old auto backups and records the run time.
+func (s *DataService) runAutoBackup(ctx context.Context, now time.Time) error {
+	info, err := s.GetAutoBackupInfo(ctx)
+	if err != nil {
+		return err
+	}
+	if !AutoBackupDue(info.Last, info.Hours, now) {
+		return nil
+	}
+	if _, err := backup.PreBackup(ctx, s.store.DB(), s.dataDir, s.version, "auto"); err != nil {
+		return err
+	}
+	if err := s.store.SetSetting(ctx, settingLastAutoBackup, model.FormatTime(now)); err != nil {
+		return err
+	}
+	return backup.PruneAutoBackups(s.dataDir, autoBackupKeep)
+}
+
+// ExportJobsCSV asks where to save, then writes every job as UTF-8 CSV
+// (notlar ve eşleştirme puanı dahil).
+func (s *DataService) ExportJobsCSV(ctx context.Context) (ExportResult, error) {
+	app := application.Get()
+	if app == nil {
+		return ExportResult{}, errors.New("uygulama hazır değil")
+	}
+	dest, err := app.Dialog.SaveFile().
+		SetMessage("İlanları CSV olarak kaydet").
+		SetFilename("vardiya-ilanlari-" + time.Now().Format("2006-01-02") + ".csv").
+		AddFilter("CSV", "*.csv").
+		CanCreateDirectories(true).
+		PromptForSingleSelection()
+	if err != nil {
+		return ExportResult{}, err
+	}
+	if dest == "" {
+		return ExportResult{}, nil
+	}
+	if !strings.EqualFold(filepath.Ext(dest), ".csv") {
+		dest += ".csv"
+	}
+	var buf bytes.Buffer
+	n, err := s.store.JobsCSV(ctx, &buf)
+	if err != nil {
+		return ExportResult{}, err
+	}
+	if err := os.WriteFile(dest, buf.Bytes(), 0o644); err != nil {
+		return ExportResult{}, err
+	}
+	return ExportResult{Path: dest, Bytes: int64(buf.Len()), Jobs: n}, nil
 }
 
 // ExportBackup asks where to save, then writes the zip (database copy,

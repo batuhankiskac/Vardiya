@@ -92,3 +92,55 @@ func TestScanFlagsFilterAndMerge(t *testing.T) {
 		t.Errorf("after unmerge total = %d", again.Total)
 	}
 }
+
+func TestScanAutoClosesOldUntouchedStaleJobs(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	old := job("acme", "Acme", "Old Intern", "lever")
+	old.CanonicalKey = "acme|old intern|istanbul"
+	old.PostedAt = model.FormatTime(now.Add(-90 * 24 * time.Hour))
+	recent := job("beta", "Beta", "Recent Intern", "lever")
+	recent.CanonicalKey = "beta|recent intern|istanbul"
+	recent.PostedAt = model.FormatTime(now.Add(-30 * 24 * time.Hour))
+	unknown := job("gamma", "Gamma", "Undated Intern", "lever")
+	unknown.CanonicalKey = "gamma|undated intern|istanbul"
+	ids, _, err := st.UpsertJobs(ctx, model.FormatTime(now.Add(-24*time.Hour)), []model.Job{old, recent, unknown})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Run(ctx, st, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Counts["stale"] != 1 || res.Closed != 1 {
+		t.Fatalf("result = %+v, want stale 1 and closed 1", res)
+	}
+	oldJob, err := st.GetJob(ctx, ids[0])
+	if err != nil || !oldJob.Closed {
+		t.Fatalf("old job closed = %v, err=%v", oldJob.Closed, err)
+	}
+	for _, id := range ids[1:] {
+		j, err := st.GetJob(ctx, id)
+		if err != nil || j.Closed {
+			t.Errorf("job %d closed = %v, err=%v; want open", id, j.Closed, err)
+		}
+	}
+	// The closed job is still reachable when the user turns off hideClosed.
+	all, err := st.ListJobs(ctx, model.JobFilter{}, model.Page{})
+	if err != nil || all.Total != 3 {
+		t.Fatalf("list all = %d, %v", all.Total, err)
+	}
+	openOnly, err := st.ListJobs(ctx, model.JobFilter{HideClosed: true}, model.Page{})
+	if err != nil || openOnly.Total != 2 {
+		t.Fatalf("hide closed = %d, %v", openOnly.Total, err)
+	}
+	hideStale, err := st.ListJobs(ctx, model.JobFilter{HideStale: true}, model.Page{})
+	if err != nil || hideStale.Total != 2 {
+		t.Fatalf("hide stale = %d, %v", hideStale.Total, err)
+	}
+}

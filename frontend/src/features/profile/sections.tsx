@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
+import { CopyButton } from "../../components/CopyButton";
 import { experienceTypeLabels, langLevelOptions, roleLabels, skillLevelLabels, typeLabels } from "../../lib/labels";
 import { BulletsEditor } from "./BulletsEditor";
 import { CardList, Field, IdTag, NumberInput, TagsInput, TextArea, Toolbar, moved } from "./fields";
@@ -364,9 +365,12 @@ export function AnswersSection({ p, set }: SectionProps) {
           <Field label="Sık sorulan soru">
             <Input value={e.question} placeholder="Ne zaman çalışmaya başlayabilirsiniz?" onChange={(ev) => u({ question: ev.target.value })} />
           </Field>
-          <Field label="Cevabın">
-            <TextArea rows={2} value={e.answer} onChange={(ev) => u({ answer: ev.target.value })} />
-          </Field>
+          <div className="flex items-end gap-2">
+            <Field label="Cevabın" className="flex-1">
+              <TextArea rows={2} value={e.answer} onChange={(ev) => u({ answer: ev.target.value })} />
+            </Field>
+            <CopyButton text={e.answer} />
+          </div>
         </div>
       )}
     />

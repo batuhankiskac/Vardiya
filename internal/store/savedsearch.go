@@ -104,7 +104,7 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 		}
 		if err := json.Unmarshal([]byte(raw), &ss.Filter); err != nil {
 			// A corrupt filter should not hide the other views; show it as "match all".
-			ss.Filter = model.JobFilter{HideClosed: true}
+			ss.Filter = model.JobFilter{HideClosed: true, HideStale: true}
 		}
 		ss.Filter = normalizeFilter(ss.Filter)
 		out = append(out, ss)

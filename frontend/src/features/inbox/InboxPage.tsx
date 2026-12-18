@@ -94,13 +94,14 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   useEffect(() => {
     if (!focusJob) return;
     wanted.current = { id: focusJob.id, until: Date.now() + 4000 };
-    // Override every filter that could hide the job: closed, hidden, any user
+    // Override every filter that could hide the job: closed, stale, hidden, any user
     // state and suspicious-flagged postings. Callers (Insights, Bugün, palette)
     // may not know the job's current state, so all states are listed explicitly.
     const f = {
       ...defaultFilter(),
       hideClosed: false,
       hideSuspicious: false,
+      hideStale: false,
       query: focusJob.title,
       states: Object.values(model.UserState).filter((v) => v !== ""),
     };

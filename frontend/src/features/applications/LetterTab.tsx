@@ -7,7 +7,8 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
-import { ConfirmButton, CopyButton, Flags } from "./shared";
+import { CopyButton } from "../../components/CopyButton";
+import { ConfirmButton, Flags } from "./shared";
 
 interface Props {
   jobId: number;

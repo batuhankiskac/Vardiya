@@ -106,3 +106,32 @@ func TestSavedSearchNewSinceLastViewed(t *testing.T) {
 		t.Fatal("expected error for unknown id")
 	}
 }
+
+func TestSavedSearchCorruptFallbackAndOldFilter(t *testing.T) {
+	s := openTest(t)
+	// Corrupt JSON falls back to the default hide flags including hideStale.
+	if _, err := s.DB().Exec(`INSERT INTO saved_searches(name, filter, created_at, last_viewed_at, sort) VALUES (?, ?, ?, ?, 0)`,
+		"Bozuk", "{bad json", "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	// A saved filter from before hideStale existed keeps the zero value.
+	if _, err := s.DB().Exec(`INSERT INTO saved_searches(name, filter, created_at, last_viewed_at, sort) VALUES (?, ?, ?, ?, 1)`,
+		"Eski", `{"hideClosed":true,"sort":"newest"}`, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.ListSavedSearches(ctx)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list = %v, %v", list, err)
+	}
+	byName := map[string]model.JobFilter{}
+	for _, v := range list {
+		byName[v.Name] = v.Filter
+	}
+	bad := byName["Bozuk"]
+	if !bad.HideClosed || !bad.HideStale {
+		t.Errorf("corrupt fallback = %+v, want hideClosed and hideStale", bad)
+	}
+	if byName["Eski"].HideStale {
+		t.Errorf("old saved filter gained hideStale: %+v", byName["Eski"])
+	}
+}

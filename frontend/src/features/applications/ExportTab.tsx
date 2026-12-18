@@ -1,35 +1,16 @@
 import { useState } from "react";
-import { Check, Copy, FileText, Languages, Loader2, UserRound } from "lucide-react";
+import { FileText, Languages, Loader2, UserRound } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
-import { copyText } from "../../lib/clipboard";
+import { CopyButton } from "../../components/CopyButton";
 import { errText } from "../../lib/errors";
 import { Flags } from "./shared";
 
 interface Props {
   jobId: number;
   view: apply.View;
-}
-
-function CopyButton({ text, label = "Kopyala" }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <Button
-      size="sm"
-      variant="outline"
-      disabled={!text}
-      onClick={() => {
-        copyText(text);
-        setDone(true);
-        setTimeout(() => setDone(false), 1400);
-      }}
-    >
-      {done ? <Check size={12} /> : <Copy size={12} />}
-      {done ? "Kopyalandı" : label}
-    </Button>
-  );
 }
 
 /** Export extras: plain-text CV, LinkedIn suggestion, CV in the other language. */

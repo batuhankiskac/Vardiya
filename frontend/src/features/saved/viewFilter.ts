@@ -16,6 +16,7 @@ export const defaultFilter = (): model.JobFilter => ({
   minScore: 0,
   hideFilteredOut: false,
   hideSuspicious: false,
+  hideStale: true,
 });
 
 /** Fills missing array fields (Go nil slices arrive as null) so the filter panel can read them. */
