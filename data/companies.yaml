@@ -115,6 +115,44 @@ companies:
     note: "Seyahat platformu, İstanbul. Doğrulama: 2 ilan, 2 Türkiye."
     website: https://careers.obilet.com
 
+  # --- Workable Trusted companies verified 2026-12-19 --------------------
+  - slug: vertigogames
+    name: Vertigo Games
+    ats: workable
+    board: vertigogames
+    country: TR
+    note: "Oyun stüdyosu, İstanbul. Doğrulama (2026-12-19): 24 ilan, 24 Türkiye (İstanbul); 7 erken kariyer (Game Developer Intern/New Grad, Product Intern, Product Specialist New Grad)."
+    website: https://apply.workable.com/vertigogames/
+  - slug: rapsodo
+    name: Rapsodo
+    ats: workable
+    board: rapsodo
+    country: SG
+    countries: [TR]
+    note: "Spor teknolojisi; İzmir/Ankara Ar-Ge. Doğrulama (2026-12-19): 37 ilan, 10 Türkiye (9 İzmir, 1 Ankara); Research Intern + Backend/DevOps/Godot/Computer Vision."
+    website: https://apply.workable.com/rapsodo/
+  - slug: oredata
+    name: Oredata Yazılım
+    ats: workable
+    board: oredata
+    country: TR
+    note: "Yazılım danışmanlığı, İstanbul. Doğrulama (2026-12-19): 6 ilan, hepsi Türkiye (İstanbul); Java Full Stack, AI/Data, Azure/SAP."
+    website: https://apply.workable.com/oredata/
+  - slug: complead
+    name: Complead
+    ats: workable
+    board: complead
+    country: TR
+    note: "Eski Sanction Scanner; uyum/regtech, Üsküdar İstanbul. Doğrulama (2026-12-19): 2 ilan, 2 Türkiye (Growth Engineer, Product Owner)."
+    website: https://apply.workable.com/complead/
+  - slug: hyperlab
+    name: Hyperlab
+    ats: workable
+    board: hyperlab
+    country: TR
+    note: "Uzaktan ürün ekibi. Doğrulama (2026-12-19): 1 ilan, Product Intern (uzaktan Türkiye)."
+    website: https://apply.workable.com/hyperlab/
+
   # --- Remote-first: hire across many countries (check each posting) ------
   - slug: gitlab
     name: GitLab
@@ -247,6 +285,24 @@ companies:
     website: https://www.kariyer.net/is-ilanlari
     queries: ["stajyer yazılım", "yazılım stajı", "junior yazılım", "yeni mezun yazılım", "yazılım mühendisi stajyer", "stajyer bilgi işlem"]
     keywords: [yazılım, yazilim, software, developer, geliştirici, programcı, mühendis, bilgi işlem, bilişim, it, bt, frontend, backend, full stack, fullstack, mobil, android, ios, devops, siber, veri, data, yapay zeka, test, qa, sistem, network]
+  - slug: secretcv
+    name: SecretCV
+    ats: secretcv
+    board: feed
+    country: TR
+    note: "Türkiye iş ilanları sitesi; robots.txt arama ve sayfalama sorgularını kapatıyor, izinli kategori sayfalarının ilk sayfası ve ilan detayları (schema.org JobPosting JSON-LD) okunur. İlanların çoğu mavi yakalı; yazılım anahtar kelimeleri süzer. İşveren karttan, açıklama/tarih/bitiş detaydan gelir."
+    website: https://www.secretcv.com/is-ilanlari
+    queries: ["is-ilanlari/staj-is-ilanlari", "is-ilanlari/yeni-mezun-is-ilanlari", "is-ilanlari/istanbul-is-ilanlari"]
+    keywords: [yazılım, yazilim, software, developer, geliştirici, gelistirici, programcı, programci, mühendis, muhendis, bilgi işlem, bilisim, bilişim, bilgisayar, it, bt, frontend, backend, full stack, fullstack, mobil, android, ios, devops, siber, veri, data, yapay zeka, test, qa, sistem, network]
+  - slug: iskur
+    name: İŞKUR
+    ats: iskur
+    board: feed
+    country: TR
+    note: "Türkiye İş Kurumu açık iş ilanları (esube.iskur.gov.tr); robots izinli, üyelik/captcha yok. ASP.NET arama formu gizli ViewState ile POST edilir; her aramada ilk sayfa (15 ilan) okunur. İşveren adı üyeliksiz gizli olduğundan ilanlar İŞKUR adıyla kaydedilir; açıklama herkese açık detaydan alınır."
+    website: https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx
+    queries: [yazılım, bilişim, stajyer]
+    keywords: [yazılım, yazilim, software, developer, geliştirici, gelistirici, programcı, programci, mühendis, muhendis, bilgi işlem, bilisim, bilişim, bilgisayar, it, bt, frontend, backend, full stack, fullstack, mobil, android, ios, devops, siber, veri, data, yapay zeka, test, qa, sistem, network]
   - slug: remotive
     name: Remotive
     ats: remotive

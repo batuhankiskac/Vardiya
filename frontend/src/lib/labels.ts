@@ -32,6 +32,8 @@ export const sourceLabels: Record<string, string> = {
   weworkremotely: "We Work Remotely",
   hackernews: "HN Who is hiring",
   kariyer: "Kariyer.net",
+  secretcv: "SecretCV",
+  iskur: "İŞKUR",
   "email:linkedin": "LinkedIn (e-posta)",
   "email:indeed": "Indeed (e-posta)",
   "email:glassdoor": "Glassdoor (e-posta)",
@@ -45,6 +47,8 @@ export const aggregatorSources = ["remotive", "remoteok", "arbeitnow", "himalaya
 /** What the per-source "queries" list means for a source (hidden when absent). */
 export const queryLabels: Record<string, { title: string; hint: string }> = {
   kariyer: { title: "Arama ifadeleri", hint: "Her satır ayrı bir Kariyer.net araması (örn. stajyer yazılım istanbul). Aramalar ≥2,5 sn arayla yapılır." },
+  secretcv: { title: "Kategori sayfaları", hint: "Her satır ayrı bir SecretCV liste yolu (örn. is-ilanlari/staj-is-ilanlari). Yalnızca is-ilanlari/ altındaki yollar; arama ve sayfalama sorguları robots.txt gereği kullanılmaz." },
+  iskur: { title: "Arama ifadeleri", hint: "Her satır ayrı bir İŞKUR açık iş ilanı araması (örn. yazılım). İlk sayfa (15 ilan) ve anahtar kelimeye uyan ilanların detayı okunur." },
   himalayas: { title: "Arama ifadeleri", hint: "Her satır ayrı bir Himalayas araması." },
   remotive: { title: "Kategoriler", hint: "Remotive kategori kodları (software-dev, data, devops, qa ...)." },
   weworkremotely: { title: "RSS kategorileri", hint: "weworkremotely.com/categories/<ad>.rss içindeki ad (remote-programming-jobs ...)." },

@@ -29,6 +29,32 @@ func TestEmbeddedCompanies(t *testing.T) {
 	}
 }
 
+func TestEmbeddedTurkishPlatformsAndWorkable(t *testing.T) {
+	list, err := Companies()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bySlug := map[string]model.Company{}
+	for _, c := range list {
+		bySlug[c.Slug] = c
+	}
+	for slug, ats := range map[string]model.ATS{"secretcv": model.ATSSecretCV, "iskur": model.ATSISKUR} {
+		c, ok := bySlug[slug]
+		if !ok || c.ATS != ats || !ats.IsFeed() || ats.Kind() != model.KindPlatform {
+			t.Errorf("%s: %+v present=%v", slug, c, ok)
+		}
+		if len(c.Queries) == 0 || len(c.Keywords) == 0 {
+			t.Errorf("%s: missing default queries/keywords", slug)
+		}
+	}
+	for _, slug := range []string{"vertigogames", "rapsodo", "oredata", "complead", "hyperlab"} {
+		c, ok := bySlug[slug]
+		if !ok || c.ATS != model.ATSWorkable || c.Board == "" || c.Note == "" {
+			t.Errorf("workable board %s: %+v present=%v", slug, c, ok)
+		}
+	}
+}
+
 func TestParseCompaniesValidation(t *testing.T) {
 	if _, err := ParseCompanies([]byte("companies:\n  - {slug: a, name: A, ats: lever, board: a}\n  - {slug: a, name: B, ats: lever, board: b}\n")); err == nil {
 		t.Error("duplicate slug accepted")

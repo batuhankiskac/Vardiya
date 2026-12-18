@@ -137,11 +137,52 @@ func (s *SourceService) SetAutoRefreshHours(ctx context.Context, hours int) erro
 // restart continues the interval instead of restarting it.
 const settingLastFullFetch = "sources.last_full_fetch"
 
-// startScheduler runs the auto-refresh loop until ctx ends. The interval is
-// read on every tick so a change in the UI applies without a restart. The
-// decision logic lives in collect.Scheduler (unit tested with a fake clock).
-func (s *SourceService) startScheduler(ctx context.Context) {
-	sch := collect.NewScheduler(collect.Scheduler{
+// refreshHooks are the steps of one scheduled/full refresh pass. They are
+// injected so tests can cover ordering and error continuation without sleep
+// or network calls.
+type refreshHooks struct {
+	fetchAll      func(context.Context) error
+	waitIdle      func(context.Context)
+	fetchYouthall func() error
+}
+
+// scheduleRefresh runs "fetch all -> wait idle -> Youthall". Youthall is
+// still attempted when FetchAll fails or reports a run already active; in the
+// busy case the existing run is waited for first so the two never overlap.
+// An already-running Youthall is skipped (not an error). Errors are joined
+// and returned for logging/tests; collect.Scheduler treats the pass as one
+// attempt either way, so a failure cannot cause a hot retry loop.
+func scheduleRefresh(ctx context.Context, h refreshHooks) error {
+	var errAll error
+	if h.fetchAll != nil {
+		errAll = h.fetchAll(ctx)
+	}
+	busy := errors.Is(errAll, ErrFetchRunning)
+	if busy {
+		errAll = nil
+	}
+	if h.waitIdle != nil && (errAll == nil || busy) {
+		h.waitIdle(ctx)
+	}
+	if ctx.Err() != nil {
+		return errors.Join(errAll, ctx.Err())
+	}
+	var errYT error
+	if h.fetchYouthall != nil {
+		errYT = h.fetchYouthall()
+		if errors.Is(errYT, ErrFetchRunning) {
+			errYT = nil
+		}
+	}
+	return errors.Join(errAll, errYT)
+}
+
+// newScheduler builds the auto-refresh scheduler over this service's store
+// and collectors. The interval is read on every tick so a change in the UI
+// applies without a restart; the decision logic lives in collect.Scheduler
+// (unit tested with a fake clock).
+func (s *SourceService) newScheduler() *collect.Scheduler {
+	return collect.NewScheduler(collect.Scheduler{
 		Now:   time.Now,
 		Hours: s.AutoRefreshHours,
 		LastRun: func(ctx context.Context) (time.Time, bool) {
@@ -153,14 +194,13 @@ func (s *SourceService) startScheduler(ctx context.Context) {
 			return t, err == nil
 		},
 		Busy: func() bool { return s.collector.Progress().Running || s.ytRunning.Load() },
-		Run: func(ctx context.Context) error {
-			if err := s.FetchAll(); err != nil {
-				return err
-			}
-			s.waitIdle(ctx)
-			return s.FetchYouthall()
-		},
+		Run:  s.runScheduledRefresh,
 	})
+}
+
+// startScheduler runs the auto-refresh loop until ctx ends.
+func (s *SourceService) startScheduler(ctx context.Context) {
+	sch := s.newScheduler()
 	t := time.NewTicker(time.Minute)
 	go func() {
 		defer t.Stop()

@@ -198,6 +198,8 @@ func DefaultRegistry() Registry {
 		&WeWorkRemotely{BaseURL: "https://weworkremotely.com"},
 		&HackerNews{BaseURL: "https://hn.algolia.com"},
 		&Kariyer{BaseURL: "https://candidatewebapigw.kariyer.net", SiteURL: "https://www.kariyer.net", PageSize: 25, DetailLimit: 20},
+		&SecretCV{BaseURL: "https://www.secretcv.com", SiteURL: "https://www.secretcv.com", DetailLimit: 10},
+		&ISKUR{BaseURL: "https://esube.iskur.gov.tr", SiteURL: "https://esube.iskur.gov.tr", DetailLimit: 10},
 	} {
 		r[s.ATS()] = s
 	}
