@@ -1,0 +1,262 @@
+package profile
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Variant storage: the default profile stays at File.Path ("main"); extra
+// named variants live next to it in profiles/<slug>.yaml and share one
+// active pointer file (profile.active). A missing/empty pointer means "main".
+const (
+	DefaultVariant  = "main"
+	PointerFileName = "profile.active"
+	VariantsDirName = "profiles"
+	maxVariantSlug  = 32
+)
+
+var variantSlugPattern = regexp.MustCompile(`^[a-z0-9-]+$`)
+
+// VariantInfo is one row of the variant picker on the Profile screen.
+type VariantInfo struct {
+	Slug      string `json:"slug"`
+	IsDefault bool   `json:"isDefault"`
+	Active    bool   `json:"active"`
+	Exists    bool   `json:"exists"`
+	Error     string `json:"error"`
+}
+
+func validSlugShape(slug string) error {
+	if len(slug) == 0 || len(slug) > maxVariantSlug || !variantSlugPattern.MatchString(slug) {
+		return errors.New("varyant adı 1-32 karakter olmalı; yalnızca küçük harf (a-z), rakam ve tire içerebilir")
+	}
+	return nil
+}
+
+// validExtraSlug checks names of additional variants: "main" is the default
+// file and "default" is reserved.
+func validExtraSlug(slug string) error {
+	if err := validSlugShape(slug); err != nil {
+		return err
+	}
+	if slug == DefaultVariant || slug == "default" {
+		return fmt.Errorf("%q ayrılmış bir addır; başka bir ad seç", slug)
+	}
+	return nil
+}
+
+func validActiveSlug(slug string) error {
+	if err := validSlugShape(slug); err != nil {
+		return err
+	}
+	if slug == "default" {
+		return errors.New(`"default" ayrılmış bir addır`)
+	}
+	return nil
+}
+
+func (f File) pointerPath() string { return filepath.Join(filepath.Dir(f.Path), PointerFileName) }
+func (f File) variantsDir() string { return filepath.Join(filepath.Dir(f.Path), VariantsDirName) }
+
+func (f File) variantPath(slug string) string {
+	if slug == "" || slug == DefaultVariant {
+		return f.Path
+	}
+	return filepath.Join(f.variantsDir(), slug+".yaml")
+}
+
+// readActive returns the active variant slug, defaulting to "main" when the
+// pointer file is missing or empty. A malformed pointer is an error.
+func (f File) readActive() (string, error) {
+	b, err := os.ReadFile(f.pointerPath())
+	if errors.Is(err, os.ErrNotExist) {
+		return DefaultVariant, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("aktif profil işaretçisi okunamadı: %w", err)
+	}
+	slug := strings.TrimSpace(string(b))
+	if slug == "" {
+		return DefaultVariant, nil
+	}
+	if err := validActiveSlug(slug); err != nil {
+		return "", fmt.Errorf("aktif profil işaretçisi geçersiz: %w", err)
+	}
+	return slug, nil
+}
+
+// ActiveName returns the active variant slug ("main" by default). A broken
+// pointer falls back to "main" here; Load reports the pointer error instead.
+func (f File) ActiveName() string {
+	slug, err := f.readActive()
+	if err != nil || slug == "" {
+		return DefaultVariant
+	}
+	return slug
+}
+
+// ActivePath is the file backing the active variant. It points at the
+// default file when the pointer is missing or unreadable.
+func (f File) ActivePath() string {
+	slug, err := f.readActive()
+	if err != nil {
+		return f.Path
+	}
+	return f.variantPath(slug)
+}
+
+// writeAtomic writes data to path through a temp file in the same directory.
+func writeAtomic(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func profileFileError(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if _, err := Parse(string(b)); err != nil {
+		return fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	return nil
+}
+
+// ListVariants lists "main" plus every stored variant, marking the active one.
+// Corrupt variant files stay listed with Error set instead of hiding the rest.
+func (f File) ListVariants() ([]VariantInfo, error) {
+	active, activeErr := f.readActive()
+	if activeErr != nil {
+		active = "" // keep the list usable so the user can switch back to main
+	}
+	def := VariantInfo{Slug: DefaultVariant, IsDefault: true, Active: active == DefaultVariant, Exists: fileExists(f.Path)}
+	if def.Exists {
+		if err := profileFileError(f.Path); err != nil {
+			def.Error = err.Error()
+		}
+	}
+	out := []VariantInfo{def}
+
+	entries, err := os.ReadDir(f.variantsDir())
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("varyantlar okunamadı: %w", err)
+	}
+	seen := map[string]bool{DefaultVariant: true}
+	var extra []VariantInfo
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if !strings.HasSuffix(name, ".yaml") {
+			continue
+		}
+		slug := strings.TrimSuffix(name, ".yaml")
+		if validExtraSlug(slug) != nil || seen[slug] {
+			continue
+		}
+		seen[slug] = true
+		vi := VariantInfo{Slug: slug, Active: active == slug, Exists: true}
+		if err := profileFileError(f.variantPath(slug)); err != nil {
+			vi.Error = err.Error()
+		}
+		extra = append(extra, vi)
+	}
+	sort.Slice(extra, func(i, j int) bool { return extra[i].Slug < extra[j].Slug })
+	out = append(out, extra...)
+	// The pointer may name a variant whose file is missing.
+	if active != "" && active != DefaultVariant && !seen[active] {
+		out = append(out, VariantInfo{Slug: active, Active: true, Error: "varyant dosyası bulunamadı"})
+	}
+	return out, nil
+}
+
+// CreateVariant copies the active profile (normalized) to a new named variant.
+// It does not switch the active pointer; call SetActive for that.
+func (f File) CreateVariant(slug string) error {
+	if err := validExtraSlug(slug); err != nil {
+		return err
+	}
+	path := f.variantPath(slug)
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("bu adda bir varyant zaten var: %s", slug)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	p, err := f.Load()
+	if err != nil {
+		return err
+	}
+	Normalize(p)
+	if issues := Validate(p); HasErrors(issues) {
+		return errors.New("profil geçersiz: hataları düzeltin")
+	}
+	text, err := Marshal(p)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(path, []byte(text))
+}
+
+// SetActive validates the variant exists (or is "main") and writes the
+// active pointer atomically.
+func (f File) SetActive(slug string) error {
+	if err := validActiveSlug(slug); err != nil {
+		return err
+	}
+	if slug != DefaultVariant {
+		if _, err := os.Stat(f.variantPath(slug)); errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("varyant bulunamadı: %s", slug)
+		} else if err != nil {
+			return err
+		}
+	}
+	return writeAtomic(f.pointerPath(), []byte(slug+"\n"))
+}
+
+// DeleteVariant removes an inactive named variant (and its backup). The
+// default profile and the active variant are never deleted.
+func (f File) DeleteVariant(slug string) error {
+	if slug == DefaultVariant {
+		return errors.New("ana profil silinemez")
+	}
+	if err := validExtraSlug(slug); err != nil {
+		return err
+	}
+	active, err := f.readActive()
+	if err != nil {
+		return err
+	}
+	if active == slug {
+		return fmt.Errorf("aktif varyant silinemez: önce başka bir varyanta geç (%s)", slug)
+	}
+	path := f.variantPath(slug)
+	if err := os.Remove(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("varyant bulunamadı: %s", slug)
+		}
+		return err
+	}
+	_ = os.Remove(path + ".bak")
+	return nil
+}

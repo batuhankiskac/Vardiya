@@ -145,6 +145,7 @@ func main() {
 	}
 	// Application packages: quality-routed generation, typst rendering.
 	applyEng := &apply.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr, DataDir: dir}
+	applyEng.Variant = profFile.ActiveName
 	applySvc := services.NewApplyService(applyEng, st, profFile)
 	applySvc.Emit = func(p services.ApplyProgress) {
 		if app != nil {

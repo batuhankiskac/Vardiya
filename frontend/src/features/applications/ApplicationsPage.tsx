@@ -8,6 +8,7 @@ import { errText } from "../../lib/errors";
 import { formatDate, relativeTime } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { PackageScreen } from "./PackageScreen";
+import { variantLabel } from "./shared";
 
 const statusTone: Record<string, BadgeTone> = { draft: "neutral", ready: "accent", applied: "success" };
 const statusLabel: Record<string, string> = { draft: "Taslak", ready: "Hazır", applied: "Başvuruldu" };
@@ -85,6 +86,9 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
                     <div className="truncate text-[13px] font-semibold">{r.title}</div>
                     <div className="flex gap-3 truncate text-[12px] text-muted">
                       <span className="text-ink">{r.company}</span>
+                      <span className="text-subtle" title="Bu paketin kullanıldığı profil varyantı">
+                        {variantLabel(r.profileVariant)}
+                      </span>
                       {r.deadlineAt && <span>Son başvuru {formatDate(r.deadlineAt)}</span>}
                     </div>
                   </div>

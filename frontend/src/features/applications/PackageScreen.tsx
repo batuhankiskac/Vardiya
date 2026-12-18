@@ -18,6 +18,7 @@ import { AtsTab } from "./AtsTab";
 import { InterviewDialog } from "../insights/InterviewDialog";
 import { CompanyDialog } from "../insights/CompanyDialog";
 import { ExportTab } from "./ExportTab";
+import { variantLabel } from "./shared";
 
 type Tab = "cv" | "letter" | "answers" | "keywords" | "ats" | "export";
 
@@ -138,6 +139,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
           <div className="flex shrink-0 items-center gap-1.5">
             {view && <Badge tone={view.status === "applied" ? "success" : view.status === "ready" ? "accent" : "neutral"}>{statusLabel[view.status] ?? view.status}</Badge>}
             {view && <Badge tone="outline">{view.lang === "tr" ? "Türkçe" : "English"}</Badge>}
+            {view && <Badge tone="outline" title="Bu paketin oluşturulduğu profil varyantı">{variantLabel(view.profileVariant)}</Badge>}
             {view?.stale && <Badge tone="warning">Profil değişti</Badge>}
             {view && view.flagErrors > 0 && <Badge tone="danger">{view.flagErrors} doğrulanmamış</Badge>}
             {view && view.flagWarns > 0 && <Badge tone="warning">{view.flagWarns} uyarı</Badge>}

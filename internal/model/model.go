@@ -498,6 +498,7 @@ type ApplicationRow struct {
 	Answers        string `json:"answers"`
 	Template       string `json:"template"` // classic | modern
 	ProfileVersion string `json:"profileVersion"`
+	ProfileVariant string `json:"profileVariant"` // active profile variant slug at generation (""/main = default)
 	PDFPath        string `json:"pdfPath"`
 	CreatedAt      string `json:"createdAt"`
 	UpdatedAt      string `json:"updatedAt"`
@@ -512,6 +513,7 @@ type ApplicationSummary struct {
 	UpdatedAt      string `json:"updatedAt"`
 	PDFPath        string `json:"pdfPath"`
 	ProfileVersion string `json:"profileVersion"`
+	ProfileVariant string `json:"profileVariant"`
 	Title          string `json:"title"`
 	Company        string `json:"company"`
 	URL            string `json:"url"`

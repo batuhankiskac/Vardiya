@@ -5,6 +5,12 @@ import { copyText } from "../../lib/clipboard";
 import { cn } from "../../lib/cn";
 import type { apply } from "../../lib/api";
 
+/** Label of the profile variant recorded on an application ("Ana profil" when empty/main). */
+export function variantLabel(variant?: string | null): string {
+  const slug = (variant ?? "").trim();
+  return !slug || slug === "main" ? "Ana profil" : slug;
+}
+
 /** Validator flags of one text, errors first. */
 export function Flags({ flags }: { flags: apply.Flag[] | null | undefined }) {
   const list = [...(flags ?? [])].sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "error" ? -1 : 1));

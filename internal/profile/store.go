@@ -47,32 +47,44 @@ func Marshal(p *Profile) (string, error) {
 // File persists the profile at Path.
 type File struct{ Path string }
 
-// Exists reports whether a profile file is present.
+// Exists reports whether the active profile file is present.
 func (f File) Exists() bool {
-	_, err := os.Stat(f.Path)
-	return err == nil
+	return fileExists(f.ActivePath())
 }
 
-// Load reads the profile; a missing file yields an empty profile.
+// Load reads the active variant ("main" by default); a missing default file
+// yields an empty profile while a missing named variant is an error.
 func (f File) Load() (*Profile, error) {
-	b, err := os.ReadFile(f.Path)
+	slug, err := f.readActive()
+	if err != nil {
+		return nil, err
+	}
+	path := f.variantPath(slug)
+	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return New(), nil
+		if slug == DefaultVariant {
+			return New(), nil
+		}
+		return nil, fmt.Errorf("aktif profil varyantı bulunamadı: %s", slug)
 	}
 	if err != nil {
 		return nil, err
 	}
 	p, err := Parse(string(b))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", filepath.Base(f.Path), err)
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	return p, nil
 }
 
-// Save validates, then writes atomically (temp file + rename), keeping the
-// previous version as profile.yaml.bak. Validation errors are returned and
-// nothing is written.
+// Save validates, then writes the active variant atomically (temp file +
+// rename), keeping the previous version as <file>.bak next to it. Validation
+// errors are returned and nothing is written.
 func (f File) Save(p *Profile) ([]Issue, error) {
+	slug, err := f.readActive()
+	if err != nil {
+		return nil, err
+	}
 	Normalize(p)
 	issues := Validate(p)
 	if HasErrors(issues) {
@@ -82,18 +94,14 @@ func (f File) Save(p *Profile) ([]Issue, error) {
 	if err != nil {
 		return issues, err
 	}
-	if err := os.MkdirAll(filepath.Dir(f.Path), 0o755); err != nil {
+	path := f.variantPath(slug)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return issues, err
 	}
-	if old, err := os.ReadFile(f.Path); err == nil {
-		_ = os.WriteFile(f.Path+".bak", old, 0o600)
+	if old, err := os.ReadFile(path); err == nil {
+		_ = os.WriteFile(path+".bak", old, 0o600)
 	}
-	tmp := f.Path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
-		return issues, err
-	}
-	if err := os.Rename(tmp, f.Path); err != nil {
-		_ = os.Remove(tmp)
+	if err := writeAtomic(path, []byte(text)); err != nil {
 		return issues, err
 	}
 	return issues, nil

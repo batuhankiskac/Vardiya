@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, AlertTriangle, FileUp, Languages, Loader2, RotateCcw, Save, Wand2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, FileUp, Languages, Loader2, Plus, RotateCcw, Save, Trash2, Wand2 } from "lucide-react";
 import { ProfileService, profile, type ProfileDoc, type SaveResult, type YAMLCheck } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Dialog } from "../../components/ui/dialog";
+import { Input } from "../../components/ui/input";
 import { ScrollArea } from "../../components/ui/scroll-area";
+import { Select } from "../../components/ui/select";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
@@ -30,6 +33,8 @@ const tabs: Array<{ id: Tab; label: string }> = [
 ];
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
+
+const sanitizeSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 32);
 
 const emptyProfile = (): profile.Profile => ({
   schemaVersion: 1,
@@ -70,6 +75,11 @@ export function ProfilePage() {
   const [yamlCheck, setYamlCheck] = useState<YAMLCheck | null>(null);
   // profile.yaml exists but does not parse: only the raw YAML tab works until it is repaired.
   const [loadError, setLoadError] = useState("");
+  const [variants, setVariants] = useState<profile.VariantInfo[]>([]);
+  const [variantDialog, setVariantDialog] = useState(false);
+  const [newSlug, setNewSlug] = useState("");
+  const [variantError, setVariantError] = useState("");
+  const [variantBusy, setVariantBusy] = useState(false);
   const checkSeq = useRef(0);
 
   const adopt = useCallback((doc: ProfileDoc) => {
@@ -94,12 +104,31 @@ export function ProfilePage() {
     setIssues(doc.issues ?? []);
   }, []);
 
+  const loadVariants = useCallback(() => {
+    return ProfileService.Variants()
+      .then((v) => setVariants(v ?? []))
+      .catch((e) => setMsg(errText(e)));
+  }, []);
+
   useEffect(() => {
     ProfileService.Get().then(adopt).catch((e) => setMsg(errText(e)));
-  }, [adopt]);
+    void loadVariants();
+  }, [adopt, loadVariants]);
 
   const dirty = draft != null && JSON.stringify(draft) !== savedJson;
   const hasErrors = issues.some((i) => i.severity === "error");
+
+  const activeSlug = variants.find((v) => v.active)?.slug ?? "";
+  const selectValue = activeSlug || (variants.length === 0 ? "main" : "");
+  const activeLabel = activeSlug === "main" ? "Ana profil" : activeSlug;
+  const variantOptions = useMemo(() => {
+    const list = variants.length > 0 ? variants : [{ slug: "main", isDefault: true, active: true, exists: true, error: "" } as profile.VariantInfo];
+    return list.map((v) => ({
+      value: v.slug,
+      label: v.isDefault ? "Ana profil" : `${v.slug}${v.error ? " (bozuk)" : !v.exists ? " (eksik)" : ""}`,
+    }));
+  }, [variants]);
+  const slugReserved = newSlug === "main" || newSlug === "default";
 
   // Validate the draft (debounced) so the issue list follows edits.
   useEffect(() => {
@@ -128,10 +157,72 @@ export function ProfilePage() {
     setIssues(res.issues ?? []);
     if (res.ok) {
       adopt(res.doc);
+      void loadVariants();
       setMsg("Kaydedildi. Eşleşme sonuçları gerekirse eski sayılır: Gelen Kutusu'ndan yeniden eşleştir.");
     } else {
       setMsg(res.error || "Profil geçersiz");
     }
+  };
+
+  const switchVariant = (slug: string) => {
+    if (!slug || slug === activeSlug || variantBusy) return;
+    if (dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Varyantı değiştirirsen bunlar kaybolur. Devam edilsin mi?")) return;
+    setVariantBusy(true);
+    setMsg("");
+    ProfileService.SetActiveVariant(slug)
+      .then((doc) => {
+        adopt(doc);
+        setMsg(`Aktif profil: ${slug === "main" ? "Ana profil" : slug}`);
+        return loadVariants();
+      })
+      .catch((e) => {
+        setMsg(errText(e));
+        return loadVariants();
+      })
+      .finally(() => setVariantBusy(false));
+  };
+
+  const openVariantDialog = () => {
+    setNewSlug("");
+    setVariantError("");
+    setVariantDialog(true);
+  };
+
+  const createVariant = () => {
+    const slug = sanitizeSlug(newSlug);
+    if (!slug || slug === "main" || slug === "default" || variantBusy) return;
+    setVariantBusy(true);
+    setVariantError("");
+    ProfileService.CreateVariant(slug)
+      .then((doc) => {
+        adopt(doc);
+        setVariantDialog(false);
+        setNewSlug("");
+        setMsg(`"${slug}" varyantı oluşturuldu ve aktif edildi.`);
+        return loadVariants();
+      })
+      .catch((e) => setVariantError(errText(e)))
+      .finally(() => setVariantBusy(false));
+  };
+
+  const removeVariant = (slug: string) => {
+    if (!slug || slug === "main" || variantBusy) return;
+    if (!window.confirm(`"${slug}" varyantı silinsin mi? Bu işlem geri alınamaz.`)) return;
+    setVariantBusy(true);
+    setMsg("");
+    setVariantError("");
+    ProfileService.DeleteVariant(slug)
+      .then(() => {
+        setMsg(`"${slug}" varyantı silindi.`);
+        return loadVariants();
+      })
+      .catch((e) => {
+        const text = errText(e);
+        setMsg(text);
+        setVariantError(text);
+        return loadVariants();
+      })
+      .finally(() => setVariantBusy(false));
   };
 
   const save = () => {
@@ -235,6 +326,29 @@ export function ProfilePage() {
         </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-grid bg-paper px-6 py-1.5">
+          <Select
+            className="w-[144px]"
+            value={selectValue}
+            options={variantOptions}
+            disabled={dirty || variantBusy}
+            title={dirty ? "Önce değişiklikleri kaydet" : "Aktif profil varyantı"}
+            onValueChange={switchVariant}
+          />
+          <Button size="sm" variant="ghost" disabled={dirty || variantBusy || !!loadError} onClick={openVariantDialog} title={dirty ? "Önce değişiklikleri kaydet" : "Aktif profilin kopyasıyla yeni bir varyant oluştur"}>
+            <Plus size={13} />
+            Yeni varyant
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={!activeSlug || activeSlug === "main" || variantBusy}
+            onClick={() => removeVariant(activeSlug)}
+            title={activeSlug === "main" ? "Ana profil silinemez" : "Aktif varyantı silmek için önce başka bir varyanta geç"}
+          >
+            <Trash2 size={13} />
+            Sil
+          </Button>
+          <span aria-hidden className="mx-1 h-4 w-px bg-grid" />
           {!exists && (
             <Button size="sm" variant="ghost" onClick={loadExample}>
               Örnek profili yükle
@@ -326,6 +440,63 @@ export function ProfilePage() {
           setMsg("İçe aktarım uygulandı ve kaydedildi.");
         }}
       />
+      <Dialog open={variantDialog} onClose={() => !variantBusy && setVariantDialog(false)} title="Yeni profil varyantı" className="w-[440px]">
+        <div className="space-y-3">
+          <p className="text-[12px] text-muted">
+            Aktif profilin ({activeLabel || "Ana profil"}) kopyası <code>profiles/&lt;ad&gt;.yaml</code> dosyasına yazılır ve yeni varyant aktif edilir. Eşleştirme, başvurular ve içgörüler her zaman aktif varyantı kullanır.
+          </p>
+          <label className="block">
+            <span className="text-[12px] text-muted">Varyant adı</span>
+            <Input
+              className="mt-1 font-mono"
+              value={newSlug}
+              autoFocus
+              placeholder="örn. backend, ai, fullstack"
+              onChange={(e) => setNewSlug(sanitizeSlug(e.target.value))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && newSlug && !slugReserved && !variantBusy) {
+                  e.preventDefault();
+                  createVariant();
+                }
+              }}
+            />
+            <span className="mt-1 block text-[12px] text-subtle">Küçük harf (a-z), rakam ve tire; 1-32 karakter. "main" ve "default" kullanılamaz.</span>
+          </label>
+          {variants.some((v) => !v.isDefault) && (
+            <div className="border-t border-grid pt-2">
+              <div className="mb-1 text-[12px] font-semibold text-muted">Mevcut varyantlar</div>
+              <ul className="max-h-[180px] space-y-0.5 overflow-auto">
+                {variants.filter((v) => !v.isDefault).map((v) => (
+                  <li key={v.slug} className="flex items-center gap-2 rounded-sm px-1.5 py-1 text-[13px] hover:bg-hover">
+                    <span className="min-w-0 flex-1 truncate font-mono">{v.slug}</span>
+                    {v.active && <Badge tone="accent">Aktif</Badge>}
+                    {v.error && <Badge tone="danger">Bozuk</Badge>}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={v.active || variantBusy}
+                      onClick={() => removeVariant(v.slug)}
+                      title={v.active ? "Aktif varyant silinemez; önce başka bir varyanta geç" : "Varyantı sil"}
+                    >
+                      <Trash2 size={12} />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {variantError && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-[13px] text-risk">{variantError}</div>}
+          <div className="flex justify-end gap-1.5">
+            <Button size="sm" variant="ghost" disabled={variantBusy} onClick={() => setVariantDialog(false)}>
+              Vazgeç
+            </Button>
+            <Button size="sm" variant="primary" disabled={variantBusy || !newSlug || slugReserved} onClick={createVariant}>
+              {variantBusy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
+              Oluştur
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }
