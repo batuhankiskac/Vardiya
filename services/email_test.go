@@ -386,3 +386,54 @@ func TestMatchResponseTargetRequiresCompanyMatchAndHandlesAmbiguity(t *testing.T
 		t.Fatalf("domain match: %+v ok=%v", got, ok)
 	}
 }
+
+func TestMatchResponseTargetMultiLabelPublicSuffixes(t *testing.T) {
+	targets := []model.ResponseTarget{
+		{JobID: 4, Title: "Stajyer", Company: "Acme Holding", CompanySlug: "acme-holding", Website: "https://www.acme.com.tr", State: "applied"},
+		{JobID: 5, Title: "Analist", Company: "Globex Holding", CompanySlug: "globex-holding", Website: "https://www.globex.com.tr", State: "applied"},
+	}
+	// domaintest.com.tr vs domaintest.com.tr: unrelated companies must not collide.
+	resp := emailimport.Response{Kind: emailimport.ResponseInterview}
+	got, ok, ambiguous := matchResponseTarget(resp, emailimport.Message{From: "hr@globex.com.tr"}, targets)
+	if !ok || ambiguous || got.JobID != 5 {
+		t.Fatalf("globex.com.tr match = %+v ok=%v ambiguous=%v", got, ok, ambiguous)
+	}
+	if _, ok, _ := matchResponseTarget(resp, emailimport.Message{From: "hr@acme.com.tr"}, targets[:1]); !ok {
+		t.Fatal("acme.com.tr should match acme.com.tr target")
+	}
+	// A subdomain sender matches the company's registrable acme.com.tr.
+	got, ok, ambiguous = matchResponseTarget(resp, emailimport.Message{From: "hr@mail.acme.com.tr"}, targets)
+	if !ok || ambiguous || got.JobID != 4 {
+		t.Fatalf("mail.acme.com.tr match = %+v ok=%v ambiguous=%v", got, ok, ambiguous)
+	}
+	// Multi-label suffix isolation: globex.com.tr must not match acme.com.tr.
+	if _, ok, _ := matchResponseTarget(resp, emailimport.Message{From: "hr@globex.com.tr"}, targets[:1]); ok {
+		t.Fatal("globex.com.tr matched acme.com.tr target")
+	}
+}
+
+func TestRegistrableDomain(t *testing.T) {
+	cases := map[string]string{
+		"acme.com":           "acme.com",
+		"mail.acme.com":      "acme.com",
+		"acme.com.tr":        "acme.com.tr",
+		"mail.acme.com.tr":   "acme.com.tr",
+		"globex.com.tr":      "globex.com.tr",
+		"hr.acme.org.tr":     "acme.org.tr",
+		"acme.net.tr":        "acme.net.tr",
+		"acme.gov.tr":        "acme.gov.tr",
+		"acme.edu.tr":        "acme.edu.tr",
+		"careers.acme.co.uk": "acme.co.uk",
+		"acme.org.uk":        "acme.org.uk",
+		"jobs.acme.com.au":   "acme.com.au",
+		"acme.com.de":        "acme.com.de",
+		"acme.de":            "acme.de",
+		"localhost":          "localhost",
+		"ACME.COM.TR.":       "acme.com.tr",
+	}
+	for host, want := range cases {
+		if got := registrable(host); got != want {
+			t.Errorf("registrable(%q) = %q, want %q", host, got, want)
+		}
+	}
+}

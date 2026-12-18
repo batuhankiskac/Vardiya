@@ -110,41 +110,55 @@ var (
 		"applied", "ilan",
 	}
 
-	offerPhrases = phrases(
-		"is teklifi", "offer letter", "offer of employment", "employment offer",
-		"job offer", "we are pleased to offer", "we are delighted to offer",
-		"we would like to offer you", "we are excited to offer you",
-		"pleased to offer you", "delighted to offer you", "extend an offer",
-		"extend you an offer", "offer you the position", "offer you a position",
-		"offer you the role", "offer for the position", "teklif sunuyoruz",
-		"teklif etmek", "teklif etmek istiyoruz", "teklif vermek istiyoruz",
+	offerStrongPhrases = phrases(
+		"job offer", "offer letter", "offer of employment", "employment offer",
+		"formal offer", "written offer", "is teklifi", "teklifimiz",
+		"teklif sunuyoruz", "teklif etmek", "teklif vermek",
+		"offer you the position", "offer you a position", "offer you the role",
+		"offer for the position", "offer the position", "offer you employment",
+		"offer you a job",
 	)
-	offerWords = []string{"teklif"}
-
-	interviewNegativeWords = []string{
-		"tips", "ipucu", "ipuclari", "hazirlik", "rehber", "guide", "sorular",
-		"questions", "newsletter", "bulten", "webinar", "survey", "anket",
+	offerTriggerWords = []string{
+		"pleased", "delighted", "happy", "excited", "like", "love", "want",
+		"extend", "make", "job", "employment", "formal", "written",
 	}
+	offerContextWords = []string{
+		"position", "role", "employment", "compensat", "contract", "salary",
+		"package", "internship", "job", "staj", "kadro", "pozisyon", "rol",
+		"sozlesme", "maas", "ucret", "paket",
+	}
+
 	interviewPhrases = phrases(
-		"interview invitation", "invite you to an interview", "invited to an interview",
-		"invitation to interview", "schedule an interview", "interview request",
+		"interview invitation", "invitation to an interview", "invitation for an interview",
+		"invitation to interview", "invite you to an interview", "invite you for an interview",
+		"invite you to interview", "invited to an interview", "invited for an interview",
+		"invited to interview", "schedule an interview", "scheduling an interview",
+		"interview request", "call you for an interview",
+		"offer you an interview", "offer an interview", "offer you the interview",
 		"mulakat daveti", "mulakata davet", "mulakat icin davet",
-		"mulakat planla", "mulakat programi", "gorusmeye davet", "davet ediyoruz",
+		"mulakat planla", "mulakat programi", "mulakat ayarla", "mulakat duzenle",
+		"mulakat gorusmesi", "gorusmeye davet", "mulakat teklifi",
 	)
 	interviewWords = []string{"mulakat", "interview"}
-	davetWords     = []string{"davet", "invite", "invited", "invitation"}
-	davetContext   = []string{"gorusme", "interview", "mulakat", "tanisma", "online"}
+	inviteWords    = []string{"invit", "davet"}
+	scheduleWords  = []string{
+		"schedule", "arrange", "plan", "request", "confirm", "availability",
+		"available", "uygun", "musait", "randevu", "planla",
+	}
 
-	receivedPhrases = phrases(
+	receivedExplicitPhrases = phrases(
 		"basvurunuz alin", "basvurunuzu ald", "basvurunuz teslim alin",
-		"basvurunuz kaydedil", "basvurunuz bize ulas", "basvurunuz icin tesekkur",
-		"basvuru icin tesekkur", "basvuru yaptiginiz icin tesekkur",
-		"basvurunuz basariyla", "application received", "we received your application",
+		"basvurunuz kaydedil", "basvurunuz bize ulas", "basvurunuz basariyla",
+		"application received", "we received your application",
 		"we have received your application", "received your application",
-		"thank you for applying", "thanks for applying",
 		"application has been received", "application was received",
 		"application submitted successfully",
 	)
+	receivedSoftPhrases = phrases(
+		"basvurunuz icin tesekkur", "basvuru icin tesekkur",
+		"basvuru yaptiginiz icin tesekkur", "thank you for applying", "thanks for applying",
+	)
+	notReceivedPhrases = phrases("not received", "have not received", "did not receive", "could not receive")
 )
 
 func phrases(ss ...string) []string {
@@ -238,18 +252,25 @@ func ClassifyResponse(m Message) (Response, bool) {
 		return r, true
 	}
 
-	strongReject := has(norm, rejectStrong)
-	softReject := has(norm, rejectSoft) && hasWord(words, rejectContextWords...)
 	update := hasWord(words, updateWords...)
-	offer := has(norm, offerPhrases) || hasWord(words, offerWords...) ||
-		(hasWord(words, "offer") && (has(normWords(m.Subject), phrases("offer")) ||
-			hasWord(words, "job", "position", "role", "employment", "congratulat", "pleased", "delighted", "excited", "letter", "extend")))
-	interview := interviewSignal(norm, words)
-	received := has(norm, receivedPhrases) && !hasWord(words, "alinmadi", "alinamadi") &&
-		!has(norm, phrases("not received", "have not received", "did not receive", "could not receive"))
+	strongReject := has(norm, rejectStrong)
+	// Soft rejection words ("unfortunately", "maalesef") must not turn a
+	// reschedule/update notice into a rejection.
+	softReject := has(norm, rejectSoft) && hasWord(words, rejectContextWords...) && !update
+	notReceived := hasWord(words, "alinmadi", "alinamadi") || has(norm, notReceivedPhrases)
+	receivedExplicit := !notReceived && has(norm, receivedExplicitPhrases)
+	receivedSoft := !notReceived && has(norm, receivedSoftPhrases)
+	offer := offerSignal(norm, normWords(m.Subject))
+	interview := interviewSignal(norm)
 
 	if strongReject {
 		return mk(ResponseRejected)
+	}
+	if softReject {
+		return mk(ResponseRejected)
+	}
+	if receivedExplicit {
+		return mk(ResponseReceived)
 	}
 	if offer && !update {
 		return mk(ResponseOffer)
@@ -257,28 +278,104 @@ func ClassifyResponse(m Message) (Response, bool) {
 	if interview && !update {
 		return mk(ResponseInterview)
 	}
-	if softReject {
-		return mk(ResponseRejected)
-	}
-	if received {
+	if receivedSoft {
 		return mk(ResponseReceived)
 	}
 	return Response{}, false
 }
 
-func interviewSignal(norm string, words []string) bool {
-	if hasWord(words, interviewNegativeWords...) {
-		return false
+func wordHasAny(t string, stems ...string) bool {
+	for _, st := range stems {
+		if strings.HasPrefix(t, st) {
+			return true
+		}
 	}
+	return false
+}
+
+// nearWordPrefix reports whether any token in [idx-before, idx+after] (other
+// than idx) starts with one of stems.
+func nearWordPrefix(toks []string, idx, before, after int, stems ...string) bool {
+	start, end := idx-before, idx+after
+	if start < 0 {
+		start = 0
+	}
+	if end >= len(toks) {
+		end = len(toks) - 1
+	}
+	for j := start; j <= end; j++ {
+		if j == idx {
+			continue
+		}
+		if wordHasAny(toks[j], stems...) {
+			return true
+		}
+	}
+	return false
+}
+
+// interviewSignal requires actual invitation language near an interview
+// mention ("invite you to an interview", "schedule an interview", "mülakat
+// daveti"). A bare mention ("may be contacted for an interview", "Thank you
+// for interviewing") is not an outcome.
+func interviewSignal(norm string) bool {
 	if has(norm, interviewPhrases) {
 		return true
 	}
-	if hasWord(words, interviewWords...) {
-		// A plain "interview" in an invite-ish context; suppressors above
-		// keep preparation content and update mails out.
+	toks := strings.Fields(norm)
+	for i, t := range toks {
+		if !wordHasAny(t, interviewWords...) {
+			continue
+		}
+		if nearWordPrefix(toks, i, 5, 5, inviteWords...) {
+			return true
+		}
+		if nearWordPrefix(toks, i, 4, 0, scheduleWords...) {
+			return true
+		}
+		if nearWordPrefix(toks, i, 0, 2, "scheduled") {
+			return true
+		}
+	}
+	return false
+}
+
+// offerSignal distinguishes a job offer from an offer that refers to an
+// interview ("we would like to offer you an interview"). Soft offer phrases
+// need an employment context word nearby (position, role, contract, ...).
+func offerSignal(norm, subjectNorm string) bool {
+	if has(norm, offerStrongPhrases) {
 		return true
 	}
-	return hasWord(words, davetWords...) && hasWord(words, davetContext...)
+	toks := strings.Fields(norm)
+	subjectOffer := has(subjectNorm, phrases("offer"))
+	for i, t := range toks {
+		if strings.HasPrefix(t, "teklif") {
+			if nearWordPrefix(toks, i, 6, 8, interviewWords...) &&
+				!nearWordPrefix(toks, i, 6, 8, offerContextWords...) {
+				continue
+			}
+			return true
+		}
+		if !strings.HasPrefix(t, "offer") {
+			continue
+		}
+		// "offer you an interview" / "offer you a first interview" refers to
+		// an interview, not an employment offer.
+		if nearWordPrefix(toks, i, 0, 4, interviewWords...) {
+			continue
+		}
+		trigger := subjectOffer ||
+			nearWordPrefix(toks, i, 4, 2, offerTriggerWords...) ||
+			(i+1 < len(toks) && toks[i+1] == "you")
+		if !trigger {
+			continue
+		}
+		if nearWordPrefix(toks, i, 4, 8, offerContextWords...) {
+			return true
+		}
+	}
+	return false
 }
 
 func excerptOf(body string) string {
