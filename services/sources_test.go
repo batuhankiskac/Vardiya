@@ -251,3 +251,81 @@ func TestSourceRunNotifiesWithoutAfterRun(t *testing.T) {
 		}
 	}
 }
+
+func TestWatchlistScanRunsAfterFailedOrCanceledFetch(t *testing.T) {
+	runCase := func(t *testing.T, canceled bool, fetchErr error) {
+		st := openWatchStore(t)
+		ctx := context.Background()
+		svc := NewSourceService(st, collect.New(st, nil, collect.Options{}), nil)
+		if err := svc.WatchCompany(ctx, "acme", "Acme"); err != nil {
+			t.Fatal(err)
+		}
+		notified := make(chan string, 4)
+		after := make(chan struct{}, 4)
+		svc.Notify = func(key, title, body string) error {
+			notified <- key
+			return nil
+		}
+		svc.AfterRun = func(string) { after <- struct{}{} }
+		waitAfter := func() {
+			t.Helper()
+			select {
+			case <-after:
+			case <-time.After(3 * time.Second):
+				t.Fatal("fetch run did not finish")
+			}
+		}
+		if canceled {
+			c, cancel := context.WithCancel(context.Background())
+			cancel()
+			svc.mu.Lock()
+			svc.ctx = c
+			svc.mu.Unlock()
+		}
+		if err := svc.start(func(ctx context.Context) error {
+			commitCtx := ctx
+			if canceled {
+				// The job was committed just before the crawl was cancelled.
+				commitCtx = context.Background()
+			}
+			if _, _, err := st.UpsertJobs(commitCtx, model.FormatTime(time.Now()), []model.Job{
+				watchTestJob("acme", "Committed Before Failure"),
+			}); err != nil {
+				t.Fatal(err)
+			}
+			return fetchErr
+		}); err != nil {
+			t.Fatal(err)
+		}
+		waitAfter()
+		var key string
+		select {
+		case key = <-notified:
+		default:
+			t.Fatal("committed watched job was not notified after failed fetch")
+		}
+		if !strings.HasPrefix(key, "watch:") {
+			t.Fatalf("key = %q", key)
+		}
+		if ok, err := st.Notified(ctx, key); err != nil || !ok {
+			t.Fatalf("notification not marked: %v, %v", ok, err)
+		}
+		// A later failing run must not retry an already-notified job.
+		if err := svc.start(func(context.Context) error { return fetchErr }); err != nil {
+			t.Fatal(err)
+		}
+		waitAfter()
+		select {
+		case dup := <-notified:
+			t.Fatalf("duplicate notification: %q", dup)
+		default:
+		}
+	}
+
+	t.Run("error after commit", func(t *testing.T) {
+		runCase(t, false, errors.New("board timeout"))
+	})
+	t.Run("canceled context after commit", func(t *testing.T) {
+		runCase(t, true, context.Canceled)
+	})
+}

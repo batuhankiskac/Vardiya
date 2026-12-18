@@ -250,9 +250,9 @@ func (s *SourceService) start(run func(context.Context) error) error {
 	go func() {
 		since := model.FormatTime(time.Now())
 		err := run(ctx)
-		if err == nil {
-			s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
-		}
+		// A failed or cancelled run may still have committed new jobs, so scan
+		// regardless; the scan uses a non-cancelled context for its store work.
+		s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
 		if s.AfterRun != nil {
 			s.AfterRun(since)
 		}
@@ -320,9 +320,8 @@ func (s *SourceService) FetchYouthall() error {
 			prog.LastError = res.LastError
 		}
 		emit(prog)
-		if err == nil {
-			s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
-		}
+		// Even a failed/cancelled crawl can have stored new jobs before failing.
+		s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
 	}()
 	return nil
 }
