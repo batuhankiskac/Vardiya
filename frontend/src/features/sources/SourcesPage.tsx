@@ -74,7 +74,7 @@ export function SourcesPage({ progress }: Props) {
   const totalJobs = rows.reduce((n, r) => n + r.jobCount, 0);
   const failing = rows.filter((r) => r.lastError).length;
   const groups: { kind: string; title: string; hint: string; rows: model.SourceStatus[] }[] = [
-    { kind: "platform", title: "Türkiye platformları", hint: "Kariyer.net (JSON arama ağ geçidi) ve Youthall", rows: [] },
+    { kind: "platform", title: "Türkiye platformları", hint: "Kariyer.net (JSON arama ağ geçidi), SecretCV, İŞKUR ve Youthall", rows: [] },
     { kind: "aggregator", title: "Toplayıcılar", hint: "Uzaktan çalışma ve Avrupa ilan akışları; ilanlar kaynağa bağlantı ve \"via\" etiketiyle gösterilir", rows: [] },
     { kind: "ats", title: "ATS şirketleri", hint: "Tek tek şirket kariyer panoları", rows: [] },
   ];

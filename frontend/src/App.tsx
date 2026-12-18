@@ -24,7 +24,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { cn } from "./lib/cn";
-import { AppService, SavedSearchService, SourceService, model } from "./lib/api";
+import { AppService, SavedSearchService, SourceService, SystemService, model } from "./lib/api";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
 import { useMatchProgress } from "./lib/useMatchProgress";
@@ -105,6 +105,7 @@ export default function App() {
   const [wizardOpen, setWizardOpen] = useState(false);
   // The wizard may write the profile and providers behind the mounted pages' back; remount them after it.
   const [epoch, setEpoch] = useState(0);
+  const [appVersion, setAppVersion] = useState<string | null>(null);
 
   const [activeViewId, setActiveViewId] = useState<number | null>(null);
   const [viewRequest, setViewRequest] = useState<{ filter: model.JobFilter; id: number | null } | null>(null);
@@ -120,6 +121,9 @@ export default function App() {
   useEffect(() => {
     AppService.Onboarding()
       .then((o) => o.show && setWizardOpen(true))
+      .catch(() => {});
+    SystemService.Info()
+      .then((info) => setAppVersion(info.version))
       .catch(() => {});
   }, []);
   const go = useCallback((s: Screen) => {
@@ -291,7 +295,7 @@ export default function App() {
               </div>
             ) : (
               <div className="flex flex-col leading-tight">
-                <span>Sürüm 0.6</span>
+                <span>{appVersion ? `Sürüm ${appVersion}` : "Sürüm"}</span>
                 <span>Yerel veri</span>
               </div>
             ))}
