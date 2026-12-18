@@ -475,7 +475,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           )}
         </div>
       </ScrollArea>
-      <InterviewDialog jobId={job.id} title={`${job.company}: ${job.title}`} open={dialog === "interview"} onClose={() => setDialog(null)} />
+      <InterviewDialog jobId={job.id} title={`${job.company}: ${job.title}`} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} />
       <CompanyDialog jobId={job.id} open={dialog === "company"} onClose={() => setDialog(null)} />
     </div>
   );

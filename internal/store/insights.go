@@ -203,15 +203,97 @@ func (s *Store) DeletePrep(ctx context.Context, jobID int64) error {
 	return err
 }
 
+// ---- company card history --------------------------------------------
+
+// CompanyTransitionRow is one recorded user-state change of a company's job.
+type CompanyTransitionRow struct {
+	JobID    int64
+	JobTitle string
+	From     string
+	To       string
+	At       string
+}
+
+// CompanyReachedStates returns, for every job of a company slug, the distinct
+// states it ever reached: the job's current user_state plus every
+// job_state_history to_state. Jobs without history still carry their current
+// state.
+func (s *Store) CompanyReachedStates(ctx context.Context, slug string) (map[int64][]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_state FROM jobs j WHERE j.company_slug = ?
+		UNION ALL
+		SELECT h.job_id, h.to_state FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE j.company_slug = ?
+		ORDER BY 1, 2`, slug, slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64][]string{}
+	seen := map[int64]map[string]bool{}
+	for rows.Next() {
+		var id int64
+		var st string
+		if err := rows.Scan(&id, &st); err != nil {
+			return nil, err
+		}
+		if st == "" {
+			continue
+		}
+		if seen[id] == nil {
+			seen[id] = map[string]bool{}
+		}
+		if !seen[id][st] {
+			seen[id][st] = true
+			out[id] = append(out[id], st)
+		}
+	}
+	return out, rows.Err()
+}
+
+// CompanyTransitions returns the most recent user-state changes of a
+// company's jobs, newest first. A zero limit defaults to 12 and the result is
+// capped at 50.
+func (s *Store) CompanyTransitions(ctx context.Context, slug string, limit int) ([]CompanyTransitionRow, error) {
+	if limit <= 0 {
+		limit = 12
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT h.job_id, j.title, h.from_state, h.to_state, h.at
+		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
+		WHERE j.company_slug = ?
+		ORDER BY h.at DESC, h.id DESC LIMIT ?`, slug, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []CompanyTransitionRow{}
+	for rows.Next() {
+		var r CompanyTransitionRow
+		if err := rows.Scan(&r.JobID, &r.JobTitle, &r.From, &r.To, &r.At); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // ---- company notes ---------------------------------------------------
+
+// CompanyNotesWithTime returns the user's notes about a company and when they
+// were last saved ("" for both when none).
+func (s *Store) CompanyNotesWithTime(ctx context.Context, slug string) (string, string, error) {
+	var n, at string
+	err := s.db.QueryRowContext(ctx, `SELECT notes, updated_at FROM company_notes WHERE company_slug = ?`, slug).Scan(&n, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return n, at, err
+}
 
 // CompanyNotes returns the user's notes about a company ("" when none).
 func (s *Store) CompanyNotes(ctx context.Context, slug string) (string, error) {
-	var n string
-	err := s.db.QueryRowContext(ctx, `SELECT notes FROM company_notes WHERE company_slug = ?`, slug).Scan(&n)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
+	n, _, err := s.CompanyNotesWithTime(ctx, slug)
 	return n, err
 }
 
