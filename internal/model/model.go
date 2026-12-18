@@ -52,6 +52,9 @@ const (
 	ATSHackerNews     ATS = "hackernews"
 	// Turkish platform with an auth-free JSON search gateway.
 	ATSKariyer ATS = "kariyer"
+	// Turkish job platforms read from public HTML pages.
+	ATSSecretCV ATS = "secretcv"
+	ATSISKUR    ATS = "iskur"
 )
 
 // SourceKind groups sources on the Sources screen.
@@ -68,7 +71,7 @@ func (a ATS) Kind() SourceKind {
 	switch a {
 	case ATSRemotive, ATSRemoteOK, ATSArbeitnow, ATSHimalayas, ATSWeWorkRemotely, ATSHackerNews:
 		return KindAggregator
-	case ATSKariyer, ATSYouthall:
+	case ATSKariyer, ATSSecretCV, ATSISKUR, ATSYouthall:
 		return KindPlatform
 	}
 	return KindATS

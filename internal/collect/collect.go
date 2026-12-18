@@ -79,6 +79,8 @@ func New(st *store.Store, reg sources.Registry, o Options) *Collector {
 		o.HostInterval = map[string]time.Duration{
 			"apply.workable.com":            3 * time.Second,
 			"candidatewebapigw.kariyer.net": 2500 * time.Millisecond, // undocumented gateway: be gentler than 1 s
+			"www.secretcv.com":              3 * time.Second,         // HTML listings + detail pages
+			"esube.iskur.gov.tr":            3 * time.Second,         // stateless form GET + POST + details
 		}
 	}
 	if o.Now == nil {

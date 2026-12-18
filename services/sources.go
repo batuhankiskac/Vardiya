@@ -40,6 +40,9 @@ type SourceService struct {
 
 	ytRunning atomic.Bool
 
+	// refresh overrides the fetch-all + Youthall pass in tests.
+	refresh func(context.Context) error
+
 	mu              sync.Mutex
 	ctx             context.Context
 	watchMu         sync.Mutex
@@ -51,6 +54,17 @@ func NewSourceService(st *store.Store, c *collect.Collector, yt *youthall.Crawle
 	return &SourceService{store: st, collector: c, youthall: yt, ctx: context.Background()}
 }
 
+func (s *SourceService) runScheduledRefresh(ctx context.Context) error {
+	if s.refresh != nil {
+		return s.refresh(ctx)
+	}
+	return scheduleRefresh(ctx, refreshHooks{
+		fetchAll:      func(context.Context) error { return s.FetchAll() },
+		waitIdle:      s.waitIdle,
+		fetchYouthall: s.FetchYouthall,
+	})
+}
+
 // ServiceStartup keeps the app lifetime context and, on a fresh database,
 // starts a first fetch so the inbox is not empty on first launch.
 func (s *SourceService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
@@ -59,7 +73,7 @@ func (s *SourceService) ServiceStartup(ctx context.Context, _ application.Servic
 	s.mu.Unlock()
 	s.startScheduler(ctx)
 	if st, err := s.store.Stats(ctx); err == nil && st.Jobs == 0 {
-		_ = s.FetchAll()
+		go func() { _ = s.runScheduledRefresh(ctx) }()
 	}
 	return nil
 }
