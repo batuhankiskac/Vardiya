@@ -1,0 +1,132 @@
+package store
+
+import (
+	"testing"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+func staleTestJob(t *testing.T, s *Store, title, postedAt string) int64 {
+	t.Helper()
+	j := job("Acme", title, "İstanbul", model.EmploymentInternship, model.RemoteOnsite, title)
+	j.PostedAt = postedAt
+	ids, _, err := s.UpsertJobs(ctx, "2026-12-01T00:00:00Z", []model.Job{j})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ids[0]
+}
+
+func TestHideStaleFilter(t *testing.T) {
+	s := openTest(t)
+	staleID := staleTestJob(t, s, "Stale Intern", "2026-01-01T00:00:00Z")
+	cleanID := staleTestJob(t, s, "Fresh Intern", "2026-12-01T00:00:00Z")
+	suspiciousID := staleTestJob(t, s, "Scam Intern", "2026-12-01T00:00:00Z")
+	if err := s.ReplaceFlags(ctx, map[int64][]model.JobFlag{
+		staleID: {model.JobFlag{Code: "stale", Detail: "old"}},
+		suspiciousID: {
+			model.JobFlag{Code: "suspicious", Detail: "scam"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	all, err := s.ListJobs(ctx, model.JobFilter{}, model.Page{})
+	if err != nil || all.Total != 3 {
+		t.Fatalf("all = %d, %v", all.Total, err)
+	}
+	hidden, err := s.ListJobs(ctx, model.JobFilter{HideStale: true}, model.Page{})
+	if err != nil || hidden.Total != 2 {
+		t.Fatalf("hide stale = %d, %v", hidden.Total, err)
+	}
+	for _, it := range hidden.Items {
+		if it.ID == staleID {
+			t.Fatal("HideStale returned the stale job")
+		}
+	}
+	both, err := s.ListJobs(ctx, model.JobFilter{HideStale: true, HideSuspicious: true}, model.Page{})
+	if err != nil || both.Total != 1 || both.Items[0].ID != cleanID {
+		t.Fatalf("hide stale+suspicious = %+v, %v", both, err)
+	}
+	_ = suspiciousID
+}
+
+func TestCloseOldStaleJobsConservative(t *testing.T) {
+	s := openTest(t)
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	old90 := model.FormatTime(now.Add(-90 * 24 * time.Hour))
+	old30 := model.FormatTime(now.Add(-30 * 24 * time.Hour))
+
+	closeID := staleTestJob(t, s, "Old New", old90)
+	recentID := staleTestJob(t, s, "Recent", old30)
+	noPostedID := staleTestJob(t, s, "No Posted", "")
+	savedID := staleTestJob(t, s, "Saved Old", old90)
+	trackedID := staleTestJob(t, s, "Tracked Old", old90)
+	appliedID := staleTestJob(t, s, "Applied Old", old90)
+	noFlagID := staleTestJob(t, s, "Old No Flag", old90)
+	alreadyClosedID := staleTestJob(t, s, "Already Closed", old90)
+
+	for _, id := range []int64{savedID} {
+		if err := s.SetUserState(ctx, id, model.StateSaved); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SaveTracking(ctx, trackedID, model.TrackingUpdate{Notes: "takip"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`INSERT INTO applications(job_id, created_at, updated_at) VALUES (?, ?, ?)`,
+		appliedID, "2026-12-01T00:00:00Z", "2026-12-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`UPDATE jobs SET closed = 1 WHERE id = ?`, alreadyClosedID); err != nil {
+		t.Fatal(err)
+	}
+
+	flags := map[int64][]model.JobFlag{}
+	for _, id := range []int64{closeID, recentID, noPostedID, savedID, trackedID, appliedID, alreadyClosedID} {
+		flags[id] = append(flags[id], model.JobFlag{Code: "stale", Detail: "old"})
+	}
+	if err := s.ReplaceFlags(ctx, flags); err != nil {
+		t.Fatal(err)
+	}
+
+	n, err := s.CloseOldStaleJobs(ctx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("closed = %d, want 1", n)
+	}
+	closedOf := func(id int64) bool {
+		j, err := s.GetJob(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j.Closed
+	}
+	if !closedOf(closeID) {
+		t.Error("90d old untouched new job was not closed")
+	}
+	for _, tc := range []struct {
+		name string
+		id   int64
+		want bool
+	}{
+		{"recent posted", recentID, false},
+		{"unknown posted", noPostedID, false},
+		{"saved", savedID, false},
+		{"tracked", trackedID, false},
+		{"applied", appliedID, false},
+		{"no stale flag", noFlagID, false},
+		{"already closed", alreadyClosedID, true},
+	} {
+		if got := closedOf(tc.id); got != tc.want {
+			t.Errorf("%s closed = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	// A second run is a no-op.
+	if n, err := s.CloseOldStaleJobs(ctx, now); err != nil || n != 0 {
+		t.Fatalf("second close = %d, %v", n, err)
+	}
+}

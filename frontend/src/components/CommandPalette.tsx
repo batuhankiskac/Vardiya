@@ -59,7 +59,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
     }
     const my = ++seq.current;
     const t = setTimeout(() => {
-      JobService.ListJobs({ ...defaultFilter(), query: q, states: [], hideClosed: false }, { offset: 0, limit: 8 })
+      JobService.ListJobs({ ...defaultFilter(), query: q, states: [], hideClosed: false, hideStale: false }, { offset: 0, limit: 8 })
         .then((r) => my === seq.current && setJobs(r.items ?? []))
         .catch(() => my === seq.current && setJobs([]));
     }, 140);

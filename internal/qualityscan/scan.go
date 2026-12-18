@@ -13,10 +13,11 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
-// Result counts jobs per flag code.
+// Result counts jobs per flag code and jobs auto-closed as old stale rows.
 type Result struct {
 	Jobs   int            `json:"jobs"`
 	Counts map[string]int `json:"counts"`
+	Closed int            `json:"closed"`
 }
 
 var mu sync.Mutex // one scan at a time; a second caller waits for the first
@@ -51,5 +52,10 @@ func Run(ctx context.Context, st *store.Store, now time.Time) (Result, error) {
 		}
 		out[j.ID] = fs
 	}
-	return res, st.ReplaceFlags(ctx, out)
+	if err := st.ReplaceFlags(ctx, out); err != nil {
+		return res, err
+	}
+	closed, err := st.CloseOldStaleJobs(ctx, now)
+	res.Closed = closed
+	return res, err
 }

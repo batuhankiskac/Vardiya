@@ -5,7 +5,8 @@ import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
 import { errText } from "../../lib/errors";
-import { ConfirmButton, CopyButton, Flags } from "./shared";
+import { CopyButton } from "../../components/CopyButton";
+import { ConfirmButton, Flags } from "./shared";
 
 interface Props {
   jobId: number;
@@ -51,6 +52,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
 
   const anyUser = (view.answers ?? []).some((a) => a.source === "user") || JSON.stringify(texts) !== baseline.current;
   const flagsByKey = new Map((view.answerViews ?? []).map((a) => [a.key, a.flags]));
+  const allText = (view.answers ?? []).map((a) => `${a.question}\n${texts[a.key] ?? a.text}`).join("\n\n");
 
   return (
     <ScrollArea className="flex-1">
@@ -59,6 +61,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
           <h2 className="text-[18px] font-bold">Form cevapları</h2>
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
+          <CopyButton text={allText} label="Tümünü kopyala" />
           <ConfirmButton needsConfirm={anyUser} disabled={busy} warn="Düzenlemelerin silinir." onConfirm={onRegenerate}>
             <RotateCcw size={12} />
             Cevapları yeniden oluştur

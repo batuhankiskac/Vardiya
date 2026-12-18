@@ -308,6 +308,8 @@ type JobFilter struct {
 	HideFilteredOut bool `json:"hideFilteredOut"`
 	// HideSuspicious drops jobs flagged "suspicious" by internal/quality.
 	HideSuspicious bool `json:"hideSuspicious"`
+	// HideStale drops jobs flagged "stale" by internal/quality.
+	HideStale bool `json:"hideStale"`
 }
 
 // Page is offset pagination. Limit is clamped by the store.

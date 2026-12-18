@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/quality"
@@ -65,6 +66,66 @@ func (s *Store) ReplaceFlags(ctx context.Context, flags map[int64][]model.JobFla
 		}
 	}
 	return tx.Commit()
+}
+
+// CloseOldStaleJobs marks as closed the jobs that are old, stale and
+// untouched by the user. Only rows whose posted_at is known and older than
+// quality.StaleAfter qualify: jobs merely missing from a board scan (posted
+// recently or with an unknown date) stay open. Saved/tracked/applied rows are
+// left alone. Returns the number of jobs newly closed.
+func (s *Store) CloseOldStaleJobs(ctx context.Context, now time.Time) (int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.posted_at
+		FROM jobs j
+		JOIN job_flags f ON f.job_id = j.id AND f.code = ?
+		WHERE j.user_state = 'new' AND j.closed = 0 AND j.posted_at <> ''
+			AND NOT EXISTS (SELECT 1 FROM job_tracking t WHERE t.job_id = j.id)
+			AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id)`, quality.CodeStale)
+	if err != nil {
+		return 0, err
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		var postedAt string
+		if err := rows.Scan(&id, &postedAt); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if p := model.ParseTime(postedAt); !p.IsZero() && now.Sub(p) > quality.StaleAfter {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs SET closed = 1 WHERE id = ? AND user_state = 'new' AND closed = 0`)
+	if err != nil {
+		return 0, err
+	}
+	defer stmt.Close()
+	closed := 0
+	for _, id := range ids {
+		res, err := stmt.ExecContext(ctx, id)
+		if err != nil {
+			return 0, err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			closed++
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return closed, nil
 }
 
 // JobFlags returns the stored flags of one job.

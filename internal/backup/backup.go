@@ -457,3 +457,23 @@ func ListBackups(dataDir string) []string {
 	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
 	return matches
 }
+
+// PruneAutoBackups removes the oldest auto-*.zip archives in <dataDir>/backups,
+// keeping the newest keep files. Other reasons (pre-import, pre-reset) are
+// never touched.
+func PruneAutoBackups(dataDir string, keep int) error {
+	if keep < 0 {
+		keep = 0
+	}
+	matches, err := filepath.Glob(filepath.Join(dataDir, BackupsDir, "auto-*.zip"))
+	if err != nil {
+		return err
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
+	for i := keep; i < len(matches); i++ {
+		if err := os.Remove(matches[i]); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
