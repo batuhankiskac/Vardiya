@@ -130,3 +130,52 @@ func TestCloseOldStaleJobsConservative(t *testing.T) {
 		t.Fatalf("second close = %d, %v", n, err)
 	}
 }
+
+func TestCloseOldStaleJobsGuardCheckIsAtomic(t *testing.T) {
+	s := openTest(t)
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	old90 := model.FormatTime(now.Add(-90 * 24 * time.Hour))
+	trackedID := staleTestJob(t, s, "Tracked In Gap", old90)
+	appliedID := staleTestJob(t, s, "Applied In Gap", old90)
+	untouchedID := staleTestJob(t, s, "Untouched", old90)
+	flags := map[int64][]model.JobFlag{}
+	for _, id := range []int64{trackedID, appliedID, untouchedID} {
+		flags[id] = []model.JobFlag{{Code: "stale", Detail: "old"}}
+	}
+	if err := s.ReplaceFlags(ctx, flags); err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate a user saving tracking and an application in the gap between
+	// candidate selection and the guarded UPDATE.
+	n, err := s.closeOldStaleJobs(ctx, now, func() error {
+		if err := s.SaveTracking(ctx, trackedID, model.TrackingUpdate{Notes: "kaydedildi"}); err != nil {
+			return err
+		}
+		_, err := s.DB().Exec(`INSERT INTO applications(job_id, created_at, updated_at) VALUES (?, ?, ?)`,
+			appliedID, "2026-12-19T12:00:00Z", "2026-12-19T12:00:00Z")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("closed = %d, want 1 (only untouched)", n)
+	}
+	closedOf := func(id int64) bool {
+		j, err := s.GetJob(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j.Closed
+	}
+	if closedOf(trackedID) {
+		t.Error("job tracked in the gap was auto-closed")
+	}
+	if closedOf(appliedID) {
+		t.Error("job with an application saved in the gap was auto-closed")
+	}
+	if !closedOf(untouchedID) {
+		t.Error("untouched old stale job was not closed")
+	}
+}

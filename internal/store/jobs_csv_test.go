@@ -3,6 +3,8 @@ package store
 import (
 	"bytes"
 	"encoding/csv"
+	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -84,5 +86,72 @@ func TestJobsCSVHeaderQuotingAndOrder(t *testing.T) {
 	}
 	if row2[col["closed"]] != "true" || row2[col["city"]] != "Ankara" || row2[col["country"]] != "TR" || row2[col["remote"]] != "hybrid" {
 		t.Errorf("second row = %+v", row2)
+	}
+}
+
+func TestJobsCSVNeutralizesFormulaCells(t *testing.T) {
+	s := openTest(t)
+	leads := []string{"=HYPERLINK(\"http://x\",\"x\")", "+1+1", "-2+3", "@SUM(A1)", "\t=cmd", "\r=cmd"}
+	jobs := make([]model.Job, 0, len(leads))
+	for i, lead := range leads {
+		jobs = append(jobs, job("Acme", fmt.Sprintf("%sTitle%d", lead, i), "İstanbul", model.EmploymentInternship, model.RemoteOnsite, fmt.Sprintf("f%d", i)))
+	}
+	if _, _, err := s.UpsertJobs(ctx, "2026-12-16T10:00:00Z", jobs); err != nil {
+		t.Fatal(err)
+	}
+	var firstID int64
+	if err := s.DB().QueryRow(`SELECT id FROM jobs ORDER BY id LIMIT 1`).Scan(&firstID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`UPDATE jobs SET match_score = 50.5`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`UPDATE jobs SET notes = ? WHERE id = ?`, "normal note", firstID); err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	n, err := s.JobsCSV(ctx, &buf)
+	if err != nil || n != len(leads) {
+		t.Fatalf("jobs csv = %d, %v", n, err)
+	}
+	raw := buf.Bytes()
+	if !bytes.HasPrefix(raw, []byte{0xEF, 0xBB, 0xBF}) {
+		t.Fatal("missing UTF-8 BOM")
+	}
+	recs, err := csv.NewReader(bytes.NewReader(raw[3:])).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != len(leads)+1 {
+		t.Fatalf("records = %d, want %d", len(recs), len(leads)+1)
+	}
+	col := map[string]int{}
+	for i, h := range recs[0] {
+		col[h] = i
+	}
+	seenTitles := map[string]bool{}
+	notes := map[string]string{}
+	for _, row := range recs[1:] {
+		if _, err := strconv.ParseInt(row[col["id"]], 10, 64); err != nil {
+			t.Errorf("id cell %q was not numeric: %v", row[col["id"]], err)
+		}
+		if row[col["match_score"]] != "50.5" {
+			t.Errorf("match_score = %q, want numeric 50.5", row[col["match_score"]])
+		}
+		if row[col["company"]] != "Acme" {
+			t.Errorf("ordinary company mangled: %q", row[col["company"]])
+		}
+		seenTitles[row[col["title"]]] = true
+		notes[row[col["id"]]] = row[col["notes"]]
+	}
+	for i, lead := range leads {
+		want := "'" + fmt.Sprintf("%sTitle%d", lead, i)
+		if !seenTitles[want] {
+			t.Errorf("missing neutralized title %q; got titles %v", want, seenTitles)
+		}
+	}
+	if notes[strconv.FormatInt(firstID, 10)] != "normal note" {
+		t.Errorf("ordinary notes mangled: %q", notes[strconv.FormatInt(firstID, 10)])
 	}
 }
