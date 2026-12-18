@@ -32,11 +32,19 @@ const (
 type Engine struct {
 	Store   *store.Store
 	Profile func() (*profile.Profile, error)
+	Variant func() string // active profile variant slug; nil/empty = default
 	LLM     Runner
 	DataDir string
 	Now     func() time.Time
 
 	mu sync.Mutex // serialises read-modify-write of application rows
+}
+
+func (e *Engine) variant() string {
+	if e.Variant == nil {
+		return ""
+	}
+	return strings.TrimSpace(e.Variant())
 }
 
 func (e *Engine) now() time.Time {
@@ -221,7 +229,7 @@ func nonNil(f []Flag) []Flag {
 // ---- persistence helpers ---------------------------------------------
 
 func rowToApp(r model.ApplicationRow) (Application, error) {
-	a := Application{ID: r.ID, JobID: r.JobID, Status: r.Status, Lang: r.Lang, Template: typst.NormTemplate(r.Template), ProfileVersion: r.ProfileVersion, PDFPath: r.PDFPath, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	a := Application{ID: r.ID, JobID: r.JobID, Status: r.Status, Lang: r.Lang, Template: typst.NormTemplate(r.Template), ProfileVersion: r.ProfileVersion, ProfileVariant: r.ProfileVariant, PDFPath: r.PDFPath, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	for _, f := range []struct {
 		raw string
 		dst any
@@ -254,7 +262,7 @@ func rowToApp(r model.ApplicationRow) (Application, error) {
 func appToRow(a Application) model.ApplicationRow {
 	enc := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 	return model.ApplicationRow{ID: a.ID, JobID: a.JobID, Status: a.Status, Lang: a.Lang, Template: typst.NormTemplate(a.Template), Selection: enc(a.Selection), Bullets: enc(a.Bullets),
-		Letter: enc(a.Letter), Answers: enc(a.Answers), ProfileVersion: a.ProfileVersion, PDFPath: a.PDFPath, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
+		Letter: enc(a.Letter), Answers: enc(a.Answers), ProfileVersion: a.ProfileVersion, ProfileVariant: a.ProfileVariant, PDFPath: a.PDFPath, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
 }
 
 func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model.Job, Application, error) {
@@ -359,7 +367,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if err != nil {
 		return nil, err
 	}
-	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p),
+	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p), ProfileVariant: e.variant(),
 		Letter: Letter{FactIDs: []string{}}, Answers: []AnswerItem{}}
 	e.mu.Lock()
 	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
@@ -428,6 +436,7 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	if err != nil {
 		return nil, err
 	}
+	a.ProfileVariant = e.variant()
 	g := e.generator(ctx)
 	var warns []string
 	switch section {

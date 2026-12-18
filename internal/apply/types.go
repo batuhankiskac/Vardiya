@@ -97,6 +97,7 @@ type Application struct {
 	Letter         Letter       `json:"letter"`
 	Answers        []AnswerItem `json:"answers"`
 	ProfileVersion string       `json:"profileVersion"`
+	ProfileVariant string       `json:"profileVariant"`
 	PDFPath        string       `json:"pdfPath"`
 	CreatedAt      string       `json:"createdAt"`
 	UpdatedAt      string       `json:"updatedAt"`

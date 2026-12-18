@@ -69,13 +69,74 @@ func nonNilIssues(i []profile.Issue) []profile.Issue {
 func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
 	p, err := s.file.Load()
 	if err != nil {
-		raw, rerr := os.ReadFile(s.file.Path)
+		raw, rerr := os.ReadFile(s.file.ActivePath())
 		if rerr != nil {
 			return ProfileDoc{}, err // not a parse problem: report the original error
 		}
 		return ProfileDoc{YAML: string(raw), Issues: []profile.Issue{}, Exists: true, LoadError: err.Error()}, nil
 	}
 	return doc(p, s.file.Exists()), nil
+}
+
+// Variants lists the default profile plus every named variant.
+func (s *ProfileService) Variants(_ context.Context) ([]profile.VariantInfo, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.file.ListVariants()
+	if err != nil {
+		return nil, err
+	}
+	if list == nil {
+		list = []profile.VariantInfo{}
+	}
+	return list, nil
+}
+
+// CreateVariant copies the active profile to a new variant and makes it active.
+func (s *ProfileService) CreateVariant(ctx context.Context, slug string) (ProfileDoc, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.file.CreateVariant(slug); err != nil {
+		return ProfileDoc{}, err
+	}
+	if err := s.file.SetActive(slug); err != nil {
+		return ProfileDoc{}, err
+	}
+	p, err := s.file.Load()
+	if err != nil {
+		return ProfileDoc{}, err
+	}
+	if s.store != nil {
+		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(p))
+	}
+	return doc(p, s.file.Exists()), nil
+}
+
+// SetActiveVariant switches the active variant and records its profile version
+// so match results and packages are judged against the chosen variant.
+func (s *ProfileService) SetActiveVariant(ctx context.Context, slug string) (ProfileDoc, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prev := s.file.ActiveName()
+	if err := s.file.SetActive(slug); err != nil {
+		return ProfileDoc{}, err
+	}
+	p, err := s.file.Load()
+	if err != nil {
+		_ = s.file.SetActive(prev) // keep the previous variant active when the new one cannot load
+		return ProfileDoc{}, err
+	}
+	if s.store != nil {
+		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(p))
+	}
+	return doc(p, s.file.Exists()), nil
+}
+
+// DeleteVariant removes a named variant; the default and active variants are refused.
+func (s *ProfileService) DeleteVariant(_ context.Context, slug string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.file.DeleteVariant(slug)
 }
 
 // SaveResult is the outcome of a save: OK is false when validation errors
