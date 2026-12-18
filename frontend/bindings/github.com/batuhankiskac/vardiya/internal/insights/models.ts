@@ -171,15 +171,19 @@ export interface FunnelGroup {
  *     the ever-reached funnel rather than the current board.
  *   - Discovered counts every job row, including hidden and closed jobs.
  *   - Responses counts distinct jobs that reached interview, offer or rejected.
- *   - ResponseRate, InterviewRate and OfferRate divide the ever-reached
- *     counts by Applied (0 when no job reached applied).
+ *   - ResponseRate, InterviewRate and OfferRate count only jobs that ever
+ *     reached applied in the numerator and divide by Applied (0 when no job
+ *     reached applied), so rates stay within 0..1 even when jobs jump directly
+ *     to interview/offer/rejected without an applied history entry.
  *   - BySource and ByRole count jobs that reached each outcome, grouped by
  *     source and role_category (empty keys are kept as-is).
  *   - ScoreBuckets and ThresholdAdvice only include jobs that ever reached
- *     applied and have a non-null match_score. Buckets are <40, 40-59, 60-74
- *     and 75+. Recommended picks the candidate threshold (40..90 step 5) with
- *     at least FunnelMinSample scored applied jobs and the highest positive
- *     (interview or offer) rate; ties prefer the lower threshold.
+ *     applied and have a non-null ranked match_score (match_status =
+ *     'ranked'); filtered/prefiltered placeholder zeros are excluded. Buckets
+ *     are <40, 40-59, 60-74 and 75+. Recommended picks the candidate threshold
+ *     (40..90 step 5) with at least FunnelMinSample scored applied jobs and
+ *     the highest positive (interview or offer) rate; ties prefer the lower
+ *     threshold.
  */
 export interface FunnelReport {
     "totals": FunnelTotals;
@@ -194,14 +198,17 @@ export interface FunnelReport {
     "hasData": boolean;
 
     /**
-     * ever-applied jobs with a match_score
+     * ever-applied jobs with a ranked match_score
      */
     "appliedWithScore": number;
 }
 
 /**
  * FunnelTotals are the ever-reached stage counts and the conversion rates
- * derived from them.
+ * derived from them. Rates use only jobs in the ever-applied cohort as
+ * numerator over Applied (0 when applied = 0), so a direct state jump to
+ * interview/offer/rejected without an applied entry still appears in stage
+ * counts but can never push a rate above 100%.
  */
 export interface FunnelTotals {
     /**
@@ -221,17 +228,17 @@ export interface FunnelTotals {
     "responses": number;
 
     /**
-     * responses / applied (0 when applied = 0)
+     * applied jobs with interview/offer/rejected / applied
      */
     "responseRate": number;
 
     /**
-     * interview / applied (0 when applied = 0)
+     * applied jobs reaching interview / applied
      */
     "interviewRate": number;
 
     /**
-     * offer / applied (0 when applied = 0)
+     * applied jobs reaching offer / applied
      */
     "offerRate": number;
 }
@@ -336,8 +343,8 @@ export interface Resource {
 }
 
 /**
- * ScoreBucket is the outcome breakdown of one fit-score band among
- * ever-applied jobs with a score.
+ * ScoreBucket is the outcome breakdown of one ranked-fit-score band among
+ * ever-applied jobs with a ranked score (match_status = 'ranked').
  */
 export interface ScoreBucket {
     "label": string;
@@ -418,8 +425,8 @@ export interface ThresholdAdvice {
 }
 
 /**
- * ThresholdCandidate is the outcome of requiring match_score >= Threshold
- * among ever-applied jobs with a score.
+ * ThresholdCandidate is the outcome of requiring the ranked match_score >=
+ * Threshold among ever-applied jobs with a ranked score.
  */
 export interface ThresholdCandidate {
     "threshold": number;
