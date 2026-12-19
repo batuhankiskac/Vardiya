@@ -12,7 +12,8 @@
 # accounts), country (HQ, ISO-2), countries (optional ISO-2 filter: keep only
 # postings located there), note (why it is here), website, pack (optional;
 # "tech" = Teknoloji paketi: tech-only aggregators, on by default only for
-# tech profiles on new installs).
+# tech profiles on new installs; "public" = kamu kaynakları, a UI group only,
+# on for every profile).
 
 companies:
   # --- Turkey: companies with offices / postings in Turkey -----------------
@@ -299,6 +300,14 @@ companies:
     country: TR
     note: "Türkiye İş Kurumu açık iş ilanları (esube.iskur.gov.tr); robots izinli, üyelik/captcha yok. ASP.NET arama formu gizli ViewState ile POST edilir; her aramada ilk sayfa (15 ilan) okunur. Varsayılan: boş arama = tüm açık ilanlar; profildeki hedef rollerden arama ifadeleri türetilir. İşveren adı üyeliksiz gizli olduğundan ilanlar İŞKUR adıyla kaydedilir; açıklama herkese açık detaydan alınır."
     website: https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx
+  - slug: kariyerkapisi
+    name: Kariyer Kapısı
+    ats: kariyerkapisi
+    board: feed
+    country: TR
+    pack: public
+    note: "Cumhurbaşkanlığı Kariyer Kapısı kamu işe alım ilanları (bakanlıklar, üniversiteler, kamu kurumları; sözleşmeli personel, memur, ÖSYM yerleştirme). Üyeliksiz herkese açık İşe Alım sayfasının kullandığı JSON okunur (resmî RSS akışı da var ama son başvuru tarihi yok); robots.txt yok. Tek istekle tüm aktif ilanlar (~50) gelir, yeni portal ilanlarının metni çalıştırma başına en çok 15 detay isteğiyle alınır. Son başvuru tarihi deadline olarak kaydedilir. Başvuru e-Devlet ile portalda ya da ilandaki dış bağlantıda (çoğunlukla ÖSYM) yapılır."
+    website: https://kariyerkapisi.gov.tr/isealim
   - slug: remotive
     name: Remotive
     ats: remotive

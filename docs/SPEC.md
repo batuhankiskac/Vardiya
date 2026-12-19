@@ -223,7 +223,13 @@ dark and light themes.
   <=10 details/run, 3s host interval, jsonld provenance recorded in `RawJob.Structured`) and İŞKUR (stateless ASP.NET
   form POST search + public detail, <=10 details, 3s interval, employer hidden → company İŞKUR) adapters; new
   postings beyond the per-run detail cap are not stored so later runs fetch their details, and listing-only refreshes
-  preserve previously stored descriptions. Eleman.net is intentionally absent (ToS forbids copying/storage). Curated
+  preserve previously stored descriptions. Eleman.net is intentionally absent (ToS forbids copying/storage). Kariyer
+  Kapısı (`kariyerkapisi`, kamu işe alım, `pack: public` = UI grouping only, never switched by role categories): one
+  unauthenticated JSON POST returns all active calls (the public İşe Alım page's own request; the official RSS lacks
+  deadlines), `bitTarih` → deadline, <=15 call-text details/run for new on-portal postings, 2s host interval.
+  Not added: ilan.gov.tr (no feed, sitemaps 404, internal SPA API; kamu personel calls are mirrored on Kariyer Kapısı),
+  yenibiris.com (Cloudflare blocks an honest UA), Careerjet/Jooble (robots disallow job/search/RSS pages; APIs need a
+  partner key). Curated
   Workable boards verified live 2026-12-19 added to `companies.yaml`. Scheduler: fresh DB startup runs FetchAll then
   Youthall; scheduled refresh still attempts Youthall when FetchAll fails/busy (decision logic unit-tested with fake
   hooks).

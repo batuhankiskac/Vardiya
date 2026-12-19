@@ -58,6 +58,9 @@ const (
 	// Turkish job platforms read from public HTML pages.
 	ATSSecretCV ATS = "secretcv"
 	ATSISKUR    ATS = "iskur"
+	// Kariyer Kapısı: the public-sector recruitment portal (kamu ilanları),
+	// read from the unauthenticated JSON its public listing page uses.
+	ATSKariyerKapisi ATS = "kariyerkapisi"
 )
 
 // SourceKind groups sources on the Sources screen.
@@ -74,7 +77,7 @@ func (a ATS) Kind() SourceKind {
 	switch a {
 	case ATSRemotive, ATSRemoteOK, ATSArbeitnow, ATSHimalayas, ATSWeWorkRemotely, ATSHackerNews:
 		return KindAggregator
-	case ATSKariyer, ATSSecretCV, ATSISKUR, ATSYouthall:
+	case ATSKariyer, ATSSecretCV, ATSISKUR, ATSKariyerKapisi, ATSYouthall:
 		return KindPlatform
 	}
 	return KindATS
@@ -135,6 +138,11 @@ func ValidUserState(s UserState) bool {
 // PackTech is the Company.Pack value of the Teknoloji paketi.
 const PackTech = "tech"
 
+// PackPublic groups public-sector sources (kamu ilanları). Unlike PackTech it
+// is only a UI grouping: such sources serve every profession and stay on
+// whatever the profile's role categories are.
+const PackPublic = "public"
+
 // Company is one curated employer entry: which ATS board to read and how.
 type Company struct {
 	Slug    string `json:"slug" yaml:"slug"`       // our stable id, also used in canonical keys
@@ -158,8 +166,9 @@ type Company struct {
 	// Queries are the sub-requests of a feed source: search phrases (Kariyer.net,
 	// Himalayas), categories (Remotive) or feed paths (We Work Remotely).
 	Queries []string `json:"queries" yaml:"queries"`
-	// Pack groups tech-only aggregators ("tech" = the Teknoloji paketi, see
-	// PackTech). It is read from companies.yaml (not stored in the database)
+	// Pack groups themed sources: "tech" = the Teknoloji paketi (PackTech,
+	// switched by role categories), "public" = kamu sources (PackPublic,
+	// grouping only). It is read from companies.yaml (not stored in the database)
 	// and exposed by SourceService.ListSources so the UI can group sources.
 	Pack string `json:"pack" yaml:"pack"`
 	// UserAdded marks entries created on the Sources screen ("Şirket ekle");

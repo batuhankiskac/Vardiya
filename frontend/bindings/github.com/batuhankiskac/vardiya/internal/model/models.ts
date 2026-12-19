@@ -44,6 +44,12 @@ export enum ATS {
      */
     ATSSecretCV = "secretcv",
     ATSISKUR = "iskur",
+
+    /**
+     * Kariyer Kapısı: the public-sector recruitment portal (kamu ilanları),
+     * read from the unauthenticated JSON its public listing page uses.
+     */
+    ATSKariyerKapisi = "kariyerkapisi",
 };
 
 /**
@@ -143,8 +149,9 @@ export interface Company {
     "queries": string[] | null;
 
     /**
-     * Pack groups tech-only aggregators ("tech" = the Teknoloji paketi, see
-     * PackTech). It is read from companies.yaml (not stored in the database)
+     * Pack groups themed sources: "tech" = the Teknoloji paketi (PackTech,
+     * switched by role categories), "public" = kamu sources (PackPublic,
+     * grouping only). It is read from companies.yaml (not stored in the database)
      * and exposed by SourceService.ListSources so the UI can group sources.
      */
     "pack": string;

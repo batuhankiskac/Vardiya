@@ -34,6 +34,7 @@ export const sourceLabels: Record<string, string> = {
   kariyer: "Kariyer.net",
   secretcv: "SecretCV",
   iskur: "İŞKUR",
+  kariyerkapisi: "Kariyer Kapısı",
   "email:linkedin": "LinkedIn (e-posta)",
   "email:indeed": "Indeed (e-posta)",
   "email:glassdoor": "Glassdoor (e-posta)",
