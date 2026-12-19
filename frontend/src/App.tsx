@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Logo } from "./components/Logo";
 import {
   Bookmark,
   CalendarCheck,
@@ -248,7 +249,10 @@ export default function App() {
       <aside className={cn("flex shrink-0 flex-col border-r border-grid bg-paper", railCollapsed ? "w-[52px]" : "w-[180px]")}>
         {/* On macOS the traffic lights sit in this strip. */}
         <div className={cn("shrink-0", isMac ? "h-10" : "h-3")} style={dragStyle} />
-        <div className={cn("pb-3 text-[15px] font-[750] tracking-tight", railCollapsed ? "px-0 text-center" : "px-4")}>{railCollapsed ? "V" : "Vardiya"}</div>
+        <div className={cn("flex items-center gap-2 pb-3 text-[15px] font-[750] tracking-tight", railCollapsed ? "justify-center px-0" : "px-4")}>
+          <Logo size={railCollapsed ? 22 : 18} />
+          {!railCollapsed && <span>Vardiya</span>}
+        </div>
         <nav className="flex min-h-0 flex-col overflow-y-auto scroll-thin" aria-label="Ekranlar">
           {nav.map(({ id, label, icon: Icon }) => {
             const selected = screen === id && (id !== "inbox" || activeViewId === null);
