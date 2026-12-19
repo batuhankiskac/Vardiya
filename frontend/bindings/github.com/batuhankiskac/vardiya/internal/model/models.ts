@@ -804,7 +804,7 @@ export interface ProviderConfig {
     "name": string;
 
     /**
-     * openai | anthropic | cli_claude | cli_vibe | cli_opencode
+     * openai | anthropic | cli_* (see llm.Kind)
      */
     "kind": string;
 

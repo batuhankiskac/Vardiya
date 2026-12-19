@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -30,18 +31,70 @@ type CLIInfo struct {
 	Binary    string `json:"binary"`
 	Path      string `json:"path"`
 	Found     bool   `json:"found"`
+	Version   string `json:"version"` // first line of `<binary> --version`, "" if unknown
 	Optional  bool   `json:"optional"`
 	Notice    string `json:"notice"`
 	Preset    string `json:"preset"`
 	Unchecked string `json:"unchecked"` // what has not been verified, if anything
 }
 
-// CLISpecs are the known CLI providers.
-var CLISpecs = []CLIInfo{
-	{Kind: KindCLIClaude, Name: "Claude Code", Binary: "claude", Preset: "cli_claude"},
-	{Kind: KindCLIVibe, Name: "Mistral Vibe", Binary: "vibe", Preset: "cli_vibe", Unchecked: "JSON çıktı biçimi bu sürümde canlı doğrulanmadı."},
-	{Kind: KindCLIOpenCode, Name: "OpenCode", Binary: "opencode", Preset: "cli_opencode", Optional: true, Unchecked: "Kurulu olmadığı için denenmedi."},
+// cliKind is the static description of one CLI adapter. It is data only
+// (no function values) so that Kind.IsCLI and childEnv can read it without
+// creating a package initialisation cycle; Complete dispatches with a switch.
+type cliKind struct {
+	Name      string
+	Binary    string
+	Preset    string
+	Optional  bool
+	Unchecked string
+	// Native: the adapter enforces Request.Schema itself (CLI schema flag).
+	Native bool
+	// StripEnv lists environment variables removed from the child process
+	// because they would switch the CLI from the user's subscription login
+	// to pay-as-you-go API billing (or to another account).
+	StripEnv []string
 }
+
+// cliKinds holds every CLI adapter. Flags of each run* function were checked
+// against the CLI's official docs or `--help` (Dec 2026); see docs/SPEC.md.
+var cliKinds = map[Kind]cliKind{
+	KindCLIClaude: {Name: "Claude Code", Binary: "claude", Preset: "cli_claude", Native: true,
+		StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"}},
+	KindCLICodex: {Name: "OpenAI Codex", Binary: "codex", Preset: "cli_codex", Native: true,
+		StripEnv: []string{"OPENAI_API_KEY", "CODEX_API_KEY"}},
+	KindCLIAgy: {Name: "Antigravity", Binary: "agy", Preset: "cli_agy", Native: true,
+		StripEnv: []string{"GEMINI_API_KEY", "GOOGLE_API_KEY"}},
+	KindCLIGemini: {Name: "Gemini CLI", Binary: "gemini", Preset: "cli_gemini", Optional: true,
+		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi.",
+		StripEnv:  []string{"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS"}},
+	KindCLICopilot: {Name: "GitHub Copilot CLI", Binary: "copilot", Preset: "cli_copilot", Optional: true,
+		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi."},
+	KindCLIQwen: {Name: "Qwen Code", Binary: "qwen", Preset: "cli_qwen", Optional: true,
+		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi.",
+		StripEnv:  []string{"OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL"}},
+	KindCLIGrok: {Name: "Grok Build", Binary: "grok", Preset: "cli_grok", Optional: true,
+		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi.",
+		StripEnv:  []string{"XAI_API_KEY"}},
+	KindCLIVibe:     {Name: "Mistral Vibe", Binary: "vibe", Preset: "cli_vibe", Unchecked: "JSON çıktı biçimi bu sürümde canlı doğrulanmadı."},
+	KindCLIOpenCode: {Name: "OpenCode", Binary: "opencode", Preset: "cli_opencode", Optional: true, Unchecked: "Kurulu olmadığı için denenmedi."},
+}
+
+// cliOrder is the display / detection order of CLIKinds.
+var cliOrder = []Kind{KindCLIClaude, KindCLICodex, KindCLIAgy, KindCLIGemini, KindCLICopilot,
+	KindCLIQwen, KindCLIGrok, KindCLIVibe, KindCLIOpenCode}
+
+// CLISpecs are the known CLI providers, in display order.
+var CLISpecs = func() []CLIInfo {
+	out := make([]CLIInfo, 0, len(cliOrder))
+	for _, k := range cliOrder {
+		s := cliKinds[k]
+		out = append(out, CLIInfo{Kind: k, Name: s.Name, Binary: s.Binary, Preset: s.Preset, Optional: s.Optional, Unchecked: s.Unchecked})
+	}
+	return out
+}()
+
+// CLIBinary returns the executable name of a CLI kind ("" if not a CLI).
+func CLIBinary(k Kind) string { return cliKinds[k].Binary }
 
 // FindBinary resolves a CLI binary: an explicit override first, then PATH,
 // then the usual install dirs (a GUI app started from Finder does not see the
@@ -85,15 +138,61 @@ func FindBinary(name, override string) (string, bool) {
 	return "", false
 }
 
-// DetectCLIs reports which known CLIs are installed.
+// DetectCLIs reports which known CLIs are installed, with their version.
+// Version probes run in parallel and are cached per binary path + mtime, so
+// repeated Settings snapshots stay cheap.
 func DetectCLIs() []CLIInfo {
-	out := make([]CLIInfo, 0, len(CLISpecs))
-	for _, s := range CLISpecs {
+	out := make([]CLIInfo, len(CLISpecs))
+	var wg sync.WaitGroup
+	for i, s := range CLISpecs {
 		s.Notice = CLISubscriptionNotice
 		s.Path, s.Found = FindBinary(s.Binary, "")
-		out = append(out, s)
+		out[i] = s
+		if s.Found {
+			wg.Add(1)
+			go func(i int, p string) {
+				defer wg.Done()
+				out[i].Version = CLIVersion(p)
+			}(i, s.Path)
+		}
 	}
+	wg.Wait()
 	return out
+}
+
+var versionCache sync.Map // "path|mtime" -> version string
+
+// CLIVersion runs `<path> --version` (4 s limit) and returns its first
+// non-empty output line, clipped. Failures yield "".
+func CLIVersion(path string) string {
+	st, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	key := path + "|" + st.ModTime().String()
+	if v, ok := versionCache.Load(key); ok {
+		return v.(string)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	cmd := procutil.Quiet(exec.CommandContext(ctx, path, "--version"))
+	cmd.Dir = os.TempDir()
+	cmd.WaitDelay = time.Second
+	b, _ := cmd.CombinedOutput()
+	v := ""
+	for _, line := range strings.Split(string(b), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			v = line
+			break
+		}
+	}
+	if r := []rune(v); len(r) > 60 {
+		v = string(r[:60])
+	}
+	if ctx.Err() == nil {
+		versionCache.Store(key, v)
+	}
+	return v
 }
 
 // CLI is a Provider backed by a local command-line agent.
@@ -110,17 +209,11 @@ type CLI struct {
 
 // NewCLI builds a CLI provider; path may be empty to auto-detect.
 func NewCLI(id string, kind Kind, path string) (*CLI, error) {
-	var bin string
-	switch kind {
-	case KindCLIClaude:
-		bin = "claude"
-	case KindCLIVibe:
-		bin = "vibe"
-	case KindCLIOpenCode:
-		bin = "opencode"
-	default:
+	spec, ok := cliKinds[kind]
+	if !ok {
 		return nil, fmt.Errorf("not a CLI kind: %s", kind)
 	}
+	bin := spec.Binary
 	p, ok := FindBinary(bin, path)
 	if !ok {
 		return nil, fmt.Errorf("%s bulunamadı (PATH'te veya bilinen klasörlerde yok)", bin)
@@ -131,31 +224,40 @@ func NewCLI(id string, kind Kind, path string) (*CLI, error) {
 func (c *CLI) ID() string { return c.PID }
 func (c *CLI) Kind() Kind { return c.K }
 
-// NativeSchema is true only for Claude Code (--json-schema).
-func (c *CLI) NativeSchema() bool { return c.K == KindCLIClaude }
+// NativeSchema is true for CLIs with a schema flag (claude --json-schema,
+// codex --output-schema, agy --json-schema).
+func (c *CLI) NativeSchema() bool { return cliKinds[c.K].Native }
 
 func (c *CLI) Embed(context.Context, string, []string) ([][]float32, error) {
 	return nil, ErrUnsupported
 }
 
-// childEnv drops variables that would silently change the billing path:
-// ANTHROPIC_API_KEY makes `claude` bill the API instead of the subscription.
-func childEnv(base []string) []string {
+// childEnv drops variables that would silently change the billing path of
+// the given CLI (e.g. ANTHROPIC_API_KEY makes `claude` bill the API instead
+// of the subscription). Names compare case-insensitively (Windows).
+func childEnv(kind Kind, base []string) []string {
+	strip := cliKinds[kind].StripEnv
 	out := make([]string, 0, len(base))
+next:
 	for _, kv := range base {
-		if strings.HasPrefix(kv, "ANTHROPIC_API_KEY=") {
-			continue
+		name, _, _ := strings.Cut(kv, "=")
+		for _, s := range strip {
+			if strings.EqualFold(name, s) {
+				continue next
+			}
 		}
 		out = append(out, kv)
 	}
 	return out
 }
 
+// env is the child environment. Tests may set c.Env; the strip list is
+// applied to it too so env-stripping tests exercise the real filter.
 func (c *CLI) env() []string {
 	if c.Env != nil {
-		return c.Env
+		return childEnv(c.K, c.Env)
 	}
-	return childEnv(os.Environ())
+	return childEnv(c.K, os.Environ())
 }
 
 func (c *CLI) Complete(ctx context.Context, r Request) (Response, error) {
@@ -179,6 +281,18 @@ func (c *CLI) Complete(ctx context.Context, r Request) (Response, error) {
 		resp, err = c.runVibe(ctx, r, dir)
 	case KindCLIOpenCode:
 		resp, err = c.runOpenCode(ctx, r, dir)
+	case KindCLICodex:
+		resp, err = c.runCodex(ctx, r, dir)
+	case KindCLIAgy:
+		resp, err = c.runAgy(ctx, r, dir)
+	case KindCLIGemini:
+		resp, err = c.runGemini(ctx, r, dir)
+	case KindCLICopilot:
+		resp, err = c.runCopilot(ctx, r, dir)
+	case KindCLIQwen:
+		resp, err = c.runQwen(ctx, r, dir)
+	case KindCLIGrok:
+		resp, err = c.runGrok(ctx, r, dir)
 	default:
 		err = fmt.Errorf("unsupported CLI kind %s", c.K)
 	}

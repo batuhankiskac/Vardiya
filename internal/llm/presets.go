@@ -9,37 +9,105 @@ const (
 	StructPrompt     = "prompt"      // instructions only
 )
 
+// Preset groups: the order the UI lists presets in.
+const (
+	GroupSubscription = "subscription" // subscription CLIs (the user's own login)
+	GroupAPI          = "api"          // API key (pay-as-you-go or plan key)
+	GroupLocal        = "local"        // local servers
+)
+
+// PresetGroup is a display group of presets.
+type PresetGroup struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// PresetGroups lists the groups in display order (labels are Turkish UI text).
+var PresetGroups = []PresetGroup{
+	{ID: GroupSubscription, Label: "Abonelikler (CLI)"},
+	{ID: GroupAPI, Label: "API anahtarı"},
+	{ID: GroupLocal, Label: "Yerel"},
+}
+
 // Preset prefills the provider form and tunes the OpenAI-compatible adapter.
 type Preset struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	Kind         Kind   `json:"kind"`
+	Group        string `json:"group,omitempty"` // GroupSubscription | GroupAPI | GroupLocal
 	BaseURL      string `json:"baseUrl"`
 	DefaultModel string `json:"defaultModel"`
 	StructMode   string `json:"structMode"`
 	NeedsKey     bool   `json:"needsKey"`
 	Local        bool   `json:"local"`
-	Concurrency  int    `json:"concurrency"` // default per-provider concurrency
-	Note         string `json:"note"`
+	// Plan: the key belongs to a flat-rate plan (quota, not per-token
+	// dollars), so no cost estimate is shown.
+	Plan        bool   `json:"plan,omitempty"`
+	Concurrency int    `json:"concurrency"` // default per-provider concurrency
+	Note        string `json:"note"`        // short Turkish info line (ToS / gray area); never blocks
 }
 
-// Presets lists the built-in provider presets. Base URLs and structured
-// output support follow the provider documentation checked in the research
-// notes (saglayicilar.md); models are suggestions the user can change.
+// Presets lists the built-in provider presets, sorted by group (see
+// PresetGroups). Base URLs, default models and structured-output support
+// were checked against each provider's official docs in Dec 2026 (sources in
+// docs/SPEC.md); models are suggestions the user can change. StructSchema is
+// used only where json_schema is documented (the adapter still falls back to
+// prompt instructions on 400/422); undocumented cases use StructPrompt.
 var Presets = []Preset{
-	{ID: "openai", Name: "OpenAI", Kind: KindOpenAI, BaseURL: "https://api.openai.com/v1", DefaultModel: "gpt-4o-mini", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
-	{ID: "mistral", Name: "Mistral", Kind: KindOpenAI, BaseURL: "https://api.mistral.ai/v1", DefaultModel: "mistral-small-latest", StructMode: StructSchema, NeedsKey: true, Concurrency: 4, Note: "Pro/Team planında API hakkı ayrı; ücretsiz planda API yok."},
-	{ID: "openrouter", Name: "OpenRouter", Kind: KindOpenAI, BaseURL: "https://openrouter.ai/api/v1", DefaultModel: "openai/gpt-4o-mini", StructMode: StructSchema, NeedsKey: true, Concurrency: 4, Note: "Şema desteği modele göre değişir; desteklenmezse otomatik düz JSON istemine düşer."},
-	{ID: "nvidia", Name: "NVIDIA NIM", Kind: KindOpenAI, BaseURL: "https://integrate.api.nvidia.com/v1", DefaultModel: "meta/llama-3.3-70b-instruct", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2},
-	{ID: "gemini", Name: "Gemini (OpenAI uyumlu)", Kind: KindOpenAI, BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", DefaultModel: "gemini-flash-latest", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
-	{ID: "deepseek", Name: "DeepSeek", Kind: KindOpenAI, BaseURL: "https://api.deepseek.com", DefaultModel: "deepseek-chat", StructMode: StructJSONObject, NeedsKey: true, Concurrency: 4},
-	{ID: "groq", Name: "Groq", Kind: KindOpenAI, BaseURL: "https://api.groq.com/openai/v1", DefaultModel: "llama-3.3-70b-versatile", StructMode: StructSchema, NeedsKey: true, Concurrency: 2},
-	{ID: "ollama", Name: "Ollama (yerel)", Kind: KindOpenAI, BaseURL: "http://localhost:11434/v1", DefaultModel: "", StructMode: StructSchema, Local: true, Concurrency: 1, Note: "Model adını elle yaz (ör. qwen2.5:7b)."},
-	{ID: "lmstudio", Name: "LM Studio (yerel)", Kind: KindOpenAI, BaseURL: "http://localhost:1234/v1", DefaultModel: "", StructMode: StructSchema, Local: true, Concurrency: 1},
-	{ID: "anthropic", Name: "Anthropic API", Kind: KindAnthropic, BaseURL: "", DefaultModel: "claude-haiku-4-5", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
-	{ID: "cli_claude", Name: "Claude Code (abonelik)", Kind: KindCLIClaude, DefaultModel: "haiku", StructMode: StructSchema, Concurrency: 2},
-	{ID: "cli_vibe", Name: "Mistral Vibe (abonelik)", Kind: KindCLIVibe, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1},
-	{ID: "cli_opencode", Name: "OpenCode (isteğe bağlı)", Kind: KindCLIOpenCode, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1, Note: "Kurulu değilse görünmez; çıktı biçimi doğrulanmadı."},
+	// --- Subscription CLIs (shown when the binary is installed) ---
+	{ID: "cli_claude", Name: "Claude Code (abonelik)", Kind: KindCLIClaude, Group: GroupSubscription, DefaultModel: "haiku", StructMode: StructSchema, Concurrency: 2},
+	{ID: "cli_codex", Name: "OpenAI Codex (ChatGPT aboneliği)", Kind: KindCLICodex, Group: GroupSubscription, DefaultModel: "", StructMode: StructSchema, Concurrency: 2,
+		Note: "ChatGPT Plus/Pro/Business girişini kullanır; boş model = Codex varsayılanı."},
+	{ID: "cli_agy", Name: "Antigravity (Google aboneliği)", Kind: KindCLIAgy, Group: GroupSubscription, DefaultModel: "", StructMode: StructSchema, Concurrency: 2,
+		Note: "Google hesabı / AI Pro girişini kullanır; sohbetler agy geçmişine kaydedilir."},
+	{ID: "cli_gemini", Name: "Gemini CLI", Kind: KindCLIGemini, Group: GroupSubscription, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1,
+		Note: "Google, ücretsiz ve Google One kullanıcıları için Gemini CLI yerine Antigravity'yi öneriyor."},
+	{ID: "cli_copilot", Name: "GitHub Copilot CLI", Kind: KindCLICopilot, Group: GroupSubscription, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1,
+		Note: "Copilot aboneliğinin premium istek kotasından düşer."},
+	{ID: "cli_qwen", Name: "Qwen Code", Kind: KindCLIQwen, Group: GroupSubscription, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1},
+	{ID: "cli_grok", Name: "Grok Build (xAI aboneliği)", Kind: KindCLIGrok, Group: GroupSubscription, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1,
+		Note: "SuperGrok / X Premium+ girişini kullanır; beta."},
+	{ID: "cli_vibe", Name: "Mistral Vibe (abonelik)", Kind: KindCLIVibe, Group: GroupSubscription, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1},
+	{ID: "cli_opencode", Name: "OpenCode (isteğe bağlı)", Kind: KindCLIOpenCode, Group: GroupSubscription, DefaultModel: "", StructMode: StructPrompt, Concurrency: 1, Note: "Kurulu değilse görünmez; çıktı biçimi doğrulanmadı."},
+
+	// --- Plan keys: flat-rate subscriptions reached with an API key ---
+	{ID: "opencode_go", Name: "OpenCode Go (abonelik anahtarı)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://opencode.ai/inference/go/openai/v1", DefaultModel: "kimi-k3", StructMode: StructPrompt, NeedsKey: true, Plan: true, Concurrency: 2,
+		Note: "Go, kodlama ajanları için tasarlandı ve trafik izleniyor; toplu kullanım gri alan."},
+	{ID: "kimi_code", Name: "Kimi Code (üyelik anahtarı)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.kimi.ai/coding/v1", DefaultModel: "kimi-for-coding", StructMode: StructPrompt, NeedsKey: true, Plan: true, Concurrency: 2,
+		Note: "Üyelik anahtarı kodlama araçları içindir; uygulama entegrasyonu için Kimi Platform önerilir. Gri alan."},
+	{ID: "zai_coding", Name: "Z.ai GLM Coding Plan", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.z.ai/api/coding/paas/v4", DefaultModel: "glm-5.4", StructMode: StructJSONObject, NeedsKey: true, Plan: true, Concurrency: 2,
+		Note: "Plan yalnız Z.ai'nin desteklediği araçlar için; Vardiya listede yok. Gri alan."},
+
+	// --- Pay-as-you-go API keys ---
+	{ID: "openai", Name: "OpenAI", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.openai.com/v1", DefaultModel: "gpt-6-luna", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
+	{ID: "anthropic", Name: "Anthropic API", Kind: KindAnthropic, Group: GroupAPI, BaseURL: "", DefaultModel: "claude-haiku-4-5", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
+	{ID: "gemini", Name: "Gemini (OpenAI uyumlu)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai/", DefaultModel: "gemini-flash-latest", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
+	{ID: "mistral", Name: "Mistral", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.mistral.ai/v1", DefaultModel: "mistral-small-latest", StructMode: StructSchema, NeedsKey: true, Concurrency: 4, Note: "Pro/Team planında API hakkı ayrı; ücretsiz planda API yok."},
+	{ID: "deepseek", Name: "DeepSeek", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.deepseek.com", DefaultModel: "deepseek-chat", StructMode: StructJSONObject, NeedsKey: true, Concurrency: 4},
+	{ID: "xai", Name: "xAI (Grok API)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.x.ai/v1", DefaultModel: "grok-4.20-0309-non-reasoning", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
+	{ID: "openrouter", Name: "OpenRouter", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://openrouter.ai/api/v1", DefaultModel: "openai/gpt-6-luna", StructMode: StructSchema, NeedsKey: true, Concurrency: 4, Note: "Şema desteği modele göre değişir; desteklenmezse otomatik düz JSON istemine düşer."},
+	{ID: "vercel", Name: "Vercel AI Gateway", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://ai-gateway.vercel.sh/v1", DefaultModel: "openai/gpt-6-luna", StructMode: StructSchema, NeedsKey: true, Concurrency: 4, Note: "Model adı sağlayıcı/model biçiminde yazılır."},
+	{ID: "groq", Name: "Groq", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.groq.com/openai/v1", DefaultModel: "llama-3.3-70b-versatile", StructMode: StructSchema, NeedsKey: true, Concurrency: 2},
+	{ID: "cerebras", Name: "Cerebras", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.cerebras.ai/v1", DefaultModel: "qwen-3.8-27b", StructMode: StructSchema, NeedsKey: true, Concurrency: 2},
+	{ID: "together", Name: "Together AI", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.together.ai/v1", DefaultModel: "MiniMaxAI/MiniMax-M3.1-Flash", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
+	{ID: "fireworks", Name: "Fireworks AI", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.fireworks.ai/inference/v1", DefaultModel: "accounts/fireworks/models/kimi-k2p5", StructMode: StructSchema, NeedsKey: true, Concurrency: 4},
+	{ID: "sambanova", Name: "SambaNova", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.sambanova.ai/v1", DefaultModel: "MiniMax-M3.1-Flash", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2},
+	{ID: "nvidia", Name: "NVIDIA NIM", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://integrate.api.nvidia.com/v1", DefaultModel: "meta/llama-3.3-70b-instruct", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2},
+	{ID: "huggingface", Name: "Hugging Face Inference Providers", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://router.huggingface.co/v1", DefaultModel: "deepseek-ai/DeepSeek-V4.1-Flash:cheapest", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2, Note: "İnce ayarlı (fine-grained) ve Inference Providers izni olan token gerekir."},
+	{ID: "nebius", Name: "Nebius Token Factory", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.tokenfactory.nebius.com/v1/", DefaultModel: "", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2, Note: "Model adını Nebius kataloğundan seçip yaz."},
+	{ID: "novita", Name: "Novita AI", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.novita.ai/openai", DefaultModel: "deepseek/deepseek-v4.1-flash", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2},
+	{ID: "opencode_zen", Name: "OpenCode Zen (kullandıkça öde)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://opencode.ai/inference/openai/v1", DefaultModel: "deepseek-v4.1-flash", StructMode: StructPrompt, NeedsKey: true, Concurrency: 4},
+	{ID: "moonshot", Name: "Moonshot (Kimi API)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.moonshot.ai/v1", DefaultModel: "kimi-k3.1-pro", StructMode: StructJSONObject, NeedsKey: true, Concurrency: 2},
+	{ID: "zai", Name: "Z.ai (GLM API)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.z.ai/api/paas/v4", DefaultModel: "glm-5.3-flash", StructMode: StructJSONObject, NeedsKey: true, Concurrency: 2},
+	{ID: "dashscope", Name: "Alibaba Model Studio (Qwen)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", DefaultModel: "qwen-plus", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2, Note: "Singapur bölgesi anahtarı gerekir."},
+	{ID: "minimax", Name: "MiniMax", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.minimax.io/v1", DefaultModel: "MiniMax-M3.1-Flash", StructMode: StructPrompt, NeedsKey: true, Concurrency: 2},
+	{ID: "cohere", Name: "Cohere (uyumluluk API'si)", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://api.cohere.ai/compatibility/v1", DefaultModel: "command-a-plus-05-2026", StructMode: StructJSONObject, NeedsKey: true, Concurrency: 2},
+	{ID: "azure_openai", Name: "Azure OpenAI", Kind: KindOpenAI, Group: GroupAPI, BaseURL: "https://KAYNAK-ADI.openai.azure.com/openai/v1/", DefaultModel: "", StructMode: StructSchema, NeedsKey: true, Concurrency: 4,
+		Note: "Adresteki KAYNAK-ADI kısmını kendi kaynağınla değiştir; model alanına dağıtım adını yaz."},
+
+	// --- Local servers (no key) ---
+	{ID: "ollama", Name: "Ollama (yerel)", Kind: KindOpenAI, Group: GroupLocal, BaseURL: "http://localhost:11434/v1", DefaultModel: "", StructMode: StructSchema, Local: true, Concurrency: 1, Note: "Model adını elle yaz (ör. qwen2.5:7b)."},
+	{ID: "lmstudio", Name: "LM Studio (yerel)", Kind: KindOpenAI, Group: GroupLocal, BaseURL: "http://localhost:1234/v1", DefaultModel: "", StructMode: StructSchema, Local: true, Concurrency: 1},
 }
 
 // PresetByID returns a preset ("" or unknown ids yield a zero Preset, false).
@@ -74,6 +142,7 @@ var prices = []struct {
 	prefix  string
 	in, out float64
 }{
+	{"gpt-6-luna", 0.10, 0.50},
 	{"gpt-4o-mini", 0.15, 0.60},
 	{"gpt-4o", 2.50, 10.00},
 	{"gpt-4.1-nano", 0.10, 0.40},
@@ -96,6 +165,8 @@ var prices = []struct {
 func EstimateCost(preset, model string, u Usage) (cost float64, ok bool) {
 	if p, found := PresetByID(preset); found && p.Local {
 		return 0, true
+	} else if found && p.Plan {
+		return 0, false // flat-rate plan: quota, not dollars
 	}
 	best := -1
 	m := strings.ToLower(model)

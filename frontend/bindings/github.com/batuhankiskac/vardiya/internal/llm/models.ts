@@ -10,6 +10,11 @@ export interface CLIInfo {
     "binary": string;
     "path": string;
     "found": boolean;
+
+    /**
+     * first line of `<binary> --version`, "" if unknown
+     */
+    "version": string;
     "optional": boolean;
     "notice": string;
     "preset": string;
@@ -37,6 +42,36 @@ export enum Kind {
     KindCLIClaude = "cli_claude",
     KindCLIVibe = "cli_vibe",
     KindCLIOpenCode = "cli_opencode",
+
+    /**
+     * OpenAI Codex CLI (ChatGPT plan)
+     */
+    KindCLICodex = "cli_codex",
+
+    /**
+     * Google Gemini CLI
+     */
+    KindCLIGemini = "cli_gemini",
+
+    /**
+     * Google Antigravity CLI
+     */
+    KindCLIAgy = "cli_agy",
+
+    /**
+     * GitHub Copilot CLI
+     */
+    KindCLICopilot = "cli_copilot",
+
+    /**
+     * Qwen Code
+     */
+    KindCLIQwen = "cli_qwen",
+
+    /**
+     * xAI Grok Build CLI
+     */
+    KindCLIGrok = "cli_grok",
 };
 
 /**
@@ -46,6 +81,11 @@ export interface Preset {
     "id": string;
     "name": string;
     "kind": Kind;
+
+    /**
+     * GroupSubscription | GroupAPI | GroupLocal
+     */
+    "group"?: string;
     "baseUrl": string;
     "defaultModel": string;
     "structMode": string;
@@ -53,10 +93,28 @@ export interface Preset {
     "local": boolean;
 
     /**
+     * Plan: the key belongs to a flat-rate plan (quota, not per-token
+     * dollars), so no cost estimate is shown.
+     */
+    "plan"?: boolean;
+
+    /**
      * default per-provider concurrency
      */
     "concurrency": number;
+
+    /**
+     * short Turkish info line (ToS / gray area); never blocks
+     */
     "note": string;
+}
+
+/**
+ * PresetGroup is a display group of presets.
+ */
+export interface PresetGroup {
+    "id": string;
+    "label": string;
 }
 
 /**

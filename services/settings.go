@@ -76,17 +76,18 @@ type ProviderView struct {
 
 // SettingsSnapshot is everything the Settings screen shows.
 type SettingsSnapshot struct {
-	Providers          []ProviderView `json:"providers"`
-	Presets            []llm.Preset   `json:"presets"`
-	CLIs               []llm.CLIInfo  `json:"clis"`
-	Bulk               llm.Route      `json:"bulk"`
-	Quality            llm.Route      `json:"quality"`
-	SubscriptionNotice string         `json:"subscriptionNotice"`
+	Providers          []ProviderView    `json:"providers"`
+	Presets            []llm.Preset      `json:"presets"` // sorted by group
+	PresetGroups       []llm.PresetGroup `json:"presetGroups,omitempty"`
+	CLIs               []llm.CLIInfo     `json:"clis"`
+	Bulk               llm.Route         `json:"bulk"`
+	Quality            llm.Route         `json:"quality"`
+	SubscriptionNotice string            `json:"subscriptionNotice"`
 }
 
 // Snapshot returns providers, presets, detected CLIs and the routing.
 func (s *SettingsService) Snapshot(ctx context.Context) (SettingsSnapshot, error) {
-	snap := SettingsSnapshot{Presets: llm.Presets, CLIs: llm.DetectCLIs(), SubscriptionNotice: llm.CLISubscriptionNotice, Providers: []ProviderView{}}
+	snap := SettingsSnapshot{Presets: llm.Presets, PresetGroups: llm.PresetGroups, CLIs: llm.DetectCLIs(), SubscriptionNotice: llm.CLISubscriptionNotice, Providers: []ProviderView{}}
 	provs, err := s.store.Providers(ctx)
 	if err != nil {
 		return snap, err
@@ -100,8 +101,7 @@ func (s *SettingsService) Snapshot(ctx context.Context) (SettingsSnapshot, error
 			v.HasKey = true
 		}
 		if v.IsCLI {
-			bin := map[llm.Kind]string{llm.KindCLIClaude: "claude", llm.KindCLIVibe: "vibe", llm.KindCLIOpenCode: "opencode"}[llm.Kind(p.Kind)]
-			_, v.Installed = llm.FindBinary(bin, p.CLIPath)
+			_, v.Installed = llm.FindBinary(llm.CLIBinary(llm.Kind(p.Kind)), p.CLIPath)
 			v.Notice = llm.CLISubscriptionNotice
 		}
 		snap.Providers = append(snap.Providers, v)
@@ -131,9 +131,11 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 		if cfg.BaseURL == "" {
 			return cfg, errors.New("OpenAI uyumlu sağlayıcı için taban adres (base URL) gerekli")
 		}
-	case llm.KindAnthropic, llm.KindCLIClaude, llm.KindCLIVibe, llm.KindCLIOpenCode:
+	case llm.KindAnthropic:
 	default:
-		return cfg, fmt.Errorf("bilinmeyen sağlayıcı türü %q", cfg.Kind)
+		if !llm.Kind(cfg.Kind).IsCLI() {
+			return cfg, fmt.Errorf("bilinmeyen sağlayıcı türü %q", cfg.Kind)
+		}
 	}
 	if cfg.MaxConcurrency < 0 || cfg.MaxConcurrency > 16 {
 		return cfg, errors.New("eşzamanlılık 0 (varsayılan) ile 16 arasında olmalı")
@@ -200,6 +202,9 @@ func (s *SettingsService) TestProvider(ctx context.Context, id, modelName string
 	}
 	r.OK = true
 	r.Message = "Bağlantı tamam: " + strings.TrimSpace(clipText(resp.Text, 80))
+	if q := s.llm.QuotaInfo(ctx, id); q != "" {
+		r.Message += " — " + q
+	}
 	return r
 }
 

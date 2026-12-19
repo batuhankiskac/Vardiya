@@ -438,7 +438,12 @@ export interface SaveResult {
  */
 export interface SettingsSnapshot {
     "providers": ProviderView[] | null;
+
+    /**
+     * sorted by group
+     */
     "presets": llm$0.Preset[] | null;
+    "presetGroups"?: llm$0.PresetGroup[] | null;
     "clis": llm$0.CLIInfo[] | null;
     "bulk": llm$0.Route;
     "quality": llm$0.Route;

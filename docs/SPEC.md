@@ -21,9 +21,10 @@ tech-only sources are modes of the same app, switched on by the profile; see `do
   Never scrape LinkedIn, Indeed or Glassdoor directly.
 - **Local first.** All data lives in `os.UserConfigDir()/Vardiya/` (SQLite db, profile, generated
   files). API keys live in the OS keychain (`github.com/zalando/go-keyring`), never in SQLite or files.
-- **Subscriptions.** CLI providers (`claude -p`, `vibe -p`, `opencode run`) use the user's own
-  subscription; the settings screen states this plainly (uses the user's plan quota; personal use).
-  Vardiya only spawns the CLI process and never reads its tokens.
+- **Subscriptions.** CLI providers (`claude -p`, `codex exec`, `agy`, `gemini -p`, `copilot`, `qwen -p`,
+  `grok`, `vibe -p`, `opencode run`) use the user's own subscription; the settings screen states this
+  plainly (uses the user's plan quota; personal use). Vardiya only spawns the CLI process and never
+  reads, copies or stores its tokens. ToS / gray-area notes are information only and never block.
 - **Pure Go SQLite:** `modernc.org/sqlite` (no cgo, easy Windows builds). Schema migrations are
   numbered and run at startup.
 - **Windows + macOS.** No macOS-only APIs in core code. Paths via `filepath`.
@@ -31,6 +32,59 @@ tech-only sources are modes of the same app, switched on by the profile; see `do
   `go test`). Store, dedup, filters, matching math and the fabrication validator have unit tests.
   `go vet ./...`, `go test ./...` and `wails3 build` must pass at the end of every version; the
   frontend must type-check (`npm run build`).
+
+## LLM providers (catalog: `internal/llm/presets.go`, checked Dec 2026)
+
+Presets carry a `group` and are listed in this order: **Abonelikler (CLI)** → **API anahtarı** →
+**Yerel** (`llm.PresetGroups`, also in `SettingsSnapshot.presetGroups`). A preset `note` is a short
+Turkish info line (ToS, gray area); `plan: true` marks flat-rate plan keys (no dollar estimate).
+
+**Subscription CLIs** (`internal/llm/cli.go`, `cli_more.go`). Every adapter: non-interactive mode,
+empty temp dir as cwd (removed afterwards), no auto-approval of tools, timeout via context (+ the
+CLI's own limit when it has one), JSON extracted/validated by the Manager, detection = binary on
+PATH/known dirs + `--version` (cached). Variables that would switch billing to the paid API are
+stripped from the child env (`cliKinds[k].StripEnv`).
+
+| Kind | Invocation | Schema | Stripped env | Source |
+|---|---|---|---|---|
+| cli_claude | `claude -p --output-format json --tools "" --strict-mcp-config ...` (stdin) | `--json-schema` | ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN | code.claude.com/docs/en/headless |
+| cli_codex | `codex exec --skip-git-repo-check --ephemeral --ignore-user-config --ignore-rules --sandbox read-only --cd <tmp> --json [-m] [--output-schema f] -` (stdin); strict-schema rejection → one retry with prompt instructions | `--output-schema` | OPENAI_API_KEY, CODEX_API_KEY | `codex exec --help` 0.154.0, live |
+| cli_agy | `agy --input-format stream-json --output-format stream-json --disable-slash-commands --sandbox --print-timeout Ns [--model] [--json-schema] --print=`; stdin = `{"event":"user","message":{"role":"user","content":...}}` (never `--mode auto` / `--dangerously-skip-permissions`) | `--json-schema` | GEMINI_API_KEY, GOOGLE_API_KEY | `agy --help` 1.5.32, live |
+| cli_gemini | `gemini -p "<trailer>" -o json --approval-mode plan [-m]` (prompt on stdin, -p appended) | prompt | GEMINI_API_KEY, GOOGLE_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_APPLICATION_CREDENTIALS | geminicli.com/docs/cli/headless, cli-reference |
+| cli_copilot | `copilot -s --no-ask-user [--model]` (prompt on stdin; no `--allow-*`) | prompt | none (GH tokens are the subscription) | docs.github.com … run-cli-programmatically |
+| cli_qwen | `qwen -p "<trailer>" -o json --approval-mode plan [-m]` (stdin); output parsed like Claude's array form | prompt | OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL | qwenlm.github.io/qwen-code-docs (headless, auth) |
+| cli_grok | `grok --no-auto-update --prompt-file f --output-format json --cwd <tmp> --disallowed-tools run_terminal_cmd [-m]` | prompt | XAI_API_KEY | docs.x.ai/build/cli/headless-scripting |
+| cli_vibe / cli_opencode | unchanged | prompt | – | – |
+
+Not added: **Cursor CLI** (cursor.com/docs/cli now redirects to xAI's Grok Build docs; no current
+print-mode reference to verify), **Kimi Code CLI** (`kimi -p` always runs with auto permission and
+cannot be combined with `--plan`, so tools cannot be disabled), **Alibaba Coding Plan** (terms forbid
+custom application backends and batch calls; may block the key), **Perplexity** (Sonar Chat
+Completions ended 2026-09-27; Agent API is not chat-completions compatible).
+
+**Plan keys** (OpenAI-compatible, `plan: true`, note shown): OpenCode Go
+`https://opencode.ai/inference/go/openai/v1` (`kimi-k3`; sends `User-Agent: Vardiya …` and a
+per-call `x-opencode-session`; the connection test appends the 5-hour/weekly/monthly meters from
+`GET /inference/go/v1/usage`), Kimi Code `https://api.kimi.ai/coding/v1` (`kimi-for-coding`), Z.ai GLM
+Coding Plan `https://api.z.ai/api/coding/paas/v4` (`glm-5.4`, json_object).
+
+**API keys** (base URL · default model · struct mode): OpenAI `api.openai.com/v1` · gpt-6-luna ·
+schema; Anthropic (native) · claude-haiku-4-5; Gemini · gemini-flash-latest · schema; Mistral ·
+mistral-small-latest · schema; DeepSeek · deepseek-chat · json_object; xAI `api.x.ai/v1` ·
+grok-4.20-0309-non-reasoning · schema; OpenRouter · openai/gpt-6-luna · schema; Vercel AI Gateway
+`ai-gateway.vercel.sh/v1` · openai/gpt-6-luna · schema; Groq · llama-3.3-70b-versatile · schema;
+Cerebras `api.cerebras.ai/v1` · qwen-3.8-27b · schema; Together `api.together.ai/v1` ·
+MiniMaxAI/MiniMax-M3.1-Flash · schema; Fireworks `api.fireworks.ai/inference/v1` ·
+accounts/fireworks/models/kimi-k2p5 · schema; SambaNova `api.sambanova.ai/v1` · MiniMax-M3.1-Flash ·
+prompt; NVIDIA NIM · prompt; Hugging Face `router.huggingface.co/v1` ·
+deepseek-ai/DeepSeek-V4.1-Flash:cheapest · prompt; Nebius `api.tokenfactory.nebius.com/v1/` · (user
+picks) · prompt; Novita `api.novita.ai/openai` · deepseek/deepseek-v4.1-flash · prompt; OpenCode Zen
+`opencode.ai/inference/openai/v1` · deepseek-v4.1-flash · prompt; Moonshot `api.moonshot.ai/v1` ·
+kimi-k3.1-pro · json_object; Z.ai `api.z.ai/api/paas/v4` · glm-5.3-flash · json_object; Alibaba Model
+Studio `dashscope-intl.aliyuncs.com/compatible-mode/v1` · qwen-plus · prompt; MiniMax
+`api.minimax.io/v1` · MiniMax-M3.1-Flash · prompt; Cohere `api.cohere.ai/compatibility/v1` ·
+command-a-plus-05-2026 · json_object; Azure OpenAI `https://<resource>.openai.azure.com/openai/v1/` ·
+(deployment name) · schema. Local: Ollama, LM Studio (unchanged).
 
 ## Architecture
 
