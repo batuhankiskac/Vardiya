@@ -14,6 +14,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/remind"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -98,6 +99,7 @@ func (s *RemindService) scheduler() *remind.Scheduler {
 		Store:  s.store,
 		Config: s.loadConfig,
 		Send:   s.send,
+		Lang:   s.lang,
 	}
 }
 
@@ -119,9 +121,12 @@ func (s *RemindService) setToday(n int) {
 	}
 }
 
+// lang is the UI language for notification texts and messages shown in Settings.
+func (s *RemindService) lang(ctx context.Context) string { return i18n.FromSettings(ctx, s.store) }
+
 func (s *RemindService) send(c remind.Candidate) error {
 	if s.Notifier == nil {
-		return errors.New("bildirimler bu çalıştırmada desteklenmiyor")
+		return errors.New(i18n.T(s.lang(context.Background()), "remind.err.unsupported"))
 	}
 	return s.Notifier.SendNotification(notifications.NotificationOptions{
 		ID: c.Key, Title: c.Title, Body: c.Body,
@@ -146,7 +151,7 @@ func (s *RemindService) Config(ctx context.Context) remind.Config { return s.loa
 // SaveConfig stores the reminder preferences and re-evaluates today's count.
 func (s *RemindService) SaveConfig(ctx context.Context, c remind.Config) error {
 	if !c.Valid() {
-		return errors.New("sessiz saatler SS:DD biçiminde olmalı")
+		return errors.New(i18n.T(s.lang(ctx), "remind.err.quietFormat"))
 	}
 	b, err := json.Marshal(c)
 	if err != nil {
@@ -166,23 +171,24 @@ func (s *RemindService) TodayCount(ctx context.Context) (int, error) {
 
 // Permission reports the notification permission state.
 func (s *RemindService) Permission() PermissionInfo {
+	lang := s.lang(context.Background())
 	if s.Notifier == nil {
-		return PermissionInfo{Message: "Bu çalıştırmada bildirimler kapalı (macOS'ta yalnızca kurulu uygulama paketinden çalışır)."}
+		return PermissionInfo{Message: i18n.T(lang, "remind.perm.disabled")}
 	}
 	ok, err := s.Notifier.CheckNotificationAuthorization()
 	if err != nil {
-		return PermissionInfo{Supported: true, Message: "İzin durumu okunamadı: " + err.Error()}
+		return PermissionInfo{Supported: true, Message: i18n.T(lang, "remind.perm.unreadable", err.Error())}
 	}
 	if ok {
-		return PermissionInfo{Supported: true, Granted: true, Message: "Bildirim izni verildi."}
+		return PermissionInfo{Supported: true, Granted: true, Message: i18n.T(lang, "remind.perm.granted")}
 	}
-	return PermissionInfo{Supported: true, Message: "Bildirim izni yok. \"İzin iste\"ye bas; reddedildiyse sistem ayarlarından aç."}
+	return PermissionInfo{Supported: true, Message: i18n.T(lang, "remind.perm.missing")}
 }
 
 // RequestPermission asks the OS for notification permission and returns the new state.
 func (s *RemindService) RequestPermission() (PermissionInfo, error) {
 	if s.Notifier == nil {
-		return s.Permission(), errors.New("bildirimler bu çalıştırmada desteklenmiyor")
+		return s.Permission(), errors.New(i18n.T(s.lang(context.Background()), "remind.err.unsupported"))
 	}
 	if _, err := s.Notifier.RequestNotificationAuthorization(); err != nil {
 		return s.Permission(), err
@@ -192,17 +198,18 @@ func (s *RemindService) RequestPermission() (PermissionInfo, error) {
 
 // SendTest shows a test notification (ignores quiet hours and switches).
 func (s *RemindService) SendTest() error {
+	lang := s.lang(context.Background())
 	if s.Notifier == nil {
-		return errors.New("bildirimler bu çalıştırmada desteklenmiyor")
+		return errors.New(i18n.T(lang, "remind.err.unsupported"))
 	}
 	ok, err := s.Notifier.CheckNotificationAuthorization()
 	if err == nil && !ok {
-		return errors.New("bildirim izni yok; önce \"İzin iste\"ye bas")
+		return errors.New(i18n.T(lang, "remind.err.noPermission"))
 	}
 	return s.Notifier.SendNotification(notifications.NotificationOptions{
 		ID:    fmt.Sprintf("remind:test:%d", time.Now().UnixNano()),
-		Title: "Vardiya hatırlatmaları çalışıyor",
-		Body:  "Mülakat, son başvuru ve takip hatırlatmaları böyle görünecek.",
+		Title: i18n.T(lang, "remind.test.title"),
+		Body:  i18n.T(lang, "remind.test.body"),
 	})
 }
 

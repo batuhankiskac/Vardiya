@@ -9,6 +9,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/update"
 )
@@ -106,11 +107,12 @@ func (s *UpdateService) SetAutoEnabled(ctx context.Context, on bool) error {
 // OpenRelease opens the release page of the last found update in the browser.
 func (s *UpdateService) OpenRelease() error {
 	r := s.Latest()
+	lang := i18n.FromSettings(context.Background(), s.store)
 	if r.URL == "" || !update.SafeReleaseURL(r.URL) {
-		return errors.New("açılacak sürüm sayfası yok")
+		return errors.New(i18n.T(lang, "update.err.noReleasePage"))
 	}
 	if s.OpenURL == nil {
-		return errors.New("tarayıcı açılamadı")
+		return errors.New(i18n.T(lang, "update.err.noBrowser"))
 	}
 	return s.OpenURL(r.URL)
 }

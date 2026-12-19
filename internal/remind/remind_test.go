@@ -160,3 +160,52 @@ func TestTodayCount(t *testing.T) {
 		t.Fatalf("want 1, got %d", n)
 	}
 }
+
+func TestCandidateTextsFollowLanguageButKeysDoNot(t *testing.T) {
+	at := base.Add(30 * time.Minute)
+	job := interviewJob(at)
+	job.NextAction = ""
+	tr := CandidatesIn([]model.TrackedJob{job}, base, "tr")
+	en := CandidatesIn([]model.TrackedJob{job}, base, "en")
+	if len(tr) != 1 || len(en) != 1 {
+		t.Fatalf("want one candidate each, got %d/%d", len(tr), len(en))
+	}
+	if tr[0].Key != en[0].Key {
+		t.Fatalf("keys differ by language: %q vs %q", tr[0].Key, en[0].Key)
+	}
+	if tr[0].Title != "Sonraki adım: 1 saat kaldı" {
+		t.Errorf("tr title = %q", tr[0].Title)
+	}
+	if en[0].Title != "Next step: 1 hour left" {
+		t.Errorf("en title = %q", en[0].Title)
+	}
+	if en[0].Body != "Acme · Muhasebeci (10 Mar 12:30)" || tr[0].Body != "Acme · Muhasebeci (10 Mar 12:30)" {
+		t.Errorf("bodies = %q / %q", tr[0].Body, en[0].Body)
+	}
+}
+
+func TestFollowUpInEnglish(t *testing.T) {
+	applied := base.Add(-8 * 24 * time.Hour)
+	job := model.TrackedJob{ID: 7, Title: "Nurse", Company: "Acme", State: model.StateApplied, AppliedAt: model.FormatTime(applied)}
+	got := CandidatesIn([]model.TrackedJob{job}, base, "en")
+	if len(got) != 1 || got[0].Kind != KindFollowUp {
+		t.Fatalf("want one follow-up, got %+v", got)
+	}
+	if got[0].Title != "Application follow-up: 7 days" || got[0].Body != "Acme · Nurse — 7 days since you applied, still no reply." {
+		t.Errorf("en follow-up = %q / %q", got[0].Title, got[0].Body)
+	}
+}
+
+func TestSchedulerUsesLang(t *testing.T) {
+	st := &fakeStore{jobs: []model.TrackedJob{interviewJob(base.Add(30 * time.Minute))}, seen: map[string]bool{}}
+	var got []Candidate
+	s := &Scheduler{Store: st, Config: func(context.Context) Config { return noQuiet() }, Now: func() time.Time { return base },
+		Lang: func(context.Context) string { return "en" },
+		Send: func(c Candidate) error { got = append(got, c); return nil }}
+	if _, _, err := s.Tick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Title != "Mülakat: 1 hour left" {
+		t.Fatalf("got %+v", got)
+	}
+}

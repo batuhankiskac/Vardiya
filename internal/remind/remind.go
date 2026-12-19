@@ -11,13 +11,19 @@
 //     appointment never wakes the user twice at once.
 //   - Quiet hours defer, never drop: nothing is sent or marked while quiet.
 //   - Keys embed the due time, so a rescheduled item reminds again.
+//   - Keys are language-independent (always built with the Turkish lead text,
+//     as before i18n), so switching the UI language never re-sends a reminder.
+//     Only Title/Body follow the language.
 package remind
 
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
@@ -114,6 +120,8 @@ func (c Config) InQuiet(now time.Time) bool {
 	return cur >= s || cur < e
 }
 
+// leadText is the Turkish lead used inside reminder keys. Do not localise it:
+// changing a key would send already-delivered reminders again.
 func leadText(d time.Duration) string {
 	switch {
 	case d >= 48*time.Hour:
@@ -123,6 +131,16 @@ func leadText(d time.Duration) string {
 	default:
 		return fmt.Sprintf("%d saat", int(d/time.Hour))
 	}
+}
+
+// localLead is the lead time as shown in a notification title.
+func localLead(lang string, d time.Duration) string {
+	if d >= 24*time.Hour {
+		n := int(d / (24 * time.Hour))
+		return i18n.TN(lang, "remind.lead.days", n, n)
+	}
+	n := int(d / time.Hour)
+	return i18n.TN(lang, "remind.lead.hours", n, n)
 }
 
 // tightest returns the smallest lead that has been reached (remaining <= lead).
@@ -137,8 +155,14 @@ func tightest(leads []time.Duration, remaining time.Duration) (time.Duration, bo
 	return best, found
 }
 
-// Candidates returns every reminder due at now, before config and dedup.
+// Candidates returns every reminder due at now, before config and dedup,
+// with Turkish texts. See CandidatesIn.
 func Candidates(jobs []model.TrackedJob, now time.Time) []Candidate {
+	return CandidatesIn(jobs, now, i18n.Default)
+}
+
+// CandidatesIn is Candidates with titles and bodies in lang (keys are the same in every language).
+func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candidate {
 	var out []Candidate
 	byID := map[int64]model.TrackedJob{}
 	for _, j := range jobs {
@@ -153,21 +177,25 @@ func Candidates(jobs []model.TrackedJob, now time.Time) []Candidate {
 		var leads []time.Duration
 		var name string
 		if it.Kind == "deadline" {
-			kind, leads, name = KindDeadline, deadlineLeads, "Son başvuru"
+			kind, leads, name = KindDeadline, deadlineLeads, i18n.T(lang, "remind.deadline")
 		} else {
+			// The label is the user's own next-action text; only the default is ours.
 			kind, leads, name = KindInterview, interviewLeads, it.Label
+			if strings.TrimSpace(byID[it.JobID].NextAction) == "" {
+				name = i18n.T(lang, "remind.nextStep")
+			}
 		}
 		lead, ok := tightest(leads, at.Sub(now))
 		if !ok {
 			continue
 		}
-		when := at.In(now.Location()).Format("2 Jan 15:04")
+		when := i18n.ShortDateTime(lang, at.In(now.Location()))
 		out = append(out, Candidate{
 			Key:      fmt.Sprintf("remind:%s:%d:%s:%s", kind, it.JobID, it.At, leadText(lead)),
 			Kind:     kind,
 			JobID:    it.JobID,
-			Title:    fmt.Sprintf("%s: %s kaldı", name, leadText(lead)),
-			Body:     fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, when),
+			Title:    i18n.T(lang, "remind.title", name, localLead(lang, lead)),
+			Body:     i18n.T(lang, "remind.body", it.Company, it.Title, when),
 			State:    it.State,
 			JobTitle: it.Title,
 		})
@@ -178,7 +206,13 @@ func Candidates(jobs []model.TrackedJob, now time.Time) []Candidate {
 			continue
 		}
 		j := byID[id]
-		out = append(out, Candidate{Key: n.Key, Kind: KindFollowUp, JobID: id, Title: n.Title, Body: n.Body, State: j.State, JobTitle: j.Title})
+		title, body := n.Title, n.Body
+		// The key ends with the milestone in days ("followup:<id>:<appliedAt>:<days>").
+		if days, err := strconv.Atoi(n.Key[strings.LastIndex(n.Key, ":")+1:]); err == nil {
+			title = i18n.T(lang, "remind.followUp.title", days)
+			body = i18n.T(lang, "remind.followUp.body", j.Company, j.Title, days)
+		}
+		out = append(out, Candidate{Key: n.Key, Kind: KindFollowUp, JobID: id, Title: title, Body: body, State: j.State, JobTitle: j.Title})
 	}
 	return out
 }
@@ -211,6 +245,8 @@ type Scheduler struct {
 	// Send shows one notification; an error leaves it unmarked for a retry.
 	Send func(Candidate) error
 	Now  func() time.Time
+	// Lang returns the UI language for notification texts (nil = Turkish).
+	Lang func(ctx context.Context) string
 }
 
 // Tick sends what is due and not yet sent; returns the number sent and
@@ -232,7 +268,11 @@ func (s *Scheduler) Tick(ctx context.Context) (sent, today int, err error) {
 	if cfg.InQuiet(now) {
 		return 0, today, nil
 	}
-	for _, c := range Candidates(jobs, now) {
+	lang := i18n.Default
+	if s.Lang != nil {
+		lang = s.Lang(ctx)
+	}
+	for _, c := range CandidatesIn(jobs, now, lang) {
 		if !cfg.Enabled(c.Kind) {
 			continue
 		}

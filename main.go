@@ -20,6 +20,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/backup"
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/insights"
 	"github.com/batuhankiskac/vardiya/internal/interview"
 	"github.com/batuhankiskac/vardiya/internal/llm"
@@ -244,6 +245,7 @@ func main() {
 		remindSvc.Notifier = notifier
 	}
 	updateSvc := services.NewUpdateService(st, Version)
+	appSvc := services.NewAppService(st, profFile, llmMgr)
 
 	matchSvc := services.NewMatchService(engine, st, profFile)
 	// The first-launch fetch (SourceService.ServiceStartup) and the
@@ -267,7 +269,7 @@ func main() {
 		application.NewService(insightsSvc),
 		application.NewService(&services.SystemService{DataDir: dir, Version: Version}),
 		application.NewService(services.NewSavedSearchService(st)),
-		application.NewService(services.NewAppService(st, profFile, llmMgr)),
+		application.NewService(appSvc),
 		application.NewService(services.NewDataService(st, dir, Version)),
 		application.NewService(services.NewEmailService(st, pipe, fetcher, llm.Keychain{})),
 		application.NewService(services.NewQualityService(st)),
@@ -320,11 +322,15 @@ func main() {
 		notifier.OnNotificationResponse(remindSvc.HandleResponse)
 	}
 
-	remindSvc.OnToday = tray.Setup(app, tray.Options{
+	trayMenu := tray.Setup(app, tray.Options{
 		Window:            win,
 		FetchAll:          sourceSvc.FetchAll,
 		BackgroundEnabled: func() bool { return trackerSvc.BackgroundEnabled(context.Background()) },
+		Lang:              i18n.FromSettings(context.Background(), st),
 	})
+	remindSvc.OnToday = trayMenu.SetToday
+	// The UI stores ui.language (Settings → Dil / Language, or first launch); relabel the tray live.
+	appSvc.OnLanguage = trayMenu.SetLanguage
 	// Ask for notification permission once; a refusal just means no popups.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		if notifier == nil {

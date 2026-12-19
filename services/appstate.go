@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -20,6 +21,9 @@ type AppService struct {
 	store   *store.Store
 	profile profile.File
 	llm     *llm.Manager
+	// OnLanguage is called after the UI language (i18n.SettingKey) is stored,
+	// so Go-rendered text (tray menu) follows without a restart. Set from main.
+	OnLanguage func(lang string)
 }
 
 // NewAppService binds the service.
@@ -81,5 +85,14 @@ func (s *AppService) SetUIState(ctx context.Context, key, value string) error {
 	if !strings.HasPrefix(key, "ui.") || key == "ui.window" || len(value) > 4096 {
 		return errors.New("geçersiz anahtar")
 	}
-	return s.store.SetSetting(ctx, key, value)
+	if key == i18n.SettingKey && !i18n.Valid(value) {
+		return errors.New("geçersiz dil")
+	}
+	if err := s.store.SetSetting(ctx, key, value); err != nil {
+		return err
+	}
+	if key == i18n.SettingKey && s.OnLanguage != nil {
+		s.OnLanguage(value)
+	}
+	return nil
 }
