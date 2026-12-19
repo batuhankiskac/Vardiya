@@ -64,7 +64,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         </div>
         <label className="block">
           <span className="text-[12px] text-muted">Motivasyon notun (isteğe bağlı, kendi cümlen: ön yazıda yalnızca bundan ve ilandaki somut ayrıntılardan yararlanılır)</span>
-          <Input className="mt-1" value={note} placeholder="Örn. Robotik yazılım alanında staj yapmak istiyorum çünkü ..." onChange={(e) => setNote(e.target.value)} />
+          <Input className="mt-1" value={note} placeholder="Örn. Bu pozisyonda çalışmak istiyorum çünkü ..." onChange={(e) => setNote(e.target.value)} />
         </label>
         {error && <p className="selectable text-[13px] text-risk">{error}</p>}
         <TextArea rows={16} value={text} placeholder="Ön yazı henüz yok." onChange={(e) => setText(e.target.value)} className="leading-relaxed" />

@@ -78,15 +78,22 @@ export function FieldsEditor({ job, onChanged }: Props) {
         <Row field="deadline" label="Son başvuru">
           <Input type="date" key={job.deadlineAt} defaultValue={job.deadlineAt.slice(0, 10)} onChange={(e) => save("deadline", e.target.value ? `${e.target.value}T20:59:59Z` : "")} />
         </Row>
-        <Row field="class_years" label="Sınıf koşulu">
-          {text("class_years", req.classYears, "3-4. sınıf")}
-        </Row>
-        <Row field="graduation_window" label="Mezuniyet koşulu">
-          {text("graduation_window", req.graduationWindow, "2026 mezunu")}
-        </Row>
-        <Row field="gpa_min" label="En düşük not ort.">
-          {text("gpa_min", req.gpaMin ? String(req.gpaMin) : "", "2.5")}
-        </Row>
+        {/* Student-style requirements only appear when the posting actually states them. */}
+        {(!!req.classYears || src.class_years === "user") && (
+          <Row field="class_years" label="Sınıf koşulu">
+            {text("class_years", req.classYears, "3-4. sınıf")}
+          </Row>
+        )}
+        {(!!req.graduationWindow || src.graduation_window === "user") && (
+          <Row field="graduation_window" label="Mezuniyet koşulu">
+            {text("graduation_window", req.graduationWindow, "2026 mezunu")}
+          </Row>
+        )}
+        {(req.gpaMin > 0 || src.gpa_min === "user") && (
+          <Row field="gpa_min" label="En düşük not ort.">
+            {text("gpa_min", req.gpaMin ? String(req.gpaMin) : "", "2.5")}
+          </Row>
+        )}
       </div>
       {error && <div className="selectable mt-2 text-[13px] text-risk">{error}</div>}
     </div>

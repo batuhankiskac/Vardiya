@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX, SlidersHorizontal } from "lucide-react";
-import { JobService, ProfileService, SavedSearchService, SourceService, model } from "../../lib/api";
+import { JobService, ProfileService, SavedSearchService, SourceService, model, type profile } from "../../lib/api";
+import { isStudentMode, wantedSeniority } from "../../lib/stage";
+import { seniorityLabels } from "../../lib/labels";
 import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/EmptyState";
 import { Input } from "../../components/ui/input";
@@ -38,30 +40,47 @@ function readFitPref(): boolean {
  * excludes": unknown type and role stay in). Without a profile only senior
  * postings are dropped.
  */
-function fitFields(prefs: { employmentTypes?: string[] | null; roleCategories?: string[] | null; cities?: string[] | null; remoteOk?: boolean } | null): Partial<model.JobFilter> {
+function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
+  const prefs = p?.preferences;
   const types = prefs?.employmentTypes ?? [];
   const roles = prefs?.roleCategories ?? [];
   const places = [...(prefs?.cities ?? []), ...(prefs?.remoteOk ? ["remote"] : [])];
+  // Senior postings are hidden only when the user does not want senior-or-above levels.
+  const wantsSenior = wantedSeniority(p).some((l) => ["senior", "lead", "manager", "director"].includes(l));
   return {
     types: types.length ? ([...types, "unknown"] as model.EmploymentType[]) : [],
     roleCategories: roles.length ? [...roles, "other", ""] : [],
     places,
-    hideSenior: !types.includes("full_time"),
+    hideSenior: p ? !wantsSenior : true,
   };
 }
 
 const fitKeys = ["types", "roleCategories", "places", "hideSenior"] as const;
 
-/** Quick chips: kıdem (OR-group in `levels`) and konum (OR-group in `places`). */
-const levelChips = [
-  { value: "internship", label: "Staj" },
-  { value: "new_grad", label: "Yeni mezun" },
-  { value: "junior", label: "Junior" },
-];
-const placeChips = [
-  { value: "İstanbul", label: "İstanbul" },
-  { value: "remote", label: "Uzaktan" },
-];
+/**
+ * Quick "kıdem" chips derived from the profile's wanted seniority. Staj / Yeni mezun
+ * (employment type) appear only in student mode; "junior" also matches interns in the
+ * store filter. Mid and above use their seniority slug (store support: see report).
+ */
+function levelChipsFor(p: profile.Profile | null): { value: string; label: string }[] {
+  const wanted = wantedSeniority(p);
+  const chips: { value: string; label: string }[] = [];
+  if (isStudentMode(p)) {
+    chips.push({ value: "internship", label: "Staj" }, { value: "new_grad", label: "Yeni mezun" });
+  }
+  if (wanted.includes("junior") || wanted.includes("intern")) chips.push({ value: "junior", label: "Başlangıç" });
+  for (const l of ["mid", "senior", "lead", "manager", "director"]) {
+    if (wanted.includes(l)) chips.push({ value: l, label: seniorityLabels[l] });
+  }
+  return chips;
+}
+
+/** Quick location chips: the profile's cities plus "Uzaktan" when remote work is fine. */
+function placeChipsFor(p: profile.Profile | null): { value: string; label: string }[] {
+  const chips = (p?.preferences?.cities ?? []).slice(0, 4).map((c) => ({ value: c, label: c }));
+  if (p?.preferences?.remoteOk || chips.length === 0) chips.push({ value: "remote", label: "Uzaktan" });
+  return chips;
+}
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
   return (
@@ -90,6 +109,8 @@ interface Props {
   matching: model.MatchProgress;
   active: boolean;
   onOpenProfile: () => void;
+  /** The loaded profile (null = none yet); drives the level and place chips. */
+  profile: profile.Profile | null;
   /** A saved view (or the default filter, id null) the user asked to open; a new object per request. */
   viewRequest: { filter: model.JobFilter; id: number | null } | null;
   /** The saved view currently applied, to offer "update" when the filter drifts. */
@@ -103,11 +124,13 @@ interface Props {
   refreshKey: number;
 }
 
-export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, viewRequest, activeView, focusJob, onViewSaved, onPrepare, refreshKey }: Props) {
+export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, profile: userProfile, viewRequest, activeView, focusJob, onViewSaved, onPrepare, refreshKey }: Props) {
   const [fit, setFit] = useState(readFitPref);
   const fitRef = useRef(fit);
   fitRef.current = fit;
-  const prefsRef = useRef<Parameters<typeof fitFields>[0]>(null);
+  const prefsRef = useRef<profile.Profile | null>(null);
+  const levelChips = useMemo(() => levelChipsFor(userProfile), [userProfile]);
+  const placeChips = useMemo(() => placeChipsFor(userProfile), [userProfile]);
   // Until the profile is read the preset only hides senior postings; the rest is applied once it loads.
   const [filter, setFilter] = useState<model.JobFilter>(() => (readFitPref() ? ({ ...defaultFilter(), hideSenior: true } as model.JobFilter) : defaultFilter()));
   // What "no filters" means right now: the fit preset when "Bana uygun" is on.
@@ -146,7 +169,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     ProfileService.Get()
       .then((p) => {
         if (!alive) return;
-        prefsRef.current = p?.profile?.preferences ?? null;
+        prefsRef.current = p?.exists ? (p.profile ?? null) : null;
         if (!fitRef.current) return;
         setFilter((f) => (sameFilter(f, { ...defaultFilter(), hideSenior: true } as model.JobFilter) ? baseline() : f));
       })
@@ -431,7 +454,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 bg-paper px-3 pb-1.5">
           <div role="group" aria-label="Liste kapsamı" className="flex shrink-0 overflow-hidden rounded-sm border border-grid-strong/70">
             {[
-              { on: true, label: "Bana uygun", title: "Profil tercihlerine göre süz: staj / yeni mezun, şehirlerin ve uzaktan, kıdemliler gizli" },
+              { on: true, label: "Bana uygun", title: "Profilindeki tercihlere göre süz: rol alanların, çalışma türlerin, şehirlerin ve uzaktan; kıdem tercihine uymayan üst düzey ilanlar gizli" },
               { on: false, label: "Tümü", title: "Tercihlere bakmadan tüm ilanlar" },
             ].map((o) => (
               <button

@@ -107,10 +107,12 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
                 <dd className="font-semibold text-ink">{probe.remote}</dd>
                 <dt>uzaktan</dt>
               </div>
-              <div className="flex gap-1">
-                <dd className="font-semibold text-ink">{probe.internships}</dd>
-                <dt>staj</dt>
-              </div>
+              {probe.internships > 0 && (
+                <div className="flex gap-1">
+                  <dd className="font-semibold text-ink">{probe.internships}</dd>
+                  <dt>staj ilanı</dt>
+                </div>
+              )}
             </dl>
             {probe.sample.length > 0 && (
               <ul className="mt-1 text-[12px] text-muted">

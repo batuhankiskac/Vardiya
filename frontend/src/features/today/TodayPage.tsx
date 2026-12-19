@@ -52,6 +52,8 @@ function inDays(d: number, verb: string): string {
 }
 
 interface Props {
+  /** Programs section is shown only for students / new graduates. */
+  studentMode: boolean;
   active: boolean;
   /** Changes whenever a fetch/extraction run ended, so the page reloads. */
   refreshKey: string;
@@ -286,7 +288,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
 }
 
 /** Bugün: the landing screen. Everything here is read from local data; the only actions are triage buttons. */
-export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSettings, onOpenTracker }: Props) {
+export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepare, onOpenSettings, onOpenTracker }: Props) {
   const [data, setData] = useState<autopilot.Today | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -304,13 +306,14 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
         setError("");
       })
       .catch((e) => setError(errText(e)));
-    ProgramsService.List()
-      .then((l) => {
-        setProgs(upcomingPrograms(l ?? []));
-        setProgsErr("");
-      })
-      .catch((e) => setProgsErr(errText(e)));
-  }, []);
+    if (studentMode)
+      ProgramsService.List()
+        .then((l) => {
+          setProgs(upcomingPrograms(l ?? []));
+          setProgsErr("");
+        })
+        .catch((e) => setProgsErr(errText(e)));
+  }, [studentMode]);
 
   useEffect(() => {
     if (!active) return;
@@ -482,7 +485,7 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
             ))}
           </Section>
 
-          <Section title="Açılacak programlar">
+          {studentMode && <Section title="Açılacak programlar">
             {progsErr && <Empty>Programlar yüklenemedi: {progsErr}</Empty>}
             {!progsErr && progs.length === 0 && <Empty>Önümüzdeki 30 günde açılacak ya da kapanacak program yok.</Empty>}
             {progs.map(({ v, kind, days }) => (
@@ -500,7 +503,7 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
                 </span>
               </div>
             ))}
-          </Section>
+          </Section>}
 
           {data && <AutopilotSection st={data.autopilot} onRun={runNow} onOpenSettings={onOpenSettings} running={running} />}
 

@@ -66,28 +66,68 @@ export const addableATS: { value: string; label: string; hint: string }[] = [
 
 export const roleLabels: Record<string, string> = {
   software: "Yazılım",
-  data: "Veri / yapay zeka",
-  "devops-cloud": "DevOps / bulut",
-  security: "Güvenlik",
-  "hardware-embedded": "Donanım / gömülü",
-  "product-design": "Ürün / tasarım",
-  business: "İş / ticari",
+  data: "Veri ve yapay zekâ",
+  "devops-cloud": "BT altyapı ve bulut",
+  security: "Siber güvenlik",
+  "hardware-embedded": "Donanım ve gömülü",
+  "product-design": "Ürün ve tasarım",
+  engineering: "Mühendislik",
+  healthcare: "Sağlık",
+  education: "Eğitim",
+  "finance-accounting": "Finans ve muhasebe",
+  "sales-marketing": "Satış ve pazarlama",
+  "hr-admin": "İK ve idari işler",
+  "customer-service": "Müşteri hizmetleri",
+  legal: "Hukuk",
+  "operations-logistics": "Operasyon ve lojistik",
+  "manufacturing-trades": "Üretim ve teknik işler",
+  "hospitality-retail": "Perakende, otel ve turizm",
+  "media-creative": "Medya ve sanat",
+  "public-social": "Kamu ve sosyal hizmet",
   other: "Diğer",
+  // Legacy slug: only so old data still displays; never offered as a choice.
+  business: "İş ve idari (eski)",
 };
 
-/** Role categories behind the "Sadece yazılım/teknik" toggle (mirrors roles.Technical in Go). */
-export const technicalRoles = ["software", "data", "devops-cloud", "security", "hardware-embedded"];
+/** Role groups for pickers (onboarding, profile, filters). Mirrors roles.All in Go; `business` is legacy and omitted. */
+export const roleGroups: { title: string; roles: string[] }[] = [
+  { title: "Teknoloji", roles: ["software", "data", "devops-cloud", "security", "hardware-embedded", "product-design"] },
+  { title: "Sağlık ve eğitim", roles: ["healthcare", "education"] },
+  { title: "İş ve finans", roles: ["finance-accounting", "sales-marketing", "hr-admin", "customer-service", "legal"] },
+  { title: "Saha ve hizmet", roles: ["operations-logistics", "manufacturing-trades", "hospitality-retail"] },
+  { title: "Diğer alanlar", roles: ["engineering", "media-creative", "public-social", "other"] },
+];
+
+/** Flat list in group order: the single source for every role picker. */
+export const roleOrder: string[] = roleGroups.flatMap((g) => g.roles);
+
+/** Seniority levels in ascending order (mirrors profile.SeniorityLevels). */
+export const seniorityOrder = ["intern", "junior", "mid", "senior", "lead", "manager", "director"];
 
 export const seniorityLabels: Record<string, string> = {
   intern: "Stajyer",
-  junior: "Junior",
-  mid: "Mid",
-  senior: "Senior",
-  lead: "Lead",
+  junior: "Başlangıç (junior)",
+  mid: "Orta düzey",
+  senior: "Kıdemli",
+  lead: "Takım lideri",
   manager: "Yönetici",
   director: "Direktör",
   staff: "Staff",
   principal: "Principal",
+};
+
+export const careerStageLabels: Record<string, string> = {
+  student: "Öğrenciyim",
+  new_grad: "Yeni mezunum",
+  experienced: "Deneyimliyim",
+  career_change: "Kariyer değiştiriyorum",
+};
+
+export const careerStageHints: Record<string, string> = {
+  student: "Okuyorum; staj ve ilk iş arıyorum.",
+  new_grad: "Yakın zamanda mezun oldum.",
+  experienced: "Çalışma deneyimim var; yeni bir iş arıyorum.",
+  career_change: "Başka bir alandan geçiyorum.",
 };
 
 export const extractionLabels: Record<string, string> = {
@@ -181,6 +221,9 @@ export const experienceTypeLabels: Record<string, string> = {
   full_time: "Tam zamanlı",
   freelance: "Serbest",
   volunteer: "Gönüllü",
+  apprenticeship: "Çıraklık / kalfalık",
+  seasonal: "Sezonluk",
+  self_employed: "Kendi işim",
 };
 
 /** Color tone of a 0-100 fit score. */

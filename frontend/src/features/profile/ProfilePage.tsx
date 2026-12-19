@@ -15,9 +15,9 @@ import { MatchSettings } from "./MatchSettings";
 import { StrengthenDialog } from "./StrengthenDialog";
 import { TranslateDialog } from "./TranslateDialog";
 import { TextArea } from "./fields";
-import { AnswersSection, BasicsSection, EducationSection, ExperienceSection, LanguagesSection, PreferencesSection, ProjectsSection, SkillsSection } from "./sections";
+import { AnswersSection, BasicsSection, EducationSection, ExperienceSection, LanguagesSection, LicencesSection, PreferencesSection, ProjectsSection, SkillsSection } from "./sections";
 
-type Tab = "basics" | "education" | "experience" | "projects" | "skills" | "languages" | "preferences" | "answers" | "yaml" | "matching";
+type Tab = "basics" | "education" | "experience" | "projects" | "skills" | "languages" | "licences" | "preferences" | "answers" | "yaml" | "matching";
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: "basics", label: "Temel bilgiler" },
@@ -26,6 +26,7 @@ const tabs: Array<{ id: Tab; label: string }> = [
   { id: "projects", label: "Projeler" },
   { id: "skills", label: "Beceriler" },
   { id: "languages", label: "Diller ve sertifikalar" },
+  { id: "licences", label: "Ehliyet ve lisanslar" },
   { id: "preferences", label: "Tercihler" },
   { id: "answers", label: "Cevap bankası" },
   { id: "yaml", label: "Ham YAML" },
@@ -38,14 +39,22 @@ const sanitizeSlug = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]/g, "").s
 
 const emptyProfile = (): profile.Profile => ({
   schemaVersion: 1,
-  basics: { name: "", email: "", phone: "", city: "", links: [] },
+  basics: { name: "", email: "", phone: "", city: "", country: "", summary: "", militaryStatus: "", links: [] },
   education: [],
   experience: [],
   projects: [],
   skills: [],
   languages: [],
   certifications: [],
+  licences: [],
   preferences: {
+    careerStage: "",
+    seniorityLevels: [],
+    salaryExpectation: "",
+    noticePeriod: "",
+    willingToRelocate: false,
+    willingToTravel: false,
+    shiftWorkOk: false,
     targetRoles: [],
     roleCategories: [],
     employmentTypes: [],
@@ -290,6 +299,8 @@ export function ProfilePage() {
         return <LanguagesSection p={draft} set={set} />;
       case "preferences":
         return <PreferencesSection p={draft} set={set} />;
+      case "licences":
+        return <LicencesSection p={draft} set={set} />;
       case "answers":
         return <AnswersSection p={draft} set={set} />;
       case "matching":

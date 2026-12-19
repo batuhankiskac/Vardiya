@@ -43,7 +43,7 @@ export function NameDialog({ open, title, initial, submitLabel, onClose, onSubmi
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && submit()}
-        placeholder="Örn. İstanbul yazılım stajları"
+        placeholder="Örn. Ankara satış ilanları"
         maxLength={80}
       />
       {hint && <p className="mt-2 text-[12px] text-muted">{hint}</p>}

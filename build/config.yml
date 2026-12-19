@@ -8,7 +8,7 @@ info:
   companyName: "Batuhan Kıskaç" # The name of the company
   productName: "Vardiya" # The name of the application
   productIdentifier: "com.batuhankiskac.vardiya" # The unique product identifier
-  description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması" # The application description
+  description: "İş ilanlarını tek yerde toplayan, yerel çalışan masaüstü iş arama uygulaması" # The application description
   copyright: "(c) 2026, Batuhan Kıskaç" # Copyright text
   comments: "Vardiya" # Comments
   version: "0.7.0" # The application version
