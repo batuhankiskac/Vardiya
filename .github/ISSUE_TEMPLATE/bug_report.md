@@ -13,7 +13,7 @@ labels: bug
 2.
 
 **Environment**
-- Vardiya version (Ayarlar → Hakkında / Releases tag):
+- Vardiya version (Releases tag or the version shown in the app):
 - OS (macOS / Windows version):
 - AI provider in use (if relevant):
 
