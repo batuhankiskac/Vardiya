@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { model } from "./api";
 import { toast } from "./toast";
+import { t } from "../i18n";
 
 /**
  * Turns the end of background jobs into toasts, so a finished fetch,
@@ -17,8 +18,9 @@ export function useBackgroundToasts(fetch: model.FetchProgress, pipeline: model.
     const prev = wasFetching.current;
     wasFetching.current = fetch.running;
     if (prev === true && !fetch.running) {
-      const failed = fetch.failed > 0 ? `, ${fetch.failed} kaynakta hata` : "";
-      toast(`Çekme bitti: ${fetch.newJobs.toLocaleString("tr-TR")} yeni ilan${failed}`, fetch.failed > 0 ? "error" : "success");
+      const text = t("common.toast.fetchDone", { count: fetch.newJobs });
+      const failed = fetch.failed > 0 ? t("common.toast.fetchFailedSources", { count: fetch.failed }) : "";
+      toast(text + failed, fetch.failed > 0 ? "error" : "success");
     }
   }, [fetch.running, fetch.failed, fetch.newJobs]);
 
@@ -26,8 +28,8 @@ export function useBackgroundToasts(fetch: model.FetchProgress, pipeline: model.
     const prev = wasExtracting.current;
     wasExtracting.current = pipeline.active;
     if (prev === true && !pipeline.active && pipeline.total > 0) {
-      const failed = pipeline.failed > 0 ? `, ${pipeline.failed} hata` : "";
-      toast(`Ayrıştırma bitti: ${pipeline.done} ilan${failed}`, pipeline.failed > 0 ? "error" : "success");
+      const failed = pipeline.failed > 0 ? t("common.toast.errorsSuffix", { count: pipeline.failed }) : "";
+      toast(t("common.toast.extractDone", { count: pipeline.done }) + failed, pipeline.failed > 0 ? "error" : "success");
     }
   }, [pipeline.active, pipeline.total, pipeline.done, pipeline.failed]);
 
@@ -35,7 +37,8 @@ export function useBackgroundToasts(fetch: model.FetchProgress, pipeline: model.
     const prev = wasMatching.current;
     wasMatching.current = matching.active;
     if (prev === true && !matching.active) {
-      const text = matching.summary || "Eşleştirme bitti";
+      // The summary is built in Go (wave 2 localises it); fall back to our own text.
+      const text = matching.summary || t("common.toast.matchDone");
       toast(text, matching.failed > 0 ? "error" : "success");
     }
   }, [matching.active, matching.summary, matching.failed]);

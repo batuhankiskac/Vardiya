@@ -1,4 +1,5 @@
 import { cn } from "../lib/cn";
+import { useT } from "../i18n";
 
 /*
  * The segmented match bar: Vardiya's one memorable mark. Hi-vis segments
@@ -39,6 +40,7 @@ export function MatchEdge({ score, scored, stale, className }: { score: number; 
  * (key it by job id); reduced motion turns the fill off in CSS.
  */
 export function MatchSegments({ score, stale, className }: { score: number; stale?: boolean; className?: string }) {
+  const t = useT();
   const n = filled(score, BAR_SEGMENTS);
   const row = (fill: boolean) =>
     Array.from({ length: BAR_SEGMENTS }, (_, i) => (
@@ -50,7 +52,7 @@ export function MatchSegments({ score, stale, className }: { score: number; stal
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(score)}
-      aria-label="Uygunluk puanı"
+      aria-label={t("components.match.score")}
       className={cn("relative h-2.5 w-full max-w-[320px]", stale && "opacity-50", className)}
     >
       <div className="absolute inset-0 flex gap-[3px]">{row(false)}</div>

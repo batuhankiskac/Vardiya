@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { useT } from "../../i18n";
 
 interface DialogProps {
   open: boolean;
@@ -12,6 +13,7 @@ interface DialogProps {
 
 /** Minimal modal: backdrop click and Escape close it. */
 export function Dialog({ open, title, onClose, children, className }: DialogProps) {
+  const t = useT();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -30,7 +32,7 @@ export function Dialog({ open, title, onClose, children, className }: DialogProp
       >
         <div className="flex h-11 items-center justify-between border-b border-grid pr-2 pl-4">
           <h2 className="text-[15px] font-bold">{title}</h2>
-          <button type="button" onClick={onClose} className="flex h-7 w-7 cursor-default items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink" aria-label="Kapat">
+          <button type="button" onClick={onClose} className="flex h-7 w-7 cursor-default items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink" aria-label={t("common.close")}>
             <X size={15} />
           </button>
         </div>

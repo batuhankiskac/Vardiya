@@ -9,11 +9,12 @@ import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { formatDateTime } from "../../lib/format";
 import { toast } from "../../lib/toast";
+import { fmtDate, fmtDecimal, fmtNumber, tRich, useT } from "../../i18n";
 import { ExportJobsCSV, GetAutoBackupInfo, SetAutoBackupHours } from "../../../bindings/github.com/batuhankiskac/vardiya/services/dataservice";
 import type { AutoBackupInfo } from "../../../bindings/github.com/batuhankiskac/vardiya/services/models";
 
 function mb(n: number): string {
-  return (n / (1024 * 1024)).toLocaleString("tr-TR", { maximumFractionDigits: 1 }) + " MB";
+  return `${fmtDecimal(n / (1024 * 1024))} MB`;
 }
 
 function Row({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
@@ -38,6 +39,7 @@ type Pending = { kind: "import" | "reset"; preBackup: string } | null;
  * automatic backup first. API keys are never part of a backup.
  */
 export function DataSection() {
+  const t = useT();
   const [info, setInfo] = useState<DataInfo | null>(null);
   const [auto, setAuto] = useState<AutoBackupInfo | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -74,23 +76,23 @@ export function DataSection() {
     run("export", async () => {
       const r = await DataService.ExportBackup();
       if (!r.path) return;
-      toast(
-        `Yedek kaydedildi (${mb(r.bytes)}, ${r.jobs.toLocaleString("tr-TR")} ilan${r.hasProfile ? ", profil" : ""}${r.applications ? `, ${r.applications} başvuru dosyası` : ""}).`,
-        "success",
-      );
+      const parts = [mb(r.bytes), t("settings.data.jobsN", { count: r.jobs })];
+      if (r.hasProfile) parts.push(t("settings.data.profilePart"));
+      if (r.applications) parts.push(t("settings.data.applicationFiles", { count: r.applications }));
+      toast(t("settings.data.backupSaved", { parts: parts.join(", ") }), "success");
     });
 
   const exportCsv = () =>
     run("csv", async () => {
       const r = await ExportJobsCSV();
       if (!r.path) return;
-      toast(`${r.jobs.toLocaleString("tr-TR")} ilan CSV olarak kaydedildi (${r.bytes.toLocaleString("tr-TR")} bayt).`, "success");
+      toast(t("settings.data.csvSaved", { count: r.jobs, bytes: fmtNumber(r.bytes) }), "success");
     });
 
   const changeAutoHours = (v: string) =>
     run("auto", async () => {
       await SetAutoBackupHours(Number(v));
-      toast(Number(v) === 0 ? "Otomatik yedek kapatıldı." : `Otomatik yedek ${v === "24" ? "günlük" : "haftalık"} olarak ayarlandı.`, "success");
+      toast(Number(v) === 0 ? t("settings.data.autoOff") : v === "24" ? t("settings.data.autoDaily") : t("settings.data.autoWeekly"), "success");
     });
 
   const pick = () =>
@@ -107,6 +109,8 @@ export function DataSection() {
       setPending({ kind: "import", preBackup: r.preBackup });
     });
 
+  // The typed confirmation word follows the UI language ("SIFIRLA" / "RESET").
+  const resetWord = t("settings.data.resetWord");
   const closeReset = () => {
     setResetStep(0);
     setResetText("");
@@ -121,22 +125,21 @@ export function DataSection() {
 
   return (
     <section className="mt-6">
-      <h2 className="text-[18px] font-bold">Veri</h2>
+      <h2 className="text-[18px] font-bold">{t("settings.data.title")}</h2>
       <p className="mt-0.5 mb-2 text-[12px] text-muted">
-        Yedek: veritabanı kopyası, profile.yaml ve başvuru dosyaları tek zip'te. API anahtarları işletim sistemi anahtarlığında durur ve yedeğe girmez; yeni
-        bilgisayarda anahtarları yeniden girmen gerekir.
+        {t("settings.data.hint")}
       </p>
       {error && <div className="mb-2 text-[13px] text-risk">{error}</div>}
 
       {pending && (
         <div className="mb-3 border-l-2 border-warning bg-warning/8 px-4 py-3 text-[13px] leading-relaxed">
-          <div className="font-semibold">{pending.kind === "import" ? "Yedek içe aktarılmaya hazır." : "Veritabanı sıfırlanmaya hazır."}</div>
+          <div className="font-semibold">{pending.kind === "import" ? t("settings.data.importReady") : t("settings.data.resetReady")}</div>
           <div className="mt-0.5 text-muted">
-            Değişiklik uygulamayı kapatıp yeniden açtığında uygulanır. Önceki verinin otomatik yedeği: <span className="selectable break-all">{pending.preBackup}</span>
+            {tRich("settings.data.pendingHint", { path: <span className="selectable break-all">{pending.preBackup}</span> })}
           </div>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="primary" onClick={() => DataService.Quit()}>
-              Uygulamayı şimdi kapat
+              {t("settings.data.quitNow")}
             </Button>
             <Button
               size="sm"
@@ -147,34 +150,34 @@ export function DataSection() {
                   .catch((e) => setError(errText(e)))
               }
             >
-              Vazgeç
+              {t("common.cancel")}
             </Button>
           </div>
         </div>
       )}
 
       <div className="border-y border-grid">
-        <Row title="Dışa aktar" hint="Tüm veriyi bir zip dosyasına kaydet (kaydetme penceresi açılır).">
+        <Row title={t("settings.data.export")} hint={t("settings.data.exportHint")}>
           <Button variant="outline" disabled={busy !== ""} onClick={exportAll}>
-            <Download size={13} /> Yedek al…
+            <Download size={13} /> {t("settings.data.exportButton")}
           </Button>
         </Row>
-        <Row title="İçe aktar" hint="Daha önce alınan bir yedeği geri yükle. Önce otomatik yedek alınır, sonra onay istenir.">
+        <Row title={t("settings.data.import")} hint={t("settings.data.importHint")}>
           <Button variant="outline" disabled={busy !== ""} onClick={pick}>
-            <Upload size={13} /> Yedekten yükle…
+            <Upload size={13} /> {t("settings.data.importButton")}
           </Button>
         </Row>
-        <Row title="CSV dışa aktar" hint="Tüm ilanlar (notlar ve eşleştirme puanı dahil) UTF-8 CSV olarak kaydedilir; Excel uyumluluğu için BOM eklenir.">
+        <Row title={t("settings.data.csv")} hint={t("settings.data.csvHint")}>
           <Button variant="outline" disabled={busy !== ""} onClick={exportCsv}>
-            <Download size={13} /> İlanları CSV olarak dışa aktar…
+            <Download size={13} /> {t("settings.data.csvButton")}
           </Button>
         </Row>
         <Row
-          title="Otomatik yedek"
+          title={t("settings.data.auto")}
           hint={
             auto
-              ? `Son otomatik yedek: ${auto.last ? formatDateTime(auto.last) : "henüz yok"}. Yedekler Veri klasöründeki backups/ altına auto-*.zip olarak yazılır; API anahtarları yedeğe girmez ve son 10 otomatik yedek saklanır.`
-              : "Yedekler Veri klasöründeki backups/ altına auto-*.zip olarak yazılır; API anahtarları yedeğe girmez ve son 10 otomatik yedek saklanır."
+              ? `${t("settings.data.autoLast", { when: auto.last ? formatDateTime(auto.last) : t("settings.data.notYet") })} ${t("settings.data.autoHint")}`
+              : t("settings.data.autoHint")
           }
         >
           <Select
@@ -183,93 +186,88 @@ export function DataSection() {
             disabled={busy !== ""}
             onValueChange={changeAutoHours}
             options={[
-              { value: "0", label: "Kapalı" },
-              { value: "24", label: "Günlük" },
-              { value: "168", label: "Haftalık" },
+              { value: "0", label: t("settings.data.off") },
+              { value: "24", label: t("settings.data.daily") },
+              { value: "168", label: t("settings.data.weekly") },
             ]}
           />
         </Row>
-        <Row title="Veri klasörü" hint={info?.dir ?? ""}>
+        <Row title={t("settings.data.folder")} hint={info?.dir ?? ""}>
           <Button variant="outline" onClick={() => DataService.OpenDataFolder().catch((e) => setError(errText(e)))}>
-            <FolderOpen size={13} /> Aç
+            <FolderOpen size={13} /> {t("common.open")}
           </Button>
         </Row>
-        <Row title="Otomatik yedekler" hint={info && (info.backups ?? []).length > 0 ? `${(info.backups ?? []).length} adet (içe aktarma/sıfırlama/planlı yedekler)` : "Henüz yok"}>
+        <Row title={t("settings.data.backups")} hint={info && (info.backups ?? []).length > 0 ? t("settings.data.backupsCount", { count: (info.backups ?? []).length }) : t("settings.data.none")}>
           <Button variant="outline" onClick={() => DataService.OpenBackupsFolder().catch((e) => setError(errText(e)))}>
-            <FolderOpen size={13} /> Aç
+            <FolderOpen size={13} /> {t("common.open")}
           </Button>
         </Row>
-        <Row title="Kurulum sihirbazı" hint="Sağlayıcı, profil ve tercih adımlarını yeniden çalıştır.">
+        <Row title={t("settings.data.wizard")} hint={t("settings.data.wizardHint")}>
           <Button variant="outline" onClick={() => emitCommand("open-onboarding")}>
-            <Wand2 size={13} /> Yeniden aç
+            <Wand2 size={13} /> {t("settings.data.reopen")}
           </Button>
         </Row>
-        <Row title="Veritabanını sıfırla" hint="İlanlar, kayıtlı görünümler, sağlayıcılar ve ayarlar silinir; profil ve başvuru dosyaları kalır. Önce otomatik yedek alınır.">
+        <Row title={t("settings.data.reset")} hint={t("settings.data.resetHint")}>
           <Button variant="danger" disabled={busy !== ""} onClick={() => setResetStep(1)}>
-            <Trash2 size={13} /> Sıfırla…
+            <Trash2 size={13} /> {t("settings.data.resetButton")}
           </Button>
         </Row>
       </div>
 
-      <Dialog open={preview !== null} title="Yedeği geri yükle" onClose={() => setPreview(null)} className="w-[460px]">
+      <Dialog open={preview !== null} title={t("settings.data.restoreTitle")} onClose={() => setPreview(null)} className="w-[460px]">
         {preview && (
           <div className="text-[13px]">
-            <p>Bu yedek şu an kullandığın verinin yerine geçecek:</p>
+            <p>{t("settings.data.restoreLead")}</p>
             <ul className="mt-2 space-y-0.5 text-[13px] text-muted">
-              <li>Alınma zamanı: {preview.createdAt ? new Date(preview.createdAt).toLocaleString("tr-TR") : "bilinmiyor"}</li>
-              <li>İlan: {preview.jobs.toLocaleString("tr-TR")}</li>
-              <li>Profil: {preview.hasProfile ? "var" : "yok (mevcut profilin kalır)"}</li>
-              <li>Başvuru dosyası: {preview.applications}</li>
-              <li>Boyut: {mb(preview.bytes)}</li>
+              <li>{t("settings.data.takenAt", { when: preview.createdAt ? fmtDate(preview.createdAt, { dateStyle: "medium", timeStyle: "short" }) : t("settings.data.unknown") })}</li>
+              <li>{t("settings.data.jobsLine", { n: fmtNumber(preview.jobs) })}</li>
+              <li>{t("settings.data.profileLine", { value: preview.hasProfile ? t("settings.data.profileYes") : t("settings.data.profileNo") })}</li>
+              <li>{t("settings.data.appFilesLine", { n: preview.applications })}</li>
+              <li>{t("settings.data.sizeLine", { size: mb(preview.bytes) })}</li>
             </ul>
-            <p className="mt-3 text-[12px] text-muted">Önce mevcut verinin otomatik yedeği alınır. Geri yükleme uygulamayı yeniden açtığında tamamlanır.</p>
+            <p className="mt-3 text-[12px] text-muted">{t("settings.data.restoreNote")}</p>
             <div className="mt-3 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setPreview(null)}>
-                Vazgeç
+                {t("common.cancel")}
               </Button>
               <Button variant="primary" disabled={busy !== ""} onClick={confirmImport}>
-                <RotateCcw size={13} /> Geri yükle
+                <RotateCcw size={13} /> {t("settings.data.restore")}
               </Button>
             </div>
           </div>
         )}
       </Dialog>
 
-      <Dialog open={resetStep > 0} title="Veritabanını sıfırla" onClose={closeReset} className="w-[460px]">
+      <Dialog open={resetStep > 0} title={t("settings.data.reset")} onClose={closeReset} className="w-[460px]">
         {resetStep === 1 && (
           <div className="text-[13px]">
-            <p>
-              Tüm ilanlar, kayıtlı görünümler, sağlayıcı ayarları ve yönlendirme silinecek. İşlem uygulama yeniden açıldığında uygulanır; öncesinde otomatik yedek
-              alınır.
-            </p>
+            <p>{t("settings.data.resetWarn")}</p>
             <div className="mt-3 flex justify-end gap-2">
               <Button variant="ghost" onClick={closeReset}>
-                Vazgeç
+                {t("common.cancel")}
               </Button>
               <Button variant="danger" onClick={() => setResetStep(2)}>
-                Devam
+                {t("common.continue")}
               </Button>
             </div>
           </div>
         )}
         {resetStep === 2 && (
           <div className="text-[13px]">
-            <p>
-              Emin olmak için <span className="font-semibold">SIFIRLA</span> yaz.
-            </p>
+            <p>{tRich("settings.data.typeToConfirm", { word: <span className="font-semibold">{resetWord}</span> })}</p>
             <Input
               className="mt-2"
               autoFocus
               value={resetText}
               onChange={(e) => setResetText(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && resetText === "SIFIRLA" && doReset()}
+              onKeyDown={(e) => e.key === "Enter" && resetText === resetWord && doReset()}
             />
             <div className="mt-3 flex justify-end gap-2">
               <Button variant="ghost" onClick={closeReset}>
-                Vazgeç
+                {t("common.cancel")}
               </Button>
-              <Button variant="danger" disabled={resetText !== "SIFIRLA" || busy !== ""} onClick={doReset}>
-                Veritabanını sıfırla
+              <Button variant="danger" disabled={resetText !== resetWord || busy !== ""} onClick={doReset}>
+                {t("settings.data.reset")}
               </Button>
             </div>
           </div>

@@ -55,20 +55,24 @@ import { Onboarding } from "./features/onboarding/Onboarding";
 import { SavedViewsNav } from "./features/saved/SavedViewsNav";
 import { useSavedSearches } from "./features/saved/useSavedSearches";
 import { defaultFilter } from "./features/saved/viewFilter";
+import { useLocale, t } from "./i18n";
 
 type Screen = "today" | "inbox" | "applications" | "tracker" | "programs" | "insights" | "profile" | "sources" | "settings";
 
-const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
-  { id: "today", label: "Bugün", icon: CalendarCheck },
-  { id: "inbox", label: "Gelen Kutusu", icon: Inbox },
-  { id: "applications", label: "Başvurular", icon: FileText },
-  { id: "tracker", label: "Takip", icon: Kanban },
-  { id: "programs", label: "Programlar", icon: CalendarRange },
-  { id: "insights", label: "İçgörüler", icon: Lightbulb },
-  { id: "profile", label: "Profil", icon: User },
-  { id: "sources", label: "Kaynaklar", icon: Database },
-  { id: "settings", label: "Ayarlar", icon: Settings },
+// Labels come from app.nav.<id> at render time (see navLabel).
+const nav: Array<{ id: Screen; icon: typeof Inbox }> = [
+  { id: "today", icon: CalendarCheck },
+  { id: "inbox", icon: Inbox },
+  { id: "applications", icon: FileText },
+  { id: "tracker", icon: Kanban },
+  { id: "programs", icon: CalendarRange },
+  { id: "insights", icon: Lightbulb },
+  { id: "profile", icon: User },
+  { id: "sources", icon: Database },
+  { id: "settings", icon: Settings },
 ];
+
+const navLabel = (id: Screen) => t(`app.nav.${id}`);
 
 const SCREEN_KEY = "ui.screen";
 const RAIL_KEY = "vardiya.rail-collapsed";
@@ -79,6 +83,8 @@ function isTyping(e: KeyboardEvent): boolean {
 }
 
 export default function App() {
+  // Subscribing here re-renders the whole (unmemoised) tree on a language switch.
+  const locale = useLocale();
   const [screen, setScreen] = useState<Screen>("today");
   const [packageJobId, setPackageJobId] = useState<number | null>(null);
   const [inboxRefresh, setInboxRefresh] = useState(0);
@@ -183,12 +189,12 @@ export default function App() {
     const order: Theme[] = ["system", "light", "dark"];
     const next = order[(order.indexOf(currentTheme()) + 1) % order.length];
     setTheme(next);
-    toast(`Tema: ${themeLabels[next]}`);
+    toast(t("app.themeToast", { theme: themeLabels[next] }));
   }, []);
 
   const fetchAll = useCallback(() => {
     SourceService.FetchAll()
-      .then(() => toast("İlanlar çekiliyor…"))
+      .then(() => toast(t("app.fetchStarted")))
       .catch((e) => toast(errText(e), "error"));
   }, []);
 
@@ -226,39 +232,39 @@ export default function App() {
   );
 
   const items: PaletteItem[] = useMemo(() => {
-    const screens: PaletteItem[] = visibleNav.map(({ id, label, icon: Icon }, i) => ({
+    const screens: PaletteItem[] = visibleNav.map(({ id, icon: Icon }, i) => ({
       id: `screen:${id}`,
-      group: "Ekranlar",
-      label,
-      hint: "Ekrana git",
+      group: "screens",
+      label: navLabel(id),
+      hint: t("app.palette.goToScreen"),
       shortcut: [mod, String(i + 1)],
       icon: <Icon size={14} />,
-      keywords: id === "today" ? "bugün özet pano otomatik pilot haftalık" : id === "inbox" ? "ilanlar inbox" : id === "settings" ? "ayarlar sağlayıcı veri yedek" : id,
+      keywords: id === "today" ? t("app.keywords.today") : id === "inbox" ? t("app.keywords.inbox") : id === "settings" ? t("app.keywords.settings") : id,
       run: () => (id === "inbox" ? showAllInbox() : go(id)),
     }));
     const actions: PaletteItem[] = [
-      { id: "act:fetch", group: "Eylemler", label: "Tümünü çek", hint: "Tüm kaynaklardan ilan çek", icon: <RefreshCw size={14} />, keywords: "fetch yenile güncelle", run: fetchAll },
-      { id: "act:match", group: "Eylemler", label: "Eşleştir", hint: "Listedeki ilanları profile göre puanla", icon: <Target size={14} />, keywords: "puan uygunluk match", run: () => inboxAction("match-filtered") },
-      { id: "act:extract", group: "Eylemler", label: "Ayrıştır", hint: "Listedeki ilanların alanlarını çıkar", icon: <Sparkles size={14} />, keywords: "extract çıkar", run: () => inboxAction("extract-filtered") },
-      { id: "act:url", group: "Eylemler", label: "URL ile ekle", hint: "Bir ilan adresini elle ekle", icon: <Link2 size={14} />, keywords: "link adres ekle", run: () => inboxAction("add-url") },
-      { id: "act:email", group: "Eylemler", label: "E-posta ile ekle", hint: "İş alarmı e-postalarından (.eml/.mbox, IMAP) ilan ekle", icon: <Mail size={14} />, keywords: "eposta mail alarm linkedin kariyer indeed glassdoor youthall eml mbox imap", run: () => inboxAction("email-import") },
-      { id: "act:save", group: "Eylemler", label: "Filtreyi görünüm olarak kaydet", hint: "Sol menüye ekler", icon: <Bookmark size={14} />, keywords: "kayıtlı arama smart view", run: () => inboxAction("save-view") },
-      { id: "act:search", group: "Eylemler", label: "İlanlarda ara", hint: "Arama kutusuna git", icon: <Inbox size={14} />, run: () => inboxAction("focus-search") },
-      { id: "act:theme", group: "Eylemler", label: "Tema değiştir", hint: "Sistem / açık / koyu", icon: <Moon size={14} />, keywords: "karanlık aydınlık dark light", run: cycleTheme },
-      { id: "act:backup", group: "Eylemler", label: "Yedek al ve veri ayarları", hint: "Ayarlar, Veri bölümü", icon: <Download size={14} />, keywords: "export dışa aktar yedekle sıfırla", run: () => go("settings") },
-      { id: "act:wizard", group: "Eylemler", label: "Kurulum sihirbazını aç", icon: <Wand2 size={14} />, keywords: "onboarding başlangıç", run: () => setWizardOpen(true) },
-      { id: "act:help", group: "Eylemler", label: "Klavye kısayollarını göster", icon: <HelpCircle size={14} />, shortcut: ["?"], keywords: "yardım shortcuts", run: () => setShortcutsOpen(true) },
+      { id: "act:fetch", group: "actions", label: t("app.actions.fetch.label"), hint: t("app.actions.fetch.hint"), icon: <RefreshCw size={14} />, keywords: t("app.actions.fetch.keywords"), run: fetchAll },
+      { id: "act:match", group: "actions", label: t("app.actions.match.label"), hint: t("app.actions.match.hint"), icon: <Target size={14} />, keywords: t("app.actions.match.keywords"), run: () => inboxAction("match-filtered") },
+      { id: "act:extract", group: "actions", label: t("app.actions.extract.label"), hint: t("app.actions.extract.hint"), icon: <Sparkles size={14} />, keywords: t("app.actions.extract.keywords"), run: () => inboxAction("extract-filtered") },
+      { id: "act:url", group: "actions", label: t("app.actions.url.label"), hint: t("app.actions.url.hint"), icon: <Link2 size={14} />, keywords: t("app.actions.url.keywords"), run: () => inboxAction("add-url") },
+      { id: "act:email", group: "actions", label: t("app.actions.email.label"), hint: t("app.actions.email.hint"), icon: <Mail size={14} />, keywords: t("app.actions.email.keywords"), run: () => inboxAction("email-import") },
+      { id: "act:save", group: "actions", label: t("app.actions.save.label"), hint: t("app.actions.save.hint"), icon: <Bookmark size={14} />, keywords: t("app.actions.save.keywords"), run: () => inboxAction("save-view") },
+      { id: "act:search", group: "actions", label: t("app.actions.search.label"), hint: t("app.actions.search.hint"), icon: <Inbox size={14} />, run: () => inboxAction("focus-search") },
+      { id: "act:theme", group: "actions", label: t("app.actions.theme.label"), hint: t("app.actions.theme.hint"), icon: <Moon size={14} />, keywords: t("app.actions.theme.keywords"), run: cycleTheme },
+      { id: "act:backup", group: "actions", label: t("app.actions.backup.label"), hint: t("app.actions.backup.hint"), icon: <Download size={14} />, keywords: t("app.actions.backup.keywords"), run: () => go("settings") },
+      { id: "act:wizard", group: "actions", label: t("app.actions.wizard.label"), icon: <Wand2 size={14} />, keywords: t("app.actions.wizard.keywords"), run: () => setWizardOpen(true) },
+      { id: "act:help", group: "actions", label: t("app.actions.help.label"), icon: <HelpCircle size={14} />, shortcut: ["?"], keywords: t("app.actions.help.keywords"), run: () => setShortcutsOpen(true) },
     ];
     const saved: PaletteItem[] = views.map((v) => ({
       id: `view:${v.id}`,
-      group: "Görünümler",
+      group: "views",
       label: v.name,
-      hint: v.new > 0 ? `${v.total} ilan, ${v.new} yeni` : `${v.total} ilan`,
+      hint: v.new > 0 ? t("app.palette.viewCountNew", { count: v.total, new: v.new }) : t("app.palette.viewCount", { count: v.total }),
       icon: <Bookmark size={14} />,
       run: () => openView(v),
     }));
     return [...screens, ...actions, ...saved];
-  }, [views, go, showAllInbox, openView, fetchAll, cycleTheme, inboxAction, visibleNav]);
+  }, [views, go, showAllInbox, openView, fetchAll, cycleTheme, inboxAction, visibleNav, locale]);
 
   return (
     <div className="flex h-full">
@@ -269,8 +275,9 @@ export default function App() {
           <Logo size={railCollapsed ? 22 : 18} />
           {!railCollapsed && <span>Vardiya</span>}
         </div>
-        <nav className="flex min-h-0 flex-col overflow-y-auto scroll-thin" aria-label="Ekranlar">
-          {visibleNav.map(({ id, label, icon: Icon }) => {
+        <nav className="flex min-h-0 flex-col overflow-y-auto scroll-thin" aria-label={t("app.navLabel")}>
+          {visibleNav.map(({ id, icon: Icon }) => {
+            const label = navLabel(id);
             const selected = screen === id && (id !== "inbox" || activeViewId === null);
             return (
               <div key={id}>
@@ -309,14 +316,12 @@ export default function App() {
             (progress.running ? (
               <div className="flex items-center gap-1.5 text-muted">
                 <Loader2 size={12} className="animate-spin" />
-                <span>
-                  Çekiliyor {progress.done}/{progress.total}
-                </span>
+                <span>{t("app.rail.fetching", { done: progress.done, total: progress.total })}</span>
               </div>
             ) : (
               <div className="flex flex-col leading-tight">
-                <span>{appVersion ? `Sürüm ${appVersion}` : "Sürüm"}</span>
-                <span>Yerel veri</span>
+                <span>{appVersion ? t("app.rail.versionN", { version: appVersion }) : t("app.rail.version")}</span>
+                <span>{t("app.rail.localData")}</span>
               </div>
             ))}
           <div className={cn("flex gap-1", railCollapsed && "flex-col")}>
@@ -324,7 +329,7 @@ export default function App() {
               type="button"
               onClick={() => setPaletteOpen(true)}
               className="flex h-6 cursor-default items-center rounded-sm border border-grid-strong/60 px-1.5 text-[11px] font-semibold text-muted hover:text-ink"
-              title="Komut paleti"
+              title={t("components.palette.title")}
             >
               {isMac ? "⌘K" : "Ctrl K"}
             </button>
@@ -332,8 +337,8 @@ export default function App() {
               type="button"
               onClick={toggleRail}
               className="flex h-6 w-6 cursor-default items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink"
-              title={railCollapsed ? "Menüyü genişlet" : "Menüyü daralt"}
-              aria-label={railCollapsed ? "Menüyü genişlet" : "Menüyü daralt"}
+              title={railCollapsed ? t("app.rail.expand") : t("app.rail.collapse")}
+              aria-label={railCollapsed ? t("app.rail.expand") : t("app.rail.collapse")}
             >
               {railCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
             </button>

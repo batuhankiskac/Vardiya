@@ -1,22 +1,28 @@
-// Turkish-style salary formatting shared by the Maaşlar tab and the job detail.
+// Salary formatting shared by the salary tab and the job detail, in the current UI language.
+import { dict, fmtCurrency, fmtNumber } from "../i18n";
 
-const nf = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
-
-const symbols: Record<string, string> = { TRY: "₺", EUR: "€", USD: "$", GBP: "£" };
-const periods: Record<string, string> = { month: "ay", year: "yıl", hour: "saat", day: "gün" };
-
-/** "35.000 ₺": a whole amount with the currency after it, Turkish style. */
+/** "35.000 ₺" (tr) / "₺35,000" (en): a whole amount with its currency. */
 export function formatAmount(v: number, currency: string): string {
-  return `${nf.format(v)} ${symbols[currency] ?? currency}`;
+  return fmtCurrency(v, currency);
 }
 
 /** "35.000 – 45.000 ₺ / ay, net" from the parsed salary fields of a job; "" when none. */
 export function formatSalary(min: number | null | undefined, max: number | null | undefined, currency: string, period: string, net: boolean | null | undefined): string {
   if (min == null || !currency) return "";
   const hi = max ?? min;
-  const sym = symbols[currency] ?? currency;
-  const amount = hi === min ? `${nf.format(min)} ${sym}` : `${nf.format(min)} – ${nf.format(hi)} ${sym}`;
+  const l = dict().labels;
+  // A range keeps the symbol once: format the upper bound with it, the lower bound as a bare number.
+  const amount = hi === min ? fmtCurrency(min, currency) : rangeText(min, hi, currency);
+  const periods = l.salaryPeriod as Record<string, string>;
   const per = periods[period] ? ` / ${periods[period]}` : "";
-  const kind = net == null ? "" : net ? ", net" : ", brüt";
+  const kind = net == null ? "" : `, ${net ? l.salaryNet : l.salaryGross}`;
   return amount + per + kind;
+}
+
+function rangeText(lo: number, hi: number, currency: string): string {
+  const hiText = fmtCurrency(hi, currency);
+  const loText = fmtNumber(lo, { maximumFractionDigits: 0 });
+  const hiNum = fmtNumber(hi, { maximumFractionDigits: 0 });
+  // "35.000 – 45.000 ₺" (symbol after) or "₺35,000 – 45,000" (symbol before).
+  return hiText.startsWith(hiNum) ? `${loText} – ${hiText}` : hiText.replace(hiNum, `${loText} – ${hiNum}`);
 }

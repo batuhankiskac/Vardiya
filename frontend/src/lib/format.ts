@@ -1,6 +1,5 @@
-const rtf = new Intl.RelativeTimeFormat("tr", { numeric: "auto" });
-const dateFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", year: "numeric" });
-const dateTimeFmt = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+// Date/time helpers for job lists and details, in the current UI language.
+import { fmtDate, fmtDecimal, fmtRelative, t } from "../i18n";
 
 function parse(iso: string): Date | null {
   if (!iso) return null;
@@ -8,52 +7,54 @@ function parse(iso: string): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** "3 gün önce", "dün", "2 saat önce"; "" for empty input. */
+/** "3 gün önce" / "3 days ago", "dün" / "yesterday"; "" for empty input. */
 export function relativeTime(iso: string, now = Date.now()): string {
   const d = parse(iso);
   if (!d) return "";
   const sec = Math.round((d.getTime() - now) / 1000);
   const abs = Math.abs(sec);
-  if (abs < 60) return "az önce";
-  if (abs < 3600) return rtf.format(Math.round(sec / 60), "minute");
-  if (abs < 86400) return rtf.format(Math.round(sec / 3600), "hour");
-  if (abs < 86400 * 30) return rtf.format(Math.round(sec / 86400), "day");
-  if (abs < 86400 * 365) return rtf.format(Math.round(sec / (86400 * 30)), "month");
-  return rtf.format(Math.round(sec / (86400 * 365)), "year");
+  if (abs < 60) return t("common.time.justNow");
+  if (abs < 3600) return fmtRelative(Math.round(sec / 60), "minute");
+  if (abs < 86400) return fmtRelative(Math.round(sec / 3600), "hour");
+  if (abs < 86400 * 30) return fmtRelative(Math.round(sec / 86400), "day");
+  if (abs < 86400 * 365) return fmtRelative(Math.round(sec / (86400 * 30)), "month");
+  return fmtRelative(Math.round(sec / (86400 * 365)), "year");
 }
 
+/** "12 Ara 2026" / "12 Dec 2026". */
 export function formatDate(iso: string): string {
   const d = parse(iso);
-  return d ? dateFmt.format(d) : "";
+  return d ? fmtDate(d) : "";
 }
 
+/** "12 Ara 14:05" / "12 Dec, 14:05". */
 export function formatDateTime(iso: string): string {
   const d = parse(iso);
-  return d ? dateTimeFmt.format(d) : "";
+  return d ? fmtDate(d, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 }
 
-/** Short duration for fetch timings: "850 ms", "3,2 sn". */
+/** Short duration for fetch timings: "850 ms", "3,2 sn" / "3.2 s". */
 export function formatDuration(ms: number): string {
   if (!ms) return "";
   if (ms < 1000) return `${ms} ms`;
-  return `${(ms / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn`;
+  return t("common.time.seconds", { n: fmtDecimal(ms / 1000) });
 }
 
-/** Compact age for dense list columns: "şimdi", "12 dk", "5 sa", "3 gün", "5 ay", "2 yıl". */
+/** Compact age for dense list columns: "şimdi", "12 dk", "5 sa", "3 gün" / "now", "12 min", "5 h", "3 d". */
 export function shortAge(iso: string, now = Date.now()): string {
   const d = parse(iso);
   if (!d) return "";
   const sec = Math.max(0, Math.round((now - d.getTime()) / 1000));
-  if (sec < 60) return "şimdi";
-  if (sec < 3600) return `${Math.round(sec / 60)} dk`;
-  if (sec < 86400) return `${Math.round(sec / 3600)} sa`;
-  if (sec < 86400 * 30) return `${Math.round(sec / 86400)} gün`;
-  if (sec < 86400 * 365) return `${Math.round(sec / (86400 * 30))} ay`;
-  return `${Math.round(sec / (86400 * 365))} yıl`;
+  if (sec < 60) return t("common.age.now");
+  if (sec < 3600) return t("common.age.minutes", { n: Math.round(sec / 60) });
+  if (sec < 86400) return t("common.age.hours", { n: Math.round(sec / 3600) });
+  if (sec < 86400 * 30) return t("common.age.days", { n: Math.round(sec / 86400) });
+  if (sec < 86400 * 365) return t("common.age.months", { n: Math.round(sec / (86400 * 30)) });
+  return t("common.age.years", { n: Math.round(sec / (86400 * 365)) });
 }
 
-/** Full date and time for tooltips. */
+/** Full date and 24h time for tooltips. */
 export function fullDateTime(iso: string): string {
   const d = parse(iso);
-  return d ? `${dateFmt.format(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
+  return d ? `${fmtDate(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
 }

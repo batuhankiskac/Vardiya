@@ -6,13 +6,25 @@
  * profile resets and travels with backups.
  */
 import { AppService } from "./api";
+import { dict } from "../i18n";
 
 export type Theme = "system" | "light" | "dark";
 
 const KEY = "vardiya.theme";
 const STATE_KEY = "ui.theme";
 
-export const themeLabels: Record<Theme, string> = { system: "Sistem", light: "Açık", dark: "Koyu" };
+/** Theme names in the current UI language (getters, so they follow a language switch). */
+export const themeLabels: Record<Theme, string> = {
+  get system() {
+    return dict().labels.theme.system;
+  },
+  get light() {
+    return dict().labels.theme.light;
+  },
+  get dark() {
+    return dict().labels.theme.dark;
+  },
+};
 
 export function applyTheme(t: Theme): void {
   const root = document.documentElement;

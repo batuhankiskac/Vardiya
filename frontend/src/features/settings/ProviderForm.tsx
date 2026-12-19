@@ -4,6 +4,7 @@ import { SettingsService, llm, model, type ProviderView } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
+import { fmtDecimal, useT } from "../../i18n";
 
 interface Props {
   /** Existing provider, or null when adding from a preset. */
@@ -27,6 +28,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 /** Add / edit form of one provider. API keys go straight to the OS keychain. */
 export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel }: Props) {
+  const t = useT();
   const isNew = provider === null;
   const kind = provider?.kind ?? preset?.kind ?? "openai";
   const isCli = kind.startsWith("cli_");
@@ -111,35 +113,35 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
       {isCli && (
         <div className="border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
           {notice}
-          {kind === "cli_vibe" && <div className="mt-1 text-muted">Vibe çıktı biçimi bu sürümde canlı doğrulanmadı.</div>}
-          {kind === "cli_opencode" && <div className="mt-1 text-muted">OpenCode isteğe bağlıdır; kurulu değilse çalışmaz ve çıktı biçimi doğrulanmadı.</div>}
+          {kind === "cli_vibe" && <div className="mt-1 text-muted">{t("settings.provider.vibeNote")}</div>}
+          {kind === "cli_opencode" && <div className="mt-1 text-muted">{t("settings.provider.opencodeNote")}</div>}
         </div>
       )}
       {preset?.note && <div className="text-[12px] text-muted">{preset.note}</div>}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Ad">
+        <Field label={t("settings.provider.name")}>
           <Input value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Model" hint={isCli ? "Boş bırakırsan CLI'nin varsayılanı kullanılır (Claude için: haiku)" : undefined}>
-          <Input value={modelName} onChange={(e) => setModelName(e.target.value)} spellCheck={false} placeholder="model adı" />
+        <Field label={t("settings.routes.model")} hint={isCli ? t("settings.provider.cliModelHint") : undefined}>
+          <Input value={modelName} onChange={(e) => setModelName(e.target.value)} spellCheck={false} placeholder={t("settings.provider.modelPlaceholder")} />
         </Field>
         {isOpenAI && (
           <div className="col-span-2">
-            <Field label="Taban adres (base URL)" hint="Uzak adresler HTTPS olmalı; http yalnız localhost için">
+            <Field label={t("settings.provider.baseUrl")} hint={t("settings.provider.baseUrlHint")}>
               <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} placeholder="https://…/v1" />
             </Field>
           </div>
         )}
         {kind === "anthropic" && (
           <div className="col-span-2">
-            <Field label="Taban adres (isteğe bağlı)" hint="Boş = api.anthropic.com">
+            <Field label={t("settings.provider.baseUrlOptional")} hint={t("settings.provider.anthropicHint")}>
               <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} />
             </Field>
           </div>
         )}
         {isCli && (
           <div className="col-span-2">
-            <Field label="Program yolu (isteğe bağlı)" hint="Boş = PATH ve bilinen klasörlerde aranır">
+            <Field label={t("settings.provider.cliPath")} hint={t("settings.provider.cliPathHint")}>
               <Input value={cliPath} onChange={(e) => setCliPath(e.target.value)} spellCheck={false} />
             </Field>
           </div>
@@ -147,29 +149,29 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
         {!isCli && needsKey && (
           <div className="col-span-2">
             <Field
-              label="API anahtarı"
-              hint="İşletim sisteminin anahtarlığında saklanır; veritabanına ya da dosyaya yazılmaz ve arayüze geri gönderilmez."
+              label={t("settings.provider.apiKey")}
+              hint={t("settings.provider.apiKeyHint")}
             >
               <div className="flex gap-2">
                 <Input
                   type="password"
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
-                  placeholder={provider?.hasKey ? "Kayıtlı — değiştirmek için yeni anahtarı yaz" : "Anahtarı yapıştır"}
+                  placeholder={provider?.hasKey ? t("settings.provider.keyStoredPlaceholder") : t("settings.provider.keyPastePlaceholder")}
                   autoComplete="off"
                   spellCheck={false}
                 />
                 {provider?.hasKey && (
-                  <Button variant="outline" onClick={clearKey} title="Kayıtlı anahtarı sil">
+                  <Button variant="outline" onClick={clearKey} title={t("settings.provider.clearKeyTitle")}>
                     <KeyRound size={13} />
-                    Sil
+                    {t("common.delete")}
                   </Button>
                 )}
               </div>
             </Field>
           </div>
         )}
-        <Field label="Eşzamanlı istek" hint="0 = varsayılan">
+        <Field label={t("settings.provider.concurrency")} hint={t("settings.provider.concurrencyHint")}>
           <Input type="number" min={0} max={16} value={conc} onChange={(e) => setConc(e.target.value)} />
         </Field>
       </div>
@@ -179,7 +181,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
         <div className={`flex items-start gap-1.5 text-[12px] ${test.ok ? "text-success" : "text-danger"}`}>
           {test.ok ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" /> : <XCircle size={14} className="mt-0.5 shrink-0" />}
           <span className="selectable">
-            {test.message} <span className="text-subtle">({(test.ms / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })} sn)</span>
+            {test.message} <span className="text-subtle">({t("common.time.seconds", { n: fmtDecimal(test.ms / 1000) })})</span>
           </span>
         </div>
       )}
@@ -187,19 +189,19 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" disabled={!!busy} onClick={onSave}>
           {busy === "save" && <Loader2 size={13} className="animate-spin" />}
-          Kaydet
+          {t("common.save")}
         </Button>
         <Button variant="outline" disabled={!!busy} onClick={onTest}>
           {busy === "test" ? <Loader2 size={13} className="animate-spin" /> : <Plug size={13} />}
-          Bağlantıyı test et
+          {t("settings.provider.test")}
         </Button>
         <Button variant="ghost" onClick={onCancel}>
-          {isNew ? "Vazgeç" : "Kapat"}
+          {isNew ? t("common.cancel") : t("common.close")}
         </Button>
         {!isNew && (
           <Button variant="danger" className="ml-auto" disabled={!!busy} onClick={onDelete}>
             <Trash2 size={13} />
-            Sağlayıcıyı sil
+            {t("settings.provider.delete")}
           </Button>
         )}
       </div>

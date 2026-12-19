@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Loader2, Sparkles } from "lucide-react";
 import type { model } from "../lib/api";
+import { useT } from "../i18n";
 
 interface Props {
   fetch: model.FetchProgress;
@@ -10,6 +11,7 @@ interface Props {
 
 /** Bottom bar: collection progress and the extraction queue. */
 export function StatusBar({ fetch, pipeline, matching }: Props) {
+  const t = useT();
   const finished = pipeline.done + pipeline.failed;
   // The "finished" message is a notification, not a state: it fades to the idle line ~8 s after the job ends.
   // Errors (failed > 0) are never faded; they stay until the next run replaces them.
@@ -27,25 +29,23 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
         <span className="flex items-center gap-1.5">
           <Loader2 size={11} className="animate-spin" />
           {fetch.current === "youthall"
-            ? `Youthall çekiliyor ${fetch.done}/${fetch.total || "?"}`
-            : `İlanlar çekiliyor ${fetch.done}/${fetch.total}`}
+            ? t("components.status.fetchingYouthall", { done: fetch.done, total: fetch.total || "?" })
+            : t("components.status.fetching", { done: fetch.done, total: fetch.total })}
         </span>
       )}
       {pipeline.active ? (
         <span className="flex min-w-0 items-center gap-1.5" title={pipeline.current}>
           <Sparkles size={11} className="shrink-0 text-lacivert" />
-          <span>
-            Ayrıştırılıyor {finished}/{pipeline.total}
-          </span>
-          {pipeline.failed > 0 && <span className="text-danger">{pipeline.failed} hata</span>}
+          <span>{t("components.status.extracting", { done: finished, total: pipeline.total })}</span>
+          {pipeline.failed > 0 && <span className="text-danger">{t("components.status.errors", { count: pipeline.failed })}</span>}
           {pipeline.current && <span className="max-w-[320px] truncate text-subtle">{pipeline.current}</span>}
         </span>
       ) : (
         showDone && (
           <span className="flex items-center gap-1.5">
             <Sparkles size={11} className="text-subtle" />
-            Ayrıştırma bitti: {pipeline.done} tamam
-            {pipeline.failed > 0 && <span className="ml-1.5 text-danger">{pipeline.failed} hata</span>}
+            {t("components.status.extractDone", { done: pipeline.done })}
+            {pipeline.failed > 0 && <span className="ml-1.5 text-danger">{t("components.status.errors", { count: pipeline.failed })}</span>}
           </span>
         )
       )}
@@ -53,13 +53,13 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
         <span className="flex min-w-0 items-center gap-1.5" title={matching.current}>
           <Loader2 size={11} className="animate-spin" />
           <span>
-            {matching.phase === "rerank" ? `Puanlanıyor ${matching.reranked}/${matching.toRerank}` : "Eşleştiriliyor…"}
+            {matching.phase === "rerank" ? t("components.status.scoring", { done: matching.reranked, total: matching.toRerank }) : t("components.status.matching")}
           </span>
-          {matching.failed > 0 && <span className="text-danger">{matching.failed} hata</span>}
+          {matching.failed > 0 && <span className="text-danger">{t("components.status.errors", { count: matching.failed })}</span>}
           {matching.current && <span className="max-w-[320px] truncate text-subtle">{matching.current}</span>}
         </span>
       )}
-      {!fetch.running && !pipeline.active && !matching.active && !showDone && <span className="text-subtle">Hazır</span>}
+      {!fetch.running && !pipeline.active && !matching.active && !showDone && <span className="text-subtle">{t("components.status.ready")}</span>}
       {pipeline.lastError && pipeline.failed > 0 && !pipeline.active && (
         <span className="flex min-w-0 items-center gap-1 text-danger" title={pipeline.lastError}>
           <AlertCircle size={11} className="shrink-0" />

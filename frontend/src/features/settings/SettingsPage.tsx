@@ -16,10 +16,13 @@ import { DataSection } from "./DataSection";
 import { AutopilotSection } from "./AutopilotSection";
 import { RemindersSection } from "./RemindersSection";
 import { UpdateSection } from "./UpdateSection";
+import { LanguageSetting } from "./LanguageSetting";
+import { fmtNumber, t, useT } from "../../i18n";
 
-const customPreset: llm.Preset = {
+// A function so name/note follow the UI language.
+const customPreset = (): llm.Preset => ({
   id: "",
-  name: "Özel sağlayıcı",
+  name: t("settings.providers.customName"),
   kind: llm.Kind.KindOpenAI,
   baseUrl: "",
   defaultModel: "",
@@ -27,8 +30,8 @@ const customPreset: llm.Preset = {
   needsKey: true,
   local: false,
   concurrency: 4,
-  note: "Herhangi bir OpenAI uyumlu uç nokta (taban adresi /v1 ile biten).",
-};
+  note: t("settings.providers.customNote"),
+});
 
 const emptySnap: SettingsSnapshot = {
   providers: [],
@@ -40,8 +43,8 @@ const emptySnap: SettingsSnapshot = {
 };
 
 function kindBadge(p: ProviderView) {
-  if (p.isCli) return <Badge tone="neutral">Abonelik</Badge>;
-  if (!p.needsKey) return <Badge tone="outline">Yerel</Badge>;
+  if (p.isCli) return <Badge tone="neutral">{t("settings.providers.kindSubscription")}</Badge>;
+  if (!p.needsKey) return <Badge tone="outline">{t("settings.providers.kindLocal")}</Badge>;
   return <Badge tone="accent">API</Badge>;
 }
 
@@ -65,6 +68,7 @@ interface RouteRowProps {
 }
 
 function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
+  const t = useT();
   const [providerId, setProviderId] = useState(value.providerId);
   const [modelName, setModelName] = useState(value.model);
   const [saved, setSaved] = useState("");
@@ -86,21 +90,22 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
           setProviderId(id);
           setModelName(providers.find((p) => p.id === id)?.model ?? "");
         }}
-        options={[{ value: "", label: "Seçilmedi" }, ...providers.map((p) => ({ value: p.id, label: p.name }))]}
+        options={[{ value: "", label: t("settings.routes.none") }, ...providers.map((p) => ({ value: p.id, label: p.name }))]}
       />
-      <Input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="Model" spellCheck={false} />
+      <Input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder={t("settings.routes.model")} spellCheck={false} />
       <Button
         variant={dirty ? "primary" : "outline"}
         disabled={!providerId || !dirty}
-        onClick={() => onSave(providerId, modelName).then(() => setSaved("Kaydedildi"), (e) => setSaved(errText(e)))}
+        onClick={() => onSave(providerId, modelName).then(() => setSaved(t("common.saved")), (e) => setSaved(errText(e)))}
       >
-        {saved && !dirty ? saved : "Uygula"}
+        {saved && !dirty ? saved : t("common.apply")}
       </Button>
     </div>
   );
 }
 
 export function SettingsPage() {
+  const t = useT();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [usage, setUsage] = useState<model.UsageSummary[]>([]);
   const [editing, setEditing] = useState<string | null>(null); // provider id, or "new:<preset>"
@@ -124,7 +129,7 @@ export function SettingsPage() {
   const presets = snap.presets ?? [];
   const editingProvider = editing && !editing.startsWith("new:") ? (providers.find((p) => p.id === editing) ?? null) : null;
   const newPreset =
-    editing === "new:custom" ? customPreset : editing?.startsWith("new:") ? (presets.find((p) => p.id === editing.slice(4)) ?? null) : null;
+    editing === "new:custom" ? customPreset() : editing?.startsWith("new:") ? (presets.find((p) => p.id === editing.slice(4)) ?? null) : null;
   const providerName = (id: string) => providers.find((p) => p.id === id)?.name ?? id;
 
   const totalCost = usage.reduce((n, u) => n + (u.costKnown ? u.costUsd : 0), 0);
@@ -132,27 +137,29 @@ export function SettingsPage() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center border-b border-grid px-6", headerClass)} style={dragStyle}>
-        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Ayarlar</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("settings.title")}</h1>
       </div>
       <ScrollArea className="flex-1">
         <div className="max-w-[860px] px-6 pb-12">
-          {error && <div className="mt-3 text-[13px] text-risk selectable">Ayarlar yüklenemedi: {error}</div>}
+          {error && <div className="mt-3 text-[13px] text-risk selectable">{t("settings.loadError", { error })}</div>}
 
-          <Section
-            title="Görev yönlendirme"
-            hint="Her iş türü için hangi sağlayıcının ve modelin kullanılacağını seç. Toplu işler çok sayıda ve ucuz olmalı; kaliteli işler az ve önemlidir."
-          >
+          {/* Bilingual on purpose: findable whichever language is active. */}
+          <Section title="Dil / Language" hint={t("settings.language.hint")}>
+            <LanguageSetting />
+          </Section>
+
+          <Section title={t("settings.routes.title")} hint={t("settings.routes.hint")}>
             <div className="border-y border-grid">
               <RouteRow
-                title="Toplu işler"
-                hint="İlan ayrıştırma, ön eleme"
+                title={t("settings.routes.bulk")}
+                hint={t("settings.routes.bulkHint")}
                 value={snap.bulk}
                 providers={providers}
                 onSave={(id, m) => SettingsService.SetRoute("bulk", id, m).then(load)}
               />
               <RouteRow
-                title="Kaliteli işler"
-                hint="CV ve kapak mektubu (sonraki sürümler)"
+                title={t("settings.routes.quality")}
+                hint={t("settings.routes.qualityHint")}
                 value={snap.quality}
                 providers={providers}
                 onSave={(id, m) => SettingsService.SetRoute("quality", id, m).then(load)}
@@ -160,28 +167,28 @@ export function SettingsPage() {
             </div>
           </Section>
 
-          <Section title="Uygulama">
+          <Section title={t("settings.app.title")}>
             <AutoExtractSetting />
           </Section>
 
-          <Section title="Hatırlatmalar" hint="Mülakat, son başvuru ve takip hatırlatmaları masaüstü bildirimi olarak gelir. Uygulama açıkken (ya da tepside çalışırken) işler.">
+          <Section title={t("settings.reminders.title")} hint={t("settings.reminders.hint")}>
             <RemindersSection />
           </Section>
 
-          <Section title="Güncellemeler">
+          <Section title={t("settings.update.title")}>
             <UpdateSection />
           </Section>
 
-          <Section title="Otomatik pilot" hint="Yeni ilanları günlük bütçe içinde eleyip puanlar ve uygun olanları bildirir.">
+          <Section title={t("settings.autopilot.title")} hint={t("settings.autopilot.hint")}>
             <AutopilotSection />
           </Section>
 
-          <Section title="Sağlayıcılar">
+          <Section title={t("settings.providers.title")}>
             <div className="mb-3 border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
-              <span className="font-semibold">Abonelik sağlayıcıları (Claude Code, Mistral Vibe, OpenCode):</span> {snap.subscriptionNotice}
+              <span className="font-semibold">{t("settings.providers.subscriptionLead")}</span> {snap.subscriptionNotice}
             </div>
             <div className="border-y border-grid">
-              {providers.length === 0 && <div className="px-2 py-3 text-[13px] text-muted">Henüz sağlayıcı yok. Aşağıdan bir tür seçip ekle.</div>}
+              {providers.length === 0 && <div className="px-2 py-3 text-[13px] text-muted">{t("settings.providers.empty")}</div>}
               {providers.map((p) => (
                 <button
                   key={p.id}
@@ -194,11 +201,11 @@ export function SettingsPage() {
                 >
                   <span className="min-w-[170px] text-[13px] font-semibold">{p.name}</span>
                   {kindBadge(p)}
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{p.model || "model seçilmedi"}</span>
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-muted">{p.model || t("settings.providers.noModel")}</span>
                   {p.isCli ? (
-                    p.installed ? <Badge tone="success">Kurulu</Badge> : <Badge tone="danger">Bulunamadı</Badge>
+                    p.installed ? <Badge tone="success">{t("settings.providers.installed")}</Badge> : <Badge tone="danger">{t("settings.providers.notFound")}</Badge>
                   ) : p.needsKey ? (
-                    p.hasKey ? <Badge tone="success">Anahtar kayıtlı</Badge> : <Badge tone="warning">Anahtar yok</Badge>
+                    p.hasKey ? <Badge tone="success">{t("settings.providers.keyStored")}</Badge> : <Badge tone="warning">{t("settings.providers.noKey")}</Badge>
                   ) : null}
                 </button>
               ))}
@@ -243,9 +250,9 @@ export function SettingsPage() {
                 value={pickPreset}
                 onValueChange={setPickPreset}
                 options={[
-                  { value: "", label: "Sağlayıcı türü seç…" },
+                  { value: "", label: t("settings.providers.pickKind") },
                   ...presets.map((p) => ({ value: p.id, label: p.name })),
-                  { value: "custom", label: "Özel (OpenAI uyumlu adres)" },
+                  { value: "custom", label: t("settings.providers.customOption") },
                 ]}
               />
               <Button
@@ -261,17 +268,17 @@ export function SettingsPage() {
                 }}
               >
                 <Plus size={13} />
-                Ekle
+                {t("common.add")}
               </Button>
             </div>
           </Section>
 
-          <Section title="Algılanan CLI araçları" hint="Bu makinede kurulu komut satırı ajanları. Kurulu olanlar sağlayıcı listesine otomatik eklenir.">
+          <Section title={t("settings.clis.title")} hint={t("settings.clis.hint")}>
             <div className="border-y border-grid">
               {(snap.clis ?? []).map((c) => (
                 <div key={c.binary} className="flex items-center gap-3 border-b border-grid px-2 py-2 last:border-0">
                   <span className="w-[120px] text-[13px] font-semibold">{c.name}</span>
-                  {c.found ? <Badge tone="success">Kurulu</Badge> : <Badge tone="outline">{c.optional ? "Kurulu değil (isteğe bağlı)" : "Bulunamadı"}</Badge>}
+                  {c.found ? <Badge tone="success">{t("settings.providers.installed")}</Badge> : <Badge tone="outline">{c.optional ? t("settings.clis.optionalMissing") : t("settings.providers.notFound")}</Badge>}
                   <span className="min-w-0 flex-1 truncate text-[12px] text-subtle" title={c.path || c.unchecked}>
                     {c.found ? c.path : ""}
                     {c.unchecked && <span className="ml-2 text-warning">{c.unchecked}</span>}
@@ -281,25 +288,25 @@ export function SettingsPage() {
             </div>
           </Section>
 
-          <Section title="Başvuru paketi" hint="CV'yi PDF'e çeviren Typst aracı ve doğrulama ayarı. Typst yoksa: macOS'ta brew install typst, Windows'ta winget install --id Typst.Typst.">
+          <Section title={t("settings.typst.title")} hint={t("settings.typst.hint")}>
             <TypstSection />
           </Section>
 
-          <Section title="Kullanım" hint="Çağrı, token ve tahmini maliyet. Fiyatlar yaklaşıktır; abonelik sağlayıcılarında maliyet yerine plan kotası harcanır.">
+          <Section title={t("settings.usage.title")} hint={t("settings.usage.hint")}>
             {usage.length === 0 ? (
-              <div className="border-y border-grid py-3 text-[13px] text-muted">Henüz çağrı yapılmadı.</div>
+              <div className="border-y border-grid py-3 text-[13px] text-muted">{t("settings.usage.empty")}</div>
             ) : (
               <div className="border-y border-grid">
                 <table className="w-full border-collapse text-[13px]">
                   <thead>
                     <tr className="text-left text-[12px] font-semibold text-muted">
-                      <th className="px-2 py-2 font-semibold">Sağlayıcı</th>
-                      <th className="px-2 py-2 font-semibold">Model</th>
-                      <th className="px-2 py-2 text-right font-semibold">Çağrı</th>
-                      <th className="px-2 py-2 text-right font-semibold">Önbellek</th>
-                      <th className="px-2 py-2 text-right font-semibold">Hata</th>
-                      <th className="px-2 py-2 text-right font-semibold">Token (gir/çık)</th>
-                      <th className="px-2 py-2 text-right font-semibold">Tahmini maliyet</th>
+                      <th className="px-2 py-2 font-semibold">{t("settings.usage.provider")}</th>
+                      <th className="px-2 py-2 font-semibold">{t("settings.routes.model")}</th>
+                      <th className="px-2 py-2 text-right font-semibold">{t("settings.usage.calls")}</th>
+                      <th className="px-2 py-2 text-right font-semibold">{t("settings.usage.cache")}</th>
+                      <th className="px-2 py-2 text-right font-semibold">{t("settings.usage.errors")}</th>
+                      <th className="px-2 py-2 text-right font-semibold">{t("settings.usage.tokens")}</th>
+                      <th className="px-2 py-2 text-right font-semibold">{t("settings.usage.cost")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -311,10 +318,10 @@ export function SettingsPage() {
                         <td className="px-2 py-1.5 text-right text-muted">{u.cacheHits}</td>
                         <td className={cn("px-2 py-1.5 text-right", u.errors > 0 ? "text-danger" : "text-muted")}>{u.errors}</td>
                         <td className="px-2 py-1.5 text-right text-muted">
-                          {u.tokensIn.toLocaleString("tr-TR")} / {u.tokensOut.toLocaleString("tr-TR")}
+                          {fmtNumber(u.tokensIn)} / {fmtNumber(u.tokensOut)}
                         </td>
                         <td className="px-2 py-1.5 text-right">
-                          {u.costKnown ? `$${u.costUsd.toFixed(4)}` : <span className="text-subtle">abonelik / bilinmiyor</span>}
+                          {u.costKnown ? `$${u.costUsd.toFixed(4)}` : <span className="text-subtle">{t("settings.usage.costUnknown")}</span>}
                         </td>
                       </tr>
                     ))}
@@ -322,7 +329,7 @@ export function SettingsPage() {
                   <tfoot>
                     <tr className="border-t border-border text-[12px]">
                       <td className="px-2 py-1.5 font-semibold" colSpan={6}>
-                        Toplam (bilinen fiyatlı)
+                        {t("settings.usage.total")}
                       </td>
                       <td className="px-2 py-1.5 text-right font-semibold">${totalCost.toFixed(4)}</td>
                     </tr>

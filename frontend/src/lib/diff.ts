@@ -40,4 +40,5 @@ export function wordDiff(a: string, b: string): DiffPart[] {
   return out;
 }
 
+// Posting/profile text is mostly Turkish: fold case with Turkish rules regardless of the UI language.
 const norm = (s: string) => s.toLocaleLowerCase("tr").replace(/[.,;:!?]+$/g, "");

@@ -4,9 +4,11 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
+import { useT } from "../../i18n";
 
 /** Typst (CV rendering) and the optional faithfulness check of application packages. */
 export function TypstSection() {
+  const t = useT();
   const [st, setSt] = useState<ApplyStatus | null>(null);
   const [path, setPath] = useState("");
   const [msg, setMsg] = useState("");
@@ -24,7 +26,7 @@ export function TypstSection() {
     ApplyService.SetTypstPath(path.trim())
       .then((s) => {
         setSt(s);
-        setMsg(s.typstOk ? "Typst bulundu." : "");
+        setMsg(s.typstOk ? t("settings.typst.found") : "");
       })
       .catch((e) => setMsg(errText(e)));
 
@@ -32,14 +34,14 @@ export function TypstSection() {
     <div className="space-y-3 border-y border-grid py-3 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">Typst</span>
-        {st && (st.typstOk ? <Badge tone="success">{st.typstVersion}</Badge> : <Badge tone="danger">Bulunamadı</Badge>)}
+        {st && (st.typstOk ? <Badge tone="success">{st.typstVersion}</Badge> : <Badge tone="danger">{t("settings.providers.notFound")}</Badge>)}
         {st?.typstOk && <span className="min-w-0 truncate text-[12px] text-subtle">{st.typstPath}</span>}
       </div>
       {st && !st.typstOk && <p className="selectable text-[12px] text-warning">{st.typstError || st.installHint}</p>}
       <div className="flex items-center gap-2">
-        <Input className="flex-1" value={path} placeholder="Özel typst yolu (boş bırakırsan PATH'te aranır)" spellCheck={false} onChange={(e) => setPath(e.target.value)} />
+        <Input className="flex-1" value={path} placeholder={t("settings.typst.pathPlaceholder")} spellCheck={false} onChange={(e) => setPath(e.target.value)} />
         <Button size="sm" variant="outline" onClick={savePath}>
-          Kaydet
+          {t("common.save")}
         </Button>
       </div>
       <label className="flex items-start gap-2">
@@ -52,8 +54,8 @@ export function TypstSection() {
           }}
         />
         <span>
-          Yeniden yazılan CV maddelerini ucuz modelle de doğrula
-          <span className="block text-[12px] text-muted">"Toplu" sağlayıcıyla tek çağrı; kaynak olgunun desteklemediği ifadeleri işaretler. Kod tabanlı doğrulama bundan bağımsız her zaman çalışır.</span>
+          {t("settings.typst.entailment")}
+          <span className="block text-[12px] text-muted">{t("settings.typst.entailmentHint")}</span>
         </span>
       </label>
       {msg && <p className="selectable text-[12px] text-muted">{msg}</p>}

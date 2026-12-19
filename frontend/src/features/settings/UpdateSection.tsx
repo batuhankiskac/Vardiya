@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { SystemService, UpdateService, type update } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
+import { useT } from "../../i18n";
 
 type Result = update.Result;
 
 /** Settings → Güncellemeler: manual check, daily auto-check switch, link to the release page. No auto-install. */
 export function UpdateSection() {
+  const t = useT();
   const [version, setVersion] = useState("");
   const [auto, setAuto] = useState(true);
   const [res, setRes] = useState<Result | null>(null);
@@ -37,17 +39,17 @@ export function UpdateSection() {
   return (
     <div className="border-y border-grid">
       <div className="flex flex-wrap items-center gap-3 border-b border-grid py-3 text-[13px]">
-        <span>Sürüm {version || "…"}</span>
+        <span>{t("app.rail.versionN", { version: version || "…" })}</span>
         <Button variant="outline" onClick={check} disabled={busy}>
-          {busy ? "Denetleniyor…" : "Güncellemeleri denetle"}
+          {busy ? t("settings.update.checking") : t("settings.update.check")}
         </Button>
-        {res?.status === "up-to-date" && <span className="text-[12px] text-muted">Güncelsin ({res.latest}).</span>}
-        {res?.status === "unavailable" && <span className="text-[12px] text-muted">Denetlenemedi (çevrimdışı olabilirsin ya da sürüm sayfası henüz herkese açık değil).</span>}
+        {res?.status === "up-to-date" && <span className="text-[12px] text-muted">{t("settings.update.upToDate", { version: res.latest })}</span>}
+        {res?.status === "unavailable" && <span className="text-[12px] text-muted">{t("settings.update.unavailable")}</span>}
         {res?.status === "available" && (
           <>
-            <span className="text-[12px] font-semibold text-lacivert">Vardiya {res.latest} çıktı.</span>
+            <span className="text-[12px] font-semibold text-lacivert">{t("settings.update.available", { version: res.latest })}</span>
             <Button variant="primary" onClick={() => UpdateService.OpenRelease().catch((e) => setError(errText(e)))}>
-              Sürüm sayfasını aç
+              {t("settings.update.openRelease")}
             </Button>
           </>
         )}
@@ -66,10 +68,8 @@ export function UpdateSection() {
           }}
         />
         <span>
-          Açılışta günde bir kez yeni sürümü denetle
-          <span className="block text-[12px] text-muted">
-            GitHub'ın herkese açık sürüm bilgisine tek bir istek yapılır; kişisel veri gönderilmez. Hiçbir şey kendiliğinden indirilmez veya kurulmaz.
-          </span>
+          {t("settings.update.auto")}
+          <span className="block text-[12px] text-muted">{t("settings.update.autoHint")}</span>
         </span>
       </label>
     </div>

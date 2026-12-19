@@ -5,10 +5,14 @@ import { fuzzyScore } from "../lib/fuzzy";
 import { cn } from "../lib/cn";
 import { defaultFilter } from "../features/saved/viewFilter";
 import { Kbd } from "./ui/kbd";
+import { useT } from "../i18n";
+
+/** Fixed palette groups; the header text comes from components.palette.group.<id>. */
+export type PaletteGroup = "screens" | "actions" | "views" | "jobs";
 
 export interface PaletteItem {
   id: string;
-  group: string;
+  group: PaletteGroup;
   label: string;
   /** Extra words that make the item findable but are not shown. */
   keywords?: string;
@@ -26,13 +30,14 @@ interface Props {
   onOpenJob: (job: model.JobSummary) => void;
 }
 
-const groupOrder = ["Ekranlar", "Eylemler", "Görünümler", "İlanlar"];
+const groupOrder: PaletteGroup[] = ["screens", "actions", "views", "jobs"];
 
 /**
  * Cmd/Ctrl+K palette: fuzzy search over screens, actions and saved views, plus
  * a live job search (title/company) once two characters are typed.
  */
 export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const [jobs, setJobs] = useState<model.JobSummary[]>([]);
@@ -76,7 +81,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
     for (const j of jobs) {
       list.push({
         id: `job:${j.id}`,
-        group: "İlanlar",
+        group: "jobs",
         label: j.title,
         hint: [j.company, j.city].filter(Boolean).join(", "),
         icon: <Briefcase size={14} />,
@@ -117,12 +122,12 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
     }
   };
 
-  let lastGroup = "";
+  let lastGroup: PaletteGroup | "" = "";
   return (
     <div className="anim-fade fixed inset-0 z-[65] flex items-start justify-center bg-[var(--scrim)] pt-[12vh]" onMouseDown={onClose}>
       <div
         role="dialog"
-        aria-label="Komut paleti"
+        aria-label={t("components.palette.title")}
         className="anim-pop w-[560px] max-w-[92vw] overflow-hidden rounded-lg border border-grid bg-sheet shadow-pop"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
@@ -133,20 +138,20 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Komut, ekran veya ilan ara…"
+            placeholder={t("components.palette.placeholder")}
             spellCheck={false}
             className="h-full flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-subtle select-text focus-visible:shadow-none focus-visible:outline-none"
           />
           <Kbd>Esc</Kbd>
         </div>
         <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1 scroll-thin">
-          {results.length === 0 && <div className="px-4 py-6 text-[13px] text-muted">Eşleşen sonuç yok. Başka bir kelime dene ya da ilan adının iki harfini yaz.</div>}
+          {results.length === 0 && <div className="px-4 py-6 text-[13px] text-muted">{t("components.palette.empty")}</div>}
           {results.map((it, i) => {
             const header = it.group !== lastGroup ? it.group : null;
             lastGroup = it.group;
             return (
               <div key={it.id}>
-                {header && <div className="px-3 pt-3 pb-1 text-[12px] font-semibold text-subtle">{header}</div>}
+                {header && <div className="px-3 pt-3 pb-1 text-[12px] font-semibold text-subtle">{t(`components.palette.group.${header}`)}</div>}
                 <button
                   type="button"
                   data-index={i}
@@ -177,9 +182,9 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
           <span className="flex items-center gap-1">
             <span className="flex items-center gap-3">
               <span className="flex items-center gap-1">
-                <CornerDownLeft size={11} /> çalıştır
+                <CornerDownLeft size={11} /> {t("components.palette.run")}
               </span>
-              <span>↑↓ gez</span>
+              <span>↑↓ {t("components.palette.navigate")}</span>
             </span>
           </span>
         </div>

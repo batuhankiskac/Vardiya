@@ -2,9 +2,11 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "./ui/button";
 import { copyText } from "../lib/clipboard";
+import { useT } from "../i18n";
 
-/** Copies text with a short "Kopyalandı" confirmation; disabled when empty. */
-export function CopyButton({ text, label = "Kopyala", disabled }: { text: string; label?: string; disabled?: boolean }) {
+/** Copies text with a short "copied" confirmation; disabled when empty. `label` defaults to common.copy. */
+export function CopyButton({ text, label, disabled }: { text: string; label?: string; disabled?: boolean }) {
+  const t = useT();
   const [done, setDone] = useState(false);
   return (
     <Button
@@ -19,7 +21,7 @@ export function CopyButton({ text, label = "Kopyala", disabled }: { text: string
       }
     >
       {done ? <Check size={12} /> : <Copy size={12} />}
-      {done ? "Kopyalandı" : label}
+      {done ? t("common.copied") : (label ?? t("common.copy"))}
     </Button>
   );
 }

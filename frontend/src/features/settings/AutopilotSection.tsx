@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
 import { relativeTime } from "../../lib/format";
+import { tRich, useT } from "../../i18n";
 
 function Num({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
@@ -26,6 +27,7 @@ function Num({ label, hint, value, min, max, onChange }: { label: string; hint: 
 
 /** Settings → Otomatik pilot: on/off, daily call caps, notification toggle and today's usage. */
 export function AutopilotSection() {
+  const t = useT();
   const [s, setS] = useState<autopilot.Settings | null>(null);
   const [saved, setSaved] = useState<autopilot.Settings | null>(null);
   const [status, setStatus] = useState<autopilot.Status | null>(null);
@@ -42,7 +44,7 @@ export function AutopilotSection() {
   }, []);
   useEffect(load, [load]);
 
-  if (!s || !saved) return <div className="text-[12px] text-subtle">{msg || "Yükleniyor…"}</div>;
+  if (!s || !saved) return <div className="text-[12px] text-subtle">{msg || t("common.loading")}</div>;
   const dirty = JSON.stringify({ ...s, enabledAt: "" }) !== JSON.stringify({ ...saved, enabledAt: "" });
 
   const save = (next: autopilot.Settings) =>
@@ -50,7 +52,7 @@ export function AutopilotSection() {
       .then((r) => {
         setS(r);
         setSaved(r);
-        setMsg("Kaydedildi");
+        setMsg(t("common.saved"));
         return AutopilotService.Status().then(setStatus);
       })
       .catch((e) => setMsg(errText(e)));
@@ -58,42 +60,40 @@ export function AutopilotSection() {
   return (
     <div className="space-y-3">
       <div className="border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
-        Her ilan çekiminden sonra yalnızca <b>yeni</b> ilanlar işlenir: önce yerel filtreler ve anahtar kelime ön elemesi, sonra (yalnız makul görünenler için)
-        ayrıştırma, ardından tercih filtreleri tekrar ve en iyi ilanlar için LLM puanlaması. Aşağıdaki günlük sınırlar aşılmaz; sınır dolunca iş ertesi gün
-        (yerel saatle gece yarısı) devam eder. Açmadan önce var olan ilanlara dokunulmaz.
+        {tRich("settings.autopilot.explain", { new: <b>{t("settings.autopilot.newWord")}</b> })}
       </div>
       <label className="flex cursor-default items-start gap-2 border-y border-grid py-3 text-[13px]">
         <input type="checkbox" className="mt-0.5" checked={s.enabled} onChange={(e) => save({ ...s, enabled: e.target.checked })} />
         <span>
-          Otomatik pilot
+          {t("settings.autopilot.title")}
           <span className="block text-[12px] text-muted">
-            {s.enabled ? "Açık. " : "Kapalı. "}Açıkken yeni ilanların ayrıştırılması bu bütçeyle yapılır ("yeni ilanları otomatik ayrıştır" ayarı devre dışı kalır).
-            {s.enabled && s.enabledAt && ` Başlangıç: ${relativeTime(s.enabledAt)}.`}
+            {s.enabled ? t("settings.autopilot.on") : t("settings.autopilot.off")} {t("settings.autopilot.onHint")}
+            {s.enabled && s.enabledAt && ` ${t("settings.autopilot.since", { when: relativeTime(s.enabledAt) })}`}
           </span>
         </span>
       </label>
       <div className="border-y border-grid">
-        <Num label="Günlük ayrıştırma sınırı" hint="Bir günde en fazla bu kadar ilan LLM ile ayrıştırılır (0 = hiç)" value={s.maxExtractPerDay} min={0} max={1000} onChange={(n) => setS({ ...s, maxExtractPerDay: n })} />
-        <Num label="Günlük puanlama sınırı" hint="Bir günde en fazla bu kadar ilan LLM ile puanlanır (0 = hiç)" value={s.maxRerankPerDay} min={0} max={1000} onChange={(n) => setS({ ...s, maxRerankPerDay: n })} />
-        <Num label="Tur başına puanlanacak ilan" hint="Her çalışmada ön elemeden geçen en iyi bu kadar ilan puanlanır" value={s.rerankTopK} min={1} max={100} onChange={(n) => setS({ ...s, rerankTopK: n })} />
+        <Num label={t("settings.autopilot.extractCap")} hint={t("settings.autopilot.extractCapHint")} value={s.maxExtractPerDay} min={0} max={1000} onChange={(n) => setS({ ...s, maxExtractPerDay: n })} />
+        <Num label={t("settings.autopilot.rerankCap")} hint={t("settings.autopilot.rerankCapHint")} value={s.maxRerankPerDay} min={0} max={1000} onChange={(n) => setS({ ...s, maxRerankPerDay: n })} />
+        <Num label={t("settings.autopilot.topK")} hint={t("settings.autopilot.topKHint")} value={s.rerankTopK} min={1} max={100} onChange={(n) => setS({ ...s, rerankTopK: n })} />
         <label className="flex cursor-default items-center gap-2 py-2.5 text-[13px]">
           <input type="checkbox" checked={s.notify} onChange={(e) => setS({ ...s, notify: e.target.checked })} />
           <span>
-            "N yeni uygun ilan" bildirimi gönder
-            <span className="block text-[12px] text-subtle">Eşik, Profil ekranındaki eşleştirme ayarlarında yer alan uygunluk eşiğidir ({status?.threshold ?? 60}). Aynı ilan için bir kez bildirilir.</span>
+            {t("settings.autopilot.notify")}
+            <span className="block text-[12px] text-subtle">{t("settings.autopilot.notifyHint", { threshold: status?.threshold ?? 60 })}</span>
           </span>
         </label>
       </div>
       {status && (
         <div className="text-[12px] text-muted">
-          <span className="mr-4">Bugün ayrıştırma {status.extract.used}/{status.extract.cap}</span>
-          <span>Bugün puanlama {status.rerank.used}/{status.rerank.cap}</span>
+          <span className="mr-4">{t("settings.autopilot.todayExtract", { used: status.extract.used, cap: status.extract.cap })}</span>
+          <span>{t("settings.autopilot.todayRerank", { used: status.rerank.used, cap: status.rerank.cap })}</span>
           {status.waiting && <span className="ml-2 text-warning">{status.waiting}</span>}
         </div>
       )}
       <div className="flex items-center gap-2">
         <Button variant={dirty ? "primary" : "outline"} disabled={!dirty} onClick={() => save(s)}>
-          Kaydet
+          {t("common.save")}
         </Button>
         {msg && <span className="text-[12px] text-muted">{msg}</span>}
       </div>

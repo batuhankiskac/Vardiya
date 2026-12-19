@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "./cn";
+import { useT } from "../i18n";
 
 export type ToastTone = "info" | "success" | "error";
 
@@ -36,6 +37,7 @@ const toneClass: Record<ToastTone, string> = { info: "text-lacivert", success: "
 
 /** Mount once near the root. */
 export function Toaster() {
+  const t = useT();
   const list = useSyncExternalStore(
     (cb) => {
       listeners.add(cb);
@@ -46,17 +48,17 @@ export function Toaster() {
   if (list.length === 0) return null;
   return (
     <div className="pointer-events-none fixed right-3 bottom-9 z-[70] flex flex-col items-end gap-2" aria-live="polite">
-      {list.map((t) => {
-        const Icon = icons[t.tone];
+      {list.map((item) => {
+        const Icon = icons[item.tone];
         return (
           <div
-            key={t.id}
+            key={item.id}
             role="status"
             className="anim-pop pointer-events-auto flex max-w-[380px] items-start gap-2 rounded-lg border border-grid bg-sheet px-3 py-2 text-[13px] shadow-pop"
           >
-            <Icon size={14} className={cn("mt-0.5 shrink-0", toneClass[t.tone])} />
-            <span className="min-w-0 flex-1 break-words">{t.text}</span>
-            <button type="button" onClick={() => dismissToast(t.id)} className="cursor-default text-subtle hover:text-fg" aria-label="Kapat">
+            <Icon size={14} className={cn("mt-0.5 shrink-0", toneClass[item.tone])} />
+            <span className="min-w-0 flex-1 break-words">{item.text}</span>
+            <button type="button" onClick={() => dismissToast(item.id)} className="cursor-default text-subtle hover:text-fg" aria-label={t("common.close")}>
               <X size={12} />
             </button>
           </div>
