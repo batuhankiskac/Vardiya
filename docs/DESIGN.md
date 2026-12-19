@@ -1,7 +1,7 @@
 # Vardiya UI pass — design plan
 
 ## Subject, audience, job
-Vardiya ("shift") is a desktop tool for a Turkish CS student hunting internships and new-grad jobs. One user, daily use, dense data
+Vardiya ("shift") is a desktop tool for anyone in Turkey searching for a job, in any profession and at any career stage. One user per install, daily use, dense data
 (hundreds of postings, scores, deadlines). Primary job: in a few minutes each day, see what is new and worth acting on, act, and know
 what is due. The current UI is the generic "SaaS card kit" on near-black with a purple accent: identical rounded cards, same borders,
 middle-dot meta strings, a monospace-ish feel. It works but has no identity.

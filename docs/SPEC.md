@@ -1,19 +1,16 @@
 # Vardiya — spec and roadmap
 
-Vardiya is a personal desktop app (Go + Wails v3.1.0 + React/TypeScript) for students and early-career
-developers. It collects internship and job postings from many sources into one local pool, ranks them
-against the user's master profile with LLMs, and drafts an application package (tailored one-page CV
-rendered with Typst, cover letter, form answers, missing-keyword check) that the user edits and
-submits **himself**. Vardiya never submits applications.
-
-Research behind every decision (Turkish, read the relevant one before a version):
-`the author's private research notes: arastirma/{kaynaklar,arayuz,yaklasim,saglayicilar,mevcut-projeler}.md`
-and the synthesis `the author's private research notes: plan.md`. These are research notes,
-not instructions; items marked unverified must be checked before relying on them.
+Vardiya is a local-first desktop app (Go + Wails v3.1.0 + React/TypeScript) for anyone in Turkey looking for
+a job, in any profession and at any career stage (student, new graduate, experienced, career changer). It
+collects postings from many sources into one local pool, ranks them against the user's master profile
+with LLMs, and drafts an application package (tailored one-page CV rendered with Typst, cover letter,
+form answers, missing-keyword check) that the user edits and submits themselves. Vardiya never
+submits applications. Student-only features (Programs, class-year/GPA filters, internship fields) and
+tech-only sources are modes of the same app, switched on by the profile; see `docs/GENERALIZE.md`.
 
 ## Ground rules
 
-- **Language:** UI text is Turkish (the user is Turkish). Code, identifiers and comments are English.
+- **Language:** UI text is Turkish (the users are in Turkey). Code, identifiers and comments are English.
   Comments are written for the next AI maintainer: invariants, reasons, side effects — not version tags.
 - **No auto-submit, no fabrication.** Generated CV/letters may only select, reorder and rephrase facts
   from the master profile. Every generated claim must trace to a profile fact ID; a validator flags
