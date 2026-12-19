@@ -17,7 +17,7 @@ import { AutopilotSection } from "./AutopilotSection";
 import { RemindersSection } from "./RemindersSection";
 import { UpdateSection } from "./UpdateSection";
 import { LanguageSetting } from "./LanguageSetting";
-import { fmtNumber, t, useT } from "../../i18n";
+import { fmtNumber, t, useT, tDynamic } from "../../i18n";
 
 // A function so name/note follow the UI language.
 const customPreset = (): llm.Preset => ({
@@ -251,8 +251,12 @@ export function SettingsPage() {
                 onValueChange={setPickPreset}
                 options={[
                   { value: "", label: t("settings.providers.pickKind") },
-                  ...presets.map((p) => ({ value: p.id, label: p.name })),
-                  { value: "custom", label: t("settings.providers.customOption") },
+                  // Grouped by Preset.group; subscription CLIs that are not
+                  // installed on this machine are hidden (they cannot work).
+                  ...presets
+                    .filter((p) => p.group !== "subscription" || !p.id.startsWith("cli_") || (snap.clis ?? []).some((c) => c.preset === p.id && c.found))
+                    .map((p) => ({ value: p.id, label: p.name, group: tDynamic(`settings.providers.groups.${p.group || "api"}`, undefined, p.group) })),
+                  { value: "custom", label: t("settings.providers.customOption"), group: t("settings.providers.groups.api") },
                 ]}
               />
               <Button
