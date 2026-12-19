@@ -44,8 +44,10 @@ Sources that mainly serve one field (for example software jobs) belong to a *pac
 - Go: `gofmt`, small packages, table-driven tests. Keep Go services thin; logic lives in `internal/`.
 - TypeScript/React: strict types, Tailwind v4, follow [docs/DESIGN.md](docs/DESIGN.md).
 - **Comments and identifiers are English**, written for the next maintainer: invariants, reasons, side effects, not change history.
-- **UI text is Turkish**, in sentence case, without ALL-CAPS labels. Keep copy neutral: do not assume a profession, a student, or a tech job.
-  Shared Turkish labels live in `frontend/src/lib/labels.ts`.
+- **UI text is Turkish first, with English as the second language**, in sentence case, without ALL-CAPS labels. Keep copy neutral: do not
+  assume a profession, a student, or a tech job. Never hard-code UI text in components: add it to `frontend/src/i18n/tr/<ns>.ts` and
+  `frontend/src/i18n/en/<ns>.ts` and use `t()`; format numbers and dates with the i18n helpers, not `"tr-TR"`. Enum labels live in
+  `frontend/src/i18n/*/labels.ts` (exposed by `frontend/src/lib/labels.ts`). See [docs/I18N.md](docs/I18N.md).
 
 ## Pull requests
 
