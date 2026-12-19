@@ -61,6 +61,16 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
       .finally(() => setBusy(false));
   };
 
+  // IMAP not set up: one quiet line instead of a block (there is nothing to scan yet).
+  if (configured === false && !error) {
+    return (
+      <section className="flex items-center gap-2 border-b border-grid bg-paper px-6 py-1 text-[12px] text-muted">
+        <Mail size={12} className="shrink-0" />
+        <span className="truncate">E-posta yanıtları kapalı: Gelen Kutusu, "E-posta ile ekle", IMAP bölümünden hesabını bağla.</span>
+      </section>
+    );
+  }
+
   return (
     <section className="border-b border-grid bg-paper px-6 py-2">
       <div className="flex items-center gap-2.5">
@@ -74,11 +84,6 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
           Yanıtları tara
         </Button>
       </div>
-      {configured === false && (
-        <p className="mt-1.5 text-[12px] text-muted">
-          IMAP ayarı kayıtlı değil. Gelen kutusu yanıtlarını taramak için "E-posta ile ekle" penceresindeki IMAP bölümünden hesabını bağla.
-        </p>
-      )}
       {configured !== false && responses && responses.length === 0 && (
         <p className="mt-1.5 text-[12px] text-muted">
           Henüz başvuru yanıtı bulunamadı. Tarama son 30 gündeki e-postalara bakar; Mülakat, Teklif ve Reddedildi yanıtları takibi otomatik günceller.

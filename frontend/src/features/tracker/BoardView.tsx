@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Building2, CalendarClock, StickyNote } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { stateLabels } from "../../lib/labels";
@@ -66,13 +66,36 @@ function Card({ job, selected, onSelect }: { job: TrackedJob; selected: boolean;
   );
 }
 
-/** Kanban board; native HTML5 drag-and-drop between columns. */
+const LANE_MIN = 180; // px, expanded lane minimum
+const LANE_COLLAPSED = 40; // px, empty lane folded to a strip
+
+/**
+ * Kanban board; native HTML5 drag-and-drop between columns.
+ * Lanes share the width equally (flex-1, min 180px). When all lanes expanded would not fit, empty lanes fold into a
+ * narrow vertical strip (name + count); a folded lane opens while a tile is dragged over it or after a click.
+ * Horizontal scroll only appears when even that does not fit (narrow windows).
+ */
 export function BoardView({ jobs, selectedId, onSelect, onMove }: Props) {
   const [over, setOver] = useState<string | null>(null);
+  const [opened, setOpened] = useState<Set<string>>(new Set());
+  const [width, setWidth] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+
+  const short = width > 0 && width < boardStates.length * LANE_MIN + 16;
   return (
-    <div className="flex min-h-0 flex-1 overflow-x-auto border-t border-grid px-2">
+    <div ref={ref} className="flex min-h-0 flex-1 overflow-x-auto border-t border-grid px-2">
       {boardStates.map((st) => {
         const col = jobs.filter((j) => j.state === st);
+        const folded = short && col.length === 0 && over !== st && !opened.has(st);
         return (
           <div
             key={st}
@@ -88,20 +111,40 @@ export function BoardView({ jobs, selectedId, onSelect, onMove }: Props) {
               const job = jobs.find((j) => j.id === id);
               if (job && job.state !== st) onMove(id, st);
             }}
-            className={cn("flex w-[220px] shrink-0 flex-col border-r border-grid last:border-r-0", over === st && "bg-accent-soft")}
+            style={folded ? { width: LANE_COLLAPSED } : { minWidth: LANE_MIN }}
+            className={cn(
+              "flex flex-col border-r border-grid last:border-r-0",
+              folded ? "shrink-0 grow-0" : "min-w-0 flex-1 basis-0",
+              over === st && "bg-accent-soft",
+            )}
           >
-            <div className="flex items-baseline gap-2 border-b border-grid px-3 py-2.5">
-              <span className="text-[13px] font-bold">{stateLabels[st]}</span>
-              <span className="num ml-auto text-[13px] text-muted">{col.length}</span>
-            </div>
-            <div className="scroll-thin flex min-h-[60px] flex-1 flex-col gap-1.5 overflow-y-auto p-2">
-              {st === boardStates[0] && jobs.length === 0 && (
-                <p className="px-1 py-1 text-[13px] text-muted">Gelen Kutusu'nda bir ilanı kaydet; burada görünür.</p>
-              )}
-              {col.map((j) => (
-                <Card key={j.id} job={j} selected={j.id === selectedId} onSelect={() => onSelect(j.id)} />
-              ))}
-            </div>
+            {folded ? (
+              <button
+                type="button"
+                onClick={() => setOpened((o) => new Set(o).add(st))}
+                title={`${stateLabels[st]} (0): aç`}
+                aria-label={`${stateLabels[st]}, 0 ilan. Şeridi aç`}
+                className="flex h-full flex-col items-center gap-2 py-2.5 text-[13px] font-bold text-muted hover:bg-hover"
+              >
+                <span className="num font-normal">0</span>
+                <span className="[writing-mode:vertical-rl]">{stateLabels[st]}</span>
+              </button>
+            ) : (
+              <>
+                <div className="flex items-baseline gap-2 border-b border-grid px-3 py-2.5">
+                  <span className="truncate text-[13px] font-bold">{stateLabels[st]}</span>
+                  <span className="num ml-auto text-[13px] text-muted">{col.length}</span>
+                </div>
+                <div className="scroll-thin flex min-h-[60px] flex-1 flex-col gap-1.5 overflow-y-auto p-2">
+                  {st === boardStates[0] && jobs.length === 0 && (
+                    <p className="px-1 py-1 text-[13px] text-muted">Gelen Kutusu'nda bir ilanı kaydet; burada görünür.</p>
+                  )}
+                  {col.map((j) => (
+                    <Card key={j.id} job={j} selected={j.id === selectedId} onSelect={() => onSelect(j.id)} />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         );
       })}

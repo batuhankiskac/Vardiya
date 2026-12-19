@@ -93,7 +93,7 @@ export function TrackerPage({ active }: { active: boolean }) {
             </Button>
           </div>
         </div>
-        <div className="border-y border-grid bg-paper px-6 py-2.5">
+        <div className="border-y border-grid bg-paper px-6 py-1.5">
           <WeeklyCard summary={summary} />
         </div>
         <EmailResponsesPanel active={active} onUpdated={reload} />
