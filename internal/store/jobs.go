@@ -159,6 +159,9 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 			return 0, false, err
 		}
 		id, err = r.LastInsertId()
+		if err == nil && j.SalaryText != "" {
+			_, err = writeSalary(ctx, tx, id, j.SalaryText)
+		}
 		return id, true, err
 	case err != nil:
 		return 0, false, err
@@ -237,13 +240,18 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		description_html = ?, description_text = ?,
 		posted_at = CASE WHEN ? <> '' THEN ? ELSE posted_at END,
 		deadline_at = CASE WHEN ? <> '' THEN ? ELSE deadline_at END,
-		salary_text = ?, language = ?, last_seen_at = ?, closed = 0, role_category = ?, field_src = ?
+		salary_text = CASE WHEN ? <> '' THEN ? ELSE salary_text END,
+		language = ?, last_seen_at = ?, closed = 0, role_category = ?, field_src = ?
 		WHERE id = ?`,
 		string(j.Source), j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company,
 		j.Department, j.LocationText, j.City, j.Country, string(j.Remote), string(j.EmploymentType), j.Seniority,
 		j.DescriptionHTML, j.DescriptionText,
 		j.PostedAt, j.PostedAt, j.DeadlineAt, j.DeadlineAt,
-		j.SalaryText, j.Language, seenAt, j.RoleCategory, encodeFieldSrc(src), id)
+		j.SalaryText, j.SalaryText, j.Language, seenAt, j.RoleCategory, encodeFieldSrc(src), id)
+	if err == nil && j.SalaryText != "" {
+		// A board that drops its pay text keeps what we knew (see the CASE above).
+		_, err = writeSalary(ctx, tx, id, j.SalaryText)
+	}
 	return id, false, err
 }
 
@@ -263,10 +271,13 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	var closed int
 	var skillsReq, skillsNice, reqs, evidence, fieldSrc, reasons string
 	var stale int
+	var sMin, sMax sql.NullFloat64
+	var sNet sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, url, apply_url, title, company,
 		company_slug, department, location_text, city, country, remote, employment_type, seniority,
 		description_html, description_text, posted_at, deadline_at, salary_text, language,
 		first_seen_at, last_seen_at, closed, user_state, notes,
+		salary_min, salary_max, salary_currency, salary_period, salary_net,
 		role_category, summary, COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''),
 		evidence, COALESCE(extracted_at,''), extraction_status, extraction_error, field_src,
 		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`
@@ -275,6 +286,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		&j.CompanySlug, &j.Department, &j.LocationText, &j.City, &j.Country, &remote, &et, &j.Seniority,
 		&j.DescriptionHTML, &j.DescriptionText, &j.PostedAt, &j.DeadlineAt, &j.SalaryText, &j.Language,
 		&j.FirstSeenAt, &j.LastSeenAt, &closed, &state, &j.Notes,
+		&sMin, &sMax, &j.SalaryCurrency, &j.SalaryPeriod, &sNet,
 		&j.RoleCategory, &j.Summary, &skillsReq, &skillsNice, &reqs,
 		&evidence, &j.ExtractedAt, &j.ExtractionStatus, &j.ExtractionError, &fieldSrc,
 		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale)
@@ -289,6 +301,17 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	j.Requirements = decodeRequirements(reqs)
 	j.Evidence = decodeEvidence(evidence)
 	j.FieldSrc = parseFieldSrc(fieldSrc)
+	if sMin.Valid {
+		j.SalaryMin = &sMin.Float64
+		j.SalaryMax = &sMin.Float64
+		if sMax.Valid {
+			j.SalaryMax = &sMax.Float64
+		}
+	}
+	if sNet.Valid {
+		b := sNet.Int64 == 1
+		j.SalaryNet = &b
+	}
 	j.MatchStale = stale == 1
 	if reasons != "" {
 		var mr model.MatchReasons

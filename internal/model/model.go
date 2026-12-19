@@ -193,12 +193,19 @@ type Job struct {
 	PostedAt        string         `json:"postedAt"`
 	DeadlineAt      string         `json:"deadlineAt"`
 	SalaryText      string         `json:"salaryText"`
-	Language        string         `json:"language"` // tr | en | other
-	FirstSeenAt     string         `json:"firstSeenAt"`
-	LastSeenAt      string         `json:"lastSeenAt"`
-	Closed          bool           `json:"closed"`
-	UserState       UserState      `json:"userState"`
-	Notes           string         `json:"notes"`
+	// Structured salary parsed from SalaryText (internal/salary); nil/"" when
+	// the text states no readable amount. SalaryNet nil = net/gross unknown.
+	SalaryMin      *float64  `json:"salaryMin"`
+	SalaryMax      *float64  `json:"salaryMax"`
+	SalaryCurrency string    `json:"salaryCurrency"` // TRY | EUR | USD | GBP
+	SalaryPeriod   string    `json:"salaryPeriod"`   // month | year | hour | day
+	SalaryNet      *bool     `json:"salaryNet"`
+	Language       string    `json:"language"` // tr | en | other
+	FirstSeenAt    string    `json:"firstSeenAt"`
+	LastSeenAt     string    `json:"lastSeenAt"`
+	Closed         bool      `json:"closed"`
+	UserState      UserState `json:"userState"`
+	Notes          string    `json:"notes"`
 
 	// Extraction results (see internal/pipeline). Zero values mean "unknown".
 	RoleCategory     string       `json:"roleCategory"`

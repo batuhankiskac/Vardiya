@@ -20,6 +20,7 @@ import { TrackingBox } from "../tracker/TrackingBox";
 import { ProgramBadge } from "../programs/ProgramBadge";
 import { InterviewDialog } from "../insights/InterviewDialog";
 import { CompanyDialog } from "../insights/CompanyDialog";
+import { formatSalary } from "../../lib/salary";
 
 interface Props {
   jobId: number | null;
@@ -506,10 +507,13 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
                 <dd className="font-semibold">{formatDate(job.deadlineAt)}</dd>
               </div>
             )}
-            {job.salaryText && (
+            {(job.salaryText || job.salaryMin != null) && (
               <div>
-                <dt className="text-[12px] text-muted">Ücret</dt>
-                <dd className="selectable">{job.salaryText}</dd>
+                <dt className="text-[12px] text-muted">{job.salaryMin != null ? "Maaş" : "Ücret"}</dt>
+                <dd className="selectable">
+                  {job.salaryMin != null ? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, job.salaryNet) : job.salaryText}
+                  {job.salaryMin != null && job.salaryText && <span className="block text-[12px] text-subtle">İlanda: {job.salaryText}</span>}
+                </dd>
               </div>
             )}
           </dl>

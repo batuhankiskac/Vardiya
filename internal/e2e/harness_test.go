@@ -112,7 +112,7 @@ func extractAnswer(_ int, r llm.Request) (string, error) {
 	return fmt.Sprintf(`{"employment_type":"%s","remote":"unknown","city":null,"country":null,"deadline":%s,
 	"language":"en","role_category":"software","seniority":"unknown","skills_required":["Go","SQL"],"skills_nice":[],
 	"requirements":{"class_years":null,"gpa_min":null,"graduation_window":null,"languages":[],"other":[]},
-	"summary_tr":"Yazılım rolü.","evidence":%s}`, et, deadline, ev), nil
+	"summary_tr":"Yazılım rolü.","salary_text":null,"evidence":%s}`, et, deadline, ev), nil
 }
 
 // matchAnswer cites skill.go when the profile text in the prompt has it.

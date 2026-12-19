@@ -74,6 +74,9 @@ type Patch struct {
 	Requirements   model.Requirements
 	Summary        string
 	Evidence       []model.Evidence
+	// SalaryText is a verbatim pay statement the posting made that the board
+	// data lacked; it is only used when the job has no salary_text yet.
+	SalaryText string
 }
 
 // rank orders field sources; a patch from "llm" may only replace values
@@ -142,6 +145,9 @@ func MergeExtraction(j model.Job, p Patch) (model.Job, map[string]string) {
 	if p.Seniority != "" && p.Seniority != "unknown" && can("seniority", true, j.Seniority == "") {
 		j.Seniority, src["seniority"] = p.Seniority, SrcLLM
 	}
+	if p.SalaryText != "" && can("salary_text", false, j.SalaryText == "") {
+		j.SalaryText, src["salary_text"] = p.SalaryText, SrcLLM
+	}
 	j.SkillsRequired = nonNil(p.SkillsRequired)
 	j.SkillsNice = nonNil(p.SkillsNice)
 	old := j.Requirements
@@ -188,8 +194,8 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 	var j model.Job
 	var et, remote, src, reqs string
 	err = tx.QueryRowContext(ctx, `SELECT employment_type, remote, city, country, seniority, language, role_category,
-		deadline_at, field_src, COALESCE(requirements, '') FROM jobs WHERE id = ?`, id).Scan(
-		&et, &remote, &j.City, &j.Country, &j.Seniority, &j.Language, &j.RoleCategory, &j.DeadlineAt, &src, &reqs)
+		deadline_at, field_src, COALESCE(requirements, ''), salary_text FROM jobs WHERE id = ?`, id).Scan(
+		&et, &remote, &j.City, &j.Country, &j.Seniority, &j.Language, &j.RoleCategory, &j.DeadlineAt, &src, &reqs, &j.SalaryText)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -199,6 +205,14 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 	j.EmploymentType, j.Remote, j.FieldSrc = model.EmploymentType(et), model.Remote(remote), parseFieldSrc(src)
 	j.Requirements = decodeRequirements(reqs)
 	nj, nsrc := MergeExtraction(j, p)
+	if nj.SalaryText != j.SalaryText {
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = ? WHERE id = ?`, nj.SalaryText, id); err != nil {
+			return err
+		}
+		if _, err := writeSalary(ctx, tx, id, nj.SalaryText); err != nil {
+			return err
+		}
+	}
 	_, err = tx.ExecContext(ctx, `UPDATE jobs SET employment_type = ?, remote = ?, city = ?, country = ?, seniority = ?,
 		language = ?, role_category = ?, deadline_at = ?, field_src = ?, skills_required = ?, skills_nice = ?,
 		requirements = ?, summary = ?, evidence = ?, extracted_at = ?, extraction_status = 'done', extraction_error = ''

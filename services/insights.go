@@ -115,3 +115,10 @@ func (s *InsightsService) CompanyCardForJob(ctx context.Context, jobID int64) (i
 func (s *InsightsService) SaveCompanyNotes(ctx context.Context, slug, notes string) error {
 	return s.store.SetCompanyNotes(ctx, slug, notes)
 }
+
+// Salary reports the pay stated in postings (median and interquartile range
+// of monthly gross-equivalent TRY per role and city, foreign-currency pay
+// separately). scope as in Skills.
+func (s *InsightsService) Salary(ctx context.Context, scope string, topN int) (insights.SalaryReport, error) {
+	return s.ins.Salary(ctx, scope, topN)
+}
