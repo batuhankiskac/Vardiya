@@ -7,13 +7,15 @@ import { SkillsTab } from "./SkillsTab";
 import { PlansTab, type PlanRequest } from "./PlansTab";
 import { MarketTab } from "./MarketTab";
 import { FunnelView } from "./FunnelView";
+import { SalaryTab } from "./SalaryTab";
 
-type Tab = "skills" | "plans" | "market" | "funnel";
+type Tab = "skills" | "plans" | "market" | "salary" | "funnel";
 
 const tabs: Array<{ id: Tab; label: string }> = [
   { id: "skills", label: "Beceriler" },
   { id: "plans", label: "Öğrenme planları" },
   { id: "market", label: "Piyasa" },
+  { id: "salary", label: "Maaşlar" },
   { id: "funnel", label: "Huni" },
 ];
 
@@ -51,6 +53,9 @@ export function InsightsPage({ active, onOpenJob, onOpenInbox }: Props) {
           </div>
           <div className={tab === "market" ? "" : "hidden"}>
             <MarketTab active={active && tab === "market"} onOpenJob={onOpenJob} onOpenInbox={onOpenInbox} />
+          </div>
+          <div className={tab === "salary" ? "" : "hidden"}>
+            <SalaryTab active={active && tab === "salary"} onOpenJob={onOpenJob} onOpenInbox={onOpenInbox} />
           </div>
           <div className={tab === "funnel" ? "" : "hidden"}>
             <FunnelView active={active && tab === "funnel"} onOpenInbox={onOpenInbox} />

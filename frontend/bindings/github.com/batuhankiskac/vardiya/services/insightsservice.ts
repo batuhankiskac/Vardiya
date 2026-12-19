@@ -101,6 +101,15 @@ export function Plans(): $CancellablePromise<insights$0.Plan[] | null> {
 }
 
 /**
+ * Salary reports the pay stated in postings (median and interquartile range
+ * of monthly gross-equivalent TRY per role and city, foreign-currency pay
+ * separately). scope as in Skills.
+ */
+export function Salary(scope: string, topN: number): $CancellablePromise<insights$0.SalaryReport> {
+    return $Call.ByID(442985899, scope, topN);
+}
+
+/**
  * SaveCompanyNotes stores the user's notes about a company.
  */
 export function SaveCompanyNotes(slug: string, notes: string): $CancellablePromise<void> {

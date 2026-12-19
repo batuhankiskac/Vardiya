@@ -343,6 +343,99 @@ export interface Resource {
 }
 
 /**
+ * SalaryGroup is the statistic of one role or city (or, for foreign pay, one
+ * role in one currency). Amounts are monthly gross-equivalents in Currency.
+ */
+export interface SalaryGroup {
+    /**
+     * role category or city; "" = unknown
+     */
+    "key": string;
+    "currency": string;
+    "count": number;
+    "median": number;
+    "p25": number;
+    "p75": number;
+    "min": number;
+    "max": number;
+
+    /**
+     * enough postings for P25/P75 (else show Min–Max)
+     */
+    "hasIqr": boolean;
+    "jobs": SalaryJob[] | null;
+}
+
+/**
+ * SalaryJob is one posting behind a statistic.
+ */
+export interface SalaryJob {
+    "id": number;
+    "title": string;
+    "company": string;
+    "city": string;
+
+    /**
+     * the pay text as the posting wrote it
+     */
+    "text": string;
+
+    /**
+     * monthly gross-equivalent midpoint
+     */
+    "monthly": number;
+    "net": boolean | null;
+    "period": string;
+}
+
+/**
+ * SalaryReport is the "Maaşlar" tab.
+ */
+export interface SalaryReport {
+    "scope": string;
+    "topN": number;
+
+    /**
+     * jobs in scope
+     */
+    "jobs": number;
+
+    /**
+     * of those, jobs with a readable amount
+     */
+    "withPay": number;
+
+    /**
+     * WithPay / Jobs, 0-1
+     */
+    "coverage": number;
+
+    /**
+     * pay figures that entered a statistic
+     */
+    "used": number;
+
+    /**
+     * TRY figures stated net, converted to gross
+     */
+    "netConverted": number;
+
+    /**
+     * implausible TRY figures left out
+     */
+    "dropped": number;
+    "byRole": SalaryGroup[] | null;
+    "byCity": SalaryGroup[] | null;
+
+    /**
+     * non-TRY pay, per currency and role
+     */
+    "foreign": SalaryGroup[] | null;
+    "minWageYear": number;
+    "minWageNet": number;
+}
+
+/**
  * ScoreBucket is the outcome breakdown of one ranked-fit-score band among
  * ever-applied jobs with a ranked score (match_status = 'ranked').
  */

@@ -8,13 +8,14 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
+	"github.com/batuhankiskac/vardiya/internal/salary"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // ExtractVersion is part of the LLM cache key: bump it whenever the prompt,
 // the schema or the interpretation of the answer changes.
-const ExtractVersion = "extract-v2" // v2 (v0.8): profession-neutral role enum and prompt
+const ExtractVersion = "extract-v3" // v3 (v0.9): optional salary_text; v2 (v0.8): profession-neutral role enum and prompt
 
 // maxPostingChars bounds the posting text sent to the model.
 const maxPostingChars = 12000
@@ -25,7 +26,7 @@ const maxPostingChars = 12000
 // value and nullable fields use type arrays.
 var extractionSchema = json.RawMessage(strings.NewReplacer("ROLE_ENUM", roleEnumJSON(), "SENIORITY_ENUM", seniorityEnumJSON()).Replace(`{
  "type":"object","additionalProperties":false,
- "required":["employment_type","remote","city","country","deadline","language","role_category","seniority","skills_required","skills_nice","requirements","summary_tr","evidence"],
+ "required":["employment_type","remote","city","country","deadline","language","role_category","seniority","skills_required","skills_nice","requirements","summary_tr","salary_text","evidence"],
  "properties":{
   "employment_type":{"type":"string","enum":["internship","new_grad","full_time","part_time","contract","unknown"]},
   "remote":{"type":"string","enum":["onsite","hybrid","remote","unknown"]},
@@ -46,6 +47,7 @@ var extractionSchema = json.RawMessage(strings.NewReplacer("ROLE_ENUM", roleEnum
     "languages":{"type":"array","items":{"type":"string"}},
     "other":{"type":"array","items":{"type":"string"}}}},
   "summary_tr":{"type":"string"},
+  "salary_text":{"type":["string","null"]},
   "evidence":{"type":"array","items":{"type":"object","additionalProperties":false,
    "required":["field","quote"],
    "properties":{"field":{"type":"string","enum":["employment_type","remote","deadline","seniority","class_years","gpa_min","graduation_window","languages"]},"quote":{"type":"string"}}}}
@@ -113,6 +115,7 @@ Rules:
 - requirements.languages: required spoken languages with level in Turkish, e.g. "İngilizce (iyi)".
 - requirements.other: up to 5 short other eligibility conditions in Turkish: licences and certificates (e.g. "B sınıfı ehliyet", "SRC belgesi", "psikoteknik belgesi", "meslek lisansı", "hemşirelik diploması"), minimum experience, shift work (vardiyalı çalışma), travel, military status (askerlik), work permit, minimum internship length.
 - summary_tr: ONE Turkish sentence (max 160 characters) saying what the role is; do not repeat the company name.
+- salary_text: ONLY when the posting itself states pay with a number or the minimum wage (e.g. "35.000 - 45.000 TL net", "asgari ücret", "$25/hr"), copy that phrase VERBATIM (max 100 characters). null when no pay is stated; "maaş + prim", "rekabetçi maaş" or "görüşmede belirlenir" are not amounts, so null.
 - evidence: for every value you set for remote, deadline, seniority, class_years, gpa_min, graduation_window or languages (and employment_type when the title does not make it obvious), add {field, quote} where quote is copied VERBATIM from the posting (max 200 characters, no rewording). Omit evidence for fields that are unknown.`
 
 // Extraction is the model's answer, decoded.
@@ -134,8 +137,9 @@ type Extraction struct {
 		Languages        []string `json:"languages"`
 		Other            []string `json:"other"`
 	} `json:"requirements"`
-	Summary  string `json:"summary_tr"`
-	Evidence []struct {
+	Summary    string  `json:"summary_tr"`
+	SalaryText *string `json:"salary_text"`
+	Evidence   []struct {
 		Field string `json:"field"`
 		Quote string `json:"quote"`
 	} `json:"evidence"`
@@ -274,6 +278,13 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 	p.Requirements.Languages = cleanList(e.Requirements.Languages, 5, 60)
 	p.Requirements.Other = cleanList(e.Requirements.Other, 5, 120)
 	p.Summary = clip(strings.TrimSpace(e.Summary), 200)
+	// Pay is kept only when the quote occurs in the posting and the parser
+	// can read an amount from it; the parser, not the model, is the authority.
+	if q := strings.TrimSpace(deref(e.SalaryText)); q != "" && len(q) <= 200 && strings.Contains(haystack, textnorm.Key(q)) {
+		if _, ok := salary.Parse(q); ok {
+			p.SalaryText = q
+		}
+	}
 
 	// Keep only verified quotes of fields that survived.
 	kept := map[string]bool{

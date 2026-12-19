@@ -418,6 +418,24 @@ export interface Job {
     "salaryText": string;
 
     /**
+     * Structured salary parsed from SalaryText (internal/salary); nil/"" when
+     * the text states no readable amount. SalaryNet nil = net/gross unknown.
+     */
+    "salaryMin": number | null;
+    "salaryMax": number | null;
+
+    /**
+     * TRY | EUR | USD | GBP
+     */
+    "salaryCurrency": string;
+
+    /**
+     * month | year | hour | day
+     */
+    "salaryPeriod": string;
+    "salaryNet": boolean | null;
+
+    /**
      * tr | en | other
      */
     "language": string;

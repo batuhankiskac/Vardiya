@@ -57,7 +57,7 @@ func TestYouthallJobsShareTheInbox(t *testing.T) {
 		return `{"employment_type":"internship","remote":"unknown","city":null,"country":null,"deadline":"2026-12-31","language":"en",
 		"role_category":"software","seniority":"unknown","skills_required":["Linux"],"skills_nice":[],
 		"requirements":{"class_years":null,"gpa_min":null,"graduation_window":null,"languages":[],"other":[]},
-		"summary_tr":"Altyapı stajı.","evidence":[{"field":"deadline","quote":"31.12.2026"}]}`, nil
+		"summary_tr":"Altyapı stajı.","salary_text":null,"evidence":[{"field":"deadline","quote":"31.12.2026"}]}`, nil
 	})
 	if _, err := w.pipe.EnqueueExtraction(ctx, []int64{j.ID}, true, 0); err != nil {
 		t.Fatal(err)

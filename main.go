@@ -108,6 +108,12 @@ func main() {
 		log.Printf("classified %d jobs by title", n)
 	}
 
+	if n, err := st.BackfillSalary(context.Background()); err != nil {
+		log.Printf("salary backfill: %v", err)
+	} else if n > 0 {
+		log.Printf("parsed salary of %d jobs", n)
+	}
+
 	// The collector emits progress through the app, which does not exist yet;
 	// the closure reads app at emit time (only after Run starts).
 	var app *application.App

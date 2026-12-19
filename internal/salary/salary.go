@@ -1,0 +1,323 @@
+// Package salary parses free-form pay statements ("35.000 - 45.000 TL",
+// "45 bin TL net", "€50k–60k/yr", "asgari ücret", "$25/hr") into numbers. It
+// is pure (no I/O) and conservative: text it cannot read with confidence
+// ("Maaş + prim", "Rekabetçi", "up to $90k") yields ok=false, never a guess.
+package salary
+
+import (
+	"math"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
+
+// Currencies the parser emits.
+const (
+	TRY = "TRY"
+	EUR = "EUR"
+	USD = "USD"
+	GBP = "GBP"
+)
+
+// Periods the parser emits.
+const (
+	Month = "month"
+	Year  = "year"
+	Hour  = "hour"
+	Day   = "day"
+)
+
+// Minimum wage in Turkey (monthly, TRY). UPDATE EVERY JANUARY: both values
+// and the year. "asgari ücret" in a posting resolves to the NET figure
+// (that is what the phrase means to candidates).
+const (
+	MinimumWageYear         = 2026
+	MinimumWageNetMonthly   = 28075.50
+	MinimumWageGrossMonthly = 33030.00
+)
+
+// Conversion assumptions used by Monthly (documented in the Maaşlar tab).
+const (
+	// HoursPerMonth: 45 h/week * 52 / 12 (the Turkish statutory week).
+	HoursPerMonth = 195.0
+	// DaysPerMonth: working days a daily rate is multiplied by.
+	DaysPerMonth = 22.0
+	// NetToGross is a rough net→gross factor for TRY. Real tax is
+	// progressive (minimum wage ≈ 1.18, high pay ≈ 1.4); 1.25 is a middle
+	// value so net-stated and gross-stated postings are comparable.
+	NetToGross = 1.25
+)
+
+// Result is one parsed pay statement. Min == Max for a single figure.
+type Result struct {
+	Min, Max float64
+	Currency string // TRY | EUR | USD | GBP
+	Period   string // month | year | hour | day
+	// Net is nil when the text does not say, true for net, false for gross.
+	Net *bool
+	// MinimumWage marks values resolved from "asgari ücret".
+	MinimumWage bool
+}
+
+// Monthly converts the range to monthly amounts (same currency; net values
+// are NOT converted here). Hourly and daily rates use HoursPerMonth and
+// DaysPerMonth, yearly rates are divided by 12.
+func (r Result) Monthly() (lo, hi float64) {
+	return ToMonthly(r.Min, r.Period), ToMonthly(r.Max, r.Period)
+}
+
+// ToMonthly converts one amount of the given period to a monthly amount.
+func ToMonthly(v float64, period string) float64 {
+	switch period {
+	case Year:
+		return v / 12
+	case Hour:
+		return v * HoursPerMonth
+	case Day:
+		return v * DaysPerMonth
+	}
+	return v
+}
+
+var (
+	reNum = regexp.MustCompile(`(\d[\d.,]*\d|\d)(?:\s*(k|bin|milyon|million|mn|m)\b)?`)
+
+	reTRY = regexp.MustCompile(`₺|\btl\b|\btry\b|\blira\b|turk lirasi`)
+	reEUR = regexp.MustCompile(`€|\beur\b|\beuro\b`)
+	reUSD = regexp.MustCompile(`\$|\busd\b|\bdolar\b|\bdollars?\b`)
+	reGBP = regexp.MustCompile(`£|\bgbp\b|\bsterlin\b|\bpounds?\b`)
+
+	// reOther: currencies we cannot place (CAD, PLN, "CA$" ...): such text is
+	// rejected rather than read as dollars.
+	reOther = regexp.MustCompile(`\b(cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp)\b|\b(ca|au|nz|mx|hk|s|r|us)\$`)
+
+	reNet   = regexp.MustCompile(`\bnet\b|\bnetto\b`)
+	reGross = regexp.MustCompile(`\bbrut\b|\bgross\b`)
+
+	reHour  = regexp.MustCompile(`saatlik|/\s*(hr|h|hour|saat)\b|per hour|an hour|hourly|\bph\b`)
+	reDay   = regexp.MustCompile(`gunluk|/\s*(day|gun)\b|per day|daily|yevmiye`)
+	reYear  = regexp.MustCompile(`yillik|/\s*(yr|year|yil)\b|per year|annual|annum|yearly|yilda|\bp\.?a\.?\b`)
+	reMonth = regexp.MustCompile(`aylik|/\s*(mo|month|ay)\b|per month|monthly|a month`)
+
+	reAsgari  = regexp.MustCompile(`asgari`)
+	reKat     = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(?:kat\w*|x\b)`)
+	reCapPre  = regexp.MustCompile(`(up to|en fazla|maksimum|max\.?|maximum)\W{0,3}$`)
+	reCapPost = regexp.MustCompile(`^\W{0,6}(tl|₺|try|usd|eur|\$|€)?\W{0,3}(ye|ya|e|a)?\W{0,2}kadar\b`)
+	// reCountAfter marks a number that counts something else ("14 maaş",
+	// "2 yıl", "12 ay"), not money.
+	reCountAfter = regexp.MustCompile(`^\s*(maas|ay|yil|sene|hafta|kisi|adet|saat|gun)\b`)
+)
+
+// Parse reads one pay statement. ok is false when no amount can be read.
+func Parse(text string) (Result, bool) {
+	f := textnorm.Fold(strings.TrimSpace(text))
+	if f == "" {
+		return Result{}, false
+	}
+	if m := reOther.FindStringSubmatch(f); m != nil && m[2] != "us" {
+		return Result{}, false
+	}
+	net := netFlag(f)
+
+	cur, hasCur := currency(f)
+
+	// "asgari ücret" (minimum wage), optionally "2 kat". Only when the text
+	// carries no explicit currency amount of its own.
+	if reAsgari.MatchString(f) && !hasCur {
+		factor := 1.0
+		if m := reKat.FindStringSubmatch(f); m != nil {
+			if v, ok := parseNum(m[1]); ok && v > 0 && v <= 10 {
+				factor = v
+			}
+		}
+		yes := true
+		v := round2(MinimumWageNetMonthly * factor)
+		return Result{Min: v, Max: v, Currency: TRY, Period: Month, Net: &yes, MinimumWage: true}, true
+	}
+
+	toks := numberTokens(f)
+	if len(toks) == 0 {
+		return Result{}, false
+	}
+	first := toks[0]
+	if reCapPre.MatchString(f[:first.start]) || reCapPost.MatchString(f[first.end:]) {
+		return Result{}, false // only an upper bound: not a usable figure
+	}
+
+	lo, hi := first.value, first.value
+	if len(toks) > 1 && isRangeJoin(f[first.end:toks[1].start]) {
+		second := toks[1]
+		// "45-60 bin": the first figure shares the second's multiplier.
+		if first.mult == 1 && second.mult > 1 && first.raw < second.raw {
+			lo = first.raw * second.mult
+		}
+		hi = second.value
+		if lo > hi {
+			lo, hi = hi, lo
+		}
+	}
+	if lo <= 0 {
+		return Result{}, false
+	}
+
+	// Without a currency the amount must look like Turkish pay: "bin"
+	// ("45 bin") or a plain number of at least 3000.
+	if !hasCur {
+		if !(first.suffix == "bin" || hi >= 3000) || first.suffix == "k" || first.suffix == "m" {
+			return Result{}, false
+		}
+		cur = TRY
+	}
+
+	period := periodOf(f)
+	if period == "" {
+		period = guessPeriod(cur, (lo+hi)/2)
+	}
+	return Result{Min: round2(lo), Max: round2(hi), Currency: cur, Period: period, Net: net}, true
+}
+
+func netFlag(f string) *bool {
+	t, fl := true, false
+	switch {
+	case reNet.MatchString(f) && !reGross.MatchString(f):
+		return &t
+	case reGross.MatchString(f) && !reNet.MatchString(f):
+		return &fl
+	}
+	return nil
+}
+
+// currency picks the currency named earliest in the text.
+func currency(f string) (string, bool) {
+	best, pos := "", len(f)+1
+	for _, c := range []struct {
+		code string
+		re   *regexp.Regexp
+	}{{TRY, reTRY}, {EUR, reEUR}, {USD, reUSD}, {GBP, reGBP}} {
+		if loc := c.re.FindStringIndex(f); loc != nil && loc[0] < pos {
+			best, pos = c.code, loc[0]
+		}
+	}
+	return best, best != ""
+}
+
+func periodOf(f string) string {
+	switch {
+	case reHour.MatchString(f):
+		return Hour
+	case reDay.MatchString(f):
+		return Day
+	case reYear.MatchString(f):
+		return Year
+	case reMonth.MatchString(f):
+		return Month
+	}
+	return ""
+}
+
+// guessPeriod covers statements without a period word. Turkish pay is
+// monthly; foreign figures are told apart by size: "$25" is hourly,
+// "$120k" yearly, the rest monthly.
+func guessPeriod(cur string, mid float64) string {
+	if cur == TRY {
+		return Month
+	}
+	switch {
+	case mid < 500:
+		return Hour
+	case mid >= 15000:
+		return Year
+	}
+	return Month
+}
+
+type numTok struct {
+	start, end int
+	raw, value float64
+	mult       float64
+	suffix     string
+}
+
+func numberTokens(f string) []numTok {
+	var out []numTok
+	for _, m := range reNum.FindAllStringSubmatchIndex(f, -1) {
+		raw, ok := parseNum(f[m[2]:m[3]])
+		if !ok {
+			continue
+		}
+		if reCountAfter.MatchString(f[m[1]:]) {
+			continue
+		}
+		t := numTok{start: m[0], end: m[1], raw: raw, value: raw, mult: 1}
+		if m[4] >= 0 {
+			t.suffix = f[m[4]:m[5]]
+			switch t.suffix {
+			case "k", "bin":
+				t.mult = 1e3
+			default:
+				t.mult = 1e6
+			}
+			t.value = raw * t.mult
+		}
+		out = append(out, t)
+	}
+	return out
+}
+
+var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true}
+
+// isRangeJoin reports whether the text between two numbers only joins a
+// range ("-", "–", "ile", "to", "TL -", "€ –").
+func isRangeJoin(between string) bool {
+	s := strings.NewReplacer("-", "", "–", "", "—", "", "~", "", "/", "").Replace(between)
+	for _, c := range []*regexp.Regexp{reTRY, reEUR, reUSD, reGBP, reNet, reGross} {
+		s = c.ReplaceAllString(s, "")
+	}
+	s = strings.Join(strings.Fields(s), "")
+	return joinWords[s]
+}
+
+// parseNum reads "35.000", "35,000", "1.234,56", "45", "1,5" or "50.5".
+// A separator followed by exactly three digits (and a one-to-three digit
+// head) is a thousands mark; anything else is a decimal point.
+func parseNum(s string) (float64, bool) {
+	hasDot, hasComma := strings.Contains(s, "."), strings.Contains(s, ",")
+	switch {
+	case hasDot && hasComma:
+		dec := ","
+		if strings.LastIndex(s, ".") > strings.LastIndex(s, ",") {
+			dec = "."
+		}
+		thou := map[string]string{",": ".", ".": ","}[dec]
+		s = strings.ReplaceAll(s, thou, "")
+		s = strings.Replace(s, dec, ".", 1)
+	case hasDot || hasComma:
+		sep := "."
+		if hasComma {
+			sep = ","
+		}
+		parts := strings.Split(s, sep)
+		thousands := len(parts[0]) >= 1 && len(parts[0]) <= 3
+		for _, p := range parts[1:] {
+			if len(p) != 3 {
+				thousands = false
+			}
+		}
+		if thousands && len(parts) > 1 {
+			s = strings.Join(parts, "")
+		} else if len(parts) == 2 {
+			s = parts[0] + "." + parts[1]
+		} else {
+			return 0, false
+		}
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsInf(v, 0) || math.IsNaN(v) {
+		return 0, false
+	}
+	return v, true
+}
+
+func round2(v float64) float64 { return math.Round(v*100) / 100 }

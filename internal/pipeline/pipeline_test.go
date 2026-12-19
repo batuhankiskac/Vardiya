@@ -25,6 +25,7 @@ func goodAnswer() string {
 	"skills_required":["Python","SQL","python"],"skills_nice":["Docker"],
 	"requirements":{"class_years":"3-4. sınıf","gpa_min":2.5,"graduation_window":null,"languages":[],"other":[]},
 	"summary_tr":"Ankara'da backend stajı.",
+	"salary_text":null,
 	"evidence":[{"field":"deadline","quote":"31.12.2026 tarihine kadar"},{"field":"class_years","quote":"3. veya 4. sınıf"},
 	            {"field":"gpa_min","quote":"en az 2.50"},{"field":"remote","quote":"hybrid work from anywhere"}]}`
 }
@@ -322,5 +323,24 @@ func TestClipIsRuneSafe(t *testing.T) {
 	long := strings.Repeat("ş", 300)
 	if got := clip(long, 100); len([]rune(got)) != 100 {
 		t.Errorf("rune length = %d", len([]rune(got)))
+	}
+}
+
+func TestBuildPatch_SalaryNeedsQuoteAndReadableAmount(t *testing.T) {
+	now := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	text := "Backend Developer. Maaş: 45 bin TL net. Ek olarak prim."
+	pick := func(q string) string {
+		e := Extraction{Summary: "x", SalaryText: &q}
+		p, _ := BuildPatch(e, text, now)
+		return p.SalaryText
+	}
+	if got := pick("45 bin TL net"); got != "45 bin TL net" {
+		t.Errorf("verbatim readable quote dropped: %q", got)
+	}
+	if got := pick("60 bin TL net"); got != "" {
+		t.Errorf("invented quote kept: %q", got)
+	}
+	if got := pick("prim"); got != "" {
+		t.Errorf("unreadable amount kept: %q", got)
 	}
 }
