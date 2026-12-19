@@ -535,7 +535,8 @@ export interface JobFilter {
 
     /**
      * Levels is an OR-group of quick "kıdem" chips: "internship" and "new_grad"
-     * match the employment type, "junior" matches the extracted seniority.
+     * match the employment type, "junior" matches seniority junior or intern,
+     * and intern|mid|senior|lead|manager|director match that seniority.
      * Empty = no restriction. ANDed with Types and the other facets.
      */
     "levels": string[] | null;
@@ -543,14 +544,29 @@ export interface JobFilter {
     /**
      * Places is an OR-group of locations: a city name (matched on city or
      * location text, Turkish-fold tolerant) or the token "remote" (remote
-     * postings open to Turkey). Empty = no restriction.
+     * postings open to HomeCountry, default Turkey). Empty = no restriction.
      */
     "places": string[] | null;
 
     /**
      * HideSenior drops postings whose extracted seniority is senior or above.
+     * Kept for old saved views; new UIs send Seniority instead.
      */
     "hideSenior": boolean;
+
+    /**
+     * Seniority keeps postings whose seniority is one of these levels
+     * (intern|junior|mid|senior|lead|manager|director, OR-group) or is unknown
+     * ("unknown never excludes"). The UI fills it from the profile's wanted
+     * seniority. Empty = no restriction.
+     */
+    "seniority": string[] | null;
+
+    /**
+     * HomeCountry is the user's ISO-2 country (profile Basics.Country) for the
+     * "remote" place token: remote postings open to this country. "" = "TR".
+     */
+    "homeCountry": string;
 }
 
 /**
