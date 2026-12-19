@@ -41,6 +41,11 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
           <div className="flex items-center gap-1.5">
             <span className="font-semibold">{c.name}</span>
             {c.userAdded && <Badge tone="outline">{t("sources.row.userAdded")}</Badge>}
+            {c.custom && (
+              <Badge tone="outline" title={t("sources.row.customTitle")}>
+                {t("sources.row.custom")}
+              </Badge>
+            )}
             {(c.countries ?? []).length > 0 && (
               <Badge tone="outline" title={t("sources.row.countriesTitle")}>
                 {(c.countries ?? []).map(countryLabel).join(", ")}
@@ -58,7 +63,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
             </div>
           )}
         </td>
-        <td className="px-2 py-1.5 text-muted">{label(sourceLabels, c.ats)}</td>
+        <td className="px-2 py-1.5 text-muted">{c.custom ? t("sources.row.customType") : label(sourceLabels, c.ats)}</td>
         <td className="num px-2 py-1.5 text-right">{fmtNumber(r.jobCount)}</td>
         <td className="num px-2 py-1.5 text-right text-muted">{r.closedCount ? fmtNumber(r.closedCount) : ""}</td>
         <td className="px-2 py-1.5 text-muted" title={formatDateTime(r.lastFetchAt)}>

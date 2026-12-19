@@ -72,8 +72,19 @@ const (
 	KindPlatform   SourceKind = "platform"   // Turkish job platform
 )
 
-// Kind returns the Sources-screen group of an ATS id.
+// DeclPrefix starts the ATS id and slug of every declarative (YAML-defined)
+// source; see internal/sources/decl.go.
+const DeclPrefix = "x-"
+
+// IsDeclarative reports whether the ATS id belongs to a YAML-defined source.
+func (a ATS) IsDeclarative() bool { return strings.HasPrefix(string(a), DeclPrefix) }
+
+// Kind returns the Sources-screen group of an ATS id. Declarative sources are
+// partial multi-employer feeds, so they count as aggregators.
 func (a ATS) Kind() SourceKind {
+	if a.IsDeclarative() {
+		return KindAggregator
+	}
 	switch a {
 	case ATSRemotive, ATSRemoteOK, ATSArbeitnow, ATSHimalayas, ATSWeWorkRemotely, ATSHackerNews:
 		return KindAggregator
@@ -171,6 +182,9 @@ type Company struct {
 	// grouping only). It is read from companies.yaml (not stored in the database)
 	// and exposed by SourceService.ListSources so the UI can group sources.
 	Pack string `json:"pack" yaml:"pack"`
+	// Custom is "bundled" or "user" for declarative (YAML) sources and "" for
+	// every other source. Filled by SourceService.ListSources, not stored.
+	Custom string `json:"custom" yaml:"-"`
 	// UserAdded marks entries created on the Sources screen ("Şirket ekle");
 	// they are not part of companies.yaml and survive SyncCompanies.
 	UserAdded bool `json:"userAdded" yaml:"-"`

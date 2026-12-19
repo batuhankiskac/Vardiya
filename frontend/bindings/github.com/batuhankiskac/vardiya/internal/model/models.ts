@@ -157,6 +157,12 @@ export interface Company {
     "pack": string;
 
     /**
+     * Custom is "bundled" or "user" for declarative (YAML) sources and "" for
+     * every other source. Filled by SourceService.ListSources, not stored.
+     */
+    "custom": string;
+
+    /**
      * UserAdded marks entries created on the Sources screen ("Şirket ekle");
      * they are not part of companies.yaml and survive SyncCompanies.
      */

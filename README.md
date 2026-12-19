@@ -16,7 +16,7 @@ yourself. The UI is in Turkish.
 
 - **One pool, many sources**: Turkish platforms (Kariyer.net, SecretCV, İŞKUR, Youthall), remote-work feeds, company ATS boards
   (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee) and any posting URL you add by hand. Polite fetching: per-host
-  rate limits, `robots.txt` respected.
+  rate limits, `robots.txt` respected. New JSON/RSS sources can be added with a YAML file, no Go code ([docs/SOURCES.md](docs/SOURCES.md)).
 - **Any profession**: 20 role categories (healthcare, education, finance, sales, logistics, trades, hospitality, legal, tech and more).
   Student-only features (programme calendar, class-year/GPA filters, internship fields) and tech-only sources switch on only when
   your profile calls for them.

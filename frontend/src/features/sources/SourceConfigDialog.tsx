@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SourceService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
-import { label, queryLabels, sourceLabels } from "../../lib/labels";
+import { isCustomSource, label, queryLabels, sourceLabels } from "../../lib/labels";
 import { useT } from "../../i18n";
 
 interface Props {
@@ -32,7 +32,7 @@ export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
   }, [source]);
 
   if (!source) return null;
-  const q = queryLabels[source.company.ats];
+  const q = queryLabels[source.company.ats] ?? (isCustomSource(source.company.ats) ? queryLabels.custom : undefined);
 
   const save = () => {
     setSaving(true);

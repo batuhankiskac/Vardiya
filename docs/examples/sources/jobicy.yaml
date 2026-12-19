@@ -1,0 +1,38 @@
+# Example declarative source: Jobicy remote jobs (public JSON API).
+# Copy this file into the folder shown on the Sources screen
+# (Kaynaklar -> "Özel kaynaklar") and restart Vardiya.
+# Jobicy asks for attribution: Vardiya keeps the Jobicy job URL, so every
+# posting links back to the source. Please keep requests modest (max 1 per hour).
+id: jobicy
+name: Jobicy
+homepage: https://jobicy.com
+description: Remote jobs from the Jobicy public API
+pack: ""
+kind: json
+
+request:
+  # {query} is replaced by each search phrase of the source (Ayarlar -> arama
+  # ifadeleri), URL-escaped; the first phrase below is the default.
+  url: https://jobicy.com/api/v2/remote-jobs?count=50&tag={query}
+  headers:
+    Accept-Language: en
+
+items: jobs # the array of postings is the "jobs" key of the response
+
+fields:
+  id: id
+  title: jobTitle
+  url: url
+  company: companyName
+  location: jobGeo
+  department: jobIndustry
+  description: jobDescription
+  posted: pubDate
+  deadline: expiryDate
+  employment: jobType
+  salary: [salaryMin, salaryMax]
+
+defaults:
+  remote: remote # every Jobicy posting is remote
+
+queries: [golang]

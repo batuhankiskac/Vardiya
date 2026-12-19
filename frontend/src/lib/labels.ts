@@ -36,6 +36,9 @@ export const sourceLabels: Record<string, string> = localized((l) => l.source);
 /** Sources that are feeds of other employers' jobs: the UI says "via <source>" and links back (their terms ask for attribution). */
 export const aggregatorSources = ["remotive", "remoteok", "arbeitnow", "himalayas", "weworkremotely", "hackernews"];
 
+/** True for sources defined by a YAML file (ATS id "x-<id>", see docs/SOURCES.md). */
+export const isCustomSource = (ats: string) => ats.startsWith("x-");
+
 /** What the per-source "queries" list means for a source (hidden when absent). */
 export const queryLabels: Record<string, { title: string; hint: string }> = localized((l) => l.query);
 
@@ -90,6 +93,8 @@ export function countryLabel(code: string): string {
 /** Label of `value` in `map`, falling back to the raw value. Unknown "email:<x>" sources read "<x> (e-posta)". */
 export function label(map: Record<string, string>, value: string): string {
   if (map === sourceLabels && value.startsWith("email:") && !(value in map)) return interpolate(dict().labels.emailSource, { name: value.slice(6) });
+  // Declarative sources have no static label: show their id without the "x-" prefix.
+  if (map === sourceLabels && !(value in map) && isCustomSource(value)) return value.slice(2);
   return map[value] ?? value;
 }
 

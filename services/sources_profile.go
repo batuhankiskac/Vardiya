@@ -82,6 +82,17 @@ func packBySlug() map[string]string {
 	return out
 }
 
+// packs is packBySlug plus the packs of declarative sources.
+func (s *SourceService) packs() map[string]string {
+	out := packBySlug()
+	for _, c := range s.Declared.Companies() {
+		if c.Pack != "" {
+			out[c.Slug] = c.Pack
+		}
+	}
+	return out
+}
+
 // initPackSeeding records, once, whether this install follows pack-aware
 // seeding: only a database without any jobs does. Existing users keep every
 // source they already use.
@@ -111,7 +122,7 @@ func (s *SourceService) ApplyPackDefaults(ctx context.Context) error {
 		return nil
 	}
 	want := isTechProfile(p.Preferences.RoleCategories)
-	packs := packBySlug()
+	packs := s.packs()
 	list, err := s.store.SourceStatuses(ctx)
 	if err != nil {
 		return err

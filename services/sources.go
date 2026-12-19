@@ -15,6 +15,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/youthall"
 )
@@ -40,6 +41,10 @@ type SourceService struct {
 	Notify func(key, title, body string) error
 
 	ytRunning atomic.Bool
+
+	// Declared lists the declarative (YAML) sources found at startup (set by
+	// main; nil in tests). Changes to the files apply after a restart.
+	Declared *sources.DeclCatalog
 
 	// Profile loads the user profile (set by main; nil in tests). It drives
 	// profile-derived platform queries, the tech pack defaults and the
@@ -106,9 +111,12 @@ func (s *SourceService) ListSources(ctx context.Context) ([]model.SourceStatus, 
 	if err != nil {
 		return nil, err
 	}
-	packs := packBySlug()
+	packs := s.packs()
 	for i := range list {
 		list[i].Company.Pack = packs[list[i].Company.Slug]
+		if e, ok := s.Declared.Lookup(list[i].Company.Slug); ok {
+			list[i].Company.Custom = e.Origin
+		}
 	}
 	return list, nil
 }

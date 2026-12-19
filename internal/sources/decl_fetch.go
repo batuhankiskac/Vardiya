@@ -1,0 +1,457 @@
+package sources
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+// Declarative is the adapter of one YAML-defined source. One instance exists
+// per definition and is registered under Def.ATSID().
+type Declarative struct {
+	Def *Def
+}
+
+func (a *Declarative) ATS() model.ATS { return a.Def.ATSID() }
+
+// Fetch reads every page of every query and maps the items to RawJobs.
+// Any failing request fails the whole fetch (adapter contract: never return a
+// partial listing without an error).
+func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
+	d := a.Def
+	queries := []string{""}
+	if strings.Contains(d.Request.URL, "{query}") {
+		qs := req.Company.Queries
+		if len(qs) == 0 {
+			qs = d.Queries
+		}
+		if len(qs) > 0 {
+			queries = qs
+		}
+		if len(queries) > DeclMaxQueries {
+			queries = queries[:DeclMaxQueries]
+		}
+	}
+	first := 1
+	if d.Request.FirstPage != nil {
+		first = *d.Request.FirstPage
+	}
+	var res Result
+	seen := map[string]bool{}
+	rawItems := 0
+	for _, q := range queries {
+		for i := 0; i < max(d.Request.MaxPages, 1); i++ {
+			target := expandURL(d.Request.URL, first+i, q)
+			body, err := a.get(ctx, c, target)
+			if err != nil {
+				return Result{}, err
+			}
+			items, err := a.items(body)
+			if err != nil {
+				return Result{}, fmt.Errorf("%s: %w", target, err)
+			}
+			rawItems += len(items)
+			added := 0
+			for _, it := range items {
+				rj, ok := a.mapItem(it, target)
+				if !ok || seen[rj.SourceID] {
+					continue
+				}
+				seen[rj.SourceID] = true
+				res.Jobs = append(res.Jobs, rj)
+				added++
+				if len(res.Jobs) >= DeclMaxItems {
+					return res, nil
+				}
+			}
+			// Stop on an empty page, a short page, or a server that ignores the
+			// page parameter and keeps returning the same postings.
+			if len(items) == 0 || added == 0 || (d.Request.PageSize > 0 && len(items) < d.Request.PageSize) {
+				break
+			}
+		}
+	}
+	if rawItems > 0 && len(res.Jobs) == 0 {
+		return Result{}, errors.New("items were found but none had a usable title and URL; check the fields mapping")
+	}
+	return res, nil
+}
+
+// get performs the GET with the definition's headers. Redirects stay inside
+// http(s) because net/http only follows those.
+func (a *Declarative) get(ctx context.Context, c Doer, target string) ([]byte, error) {
+	if err := checkHTTPURL(target); err != nil {
+		return nil, fmt.Errorf("%s: %w", target, err)
+	}
+	hr, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, err
+	}
+	accept := "application/json"
+	if a.Def.Kind == "rss" {
+		accept = "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8"
+	}
+	hr.Header.Set("Accept", accept)
+	for k, v := range a.Def.Request.Headers {
+		hr.Header.Set(k, v)
+	}
+	resp, err := c.Do(hr)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return nil, fmt.Errorf("%w: %s", ErrBoardNotFound, target)
+	case resp.StatusCode < 200 || resp.StatusCode > 299:
+		return nil, &HTTPError{Status: resp.StatusCode, URL: target}
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, DeclMaxBody+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > DeclMaxBody {
+		return nil, fmt.Errorf("response of %s is larger than %d MB", target, DeclMaxBody>>20)
+	}
+	return b, nil
+}
+
+// declItem is one posting before mapping; text() reads field paths from it.
+type declItem interface {
+	text(p Paths) string
+}
+
+func (a *Declarative) items(body []byte) ([]declItem, error) {
+	if a.Def.Kind == "rss" {
+		return rssItems(body)
+	}
+	return jsonItems(body, a.Def.Items)
+}
+
+// mapItem converts one item into a RawJob; ok is false for postings without
+// a title or a valid http(s) URL.
+func (a *Declarative) mapItem(it declItem, requestURL string) (RawJob, bool) {
+	d := a.Def
+	f := d.Fields
+	title := strings.TrimSpace(it.text(f.Title))
+	link := resolveURL(requestURL, it.text(f.URL))
+	if title == "" || link == "" {
+		return RawJob{}, false
+	}
+	id := strings.TrimSpace(it.text(f.ID))
+	if id == "" {
+		id = link
+	}
+	company := strings.TrimSpace(it.text(f.Company))
+	if company == "" {
+		company = d.Defaults.Company
+	}
+	if company == "" {
+		company = d.Name
+	}
+	remote := remoteFromText(it.text(f.Remote))
+	if remote == model.RemoteUnknown {
+		remote = remoteFromText(d.Defaults.Remote)
+	}
+	empl := employmentFromLabel(it.text(f.Employment))
+	if empl == model.EmploymentUnknown {
+		empl = employmentFromLabel(d.Defaults.Employment)
+	}
+	loc := strings.TrimSpace(it.text(f.Location))
+	if remote == model.RemoteRemote {
+		loc = joinNonEmpty(" · ", "Remote", loc)
+	}
+	return RawJob{
+		SourceID:        id,
+		URL:             link,
+		Title:           title,
+		Company:         company,
+		Department:      strings.TrimSpace(it.text(f.Department)),
+		LocationText:    loc,
+		RemoteHint:      remote,
+		EmploymentHint:  empl,
+		FilterText:      it.text(f.Tags),
+		DescriptionHTML: it.text(f.Desc),
+		PostedAt:        declTime(it.text(f.Posted), f.PostedFormat),
+		DeadlineAt:      declTime(it.text(f.Deadline), f.PostedFormat),
+		SalaryText:      strings.TrimSpace(it.text(f.Salary)),
+	}, true
+}
+
+// resolveURL resolves raw against the request URL and returns "" unless the
+// result is an http(s) URL.
+func resolveURL(base, raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	b, err := url.Parse(base)
+	if err != nil {
+		return ""
+	}
+	u, err := b.Parse(raw)
+	if err != nil || checkHTTPURL(u.String()) != nil {
+		return ""
+	}
+	return u.String()
+}
+
+// remoteFromText maps free text or a boolean to a work-place mode; anything
+// unclear (including "false") is unknown.
+func remoteFromText(s string) model.Remote {
+	k := strings.ToLower(strings.TrimSpace(s))
+	switch {
+	case k == "" || k == "false" || k == "no" || k == "0":
+		return model.RemoteUnknown
+	case strings.Contains(k, "hybrid") || strings.Contains(k, "hibrit"):
+		return model.RemoteHybrid
+	case strings.Contains(k, "not remote") || strings.Contains(k, "non-remote") || strings.Contains(k, "non remote"):
+		return model.RemoteUnknown
+	case strings.Contains(k, "onsite") || strings.Contains(k, "on-site") || strings.Contains(k, "on site") || strings.Contains(k, "office") || strings.Contains(k, "ofis"):
+		return model.RemoteOnsite
+	case k == "true" || k == "yes" || k == "1" || strings.Contains(k, "remote") || strings.Contains(k, "uzaktan") || strings.Contains(k, "anywhere"):
+		return model.RemoteRemote
+	}
+	return model.RemoteUnknown
+}
+
+// declTime parses a date string, epoch seconds/milliseconds, or the optional
+// custom layout; "" when it cannot be read.
+func declTime(s, layout string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if layout != "" {
+		if t, err := time.Parse(layout, s); err == nil {
+			return model.FormatTime(t)
+		}
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil && n > 0 {
+		if n >= 1e11 {
+			return timeFromMillis(n)
+		}
+		return timeFromEpoch(n)
+	}
+	if v := timeFrom(s); v != "" {
+		return v
+	}
+	for _, l := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822, "Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02 15:04", "02.01.2006"} {
+		if t, err := time.Parse(l, s); err == nil {
+			return model.FormatTime(t)
+		}
+	}
+	return ""
+}
+
+// ---- json ----
+
+type jsonItem struct{ v any }
+
+func jsonItems(body []byte, path string) ([]declItem, error) {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber() // keeps large numeric ids exact
+	var root any
+	if err := dec.Decode(&root); err != nil {
+		return nil, fmt.Errorf("decode JSON: %w", err)
+	}
+	node := root
+	if p := strings.TrimSpace(path); p != "" {
+		vals := jsonPath(root, strings.Split(p, "."))
+		if len(vals) != 1 {
+			return nil, fmt.Errorf("items path %q not found in the response", p)
+		}
+		node = vals[0]
+	}
+	arr, ok := node.([]any)
+	if !ok {
+		return nil, fmt.Errorf("items path %q is not an array", path)
+	}
+	out := make([]declItem, 0, len(arr))
+	for _, e := range arr {
+		if _, ok := e.(map[string]any); ok {
+			out = append(out, jsonItem{e})
+		}
+	}
+	return out, nil
+}
+
+// jsonPath follows dot segments. A numeric segment indexes an array; any
+// other segment applied to an array maps over its elements.
+func jsonPath(v any, segs []string) []any {
+	if len(segs) == 0 {
+		return []any{v}
+	}
+	switch t := v.(type) {
+	case map[string]any:
+		if next, ok := t[segs[0]]; ok {
+			return jsonPath(next, segs[1:])
+		}
+	case []any:
+		if i, err := strconv.Atoi(segs[0]); err == nil {
+			if i >= 0 && i < len(t) {
+				return jsonPath(t[i], segs[1:])
+			}
+			return nil
+		}
+		var out []any
+		for _, e := range t {
+			out = append(out, jsonPath(e, segs)...)
+		}
+		return out
+	}
+	return nil
+}
+
+// scalarText flattens scalars and arrays of scalars into a list of strings.
+func scalarText(v any, out *[]string) {
+	switch t := v.(type) {
+	case string:
+		*out = append(*out, t)
+	case json.Number:
+		*out = append(*out, t.String())
+	case bool:
+		*out = append(*out, strconv.FormatBool(t))
+	case []any:
+		for _, e := range t {
+			scalarText(e, out)
+		}
+	}
+}
+
+func (j jsonItem) text(p Paths) string {
+	var parts []string
+	for _, path := range p {
+		var vals []string
+		for _, v := range jsonPath(j.v, strings.Split(strings.TrimSpace(path), ".")) {
+			scalarText(v, &vals)
+		}
+		parts = append(parts, strings.Join(vals, ", "))
+	}
+	return joinNonEmpty(", ", parts...)
+}
+
+// ---- rss / atom ----
+
+type xmlNode struct {
+	name  string
+	attrs map[string]string
+	text  strings.Builder
+	kids  []*xmlNode
+}
+
+type rssItem struct{ n *xmlNode }
+
+// rssItems parses RSS 2.0 (<item>) and Atom (<entry>) into items.
+func rssItems(body []byte) ([]declItem, error) {
+	dec := xml.NewDecoder(bytes.NewReader(body))
+	dec.Strict = false
+	if t := bytes.TrimSpace(body); len(t) == 0 || t[0] != '<' {
+		return nil, errors.New("response is not XML")
+	}
+	var stack []*xmlNode
+	var items []declItem
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("decode XML: %w", err)
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			n := &xmlNode{name: t.Name.Local, attrs: map[string]string{}}
+			for _, at := range t.Attr {
+				n.attrs[at.Name.Local] = at.Value
+			}
+			if len(stack) > 0 {
+				p := stack[len(stack)-1]
+				p.kids = append(p.kids, n)
+			}
+			stack = append(stack, n)
+		case xml.CharData:
+			if len(stack) > 0 {
+				stack[len(stack)-1].text.Write(t)
+			}
+		case xml.EndElement:
+			if len(stack) == 0 {
+				continue
+			}
+			n := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			if (n.name == "item" || n.name == "entry") && !insideItem(stack) {
+				items = append(items, rssItem{n})
+			}
+		}
+	}
+	return items, nil
+}
+
+func insideItem(stack []*xmlNode) bool {
+	for _, n := range stack {
+		if n.name == "item" || n.name == "entry" {
+			return true
+		}
+	}
+	return false
+}
+
+// text reads child elements by name: "title", "category" (all matches
+// joined), "a.b" for nesting, "link@href" for an attribute. A prefix such as
+// "content:encoded" is ignored. An Atom <link href="..."/> without text
+// yields its href.
+func (r rssItem) text(p Paths) string {
+	var parts []string
+	for _, path := range p {
+		segs := strings.Split(strings.TrimSpace(path), ".")
+		attr := ""
+		if last := len(segs) - 1; last >= 0 {
+			if i := strings.Index(segs[last], "@"); i >= 0 {
+				attr = segs[last][i+1:]
+				segs[last] = segs[last][:i]
+			}
+		}
+		for i, s := range segs {
+			if j := strings.LastIndex(s, ":"); j >= 0 {
+				segs[i] = s[j+1:]
+			}
+		}
+		nodes := []*xmlNode{r.n}
+		for _, s := range segs {
+			var next []*xmlNode
+			for _, n := range nodes {
+				for _, k := range n.kids {
+					if k.name == s {
+						next = append(next, k)
+					}
+				}
+			}
+			nodes = next
+		}
+		var vals []string
+		for _, n := range nodes {
+			switch {
+			case attr != "":
+				vals = append(vals, n.attrs[attr])
+			case strings.TrimSpace(n.text.String()) != "":
+				vals = append(vals, strings.TrimSpace(n.text.String()))
+			case n.attrs["href"] != "" && (n.attrs["rel"] == "" || n.attrs["rel"] == "alternate"):
+				vals = append(vals, n.attrs["href"])
+			}
+		}
+		parts = append(parts, strings.Join(vals, ", "))
+	}
+	return joinNonEmpty(", ", parts...)
+}

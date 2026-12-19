@@ -48,6 +48,14 @@ export function AutoRefreshHours(): $CancellablePromise<number> {
 }
 
 /**
+ * CustomSources returns the definition folder and what was found in it at
+ * startup. Files are read once per start, so edits need a restart.
+ */
+export function CustomSources(): $CancellablePromise<$models.CustomSourcesInfo> {
+    return $Call.ByID(1263688320);
+}
+
+/**
  * FetchAll starts fetching every company in the background.
  */
 export function FetchAll(): $CancellablePromise<void> {
@@ -76,6 +84,14 @@ export function FetchYouthall(): $CancellablePromise<void> {
  */
 export function ListSources(): $CancellablePromise<model$0.SourceStatus[] | null> {
     return $Call.ByID(3010605773);
+}
+
+/**
+ * OpenCustomSourcesFolder creates the user definitions folder when missing
+ * and opens it in the system file manager.
+ */
+export function OpenCustomSourcesFolder(): $CancellablePromise<void> {
+    return $Call.ByID(2608220576);
 }
 
 /**
