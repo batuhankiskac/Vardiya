@@ -10,6 +10,8 @@ export const defaultFilter = (): model.JobFilter => ({
   sources: [],
   states: [],
   roleCategories: [],
+  seniority: [],
+  homeCountry: "",
   query: "",
   hideClosed: true,
   sort: "newest",

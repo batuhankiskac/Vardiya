@@ -158,6 +158,8 @@ func main() {
 		st)
 	sourceSvc := services.NewSourceService(st, collector, yt)
 	sourceSvc.Profile = profFile.Load
+	jobSvc := services.NewJobService(st)
+	jobSvc.Profile = profFile.Load
 	sourceSvc.Emit = func(p model.FetchProgress) {
 		if app != nil {
 			app.Event.Emit(services.EventCollectProgress, p)
@@ -227,7 +229,7 @@ func main() {
 	}
 
 	svcs := []application.Service{
-		application.NewService(services.NewJobService(st)),
+		application.NewService(jobSvc),
 		application.NewService(sourceSvc),
 		application.NewService(services.NewSettingsService(st, llmMgr)),
 		application.NewService(pipeSvc),

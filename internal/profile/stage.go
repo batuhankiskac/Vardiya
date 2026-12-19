@@ -22,7 +22,9 @@ func (p *Profile) Stage(now time.Time) string {
 	}
 	for _, x := range p.Experience {
 		switch x.Type {
-		case "full_time", "part_time", "self_employed", "":
+		// An untyped entry is not evidence of paid work (older profiles left
+		// internships untyped), so only explicit employment types count.
+		case "full_time", "part_time", "self_employed":
 			if x.Company != "" {
 				return StageExperienced
 			}

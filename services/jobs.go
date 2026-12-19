@@ -13,6 +13,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -20,6 +21,9 @@ import (
 // JobService serves the inbox.
 type JobService struct {
 	store *store.Store
+	// Profile loads the user profile (set by main; nil in tests). ListJobs
+	// uses it to fill the filter's home country when the UI leaves it empty.
+	Profile func() (*profile.Profile, error)
 }
 
 // NewJobService binds the service to a store.
@@ -27,6 +31,11 @@ func NewJobService(st *store.Store) *JobService { return &JobService{store: st} 
 
 // ListJobs returns one page of jobs matching the filter plus facet counts.
 func (s *JobService) ListJobs(ctx context.Context, filter model.JobFilter, page model.Page) (model.JobList, error) {
+	if filter.HomeCountry == "" && s.Profile != nil {
+		if p, err := s.Profile(); err == nil && p != nil {
+			filter.HomeCountry = p.Basics.Country
+		}
+	}
 	return s.store.ListJobs(ctx, filter, page)
 }
 
