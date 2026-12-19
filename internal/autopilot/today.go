@@ -79,6 +79,9 @@ type Today struct {
 	Unscored         int  `json:"unscored"`
 	UnscoredEligible int  `json:"unscoredEligible"`
 	HasProfile       bool `json:"hasProfile"`
+	// StudentMode mirrors profile.StudentMode: the UI shows student-only rows
+	// (talent programs) only when it is true. False without a profile.
+	StudentMode bool `json:"studentMode"`
 }
 
 const (
@@ -189,5 +192,6 @@ func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, sta
 	t.Unscored, eligible, err = UnscoredEligible(ctx, st, prof, now)
 	t.UnscoredEligible = len(eligible)
 	t.HasProfile = prof != nil && !prof.Empty()
+	t.StudentMode = t.HasProfile && prof.StudentMode(now)
 	return t, err
 }

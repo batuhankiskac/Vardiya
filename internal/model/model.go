@@ -7,7 +7,10 @@
 // comparisons in SQL, and it avoids time.Time zero values leaking to the UI.
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // TimeFormat is the only timestamp layout stored or sent to the UI.
 const TimeFormat = "2006-01-02T15:04:05Z"
@@ -321,15 +324,72 @@ type JobFilter struct {
 	// HideStale drops jobs flagged "stale" by internal/quality.
 	HideStale bool `json:"hideStale"`
 	// Levels is an OR-group of quick "kıdem" chips: "internship" and "new_grad"
-	// match the employment type, "junior" matches the extracted seniority.
+	// match the employment type, "junior" matches seniority junior or intern,
+	// and intern|mid|senior|lead|manager|director match that seniority.
 	// Empty = no restriction. ANDed with Types and the other facets.
 	Levels []string `json:"levels"`
 	// Places is an OR-group of locations: a city name (matched on city or
 	// location text, Turkish-fold tolerant) or the token "remote" (remote
-	// postings open to Turkey). Empty = no restriction.
+	// postings open to HomeCountry, default Turkey). Empty = no restriction.
 	Places []string `json:"places"`
 	// HideSenior drops postings whose extracted seniority is senior or above.
+	// Kept for old saved views; new UIs send Seniority instead.
 	HideSenior bool `json:"hideSenior"`
+	// Seniority keeps postings whose seniority is one of these levels
+	// (intern|junior|mid|senior|lead|manager|director, OR-group) or is unknown
+	// ("unknown never excludes"). The UI fills it from the profile's wanted
+	// seniority. Empty = no restriction.
+	Seniority []string `json:"seniority"`
+	// HomeCountry is the user's ISO-2 country (profile Basics.Country) for the
+	// "remote" place token: remote postings open to this country. "" = "TR".
+	HomeCountry string `json:"homeCountry"`
+}
+
+// DefaultHomeCountry is the home country when the profile names none.
+const DefaultHomeCountry = "TR"
+
+// HomeCountryOr returns cc upper-cased, or DefaultHomeCountry when empty.
+func HomeCountryOr(cc string) string {
+	if len(cc) == 2 {
+		return strings.ToUpper(cc)
+	}
+	return DefaultHomeCountry
+}
+
+// homeCountryTerms are folded (textnorm.Fold) location words naming a home
+// country or its biggest city: a remote posting whose location text names
+// them is open to someone living there. Unknown codes fall back to the code.
+var homeCountryTerms = map[string][]string{
+	"TR": {"turkey", "turkiye", "istanbul"},
+	"DE": {"germany", "deutschland", "berlin"},
+	"GB": {"united kingdom", "england", "london"},
+	"NL": {"netherlands", "holland", "amsterdam"},
+	"FR": {"france", "paris"},
+	"US": {"united states"},
+	"AZ": {"azerbaijan", "azerbaycan", "baku"},
+	"CY": {"cyprus", "kibris"},
+}
+
+// europeanHome marks home countries covered by "Europe"/"EMEA" remote postings.
+var europeanHome = map[string]bool{"TR": true, "DE": true, "GB": true, "NL": true, "FR": true, "CY": true, "AZ": true,
+	"IT": true, "ES": true, "PL": true, "PT": true, "BE": true, "AT": true, "CH": true, "SE": true, "DK": true, "NO": true,
+	"FI": true, "IE": true, "GR": true, "RO": true, "BG": true, "HU": true, "CZ": true, "UA": true, "RS": true}
+
+// RemoteOpenTerms returns the folded location words that make a remote
+// posting count as open to someone in country cc: worldwide wording, the
+// home country's names and, for European homes, Europe/EMEA.
+func RemoteOpenTerms(cc string) []string {
+	cc = HomeCountryOr(cc)
+	out := []string{"worldwide", "anywhere", "global", "international"}
+	if europeanHome[cc] {
+		out = append(out, "emea", "europe", "avrupa")
+	}
+	if t, ok := homeCountryTerms[cc]; ok {
+		out = append(out, t...)
+	} else {
+		out = append(out, strings.ToLower(cc))
+	}
+	return out
 }
 
 // Page is offset pagination. Limit is clamped by the store.

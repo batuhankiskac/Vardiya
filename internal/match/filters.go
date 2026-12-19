@@ -21,6 +21,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -63,7 +64,7 @@ func HardFilters(p *profile.Profile, j model.Job, now time.Time) model.HardFilte
 		record(FilterEmployment, v, d)
 	}
 	{
-		v, d := checkSeniority(p, j)
+		v, d := checkSeniority(p, j, now)
 		record(FilterSeniority, v, d)
 	}
 	{
@@ -79,7 +80,7 @@ func HardFilters(p *profile.Profile, j model.Job, now time.Time) model.HardFilte
 		record(FilterClassYear, v, d)
 	}
 	{
-		v, d := checkGraduation(p, j)
+		v, d := checkGraduation(p, j, now)
 		record(FilterGraduation, v, d)
 	}
 	{
@@ -87,7 +88,7 @@ func HardFilters(p *profile.Profile, j model.Job, now time.Time) model.HardFilte
 		record(FilterLanguage, v, d)
 	}
 	{
-		v, d := checkGPA(p, j)
+		v, d := checkGPA(p, j, now)
 		record(FilterGPA, v, d)
 	}
 	{
@@ -120,25 +121,39 @@ var employmentTR = map[string]string{
 	"internship": "staj", "new_grad": "yeni mezun", "full_time": "tam zamanlı", "part_time": "yarı zamanlı", "contract": "sözleşmeli",
 }
 
-var seniorSet = map[string]bool{"senior": true, "lead": true, "manager": true, "director": true, "staff": true, "principal": true}
+// legacySeniority maps seniority values stored before v0.8 to the closed set.
+var legacySeniority = map[string]string{"staff": "senior", "principal": "senior"}
 
-func checkSeniority(p *profile.Profile, j model.Job) (verdict, string) {
-	if !seniorSet[j.Seniority] {
+var seniorityTR = map[string]string{
+	"intern": "stajyer", "junior": "başlangıç", "mid": "orta düzey", "senior": "kıdemli",
+	"lead": "takım lideri", "manager": "yönetici", "director": "direktör",
+}
+
+// checkSeniority passes a posting whose seniority is one of the profile's
+// wanted levels (profile.WantedSeniority: explicit choice, else a default per
+// career stage). Unknown seniority passes ("unknown never excludes").
+func checkSeniority(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
+	sen := j.Seniority
+	if v, ok := legacySeniority[sen]; ok {
+		sen = v
+	}
+	if sen == "" || sen == "unknown" {
 		return pass, ""
 	}
-	for _, t := range p.Preferences.EmploymentTypes {
-		if t == "full_time" {
+	if _, known := seniorityTR[sen]; !known {
+		return pass, ""
+	}
+	for _, w := range p.WantedSeniority(now) {
+		if w == sen {
 			return pass, ""
 		}
 	}
-	if len(p.Preferences.EmploymentTypes) == 0 {
-		return pass, ""
-	}
-	return fail, "kıdemli pozisyon (" + j.Seniority + ")"
+	return fail, "kıdem seviyesi " + seniorityTR[sen] + ", tercihlerde yok"
 }
 
 func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
-	want := p.Preferences.RoleCategories
+	// Profiles saved before v0.8 may still list the legacy "business".
+	want := roles.ExpandLegacy(p.Preferences.RoleCategories)
 	if len(want) == 0 {
 		return pass, ""
 	}
@@ -162,7 +177,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		if !p.Preferences.RemoteOK {
 			return fail, "uzaktan ilan; uzaktan çalışma tercihte kapalı"
 		}
-		if remoteRestrictedAbroad(j) {
+		if remoteRestrictedAbroad(j, p.Basics.Country) {
 			return fail, "uzaktan ama yalnız " + j.Country + " içinden başvuruya açık görünüyor"
 		}
 		return pass, ""
@@ -179,19 +194,29 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	return fail, "şehir " + j.City + ", tercih edilen şehirlerde yok"
 }
 
-// globalRemoteRe marks remote postings open beyond one country (or open to Turkey).
-var globalRemoteRe = regexp.MustCompile(`\b(worldwide|anywhere|global|emea|europe|avrupa|turkey|turkiye|istanbul|international|utc|gmt|cet|timezone)\b`)
+// timezoneRemoteRe marks remote postings phrased by time zone rather than a
+// country ("UTC+0 to +3"): open beyond one country.
+var timezoneRemoteRe = regexp.MustCompile(`\b(utc|gmt|cet|timezone)\b`)
 
-// remoteRestrictedAbroad reports a remote posting whose location names a single
-// foreign country ("Remote · India", "Remote - US"). Such roles almost always
-// require residence there, so a user in Turkey should not see them ranked
-// (a live autopilot run scored an India-only intern at 80). The user's home
-// country is Turkey: the app is built for Turkish job seekers (see SPEC).
-func remoteRestrictedAbroad(j model.Job) bool {
-	if j.Country == "" || strings.EqualFold(j.Country, "TR") {
+// remoteRestrictedAbroad reports a remote posting whose location names a
+// single foreign country ("Remote · India", "Remote - US"). Such roles almost
+// always require residence there, so they should not be ranked for a user
+// living elsewhere (a live autopilot run scored an India-only intern at 80).
+// home is the profile's ISO-2 country ("" = TR); the terms that make a
+// posting "open" come from model.RemoteOpenTerms (shared with the store's
+// "remote" place filter).
+func remoteRestrictedAbroad(j model.Job, home string) bool {
+	home = model.HomeCountryOr(home)
+	if j.Country == "" || strings.EqualFold(j.Country, home) {
 		return false
 	}
-	return !globalRemoteRe.MatchString(textnorm.Fold(j.LocationText))
+	loc := " " + textnorm.Key(j.LocationText) + " "
+	for _, t := range model.RemoteOpenTerms(home) {
+		if strings.Contains(loc, " "+t+" ") {
+			return false
+		}
+	}
+	return !timezoneRemoteRe.MatchString(textnorm.Fold(j.LocationText))
 }
 
 var (
@@ -247,7 +272,15 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	return years, final, postgrad, ok
 }
 
+// studentOnly is the pass verdict for student requirements (class year,
+// graduation window, GPA) when the profile is not in student mode: they are
+// skipped, never a failure, for experienced job seekers.
+func studentOnly(p *profile.Profile, now time.Time) bool { return !p.StudentMode(now) }
+
 func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
+	if studentOnly(p, now) {
+		return pass, ""
+	}
 	req := j.Requirements.ClassYears
 	if req == "" {
 		return unknown, "ilan sınıf koşulu belirtmiyor"
@@ -280,7 +313,10 @@ func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 	return fail, fmt.Sprintf("%s aranıyor, sen %d. sınıfsın", req, cy)
 }
 
-func checkGraduation(p *profile.Profile, j model.Job) (verdict, string) {
+func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
+	if studentOnly(p, now) {
+		return pass, ""
+	}
 	req := j.Requirements.GraduationWindow
 	if req == "" {
 		return unknown, "ilan mezuniyet koşulu belirtmiyor"
@@ -388,7 +424,10 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 	return pass, ""
 }
 
-func checkGPA(p *profile.Profile, j model.Job) (verdict, string) {
+func checkGPA(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
+	if studentOnly(p, now) {
+		return pass, ""
+	}
 	min := j.Requirements.GPAMin
 	if min <= 0 {
 		return unknown, "ilan not ortalaması koşulu belirtmiyor"

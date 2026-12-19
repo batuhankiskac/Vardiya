@@ -106,7 +106,7 @@ func local(iso string) string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.In(Istanbul).Format("02.01.2006")
+	return t.In(Zone).Format("02.01.2006")
 }
 
 func localTime(iso string) string {
@@ -114,7 +114,7 @@ func localTime(iso string) string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.In(Istanbul).Format("02.01.2006 15:04")
+	return t.In(Zone).Format("02.01.2006 15:04")
 }
 
 func (d Digest) period() string { return local(d.From) + " – " + local(d.To) }

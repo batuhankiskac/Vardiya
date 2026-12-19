@@ -314,10 +314,18 @@ func (s *Store) ExtractionTargets(ctx context.Context, f model.JobFilter, force 
 	return ids, rows.Err()
 }
 
-// BackfillRoleCategory classifies jobs that have no category yet from their
-// titles. Idempotent; returns how many rows were updated.
+// BackfillRoleCategory classifies jobs that have no category yet, or a value
+// no longer in roles.All (the legacy "business", from a restored backup or
+// an older build), from their titles. Idempotent; returns how many rows were
+// updated. Migration 1101 resets legacy values so this picks them up.
 func (s *Store) BackfillRoleCategory(ctx context.Context) (int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, title, department FROM jobs WHERE role_category = ''`)
+	ph := make([]string, len(roles.All))
+	args := make([]any, len(roles.All))
+	for i, c := range roles.All {
+		ph[i], args[i] = "?", c
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, title, department FROM jobs
+		WHERE role_category = '' OR role_category NOT IN (`+strings.Join(ph, ",")+`)`, args...)
 	if err != nil {
 		return 0, err
 	}

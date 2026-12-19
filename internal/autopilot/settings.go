@@ -9,7 +9,7 @@
 //   - Only jobs first seen after Settings.EnabledAt are considered, so turning
 //     the autopilot on never processes the existing database.
 //   - Budgets are counted when calls are reserved (before they run) per
-//     Europe/Istanbul calendar day; unused reservations are refunded. A crash
+//     local calendar day (Zone); unused reservations are refunded. A crash
 //     therefore over-counts, never under-counts.
 //   - All progress lives in SQLite (autopilot_jobs + job_queue), so a restart
 //     resumes; every step is idempotent.
@@ -31,7 +31,7 @@ const SettingKey = "autopilot.settings"
 // Settings are the user-tunable autopilot knobs.
 type Settings struct {
 	Enabled bool `json:"enabled"`
-	// MaxExtractPerDay and MaxRerankPerDay cap LLM calls per Istanbul day.
+	// MaxExtractPerDay and MaxRerankPerDay cap LLM calls per local day.
 	MaxExtractPerDay int `json:"maxExtractPerDay"`
 	MaxRerankPerDay  int `json:"maxRerankPerDay"`
 	// RerankTopK is the most jobs sent to the rerank in one run.

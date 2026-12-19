@@ -8,9 +8,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -56,6 +58,13 @@ func (s *JobService) SetUserField(ctx context.Context, id int64, field, value st
 		case model.RemoteOnsite, model.RemoteHybrid, model.RemoteRemote, model.RemoteUnknown:
 		default:
 			return fmt.Errorf("geçersiz çalışma şekli: %q", value)
+		}
+	case "seniority":
+		if value == "unknown" {
+			value = ""
+		}
+		if value != "" && !slices.Contains(pipeline.SeniorityLevels, value) {
+			return fmt.Errorf("geçersiz kıdem seviyesi: %q", value)
 		}
 	case "role_category":
 		if value != "" && !roles.Valid(value) {

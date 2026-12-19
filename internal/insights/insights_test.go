@@ -222,7 +222,7 @@ func TestSelectJobsScopes(t *testing.T) {
 		mk(1, func(r *store.InsightRow) {}),
 		mk(2, func(r *store.InsightRow) { r.Closed = true }),
 		mk(3, func(r *store.InsightRow) { r.UserState = "hidden" }),
-		mk(4, func(r *store.InsightRow) { r.RoleCategory = "business" }),
+		mk(4, func(r *store.InsightRow) { r.RoleCategory = "healthcare" }),
 		mk(5, func(r *store.InsightRow) { r.EmploymentType = "full_time" }),
 		mk(6, func(r *store.InsightRow) { r.City = "Berlin" }),
 		mk(7, func(r *store.InsightRow) { r.City, r.Remote = "Berlin", "remote" }),
@@ -415,5 +415,16 @@ func TestReportUsesStoredExtraction(t *testing.T) {
 	card, _ = Company(ctx, e.Store, "acme")
 	if card.Notes != "Güzel ofis" || card.History.Rejected != 1 {
 		t.Fatalf("card = %+v", card)
+	}
+}
+
+func TestMatchesPrefsLegacyBusinessAndOther(t *testing.T) {
+	p := profile.Preferences{RoleCategories: []string{"business"}}
+	for role, want := range map[string]bool{"legal": true, "finance-accounting": true, "other": true, "": true, "software": false, "healthcare": false} {
+		r := row(1, "2026-12-10T00:00:00Z", nil, nil)
+		r.RoleCategory = role
+		if got := matchesPrefs(r, p); got != want {
+			t.Errorf("role %q: matchesPrefs = %v, want %v", role, got, want)
+		}
 	}
 }

@@ -228,3 +228,88 @@ func TestPlacesLevelsHideSeniorFilter(t *testing.T) {
 		t.Fatalf("levels+places = %v", got)
 	}
 }
+
+func TestLevelsSenioritySlugsAndSeniorityFilter(t *testing.T) {
+	s := openTest(t)
+	mk := func(title string, et model.EmploymentType, sen string) int64 {
+		j := job("Acme", title, "İstanbul", et, model.RemoteOnsite, title)
+		j.Seniority = sen
+		ids, _, err := s.UpsertJobs(ctx, "2026-12-01T00:00:00Z", []model.Job{j})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids[0]
+	}
+	intern := mk("Stajyer", model.EmploymentInternship, "intern")
+	jun := mk("Junior Muhasebe", model.EmploymentFullTime, "junior")
+	mid := mk("Muhasebe Uzmanı", model.EmploymentFullTime, "mid")
+	sen := mk("Kıdemli Hemşire", model.EmploymentFullTime, "senior")
+	mgr := mk("Satış Müdürü", model.EmploymentFullTime, "manager")
+	dir := mk("Finans Direktörü", model.EmploymentFullTime, "director")
+	unk := mk("Hemşire", model.EmploymentFullTime, "")
+	ids := func(f model.JobFilter) map[int64]bool {
+		r, err := s.ListJobs(ctx, f, model.Page{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[int64]bool{}
+		for _, it := range r.Items {
+			m[it.ID] = true
+		}
+		return m
+	}
+	got := ids(model.JobFilter{Levels: []string{"mid", "manager"}})
+	if len(got) != 2 || !got[mid] || !got[mgr] {
+		t.Fatalf("mid+manager levels = %v", got)
+	}
+	got = ids(model.JobFilter{Levels: []string{"internship", "director"}})
+	if len(got) != 2 || !got[intern] || !got[dir] {
+		t.Fatalf("internship+director levels = %v", got)
+	}
+	got = ids(model.JobFilter{Levels: []string{"junior", "senior", "lead"}})
+	if len(got) != 3 || !got[intern] || !got[jun] || !got[sen] {
+		t.Fatalf("junior+senior+lead levels = %v", got)
+	}
+	// Seniority keeps the wanted levels plus unknown seniority.
+	got = ids(model.JobFilter{Seniority: []string{"mid", "senior", "bogus"}})
+	if len(got) != 3 || !got[mid] || !got[sen] || !got[unk] {
+		t.Fatalf("seniority filter = %v", got)
+	}
+}
+
+func TestRemotePlaceUsesHomeCountry(t *testing.T) {
+	s := openTest(t)
+	mk := func(title, country, loc string) int64 {
+		j := job("Acme", title, "", model.EmploymentFullTime, model.RemoteRemote, title)
+		j.Country, j.LocationText = country, loc
+		ids, _, err := s.UpsertJobs(ctx, "2026-12-01T00:00:00Z", []model.Job{j})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids[0]
+	}
+	tr := mk("A", "TR", "Remote - Türkiye")
+	de := mk("B", "DE", "Remote - Germany")
+	eu := mk("C", "NL", "Remote, Europe")
+	us := mk("D", "US", "Remote - United States")
+	ids := func(home string) map[int64]bool {
+		r, err := s.ListJobs(ctx, model.JobFilter{Places: []string{"remote"}, HomeCountry: home}, model.Page{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[int64]bool{}
+		for _, it := range r.Items {
+			m[it.ID] = true
+		}
+		return m
+	}
+	if got := ids(""); len(got) != 2 || !got[tr] || !got[eu] {
+		t.Fatalf("default home TR = %v", got)
+	}
+	if got := ids("de"); len(got) != 2 || !got[de] || !got[eu] {
+		t.Fatalf("home DE = %v", got)
+	}
+	if got := ids("US"); len(got) != 1 || !got[us] {
+		t.Fatalf("home US = %v", got)
+	}
+}

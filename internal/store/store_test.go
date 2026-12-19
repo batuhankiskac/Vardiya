@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 )
 
 func openTest(t *testing.T) *Store {
@@ -289,5 +291,48 @@ func TestFTSQuery(t *testing.T) {
 		if got := FTSQuery(in); got != want {
 			t.Errorf("FTSQuery(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Migration 1101 hard-codes roles.All in SQL; keep them equal.
+func TestMigration1101MatchesRolesAll(t *testing.T) {
+	b, err := migrationFS.ReadFile("migrations/1101_profession_neutral_roles.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(b)
+	for _, c := range roles.All {
+		if !strings.Contains(body, "'"+c+"'") {
+			t.Errorf("migration 1101 misses %q", c)
+		}
+	}
+}
+
+func TestMigration1101ResetsLegacyRoles(t *testing.T) {
+	s := openTest(t)
+	j := job("acme", "Muhasebe Uzmanı", "Ankara", model.EmploymentFullTime, model.RemoteUnknown, "x")
+	j.RoleCategory = "business"
+	j.Seniority = "staff"
+	if _, _, err := s.UpsertJobs(ctx, "2026-12-16T10:00:00Z", []model.Job{j}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().ExecContext(ctx, `UPDATE jobs SET field_src = '{"role_category":"llm","city":"user"}'`); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := migrationFS.ReadFile("migrations/1101_profession_neutral_roles.sql")
+	if _, err := s.DB().ExecContext(ctx, string(b)); err != nil {
+		t.Fatal(err)
+	}
+	var role, sen, src string
+	s.DB().QueryRowContext(ctx, `SELECT role_category, seniority, field_src FROM jobs`).Scan(&role, &sen, &src)
+	if role != "" || sen != "senior" || strings.Contains(src, "role_category") || !strings.Contains(src, "city") {
+		t.Fatalf("after 1101: role %q seniority %q src %s", role, sen, src)
+	}
+	if n, _ := s.BackfillRoleCategory(ctx); n != 1 {
+		t.Fatalf("backfill = %d", n)
+	}
+	s.DB().QueryRowContext(ctx, `SELECT role_category FROM jobs`).Scan(&role)
+	if role != "finance-accounting" {
+		t.Fatalf("re-guessed role = %q", role)
 	}
 }

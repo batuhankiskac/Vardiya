@@ -17,7 +17,7 @@ export interface ClosedItem {
 
 /**
  * Funnel counts jobs per stage. Unfinished stages count everything; the
- * finished ones only what happened today (Istanbul day).
+ * finished ones only what happened today (local day).
  */
 export interface Funnel {
     "candidate": number;
@@ -90,7 +90,7 @@ export interface Settings {
     "enabled": boolean;
 
     /**
-     * MaxExtractPerDay and MaxRerankPerDay cap LLM calls per Istanbul day.
+     * MaxExtractPerDay and MaxRerankPerDay cap LLM calls per local day.
      */
     "maxExtractPerDay": number;
     "maxRerankPerDay": number;
@@ -177,6 +177,12 @@ export interface Today {
     "unscored": number;
     "unscoredEligible": number;
     "hasProfile": boolean;
+
+    /**
+     * StudentMode mirrors profile.StudentMode: the UI shows student-only rows
+     * (talent programs) only when it is true. False without a profile.
+     */
+    "studentMode": boolean;
 }
 
 /**

@@ -17,7 +17,7 @@ type Usage struct {
 }
 
 // Funnel counts jobs per stage. Unfinished stages count everything; the
-// finished ones only what happened today (Istanbul day).
+// finished ones only what happened today (local day).
 type Funnel struct {
 	Candidate  int `json:"candidate"`
 	Extracting int `json:"extracting"`
@@ -84,10 +84,10 @@ func (r *Runner) Status(ctx context.Context) Status {
 	return st
 }
 
-// dayStartUTC is the start of the current Istanbul day as a TimeFormat string.
+// dayStartUTC is the start of the current local day as a TimeFormat string.
 func dayStartUTC(t time.Time) string {
-	y, m, d := t.In(Istanbul).Date()
-	return model.FormatTime(time.Date(y, m, d, 0, 0, 0, 0, Istanbul))
+	y, m, d := t.In(Zone).Date()
+	return model.FormatTime(time.Date(y, m, d, 0, 0, 0, 0, Zone))
 }
 
 func (r *Runner) lastRun(ctx context.Context) *RunRecord {

@@ -100,6 +100,60 @@ func TestHardFilters(t *testing.T) {
 	}
 }
 
+// v0.8: an experienced job seeker in another profession and country.
+func TestHardFiltersExperiencedProfile(t *testing.T) {
+	p := ex(t)
+	p.Preferences.CareerStage = profile.StageExperienced
+	p.Preferences.EmploymentTypes = []string{"full_time"}
+	p.Preferences.RoleCategories = []string{"business"} // legacy value, expanded
+	p.Preferences.SeniorityLevels = []string{"mid", "senior"}
+	p.Preferences.Cities = []string{"Berlin"}
+	p.Preferences.RemoteOK = true
+	p.Basics.Country = "DE"
+	base := model.Job{EmploymentType: model.EmploymentFullTime, City: "Berlin", Remote: model.RemoteOnsite, RoleCategory: "finance-accounting", Seniority: "senior"}
+	with := func(f func(j *model.Job)) model.Job {
+		j := base
+		f(&j)
+		return j
+	}
+	cases := []struct {
+		name string
+		job  model.Job
+		fail string
+	}{
+		{"all fine", base, ""},
+		{"legacy business expands to legal", with(func(j *model.Job) { j.RoleCategory = "legal" }), ""},
+		{"healthcare not wanted", with(func(j *model.Job) { j.RoleCategory = "healthcare" }), FilterRole},
+		{"junior not wanted", with(func(j *model.Job) { j.Seniority = "junior" }), FilterSeniority},
+		{"director not wanted", with(func(j *model.Job) { j.Seniority = "director" }), FilterSeniority},
+		{"legacy staff counts as senior", with(func(j *model.Job) { j.Seniority = "staff" }), ""},
+		{"unknown seniority passes", with(func(j *model.Job) { j.Seniority = "" }), ""},
+		{"class year skipped", with(func(j *model.Job) { j.Requirements.ClassYears = "2. sınıf" }), ""},
+		{"graduation skipped", with(func(j *model.Job) { j.Requirements.GraduationWindow = "2025 mezunu" }), ""},
+		{"gpa skipped", with(func(j *model.Job) { j.Requirements.GPAMin = 3.9 }), ""},
+		{"remote Germany from home DE", with(func(j *model.Job) {
+			j.City, j.Country, j.LocationText, j.Remote = "", "DE", "Remote - Germany", model.RemoteRemote
+		}), ""},
+		{"remote Turkey only, home DE", with(func(j *model.Job) {
+			j.City, j.Country, j.LocationText, j.Remote = "", "TR", "Remote - Türkiye", model.RemoteRemote
+		}), FilterLocation},
+		{"remote Europe, home DE", with(func(j *model.Job) {
+			j.City, j.Country, j.LocationText, j.Remote = "", "NL", "Remote, Europe", model.RemoteRemote
+		}), ""},
+	}
+	for _, c := range cases {
+		r := HardFilters(p, c.job, now)
+		if got := failedFilters(r); got != c.fail {
+			t.Errorf("%s: failed=%q want %q (%+v)", c.name, got, c.fail, r)
+		}
+		for _, u := range r.Unknown {
+			if u.Filter == FilterClassYear || u.Filter == FilterGPA || u.Filter == FilterGraduation {
+				t.Errorf("%s: student filter reported for experienced profile: %+v", c.name, u)
+			}
+		}
+	}
+}
+
 func TestParseClassYears(t *testing.T) {
 	cases := []struct {
 		in    string

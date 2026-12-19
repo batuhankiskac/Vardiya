@@ -58,4 +58,15 @@ func TestUnscoredEligible(t *testing.T) {
 	if today.Unscored != 2 || today.UnscoredEligible != 1 || !today.HasProfile {
 		t.Errorf("today = %d/%d profile=%v", today.Unscored, today.UnscoredEligible, today.HasProfile)
 	}
+	// No education/experience: derived stage new_grad → student mode on.
+	if !today.StudentMode {
+		t.Error("new-grad profile: studentMode = false")
+	}
+	prof.Preferences.CareerStage = profile.StageExperienced
+	if today, _ = BuildToday(ctx, st, prof, Status{Threshold: 60}, now); today.StudentMode {
+		t.Error("experienced profile: studentMode = true")
+	}
+	if today, _ = BuildToday(ctx, st, nil, Status{Threshold: 60}, now); today.StudentMode {
+		t.Error("no profile: studentMode = true")
+	}
 }
