@@ -66,7 +66,7 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
     return (
       <section className="flex items-center gap-2 border-b border-grid bg-paper px-6 py-1 text-[12px] text-muted">
         <Mail size={12} className="shrink-0" />
-        <span className="truncate">E-posta yanıtları kapalı: Gelen Kutusu > "E-posta ile ekle" > IMAP bölümünden hesabını bağla.</span>
+        <span className="truncate">E-posta yanıtları kapalı: Gelen Kutusu, "E-posta ile ekle", IMAP bölümünden hesabını bağla.</span>
       </section>
     );
   }
