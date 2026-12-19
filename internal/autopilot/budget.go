@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"time"
-	_ "time/tzdata" // Windows has no zoneinfo database; the budget day must still be Istanbul's
 )
 
 // Task classes with a daily call budget.
@@ -13,18 +12,14 @@ const (
 	ClassRerank  = "rerank"
 )
 
-// Istanbul is the time zone budget days are counted in. Turkey has used a
-// fixed UTC+3 since 2016, which is also the fallback if the zone database
-// cannot be loaded.
-var Istanbul = func() *time.Location {
-	if l, err := time.LoadLocation("Europe/Istanbul"); err == nil {
-		return l
-	}
-	return time.FixedZone("Europe/Istanbul", 3*3600)
-}()
+// Zone is the time zone budget days, "today" and digest dates are counted
+// in: the user's local zone (v0.8; before, a hard-coded Europe/Istanbul). For
+// a user in Turkey both are UTC+3, so behaviour there is unchanged. Tests pin
+// it to a fixed zone.
+var Zone = time.Local
 
-// DayKey is the budget day (YYYY-MM-DD, Istanbul) that t falls in.
-func DayKey(t time.Time) string { return t.In(Istanbul).Format("2006-01-02") }
+// DayKey is the budget day (YYYY-MM-DD, local) that t falls in.
+func DayKey(t time.Time) string { return t.In(Zone).Format("2006-01-02") }
 
 // Budget counts reserved LLM calls per day and class in autopilot_usage.
 type Budget struct {
