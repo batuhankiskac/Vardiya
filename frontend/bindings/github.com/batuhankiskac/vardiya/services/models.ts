@@ -22,6 +22,9 @@ import * as profile$0 from "../internal/profile/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as programs$0 from "../internal/programs/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as sources$0 from "../internal/sources/models.js";
 
 /**
  * AppInfo is shown in the UI footer / about.
@@ -84,6 +87,15 @@ export interface CVFile {
      * text layer); the UI then offers the paste fallback.
      */
     "warning": string;
+}
+
+/**
+ * CustomSourcesInfo describes the declarative (YAML) sources for the Sources
+ * screen: the user folder and one entry per definition file, broken or not.
+ */
+export interface CustomSourcesInfo {
+    "dir": string;
+    "entries": sources$0.DeclEntry[] | null;
 }
 
 /**

@@ -7,7 +7,7 @@ import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { MatchSegments } from "../../components/MatchMeter";
 import { formatDate, relativeTime } from "../../lib/format";
-import { aggregatorSources, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { aggregatorSources, isCustomSource, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
 import { dragStyle, headerClass } from "../../lib/platform";
@@ -375,7 +375,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   const saved = job.userState === "saved";
   const hidden = job.userState === "hidden";
   const extraPostings = (job.postings ?? []).filter((p) => p.url !== job.url);
-  const isAggregator = aggregatorSources.includes(job.source);
+  const isAggregator = aggregatorSources.includes(job.source) || isCustomSource(job.source);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-bg">

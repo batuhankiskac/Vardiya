@@ -43,6 +43,7 @@ export default {
   },
   emailSource: "{name} (email)",
   query: {
+    custom: { title: "Search phrases", hint: "If the definition's URL contains {query}, each line is a separate request; otherwise the list is ignored." },
     kariyer: { title: "Search phrases", hint: "Each line is a separate Kariyer.net search (e.g. stajyer yazılım istanbul). Searches run at least 2.5 s apart." },
     secretcv: { title: "Category pages", hint: "Each line is a SecretCV list path (e.g. is-ilanlari/staj-is-ilanlari). Only paths under is-ilanlari/; search and paging queries are not used, as robots.txt asks." },
     iskur: { title: "Search phrases", hint: "Each line is a separate İŞKUR open-vacancy search (e.g. yazılım). The first page (15 jobs) and the details of jobs matching the keyword are read." },

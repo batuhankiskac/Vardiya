@@ -11,6 +11,7 @@ import { AddCompanyDialog } from "./AddCompanyDialog";
 import { SourceConfigDialog } from "./SourceConfigDialog";
 import { SourceRow } from "./SourceRow";
 import { Watchlist } from "./Watchlist";
+import { CustomSources } from "./CustomSources";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 
@@ -228,6 +229,7 @@ export function SourcesPage({ progress }: Props) {
               </table>
             </section>
           ))}
+        <CustomSources />
       </ScrollArea>
       <AddCompanyDialog
         open={adding}

@@ -52,6 +52,7 @@ export type {
     ApplyStatus,
     AutoBackupInfo,
     CVFile,
+    CustomSourcesInfo,
     DataInfo,
     DigestExport,
     EmailAddItem,

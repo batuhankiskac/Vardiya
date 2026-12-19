@@ -43,6 +43,7 @@ export default {
   /** "{name} (e-posta)" for e-mail sources without an explicit label. */
   emailSource: "{name} (e-posta)",
   query: {
+    custom: { title: "Arama ifadeleri", hint: "Tanım dosyasındaki adreste {query} varsa her satır ayrı bir istek olarak kullanılır; yoksa yok sayılır." },
     kariyer: { title: "Arama ifadeleri", hint: "Her satır ayrı bir Kariyer.net araması (örn. stajyer yazılım istanbul). Aramalar ≥2,5 sn arayla yapılır." },
     secretcv: { title: "Kategori sayfaları", hint: "Her satır ayrı bir SecretCV liste yolu (örn. is-ilanlari/staj-is-ilanlari). Yalnızca is-ilanlari/ altındaki yollar; arama ve sayfalama sorguları robots.txt gereği kullanılmaz." },
     iskur: { title: "Arama ifadeleri", hint: "Her satır ayrı bir İŞKUR açık iş ilanı araması (örn. yazılım). İlk sayfa (15 ilan) ve anahtar kelimeye uyan ilanların detayı okunur." },

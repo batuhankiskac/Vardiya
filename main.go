@@ -99,6 +99,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// Declarative (YAML) sources: bundled ones plus <data dir>/sources/*.yaml.
+	// A broken file is reported on the Sources screen and never stops startup.
+	declared := sources.LoadDeclared(sources.BundledFS(), filepath.Join(dir, "sources"))
+	for _, e := range declared.Entries {
+		if e.Error != "" {
+			log.Printf("declarative source %s: %s", e.File, e.Error)
+		}
+	}
+	companies = append(companies, declared.Companies()...)
 	if err := st.SyncCompanies(context.Background(), companies); err != nil {
 		log.Fatalf("sync companies: %v", err)
 	}
@@ -118,7 +127,9 @@ func main() {
 	// The collector emits progress through the app, which does not exist yet;
 	// the closure reads app at emit time (only after Run starts).
 	var app *application.App
-	collector := collect.New(st, sources.DefaultRegistry(), collect.Options{
+	registry := sources.DefaultRegistry()
+	declared.Register(registry)
+	collector := collect.New(st, registry, collect.Options{
 		Emit: func(p model.FetchProgress) {
 			if app != nil {
 				app.Event.Emit(services.EventCollectProgress, p)
@@ -176,6 +187,7 @@ func main() {
 		&interview.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr},
 		st)
 	sourceSvc := services.NewSourceService(st, collector, yt)
+	sourceSvc.Declared = declared
 	sourceSvc.Profile = profFile.Load
 	jobSvc := services.NewJobService(st)
 	jobSvc.Profile = profFile.Load

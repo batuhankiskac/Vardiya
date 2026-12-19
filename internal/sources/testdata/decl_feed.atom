@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <title>Designer</title>
+    <id>tag:example.com,2026:2</id>
+    <link rel="alternate" href="https://example.com/jobs/2"/>
+    <updated>2026-02-03T04:05:06Z</updated>
+    <summary>Draw</summary>
+  </entry>
+</feed>
