@@ -1,12 +1,14 @@
 import { cn } from "../../lib/cn";
+import { useT } from "../../i18n";
 
 /** Horizontal bar list: label, bar scaled to the largest value, count. Hand rolled to keep the bundle small. */
 export function BarList({ title, rows, labelOf, max, className }: { title: string; rows: Array<{ value: string; count: number }>; labelOf?: (v: string) => string; max?: number; className?: string }) {
+  const t = useT();
   const top = max ?? Math.max(1, ...rows.map((r) => r.count));
   return (
     <section className={cn("border-t border-grid pt-4", className)}>
       <h3 className="mb-2 text-[15px] font-bold">{title}</h3>
-      {rows.length === 0 && <p className="text-[13px] text-muted">Henüz veri yok.</p>}
+      {rows.length === 0 && <p className="text-[13px] text-muted">{t("insights.charts.noData")}</p>}
       <ul className="space-y-1">
         {rows.map((r) => (
           <li key={r.value} className="grid grid-cols-[minmax(0,9rem)_1fr_2.5rem] items-center gap-2 text-[12px]">

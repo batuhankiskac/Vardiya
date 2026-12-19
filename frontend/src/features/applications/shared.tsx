@@ -2,12 +2,13 @@ import { useState, type ReactNode } from "react";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
+import { t, useT } from "../../i18n";
 import type { apply } from "../../lib/api";
 
-/** Label of the profile variant recorded on an application ("Ana profil" when empty/main). */
+/** Label of the profile variant recorded on an application (the main profile when empty/main). */
 export function variantLabel(variant?: string | null): string {
   const slug = (variant ?? "").trim();
-  return !slug || slug === "main" ? "Ana profil" : slug;
+  return !slug || slug === "main" ? t("applications.shared.mainProfile") : slug;
 }
 
 /** Validator flags of one text, errors first. */
@@ -42,6 +43,7 @@ export function ConfirmButton({
   disabled?: boolean;
   title?: string;
 }) {
+  const t = useT();
   const [asking, setAsking] = useState(false);
   if (asking) {
     return (
@@ -55,10 +57,10 @@ export function ConfirmButton({
             onConfirm();
           }}
         >
-          Evet, yeniden oluştur
+          {t("applications.shared.confirmRegen")}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
-          Vazgeç
+          {t("common.cancel")}
         </Button>
       </span>
     );

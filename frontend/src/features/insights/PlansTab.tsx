@@ -5,6 +5,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
+import { fmtPercent, tDynamic, tRich, useT } from "../../i18n";
 
 /** A plan generation requested from the skills tab. */
 export interface PlanRequest {
@@ -13,7 +14,7 @@ export interface PlanRequest {
   nonce: number;
 }
 
-const kindLabels: Record<string, string> = { docs: "Doküman", course: "Kurs", video: "Video", book: "Kitap", practice: "Pratik" };
+const kindLabel = (kind: string) => tDynamic(`insights.plans.kind.${kind}`, undefined, kind);
 
 function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
   plan: insights.Plan;
@@ -23,26 +24,27 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
   onToggle: (taskId: string, done: boolean) => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const done = new Set(plan.done ?? []);
-  const pct = plan.total > 0 ? Math.round((done.size / plan.total) * 100) : 0;
+  const pct = plan.total > 0 ? done.size / plan.total : 0;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-[18px] font-bold">{plan.skill}</h2>
-        <Badge tone="outline">Öneri</Badge>
-        {plan.saved && <Badge tone="success">Kaydedildi</Badge>}
-        {plan.stale && <Badge tone="outline">Profil değişti</Badge>}
+        <Badge tone="outline">{t("insights.plans.suggestion")}</Badge>
+        {plan.saved && <Badge tone="success">{t("common.saved")}</Badge>}
+        {plan.stale && <Badge tone="outline">{t("insights.plans.profileChanged")}</Badge>}
         <span className="flex-1" />
         <Button size="sm" variant="outline" active={plan.saved} disabled={busy} onClick={() => onSave(!plan.saved)}>
           {plan.saved ? <BookmarkCheck size={12} /> : <BookmarkPlus size={12} />}
-          {plan.saved ? "Kaydedildi" : "Planı kaydet"}
+          {plan.saved ? t("common.saved") : t("insights.plans.save")}
         </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onRegenerate} title="Yeniden üret (ilerleme sıfırlanır)">
+        <Button size="sm" variant="ghost" disabled={busy} onClick={onRegenerate} title={t("insights.plans.regenerateTitle")}>
           {busy ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-          Yeniden üret
+          {t("insights.plans.regenerate")}
         </Button>
         {plan.saved && (
-          <Button size="sm" variant="ghost" disabled={busy} onClick={onDelete} title="Planı sil">
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onDelete} title={t("insights.plans.delete")}>
             <Trash2 size={12} />
           </Button>
         )}
@@ -52,31 +54,31 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
       {plan.saved && plan.total > 0 && (
         <div className="flex items-center gap-2 text-[12px] text-muted">
           <span className="h-1.5 w-40 overflow-hidden bg-hover">
-            <span className="block h-full bg-ok" style={{ width: `${pct}%` }} />
+            <span className="block h-full bg-ok" style={{ width: `${pct * 100}%` }} />
           </span>
           <span>
-            {done.size}/{plan.total} görev, %{pct}
+            {t("insights.plans.progress", { done: done.size, total: plan.total, pct: fmtPercent(pct) })}
           </span>
         </div>
       )}
       {(plan.weeks ?? []).map((w) => (
         <section key={w.week} className="border-t border-grid pt-4">
           <h3 className="flex gap-3 text-[15px] font-bold">
-            <span className="shrink-0">{w.week}. hafta</span>
+            <span className="shrink-0">{t("insights.plans.week", { n: w.week })}</span>
             <span className="font-normal text-muted">{w.goal}</span>
           </h3>
           <ul className="mt-2 space-y-1">
-            {(w.tasks ?? []).map((t) => (
-              <li key={t.id} className="flex items-start gap-2 text-[13px]">
+            {(w.tasks ?? []).map((task) => (
+              <li key={task.id} className="flex items-start gap-2 text-[13px]">
                 <input
                   type="checkbox"
                   className="mt-0.5"
-                  checked={done.has(t.id)}
+                  checked={done.has(task.id)}
                   disabled={!plan.saved || busy}
-                  onChange={(e) => onToggle(t.id, e.target.checked)}
-                  title={plan.saved ? "" : "İlerlemeyi işaretlemek için planı kaydet"}
+                  onChange={(e) => onToggle(task.id, e.target.checked)}
+                  title={plan.saved ? "" : t("insights.plans.saveToTrack")}
                 />
-                <span className={cn("selectable", done.has(t.id) && "text-subtle line-through")}>{t.text}</span>
+                <span className={cn("selectable", done.has(task.id) && "text-subtle line-through")}>{task.text}</span>
               </li>
             ))}
           </ul>
@@ -84,7 +86,7 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
             <ul className="mt-2.5 space-y-0.5 border-t border-grid pt-2 text-[13px]">
               {(w.resources ?? []).map((r, i) => (
                 <li key={i} className="flex items-center gap-1.5">
-                  <Badge tone="outline">{kindLabels[r.kind] ?? r.kind}</Badge>
+                  <Badge tone="outline">{kindLabel(r.kind)}</Badge>
                   {r.url ? (
                     <button type="button" className="inline-flex items-center gap-1 rounded-sm text-lacivert hover:underline cursor-default" onClick={() => SystemService.OpenURL(r.url).catch(() => {})}>
                       {r.title}
@@ -101,7 +103,7 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
       ))}
       {plan.project && (
         <section className="border-l-2 border-lacivert bg-accent-soft px-4 py-3">
-          <h3 className="text-[15px] font-bold">Portfolyo projesi: {plan.project.title}</h3>
+          <h3 className="text-[15px] font-bold">{t("insights.plans.project", { title: plan.project.title })}</h3>
           <p className="selectable mt-1 text-[13px] leading-relaxed">{plan.project.description}</p>
           {(plan.project.deliverables ?? []).length > 0 && (
             <ul className="selectable mt-1.5 list-disc space-y-0.5 pl-4 text-[13px]">
@@ -112,17 +114,18 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
           )}
           {plan.project.factHint && (
             <p className="selectable mt-2 text-[12px] text-muted">
-              Bitirince profiline ekleyebileceğin olgu (yalnızca gerçekten yaptıysan): <q>{plan.project.factHint}</q>
+              {tRich("insights.plans.factHint", { fact: <q>{plan.project.factHint}</q> })}
             </p>
           )}
         </section>
       )}
-      <p className="text-[12px] text-subtle">{plan.generatedBy && `Üreten: ${plan.generatedBy}`}</p>
+      <p className="text-[12px] text-subtle">{plan.generatedBy && t("insights.plans.generatedBy", { name: plan.generatedBy })}</p>
     </div>
   );
 }
 
 export function PlansTab({ active, request }: { active: boolean; request: PlanRequest | null }) {
+  const t = useT();
   const [saved, setSaved] = useState<insights.Plan[]>([]);
   const [current, setCurrent] = useState<insights.Plan | null>(null);
   const [busy, setBusy] = useState(false);
@@ -178,10 +181,10 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   return (
     <div className="grid grid-cols-[200px_1fr] gap-4">
       <aside className="space-y-1">
-        <h3 className="text-[15px] font-bold">Kayıtlı planlar</h3>
-        {saved.length === 0 && <p className="text-[13px] text-muted">Henüz kayıtlı plan yok. "Beceriler" sekmesinden bir eksik beceri için plan oluştur.</p>}
+        <h3 className="text-[15px] font-bold">{t("insights.plans.savedTitle")}</h3>
+        {saved.length === 0 && <p className="text-[13px] text-muted">{t("insights.plans.savedEmpty")}</p>}
         {saved.map((p) => {
-          const pct = p.total > 0 ? Math.round(((p.done ?? []).length / p.total) * 100) : 0;
+          const pct = p.total > 0 ? (p.done ?? []).length / p.total : 0;
           return (
             <button
               key={p.skillKey}
@@ -190,7 +193,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
               className={cn("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] cursor-default", current?.skillKey === p.skillKey ? "bg-selected font-semibold" : "hover:bg-hover")}
             >
               <span className="min-w-0 flex-1 truncate">{p.skill}</span>
-              <span className="text-[12px] text-subtle">%{pct}</span>
+              <span className="text-[12px] text-subtle">{fmtPercent(pct)}</span>
             </button>
           );
         })}
@@ -205,10 +208,10 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
         {generating && (
           <div className="flex items-center gap-2 py-6 text-[13px] text-muted">
             <Loader2 size={14} className="animate-spin" />
-            "{generating}" için plan hazırlanıyor… kaliteli modelle bir dakika sürebilir.
+            {t("insights.plans.generating", { skill: generating })}
           </div>
         )}
-        {!generating && !current && <p className="py-6 text-[13px] text-subtle">Soldan kayıtlı bir plan seç ya da "Beceriler" sekmesinden yeni plan oluştur.</p>}
+        {!generating && !current && <p className="py-6 text-[13px] text-subtle">{t("insights.plans.pick")}</p>}
         {!generating && current && (
           <PlanView
             key={current.skillKey}

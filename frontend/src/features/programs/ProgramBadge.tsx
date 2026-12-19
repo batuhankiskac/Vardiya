@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Badge } from "../../components/ui/badge";
+import { useT } from "../../i18n";
 import { ProgramsService, type ProgramLink } from "./api";
 
 /** Inbox badge: this posting belongs to a program the user tracks. */
 export function ProgramBadge({ company, title }: { company: string; title: string }) {
+  const t = useT();
   const [link, setLink] = useState<ProgramLink | null>(null);
   useEffect(() => {
     let live = true;
@@ -18,7 +20,7 @@ export function ProgramBadge({ company, title }: { company: string; title: strin
   if (!link) return null;
   return (
     <Badge tone={link.status === "open" ? "success" : "accent"} title={`${link.company}: ${link.name}`}>
-      {link.status === "open" ? "Takip ettiğin program, başvurular açık" : "Takip ettiğin program"}
+      {link.status === "open" ? t("programs.badge.open") : t("programs.badge.tracked")}
     </Badge>
   );
 }

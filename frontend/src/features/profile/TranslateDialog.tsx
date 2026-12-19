@@ -4,6 +4,7 @@ import { ProfileService, type SaveResult, profile } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
+import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 
 interface Props {
@@ -19,6 +20,7 @@ interface Props {
  * (bullets) are never translated here.
  */
 export function TranslateDialog({ open, onClose, onApplied }: Props) {
+  const t = useT();
   const [lang, setLang] = useState<"en" | "tr">("en");
   const [status, setStatus] = useState<{ missingEn: number; missingTr: number } | null>(null);
   const [props, setProps] = useState<profile.LabelProposal[] | null>(null);
@@ -57,7 +59,7 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
     ProfileService.ApplyLabels(lang, edits)
       .then((res) => {
         if (!res.ok) {
-          setError(res.error || "Profil geçersiz");
+          setError(res.error || t("profile.import.invalid"));
           return;
         }
         onApplied(res);
@@ -70,31 +72,31 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
   const missing = lang === "en" ? status?.missingEn : status?.missingTr;
 
   return (
-    <Dialog open={open} onClose={onClose} title="Etiketleri çevir" className="w-[720px]">
+    <Dialog open={open} onClose={onClose} title={t("profile.translate.title")} className="w-[720px]">
       <div className="space-y-3">
         <p className="text-[12px] text-muted">
-          Okul, bölüm, rol, şirket, proje, beceri ve sertifika adlarının diğer dildeki karşılığını model önerir. Yalnızca etiketler çevrilir, olgular (maddeler) değil. Sen onaylayıp düzenlemeden hiçbir şey kaydedilmez; onaylanan çeviri aynı olgu sayılır ve doğrulayıcı bunu uydurma saymaz.
+          {t("profile.translate.intro")}
         </p>
         {!props ? (
           <div className="flex items-end gap-3">
             <label className="flex flex-col gap-1">
-              <span className="text-[12px] text-muted">Hedef dil</span>
+              <span className="text-[12px] text-muted">{t("profile.translate.target")}</span>
               <select className="h-8 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] focus:border-lacivert" value={lang} onChange={(e) => setLang(e.target.value as "en" | "tr")}>
-                <option value="en">English (İngilizce CV)</option>
-                <option value="tr">Türkçe (Türkçe CV)</option>
+                <option value="en">{t("profile.translate.optEn")}</option>
+                <option value="tr">{t("profile.translate.optTr")}</option>
               </select>
             </label>
-            <span className="pb-1.5 text-[12px] text-subtle">{missing == null ? "" : missing === 0 ? "Eksik etiket yok." : `${missing} etiketin karşılığı yok.`}</span>
+            <span className="pb-1.5 text-[12px] text-subtle">{missing == null ? "" : missing === 0 ? t("profile.translate.noneMissing") : t("profile.translate.missing", { count: missing })}</span>
             <span className="flex-1" />
             <Button variant="primary" disabled={busy || missing === 0} onClick={propose}>
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Languages size={13} />}
-              Çeviri öner
+              {t("profile.translate.propose")}
             </Button>
           </div>
         ) : (
           <>
             <div className="scroll-thin max-h-[50vh] space-y-1.5 overflow-auto pr-1">
-              {props.length === 0 && <p className="text-[13px] text-subtle">Çevrilecek etiket yok (hepsi zaten aynı ya da teknoloji adı).</p>}
+              {props.length === 0 && <p className="text-[13px] text-subtle">{t("profile.translate.nothing")}</p>}
               {props.map((p) => (
                 <label key={p.key} className="flex items-center gap-2 rounded-sm border border-grid bg-paper px-2.5 py-1.5">
                   <input
@@ -119,11 +121,11 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
             {error && <div className="selectable text-[13px] text-risk">{error}</div>}
             <div className="flex justify-between">
               <Button variant="ghost" onClick={() => setProps(null)}>
-                Geri
+                {t("profile.import.back")}
               </Button>
               <Button variant="primary" disabled={busy || picked.size === 0} onClick={apply}>
                 {busy && <Loader2 size={13} className="animate-spin" />}
-                Onayla ve kaydet ({picked.size})
+               {t("profile.translate.confirm", { count: picked.size })}
               </Button>
             </div>
           </>

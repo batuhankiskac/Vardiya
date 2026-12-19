@@ -4,6 +4,7 @@ import { ApplyService, apply } from "../../lib/api";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
+import { useT, type MessageKey } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { CopyButton } from "../../components/CopyButton";
 import { ConfirmButton, Flags } from "./shared";
@@ -16,15 +17,16 @@ interface Props {
   busy: boolean;
 }
 
-const sourceLabel: Record<string, [string, BadgeTone]> = {
-  bank: ["Cevap bankası", "success"],
-  profile: ["Profil tercihleri", "accent"],
-  generated: ["Üretildi", "outline"],
-  user: ["Senin metnin", "accent"],
-  empty: ["Boş", "neutral"],
+const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
+  bank: ["applications.answers.srcBank", "success"],
+  profile: ["applications.answers.srcProfile", "accent"],
+  generated: ["applications.answers.srcGenerated", "outline"],
+  user: ["applications.answers.srcUser", "accent"],
+  empty: ["applications.answers.srcEmpty", "neutral"],
 };
 
 export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+  const t = useT();
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries((view.answers ?? []).map((a) => [a.key, a.text])));
   const baseline = useRef(JSON.stringify(texts));
   const [saving, setSaving] = useState(false);
@@ -34,7 +36,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
   useEffect(() => {
     const json = JSON.stringify(texts);
     if (json === baseline.current) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const my = ++seq.current;
       setSaving(true);
       ApplyService.SaveAnswers(jobId, Object.entries(texts).map(([key, text]) => ({ key, text })))
@@ -47,7 +49,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .catch((e) => my === seq.current && setError(errText(e)))
         .finally(() => my === seq.current && setSaving(false));
     }, 800);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [texts, jobId, onView]);
 
   const anyUser = (view.answers ?? []).some((a) => a.source === "user") || JSON.stringify(texts) !== baseline.current;
@@ -58,35 +60,36 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
     <ScrollArea className="flex-1">
       <div className="max-w-[760px] space-y-4 px-6 py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[18px] font-bold">Form cevapları</h2>
+          <h2 className="text-[18px] font-bold">{t("applications.answers.title")}</h2>
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
-          <CopyButton text={allText} label="Tümünü kopyala" />
-          <ConfirmButton needsConfirm={anyUser} disabled={busy} warn="Düzenlemelerin silinir." onConfirm={onRegenerate}>
+          <CopyButton text={allText} label={t("applications.answers.copyAll")} />
+          <ConfirmButton needsConfirm={anyUser} disabled={busy} warn={t("applications.shared.editsLost")} onConfirm={onRegenerate}>
             <RotateCcw size={12} />
-            Cevapları yeniden oluştur
+            {t("applications.answers.regen")}
           </ConfirmButton>
         </div>
-        <p className="text-[12px] text-muted">Önce cevap bankandaki karşılıklar, sonra profil tercihlerin, en son olgulara dayalı taslak kullanılır. Maaş beklentisini uygulama yazmaz.</p>
+        <p className="text-[12px] text-muted">{t("applications.answers.hint")}</p>
         {error && <p className="selectable text-[13px] text-risk">{error}</p>}
         {(view.answers ?? []).map((a) => {
           const text = texts[a.key] ?? "";
-          const [lbl, tone] = sourceLabel[a.source] ?? [a.source, "neutral" as BadgeTone];
+          const [lblKey, tone] = sourceLabel[a.source] ?? [null, "neutral" as BadgeTone];
+          const lbl = lblKey ? t(lblKey) : a.source;
           const changed = text !== a.text;
           return (
             <section key={a.key} className="border-t border-grid pt-3">
               <div className="mb-1.5 flex items-center gap-2">
                 <h3 className="text-[13px] font-semibold">{a.question}</h3>
-                <Badge tone={changed ? "accent" : tone}>{changed ? "Senin metnin" : lbl}</Badge>
+                <Badge tone={changed ? "accent" : tone}>{changed ? t("applications.answers.srcUser") : lbl}</Badge>
                 <span className="flex-1" />
                 <CopyButton text={text} />
               </div>
-              <TextArea rows={3} value={text} placeholder="Boş: kendi cevabını yaz." onChange={(e) => setTexts((t) => ({ ...t, [a.key]: e.target.value }))} />
+              <TextArea rows={3} value={text} placeholder={t("applications.answers.placeholder")} onChange={(e) => setTexts((cur) => ({ ...cur, [a.key]: e.target.value }))} />
               {a.note && !text.trim() && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
               {a.note && text.trim() && a.source === "bank" && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
               {(a.factIds ?? []).length > 0 && (
                 <p className="mt-1 flex flex-wrap items-center gap-1 text-[12px] text-subtle">
-                  Dayandığı olgular:
+                  {t("applications.shared.basedOn")}
                   {(a.factIds ?? []).map((id) => (
                     <code key={id} className="rounded-xs bg-hover px-1 text-muted">
                       {id}

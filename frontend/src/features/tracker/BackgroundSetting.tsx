@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { useT } from "../../i18n";
 import { TrackerService } from "./api";
 
 /** Settings toggle: closing the window hides it to the tray instead of quitting. */
 export function BackgroundSetting() {
+  const t = useT();
   const [on, setOn] = useState(false);
   useEffect(() => {
     TrackerService.BackgroundEnabled().then(setOn).catch(() => {});
@@ -19,10 +21,9 @@ export function BackgroundSetting() {
         }}
       />
       <span>
-        Arka planda çalış
+        {t("tracker.background.title")}
         <span className="block text-[12px] text-muted">
-          Pencereyi kapatınca uygulama sistem tepsisinde kalır; son tarih ve sonraki adım bildirimleri gelmeye devam eder. Çıkmak için tepsi menüsünden
-          "Çıkış"ı seçin.
+          {t("tracker.background.hint")}
         </span>
       </span>
     </label>

@@ -7,6 +7,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Select } from "../../components/ui/select";
+import { tRich, useLocale, useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
@@ -19,19 +20,7 @@ import { AnswersSection, BasicsSection, EducationSection, ExperienceSection, Lan
 
 type Tab = "basics" | "education" | "experience" | "projects" | "skills" | "languages" | "licences" | "preferences" | "answers" | "yaml" | "matching";
 
-const tabs: Array<{ id: Tab; label: string }> = [
-  { id: "basics", label: "Temel bilgiler" },
-  { id: "education", label: "Eğitim" },
-  { id: "experience", label: "Deneyim" },
-  { id: "projects", label: "Projeler" },
-  { id: "skills", label: "Beceriler" },
-  { id: "languages", label: "Diller ve sertifikalar" },
-  { id: "licences", label: "Ehliyet ve lisanslar" },
-  { id: "preferences", label: "Tercihler" },
-  { id: "answers", label: "Cevap bankası" },
-  { id: "yaml", label: "Ham YAML" },
-  { id: "matching", label: "Eşleştirme ayarları" },
-];
+const tabIds: Tab[] = ["basics", "education", "experience", "projects", "skills", "languages", "licences", "preferences", "answers", "yaml", "matching"];
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -70,6 +59,8 @@ const emptyProfile = (): profile.Profile => ({
 });
 
 export function ProfilePage() {
+  const t = useT();
+  const locale = useLocale();
   const [draft, setDraft] = useState<profile.Profile | null>(null);
   const [savedJson, setSavedJson] = useState("");
   const [exists, setExists] = useState(false);
@@ -134,27 +125,29 @@ export function ProfilePage() {
 
   const activeSlug = variants.find((v) => v.active)?.slug ?? "";
   const selectValue = activeSlug || (variants.length === 0 ? "main" : "");
-  const activeLabel = activeSlug === "main" ? "Ana profil" : activeSlug;
+  const mainLabel = t("profile.page.mainProfile");
+  const activeLabel = activeSlug === "main" ? mainLabel : activeSlug;
   const variantOptions = useMemo(() => {
     const list = variants.length > 0 ? variants : [{ slug: "main", isDefault: true, active: true, exists: true, error: "" } as profile.VariantInfo];
     return list.map((v) => ({
       value: v.slug,
-      label: v.isDefault ? "Ana profil" : `${v.slug}${v.error ? " (bozuk)" : !v.exists ? " (eksik)" : ""}`,
+      label: v.isDefault ? mainLabel : `${v.slug}${v.error ? ` ${t("profile.page.broken")}` : !v.exists ? ` ${t("profile.page.missing")}` : ""}`,
     }));
-  }, [variants]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variants, locale]);
   const slugReserved = newSlug === "main" || newSlug === "default";
 
   // Validate the draft (debounced) so the issue list follows edits.
   useEffect(() => {
     if (!draft) return;
     const my = ++checkSeq.current;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       ProfileService.Render(draft)
         .then((y) => ProfileService.CheckYAML(y))
         .then((c) => my === checkSeq.current && setIssues(c.issues ?? []))
         .catch(() => {});
     }, 350);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [draft]);
 
   const set = useCallback((fn: (d: profile.Profile) => void) => {
@@ -172,21 +165,21 @@ export function ProfilePage() {
     if (res.ok) {
       adopt(res.doc);
       void loadVariants();
-      setMsg("Kaydedildi. Eşleşme sonuçları gerekirse eski sayılır: Gelen Kutusu'ndan yeniden eşleştir.");
+      setMsg(t("profile.page.saved"));
     } else {
-      setMsg(res.error || "Profil geçersiz");
+      setMsg(res.error || t("profile.import.invalid"));
     }
   };
 
   const switchVariant = (slug: string) => {
     if (!slug || slug === activeSlug || variantBusy) return;
-    if (dirty && !window.confirm("Kaydedilmemiş değişiklikler var. Varyantı değiştirirsen bunlar kaybolur. Devam edilsin mi?")) return;
+    if (dirty && !window.confirm(t("profile.page.confirmSwitch"))) return;
     setVariantBusy(true);
     setMsg("");
     ProfileService.SetActiveVariant(slug)
       .then((doc) => {
         adopt(doc);
-        setMsg(`Aktif profil: ${slug === "main" ? "Ana profil" : slug}`);
+        setMsg(t("profile.page.activeProfile", { name: slug === "main" ? mainLabel : slug }));
         return loadVariants();
       })
       .catch((e) => {
@@ -212,7 +205,7 @@ export function ProfilePage() {
         adopt(doc);
         setVariantDialog(false);
         setNewSlug("");
-        setMsg(`"${slug}" varyantı oluşturuldu ve aktif edildi.`);
+        setMsg(t("profile.page.variantCreated", { slug }));
         return loadVariants();
       })
       .catch((e) => setVariantError(errText(e)))
@@ -221,13 +214,13 @@ export function ProfilePage() {
 
   const removeVariant = (slug: string) => {
     if (!slug || slug === "main" || variantBusy) return;
-    if (!window.confirm(`"${slug}" varyantı silinsin mi? Bu işlem geri alınamaz.`)) return;
+    if (!window.confirm(t("profile.page.confirmDelete", { slug }))) return;
     setVariantBusy(true);
     setMsg("");
     setVariantError("");
     ProfileService.DeleteVariant(slug)
       .then(() => {
-        setMsg(`"${slug}" varyantı silindi.`);
+        setMsg(t("profile.page.variantDeleted", { slug }));
         return loadVariants();
       })
       .catch((e) => {
@@ -249,13 +242,13 @@ export function ProfilePage() {
       .finally(() => setBusy(false));
   };
 
-  const revert = () => ProfileService.Get().then(adopt).then(() => setMsg(loadError ? "" : "Değişiklikler geri alındı"));
+  const revert = () => ProfileService.Get().then(adopt).then(() => setMsg(loadError ? "" : t("profile.page.reverted")));
 
   const loadExample = () =>
     ProfileService.Example()
       .then((d) => {
         setDraft(clone(d.profile!));
-        setMsg("Örnek profil yüklendi (kurgusal kişi). Kaydedene kadar diske yazılmaz.");
+        setMsg(t("profile.page.exampleLoaded"));
       })
       .catch((e) => setMsg(errText(e)));
 
@@ -309,7 +302,7 @@ export function ProfilePage() {
         return (
           <div className="space-y-2">
             <p className="text-[12px] text-muted">
-              Profil <code>profile.yaml</code> dosyasında durur. Buradaki değişiklikler geçerliyse forma da yansır; kaydedene kadar diske yazılmaz. Bilinmeyen anahtarlar hata sayılır (yazım hatası veri kaybettirmesin diye).
+              {tRich("profile.page.yamlHint", { file: <code>profile.yaml</code> })}
             </p>
             <TextArea className="h-[60vh] font-mono text-[12px] leading-relaxed" value={yamlText} spellCheck={false} onChange={(e) => onYaml(e.target.value)} />
             {yamlCheck?.error && (
@@ -326,18 +319,18 @@ export function ProfilePage() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
-        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Profil</h1>
-        {dirty && <Badge tone="warning">Kaydedilmedi</Badge>}
-        {!exists && !dirty && <Badge tone="outline">Profil henüz yok</Badge>}
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("profile.page.title")}</h1>
+        {dirty && <Badge tone="warning">{t("profile.page.unsaved")}</Badge>}
+        {!exists && !dirty && <Badge tone="outline">{t("profile.page.noProfile")}</Badge>}
         <span className="flex-1" />
         <div className="flex items-center gap-1.5" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
           <Button size="sm" variant="ghost" disabled={!dirty} onClick={revert}>
             <RotateCcw size={12} />
-            Geri al
+            {t("profile.page.revert")}
           </Button>
           <Button size="sm" variant="primary" disabled={!dirty || busy || (tab === "yaml" ? !yamlCheck?.ok : hasErrors)} onClick={save}>
             {busy ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-            Kaydet
+            {t("common.save")}
           </Button>
         </div>
       </div>
@@ -347,55 +340,55 @@ export function ProfilePage() {
             value={selectValue}
             options={variantOptions}
             disabled={dirty || variantBusy}
-            title={dirty ? "Önce değişiklikleri kaydet" : "Aktif profil varyantı"}
+            title={dirty ? t("profile.page.saveFirst") : t("profile.page.variantTitle")}
             onValueChange={switchVariant}
           />
-          <Button size="sm" variant="ghost" disabled={dirty || variantBusy || !!loadError} onClick={openVariantDialog} title={dirty ? "Önce değişiklikleri kaydet" : "Aktif profilin kopyasıyla yeni bir varyant oluştur"}>
+          <Button size="sm" variant="ghost" disabled={dirty || variantBusy || !!loadError} onClick={openVariantDialog} title={dirty ? t("profile.page.saveFirst") : t("profile.page.newVariantTitle")}>
             <Plus size={13} />
-            Yeni varyant
+            {t("profile.page.newVariant")}
           </Button>
           <Button
             size="sm"
             variant="ghost"
             disabled={!activeSlug || activeSlug === "main" || variantBusy}
             onClick={() => removeVariant(activeSlug)}
-            title={activeSlug === "main" ? "Ana profil silinemez" : "Aktif varyantı silmek için önce başka bir varyanta geç"}
+            title={activeSlug === "main" ? t("profile.page.cantDeleteMain") : t("profile.page.deleteActiveHint")}
           >
             <Trash2 size={13} />
-            Sil
+            {t("common.delete")}
           </Button>
           <span aria-hidden className="mx-1 h-4 w-px bg-grid" />
           {!exists && (
             <Button size="sm" variant="ghost" onClick={loadExample}>
-              Örnek profili yükle
+              {t("profile.page.loadExample")}
             </Button>
           )}
-          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setImportOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "CV metnini yapıştırıp olguları çıkar"}>
+          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setImportOpen(true)} title={dirty ? t("profile.page.saveFirst") : t("profile.page.importTitle")}>
             <FileUp size={13} />
-            CV metninden içe aktar
+            {t("profile.import.title")}
           </Button>
-          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setTranslateOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Okul, rol, proje, beceri adlarının EN/TR karşılığı"}>
+          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setTranslateOpen(true)} title={dirty ? t("profile.page.saveFirst") : t("profile.page.translateTitle")}>
             <Languages size={13} />
-            Etiketleri çevir
+            {t("profile.translate.title")}
           </Button>
-          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setStrengthenOpen(true)} title={dirty ? "Önce değişiklikleri kaydet" : "Kısa maddeleri sorularla somutlaştır"}>
+          <Button size="sm" variant="ghost" disabled={dirty || !!loadError} onClick={() => setStrengthenOpen(true)} title={dirty ? t("profile.page.saveFirst") : t("profile.page.strengthenTitle")}>
             <Wand2 size={13} />
-            Maddeleri güçlendir
+            {t("profile.strengthen.title")}
           </Button>
       </div>
       <div className="flex min-h-0 flex-1">
-        <nav className="flex w-[176px] shrink-0 flex-col border-t border-r border-grid py-2" aria-label="Profil bölümleri">
-          {tabs.map((t) => (
+        <nav className="flex w-[176px] shrink-0 flex-col border-t border-r border-grid py-2" aria-label={t("profile.page.sections")}>
+          {tabIds.map((id) => (
             <button
-              key={t.id}
+              key={id}
               type="button"
-              disabled={!!loadError && t.id !== "yaml"}
-              onClick={() => setTab(t.id)}
-              aria-current={tab === t.id ? "page" : undefined}
-              className={cn("relative h-8 px-4 text-left text-[13px] cursor-default disabled:opacity-40", tab === t.id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink")}
+              disabled={!!loadError && id !== "yaml"}
+              onClick={() => setTab(id)}
+              aria-current={tab === id ? "page" : undefined}
+              className={cn("relative h-8 px-4 text-left text-[13px] cursor-default disabled:opacity-40", tab === id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink")}
             >
-              {tab === t.id && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-lacivert" />}
-              {t.label}
+              {tab === id && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-lacivert" />}
+              {t(`profile.page.tabs.${id}`)}
             </button>
           ))}
         </nav>
@@ -403,7 +396,7 @@ export function ProfilePage() {
           <div className="max-w-[800px] px-6 pt-4 pb-14">
             {loadError && (
               <div className="selectable mb-3 border-l-2 border-risk bg-risk/8 px-3 py-2 text-[13px] text-risk">
-                profile.yaml okunamadı, bu yüzden form kapalı. Ham YAML'ı düzeltip Kaydet'e bas (hata ayrıca aşağıda). Dosya kaydedilene kadar değişmez.
+                {t("profile.page.loadError")}
                 <br />
                 {loadError}
               </div>
@@ -412,8 +405,8 @@ export function ProfilePage() {
             {yamlIssues.length > 0 && tab !== "matching" && (
               <details className="mb-4 border-l-2 border-grid-strong px-3 py-2 text-[13px]" open={errorCount > 0}>
                 <summary className="cursor-default rounded-sm">
-                  {errorCount > 0 ? <span className="mr-3 font-semibold text-risk">{errorCount} hata</span> : null}
-                  {yamlIssues.length > errorCount ? <span className="font-semibold text-warning">{yamlIssues.length - errorCount} uyarı</span> : null}
+                  {errorCount > 0 ? <span className="mr-3 font-semibold text-risk">{t("profile.page.errors", { count: errorCount })}</span> : null}
+                  {yamlIssues.length > errorCount ? <span className="font-semibold text-warning">{t("profile.page.warnings", { count: yamlIssues.length - errorCount })}</span> : null}
                 </summary>
                 <ul className="mt-1.5 space-y-1">
                   {yamlIssues.map((i, k) => (
@@ -437,7 +430,7 @@ export function ProfilePage() {
         onClose={() => setTranslateOpen(false)}
         onApplied={(res) => {
           adopt(res.doc);
-          setMsg("Çeviriler kaydedildi. EN/TR CV'ler artık bu etiketleri kullanır.");
+          setMsg(t("profile.page.translated"));
         }}
       />
       <StrengthenDialog
@@ -445,7 +438,7 @@ export function ProfilePage() {
         onClose={() => setStrengthenOpen(false)}
         onApplied={(res) => {
           adopt(res.doc);
-          setMsg("Güçlendirilen maddeler yeni olgu olarak eklendi; cevapların kanıt olarak saklandı.");
+          setMsg(t("profile.page.strengthened"));
         }}
       />
       <ImportDialog
@@ -453,21 +446,21 @@ export function ProfilePage() {
         onClose={() => setImportOpen(false)}
         onApplied={(res) => {
           adopt(res.doc);
-          setMsg("İçe aktarım uygulandı ve kaydedildi.");
+          setMsg(t("profile.page.imported"));
         }}
       />
-      <Dialog open={variantDialog} onClose={() => !variantBusy && setVariantDialog(false)} title="Yeni profil varyantı" className="w-[440px]">
+      <Dialog open={variantDialog} onClose={() => !variantBusy && setVariantDialog(false)} title={t("profile.page.variantDialog")} className="w-[440px]">
         <div className="space-y-3">
           <p className="text-[12px] text-muted">
-            Aktif profilin ({activeLabel || "Ana profil"}) kopyası <code>profiles/&lt;ad&gt;.yaml</code> dosyasına yazılır ve yeni varyant aktif edilir. Eşleştirme, başvurular ve içgörüler her zaman aktif varyantı kullanır.
+            {tRich("profile.page.variantIntro", { name: activeLabel || mainLabel, file: <code>profiles/&lt;{t("profile.page.fileName")}&gt;.yaml</code> })}
           </p>
           <label className="block">
-            <span className="text-[12px] text-muted">Varyant adı</span>
+            <span className="text-[12px] text-muted">{t("profile.page.variantName")}</span>
             <Input
               className="mt-1 font-mono"
               value={newSlug}
               autoFocus
-              placeholder="örn. backend, ai, fullstack"
+              placeholder={t("profile.page.variantPlaceholder")}
               onChange={(e) => setNewSlug(sanitizeSlug(e.target.value))}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && newSlug && !slugReserved && !variantBusy) {
@@ -476,23 +469,23 @@ export function ProfilePage() {
                 }
               }}
             />
-            <span className="mt-1 block text-[12px] text-subtle">Küçük harf (a-z), rakam ve tire; 1-32 karakter. "main" ve "default" kullanılamaz.</span>
+            <span className="mt-1 block text-[12px] text-subtle">{t("profile.page.slugHint")}</span>
           </label>
           {variants.some((v) => !v.isDefault) && (
             <div className="border-t border-grid pt-2">
-              <div className="mb-1 text-[12px] font-semibold text-muted">Mevcut varyantlar</div>
+              <div className="mb-1 text-[12px] font-semibold text-muted">{t("profile.page.existing")}</div>
               <ul className="max-h-[180px] space-y-0.5 overflow-auto">
                 {variants.filter((v) => !v.isDefault).map((v) => (
                   <li key={v.slug} className="flex items-center gap-2 rounded-sm px-1.5 py-1 text-[13px] hover:bg-hover">
                     <span className="min-w-0 flex-1 truncate font-mono">{v.slug}</span>
-                    {v.active && <Badge tone="accent">Aktif</Badge>}
-                    {v.error && <Badge tone="danger">Bozuk</Badge>}
+                    {v.active && <Badge tone="accent">{t("profile.page.active")}</Badge>}
+                    {v.error && <Badge tone="danger">{t("profile.page.brokenBadge")}</Badge>}
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={v.active || variantBusy}
                       onClick={() => removeVariant(v.slug)}
-                      title={v.active ? "Aktif varyant silinemez; önce başka bir varyanta geç" : "Varyantı sil"}
+                      title={v.active ? t("profile.page.cantDeleteActive") : t("profile.page.deleteVariant")}
                     >
                       <Trash2 size={12} />
                     </Button>
@@ -504,11 +497,11 @@ export function ProfilePage() {
           {variantError && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-[13px] text-risk">{variantError}</div>}
           <div className="flex justify-end gap-1.5">
             <Button size="sm" variant="ghost" disabled={variantBusy} onClick={() => setVariantDialog(false)}>
-              Vazgeç
+              {t("common.cancel")}
             </Button>
             <Button size="sm" variant="primary" disabled={variantBusy || !newSlug || slugReserved} onClick={createVariant}>
               {variantBusy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
-              Oluştur
+              {t("profile.page.create")}
             </Button>
           </div>
         </div>

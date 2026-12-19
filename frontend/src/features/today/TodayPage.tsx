@@ -11,6 +11,7 @@ import { sourceLabels, stateLabels } from "../../lib/labels";
 import { MatchEdge } from "../../components/MatchMeter";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
+import { fmtDate, useT } from "../../i18n";
 import { whenLabel } from "../tracker/time";
 import { ProgramsService, type ProgramView } from "../programs/api";
 
@@ -18,10 +19,10 @@ const DAY = 24 * 3600 * 1000;
 const WINDOW_DAYS = 30;
 
 function dayDiff(date: string): number | null {
-  const t = Date.parse(`${date}T00:00:00`);
-  if (Number.isNaN(t)) return null;
+  const ms = Date.parse(`${date}T00:00:00`);
+  if (Number.isNaN(ms)) return null;
   const now = new Date();
-  return Math.round((t - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
+  return Math.round((ms - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
 }
 
 interface ProgramItem {
@@ -47,8 +48,9 @@ function upcomingPrograms(list: ProgramView[]): ProgramItem[] {
   return out.sort((a, b) => a.days - b.days);
 }
 
-function inDays(d: number, verb: string): string {
-  return d === 0 ? `bugün ${verb}` : d === 1 ? `yarın ${verb}` : `${d} gün sonra ${verb}`;
+function programWhen(t: ReturnType<typeof useT>, d: number, closing: boolean): string {
+  if (closing) return d === 0 ? t("today.programs.closesToday") : d === 1 ? t("today.programs.closesTomorrow") : t("today.programs.closesIn", { count: d });
+  return d === 0 ? t("today.programs.opensToday") : d === 1 ? t("today.programs.opensTomorrow") : t("today.programs.opensIn", { count: d });
 }
 
 interface Props {
@@ -102,40 +104,41 @@ function UsageBar({ label, u }: { label: string; u: autopilot.Usage }) {
 }
 
 function AutopilotSection({ st, onRun, onOpenSettings, running }: { st: autopilot.Status; onRun: () => void; onOpenSettings: () => void; running: boolean }) {
+  const t = useT();
   const last = st.lastRun;
   const f = st.funnel;
   const funnel: Array<[number, string]> = [
-    [f.candidate, "ayrıştırma bekliyor"],
-    [f.extracting, "ayrıştırılıyor"],
-    [f.ready, "puanlama bekliyor"],
-    [f.rankedToday, "bugün puanlandı"],
-    [f.skippedToday, "bugün elendi"],
+    [f.candidate, t("today.autopilot.candidate")],
+    [f.extracting, t("today.autopilot.extracting")],
+    [f.ready, t("today.autopilot.ready")],
+    [f.rankedToday, t("today.autopilot.rankedToday")],
+    [f.skippedToday, t("today.autopilot.skippedToday")],
   ];
   return (
     <Section
-      title="Otomatik pilot"
+      title={t("today.autopilot.title")}
       right={
         st.enabled ? (
           <Button size="sm" variant="outline" disabled={running || st.running} onClick={onRun}>
             {running || st.running ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-            Şimdi çalıştır
+            {t("today.autopilot.runNow")}
           </Button>
         ) : (
-          <Badge tone="outline">Kapalı</Badge>
+          <Badge tone="outline">{t("today.autopilot.off")}</Badge>
         )
       }
     >
       {!st.enabled ? (
         <div className="max-w-[72ch] py-3 text-[13px] text-muted">
-          Yeni ilanları senin yerine eler, ayrıştırır ve puanlar; uygun olanlar için bildirim gönderir. Günlük çağrı sınırları vardır.{" "}
+          {t("today.autopilot.offHint")}{" "}
           <button type="button" className="cursor-default font-semibold text-lacivert hover:underline" onClick={onOpenSettings}>
-            Ayarlar'da aç
+            {t("today.openInSettings")}
           </button>
         </div>
       ) : (
         <>
-          <UsageBar label="Bugün ayrıştırma" u={st.extract} />
-          <UsageBar label="Bugün puanlama" u={st.rerank} />
+          <UsageBar label={t("today.autopilot.extractToday")} u={st.extract} />
+          <UsageBar label={t("today.autopilot.rerankToday")} u={st.rerank} />
           {st.waiting && <div className="border-b border-grid py-2 pl-[136px] text-[13px] text-warning">{st.waiting}</div>}
           <dl className="grid grid-cols-5 border-b border-grid py-2">
             {funnel.map(([n, label]) => (
@@ -148,11 +151,11 @@ function AutopilotSection({ st, onRun, onOpenSettings, running }: { st: autopilo
           <div className="py-2 text-[13px] text-muted">
             {last ? (
               <>
-                Son çalışma {relativeTime(last.finishedAt || last.startedAt)}: {last.summary || "yapılacak iş yoktu"}
+                {t("today.autopilot.lastRun", { ago: relativeTime(last.finishedAt || last.startedAt), summary: last.summary || t("today.autopilot.nothingToDo") })}
                 {last.error && <span className="ml-1 text-risk">({last.error})</span>}
               </>
             ) : (
-              "Henüz çalışmadı. Bir sonraki ilan çekiminden sonra yeni ilanları işler."
+              t("today.autopilot.neverRan")
             )}
           </div>
         </>
@@ -183,25 +186,25 @@ function UnscoredRow({
   onStart: () => void;
   onOpenSettings: () => void;
 }) {
+  const t = useT();
   const [confirm, setConfirm] = useState(false);
-  const n = (v: number) => v.toLocaleString("tr-TR");
   const scoring = !!progress?.active;
   return (
     <div className="border-b border-grid py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="min-w-0 max-w-[72ch] flex-1 text-[13px]">
-          <span className="font-semibold">{n(data.unscored)} ilan henüz puanlanmadı.</span>{" "}
+          <span className="font-semibold">{t("today.unscored.count", { count: data.unscored })}</span>{" "}
           {!data.hasProfile
-            ? "Puanlamak için önce Profil ekranını doldur."
+            ? t("today.unscored.needProfile")
             : data.unscoredEligible > 0
-              ? `Tercihlerine uyan ${n(data.unscoredEligible)} tanesi var.`
-              : "Hiçbiri tercihlerine uymuyor; tercihlerini Profil ekranından gözden geçirebilirsin."}
+              ? t("today.unscored.eligible", { count: data.unscoredEligible })
+              : t("today.unscored.noneEligible")}
         </p>
         {scoring ? (
           <span className="flex items-center gap-2 text-[13px] text-muted" role="status">
             <Loader2 size={13} className="animate-spin" />
-            {progress?.phase === "rerank" ? `Puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress?.phase === "prefilter" ? "Ön eleme…" : "Filtreleniyor…"}
-            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title="Durdur" aria-label="Puanlamayı durdur">
+            {progress?.phase === "rerank" ? t("today.unscored.scoring", { done: progress.reranked, total: progress.toRerank }) : progress?.phase === "prefilter" ? t("today.unscored.prefilter") : t("today.unscored.filtering")}
+            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title={t("today.unscored.stop")} aria-label={t("today.unscored.stopAria")}>
               <X size={12} />
             </Button>
           </span>
@@ -211,7 +214,7 @@ function UnscoredRow({
           !confirm && (
             <Button size="sm" variant="primary" disabled={busy} onClick={() => setConfirm(true)}>
               <Target size={12} />
-              En iyi adayları puanla
+              {t("today.unscored.scoreBest")}
             </Button>
           )
         )}
@@ -219,7 +222,7 @@ function UnscoredRow({
       {confirm && !scoring && (
         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
           <span>
-            {n(data.unscoredEligible)} ilan yerelde elenir (ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanır (kota/maliyet kullanır).
+            {t("today.unscored.confirm", { count: data.unscoredEligible, topN })}
           </span>
           <Button
             size="sm"
@@ -230,18 +233,18 @@ function UnscoredRow({
               onStart();
             }}
           >
-            Onayla
+            {t("today.unscored.confirmButton")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
-            Vazgeç
+            {t("common.cancel")}
           </Button>
         </div>
       )}
       {!data.autopilot.enabled && (
         <p className="mt-1.5 text-[12px] text-muted">
-          Otomatik pilot kapalı, yeni ilanlar kendiliğinden puanlanmaz.{" "}
+          {t("today.unscored.autopilotOff")}{" "}
           <button type="button" className="cursor-default rounded-sm font-semibold text-lacivert hover:underline" onClick={onOpenSettings}>
-            Ayarlar'da aç
+            {t("today.openInSettings")}
           </button>
         </p>
       )}
@@ -250,12 +253,13 @@ function UnscoredRow({
 }
 
 function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.MatchItem; onOpen: () => void; onSave: () => void; onHide: () => void; onPrepare: () => void }) {
+  const t = useT();
   return (
     <div className={cn(rowClass, "relative items-start")}>
       <MatchEdge score={m.score} scored />
       <div className="flex items-center justify-end gap-2 pt-0.5">
-        {m.fresh && <span className="text-[12px] font-semibold text-lacivert">Yeni</span>}
-        <span className="num text-[15px] font-bold" title="Uygunluk puanı">
+        {m.fresh && <span className="text-[12px] font-semibold text-lacivert">{t("today.match.fresh")}</span>}
+        <span className="num text-[15px] font-bold" title={t("today.match.scoreTitle")}>
           {m.score}
         </span>
       </div>
@@ -265,22 +269,22 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
           <span className="text-ink">{m.company}</span>
           {m.city && <span>{m.city}</span>}
           <span>{sourceLabels[m.source] ?? m.source}</span>
-          {m.deadline && <span>Son tarih {formatDateTime(m.deadline)}</span>}
+          {m.deadline && <span>{t("today.match.deadline", { date: formatDateTime(m.deadline) })}</span>}
         </div>
         {m.verdict && <div className="mt-0.5 max-w-[72ch] text-[12px] text-subtle">{m.verdict}</div>}
       </button>
       <div className="flex shrink-0 items-center gap-1">
-        <Button size="sm" variant="primary" onClick={onPrepare} title="Başvuru paketi hazırla">
+        <Button size="sm" variant="primary" onClick={onPrepare} title={t("today.match.prepareTitle")}>
           <FileText size={12} />
-          Başvuru hazırla
+          {t("today.match.prepare")}
         </Button>
-        <Button size="sm" variant="outline" onClick={onSave} title="Kaydet">
+        <Button size="sm" variant="outline" onClick={onSave} title={t("common.save")}>
           <Bookmark size={12} />
-          Kaydet
+          {t("common.save")}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onHide} title="Gizle">
+        <Button size="sm" variant="ghost" onClick={onHide} title={t("today.match.hide")}>
           <EyeOff size={12} />
-          Gizle
+          {t("today.match.hide")}
         </Button>
       </div>
     </div>
@@ -289,6 +293,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
 
 /** Bugün: the landing screen. Everything here is read from local data; the only actions are triage buttons. */
 export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepare, onOpenSettings, onOpenTracker }: Props) {
+  const t = useT();
   const [data, setData] = useState<autopilot.Today | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
@@ -301,8 +306,8 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
 
   const load = useCallback(() => {
     TodayService.Get()
-      .then((t) => {
-        setData(t);
+      .then((td) => {
+        setData(td);
         setError("");
       })
       .catch((e) => setError(errText(e)));
@@ -318,8 +323,8 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
   useEffect(() => {
     if (!active) return;
     load();
-    const t = setInterval(load, 20000);
-    return () => clearInterval(t);
+    const timer = setInterval(load, 20000);
+    return () => clearInterval(timer);
   }, [active, load, refreshKey]);
 
   // Matching progress: poll while a run is active so the row shows it and the list reloads when it ends.
@@ -340,8 +345,8 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
     MatchService.GetSettings()
       .then((s) => setTopN(s.topN))
       .catch(() => {});
-    const t = setInterval(poll, scoring ? 1500 : 10000);
-    return () => clearInterval(t);
+    const timer = setInterval(poll, scoring ? 1500 : 10000);
+    return () => clearInterval(timer);
   }, [active, scoring, load]);
 
   const startScoring = () => {
@@ -362,7 +367,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
   const runNow = () => {
     setRunning(true);
     AutopilotService.RunNow()
-      .then(() => toast("Otomatik pilot çalışıyor…"))
+      .then(() => toast(t("today.autopilot.running")))
       .catch((e) => toast(errText(e), "error"))
       .finally(() => setTimeout(() => (setRunning(false), load()), 1500));
   };
@@ -370,7 +375,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
   const exportDigest = (format: "md" | "html") => {
     setExporting(format);
     TodayService.ExportDigest(format)
-      .then((r) => r.path && toast(`Haftalık özet kaydedildi: ${r.path}`))
+      .then((r) => r.path && toast(t("today.digest.saved", { path: r.path })))
       .catch((e) => toast(errText(e), "error"))
       .finally(() => setExporting(""));
   };
@@ -383,21 +388,21 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
     ...(dl?.week ?? []).map((it) => ({ it, late: false })),
   ];
   const since = data?.since;
-  const todayLabel = new Intl.DateTimeFormat("tr-TR", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+  const todayLabel = fmtDate(new Date(), { weekday: "long", day: "numeric", month: "long" });
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-3 border-b border-grid px-6", headerClass)} style={dragStyle}>
-        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Bugün</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("today.title")}</h1>
         <span className="text-[13px] text-muted">{todayLabel}</span>
         {error && <span className="text-[13px] text-risk">{error}</span>}
         <div className="ml-auto flex items-center gap-1" style={noDragStyle}>
-          <span className="mr-1 text-[12px] text-muted">Haftalık özeti kaydet</span>
-          <Button size="sm" variant="outline" disabled={!!exporting} onClick={() => exportDigest("md")} title="Markdown dosyası olarak kaydet">
+          <span className="mr-1 text-[12px] text-muted">{t("today.digest.label")}</span>
+          <Button size="sm" variant="outline" disabled={!!exporting} onClick={() => exportDigest("md")} title={t("today.digest.mdTitle")}>
             {exporting === "md" ? <Loader2 size={12} className="animate-spin" /> : <FileDown size={12} />}
             Markdown
           </Button>
-          <Button size="sm" variant="outline" disabled={!!exporting} onClick={() => exportDigest("html")} title="HTML dosyası olarak kaydet">
+          <Button size="sm" variant="outline" disabled={!!exporting} onClick={() => exportDigest("html")} title={t("today.digest.htmlTitle")}>
             {exporting === "html" ? <Loader2 size={12} className="animate-spin" /> : <FileDown size={12} />}
             HTML
           </Button>
@@ -409,37 +414,37 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
           <div className="flex flex-wrap items-end gap-x-10 gap-y-3 pt-6">
             <div className="flex items-end gap-3">
               <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? matches.length : "–"}</span>
-              <span className="pb-1 text-[15px] font-semibold">yeni ve uygun ilan</span>
+              <span className="pb-1 text-[15px] font-semibold">{t("today.hero.label")}</span>
             </div>
             {data && (
               <dl className="flex gap-8 pb-1 text-[13px]">
                 <div>
-                  <dt className="text-[12px] text-muted">Dönem</dt>
-                  <dd>Son 7 gün</dd>
+                  <dt className="text-[12px] text-muted">{t("today.hero.period")}</dt>
+                  <dd>{t("today.hero.last7")}</dd>
                 </div>
                 <div>
-                  <dt className="text-[12px] text-muted">Eşik</dt>
-                  <dd>Puan {data.threshold} ve üzeri</dd>
+                  <dt className="text-[12px] text-muted">{t("today.hero.threshold")}</dt>
+                  <dd>{t("today.hero.thresholdValue", { n: data.threshold })}</dd>
                 </div>
                 {since && (
                   <div>
-                    <dt className="text-[12px] text-muted">Dünden beri</dt>
-                    <dd>{since.newJobs} yeni ilan</dd>
+                    <dt className="text-[12px] text-muted">{t("today.since.title")}</dt>
+                    <dd>{t("today.since.newJobs", { count: since.newJobs })}</dd>
                   </div>
                 )}
               </dl>
             )}
           </div>
 
-          <Section title="Yeni ve uygun">
+          <Section title={t("today.matches.title")}>
             {data && data.unscored > 0 && (
               <UnscoredRow data={data} progress={matchProg} topN={topN} busy={starting} onStart={startScoring} onOpenSettings={onOpenSettings} />
             )}
             {data && matches.length === 0 && (
               <Empty>
                 {data.unscored > 0
-                  ? "Puanlanmış ve henüz ele almadığın uygun ilan yok."
-                  : "Bekleyen uygun ilan yok. Puanlanmış ve henüz ele almadığın ilanlar burada görünür; yeni ilanlar geldikçe otomatik pilot ya da Gelen Kutusu'ndaki “Eşleştir” puan verir."}
+                  ? t("today.matches.noneScored")
+                  : t("today.matches.none")}
               </Empty>
             )}
             {matches.map((m) => (
@@ -455,20 +460,20 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
           </Section>
 
           <Section
-            title="Bu hafta son gün"
+            title={t("today.deadlines.title")}
             right={
               <Button size="sm" variant="ghost" onClick={onOpenTracker}>
-                Takip'te aç
+                {t("today.deadlines.openTracker")}
               </Button>
             }
           >
-            {data && due.length === 0 && <Empty>Bu hafta son tarih ya da sonraki adım yok.</Empty>}
+            {data && due.length === 0 && <Empty>{t("today.deadlines.none")}</Empty>}
             {due.map(({ it, late }) => (
               <button
                 key={`${it.kind}-${it.jobId}-${it.at}`}
                 type="button"
                 onClick={() => onOpenJob(it.jobId, it.title, it.state)}
-                title="Gelen Kutusu'nda aç"
+                title={t("today.openInInbox")}
                 className={cn(rowClass, "w-full cursor-default text-left text-[13px] hover:bg-hover")}
               >
                 <span className={cn("flex items-center justify-end gap-2 text-right", late ? "font-semibold text-risk" : "text-ink")}>
@@ -485,21 +490,21 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
             ))}
           </Section>
 
-          {studentMode && <Section title="Açılacak programlar">
-            {progsErr && <Empty>Programlar yüklenemedi: {progsErr}</Empty>}
-            {!progsErr && progs.length === 0 && <Empty>Önümüzdeki 30 günde açılacak ya da kapanacak program yok.</Empty>}
+          {studentMode && <Section title={t("today.programs.title")}>
+            {progsErr && <Empty>{t("today.programs.loadError", { error: progsErr })}</Empty>}
+            {!progsErr && progs.length === 0 && <Empty>{t("today.programs.none")}</Empty>}
             {progs.map(({ v, kind, days }) => (
               <div key={v.program.id} className={cn(rowClass, "text-[13px]")}>
                 <span className={cn("text-right", kind === "closing" ? "font-semibold text-warning" : "text-ink")}>
-                  {inDays(days, kind === "closing" ? "kapanıyor" : "açılıyor")}
+                  {programWhen(t, days, kind === "closing")}
                 </span>
                 <span className="flex min-w-0 gap-x-3 truncate">
                   <span className="font-semibold">{v.program.name}</span>
                   <span className="text-muted">{v.program.company}</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  {v.window.confidence !== "verified" && <Badge tone="outline">Tahmini</Badge>}
-                  <Badge tone={kind === "opens-soon" ? "outline" : "accent"}>{kind === "opens-soon" ? "Takipte değil" : "Takipte"}</Badge>
+                  {v.window.confidence !== "verified" && <Badge tone="outline">{t("today.programs.estimated")}</Badge>}
+                  <Badge tone={kind === "opens-soon" ? "outline" : "accent"}>{kind === "opens-soon" ? t("today.programs.notTracked") : t("today.programs.tracked")}</Badge>
                 </span>
               </div>
             ))}
@@ -508,13 +513,13 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
           {data && <AutopilotSection st={data.autopilot} onRun={runNow} onOpenSettings={onOpenSettings} running={running} />}
 
           {since && (
-            <Section title="Dünden beri">
+            <Section title={t("today.since.title")}>
               <div className={cn(rowClass, "items-start text-[13px]")}>
                 <span className="text-right font-semibold">{since.newJobs}</span>
                 <div className="min-w-0">
-                  <span>yeni ilan</span>
+                  <span>{t("today.since.newJobsLabel")}</span>
                   {(since.bySource ?? []).length > 0 && (
-                    <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-[12px]" aria-label="Kaynağa göre">
+                    <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-[12px]" aria-label={t("today.since.bySource")}>
                       {(since.bySource ?? []).map((s) => (
                         <li key={s.source} className="flex gap-1.5">
                           <span className="text-muted">{sourceLabels[s.source] ?? s.source}</span>
@@ -528,7 +533,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
               </div>
               {(since.closedSaved ?? []).length > 0 ? (
                 <>
-                  <div className="pt-3 pb-1 text-[13px] font-semibold text-warning">Kaydettiğin ilanlardan kapananlar</div>
+                  <div className="pt-3 pb-1 text-[13px] font-semibold text-warning">{t("today.since.closedSaved")}</div>
                   {(since.closedSaved ?? []).map((c) => (
                     <button
                       key={c.id}
@@ -546,7 +551,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
                   ))}
                 </>
               ) : (
-                <Empty>Kaydettiğin ilanların hiçbiri kapanmadı.</Empty>
+                <Empty>{t("today.since.noneClosed")}</Empty>
               )}
             </Section>
           )}

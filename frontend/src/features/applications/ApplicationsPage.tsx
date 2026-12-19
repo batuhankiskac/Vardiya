@@ -3,6 +3,7 @@ import { FileText, Loader2 } from "lucide-react";
 import { ApplyService, SystemService, model } from "../../lib/api";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { ScrollArea } from "../../components/ui/scroll-area";
+import { useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { formatDate, relativeTime } from "../../lib/format";
@@ -12,7 +13,7 @@ import { PackageScreen } from "./PackageScreen";
 import { variantLabel } from "./shared";
 
 const statusTone: Record<string, BadgeTone> = { draft: "neutral", ready: "accent", applied: "success" };
-const statusLabel: Record<string, string> = { draft: "Taslak", ready: "Hazır", applied: "Başvuruldu" };
+const statusKey = { draft: "applications.list.statusDraft", ready: "applications.list.statusReady", applied: "applications.list.statusApplied" } as const;
 
 interface Props {
   /** Job whose package is open (null = the list). */
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenSettings, onOpenInbox, onChanged }: Props) {
+  const t = useT();
   const [rows, setRows] = useState<model.ApplicationSummary[] | null>(null);
   const [error, setError] = useState("");
 
@@ -62,25 +64,25 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-baseline gap-3 border-b border-grid px-6", headerClass)} style={dragStyle}>
-        <h1 className="text-[24px] leading-none font-[750] tracking-tight">Başvurular</h1>
-        {rows && <span className="text-[13px] text-muted">{rows.length} paket</span>}
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("applications.list.title")}</h1>
+        {rows && <span className="text-[13px] text-muted">{t("applications.list.packages", { count: rows.length })}</span>}
       </div>
       <ScrollArea className="flex-1">
         <div className="max-w-[1040px] px-6 pb-12">
-          {error && <p className="selectable mt-3 text-[13px] text-risk">Başvurular yüklenemedi: {error}</p>}
+          {error && <p className="selectable mt-3 text-[13px] text-risk">{t("applications.list.loadError", { error })}</p>}
           {rows === null && (
             <div className="flex items-center gap-2 py-8 text-[13px] text-subtle">
               <Loader2 size={14} className="animate-spin" />
-              Yükleniyor…
+              {t("common.loading")}
             </div>
           )}
           {rows && rows.length === 0 && (
             <div className="flex min-h-[320px]">
               <EmptyState
                 icon={<FileText size={20} strokeWidth={1.5} />}
-                title="Henüz başvuru paketi yok"
-                hint="Gelen Kutusu'nda bir ilan seç ve “Başvuru hazırla”ya bas; CV'n ve ön yazın ilana göre hazırlanır."
-                action={onOpenInbox ? { label: "Gelen Kutusu'na git", onClick: onOpenInbox } : undefined}
+                title={t("applications.list.emptyTitle")}
+                hint={t("applications.list.emptyHint")}
+                action={onOpenInbox ? { label: t("applications.list.goInbox"), onClick: onOpenInbox } : undefined}
               />
             </div>
           )}
@@ -92,14 +94,14 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
                     <div className="truncate text-[13px] font-semibold">{r.title}</div>
                     <div className="flex gap-3 truncate text-[12px] text-muted">
                       <span className="text-ink">{r.company}</span>
-                      <span className="text-subtle" title="Bu paketin kullanıldığı profil varyantı">
+                      <span className="text-subtle" title={t("applications.list.variantTitle")}>
                         {variantLabel(r.profileVariant)}
                       </span>
-                      {r.deadlineAt && <span>Son başvuru {formatDate(r.deadlineAt)}</span>}
+                      {r.deadlineAt && <span>{t("applications.list.deadline", { date: formatDate(r.deadlineAt) })}</span>}
                     </div>
                   </div>
                   <Badge tone="outline">{r.lang === "tr" ? "TR" : "EN"}</Badge>
-                  <Badge tone={statusTone[r.status] ?? "neutral"}>{statusLabel[r.status] ?? r.status}</Badge>
+                  <Badge tone={statusTone[r.status] ?? "neutral"}>{r.status in statusKey ? t(statusKey[r.status as keyof typeof statusKey]) : r.status}</Badge>
                   <span className="w-[84px] text-right text-[12px] text-muted">{relativeTime(r.updatedAt)}</span>
                   <span
                     role="link"
@@ -109,7 +111,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
                       if (r.url) SystemService.OpenURL(r.url).catch(() => {});
                     }}
                   >
-                    İlan
+                    {t("applications.list.posting")}
                   </span>
                 </button>
               </li>

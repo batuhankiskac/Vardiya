@@ -4,29 +4,25 @@ import { cn } from "../../lib/cn";
 import { stateLabels } from "../../lib/labels";
 import { Badge } from "../../components/ui/badge";
 import { relativeTime } from "../../lib/format";
+import { intlLocale, useT } from "../../i18n";
 import type { TrackedJob } from "./api";
 import { isOverdue, whenLabel } from "./time";
 import { boardStates } from "./BoardView";
 
 type Key = "company" | "title" | "state" | "deadline" | "nextActionAt" | "stateChangedAt";
 
-const columns: Array<{ key: Key; label: string }> = [
-  { key: "company", label: "Firma" },
-  { key: "title", label: "İlan" },
-  { key: "state", label: "Durum" },
-  { key: "deadline", label: "Son başvuru" },
-  { key: "nextActionAt", label: "Sonraki adım" },
-  { key: "stateChangedAt", label: "Güncellendi" },
-];
+const columnKeys: Key[] = ["company", "title", "state", "deadline", "nextActionAt", "stateChangedAt"];
 
 /** Sort value; empty dates sort last in both directions (handled in compare). */
 function value(j: TrackedJob, k: Key): string | number {
   if (k === "state") return boardStates.indexOf(j.state as (typeof boardStates)[number]);
-  if (k === "company" || k === "title") return j[k].toLocaleLowerCase("tr");
+  if (k === "company" || k === "title") return j[k].toLocaleLowerCase(intlLocale());
   return j[k];
 }
 
 export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; selectedId: number | null; onSelect: (id: number) => void }) {
+  const t = useT();
+  const columns = columnKeys.map((key) => ({ key, label: t(`tracker.table.${key}`) }));
   const [key, setKey] = useState<Key>("stateChangedAt");
   const [asc, setAsc] = useState(false);
   const rows = useMemo(() => {
@@ -85,7 +81,7 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
               <td className={cn("py-2 pr-3", isOverdue(j.nextActionAt) ? "font-semibold text-risk" : "text-muted")}>
                 {j.nextActionAt && (
                   <span className="flex gap-2">
-                    <span>{j.nextAction || "Sonraki adım"}</span>
+                    <span>{j.nextAction || t("tracker.table.nextActionFallback")}</span>
                     <span>{whenLabel(j.nextActionAt)}</span>
                   </span>
                 )}
@@ -95,7 +91,7 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && <p className="py-8 text-[13px] text-muted">Henüz takip edilen ilan yok. Gelen Kutusu'nda bir ilanı kaydet; burada görünür.</p>}
+      {rows.length === 0 && <p className="py-8 text-[13px] text-muted">{t("tracker.table.empty")}</p>}
     </div>
   );
 }

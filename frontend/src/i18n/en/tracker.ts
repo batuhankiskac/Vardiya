@@ -1,4 +1,70 @@
 import type { Messages } from "../types";
 import type trTracker from "../tr/tracker";
 
-export default {} satisfies Messages<typeof trTracker>;
+export default {
+  title: "Tracker",
+  openJob: "Go to job",
+  views: { board: "Board", table: "Table", deadlines: "Deadlines" },
+  calendar: {
+    export: "Export calendar (.ics)",
+    saved: { one: "Calendar saved: {path} ({count} event)", other: "Calendar saved: {path} ({count} events)" },
+    cancelled: "Export cancelled.",
+  },
+  when: { today: "Today", tomorrow: "Tomorrow", yesterday: "Yesterday" },
+  date: { day: "Day", month: "Month", year: "Year" },
+  weekly: { title: "This week", applied: "Applications sent", responses: "Responses", interviews: "Interviews", offers: "Offers" },
+  background: {
+    title: "Run in the background",
+    hint: "When you close the window the app stays in the system tray, and deadline and next-step notifications keep coming. To quit, choose \"Quit\" from the tray menu.",
+  },
+  deadlines: {
+    overdue: "Overdue",
+    today: "Today",
+    week: "This week",
+    later: "Later",
+    none: "No upcoming deadlines or next steps. Add an application deadline or a next step in a job's Tracking section.",
+  },
+  table: {
+    company: "Company",
+    title: "Job",
+    state: "Status",
+    deadline: "Deadline",
+    nextActionAt: "Next step",
+    stateChangedAt: "Updated",
+    nextActionFallback: "Next step",
+    empty: "No tracked jobs yet. Save a job in the Inbox and it shows up here.",
+  },
+  email: {
+    kind: { interview: "Interview", offer: "Offer", rejected: "Rejected", received: "Received" },
+    scanned: "Emails scanned: {scanned}. Responses found: {detected}.",
+    scannedUpdated: "Emails scanned: {scanned}. Responses found: {detected}. Tracking updated: {updated}.",
+    off: "Email responses are off: connect your account in Inbox, \"Add by email\", IMAP section.",
+    title: "Email responses",
+    last: "last {n}",
+    scan: "Scan for responses",
+    none: "No application responses found yet. The scan looks at emails from the last 30 days; Interview, Offer and Rejected responses update tracking automatically.",
+    unmatched: "Unmatched response",
+  },
+  board: {
+    scoreTitle: "Match score",
+    deadline: "Deadline {when}",
+    hasNotes: "Has notes",
+    openLaneTitle: "{state} (0): open",
+    openLaneAria: "{state}, 0 jobs. Open the lane",
+    empty: "Save a job in the Inbox and it shows up here.",
+  },
+  box: {
+    state: "Status",
+    nextAction: "Next step",
+    nextActionPlaceholder: "e.g. Interview, technical task",
+    when: "When",
+    deadline: "Deadline",
+    fromPosting: "(from the posting: {date})",
+    contact: "Contact",
+    contactPlaceholder: "e.g. Jane D., HR",
+    notes: "Notes",
+    notesPlaceholder: "Free-form notes",
+    history: "History",
+    fromState: "from status",
+  },
+} satisfies Messages<typeof trTracker>;

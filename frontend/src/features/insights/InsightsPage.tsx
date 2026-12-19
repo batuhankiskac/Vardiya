@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cn } from "../../lib/cn";
+import { useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { Tabs } from "../../components/ui/tabs";
 import { ScrollArea } from "../../components/ui/scroll-area";
@@ -11,13 +12,6 @@ import { SalaryTab } from "./SalaryTab";
 
 type Tab = "skills" | "plans" | "market" | "salary" | "funnel";
 
-const tabs: Array<{ id: Tab; label: string }> = [
-  { id: "skills", label: "Beceriler" },
-  { id: "plans", label: "Öğrenme planları" },
-  { id: "market", label: "Piyasa" },
-  { id: "salary", label: "Maaşlar" },
-  { id: "funnel", label: "Huni" },
-];
 
 interface Props {
   active: boolean;
@@ -27,13 +21,21 @@ interface Props {
 }
 
 export function InsightsPage({ active, onOpenJob, onOpenInbox }: Props) {
+  const t = useT();
+  const tabs: Array<{ id: Tab; label: string }> = [
+    { id: "skills", label: t("insights.tabs.skills") },
+    { id: "plans", label: t("insights.tabs.plans") },
+    { id: "market", label: t("insights.tabs.market") },
+    { id: "salary", label: t("insights.tabs.salary") },
+    { id: "funnel", label: t("insights.tabs.funnel") },
+  ];
   const [tab, setTab] = useState<Tab>("skills");
   const [request, setRequest] = useState<PlanRequest | null>(null);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className={cn("flex shrink-0 items-center gap-2 px-6", headerClass)} style={dragStyle}>
-        <h1 className="text-[24px] leading-none font-[750] tracking-tight">İçgörüler</h1>
+        <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("insights.title")}</h1>
       </div>
       <Tabs className="shrink-0 px-6" items={tabs} value={tab} onChange={setTab} />
       <ScrollArea className="flex-1">
