@@ -29,8 +29,14 @@ cask "vardiya" do
 
   app "vardiya.app", target: "Vardiya.app"
 
-  postflight_steps do
-    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/Vardiya.app"], must_succeed: false
+  # Legacy `postflight` on purpose: declarative postflight_steps cannot see
+  # `appdir` (Homebrew 7), and `brew install --appdir=...` must keep working.
+  # `brew style` flags this (Cask/InstallSteps); that only matters for the
+  # official tap. Revisit when Homebrew offers an appdir base for steps.
+  postflight do
+    system_command "/usr/bin/xattr",
+                   args: ["-dr", "com.apple.quarantine", "#{appdir}/Vardiya.app"],
+                   sudo: false
   end
 
   zap trash: [
