@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 )
@@ -424,7 +425,7 @@ func (s *Store) setUserRequirement(ctx context.Context, id int64, field, value s
 		} else {
 			g, err := strconv.ParseFloat(v, 64)
 			if err != nil || g < 0 || g > 100 {
-				return fmt.Errorf("not ortalaması geçersiz: %q", value)
+				return i18n.NewError("store.invalidGpa", value)
 			}
 			r.GPAMin = g
 		}

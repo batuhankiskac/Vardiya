@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -147,30 +148,30 @@ func DefaultScoringConfig() ScoringConfig {
 // the cap in [1,100] (cap 0 would zero every missed must-have).
 func (c ScoringConfig) Validate() error {
 	if !(c.Must > 0) || math.IsInf(c.Must, 0) {
-		return fmt.Errorf("şart (must) ağırlığı 0'dan büyük olmalı")
+		return i18n.NewError("match.rubric.must")
 	}
 	if !(c.Should > 0) || math.IsInf(c.Should, 0) {
-		return fmt.Errorf("beklenen (should) ağırlığı 0'dan büyük olmalı")
+		return i18n.NewError("match.rubric.should")
 	}
 	if !(c.Nice > 0) || math.IsInf(c.Nice, 0) {
-		return fmt.Errorf("artı (nice) ağırlığı 0'dan büyük olmalı")
+		return i18n.NewError("match.rubric.nice")
 	}
 	statuses := []struct {
 		name  string
 		value float64
 	}{
-		{"karşılandı (met)", c.Met},
-		{"kısmen (partial)", c.Partial},
-		{"bilinmiyor (unknown)", c.Unknown},
-		{"karşılanmadı (not_met)", c.NotMet},
+		{i18n.L("match.rubric.met"), c.Met},
+		{i18n.L("match.rubric.partial"), c.Partial},
+		{i18n.L("match.rubric.unknown"), c.Unknown},
+		{i18n.L("match.rubric.notMet"), c.NotMet},
 	}
 	for _, s := range statuses {
 		if !(s.value >= 0 && s.value <= 1) {
-			return fmt.Errorf("%s durum değeri 0 ile 1 arasında olmalı", s.name)
+			return i18n.NewError("match.rubric.range", s.name)
 		}
 	}
 	if c.Cap < 1 || c.Cap > 100 {
-		return fmt.Errorf("puan sınırı 1 ile 100 arasında olmalı")
+		return i18n.NewError("match.rubric.cap")
 	}
 	return nil
 }
@@ -288,7 +289,7 @@ func buildRows(r rubricResult, valid map[string]bool) []model.RubricRow {
 		}
 		if (row.Status == "met" || row.Status == "partial") && len(row.FactIDs) == 0 {
 			row.Status = "unknown"
-			row.Note = strings.TrimSpace(row.Note + " (profilde kanıt bulunamadı)")
+			row.Note = strings.TrimSpace(row.Note + " (" + i18n.L("match.note.noEvidence") + ")")
 		}
 		if row.Text == "" {
 			continue

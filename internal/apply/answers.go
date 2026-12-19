@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -119,14 +120,14 @@ func profileAnswerFor(p *profile.Profile, key, lang string) (text, note string) 
 	switch key {
 	case QSalary:
 		if pr.SalaryExpectation != "" {
-			return pr.SalaryExpectation, "Profildeki maaş beklentinden (Tercihler)."
+			return pr.SalaryExpectation, i18n.L("apply.note.salaryFromProfile")
 		}
-		return "", "Beklentini sen yaz ya da Profil > Tercihler'e ekle: uygulama maaş önermez."
+		return "", i18n.L("apply.note.salaryMissing")
 	case QNoticePeriod:
 		if pr.NoticePeriod != "" {
-			return pick("İhbar sürem: "+pr.NoticePeriod+".", "My notice period is "+pr.NoticePeriod+"."), "Profildeki ihbar süresinden."
+			return pick("İhbar sürem: "+pr.NoticePeriod+".", "My notice period is "+pr.NoticePeriod+"."), i18n.L("apply.note.noticeFromProfile")
 		}
-		return "", "Profilde ihbar süresi yok: Profil > Tercihler'e ekle ya da elle yaz."
+		return "", i18n.L("apply.note.noticeMissing")
 	case QDrivingLicence:
 		var parts []string
 		for _, l := range p.Licences {
@@ -140,29 +141,29 @@ func profileAnswerFor(p *profile.Profile, key, lang string) (text, note string) 
 			}
 		}
 		if len(parts) == 0 {
-			return "", "Profilde sürücü belgesi yok: varsa Profil > Ehliyet ve lisanslar'a ekle."
+			return "", i18n.L("apply.note.licenceMissing")
 		}
-		return pick("Evet, "+strings.Join(parts, ", ")+" sürücü belgem var.", "Yes, I hold a driving licence ("+strings.Join(parts, ", ")+")."), "Profildeki ehliyet bilgisinden."
+		return pick("Evet, "+strings.Join(parts, ", ")+" sürücü belgem var.", "Yes, I hold a driving licence ("+strings.Join(parts, ", ")+")."), i18n.L("apply.note.licenceFromProfile")
 	case QMilitary:
 		if s := p.Basics.MilitaryStatus; s != "" {
-			return s, "Profildeki askerlik durumundan (kendi yazdığın metin)."
+			return s, i18n.L("apply.note.militaryFromProfile")
 		}
-		return "", "Profilde askerlik durumu yok: gerekiyorsa elle yaz."
+		return "", i18n.L("apply.note.militaryMissing")
 	case QRelocation:
 		if pr.WillingToRelocate {
-			return pick("Evet, şehir değiştirmeye açığım.", "Yes, I am willing to relocate."), "Profildeki tercihten."
+			return pick("Evet, şehir değiştirmeye açığım.", "Yes, I am willing to relocate."), i18n.L("apply.note.preferenceFromProfile")
 		}
-		return "", "Profilde taşınma tercihi işaretli değil: cevabı sen yaz."
+		return "", i18n.L("apply.note.relocationMissing")
 	case QTravel:
 		if pr.WillingToTravel {
-			return pick("Evet, iş için seyahat edebilirim.", "Yes, I am willing to travel for work."), "Profildeki tercihten."
+			return pick("Evet, iş için seyahat edebilirim.", "Yes, I am willing to travel for work."), i18n.L("apply.note.preferenceFromProfile")
 		}
-		return "", "Profilde seyahat tercihi işaretli değil: cevabı sen yaz."
+		return "", i18n.L("apply.note.travelMissing")
 	case QShiftWork:
 		if pr.ShiftWorkOK {
-			return pick("Evet, vardiyalı çalışabilirim.", "Yes, I can work shifts."), "Profildeki tercihten."
+			return pick("Evet, vardiyalı çalışabilirim.", "Yes, I can work shifts."), i18n.L("apply.note.preferenceFromProfile")
 		}
-		return "", "Profilde vardiyalı çalışma tercihi işaretli değil: cevabı sen yaz."
+		return "", i18n.L("apply.note.shiftMissing")
 	}
 	return "", ""
 }
@@ -200,9 +201,9 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 		case QAvailability:
 			if t := availabilityAnswer(p, j, lang, now); t != "" {
 				item.Text, item.Source = t, SourceProfile
-				item.Note = "Profildeki tercihlerinden (en erken başlangıç, ihbar süresi, staj süresi)."
+				item.Note = i18n.L("apply.note.availabilityFromProfile")
 			} else {
-				item.Note = "Profilde başlangıç tarihi yok: Profil > Tercihler'e ekle ya da elle yaz."
+				item.Note = i18n.L("apply.note.startMissing")
 			}
 		default:
 			gen = append(gen, q)
@@ -383,7 +384,7 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 			}
 			text := strings.TrimSpace(a.Text)
 			if text == "" {
-				out[i].Note = "İlanda somut bir dayanak yok: kendi cümleni yaz."
+				out[i].Note = i18n.L("apply.note.noGrounds")
 				break
 			}
 			out[i].Text, out[i].Source = text, SourceGenerated
@@ -406,7 +407,7 @@ func AnswerFlags(p *profile.Profile, j model.Job, a AnswerItem) []Flag {
 	}
 	fl := Check(NewLexicon(p), a.Text, letterCorpus(p, a.FactIDs, j))
 	if n := WordCount(a.Text); n > MaxAnswerWords+30 {
-		fl = append(fl, Flag{FlagLength, SevWarn, fmt.Sprint(n), fmt.Sprintf("%d kelime: form cevabı için uzun.", n)})
+		fl = append(fl, Flag{FlagLength, SevWarn, fmt.Sprint(n), i18n.L("apply.wordsTooLongForA", n)})
 	}
 	return fl
 }

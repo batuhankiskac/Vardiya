@@ -15,6 +15,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
 )
 
@@ -26,24 +27,24 @@ const maxDocXMLBytes = 50 << 20
 
 // ErrUnsupported is returned for file types the importer cannot read. The
 // message is user-facing Turkish.
-var ErrUnsupported = errors.New("bu dosya türü okunamıyor; PDF, DOCX ya da TXT seç")
+var ErrUnsupported = i18n.NewError("doctext.thisFileTypeCannotBe")
 
 // Extract returns the plain text of a CV file and the method used
 // ("pdftotext", "go-pdf", "docx" or "text"). The type is chosen by the file
 // extension, falling back to content sniffing (PDF magic, zip magic).
 func Extract(ctx context.Context, name string, data []byte) (text, method string, err error) {
 	if len(data) == 0 {
-		return "", "", errors.New("dosya boş")
+		return "", "", i18n.NewError("doctext.theFileIsEmpty")
 	}
 	if len(data) > MaxFileBytes {
-		return "", "", fmt.Errorf("dosya çok büyük (en fazla %d MB)", MaxFileBytes>>20)
+		return "", "", i18n.NewError("doctext.theFileIsTooLarge", MaxFileBytes>>20)
 	}
 	ext := strings.ToLower(filepath.Ext(name))
 	switch {
 	case ext == ".pdf" || bytes.HasPrefix(data, []byte("%PDF")):
 		t, m, err := pdftext.Extract(ctx, data)
 		if err != nil {
-			return "", m, fmt.Errorf("PDF okunamadı: %w", err)
+			return "", m, fmt.Errorf(i18n.L("doctext.couldNotReadThePdf"), err)
 		}
 		return clean(t), m, nil
 	case ext == ".docx" || (ext == "" && bytes.HasPrefix(data, []byte("PK\x03\x04"))):
@@ -53,7 +54,7 @@ func Extract(ctx context.Context, name string, data []byte) (text, method string
 		}
 		return clean(t), "docx", nil
 	case ext == ".doc":
-		return "", "", errors.New("eski .doc biçimi okunamıyor; Word'de DOCX ya da PDF olarak kaydedip yeniden dene")
+		return "", "", i18n.NewError("doctext.theOldDocFormatCannot")
 	case ext == ".txt" || ext == ".md" || ext == ".text" || ext == "":
 		return clean(decodeText(data)), "text", nil
 	}
@@ -65,7 +66,7 @@ func Extract(ctx context.Context, name string, data []byte) (text, method string
 func Docx(data []byte) (string, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return "", errors.New("DOCX dosyası açılamadı (bozuk ya da DOCX değil)")
+		return "", i18n.NewError("doctext.couldNotOpenTheDocx")
 	}
 	var doc *zip.File
 	for _, f := range zr.File {
@@ -75,7 +76,7 @@ func Docx(data []byte) (string, error) {
 		}
 	}
 	if doc == nil {
-		return "", errors.New("DOCX içinde belge metni bulunamadı")
+		return "", i18n.NewError("doctext.noDocumentTextFoundIn")
 	}
 	rc, err := doc.Open()
 	if err != nil {
@@ -98,7 +99,7 @@ func docxBody(r io.Reader) (string, error) {
 			break
 		}
 		if err != nil {
-			return "", errors.New("DOCX belge metni okunamadı")
+			return "", i18n.NewError("doctext.couldNotReadTheDocx")
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:

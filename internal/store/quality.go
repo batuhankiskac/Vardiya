@@ -4,9 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/quality"
 )
@@ -231,7 +231,7 @@ func (s *Store) Duplicates(ctx context.Context, id int64) (DuplicateInfo, error)
 // away would hide work the user did.
 func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) error {
 	if dupID == intoID {
-		return errors.New("bir ilan kendisiyle birleştirilemez")
+		return i18n.NewError("store.aJobCannotBeMerged")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -249,13 +249,13 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	switch model.UserState(state) {
 	case model.StateNew, model.StateSaved, model.StateHidden:
 	default:
-		return fmt.Errorf("bu ilan takipte (%s); birleştirilemez", state)
+		return i18n.NewError("store.thisJobIsTrackedIt", state)
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications WHERE job_id = ?`, dupID).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
-		return errors.New("bu ilan için başvuru paketi var; birleştirilemez")
+		return i18n.NewError("store.thisJobHasAnApplication")
 	}
 	// The target may itself be merged away: follow it to the kept row.
 	var target int64
@@ -263,7 +263,7 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		intoID = target
 	}
 	if dupID == intoID {
-		return errors.New("bu ilanlar zaten birleştirilmiş")
+		return i18n.NewError("store.theseJobsAreAlreadyMerged")
 	}
 	// Whatever was merged into the duplicate follows it.
 	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ? WHERE into_id = ?`, intoID, dupID); err != nil {

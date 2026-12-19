@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -48,9 +49,9 @@ func WeakBullets(p *Profile) []WeakBullet {
 			hasNum := strings.IndexFunc(b.Text, unicode.IsDigit) >= 0
 			switch {
 			case n <= 8:
-				out = append(out, WeakBullet{b.ID, item, b.Text, n, b.Tech, "Çok kısa"})
+				out = append(out, WeakBullet{b.ID, item, b.Text, n, b.Tech, i18n.L("profile.weak.short")})
 			case n <= 14 && !hasNum:
-				out = append(out, WeakBullet{b.ID, item, b.Text, n, b.Tech, "Sayı veya sonuç yok"})
+				out = append(out, WeakBullet{b.ID, item, b.Text, n, b.Tech, i18n.L("profile.weak.noNumber")})
 			}
 		}
 	}
@@ -69,10 +70,10 @@ func WeakBullets(p *Profile) []WeakBullet {
 // DefaultQuestions are asked when the model cannot tailor them.
 func DefaultQuestions() []string {
 	return []string{
-		"Bu işte rolün neydi: tek başına mı yaptın, ekiple mi; sorumluluğun neydi?",
-		"Ölçek neydi (kullanıcı, müşteri, veri, satır, süre, ekip büyüklüğü)?",
-		"Ortaya ne çıktı: sonuç, iyileşme ya da somut bir çıktı var mı?",
-		"Varsa sayısal bir değer ver (yüzde, süre, adet, sıra).",
+		i18n.L("profile.question1"),
+		i18n.L("profile.question2"),
+		i18n.L("profile.question3"),
+		i18n.L("profile.question4"),
 	}
 }
 
@@ -334,7 +335,7 @@ func AddStrengthened(p *Profile, accepted []Strengthened) ([]string, error) {
 		}
 		dst := find(a.BulletID)
 		if dst == nil {
-			return nil, fmt.Errorf("madde bulunamadı: %s", a.BulletID)
+			return nil, i18n.NewError("profile.bulletNotFound", a.BulletID)
 		}
 		*dst = append(*dst, Bullet{Text: a.Text, Tech: a.Tech, Evidence: a.Evidence, Supersedes: a.BulletID})
 	}

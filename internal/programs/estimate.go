@@ -3,6 +3,8 @@ package programs
 import (
 	"sort"
 	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // Resolve returns the application window of p for year, in order of trust:
@@ -29,7 +31,7 @@ func Resolve(p Program, year int, loc *time.Location) Window {
 			continue
 		}
 		delta := year - w.Year
-		return Window{Year: year, Open: shift(w.Open, delta, loc), Close: shift(w.Close, delta, loc), Confidence: Estimated, Source: "geçen yıl"}
+		return Window{Year: year, Open: shift(w.Open, delta, loc), Close: shift(w.Close, delta, loc), Confidence: Estimated, Source: i18n.L("programs.source.lastYear")}
 	}
 	if p.StartMonth >= 1 && p.StartMonth <= 12 {
 		end := p.EndMonth
@@ -43,7 +45,7 @@ func Resolve(p Program, year int, loc *time.Location) Window {
 		open := time.Date(year, time.Month(p.StartMonth), 1, 0, 0, 0, 0, loc)
 		// Day 0 of the next month is the last day of end month.
 		cl := time.Date(closeYear, time.Month(end)+1, 0, 0, 0, 0, 0, loc)
-		return Window{Year: year, Open: open.Format(DateLayout), Close: cl.Format(DateLayout), Confidence: Estimated, Source: "tipik dönem"}
+		return Window{Year: year, Open: open.Format(DateLayout), Close: cl.Format(DateLayout), Confidence: Estimated, Source: i18n.L("programs.source.typical")}
 	}
 	return Window{}
 }

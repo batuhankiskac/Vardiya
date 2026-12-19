@@ -9,7 +9,7 @@ package pdftext
 import (
 	"bytes"
 	"context"
-	"errors"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"math"
 	"os"
@@ -89,7 +89,7 @@ func viaGo(data []byte) (string, error) {
 		sb.WriteString("\n")
 	}
 	if strings.TrimSpace(sb.String()) == "" {
-		return "", errors.New("PDF'den metin çıkarılamadı")
+		return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 	}
 	return sb.String(), nil
 }

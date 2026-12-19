@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 )
 
@@ -56,29 +57,29 @@ func HasErrors(issues []Issue) bool {
 // Validate checks a normalized profile. It never mutates p.
 func Validate(p *Profile) []Issue {
 	var out []Issue
-	add := func(sev, path, format string, a ...any) {
-		out = append(out, Issue{Path: path, Message: fmt.Sprintf(format, a...), Severity: sev})
+	add := func(sev, path, key string, a ...any) { // key is an i18n message key
+		out = append(out, Issue{Path: path, Message: i18n.L(key, a...), Severity: sev})
 	}
 	date := func(path, v string) {
 		if v != "" && !datePattern.MatchString(v) {
-			add(SevError, path, "tarih YYYY, YYYY-AA veya YYYY-AA-GG biçiminde olmalı: %q", v)
+			add(SevError, path, "profile.val.dateMustBeYyyyYyyy", v)
 		}
 	}
 	span := func(path, start, end string) {
 		if start != "" && end != "" && datePattern.MatchString(start) && datePattern.MatchString(end) && end < start {
-			add(SevError, path+".end", "bitiş tarihi başlangıçtan önce")
+			add(SevError, path+".end", "profile.val.theEndDateIsBefore")
 		}
 	}
 	ids := map[string]string{}
 	id := func(path, v string) {
 		switch {
 		case v == "":
-			add(SevError, path, "kimlik boş")
+			add(SevError, path, "profile.val.idIsEmpty")
 		case !idPattern.MatchString(v):
-			add(SevError, path, "kimlik küçük harf/rakam/tire ve noktalardan oluşmalı: %q", v)
+			add(SevError, path, "profile.val.idMustConsistOfLowercase", v)
 		default:
 			if prev, dup := ids[v]; dup {
-				add(SevError, path, "kimlik %q zaten %s için kullanılıyor", v, prev)
+				add(SevError, path, "profile.val.idIsAlreadyUsedFor", v, prev)
 			}
 			ids[v] = path
 		}
@@ -86,16 +87,16 @@ func Validate(p *Profile) []Issue {
 
 	b := p.Basics
 	if b.Name == "" {
-		add(SevWarning, "basics.name", "ad soyad boş")
+		add(SevWarning, "basics.name", "profile.val.fullNameIsEmpty")
 	}
 	if b.Email != "" {
 		if _, err := mail.ParseAddress(b.Email); err != nil {
-			add(SevError, "basics.email", "e-posta adresi geçersiz: %q", b.Email)
+			add(SevError, "basics.email", "profile.val.invalidEmailAddress", b.Email)
 		}
 	}
 	for i, l := range b.Links {
 		if u, err := url.Parse(l.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			add(SevError, fmt.Sprintf("basics.links[%d].url", i), "bağlantı http(s) adresi olmalı: %q", l.URL)
+			add(SevError, fmt.Sprintf("basics.links[%d].url", i), "profile.val.linkMustBeAnHttp", l.URL)
 		}
 	}
 
@@ -103,7 +104,7 @@ func Validate(p *Profile) []Issue {
 		path := fmt.Sprintf("education[%d]", i)
 		id(path+".id", e.ID)
 		if e.School == "" {
-			add(SevError, path+".school", "okul adı boş")
+			add(SevError, path+".school", "profile.val.schoolNameIsEmpty")
 		}
 		date(path+".start", e.Start)
 		date(path+".end", e.End)
@@ -113,20 +114,20 @@ func Validate(p *Profile) []Issue {
 			scale = 4
 		}
 		if e.GPAScale < 0 || e.GPA < 0 || e.GPA > scale {
-			add(SevError, path+".gpa", "not ortalaması 0 ile ölçek (%.4g) arasında olmalı", scale)
+			add(SevError, path+".gpa", "profile.val.gpaMustBeBetween0", scale)
 		}
 		if e.ClassYear < 0 || e.ClassYear > 7 {
-			add(SevError, path+".class_year", "sınıf 1 ile 7 arasında olmalı")
+			add(SevError, path+".class_year", "profile.val.classYearMustBeBetween")
 		}
 	}
 	for i, e := range p.Experience {
 		path := fmt.Sprintf("experience[%d]", i)
 		id(path+".id", e.ID)
 		if e.Company == "" {
-			add(SevError, path+".company", "kurum adı boş")
+			add(SevError, path+".company", "profile.val.organisationNameIsEmpty")
 		}
 		if !expTypes[e.Type] {
-			add(SevError, path+".type", "tür şunlardan biri olmalı: %s; verilen: %q", strings.Join(ExperienceTypes, ", "), e.Type)
+			add(SevError, path+".type", "profile.val.typeMustBeOneOf", strings.Join(ExperienceTypes, ", "), e.Type)
 		}
 		date(path+".start", e.Start)
 		date(path+".end", e.End)
@@ -141,20 +142,20 @@ func Validate(p *Profile) []Issue {
 		span(path, e.Start, e.End)
 		if e.URL != "" {
 			if u, err := url.Parse(e.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-				add(SevError, path+".url", "bağlantı http(s) adresi olmalı: %q", e.URL)
+				add(SevError, path+".url", "profile.val.linkMustBeAnHttp", e.URL)
 			}
 		}
 		bullets(&out, path, e.Bullets, ids)
 	}
 	for gi, g := range p.Skills {
 		if g.Name == "" {
-			add(SevWarning, fmt.Sprintf("skills[%d].name", gi), "beceri grubunun adı boş")
+			add(SevWarning, fmt.Sprintf("skills[%d].name", gi), "profile.val.skillGroupNameIsEmpty")
 		}
 		for i, s := range g.Items {
 			path := fmt.Sprintf("skills[%d].items[%d]", gi, i)
 			id(path+".id", s.ID)
 			if !skillLevels[s.Level] {
-				add(SevError, path+".level", "seviye beginner, intermediate veya advanced olmalı: %q", s.Level)
+				add(SevError, path+".level", "profile.val.levelMustBeBeginnerIntermediate", s.Level)
 			}
 		}
 	}
@@ -162,7 +163,7 @@ func Validate(p *Profile) []Issue {
 		path := fmt.Sprintf("languages[%d]", i)
 		id(path+".id", e.ID)
 		if e.Level != "" && !cefr[e.Level] {
-			add(SevError, path+".level", "seviye A1-C2 veya native olmalı: %q", e.Level)
+			add(SevError, path+".level", "profile.val.levelMustBeA1C2", e.Level)
 		}
 	}
 	for i, e := range p.Certifications {
@@ -174,32 +175,32 @@ func Validate(p *Profile) []Issue {
 		path := fmt.Sprintf("licences[%d]", i)
 		id(path+".id", e.ID)
 		if e.Name == "" {
-			add(SevError, path+".name", "ehliyet/lisans adı boş")
+			add(SevError, path+".name", "profile.val.licenceNameIsEmpty")
 		}
 		for _, f := range []struct{ key, v string }{{".date", e.Date}, {".expires", e.Expires}} {
 			if f.v != "" && !monthPattern.MatchString(f.v) {
-				add(SevError, path+f.key, "tarih YYYY veya YYYY-AA biçiminde olmalı: %q", f.v)
+				add(SevError, path+f.key, "profile.val.dateMustBeYyyyOr", f.v)
 			}
 		}
 		if e.Date != "" && e.Expires != "" && monthPattern.MatchString(e.Date) && monthPattern.MatchString(e.Expires) && e.Expires < e.Date {
-			add(SevError, path+".expires", "geçerlilik bitişi veriliş tarihinden önce")
+			add(SevError, path+".expires", "profile.val.theExpiryDateIsBefore")
 		}
 	}
 	for i, e := range p.Answers {
 		path := fmt.Sprintf("answer_bank[%d]", i)
 		id(path+".id", e.ID)
 		if e.Question == "" {
-			add(SevError, path+".question", "soru boş")
+			add(SevError, path+".question", "profile.val.questionIsEmpty")
 		}
 	}
 
 	pr := p.Preferences
 	if !careerStages[pr.CareerStage] {
-		add(SevError, "preferences.career_stage", "kariyer aşaması şunlardan biri olmalı: %s; verilen: %q", strings.Join(CareerStages, ", "), pr.CareerStage)
+		add(SevError, "preferences.career_stage", "profile.val.careerStageMustBeOne", strings.Join(CareerStages, ", "), pr.CareerStage)
 	}
 	for _, l := range pr.SeniorityLevels {
 		if !slices.Contains(SeniorityLevels, l) {
-			add(SevError, "preferences.seniority_levels", "bilinmeyen kıdem düzeyi: %q (geçerli: %s)", l, strings.Join(SeniorityLevels, ", "))
+			add(SevError, "preferences.seniority_levels", "profile.val.unknownSeniorityLevelValid", l, strings.Join(SeniorityLevels, ", "))
 		}
 	}
 	for _, r := range pr.RoleCategories {
@@ -209,20 +210,20 @@ func Validate(p *Profile) []Issue {
 	}
 	for _, t := range pr.EmploymentTypes {
 		if !empTypes[t] {
-			add(SevError, "preferences.employment_types", "bilinmeyen çalışma türü: %q", t)
+			add(SevError, "preferences.employment_types", "profile.val.unknownEmploymentType", t)
 		}
 	}
 	for _, l := range pr.ApplicationLanguages {
 		if l != "tr" && l != "en" {
-			add(SevError, "preferences.application_languages", "başvuru dili tr veya en olmalı: %q", l)
+			add(SevError, "preferences.application_languages", "profile.val.applicationLanguageMustBeTr", l)
 		}
 	}
 	date("preferences.earliest_start", pr.EarliestStart)
 	if pr.InternshipMonthsMin < 0 || pr.InternshipMonthsMax < 0 || (pr.InternshipMonthsMax > 0 && pr.InternshipMonthsMin > pr.InternshipMonthsMax) {
-		add(SevError, "preferences.internship_months_min", "staj süresi aralığı tutarsız")
+		add(SevError, "preferences.internship_months_min", "profile.val.theInternshipLengthRangeIs")
 	}
 	if p.Empty() {
-		add(SevWarning, "", "profil boş: eğitim, deneyim, proje veya beceri ekleyin")
+		add(SevWarning, "", "profile.val.theProfileIsEmptyAdd")
 	}
 	return out
 }
@@ -232,10 +233,10 @@ func bullets(out *[]Issue, path string, bs []Bullet, ids map[string]string) {
 		bp := fmt.Sprintf("%s.bullets[%d]", path, i)
 		switch {
 		case b.ID == "" || !idPattern.MatchString(b.ID):
-			*out = append(*out, Issue{Path: bp + ".id", Message: fmt.Sprintf("madde kimliği geçersiz: %q", b.ID), Severity: SevError})
+			*out = append(*out, Issue{Path: bp + ".id", Message: i18n.L("profile.invalidBulletId", b.ID), Severity: SevError})
 		default:
 			if prev, dup := ids[b.ID]; dup {
-				*out = append(*out, Issue{Path: bp + ".id", Message: fmt.Sprintf("kimlik %q zaten %s için kullanılıyor", b.ID, prev), Severity: SevError})
+				*out = append(*out, Issue{Path: bp + ".id", Message: i18n.L("profile.idIsAlreadyUsedFor", b.ID, prev), Severity: SevError})
 			}
 			ids[b.ID] = bp
 		}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -90,7 +90,7 @@ func ollamaUp(ctx context.Context, baseURL, model string) bool {
 }
 
 // ErrNoEmbedder means no embedding source is available; callers fall back to BM25.
-var ErrNoEmbedder = errors.New("gömme (embedding) kaynağı yok")
+var ErrNoEmbedder = i18n.NewError("match.noEmbeddingSource")
 
 // ResolveEmbedder picks the embedder from the stored config. It returns
 // ErrNoEmbedder when embeddings are off or unreachable.

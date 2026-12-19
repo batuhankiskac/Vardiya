@@ -3,12 +3,12 @@ package programs
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -19,7 +19,7 @@ type Repo struct {
 }
 
 // ErrNotFound is returned for an unknown program id.
-var ErrNotFound = errors.New("program bulunamadı")
+var ErrNotFound = i18n.NewError("programs.programNotFound")
 
 func joinClasses(cs []int) string {
 	parts := make([]string, len(cs))
@@ -102,7 +102,7 @@ func boolInt(b bool) int {
 // the existing id unchanged, so adding the same page twice is harmless.
 func (r *Repo) Add(ctx context.Context, p Program, now time.Time) (int64, error) {
 	if p.Key == "" || p.Company == "" || p.Name == "" || !ValidType(p.Type) {
-		return 0, errors.New("şirket, program adı ve tür gerekli")
+		return 0, i18n.NewError("programs.companyProgramNameAndType")
 	}
 	if _, err := r.DB.ExecContext(ctx, `
 INSERT OR IGNORE INTO programs(key, company, name, type, classes, new_grad_ok, min_gpa, departments, location, start_month, end_month, url, source, notes, created_at)
@@ -124,7 +124,7 @@ func (r *Repo) Delete(ctx context.Context, id int64) error {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return errors.New("yalnızca kendi eklediğin programlar silinebilir")
+		return i18n.NewError("programs.onlyProgramsYouAddedYourself")
 	}
 	return nil
 }
@@ -189,15 +189,15 @@ func (r *Repo) Get(ctx context.Context, id int64) (Program, error) {
 // SetWindow stores a window the user states (verified) for a year.
 func (r *Repo) SetWindow(ctx context.Context, id int64, w Window) error {
 	if w.Year < 2000 || w.Year > 2100 {
-		return errors.New("geçersiz yıl")
+		return i18n.NewError("programs.invalidYear")
 	}
 	for _, d := range []string{w.Open, w.Close} {
 		if d != "" && parseDate(d, time.UTC).IsZero() {
-			return fmt.Errorf("geçersiz tarih %q (YYYY-AA-GG)", d)
+			return i18n.NewError("programs.invalidDateYyyyMmDd", d)
 		}
 	}
 	if w.Open != "" && w.Close != "" && w.Close < w.Open {
-		return errors.New("son başvuru, açılıştan önce olamaz")
+		return i18n.NewError("programs.theDeadlineCannotBeBefore")
 	}
 	if w.Open == "" && w.Close == "" {
 		_, err := r.DB.ExecContext(ctx, `DELETE FROM program_windows WHERE program_id = ? AND year = ?`, id, w.Year)

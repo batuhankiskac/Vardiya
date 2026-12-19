@@ -2,12 +2,12 @@ package pipeline
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/emailimport"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
@@ -39,7 +39,7 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 	var res EmailAddResult
 	link, ok := emailimport.Classify(c.URL)
 	if !ok {
-		return res, errors.New("desteklenmeyen ilan bağlantısı")
+		return res, i18n.NewError("pipeline.unsupportedPostingLink")
 	}
 	source := emailimport.SourceFor(link.Site)
 	if id, found, err := p.Store.JobIDBySource(ctx, source, link.URL); err != nil {
@@ -64,7 +64,7 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 	if link.Site.MayFetchPage() {
 		page, pageOrg, _, err := fetchRawJob(ctx, f, link.URL)
 		if err != nil {
-			res.Warning = "İlan sayfası okunamadı, e-postadaki bilgiler kullanıldı: " + err.Error()
+			res.Warning = i18n.L("pipeline.pageUnreadable", err.Error())
 		} else {
 			res.Fetched = true
 			page.SourceID, page.URL, page.ApplyURL = link.URL, link.URL, link.URL

@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/autopilot"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -46,11 +46,11 @@ type DigestExport struct {
 // format is "md" or "html". Nothing is sent anywhere.
 func (s *TodayService) ExportDigest(ctx context.Context, format string) (DigestExport, error) {
 	if format != "md" && format != "html" {
-		return DigestExport{}, errors.New("biçim md ya da html olmalı")
+		return DigestExport{}, i18n.NewError("svc.formatMustBeMdOr")
 	}
 	app := application.Get()
 	if app == nil {
-		return DigestExport{}, errors.New("uygulama hazır değil")
+		return DigestExport{}, i18n.NewError("svc.theAppIsNotReady")
 	}
 	now := time.Now()
 	d, err := autopilot.BuildDigest(ctx, s.store, match.LoadSettings(ctx, s.store).Threshold, now)
@@ -58,7 +58,7 @@ func (s *TodayService) ExportDigest(ctx context.Context, format string) (DigestE
 		return DigestExport{}, err
 	}
 	dlg := app.Dialog.SaveFile().
-		SetMessage("Haftalık özeti kaydet").
+		SetMessage(i18n.L("svc.saveDigest")).
 		SetFilename("vardiya-haftalik-ozet-" + now.Format("2006-01-02") + "." + format).
 		CanCreateDirectories(true)
 	if format == "md" {

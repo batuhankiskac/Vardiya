@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -131,7 +132,7 @@ func BulletFlags(p *profile.Profile, lx *Lexicon, b Bullet) []Flag {
 	idx, _ := FactIndex(p)
 	f, ok := idx[b.FactID]
 	if !ok {
-		return []Flag{{FlagNoSource, SevError, b.FactID, "Kaynak olgu profilde yok (silinmiş olabilir)."}}
+		return []Flag{{FlagNoSource, SevError, b.FactID, i18n.L("apply.sourceFactMissing")}}
 	}
 	if strings.TrimSpace(b.Text) == "" {
 		return nil
@@ -148,19 +149,19 @@ func BulletFlags(p *profile.Profile, lx *Lexicon, b Bullet) []Flag {
 			for i := range fl {
 				if fl[i].Kind == FlagProper && fl[i].Severity == SevError {
 					fl[i].Severity = SevWarn
-					fl[i].Message += " Model denetimi metni tutarlı buldu: çeviri olabilir."
+					fl[i].Message += " " + i18n.L("apply.modelFoundConsistent")
 				}
 			}
 		}
 		if n := WordCount(b.Text); n > 32 {
-			fl = append(fl, Flag{FlagLength, SevWarn, fmt.Sprint(n), fmt.Sprintf("%d kelime: tek satırlık madde için uzun.", n)})
+			fl = append(fl, Flag{FlagLength, SevWarn, fmt.Sprint(n), i18n.L("apply.wordsTooLongForA2", n)})
 		}
 		if b.Entail != nil && b.Entail.Hash == TextHash(b.Text) {
 			switch b.Entail.Verdict {
 			case "unsupported":
-				fl = append(fl, Flag{FlagEntail, SevError, "", "Model denetimi: kaynak olgu bu ifadeyi desteklemiyor. " + b.Entail.Reason})
+				fl = append(fl, Flag{FlagEntail, SevError, "", i18n.L("apply.modelUnsupported") + " " + b.Entail.Reason})
 			case "partial":
-				fl = append(fl, Flag{FlagEntail, SevWarn, "", "Model denetimi: ifadenin bir kısmı kaynakta yok. " + b.Entail.Reason})
+				fl = append(fl, Flag{FlagEntail, SevWarn, "", i18n.L("apply.modelPartial") + " " + b.Entail.Reason})
 			}
 		}
 	}
@@ -225,7 +226,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	}
 	v.FolderPath = e.folder(j)
 	if n := untranslated(p, a.Lang); n > 0 {
-		v.Warnings = append(v.Warnings, fmt.Sprintf("Profildeki %d etiketin (okul, bölüm, rol, proje, beceri adı vb.) %s karşılığı yok; CV'de ana dilde kalır. Profil > Etiketleri çevir ile ekle.", n, LangName(a.Lang)))
+		v.Warnings = append(v.Warnings, i18n.L("apply.profileLabelsSchoolDepartmentRole", n, LangName(a.Lang)))
 	}
 	return v
 }
@@ -249,7 +250,7 @@ func rowToApp(r model.ApplicationRow) (Application, error) {
 			continue
 		}
 		if err := json.Unmarshal([]byte(f.raw), f.dst); err != nil {
-			return a, fmt.Errorf("başvuru kaydı bozuk: %w", err)
+			return a, fmt.Errorf(i18n.L("apply.applicationRecordIsCorrupt"), err)
 		}
 	}
 	if a.Bullets == nil {
@@ -279,7 +280,7 @@ func appToRow(a Application) model.ApplicationRow {
 func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model.Job, Application, error) {
 	p, err := e.Profile()
 	if err != nil {
-		return nil, model.Job{}, Application{}, fmt.Errorf("profil okunamadı: %w", err)
+		return nil, model.Job{}, Application{}, fmt.Errorf(i18n.L("apply.couldNotReadTheProfile"), err)
 	}
 	j, err := e.Store.GetJob(ctx, jobID)
 	if err != nil {
@@ -325,31 +326,31 @@ func (e *Engine) generator(ctx context.Context) *Generator {
 }
 
 // ErrNoProfile is returned when the master profile has nothing to select from.
-var ErrNoProfile = errors.New("profil boş: önce Profil ekranında deneyim, proje ve becerilerini gir")
+var ErrNoProfile = i18n.NewError("apply.theProfileIsEmptyEnter")
 
 // GenerateCV runs selection, rephrase and (optionally) the entailment check.
 func (g *Generator) GenerateCV(ctx context.Context, p *profile.Profile, j model.Job, lang string, progress Progress) (Selection, []Bullet, []string, error) {
 	var warns []string
 	if progress != nil {
-		progress("Olgular seçiliyor", 1, 5)
+		progress(i18n.L("apply.progress.selecting"), 1, 5)
 	}
 	sel, err := g.Select(ctx, p, j)
 	if err != nil {
-		return sel, nil, nil, fmt.Errorf("olgu seçimi başarısız: %w", err)
+		return sel, nil, nil, fmt.Errorf(i18n.L("apply.factSelectionFailed"), err)
 	}
 	if progress != nil {
-		progress("Maddeler yeniden yazılıyor", 2, 5)
+		progress(i18n.L("apply.progress.rewriting"), 2, 5)
 	}
 	bullets, err := g.Rephrase(ctx, p, j, lang, sel)
 	if err != nil {
-		return sel, nil, nil, fmt.Errorf("maddeler yeniden yazılamadı: %w", err)
+		return sel, nil, nil, fmt.Errorf(i18n.L("apply.couldNotRewriteTheBullets"), err)
 	}
 	if g.Entailment {
 		if progress != nil {
-			progress("Maddeler doğrulanıyor", 3, 5)
+			progress(i18n.L("apply.progress.verifying"), 3, 5)
 		}
 		if err := g.Entail(ctx, p, bullets); err != nil {
-			warns = append(warns, "Model doğrulaması çalışmadı: "+err.Error())
+			warns = append(warns, i18n.L("apply.verifyFailed", err.Error()))
 		}
 	}
 	return sel, bullets, warns, nil
@@ -361,7 +362,7 @@ func (g *Generator) GenerateCV(ctx context.Context, p *profile.Profile, j model.
 func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, progress Progress) (*View, error) {
 	p, variant, err := e.loadProfile()
 	if err != nil {
-		return nil, fmt.Errorf("profil okunamadı: %w", err)
+		return nil, fmt.Errorf(i18n.L("apply.couldNotReadTheProfile"), err)
 	}
 	if p.Empty() {
 		return nil, ErrNoProfile
@@ -389,18 +390,18 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	e.mu.Unlock()
 
 	if progress != nil {
-		progress("Ön yazı yazılıyor", 4, 5)
+		progress(i18n.L("apply.progress.letter"), 4, 5)
 	}
 	if l, err := g.Letter(ctx, p, j, lang, bullets, sel, note); err != nil {
-		warns = append(warns, "Ön yazı oluşturulamadı: "+err.Error())
+		warns = append(warns, i18n.L("apply.letterFailed", err.Error()))
 	} else {
 		a.Letter = l
 	}
 	if progress != nil {
-		progress("Form cevapları hazırlanıyor", 5, 5)
+		progress(i18n.L("apply.progress.answers"), 5, 5)
 	}
 	if ans, err := g.Answers(ctx, p, j, lang, bullets, sel); err != nil {
-		warns = append(warns, "Form cevapları oluşturulamadı: "+err.Error())
+		warns = append(warns, i18n.L("apply.answersFailed", err.Error()))
 		a.Answers = e.fallbackAnswers(p, j, lang)
 	} else {
 		a.Answers = ans
@@ -452,17 +453,17 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		}
 		l, err := g.Letter(ctx, p, j, a.Lang, a.Bullets, a.Selection, note)
 		if err != nil {
-			return nil, fmt.Errorf("ön yazı oluşturulamadı: %w", err)
+			return nil, fmt.Errorf(i18n.L("apply.couldNotGenerateTheCover"), err)
 		}
 		a.Letter = l
 	case "answers":
 		ans, err := g.Answers(ctx, p, j, a.Lang, a.Bullets, a.Selection)
 		if err != nil {
-			return nil, fmt.Errorf("form cevapları oluşturulamadı: %w", err)
+			return nil, fmt.Errorf(i18n.L("apply.couldNotGenerateTheForm"), err)
 		}
 		a.Answers = ans
 	default:
-		return nil, fmt.Errorf("bilinmeyen bölüm: %q", section)
+		return nil, i18n.NewError("apply.unknownSection", section)
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -597,7 +598,7 @@ func (e *Engine) SaveAnswers(ctx context.Context, jobID int64, edits []AnswerEdi
 // "preparing". Nothing is ever submitted: this records what the user did.
 func (e *Engine) SetStatus(ctx context.Context, jobID int64, status string) (*View, error) {
 	if !ValidStatus(status) {
-		return nil, fmt.Errorf("geçersiz durum: %q", status)
+		return nil, i18n.NewError("apply.invalidStatus", status)
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -673,7 +674,7 @@ func (e *Engine) Preview(ctx context.Context, jobID int64) (PreviewResult, error
 		out.Images = append(out.Images, "data:image/png;base64,"+base64.StdEncoding.EncodeToString(im))
 	}
 	if res.Pages > 1 {
-		out.Warning = fmt.Sprintf("CV %d sayfaya taşıyor: madde sayısını azalt ya da kısalt.", res.Pages)
+		out.Warning = i18n.L("apply.theCvRunsToPages", res.Pages)
 	}
 	return out, nil
 }

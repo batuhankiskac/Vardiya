@@ -289,7 +289,7 @@ func TestFindBinary(t *testing.T) {
 		t.Error("missing override must not be found")
 	}
 	infos := DetectCLIs()
-	if len(infos) != len(cliOrder) || infos[0].Notice != CLISubscriptionNotice || infos[0].Kind != KindCLIClaude {
+	if len(infos) != len(cliOrder) || infos[0].Notice != SubscriptionNotice() || infos[0].Kind != KindCLIClaude {
 		t.Errorf("infos = %+v", infos)
 	}
 }

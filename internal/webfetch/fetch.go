@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // Doer is the HTTP client abstraction (same shape as sources.Doer).
@@ -56,7 +58,7 @@ type Page struct {
 func (f *Fetcher) Allowed(ctx context.Context, rawURL string) (bool, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Host == "" {
-		return false, fmt.Errorf("geçersiz adres: %q", rawURL)
+		return false, i18n.NewError("webfetch.invalidAddress", rawURL)
 	}
 	f.mu.Lock()
 	rules, ok := f.robots[u.Scheme+"://"+u.Host]
@@ -64,7 +66,7 @@ func (f *Fetcher) Allowed(ctx context.Context, rawURL string) (bool, error) {
 	if !ok {
 		body, status, err := f.get(ctx, u.Scheme+"://"+u.Host+"/robots.txt")
 		if err != nil {
-			return false, fmt.Errorf("robots.txt okunamadı: %w", err)
+			return false, fmt.Errorf(i18n.L("webfetch.couldNotReadRobotsTxt"), err)
 		}
 		r := robotsRules{}
 		switch {
@@ -73,7 +75,7 @@ func (f *Fetcher) Allowed(ctx context.Context, rawURL string) (bool, error) {
 		case status >= 400 && status < 500:
 			// no robots.txt: allowed
 		default:
-			return false, fmt.Errorf("robots.txt okunamadı: HTTP %d", status)
+			return false, i18n.NewError("webfetch.couldNotReadRobotsTxt2", status)
 		}
 		rules = &r
 		f.mu.Lock()

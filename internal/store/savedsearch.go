@@ -4,16 +4,16 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 )
 
 // ErrSavedSearchName is returned for an empty saved-search name.
-var ErrSavedSearchName = errors.New("görünüm adı boş olamaz")
+var ErrSavedSearchName = i18n.NewError("store.theViewNameCannotBe")
 
 // normalizeFilter makes every slice non-nil so the UI never sees null arrays
 // from a filter that was stored by an older or hand-written payload.

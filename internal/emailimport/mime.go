@@ -12,7 +12,6 @@ package emailimport
 import (
 	"bytes"
 	"encoding/base64"
-	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -24,6 +23,7 @@ import (
 
 	"golang.org/x/net/html/charset"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -76,7 +76,7 @@ func ParseInput(data []byte) ([]Message, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	data = bytes.TrimLeft(data, " \t\r\n")
 	if len(data) == 0 {
-		return nil, errors.New("boş içerik")
+		return nil, i18n.NewError("emailimport.emptyContent")
 	}
 	var raws [][]byte
 	if looksLikeMbox(data) {
@@ -96,7 +96,7 @@ func ParseInput(data []byte) ([]Message, error) {
 		out = append(out, m)
 	}
 	if len(out) == 0 {
-		return nil, errors.New("e-posta okunamadı")
+		return nil, i18n.NewError("emailimport.couldNotReadTheEmail")
 	}
 	return out, nil
 }

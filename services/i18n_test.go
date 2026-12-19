@@ -16,6 +16,7 @@ func TestUILanguageSettingDrivesGoTexts(t *testing.T) {
 	defer st.Close()
 	ctx := context.Background()
 	app := &AppService{store: st}
+	t.Cleanup(func() { i18n.SetCurrent(i18n.TR) }) // SetUIState switches the process-wide language
 	var got []string
 	app.OnLanguage = func(l string) { got = append(got, l) }
 

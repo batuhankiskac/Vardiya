@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -77,9 +78,9 @@ func (r *Runner) Status(ctx context.Context) Status {
 	switch {
 	case !cfg.Enabled:
 	case st.Funnel.Candidate > 0 && st.Extract.Left == 0:
-		st.Waiting = "Günlük ayrıştırma sınırı doldu; kalan ilanlar yarın işlenir"
+		st.Waiting = i18n.L("autopilot.waiting.extractLimit")
 	case st.Funnel.Ready > 0 && st.Rerank.Left == 0:
-		st.Waiting = "Günlük puanlama sınırı doldu; kalan ilanlar yarın işlenir"
+		st.Waiting = i18n.L("autopilot.waiting.rerankLimit")
 	}
 	return st
 }

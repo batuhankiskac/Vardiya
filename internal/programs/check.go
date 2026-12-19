@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
@@ -104,7 +105,7 @@ func (c *Checker) notifyOpen(ctx context.Context, p Program, now time.Time) erro
 			return err
 		}
 	}
-	if err := c.Send(tracker.Notice{Key: key, Title: "Başvurular açık", Body: fmt.Sprintf("%s · %s için başvurular açıldı", p.Company, p.Name)}); err != nil {
+	if err := c.Send(tracker.Notice{Key: key, Title: i18n.L("programs.openTitle"), Body: i18n.L("programs.applicationsForAreOpen", p.Company, p.Name)}); err != nil {
 		return err
 	}
 	if c.MarkNotified != nil {

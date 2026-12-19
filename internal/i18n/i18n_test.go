@@ -5,13 +5,24 @@ import (
 	"errors"
 	"regexp"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 )
 
 var verb = regexp.MustCompile(`%[-+# 0-9.]*[a-zA-Z%]`)
 
-func verbs(s string) []string { return verb.FindAllString(s, -1) }
+// verbs lists the fmt verbs of s in order; a literal "%%" is not an argument
+// (English puts the percent sign after the number, Turkish before it).
+func verbs(s string) []string {
+	var out []string
+	for _, v := range verb.FindAllString(s, -1) {
+		if v != "%%" {
+			out = append(out, v)
+		}
+	}
+	return out
+}
 
 // Every language has exactly the Turkish keys, with the same fmt verbs in order.
 func TestMessagesParity(t *testing.T) {
@@ -105,5 +116,55 @@ func TestShortDateTime(t *testing.T) {
 	}
 	if got := ShortDateTime(EN, d); got != "2 Dec 09:05" {
 		t.Errorf("en: %q", got)
+	}
+}
+
+// English text must not contain Turkish letters (a missing translation that
+// was copied from Turkish). Brand names stay ASCII-safe: none of the English
+// messages needs a Turkish diacritic.
+func TestEnglishHasNoTurkishLetters(t *testing.T) {
+	for k, v := range messages[EN] {
+		if strings.ContainsAny(v, "çğıöşüÇĞİÖŞÜ") {
+			t.Errorf("en %q contains Turkish letters: %q", k, v)
+		}
+	}
+}
+
+// Every message key used through the Go call sites resolves in both languages
+// (a key typo would silently render the key itself).
+func TestNewKeysResolve(t *testing.T) {
+	cases := []struct{ key, tr, en string }{
+		{"autopilot.note.fillProfile", "önce profilini doldur", "fill in your profile first"},
+		{"busy.fetch", "kaynak çekimi sürüyor", "a source fetch is running"},
+		{"match.filter.noDeadline", "son başvuru tarihi yok", "no application deadline"},
+		{"quality.noLink", "İlanın açılabilir bir başvuru bağlantısı yok.", "The posting has no usable application link."},
+		{"preset.cli_codex.name", "OpenAI Codex (ChatGPT aboneliği)", "OpenAI Codex (ChatGPT subscription)"},
+	}
+	for _, c := range cases {
+		if got := T(TR, c.key); got != c.tr {
+			t.Errorf("tr %q = %q", c.key, got)
+		}
+		if got := T(EN, c.key); got != c.en {
+			t.Errorf("en %q = %q", c.key, got)
+		}
+	}
+}
+
+func TestCurrentLanguageAndLazyError(t *testing.T) {
+	t.Cleanup(func() { SetCurrent(TR) })
+	err := NewError("autopilot.err.disabled") // created before the switch
+	SetCurrent("en-GB")
+	if Current() != EN || err.Error() != "autopilot is off" {
+		t.Errorf("current=%q err=%q", Current(), err.Error())
+	}
+	if got := L("match.summary.total", 3); got != "3 jobs processed" {
+		t.Errorf("L = %q", got)
+	}
+	SetCurrent("tr")
+	if err.Error() != "otomatik pilot kapalı" {
+		t.Errorf("after switching back: %q", err.Error())
+	}
+	if got := LN("quality.dup", 1); got != "Aynı ilan başka bir kaynakta da var." {
+		t.Errorf("LN = %q", got)
 	}
 }

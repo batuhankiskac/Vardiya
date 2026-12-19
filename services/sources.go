@@ -13,6 +13,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -137,7 +138,7 @@ func (s *SourceService) Watchlist(ctx context.Context) ([]model.WatchedCompany, 
 func (s *SourceService) WatchCompany(ctx context.Context, slug, name string) error {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
-		return errors.New("şirket seçilemedi")
+		return i18n.NewError("svc.couldNotSelectTheCompany")
 	}
 	return s.store.AddWatchedCompany(ctx, slug, name)
 }
@@ -146,7 +147,7 @@ func (s *SourceService) WatchCompany(ctx context.Context, slug, name string) err
 func (s *SourceService) UnwatchCompany(ctx context.Context, slug string) error {
 	slug = strings.TrimSpace(slug)
 	if slug == "" {
-		return errors.New("şirket seçilemedi")
+		return i18n.NewError("svc.couldNotSelectTheCompany")
 	}
 	return s.store.RemoveWatchedCompany(ctx, slug)
 }
@@ -229,8 +230,8 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 	}
 	if len(rest) > 0 {
 		summaryKey := fmt.Sprintf("watch:summary:%d", rest[0].ID)
-		body := fmt.Sprintf("%s dahil %d yeni ilan var", rest[0].Title, len(rest))
-		if err := s.Notify(summaryKey, "Takip edilen şirketlerde yeni ilanlar", body); err != nil {
+		body := i18n.L("svc.watchBody", rest[0].Title, len(rest))
+		if err := s.Notify(summaryKey, i18n.L("svc.watchTitle"), body); err != nil {
 			slog.Warn("watchlist summary notification failed", "count", len(rest), "err", err)
 			failed = true
 		} else {
@@ -252,7 +253,7 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 }
 
 // ErrFetchRunning is returned when a fetch is already in progress.
-var ErrFetchRunning = errors.New("bir çekme işlemi zaten sürüyor")
+var ErrFetchRunning = i18n.NewError("svc.aFetchIsAlreadyRunning")
 
 // FetchAll starts fetching every company in the background.
 func (s *SourceService) FetchAll() error {

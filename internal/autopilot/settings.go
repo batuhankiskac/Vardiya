@@ -18,9 +18,9 @@ package autopilot
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -71,13 +71,13 @@ func LoadSettings(ctx context.Context, st *store.Store) Settings {
 // stamps EnabledAt; the value sent by the caller is ignored.
 func SaveSettings(ctx context.Context, st *store.Store, in Settings, now time.Time) (Settings, error) {
 	if in.MaxExtractPerDay < 0 || in.MaxExtractPerDay > 1000 {
-		return Settings{}, errors.New("günlük ayrıştırma sınırı 0 ile 1000 arasında olmalı")
+		return Settings{}, i18n.NewError("autopilot.err.extractLimit")
 	}
 	if in.MaxRerankPerDay < 0 || in.MaxRerankPerDay > 1000 {
-		return Settings{}, errors.New("günlük puanlama sınırı 0 ile 1000 arasında olmalı")
+		return Settings{}, i18n.NewError("autopilot.err.rerankLimit")
 	}
 	if in.RerankTopK < 1 || in.RerankTopK > 100 {
-		return Settings{}, errors.New("tek turda puanlanacak ilan sayısı 1 ile 100 arasında olmalı")
+		return Settings{}, i18n.NewError("autopilot.err.topK")
 	}
 	prev := LoadSettings(ctx, st)
 	in.EnabledAt = prev.EnabledAt

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -98,11 +99,11 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		switch {
 		case src.nums[n.norm]:
 		case prof.nums[n.norm]:
-			add(Flag{FlagNumber, SevWarn, n.raw, fmt.Sprintf("%q kaynak olguda yok, profilin başka yerinde geçiyor.", n.raw)})
+			add(Flag{FlagNumber, SevWarn, n.raw, i18n.L("apply.isNotInTheSource", n.raw)})
 		case c.JobCounts && job.nums[n.norm]:
-			add(Flag{FlagNumber, SevWarn, n.raw, fmt.Sprintf("%q profilde yok, ilandan geliyor; kendinle ilgili bir iddia değilse sorun yok.", n.raw)})
+			add(Flag{FlagNumber, SevWarn, n.raw, i18n.L("apply.isNotInTheProfile", n.raw)})
 		default:
-			add(Flag{FlagNumber, SevError, n.raw, fmt.Sprintf("%q profilde yok: uydurma sayı olabilir.", n.raw)})
+			add(Flag{FlagNumber, SevError, n.raw, i18n.L("apply.isNotInTheProfile2", n.raw)})
 		}
 	}
 
@@ -115,7 +116,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		if prof.months[m] || monthNumberIn(c.Profile, m) {
 			sev = SevWarn
 		}
-		add(Flag{FlagDate, sev, raw, fmt.Sprintf("%q ayı kaynakta geçmiyor.", raw)})
+		add(Flag{FlagDate, sev, raw, i18n.L("apply.theMonthDoesNotAppear", raw)})
 	}
 
 	// Technologies.
@@ -130,9 +131,9 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		case hasTechGroup(lx, prof, g):
 			add(Flag{FlagTech, SevWarn, t.display, fmt.Sprintf("%q profilde var ama bu olguda yok.", t.display)})
 		case c.JobCounts && hasTechGroup(lx, job, g):
-			add(Flag{FlagTech, SevWarn, t.display, fmt.Sprintf("%q profilinde yok, ilandan geliyor; kendi becerin gibi yazılmadığından emin ol.", t.display)})
+			add(Flag{FlagTech, SevWarn, t.display, i18n.L("apply.isNotInYourProfile", t.display)})
 		default:
-			add(Flag{FlagTech, SevError, t.display, fmt.Sprintf("%q profilde yok: beceri uydurmuş olabilir.", t.display)})
+			add(Flag{FlagTech, SevError, t.display, i18n.L("apply.isNotInTheProfile3", t.display)})
 		}
 	}
 
@@ -155,9 +156,9 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		case genericCVWords[f] || translatedIn(src, st):
 			// plain translation of a cited fact's word / section heading
 		case prof.words[st]:
-			add(Flag{FlagProper, SevWarn, w.text, fmt.Sprintf("%q kaynak olguda yok, profilin başka yerinde geçiyor.", w.text)})
+			add(Flag{FlagProper, SevWarn, w.text, i18n.L("apply.isNotInTheSource", w.text)})
 		case translatedIn(prof, st):
-			add(Flag{FlagProper, SevWarn, w.text, fmt.Sprintf("%q kaynak olguda yok, profilin başka yerinde (çeviri olarak) geçiyor.", w.text)})
+			add(Flag{FlagProper, SevWarn, w.text, i18n.L("apply.isNotInTheSource2", w.text)})
 		default:
 			add(Flag{FlagProper, SevError, w.text, fmt.Sprintf("%q profilde ve ilanda yok: uydurma ad/kurum olabilir.", w.text)})
 		}
@@ -175,7 +176,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 
 	for _, p := range BannedPhrases {
 		if strings.Contains(folded, textnorm.Fold(p)) {
-			add(Flag{FlagBanned, SevError, p, fmt.Sprintf("Jenerik ifade: %q. Somut bir olguyla değiştir.", p)})
+			add(Flag{FlagBanned, SevError, p, i18n.L("apply.genericPhraseReplaceItWith", p)})
 		}
 	}
 	return flags

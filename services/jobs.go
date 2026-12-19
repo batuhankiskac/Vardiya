@@ -6,11 +6,10 @@ package services
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -60,37 +59,37 @@ func (s *JobService) SetUserField(ctx context.Context, id int64, field, value st
 		switch model.EmploymentType(value) {
 		case model.EmploymentInternship, model.EmploymentNewGrad, model.EmploymentFullTime, model.EmploymentPartTime, model.EmploymentContract, model.EmploymentUnknown:
 		default:
-			return fmt.Errorf("geçersiz çalışma türü: %q", value)
+			return i18n.NewError("svc.invalidEmploymentType", value)
 		}
 	case "remote":
 		switch model.Remote(value) {
 		case model.RemoteOnsite, model.RemoteHybrid, model.RemoteRemote, model.RemoteUnknown:
 		default:
-			return fmt.Errorf("geçersiz çalışma şekli: %q", value)
+			return i18n.NewError("svc.invalidWorkMode", value)
 		}
 	case "seniority":
 		if value == "unknown" {
 			value = ""
 		}
 		if value != "" && !slices.Contains(pipeline.SeniorityLevels, value) {
-			return fmt.Errorf("geçersiz kıdem seviyesi: %q", value)
+			return i18n.NewError("svc.invalidSeniorityLevel", value)
 		}
 	case "role_category":
 		if value != "" && !roles.Valid(value) {
-			return fmt.Errorf("geçersiz rol kategorisi: %q", value)
+			return i18n.NewError("svc.invalidRoleCategory", value)
 		}
 	case "country":
 		value = strings.ToUpper(value)
 		if value != "" && len(value) != 2 {
-			return errors.New("ülke iki harfli kod olmalı (ör. TR)")
+			return i18n.NewError("svc.countryMustBeATwo")
 		}
 	case "language":
 		if value != "" && value != "tr" && value != "en" && value != "other" {
-			return fmt.Errorf("geçersiz dil: %q", value)
+			return i18n.NewError("svc.invalidLanguage", value)
 		}
 	case "deadline":
 		if value != "" && model.ParseTime(value).IsZero() {
-			return fmt.Errorf("geçersiz tarih: %q", value)
+			return i18n.NewError("svc.invalidDate", value)
 		}
 	}
 	return s.store.SetUserField(ctx, id, field, value)

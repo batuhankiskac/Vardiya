@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"os"
 	"os/exec"
@@ -21,8 +22,8 @@ import (
 // user's login (subscription) itself. Tools are disabled wherever the CLI
 // allows it, because the prompt contains untrusted job-posting text.
 
-// CLISubscriptionNotice is shown next to every CLI provider in the UI.
-const CLISubscriptionNotice = "Bu sağlayıcı senin kendi aboneliğini kullanır; istekler planının kotasından düşer. Kişisel kullanım içindir."
+// SubscriptionNotice is shown next to every CLI provider in the UI.
+func SubscriptionNotice() string { return i18n.L("llm.cliNotice") }
 
 // CLIInfo describes a CLI provider found (or not) on this machine.
 type CLIInfo struct {
@@ -35,7 +36,7 @@ type CLIInfo struct {
 	Optional  bool   `json:"optional"`
 	Notice    string `json:"notice"`
 	Preset    string `json:"preset"`
-	Unchecked string `json:"unchecked"` // what has not been verified, if anything
+	Unchecked string `json:"unchecked"` // what has not been verified, if anything (message text in DetectCLIs output, a message key inside CLISpecs)
 }
 
 // cliKind is the static description of one CLI adapter. It is data only
@@ -65,18 +66,18 @@ var cliKinds = map[Kind]cliKind{
 	KindCLIAgy: {Name: "Antigravity", Binary: "agy", Preset: "cli_agy", Native: true,
 		StripEnv: []string{"GEMINI_API_KEY", "GOOGLE_API_KEY"}},
 	KindCLIGemini: {Name: "Gemini CLI", Binary: "gemini", Preset: "cli_gemini", Optional: true,
-		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi.",
+		Unchecked: "llm.unchecked.notInstalled",
 		StripEnv:  []string{"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS"}},
 	KindCLICopilot: {Name: "GitHub Copilot CLI", Binary: "copilot", Preset: "cli_copilot", Optional: true,
-		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi."},
+		Unchecked: "llm.unchecked.notInstalled"},
 	KindCLIQwen: {Name: "Qwen Code", Binary: "qwen", Preset: "cli_qwen", Optional: true,
-		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi.",
+		Unchecked: "llm.unchecked.notInstalled",
 		StripEnv:  []string{"OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL"}},
 	KindCLIGrok: {Name: "Grok Build", Binary: "grok", Preset: "cli_grok", Optional: true,
-		Unchecked: "Bu makinede kurulu olmadığı için canlı denenmedi.",
+		Unchecked: "llm.unchecked.notInstalled",
 		StripEnv:  []string{"XAI_API_KEY"}},
-	KindCLIVibe:     {Name: "Mistral Vibe", Binary: "vibe", Preset: "cli_vibe", Unchecked: "JSON çıktı biçimi bu sürümde canlı doğrulanmadı."},
-	KindCLIOpenCode: {Name: "OpenCode", Binary: "opencode", Preset: "cli_opencode", Optional: true, Unchecked: "Kurulu olmadığı için denenmedi."},
+	KindCLIVibe:     {Name: "Mistral Vibe", Binary: "vibe", Preset: "cli_vibe", Unchecked: "llm.unchecked.vibeJSON"},
+	KindCLIOpenCode: {Name: "OpenCode", Binary: "opencode", Preset: "cli_opencode", Optional: true, Unchecked: "llm.unchecked.optional"},
 }
 
 // cliOrder is the display / detection order of CLIKinds.
@@ -145,7 +146,10 @@ func DetectCLIs() []CLIInfo {
 	out := make([]CLIInfo, len(CLISpecs))
 	var wg sync.WaitGroup
 	for i, s := range CLISpecs {
-		s.Notice = CLISubscriptionNotice
+		s.Notice = SubscriptionNotice()
+		if s.Unchecked != "" { // CLISpecs holds the message key; resolve per call so a language switch applies
+			s.Unchecked = i18n.L(s.Unchecked)
+		}
 		s.Path, s.Found = FindBinary(s.Binary, "")
 		out[i] = s
 		if s.Found {
@@ -216,7 +220,7 @@ func NewCLI(id string, kind Kind, path string) (*CLI, error) {
 	bin := spec.Binary
 	p, ok := FindBinary(bin, path)
 	if !ok {
-		return nil, fmt.Errorf("%s bulunamadı (PATH'te veya bilinen klasörlerde yok)", bin)
+		return nil, i18n.NewError("llm.err.binaryNotFound", bin)
 	}
 	return &CLI{PID: id, K: kind, Path: p}, nil
 }

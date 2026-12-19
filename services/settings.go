@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -87,7 +87,7 @@ type SettingsSnapshot struct {
 
 // Snapshot returns providers, presets, detected CLIs and the routing.
 func (s *SettingsService) Snapshot(ctx context.Context) (SettingsSnapshot, error) {
-	snap := SettingsSnapshot{Presets: llm.Presets, PresetGroups: llm.PresetGroups, CLIs: llm.DetectCLIs(), SubscriptionNotice: llm.CLISubscriptionNotice, Providers: []ProviderView{}}
+	snap := SettingsSnapshot{Presets: llm.LocalizedPresets(), PresetGroups: llm.LocalizedPresetGroups(), CLIs: llm.DetectCLIs(), SubscriptionNotice: llm.SubscriptionNotice(), Providers: []ProviderView{}}
 	provs, err := s.store.Providers(ctx)
 	if err != nil {
 		return snap, err
@@ -102,7 +102,7 @@ func (s *SettingsService) Snapshot(ctx context.Context) (SettingsSnapshot, error
 		}
 		if v.IsCLI {
 			_, v.Installed = llm.FindBinary(llm.CLIBinary(llm.Kind(p.Kind)), p.CLIPath)
-			v.Notice = llm.CLISubscriptionNotice
+			v.Notice = llm.SubscriptionNotice()
 		}
 		snap.Providers = append(snap.Providers, v)
 	}
@@ -124,21 +124,21 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 	cfg.BaseURL = strings.TrimSpace(cfg.BaseURL)
 	cfg.Model = strings.TrimSpace(cfg.Model)
 	if cfg.Name == "" {
-		return cfg, errors.New("sağlayıcı adı boş olamaz")
+		return cfg, i18n.NewError("svc.theProviderNameCannotBe")
 	}
 	switch llm.Kind(cfg.Kind) {
 	case llm.KindOpenAI:
 		if cfg.BaseURL == "" {
-			return cfg, errors.New("OpenAI uyumlu sağlayıcı için taban adres (base URL) gerekli")
+			return cfg, i18n.NewError("svc.aBaseUrlIsRequired")
 		}
 	case llm.KindAnthropic:
 	default:
 		if !llm.Kind(cfg.Kind).IsCLI() {
-			return cfg, fmt.Errorf("bilinmeyen sağlayıcı türü %q", cfg.Kind)
+			return cfg, i18n.NewError("svc.unknownProviderKind", cfg.Kind)
 		}
 	}
 	if cfg.MaxConcurrency < 0 || cfg.MaxConcurrency > 16 {
-		return cfg, errors.New("eşzamanlılık 0 (varsayılan) ile 16 arasında olmalı")
+		return cfg, i18n.NewError("svc.concurrencyMustBeBetween0")
 	}
 	if cfg.ID == "" {
 		prefix := cfg.Preset
@@ -152,7 +152,7 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 	}
 	if k := strings.TrimSpace(apiKey); k != "" {
 		if err := s.llm.Keys().Set(cfg.ID, k); err != nil {
-			return cfg, fmt.Errorf("anahtar anahtarlığa yazılamadı: %w", err)
+			return cfg, fmt.Errorf(i18n.L("svc.couldNotWriteTheKey"), err)
 		}
 	}
 	s.llm.Invalidate(cfg.ID)
@@ -201,7 +201,7 @@ func (s *SettingsService) TestProvider(ctx context.Context, id, modelName string
 		return r
 	}
 	r.OK = true
-	r.Message = "Bağlantı tamam: " + strings.TrimSpace(clipText(resp.Text, 80))
+	r.Message = i18n.L("svc.connectionOK", strings.TrimSpace(clipText(resp.Text, 80)))
 	if q := s.llm.QuotaInfo(ctx, id); q != "" {
 		r.Message += " — " + q
 	}
@@ -219,7 +219,7 @@ func clipText(s string, n int) string {
 // SetRoute chooses the provider and model for a task class ("bulk" | "quality").
 func (s *SettingsService) SetRoute(ctx context.Context, class, providerID, modelName string) error {
 	if _, err := s.store.Provider(ctx, providerID); err != nil {
-		return errors.New("sağlayıcı bulunamadı")
+		return i18n.NewError("svc.providerNotFound")
 	}
 	return s.llm.SetRoute(ctx, class, llm.Route{ProviderID: providerID, Model: strings.TrimSpace(modelName)})
 }

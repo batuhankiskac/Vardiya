@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/batuhankiskac/vardiya/internal/apply"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 )
 
@@ -31,7 +32,7 @@ func (s *ProfileService) LabelStatus(_ context.Context) (LabelStatus, error) {
 // (only labels, never facts) that have no variant for lang. Nothing is saved.
 func (s *ProfileService) TranslateLabels(ctx context.Context, lang string) ([]profile.LabelProposal, error) {
 	if s.runner == nil {
-		return nil, errors.New("LLM sağlayıcısı yapılandırılmamış")
+		return nil, i18n.NewError("svc.noLlmProviderIsConfigured")
 	}
 	p, err := s.file.Load()
 	if err != nil {
@@ -49,7 +50,7 @@ func (s *ProfileService) ApplyLabels(ctx context.Context, lang string, edits []p
 		return SaveResult{}, err
 	}
 	if profile.SetLabels(cur, lang, edits) == 0 {
-		return SaveResult{}, errors.New("kaydedilecek çeviri yok")
+		return SaveResult{}, i18n.NewError("svc.noTranslationToSave")
 	}
 	return s.save(ctx, cur), nil
 }
@@ -87,7 +88,7 @@ type StrengthenProposal struct {
 // the fabrication validator on them (sources: the old bullet and the answers).
 func (s *ProfileService) StrengthenPropose(ctx context.Context, answers []profile.BulletAnswers) ([]StrengthenProposal, error) {
 	if s.runner == nil {
-		return nil, errors.New("LLM sağlayıcısı yapılandırılmamış")
+		return nil, i18n.NewError("svc.noLlmProviderIsConfigured")
 	}
 	p, err := s.file.Load()
 	if err != nil {

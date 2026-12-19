@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -66,22 +67,22 @@ func LoadSettings(ctx context.Context, st *store.Store) Settings {
 // SaveSettings validates and stores the settings.
 func SaveSettings(ctx context.Context, st *store.Store, s Settings) error {
 	if s.TopN < 1 || s.TopN > 500 {
-		return errors.New("LLM ile puanlanacak ilan sayısı 1 ile 500 arasında olmalı")
+		return i18n.NewError("match.err.topN")
 	}
 	if s.Threshold < 0 || s.Threshold > 100 {
-		return errors.New("uygunluk eşiği 0 ile 100 arasında olmalı")
+		return i18n.NewError("match.err.threshold")
 	}
 	if s.RerankClass != llm.ClassBulk && s.RerankClass != llm.ClassQuality {
-		return errors.New("puanlama sağlayıcı sınıfı toplu ya da kaliteli olmalı")
+		return i18n.NewError("match.err.rerankClass")
 	}
 	switch s.Embedding.Mode {
 	case "auto", "off":
 	case "provider":
 		if s.Embedding.ProviderID == "" || s.Embedding.Model == "" {
-			return errors.New("gömme sağlayıcısı ve model adı gerekli")
+			return i18n.NewError("match.err.embedConfig")
 		}
 	default:
-		return errors.New("bilinmeyen gömme kipi")
+		return i18n.NewError("match.err.embedMode")
 	}
 	// Callers that predate configurable scoring pass a zero Scoring block; an
 	// explicit zero field inside a non-zero block is still rejected below.
@@ -242,9 +243,9 @@ func (e *Engine) Start(ctx context.Context, req RunRequest) error {
 			p.Active, p.Phase, p.Current = false, "done", ""
 			switch {
 			case err != nil && errors.Is(err, context.Canceled):
-				p.Summary = "Eşleştirme durduruldu"
+				p.Summary = i18n.L("match.progress.stopped")
 			case err != nil:
-				p.LastError, p.Summary = err.Error(), "Eşleştirme başarısız: "+err.Error()
+				p.LastError, p.Summary = err.Error(), i18n.L("match.progress.failed", err.Error())
 			default:
 				p.Summary = res.Summary()
 				if res.Warning != "" {
@@ -278,7 +279,7 @@ func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, erro
 	e.publish(func(p *model.MatchProgress) {
 		p.Active, p.Phase, p.Current = false, "done", ""
 		if err != nil {
-			p.LastError, p.Summary = err.Error(), "Eşleştirme başarısız: "+err.Error()
+			p.LastError, p.Summary = err.Error(), i18n.L("match.progress.failed", err.Error())
 		} else {
 			p.Summary = res.Summary()
 		}
@@ -294,7 +295,7 @@ func (e *Engine) Active() bool {
 }
 
 // ErrBusy is returned by RunExclusive while another run is active.
-var ErrBusy = errors.New("eşleştirme zaten sürüyor")
+var ErrBusy = i18n.NewError("match.err.busy")
 
 // Cancel stops an active run.
 func (e *Engine) Cancel() {
@@ -307,23 +308,23 @@ func (e *Engine) Cancel() {
 	}
 }
 
-// Summary is the one-line Turkish outcome.
+// Summary is the one-line outcome in the UI language of the run.
 func (r Result) Summary() string {
-	parts := []string{fmt.Sprintf("%d ilan işlendi", r.Total)}
+	parts := []string{i18n.L("match.summary.total", r.Total)}
 	if r.Ranked > 0 {
-		parts = append(parts, fmt.Sprintf("%d puanlandı", r.Ranked))
+		parts = append(parts, i18n.L("match.summary.ranked", r.Ranked))
 	}
 	if r.Prefiltered > 0 {
-		parts = append(parts, fmt.Sprintf("%d ön elemeden geçti", r.Prefiltered))
+		parts = append(parts, i18n.L("match.summary.prefiltered", r.Prefiltered))
 	}
 	if r.FilteredOut > 0 {
-		parts = append(parts, fmt.Sprintf("%d elendi", r.FilteredOut))
+		parts = append(parts, i18n.L("match.summary.filtered", r.FilteredOut))
 	}
 	if r.Skipped > 0 {
-		parts = append(parts, fmt.Sprintf("%d güncel", r.Skipped))
+		parts = append(parts, i18n.L("match.summary.skipped", r.Skipped))
 	}
 	if r.Failed > 0 {
-		parts = append(parts, fmt.Sprintf("%d hata", r.Failed))
+		parts = append(parts, i18n.L("match.summary.failed", r.Failed))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -372,7 +373,7 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 		return res, err
 	}
 	if prof.Empty() {
-		return res, errors.New("önce profilini doldur (Profil ekranı)")
+		return res, i18n.NewError("match.err.noProfile")
 	}
 	cfg := LoadSettings(ctx, e.Store)
 	pv := profile.MatchVersion(prof)
@@ -475,7 +476,7 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 				return "embedding"
 			}
 			slog.Warn("embedding prefilter failed, using keywords", "err", err)
-			res.Warning = "Gömme (embedding) kullanılamadı, anahtar kelime ön elemesi kullanıldı: " + err.Error()
+			res.Warning = i18n.L("match.warn.embedFallback", err.Error())
 		}
 	}
 	docs := make([][]string, len(cands))
@@ -501,7 +502,7 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 // so a resumed run never pays twice for the same job.
 func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand, cfg Settings, pv, at string, selected bool, res *Result) {
 	if e.LLM == nil {
-		res.Warning = "LLM sağlayıcısı yok; yalnızca ön eleme yapıldı"
+		res.Warning = i18n.L("match.warn.noLLM")
 		e.saveUnranked(ctx, top, pv, at, res)
 		return
 	}
@@ -700,7 +701,7 @@ func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, r
 func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool, scoring ScoringConfig) (store.MatchRecord, error) {
 	j := c.row.Job
 	if len(strings.TrimSpace(j.DescriptionText)) < 20 {
-		return store.MatchRecord{}, llm.Permanent(fmt.Errorf("%s: ilan metni boş", j.Title))
+		return store.MatchRecord{}, llm.Permanent(i18n.NewError("match.err.emptyJob", j.Title))
 	}
 	temp := 0.0
 	user := "CANDIDATE PROFILE\n" + profText + "\n\nJOB POSTING\n" + jobPromptText(j)
@@ -715,7 +716,7 @@ func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, 
 	}
 	rows := buildRows(r, valid)
 	if len(rows) == 0 {
-		return store.MatchRecord{}, errors.New("model hiç gereksinim döndürmedi")
+		return store.MatchRecord{}, i18n.NewError("match.err.noRequirements")
 	}
 	score, capped := ScoreWith(rows, scoring)
 	gaps := []string{}

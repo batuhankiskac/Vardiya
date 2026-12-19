@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -244,24 +245,24 @@ func waitDone(ctx context.Context, done <-chan struct{}) error {
 func (s *OnboardingService) run(ctx context.Context, topN int) {
 	if err := s.fetchPhase(ctx); err != nil {
 		if errors.Is(err, context.Canceled) {
-			s.finish("cancelled", "Durduruldu.", "")
+			s.finish("cancelled", i18n.L("svc.stopped"), "")
 			return
 		}
 		// A failed fetch still leaves whatever was fetched before: go on.
 		slog.Warn("onboarding fetch", "err", err)
 	}
 	if topN <= 0 {
-		s.finish("done", "İlanlar çekildi.", "")
+		s.finish("done", i18n.L("svc.jobsFetched"), "")
 		return
 	}
 	s.set(func(st *FirstJobsStatus) { st.Phase, st.WaitingFetch = "score", false })
 	n, err := s.startScoring(ctx, topN)
 	switch {
 	case errors.Is(err, context.Canceled):
-		s.finish("cancelled", "Durduruldu.", "")
+		s.finish("cancelled", i18n.L("svc.stopped"), "")
 		return
 	case errors.Is(err, ErrNoUnscored):
-		s.finish("done", "Tercihlerine uyan puanlanmamış ilan bulunamadı.", "")
+		s.finish("done", i18n.L("svc.noUnscoredFound"), "")
 		return
 	case err != nil:
 		s.finish("error", "", err.Error())
@@ -269,7 +270,7 @@ func (s *OnboardingService) run(ctx context.Context, topN int) {
 	}
 	s.set(func(st *FirstJobsStatus) { st.Scoring = n })
 	if err := s.wait(ctx, s.deps.scoringActive); err != nil {
-		s.finish("cancelled", "Durduruldu.", "")
+		s.finish("cancelled", i18n.L("svc.stopped"), "")
 		return
 	}
 	s.finish("done", s.deps.scoringSummary(), "")

@@ -3,8 +3,6 @@ package services
 import (
 	"context"
 	"encoding/base64"
-	"errors"
-	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -15,6 +13,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/docs"
 	"github.com/batuhankiskac/vardiya/internal/doctext"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -228,7 +227,7 @@ func (s *ProfileService) ExampleNames(_ context.Context) []string {
 func (s *ProfileService) ExampleNamed(_ context.Context, name string) (ProfileDoc, error) {
 	text, ok := docs.Example(name)
 	if !ok {
-		return ProfileDoc{}, fmt.Errorf("örnek profil bulunamadı: %q", name)
+		return ProfileDoc{}, i18n.NewError("svc.sampleProfileNotFound", name)
 	}
 	p, err := profile.Parse(text)
 	if err != nil {
@@ -241,7 +240,7 @@ func (s *ProfileService) ExampleNamed(_ context.Context, name string) (ProfileDo
 // returns the reviewable changes (nothing is saved).
 func (s *ProfileService) ImportCV(ctx context.Context, cvText string) (profile.ImportProposal, error) {
 	if s.runner == nil {
-		return profile.ImportProposal{}, errors.New("LLM sağlayıcısı yapılandırılmamış")
+		return profile.ImportProposal{}, i18n.NewError("svc.noLlmProviderIsConfigured")
 	}
 	cur, err := s.file.Load()
 	if err != nil {
@@ -283,7 +282,7 @@ func (s *ProfileService) CVTextFromFile(ctx context.Context, name, dataBase64 st
 	}
 	data, err := base64.StdEncoding.DecodeString(dataBase64)
 	if err != nil {
-		return CVFile{}, errors.New("dosya okunamadı")
+		return CVFile{}, i18n.NewError("svc.couldNotReadTheFile")
 	}
 	text, method, err := doctext.Extract(ctx, name, data)
 	if err != nil {
@@ -291,7 +290,7 @@ func (s *ProfileService) CVTextFromFile(ctx context.Context, name, dataBase64 st
 	}
 	out := CVFile{Text: text, Method: method}
 	if n := len([]rune(strings.TrimSpace(text))); n < 80 {
-		out.Warning = "Dosyadan neredeyse hiç metin çıkmadı (taranmış ya da resim olarak kaydedilmiş olabilir). CV metnini kopyalayıp yapıştırmayı dene."
+		out.Warning = i18n.L("svc.fileNoText")
 	}
 	return out, nil
 }

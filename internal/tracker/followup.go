@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -45,8 +46,8 @@ func FollowUpNotices(jobs []model.TrackedJob, now time.Time) []Notice {
 		}
 		out = append(out, Notice{
 			Key:   fmt.Sprintf("followup:%d:%s:%d", j.ID, j.AppliedAt, milestone),
-			Title: fmt.Sprintf("Başvuru hatırlatması: %d gün oldu", milestone),
-			Body: fmt.Sprintf("%s · %s — başvurunun üzerinden %d gün geçti, hâlâ yanıt yok.",
+			Title: i18n.L("remind.followUp.title", milestone),
+			Body: i18n.L("remind.followUp.body",
 				j.Company, j.Title, milestone),
 		})
 	}

@@ -70,7 +70,7 @@ func (s *AppService) SetOnboardingDone(ctx context.Context, done bool) error {
 // GetUIState reads a UI preference ("" when unset). Keys start with "ui.".
 func (s *AppService) GetUIState(ctx context.Context, key string) (string, error) {
 	if !strings.HasPrefix(key, "ui.") {
-		return "", errors.New("geçersiz anahtar")
+		return "", i18n.Errorf("err.invalidKey")
 	}
 	v, err := s.store.GetSetting(ctx, key)
 	if errors.Is(err, store.ErrNoSetting) {
@@ -83,16 +83,19 @@ func (s *AppService) GetUIState(ctx context.Context, key string) (string, error)
 // geometry key is written only by the Go side.
 func (s *AppService) SetUIState(ctx context.Context, key, value string) error {
 	if !strings.HasPrefix(key, "ui.") || key == "ui.window" || len(value) > 4096 {
-		return errors.New("geçersiz anahtar")
+		return i18n.Errorf("err.invalidKey")
 	}
 	if key == i18n.SettingKey && !i18n.Valid(value) {
-		return errors.New("geçersiz dil")
+		return i18n.Errorf("err.invalidLanguage")
 	}
 	if err := s.store.SetSetting(ctx, key, value); err != nil {
 		return err
 	}
-	if key == i18n.SettingKey && s.OnLanguage != nil {
-		s.OnLanguage(value)
+	if key == i18n.SettingKey {
+		i18n.SetCurrent(value) // before OnLanguage: callbacks may render text
+		if s.OnLanguage != nil {
+			s.OnLanguage(value)
+		}
 	}
 	return nil
 }

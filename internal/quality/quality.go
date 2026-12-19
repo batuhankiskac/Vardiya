@@ -8,11 +8,11 @@
 package quality
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -66,7 +66,7 @@ func Assess(j Job, now time.Time) []Flag {
 		out = append(out, f)
 	}
 	if !hasHTTP(j.URL) && !hasHTTP(j.ApplyURL) {
-		out = append(out, Flag{Code: CodeNoLink, Detail: "İlanın açılabilir bir başvuru bağlantısı yok."})
+		out = append(out, Flag{Code: CodeNoLink, Detail: i18n.L("quality.noLink")})
 	}
 	return out
 }
@@ -79,12 +79,12 @@ func hasHTTP(u string) bool {
 func stale(j Job, now time.Time) (Flag, bool) {
 	if p := model.ParseTime(j.PostedAt); !p.IsZero() && now.Sub(p) > StaleAfter {
 		days := int(now.Sub(p).Hours() / 24)
-		return Flag{Code: CodeStale, Detail: fmt.Sprintf("İlan %d gün önce yayınlanmış (60 günden eski); büyük olasılıkla artık açık değil.", days)}, true
+		return Flag{Code: CodeStale, Detail: i18n.L("quality.stale.age", days)}, true
 	}
 	if !j.Closed && j.CompanyLastSuccess != "" {
 		seen, ok := model.ParseTime(j.LastSeenAt), model.ParseTime(j.CompanyLastSuccess)
 		if !seen.IsZero() && !ok.IsZero() && seen.Add(notSeenGrace).Before(ok) {
-			return Flag{Code: CodeStale, Detail: "İlan, kaynağın son başarılı taramasında görülmedi."}, true
+			return Flag{Code: CodeStale, Detail: i18n.L("quality.stale.unseen")}, true
 		}
 	}
 	return Flag{}, false
@@ -92,17 +92,17 @@ func stale(j Job, now time.Time) (Flag, bool) {
 
 type rule struct {
 	re     *regexp.Regexp
-	reason string
+	reason string // i18n key "quality.sus.*"
 }
 
 // suspiciousRules run on folded text (textnorm.Fold: ASCII, lower case), so
 // patterns are ASCII ("ucret", "egitim").
 var suspiciousRules = []rule{
-	{regexp.MustCompile(`\b(ucret karsiligi egitim|ucretli egitim (alman|almaniz|sart)|egitim (ucreti|bedeli|masrafi)( ve)? (oden|odeme|yatir)\w*|egitim ucreti|egitim bedeli)\b`), "ücret karşılığı eğitim isteniyor"},
-	{regexp.MustCompile(`\b(kayit (ucreti|bedeli|masrafi)|basvuru (ucreti|bedeli)|dosya masrafi|depozito|on odeme|teminat (yatir|bedeli|ucreti)|kargo ucreti sizden)\b`), "ön ödeme / kayıt ücreti isteniyor"},
-	{regexp.MustCompile(`\b(para yatir\w*|odeme yapmaniz|banka hesabina yatir\w*|iban.{0,40}yatir\w*|kit satin al\w*|baslangic paketi (satin|al)\w*)\b`), "başvurandan para yatırması isteniyor"},
-	{regexp.MustCompile(`\b(registration fee|training fee|application fee|processing fee|admin fee|security deposit|starter kit|pay for (your )?(own )?training|pay a (small )?fee|upfront (payment|fee|cost)|investment required|western union|moneygram|wire transfer|gift cards?|bitcoin|send us money|buy (your own )?(equipment|laptop|kit))\b`), "peşin ödeme / ücret isteniyor"},
-	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk \d+ ?(tl|dolar|usd).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit|network marketing|multi.?level marketing|\bmlm\b|earn \$?\d+.{0,25}(per|a|each) (day|hour|week).{0,30}(home|online)|work from home and earn|get rich|no experience (needed|required).{0,40}(earn|\$))\b`), "aşırı kazanç / şüpheli iş vaadi"},
+	{regexp.MustCompile(`\b(ucret karsiligi egitim|ucretli egitim (alman|almaniz|sart)|egitim (ucreti|bedeli|masrafi)( ve)? (oden|odeme|yatir)\w*|egitim ucreti|egitim bedeli)\b`), "quality.sus.paidTraining"},
+	{regexp.MustCompile(`\b(kayit (ucreti|bedeli|masrafi)|basvuru (ucreti|bedeli)|dosya masrafi|depozito|on odeme|teminat (yatir|bedeli|ucreti)|kargo ucreti sizden)\b`), "quality.sus.prepay"},
+	{regexp.MustCompile(`\b(para yatir\w*|odeme yapmaniz|banka hesabina yatir\w*|iban.{0,40}yatir\w*|kit satin al\w*|baslangic paketi (satin|al)\w*)\b`), "quality.sus.deposit"},
+	{regexp.MustCompile(`\b(registration fee|training fee|application fee|processing fee|admin fee|security deposit|starter kit|pay for (your )?(own )?training|pay a (small )?fee|upfront (payment|fee|cost)|investment required|western union|moneygram|wire transfer|gift cards?|bitcoin|send us money|buy (your own )?(equipment|laptop|kit))\b`), "quality.sus.upfront"},
+	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk \d+ ?(tl|dolar|usd).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit|network marketing|multi.?level marketing|\bmlm\b|earn \$?\d+.{0,25}(per|a|each) (day|hour|week).{0,30}(home|online)|work from home and earn|get rich|no experience (needed|required).{0,40}(earn|\$))\b`), "quality.sus.getRich"},
 }
 
 var freeMail = regexp.MustCompile(`[a-z0-9._%+\-]+@(gmail|googlemail|hotmail|outlook|live|yahoo|yandex|icloud|me|proton|protonmail|mynet|ymail|msn)\.[a-z.]{2,}`)
@@ -110,19 +110,19 @@ var freeMail = regexp.MustCompile(`[a-z0-9._%+\-]+@(gmail|googlemail|hotmail|out
 func suspicious(j Job) (Flag, bool) {
 	var reasons []string
 	if strings.TrimSpace(j.Company) == "" {
-		reasons = append(reasons, "şirket adı yok")
+		reasons = append(reasons, i18n.L("quality.sus.noCompany"))
 	}
 	text := textnorm.Fold(j.Title + "\n" + j.Description)
 	for _, r := range suspiciousRules {
 		if r.re.MatchString(text) {
-			reasons = append(reasons, r.reason)
+			reasons = append(reasons, i18n.L(r.reason))
 		}
 	}
 	if m := freeMail.FindString(text); m != "" && (j.ApplyURL == "" || j.ApplyURL == j.URL) {
-		reasons = append(reasons, "başvuru yalnızca kişisel e-postaya yönlendiriyor ("+m+")")
+		reasons = append(reasons, i18n.L("quality.sus.personalMail", m))
 	}
 	if len(reasons) == 0 {
 		return Flag{}, false
 	}
-	return Flag{Code: CodeSuspicious, Detail: "Şüpheli olabilir: " + strings.Join(reasons, "; ") + "."}, true
+	return Flag{Code: CodeSuspicious, Detail: i18n.L("quality.sus.prefix", strings.Join(reasons, "; "))}, true
 }

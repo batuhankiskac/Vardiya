@@ -17,6 +17,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/backup"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -177,7 +178,7 @@ func (s *DataService) GetAutoBackupInfo(ctx context.Context) (AutoBackupInfo, er
 // (daily) or 168 (weekly).
 func (s *DataService) SetAutoBackupHours(ctx context.Context, hours int) error {
 	if !validAutoBackupHours(hours) {
-		return errors.New("otomatik yedek aralığı 0, 24 ya da 168 saat olmalı")
+		return i18n.NewError("svc.autoBackupIntervalMustBe")
 	}
 	return s.store.SetSetting(ctx, settingAutoBackupHours, strconv.Itoa(hours))
 }
@@ -206,11 +207,11 @@ func (s *DataService) runAutoBackup(ctx context.Context, now time.Time) error {
 func (s *DataService) ExportJobsCSV(ctx context.Context) (ExportResult, error) {
 	app := application.Get()
 	if app == nil {
-		return ExportResult{}, errors.New("uygulama hazır değil")
+		return ExportResult{}, i18n.NewError("svc.theAppIsNotReady")
 	}
 	dest, err := app.Dialog.SaveFile().
-		SetMessage("İlanları CSV olarak kaydet").
-		SetFilename("vardiya-ilanlari-" + time.Now().Format("2006-01-02") + ".csv").
+		SetMessage(i18n.L("svc.saveCSV")).
+		SetFilename("vardiya-ilanlari-"+time.Now().Format("2006-01-02")+".csv").
 		AddFilter("CSV", "*.csv").
 		CanCreateDirectories(true).
 		PromptForSingleSelection()
@@ -239,12 +240,12 @@ func (s *DataService) ExportJobsCSV(ctx context.Context) (ExportResult, error) {
 func (s *DataService) ExportBackup(ctx context.Context) (ExportResult, error) {
 	app := application.Get()
 	if app == nil {
-		return ExportResult{}, errors.New("uygulama hazır değil")
+		return ExportResult{}, i18n.NewError("svc.theAppIsNotReady")
 	}
 	dest, err := app.Dialog.SaveFile().
-		SetMessage("Vardiya yedeğini kaydet").
+		SetMessage(i18n.L("svc.saveBackup")).
 		SetFilename("vardiya-yedek-"+time.Now().Format("2006-01-02")+".zip").
-		AddFilter("Zip arşivi", "*.zip").
+		AddFilter(i18n.L("svc.zipArchive"), "*.zip").
 		CanCreateDirectories(true).
 		PromptForSingleSelection()
 	if err != nil {
@@ -267,11 +268,11 @@ func (s *DataService) ExportBackup(ctx context.Context) (ExportResult, error) {
 func (s *DataService) PickImport(ctx context.Context) (ImportPreview, error) {
 	app := application.Get()
 	if app == nil {
-		return ImportPreview{}, errors.New("uygulama hazır değil")
+		return ImportPreview{}, i18n.NewError("svc.theAppIsNotReady")
 	}
 	p, err := app.Dialog.OpenFile().
-		SetTitle("Vardiya yedeğini seç").
-		AddFilter("Zip arşivi", "*.zip").
+		SetTitle(i18n.L("svc.chooseBackup")).
+		AddFilter(i18n.L("svc.zipArchive"), "*.zip").
 		CanChooseFiles(true).
 		CanChooseDirectories(false).
 		PromptForSingleSelection()
@@ -296,7 +297,7 @@ func (s *DataService) ApplyImport(ctx context.Context, path string) (PendingResu
 	}
 	pre, err := backup.PreBackup(ctx, s.store.DB(), s.dataDir, s.version, "pre-import")
 	if err != nil {
-		return PendingResult{}, fmt.Errorf("otomatik yedek alınamadı, içe aktarma iptal: %w", err)
+		return PendingResult{}, fmt.Errorf(i18n.L("svc.couldNotTakeAnAutomatic"), err)
 	}
 	if _, err := backup.StageImport(path, s.dataDir); err != nil {
 		return PendingResult{}, err
@@ -309,7 +310,7 @@ func (s *DataService) ApplyImport(ctx context.Context, path string) (PendingResu
 func (s *DataService) ResetDB(ctx context.Context) (PendingResult, error) {
 	pre, err := backup.PreBackup(ctx, s.store.DB(), s.dataDir, s.version, "pre-reset")
 	if err != nil {
-		return PendingResult{}, fmt.Errorf("otomatik yedek alınamadı, sıfırlama iptal: %w", err)
+		return PendingResult{}, fmt.Errorf(i18n.L("svc.couldNotTakeAnAutomatic2"), err)
 	}
 	if err := backup.StageReset(s.dataDir); err != nil {
 		return PendingResult{}, err

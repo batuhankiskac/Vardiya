@@ -13,12 +13,12 @@
 package match
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -107,26 +107,23 @@ func checkEmployment(p *profile.Profile, j model.Job) (verdict, string) {
 		return pass, ""
 	}
 	if j.EmploymentType == "" || j.EmploymentType == model.EmploymentUnknown {
-		return unknown, "ilan çalışma türünü belirtmiyor"
+		return unknown, i18n.L("match.filter.employmentUnknown")
 	}
 	for _, w := range want {
 		if w == string(j.EmploymentType) {
 			return pass, ""
 		}
 	}
-	return fail, fmt.Sprintf("çalışma türü %s, tercihlerde yok", employmentTR[string(j.EmploymentType)])
-}
-
-var employmentTR = map[string]string{
-	"internship": "staj", "new_grad": "yeni mezun", "full_time": "tam zamanlı", "part_time": "yarı zamanlı", "contract": "sözleşmeli",
+	return fail, i18n.L("match.filter.employmentFail", i18n.L("match.employment."+string(j.EmploymentType)))
 }
 
 // legacySeniority maps seniority values stored before v0.8 to the closed set.
 var legacySeniority = map[string]string{"staff": "senior", "principal": "senior"}
 
-var seniorityTR = map[string]string{
-	"intern": "stajyer", "junior": "başlangıç", "mid": "orta düzey", "senior": "kıdemli",
-	"lead": "takım lideri", "manager": "yönetici", "director": "direktör",
+// knownSeniority is the closed set with a "match.seniority.<value>" message;
+// a value outside it never fails the filter (see checkSeniority).
+var knownSeniority = map[string]bool{
+	"intern": true, "junior": true, "mid": true, "senior": true, "lead": true, "manager": true, "director": true,
 }
 
 // checkSeniority passes a posting whose seniority is one of the profile's
@@ -140,7 +137,7 @@ func checkSeniority(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 	if sen == "" || sen == "unknown" {
 		return pass, ""
 	}
-	if _, known := seniorityTR[sen]; !known {
+	if !knownSeniority[sen] {
 		return pass, ""
 	}
 	for _, w := range p.WantedSeniority(now) {
@@ -148,7 +145,7 @@ func checkSeniority(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 			return pass, ""
 		}
 	}
-	return fail, "kıdem seviyesi " + seniorityTR[sen] + ", tercihlerde yok"
+	return fail, i18n.L("match.filter.seniorityFail", i18n.L("match.seniority."+sen))
 }
 
 func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
@@ -175,10 +172,10 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	}
 	if j.Remote == model.RemoteRemote {
 		if !p.Preferences.RemoteOK {
-			return fail, "uzaktan ilan; uzaktan çalışma tercihte kapalı"
+			return fail, i18n.L("match.filter.remoteOff")
 		}
 		if remoteRestrictedAbroad(j, p.Basics.Country) {
-			return fail, "uzaktan ama yalnız " + j.Country + " içinden başvuruya açık görünüyor"
+			return fail, i18n.L("match.filter.remoteAbroad", j.Country)
 		}
 		return pass, ""
 	}
@@ -189,9 +186,9 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		}
 	}
 	if j.City == "" {
-		return unknown, "ilan şehri belirtmiyor"
+		return unknown, i18n.L("match.filter.cityUnknown")
 	}
-	return fail, "şehir " + j.City + ", tercih edilen şehirlerde yok"
+	return fail, i18n.L("match.filter.cityFail", j.City)
 }
 
 // timezoneRemoteRe marks remote postings phrased by time zone rather than a
@@ -283,34 +280,34 @@ func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 	}
 	req := j.Requirements.ClassYears
 	if req == "" {
-		return unknown, "ilan sınıf koşulu belirtmiyor"
+		return unknown, i18n.L("match.filter.classUnknown")
 	}
 	years, final, postgrad, ok := ParseClassYears(req)
 	if !ok {
-		return unknown, "sınıf koşulu anlaşılamadı: " + req
+		return unknown, i18n.L("match.filter.classUnparsed", req)
 	}
 	cy, student := profile.ClassYearAt(p, now)
 	if postgrad && len(years) == 0 && !final {
 		if profile.HasPostgrad(p) {
 			return pass, ""
 		}
-		return fail, "yüksek lisans öğrencisi aranıyor"
+		return fail, i18n.L("match.filter.postgrad")
 	}
 	if !student {
-		return unknown, "profilde sınıf bilgisi yok"
+		return unknown, i18n.L("match.filter.noClassInfo")
 	}
 	if final {
 		if cy >= profile.ProgramYears(p, now) {
 			return pass, ""
 		}
 		if len(years) == 0 {
-			return fail, fmt.Sprintf("son sınıf aranıyor, sen %d. sınıfsın", cy)
+			return fail, i18n.L("match.filter.finalYear", cy)
 		}
 	}
 	if len(years) == 0 || years[cy] {
 		return pass, ""
 	}
-	return fail, fmt.Sprintf("%s aranıyor, sen %d. sınıfsın", req, cy)
+	return fail, i18n.L("match.filter.classFail", req, cy)
 }
 
 func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
@@ -319,7 +316,7 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 	}
 	req := j.Requirements.GraduationWindow
 	if req == "" {
-		return unknown, "ilan mezuniyet koşulu belirtmiyor"
+		return unknown, i18n.L("match.filter.gradUnknown")
 	}
 	var ys []int
 	for _, m := range yearRe.FindAllString(req, -1) {
@@ -327,7 +324,7 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 		ys = append(ys, n)
 	}
 	if len(ys) == 0 {
-		return unknown, "mezuniyet koşulu anlaşılamadı: " + req
+		return unknown, i18n.L("match.filter.gradUnparsed", req)
 	}
 	lo, hi := ys[0], ys[0]
 	for _, y := range ys {
@@ -335,12 +332,12 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 	}
 	gy, ok := profile.GraduationYear(p)
 	if !ok {
-		return unknown, "profilde mezuniyet yılı yok"
+		return unknown, i18n.L("match.filter.noGradYear")
 	}
 	if gy >= lo && gy <= hi {
 		return pass, ""
 	}
-	return fail, fmt.Sprintf("%s mezunu aranıyor, mezuniyet yılın %d", req, gy)
+	return fail, i18n.L("match.filter.gradFail", req, gy)
 }
 
 // canonical language keys by folded name.
@@ -387,7 +384,7 @@ func levelRank(f string) int {
 
 func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 	if len(j.Requirements.Languages) == 0 {
-		return unknown, "ilan dil koşulu belirtmiyor"
+		return unknown, i18n.L("match.filter.langUnknown")
 	}
 	if len(p.Languages) == 0 {
 		return unknown, "profilde dil bilgisi yok"
@@ -411,15 +408,15 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 			if k == "tr" {
 				continue // the user's own language is rarely listed
 			}
-			return fail, "ilan " + req + " istiyor, profilde bu dil yok"
+			return fail, i18n.L("match.filter.langMissing", req)
 		}
 		need := levelRank(f)
 		if need > 0 && lvl > 0 && lvl <= need-2 {
-			return fail, fmt.Sprintf("ilan %s istiyor, profildeki seviye daha düşük", req)
+			return fail, i18n.L("match.filter.langLow", req)
 		}
 	}
 	if !decided {
-		return unknown, "dil koşulu anlaşılamadı"
+		return unknown, i18n.L("match.filter.langUnparsed")
 	}
 	return pass, ""
 }
@@ -430,31 +427,31 @@ func checkGPA(p *profile.Profile, j model.Job, now time.Time) (verdict, string) 
 	}
 	min := j.Requirements.GPAMin
 	if min <= 0 {
-		return unknown, "ilan not ortalaması koşulu belirtmiyor"
+		return unknown, i18n.L("match.filter.gpaUnknown")
 	}
 	if min > 4 {
-		return unknown, "not ortalaması ölçeği belirsiz"
+		return unknown, i18n.L("match.filter.gpaScale")
 	}
 	g := profile.GPA4(p)
 	if g == 0 {
-		return unknown, "profilde not ortalaması yok"
+		return unknown, i18n.L("match.filter.noGPA")
 	}
 	if g+1e-9 < min {
-		return fail, fmt.Sprintf("en az %.2f aranıyor, ortalaman %.2f", min, g)
+		return fail, i18n.L("match.filter.gpaFail", min, g)
 	}
 	return pass, ""
 }
 
 func checkDeadline(j model.Job, now time.Time) (verdict, string) {
 	if j.DeadlineAt == "" {
-		return unknown, "son başvuru tarihi yok"
+		return unknown, i18n.L("match.filter.noDeadline")
 	}
 	t := model.ParseTime(j.DeadlineAt)
 	if t.IsZero() {
-		return unknown, "son başvuru tarihi okunamadı"
+		return unknown, i18n.L("match.filter.deadlineUnparsed")
 	}
 	if t.Before(now) {
-		return fail, "son başvuru tarihi geçti (" + t.Format("02.01.2006") + ")"
+		return fail, i18n.L("match.filter.deadlinePassed", t.Format("02.01.2006"))
 	}
 	return pass, ""
 }
