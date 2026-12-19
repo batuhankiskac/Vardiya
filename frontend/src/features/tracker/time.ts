@@ -1,4 +1,5 @@
-// Helpers between Go's UTC "…Z" timestamps and <input type="datetime-local"> values.
+// Helpers between Go's UTC "…Z" timestamps and local "YYYY-MM-DDTHH:mm" values (see DateFields.tsx).
+import { fmtDate, t } from "../../i18n";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -26,17 +27,17 @@ export function dayDiff(iso: string, now = new Date()): number {
   return Math.round((b - a) / 86400000);
 }
 
-/** "Bugün 14:00", "Yarın", "12 Oca 14:00", "3 gün gecikti". */
+/** "Bugün 14:00" / "Today 14:00", "Yarın", "12 Oca 14:00" / "12 Jan 14:00". */
 export function whenLabel(iso: string): string {
   if (!iso) return "";
   const d = new Date(iso);
   const diff = dayDiff(iso);
   const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
   const time = hasTime ? ` ${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
-  if (diff === 0) return `Bugün${time}`;
-  if (diff === 1) return `Yarın${time}`;
-  if (diff === -1) return `Dün${time}`;
-  const date = d.toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+  if (diff === 0) return `${t("tracker.when.today")}${time}`;
+  if (diff === 1) return `${t("tracker.when.tomorrow")}${time}`;
+  if (diff === -1) return `${t("tracker.when.yesterday")}${time}`;
+  const date = fmtDate(d, { day: "numeric", month: "short" });
   return `${date}${time}`;
 }
 

@@ -8,6 +8,7 @@ import { TextArea } from "../profile/fields";
 import { errText } from "../../lib/errors";
 import { formatDate, formatDateTime, relativeTime } from "../../lib/format";
 import { label, stateLabels, typeLabels } from "../../lib/labels";
+import { useT } from "../../i18n";
 
 interface Props {
   jobId: number;
@@ -15,14 +16,7 @@ interface Props {
   onClose: () => void;
 }
 
-const historyRows: Array<[keyof insights.CompanyHistory, string]> = [
-  ["saved", "Kaydedilen"],
-  ["preparing", "Hazırlanan"],
-  ["applied", "Başvurulan"],
-  ["interview", "Mülakat"],
-  ["offer", "Teklif"],
-  ["rejected", "Reddedilen"],
-];
+const historyKeys = ["saved", "preparing", "applied", "interview", "offer", "rejected"] as const;
 
 function stateTone(state: string): BadgeTone {
   if (state === "rejected") return "danger";
@@ -37,6 +31,8 @@ function nowISO(): string {
 
 /** Company card: every job of the company in the pool, the user's history and notes. */
 export function CompanyDialog({ jobId, open, onClose }: Props) {
+  const t = useT();
+  const historyRows = historyKeys.map((k) => [k, t(`insights.company.history.${k}`)] as const);
   const [card, setCard] = useState<insights.CompanyCard | null>(null);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
@@ -77,7 +73,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
   const transitions = card?.transitions ?? [];
   const notesDirty = !!card && notes.trim() !== card.notes;
   return (
-    <Dialog open={open} title={card ? `Şirket: ${card.name}` : "Şirket"} onClose={onClose} className="w-[680px]">
+    <Dialog open={open} title={card ? t("insights.company.titleNamed", { name: card.name }) : t("insights.company.title")} onClose={onClose} className="w-[680px]">
       <div className="max-h-[68vh] space-y-3 overflow-y-auto pr-1">
         {error && (
           <div className="flex items-start gap-1.5 text-[13px] text-risk">
@@ -88,14 +84,14 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
         {!card && !error && (
           <div className="flex items-center gap-2 py-6 text-[13px] text-subtle">
             <Loader2 size={14} className="animate-spin" />
-            Yükleniyor…
+            {t("common.loading")}
           </div>
         )}
         {card && history && (
           <>
             <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-              <Badge tone="accent">{card.open} açık ilan</Badge>
-              <Badge tone="outline">{jobs.length} toplam</Badge>
+              <Badge tone="accent">{t("insights.company.openJobs", { count: card.open })}</Badge>
+              <Badge tone="outline">{t("insights.company.total", { count: jobs.length })}</Badge>
               {historyRows
                 .filter(([k]) => history[k] > 0)
                 .map(([k, l]) => (
@@ -106,14 +102,14 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
               {card.website && (
                 <Button size="sm" variant="ghost" className="ml-auto" onClick={() => SystemService.OpenURL(card.website).catch(() => {})}>
                   <ExternalLink size={12} />
-                  Kariyer sayfası
+                  {t("insights.company.careerPage")}
                 </Button>
               )}
             </div>
             <section>
               <div className="mb-1 flex flex-wrap items-baseline gap-2">
-                <h3 className="text-[13px] font-bold">Süreç özeti</h3>
-                <span className="text-[12px] text-subtle">Aşamalara en az bir kez ulaşan ilan sayısı</span>
+                <h3 className="text-[13px] font-bold">{t("insights.company.process.title")}</h3>
+                <span className="text-[12px] text-subtle">{t("insights.company.process.hint")}</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
                 {historyRows.map(([k, l]) => (
@@ -124,15 +120,15 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
                 ))}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
-                <span className="text-muted">Sonuçlar:</span>
-                <Badge tone="accent">Başvuru: {outcomes.applied}</Badge>
-                <Badge tone="accent">Mülakat: {outcomes.interview}</Badge>
-                <Badge tone="success">Teklif: {outcomes.offer}</Badge>
-                <Badge tone="danger">Red: {outcomes.rejected}</Badge>
+                <span className="text-muted">{t("insights.company.outcomes.title")}</span>
+                <Badge tone="accent">{t("insights.company.outcomes.applied", { n: outcomes.applied })}</Badge>
+                <Badge tone="accent">{t("insights.company.outcomes.interview", { n: outcomes.interview })}</Badge>
+                <Badge tone="success">{t("insights.company.outcomes.offer", { n: outcomes.offer })}</Badge>
+                <Badge tone="danger">{t("insights.company.outcomes.rejected", { n: outcomes.rejected })}</Badge>
               </div>
             </section>
             <section>
-              <h3 className="mb-1 text-[13px] font-bold">Havuzdaki ilanları</h3>
+              <h3 className="mb-1 text-[13px] font-bold">{t("insights.company.jobs.title")}</h3>
               <ul className="border-t border-grid text-[13px]">
                 {jobs.map((j) => (
                   <li key={j.id} className={"flex items-center gap-2 border-b border-grid px-2 py-1.5" + (j.id === jobId ? " bg-selected" : "")}>
@@ -142,7 +138,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
                       <span className="shrink-0 text-muted">{label(typeLabels, j.employmentType)}</span>
                     </span>
                     {j.matchStatus === "ranked" && <Badge tone="outline">{Math.round(j.matchScore)}</Badge>}
-                    {j.closed && <Badge tone="danger">Kapandı</Badge>}
+                    {j.closed && <Badge tone="danger">{t("insights.company.jobs.closed")}</Badge>}
                     {j.userState !== "new" && <Badge tone={j.userState === "rejected" ? "danger" : "accent"}>{label(stateLabels, j.userState)}</Badge>}
                     <span className="shrink-0 text-[12px] text-subtle">{formatDate(j.firstSeenAt)}</span>
                   </li>
@@ -151,21 +147,21 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
             </section>
             <section>
               <div className="mb-1 flex flex-wrap items-baseline gap-2">
-                <h3 className="text-[13px] font-bold">Son hareketler</h3>
-                <span className="text-[12px] text-subtle">Kaydedilen durum değişiklikleri</span>
+                <h3 className="text-[13px] font-bold">{t("insights.company.moves.title")}</h3>
+                <span className="text-[12px] text-subtle">{t("insights.company.moves.hint")}</span>
               </div>
               {transitions.length === 0 ? (
-                <p className="text-[12px] text-muted">Henüz kayıtlı durum değişikliği yok.</p>
+                <p className="text-[12px] text-muted">{t("insights.company.moves.none")}</p>
               ) : (
                 <ul className="border-t border-grid text-[13px]">
-                  {transitions.map((t, i) => (
-                    <li key={`${t.jobId}-${t.at}-${i}`} className="flex items-center gap-2 border-b border-grid px-2 py-1.5">
-                      <span className="min-w-0 flex-1 truncate">{t.jobTitle}</span>
-                      <Badge tone={stateTone(t.from)}>{label(stateLabels, t.from)}</Badge>
+                  {transitions.map((tx, i) => (
+                    <li key={`${tx.jobId}-${tx.at}-${i}`} className="flex items-center gap-2 border-b border-grid px-2 py-1.5">
+                      <span className="min-w-0 flex-1 truncate">{tx.jobTitle}</span>
+                      <Badge tone={stateTone(tx.from)}>{label(stateLabels, tx.from)}</Badge>
                       <span className="text-muted">→</span>
-                      <Badge tone={stateTone(t.to)}>{label(stateLabels, t.to)}</Badge>
-                      <span className="shrink-0 text-[12px] text-subtle" title={formatDateTime(t.at)}>
-                        {formatDate(t.at)}
+                      <Badge tone={stateTone(tx.to)}>{label(stateLabels, tx.to)}</Badge>
+                      <span className="shrink-0 text-[12px] text-subtle" title={formatDateTime(tx.at)}>
+                        {formatDate(tx.at)}
                       </span>
                     </li>
                   ))}
@@ -173,11 +169,11 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
               )}
             </section>
             <section>
-              <h3 className="mb-1 text-[13px] font-bold">Notlarım</h3>
+              <h3 className="mb-1 text-[13px] font-bold">{t("insights.company.notes.title")}</h3>
               <TextArea
                 rows={4}
                 value={notes}
-                placeholder="Bu şirket hakkında notların: kültür, tanıdıklar, mülakat deneyimi…"
+                placeholder={t("insights.company.notes.placeholder")}
                 onChange={(e) => {
                   setNotes(e.target.value);
                   setSavedAt(false);
@@ -192,16 +188,16 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
               <div className="mt-1.5 flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="outline" disabled={saving || !notesDirty} onClick={saveNotes}>
                   {saving && <Loader2 size={12} className="animate-spin" />}
-                  Notu kaydet
+                  {t("insights.company.notes.save")}
                 </Button>
-                <span className="text-[12px] text-subtle">Cmd/Ctrl + Enter ile kaydet</span>
-                {savedAt && <span className="text-[12px] text-success">Kaydedildi</span>}
+                <span className="text-[12px] text-subtle">{t("insights.company.notes.shortcut")}</span>
+                {savedAt && <span className="text-[12px] text-success">{t("common.saved")}</span>}
               </div>
               <p className="mt-1 text-[12px] text-subtle">
                 {card.notesUpdatedAt
-                  ? `Son güncelleme: ${formatDateTime(card.notesUpdatedAt)} (${relativeTime(card.notesUpdatedAt)})`
-                  : "Henüz kayıtlı not yok."}{" "}
-                Şirket notların mülakat hazırlığındaki sorulara eklenir.
+                  ? t("insights.company.notes.updated", { date: formatDateTime(card.notesUpdatedAt), ago: relativeTime(card.notesUpdatedAt) })
+                  : t("insights.company.notes.none")}{" "}
+                {t("insights.company.notes.usedInPrep")}
               </p>
             </section>
           </>

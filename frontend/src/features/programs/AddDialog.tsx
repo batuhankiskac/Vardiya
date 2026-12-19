@@ -5,13 +5,14 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
-import { ProgramsService, ProgramType, monthLongNames, typeLabels } from "./api";
-
-const typeOptions = Object.entries(typeLabels).map(([value, label]) => ({ value, label }));
-const monthOptions = [{ value: "0", label: "Bilinmiyor" }, ...monthLongNames.map((l, i) => ({ value: String(i + 1), label: l }))];
+import { useT } from "../../i18n";
+import { ProgramsService, ProgramType, monthLongName, programTypes, typeLabel } from "./api";
 
 /** "Program ekle": from a Youthall page URL or by hand. */
 export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (id: number) => void }) {
+  const t = useT();
+  const typeOptions = programTypes.map((value) => ({ value, label: typeLabel(value) }));
+  const monthOptions = [{ value: "0", label: t("programs.add.monthUnknown") }, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: monthLongName(i) }))];
   const [url, setUrl] = useState("");
   const [company, setCompany] = useState("");
   const [name, setName] = useState("");
@@ -34,7 +35,7 @@ export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
     setError("");
     fn()
       .then((id) => {
-        toast("Program eklendi", "success");
+        toast(t("programs.add.added"), "success");
         done(id);
       })
       .catch((e) => setError(errText(e)))
@@ -42,26 +43,26 @@ export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
   };
 
   return (
-    <Dialog open={open} title="Program ekle" onClose={onClose}>
+    <Dialog open={open} title={t("programs.add.title")} onClose={onClose}>
       <div className="space-y-4 text-[13px]">
         <div className="space-y-1.5">
-          <label className="text-[12px] text-muted">Youthall yetenek programı adresi</label>
+          <label className="text-[12px] text-muted">{t("programs.add.urlLabel")}</label>
           <div className="flex gap-2">
             <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youthall.com/tr/yetenek-programlari/…" className="flex-1" />
             <Button variant="primary" disabled={busy || !url.trim()} onClick={() => run(() => ProgramsService.AddFromURL(url))}>
-              Ekle
+              {t("common.add")}
             </Button>
           </div>
         </div>
         <div className="border-t border-border pt-3 space-y-2">
-          <div className="text-[12px] text-muted">Ya da elle ekle</div>
-          <Input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Şirket" />
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Program adı" />
+          <div className="text-[12px] text-muted">{t("programs.add.manual")}</div>
+          <Input value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("programs.add.company")} />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("programs.add.name")} />
           <div className="flex gap-2">
             <Select className="flex-1" value={type} onValueChange={setType} options={typeOptions} />
-            <Select className="flex-1" value={month} onValueChange={setMonth} options={monthOptions} title="Tipik başvuru ayı" />
+            <Select className="flex-1" value={month} onValueChange={setMonth} options={monthOptions} title={t("programs.add.typicalMonth")} />
           </div>
-          <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Resmi sayfa (isteğe bağlı)" />
+          <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("programs.add.officialPage")} />
           <Button
             variant="primary"
             disabled={busy || !company.trim() || !name.trim()}
@@ -82,7 +83,7 @@ export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
               )
             }
           >
-            Kaydet
+            {t("common.save")}
           </Button>
         </div>
         {error && <p className="text-[13px] text-risk">{error}</p>}

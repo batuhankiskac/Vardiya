@@ -7,6 +7,7 @@ import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, isMac, noDragStyle } from "../../lib/platform";
 import { openExternal } from "../inbox/JobDetail";
+import { useT } from "../../i18n";
 import { JobService, TrackerService, type CalendarExport, type DeadlineGroups, type TrackedJob, type WeeklySummary } from "./api";
 import { BoardView } from "./BoardView";
 import { DeadlinesView } from "./DeadlinesView";
@@ -16,14 +17,15 @@ import { TrackingBox } from "./TrackingBox";
 import { WeeklyCard } from "./WeeklyCard";
 
 type View = "board" | "table" | "deadlines";
-const views: Array<{ id: View; label: string }> = [
-  { id: "board", label: "Pano" },
-  { id: "table", label: "Tablo" },
-  { id: "deadlines", label: "Son tarihler" },
-];
 
-/** Takip: kanban / table / deadlines over the user's tracked jobs. */
+/** Tracker: kanban / table / deadlines over the user's tracked jobs. */
 export function TrackerPage({ active }: { active: boolean }) {
+  const t = useT();
+  const views: Array<{ id: View; label: string }> = [
+    { id: "board", label: t("tracker.views.board") },
+    { id: "table", label: t("tracker.views.table") },
+    { id: "deadlines", label: t("tracker.views.deadlines") },
+  ];
   const [view, setView] = useState<View>("board");
   const [jobs, setJobs] = useState<TrackedJob[]>([]);
   const [deadlines, setDeadlines] = useState<DeadlineGroups | null>(null);
@@ -55,7 +57,7 @@ export function TrackerPage({ active }: { active: boolean }) {
     setError("");
     TrackerService.ExportCalendar()
       .then((r: CalendarExport) => {
-        setCalendarMsg(r.path ? `Takvim kaydedildi: ${r.path} (${r.events} etkinlik)` : "Dışa aktarma iptal edildi.");
+        setCalendarMsg(r.path ? t("tracker.calendar.saved", { path: r.path, count: r.events }) : t("tracker.calendar.cancelled"));
       })
       .catch((e) => setError(errText(e)))
       .finally(() => setExporting(false));
@@ -76,7 +78,7 @@ export function TrackerPage({ active }: { active: boolean }) {
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
-          <h1 className="text-[24px] leading-none font-[750] tracking-tight">Takip</h1>
+          <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("tracker.title")}</h1>
           <div className="ml-4" style={noDragStyle}>
             <Tabs variant="inline" items={views} value={view} onChange={setView} />
           </div>
@@ -89,7 +91,7 @@ export function TrackerPage({ active }: { active: boolean }) {
             )}
             <Button size="sm" variant="outline" disabled={exporting} onClick={exportCalendar}>
               {exporting ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
-              Takvimi dışa aktar (.ics)
+              {t("tracker.calendar.export")}
             </Button>
           </div>
         </div>
@@ -108,7 +110,7 @@ export function TrackerPage({ active }: { active: boolean }) {
               <div className="truncate text-[13px] font-semibold">{job.company}</div>
               <div className="text-[18px] leading-snug font-bold">{job.title}</div>
             </div>
-            <Button size="icon" variant="ghost" style={noDragStyle} onClick={() => setSelected(null)} title="Kapat" aria-label="Kapat">
+            <Button size="icon" variant="ghost" style={noDragStyle} onClick={() => setSelected(null)} title={t("common.close")} aria-label={t("common.close")}>
               <X size={14} />
             </Button>
           </div>
@@ -116,7 +118,7 @@ export function TrackerPage({ active }: { active: boolean }) {
             <div className="space-y-3 px-4 pt-3 pb-6">
               <Button size="sm" variant="outline" onClick={() => openExternal(job.url)}>
                 <ExternalLink size={12} />
-                İlana git
+                {t("tracker.openJob")}
               </Button>
               <TrackingBox jobId={job.id} full onChanged={reload} />
             </div>

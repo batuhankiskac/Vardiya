@@ -3,6 +3,7 @@ import { SourceService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { label, queryLabels, sourceLabels } from "../../lib/labels";
+import { useT } from "../../i18n";
 
 interface Props {
   source: model.SourceStatus | null;
@@ -17,6 +18,7 @@ const toLines = (s: string) => s.split(/[\n,]/).map((l) => l.trim()).filter(Bool
 
 /** Per-source keyword filter and sub-queries. */
 export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
+  const t = useT();
   const [keywords, setKeywords] = useState("");
   const [queries, setQueries] = useState("");
   const [error, setError] = useState("");
@@ -44,31 +46,30 @@ export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
   };
 
   return (
-    <Dialog open title={`${source.company.name} ayarları`} onClose={onClose} className="w-[560px]">
+    <Dialog open title={t("sources.config.title", { name: source.company.name })} onClose={onClose} className="w-[560px]">
       <div className="space-y-3 text-[13px]">
         <p className="text-muted">
-          {label(sourceLabels, source.company.ats)} kaynağından gelen ilanlardan yalnızca başlığı, kategorisi ya da etiketleri bu anahtar
-          kelimelerden en az biriyle eşleşenler havuza alınır. Boş bırakırsan hepsi alınır. Değişiklik bir sonraki çekimde geçerli olur.
+          {t("sources.config.intro", { source: label(sourceLabels, source.company.ats) })}
         </p>
         <div>
-          <div className="mb-1 font-semibold">Anahtar kelime filtresi</div>
-          <textarea className={areaClass} rows={6} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="Her satıra ya da virgülle bir kelime: stajyer, uzman, muhasebe, hemşire ..." />
-          <div className="mt-1 text-[12px] text-subtle">Kelime başı eşleşir ("intern" → "internship"); 3 harfe kadar olanlar tam kelime olmalıdır ("ai" → "air" değil).</div>
+          <div className="mb-1 font-semibold">{t("sources.config.keywords")}</div>
+          <textarea className={areaClass} rows={6} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder={t("sources.config.keywordsPlaceholder")} />
+          <div className="mt-1 text-[12px] text-subtle">{t("sources.config.keywordsHint")}</div>
         </div>
         {q && (
           <div>
             <div className="mb-1 font-semibold">{q.title}</div>
             <textarea className={areaClass} rows={4} value={queries} onChange={(e) => setQueries(e.target.value)} />
-            <div className="mt-1 text-[12px] text-subtle">{q.hint} Boş bırakırsan varsayılanlar kullanılır.</div>
+            <div className="mt-1 text-[12px] text-subtle">{t("sources.config.queriesHint", { hint: q.hint })}</div>
           </div>
         )}
         {error && <div className="text-danger">{error}</div>}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Vazgeç
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" disabled={saving} onClick={save}>
-            Kaydet
+            {t("common.save")}
           </Button>
         </div>
       </div>

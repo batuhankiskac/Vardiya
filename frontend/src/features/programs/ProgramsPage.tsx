@@ -7,15 +7,14 @@ import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
-import { ProgramsService, typeLabels, type ProgramView } from "./api";
+import { useT } from "../../i18n";
+import { ProgramsService, programTypes, typeLabel, type ProgramView } from "./api";
 import { AddDialog } from "./AddDialog";
 import { ListView } from "./ListView";
 import { ProgramDetail } from "./ProgramDetail";
 import { TimelineView } from "./TimelineView";
 
 type View = "timeline" | "list";
-
-const typeOptions = [{ value: "", label: "Tüm türler" }, ...Object.entries(typeLabels).map(([value, label]) => ({ value, label }))];
 
 /** Soonest first: open now, then upcoming by date, then unknown dates last. */
 function sortKey(it: ProgramView): string {
@@ -25,6 +24,8 @@ function sortKey(it: ProgramView): string {
 
 /** Programlar: seasonal talent programs with a year timeline, list, filters and tracking. */
 export function ProgramsPage({ active }: { active: boolean }) {
+  const t = useT();
+  const typeOptions = [{ value: "", label: t("programs.filter.allTypes") }, ...programTypes.map((value) => ({ value, label: typeLabel(value) }))];
   const [view, setView] = useState<View>("timeline");
   const [items, setItems] = useState<ProgramView[]>([]);
   const [type, setType] = useState("");
@@ -61,48 +62,48 @@ export function ProgramsPage({ active }: { active: boolean }) {
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
-          <h1 className="text-[24px] leading-none font-[750] tracking-tight">Programlar</h1>
+          <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("programs.title")}</h1>
           <div className="ml-4" style={noDragStyle}>
             <Tabs
               variant="inline"
               value={view}
               onChange={setView}
               items={[
-                { id: "timeline", label: "Takvim" },
-                { id: "list", label: "Liste" },
+                { id: "timeline", label: t("programs.view.timeline") },
+                { id: "list", label: t("programs.view.list") },
               ]}
             />
           </div>
           {error && <span className="text-[13px] text-risk selectable">{error}</span>}
           <div className="ml-auto" style={noDragStyle}>
             <Button size="sm" variant="primary" onClick={() => setAdding(true)}>
-              <Plus size={13} /> Program ekle
+              <Plus size={13} /> {t("programs.add.title")}
             </Button>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-grid bg-paper px-6 py-1.5">
           <Select className="w-[160px]" value={type} onValueChange={setType} options={typeOptions} />
-          <Checkbox checked={eligibleOnly} onChange={setEligibleOnly} label="Bana uygun" />
-          <Checkbox checked={trackedOnly} onChange={setTrackedOnly} label="Takip ettiklerim" />
+          <Checkbox checked={eligibleOnly} onChange={setEligibleOnly} label={t("programs.filter.eligible")} />
+          <Checkbox checked={trackedOnly} onChange={setTrackedOnly} label={t("programs.filter.tracked")} />
           {view === "timeline" && (
             <span className="ml-auto flex items-center gap-4 text-[12px] text-muted">
               <span className="flex items-center gap-1.5">
-                <span aria-hidden className="h-2.5 w-5 rounded-xs bg-lacivert" /> Kesin tarih
+                <span aria-hidden className="h-2.5 w-5 rounded-xs bg-lacivert" /> {t("programs.legend.verified")}
               </span>
               <span className="flex items-center gap-1.5">
-                <span aria-hidden className="hatch h-2.5 w-5 rounded-xs" /> Tahmini
+                <span aria-hidden className="hatch h-2.5 w-5 rounded-xs" /> {t("programs.legend.estimated")}
               </span>
               <span className="flex items-center gap-1.5">
-                <span aria-hidden className="h-2.5 w-5 rounded-xs bg-ok" /> Başvurular açık
+                <span aria-hidden className="h-2.5 w-5 rounded-xs bg-ok" /> {t("programs.legend.open")}
               </span>
             </span>
           )}
         </div>
         <p className="max-w-[90ch] px-6 py-2 text-[12px] text-muted">
-          Yıllık yetenek programlarının başvuru pencereleri yılda bir kez açılır. Çizgili çubuklar tahmindir (geçen yıl ya da tipik ay); kesin tarihi resmi duyurudan girince dolu çubuğa dönüşür.
+          {t("programs.note")}
         </p>
         {shown.length === 0 ? (
-          <p className="px-6 py-8 text-[13px] text-muted">{items.length === 0 ? "Program listesi yükleniyor…" : "Bu filtrelerle program yok. Filtreleri kaldır ya da \"Program ekle\" ile kendin ekle."}</p>
+          <p className="px-6 py-8 text-[13px] text-muted">{items.length === 0 ? t("programs.loading") : t("programs.noMatch")}</p>
         ) : view === "timeline" ? (
           <TimelineView items={shown} selectedId={selected} onSelect={setSelected} />
         ) : (

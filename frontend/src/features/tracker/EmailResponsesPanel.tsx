@@ -4,14 +4,10 @@ import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
 import { formatDate } from "../../lib/format";
+import { tDynamic, useT } from "../../i18n";
 import { EmailService, type EmailResponse, type EmailResponseSummary } from "./api";
 
-const kindLabels: Record<string, string> = {
-  interview: "Mülakat",
-  offer: "Teklif",
-  rejected: "Reddedildi",
-  received: "Alındı",
-};
+const kindLabel = (kind: string) => tDynamic(`tracker.email.kind.${kind}`, undefined, kind);
 
 const kindTones: Record<string, BadgeTone> = {
   interview: "accent",
@@ -22,6 +18,7 @@ const kindTones: Record<string, BadgeTone> = {
 
 /** Compact tracker strip: scans the mailbox for employer responses and lists recent detections. */
 export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; onUpdated: () => void }) {
+  const t = useT();
   const [responses, setResponses] = useState<EmailResponse[] | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,8 +44,11 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
     setStatus("");
     EmailService.CheckResponses()
       .then((sum: EmailResponseSummary) => {
-        const updated = sum.updated > 0 ? `, ${sum.updated} takip güncellendi` : "";
-        setStatus(`${sum.scanned} e-posta tarandı, ${sum.detected} yanıt bulundu${updated}.`);
+        setStatus(
+          sum.updated > 0
+            ? t("tracker.email.scannedUpdated", { scanned: sum.scanned, detected: sum.detected, updated: sum.updated })
+            : t("tracker.email.scanned", { scanned: sum.scanned, detected: sum.detected }),
+        );
         if (sum.updated > 0) onUpdated();
         return Promise.all([EmailService.ResponseLog(8), EmailService.GetIMAP()])
           .then(([rows, s]) => {
@@ -66,7 +66,7 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
     return (
       <section className="flex items-center gap-2 border-b border-grid bg-paper px-6 py-1 text-[12px] text-muted">
         <Mail size={12} className="shrink-0" />
-        <span className="truncate">E-posta yanıtları kapalı: Gelen Kutusu, "E-posta ile ekle", IMAP bölümünden hesabını bağla.</span>
+        <span className="truncate">{t("tracker.email.off")}</span>
       </section>
     );
   }
@@ -75,18 +75,18 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
     <section className="border-b border-grid bg-paper px-6 py-2">
       <div className="flex items-center gap-2.5">
         <Mail size={13} className="shrink-0 text-muted" />
-        <span className="shrink-0 text-[13px] font-bold">E-posta yanıtları</span>
-        {responses && responses.length > 0 && <span className="shrink-0 text-[12px] text-muted">son {responses.length}</span>}
+        <span className="shrink-0 text-[13px] font-bold">{t("tracker.email.title")}</span>
+        {responses && responses.length > 0 && <span className="shrink-0 text-[12px] text-muted">{t("tracker.email.last", { n: responses.length })}</span>}
         {status && <span className="truncate text-[12px] text-muted">{status}</span>}
         {error && <span className="selectable truncate text-[12px] text-risk">{error}</span>}
         <Button size="sm" variant="outline" className="ml-auto" disabled={busy} onClick={scan}>
           {busy ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-          Yanıtları tara
+          {t("tracker.email.scan")}
         </Button>
       </div>
       {configured !== false && responses && responses.length === 0 && (
         <p className="mt-1.5 text-[12px] text-muted">
-          Henüz başvuru yanıtı bulunamadı. Tarama son 30 gündeki e-postalara bakar; Mülakat, Teklif ve Reddedildi yanıtları takibi otomatik günceller.
+          {t("tracker.email.none")}
         </p>
       )}
       {responses && responses.length > 0 && (
@@ -96,10 +96,10 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
               key={r.messageId}
               className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-b border-grid/70 px-1 py-1.5 text-[12px] last:border-b-0"
             >
-              <Badge tone={kindTones[r.kind] ?? "outline"}>{kindLabels[r.kind] ?? r.kind}</Badge>
+              <Badge tone={kindTones[r.kind] ?? "outline"}>{kindLabel(r.kind)}</Badge>
               <span className="flex min-w-0 items-baseline gap-2.5">
                 <span className="shrink-0 truncate font-semibold">
-                  {r.jobId > 0 ? [r.company, r.jobTitle].filter(Boolean).join(" · ") : "Eşleşmemiş yanıt"}
+                  {r.jobId > 0 ? [r.company, r.jobTitle].filter(Boolean).join(" · ") : t("tracker.email.unmatched")}
                 </span>
                 {r.subject && <span className="truncate text-muted">{r.subject}</span>}
               </span>

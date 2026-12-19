@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { formatDateTime, formatDuration, relativeTime } from "../../lib/format";
 import { countryLabel, label, sourceLabels } from "../../lib/labels";
 import { cn } from "../../lib/cn";
+import { fmtNumber, useT } from "../../i18n";
 
 interface Props {
   row: model.SourceStatus;
@@ -19,6 +20,7 @@ interface Props {
 
 /** One source line of the Sources table; a failed fetch expands to its full error text. */
 export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConfig, onRemove }: Props) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const c = r.company;
   const off = c.disabled;
@@ -31,22 +33,22 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
             type="checkbox"
             checked={!off}
             onChange={(e) => onToggle(e.target.checked)}
-            title={off ? "Kapalı: \"Tümünü çek\" ve zamanlanmış çekimde atlanır" : "Açık"}
-            aria-label={`${c.name} kaynağını aç/kapat`}
+            title={off ? t("sources.row.offTitle") : t("sources.row.onTitle")}
+            aria-label={t("sources.row.toggle", { name: c.name })}
           />
         </td>
         <td className="max-w-[340px] px-2 py-1.5">
           <div className="flex items-center gap-1.5">
             <span className="font-semibold">{c.name}</span>
-            {c.userAdded && <Badge tone="outline">Elle eklendi</Badge>}
+            {c.userAdded && <Badge tone="outline">{t("sources.row.userAdded")}</Badge>}
             {(c.countries ?? []).length > 0 && (
-              <Badge tone="outline" title="Yalnız bu ülkelerdeki ilanlar tutulur">
+              <Badge tone="outline" title={t("sources.row.countriesTitle")}>
                 {(c.countries ?? []).map(countryLabel).join(", ")}
               </Badge>
             )}
             {kw > 0 && (
               <Badge tone="outline" title={(c.keywords ?? []).join(", ")}>
-                {kw} anahtar kelime
+                {t("sources.row.keywords", { count: kw })}
               </Badge>
             )}
           </div>
@@ -57,10 +59,10 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
           )}
         </td>
         <td className="px-2 py-1.5 text-muted">{label(sourceLabels, c.ats)}</td>
-        <td className="num px-2 py-1.5 text-right">{r.jobCount}</td>
-        <td className="num px-2 py-1.5 text-right text-muted">{r.closedCount || ""}</td>
+        <td className="num px-2 py-1.5 text-right">{fmtNumber(r.jobCount)}</td>
+        <td className="num px-2 py-1.5 text-right text-muted">{r.closedCount ? fmtNumber(r.closedCount) : ""}</td>
         <td className="px-2 py-1.5 text-muted" title={formatDateTime(r.lastFetchAt)}>
-          {r.lastFetchAt ? relativeTime(r.lastFetchAt) : "Hiç"}
+          {r.lastFetchAt ? relativeTime(r.lastFetchAt) : t("sources.row.never")}
           {r.lastDurationMs > 0 && <span className="ml-2 text-subtle">{formatDuration(r.lastDurationMs)}</span>}
         </td>
         <td className="max-w-[240px] px-2 py-1.5">
@@ -69,7 +71,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
               type="button"
               onClick={() => setOpen(!open)}
               className="flex max-w-full items-center gap-1 rounded-sm text-risk cursor-default"
-              title="Hata ayrıntısı için tıkla"
+              title={t("sources.row.errorTitle")}
             >
               {open ? <ChevronDown size={13} className="shrink-0" /> : <ChevronRight size={13} className="shrink-0" />}
               <AlertCircle size={13} className="shrink-0" />
@@ -77,27 +79,27 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
             </button>
           ) : r.lastSuccessAt ? (
             <span className="flex items-center gap-1 text-ok">
-              <CheckCircle2 size={13} /> Çalışıyor
+              <CheckCircle2 size={13} /> {t("sources.row.working")}
             </span>
           ) : (
-            <span className="text-subtle">Bekliyor</span>
+            <span className="text-subtle">{t("sources.row.waiting")}</span>
           )}
         </td>
         <td className="px-6 py-1.5 text-right whitespace-nowrap">
-          <Button size="sm" variant="ghost" onClick={onConfig} title="Anahtar kelime filtresi ve arama ayarları">
+          <Button size="sm" variant="ghost" onClick={onConfig} title={t("sources.row.configTitle")}>
             <Settings2 size={12} />
-            Ayarlar
+            {t("sources.row.config")}
           </Button>{" "}
           {c.userAdded && (
             <>
-              <Button size="sm" variant="danger" disabled={running} onClick={onRemove} title="Bu şirketi listeden kaldır">
+              <Button size="sm" variant="danger" disabled={running} onClick={onRemove} title={t("sources.row.removeTitle")}>
                 <Trash2 size={12} />
               </Button>{" "}
             </>
           )}
           <Button size="sm" variant="outline" disabled={running} onClick={onFetch}>
             <RefreshCw size={12} className={cn(fetching && "animate-spin")} />
-            Şimdi çek
+            {t("sources.row.fetchNow")}
           </Button>
         </td>
       </tr>
@@ -108,15 +110,15 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
             <div className="selectable whitespace-pre-wrap text-risk">{r.lastError}</div>
             <dl className="mt-1 flex flex-wrap gap-x-6 text-[12px]">
               <div className="flex gap-1.5">
-                <dt className="text-subtle">Son deneme</dt>
+                <dt className="text-subtle">{t("sources.row.lastTry")}</dt>
                 <dd className="text-muted">{formatDateTime(r.lastFetchAt)}</dd>
               </div>
               <div className="flex gap-1.5">
-                <dt className="text-subtle">Son başarılı çekim</dt>
-                <dd className="text-muted">{r.lastSuccessAt ? formatDateTime(r.lastSuccessAt) : "Hiç yok"}</dd>
+                <dt className="text-subtle">{t("sources.row.lastSuccess")}</dt>
+                <dd className="text-muted">{r.lastSuccessAt ? formatDateTime(r.lastSuccessAt) : t("sources.row.none")}</dd>
               </div>
             </dl>
-            <p className="mt-1 text-[12px] text-muted">Önceki ilanlar korunur; bir sonraki çekimde yeniden denenir. Sürerse kaynağın Ayarlar'ından adresi kontrol et.</p>
+            <p className="mt-1 text-[12px] text-muted">{t("sources.row.errorHelp")}</p>
           </td>
         </tr>
       )}

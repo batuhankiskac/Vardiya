@@ -6,9 +6,10 @@ import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/EmptyState";
 import { errText } from "../../lib/errors";
 import { label, roleLabels, sourceLabels } from "../../lib/labels";
+import { fmtNumber, fmtPercent, useT } from "../../i18n";
 import { Stat } from "./charts";
 
-const pct = (v: number) => `%${Math.round(v * 100)}`;
+const pct = (v: number) => fmtPercent(v);
 
 interface OutcomeRow {
   key: string;
@@ -20,6 +21,7 @@ interface OutcomeRow {
 }
 
 function OutcomeTable({ title, labelHeader, rows, hint }: { title: string; labelHeader: string; rows: OutcomeRow[]; hint?: string }) {
+  const t = useT();
   return (
     <section>
       <h3 className="mb-0.5 text-[15px] font-bold">{title}</h3>
@@ -28,10 +30,10 @@ function OutcomeTable({ title, labelHeader, rows, hint }: { title: string; label
         <thead>
           <tr className="text-muted">
             <th className="border-b border-grid py-1.5 pr-3 font-semibold">{labelHeader}</th>
-            <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Başvuru</th>
-            <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Mülakat/Teklif</th>
-            <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Red</th>
-            <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">Teklif</th>
+            <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.applied")}</th>
+            <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.interviewOrOffer")}</th>
+            <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.rejected")}</th>
+            <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">{t("insights.funnel.cols.offer")}</th>
           </tr>
         </thead>
         <tbody>
@@ -63,16 +65,17 @@ function groupRows(groups: insights.FunnelGroup[] | null, labelOf: (v: string) =
   }));
 }
 
-const stages: Array<{ key: keyof insights.FunnelTotals; label: string }> = [
-  { key: "saved", label: "Kaydedildi" },
-  { key: "preparing", label: "Hazırlanıyor" },
-  { key: "applied", label: "Başvuruldu" },
-  { key: "interview", label: "Mülakat" },
-  { key: "offer", label: "Teklif" },
-  { key: "rejected", label: "Reddedildi" },
+const stages: Array<{ key: keyof insights.FunnelTotals; label: "saved" | "preparing" | "applied" | "interview" | "offer" | "rejected" }> = [
+  { key: "saved", label: "saved" },
+  { key: "preparing", label: "preparing" },
+  { key: "applied", label: "applied" },
+  { key: "interview", label: "interview" },
+  { key: "offer", label: "offer" },
+  { key: "rejected", label: "rejected" },
 ];
 
 export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInbox?: () => void }) {
+  const t = useT();
   const [rep, setRep] = useState<insights.FunnelReport | null>(null);
   const [error, setError] = useState("");
 
@@ -91,17 +94,17 @@ export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInb
     };
   }, [active]);
 
-  if (error) return <p className="selectable py-4 text-[13px] text-risk">Huni verisi yüklenemedi: {error}</p>;
+  if (error) return <p className="selectable py-4 text-[13px] text-risk">{t("insights.funnel.loadError", { error })}</p>;
   if (!rep)
     return (
       <div className="flex items-center gap-2 py-8 text-[13px] text-subtle">
         <Loader2 size={14} className="animate-spin" />
-        Yükleniyor…
+        {t("common.loading")}
       </div>
     );
 
-  const t = rep.totals;
-  const stageMax = Math.max(1, ...stages.map((s) => Number(t[s.key] ?? 0)));
+  const tot = rep.totals;
+  const stageMax = Math.max(1, ...stages.map((s) => Number(tot[s.key] ?? 0)));
   const advice = rep.thresholdAdvice;
   const candidates = advice?.candidates ?? [];
   const buckets = rep.scoreBuckets ?? [];
@@ -109,25 +112,25 @@ export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInb
   return (
     <div className="space-y-5">
       <p className="text-[12px] text-subtle">
-        Aşamalar, bir ilanın geçmişte ulaştığı tüm durumları sayar (şu anki durum ve durum geçmişi). Oranlar başvurulan ilan sayısına göredir.
+        {t("insights.funnel.note")}
       </p>
 
       <div className="grid grid-cols-4 gap-6">
-        <Stat label="Keşfedilen ilan" value={t.discovered} />
-        <Stat label="Başvurulan ilan" value={t.applied} />
-        <Stat label="Yanıt (mülakat, teklif veya red)" value={t.responses} hint={`${pct(t.responseRate)} başvuruya göre`} />
-        <Stat label="Teklif" value={t.offer} hint={`${pct(t.offerRate)} başvuruya göre`} />
+        <Stat label={t("insights.funnel.stats.discovered")} value={fmtNumber(tot.discovered)} />
+        <Stat label={t("insights.funnel.stats.applied")} value={fmtNumber(tot.applied)} />
+        <Stat label={t("insights.funnel.stats.responses")} value={fmtNumber(tot.responses)} hint={t("insights.funnel.stats.ofApplied", { pct: pct(tot.responseRate) })} />
+        <Stat label={t("insights.funnel.cols.offer")} value={fmtNumber(tot.offer)} hint={t("insights.funnel.stats.ofApplied", { pct: pct(tot.offerRate) })} />
       </div>
 
       <section className="border-t border-grid pt-4">
-        <h3 className="mb-2 text-[15px] font-bold">Aşama dönüşümü</h3>
+        <h3 className="mb-2 text-[15px] font-bold">{t("insights.funnel.stages.title")}</h3>
         <div className="grid grid-cols-6 gap-4">
           {stages.map((s) => {
-            const count = Number(t[s.key] ?? 0);
+            const count = Number(tot[s.key] ?? 0);
             return (
               <div key={s.key} className="border-t border-grid pt-2">
-                <div className="num text-[18px] leading-tight font-bold">{count}</div>
-                <div className="text-[12px] text-muted">{s.label}</div>
+                <div className="num text-[18px] leading-tight font-bold">{fmtNumber(count)}</div>
+                <div className="text-[12px] text-muted">{t(`insights.funnel.stages.${s.label}`)}</div>
                 <div className="mt-1 h-1.5 overflow-hidden bg-hover">
                   <span className="block h-full bg-lacivert" style={{ width: `${Math.max(2, (count / stageMax) * 100)}%` }} />
                 </div>
@@ -137,13 +140,13 @@ export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInb
         </div>
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[12px] text-muted">
           <span>
-            Yanıt oranı: <span className="num text-ink">{pct(t.responseRate)}</span>
+            {t("insights.funnel.rates.response")} <span className="num text-ink">{pct(tot.responseRate)}</span>
           </span>
           <span>
-            Mülakat oranı: <span className="num text-ink">{pct(t.interviewRate)}</span>
+            {t("insights.funnel.rates.interview")} <span className="num text-ink">{pct(tot.interviewRate)}</span>
           </span>
           <span>
-            Teklif oranı: <span className="num text-ink">{pct(t.offerRate)}</span>
+            {t("insights.funnel.rates.offer")} <span className="num text-ink">{pct(tot.offerRate)}</span>
           </span>
         </div>
       </section>
@@ -151,36 +154,36 @@ export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInb
       {!rep.hasData ? (
         <div className="flex min-h-[320px]">
           <EmptyState
-            title="Huni için başvuru verisi yok"
-            hint="İlanları Kaydedildi, Başvuruldu, Mülakat ya da Teklif olarak işaretledikçe huni ve oranlar burada dolar."
-            action={onOpenInbox ? { label: "Gelen Kutusu'na git", onClick: onOpenInbox } : undefined}
+            title={t("insights.funnel.empty.title")}
+            hint={t("insights.funnel.empty.hint")}
+            action={onOpenInbox ? { label: t("insights.goInbox"), onClick: onOpenInbox } : undefined}
           />
         </div>
       ) : (
         <>
           <section className="border-t border-grid pt-4">
             <div className="flex flex-wrap items-baseline gap-2">
-              <h3 className="text-[15px] font-bold">Eşik önerisi</h3>
+              <h3 className="text-[15px] font-bold">{t("insights.funnel.advice.title")}</h3>
               {advice?.recommended !== null && advice?.recommended !== undefined && (
-                <Badge tone="accent">Önerilen eşik: {advice.recommended}</Badge>
+                <Badge tone="accent">{t("insights.funnel.advice.recommended", { n: advice.recommended })}</Badge>
               )}
             </div>
             <p className="mt-1 selectable text-[13px] text-muted">{advice?.reason}</p>
             <p className="mt-1 text-[12px] text-subtle">
-              Öneri, başvurulan ve puanı olan ilanların sonuçlarına bakar; en az {advice?.minSample ?? 10} örnek olmadan eşik önermez. Puan ağırlıklarını Profil &gt; Eşleştirme ayarlarından kalibre edebilirsin.
+              {t("insights.funnel.advice.hint", { n: advice?.minSample ?? 10 })}
             </p>
             {candidates.length > 0 && (
               <details className="mt-2 text-[13px]">
-                <summary className="cursor-default rounded-sm text-muted hover:text-ink">Aday eşikler ({candidates.length})</summary>
+                <summary className="cursor-default rounded-sm text-muted hover:text-ink">{t("insights.funnel.advice.candidates", { n: candidates.length })}</summary>
                 <table className="mt-2 w-full text-left text-[12px]">
                   <thead>
                     <tr className="text-muted">
-                      <th className="border-b border-grid py-1.5 pr-3 font-semibold">Eşik</th>
-                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Örnek</th>
-                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Mülakat/Teklif</th>
-                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Red</th>
-                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Teklif</th>
-                      <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">Pozitif oran</th>
+                      <th className="border-b border-grid py-1.5 pr-3 font-semibold">{t("insights.funnel.advice.threshold")}</th>
+                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.advice.sample")}</th>
+                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.interviewOrOffer")}</th>
+                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.rejected")}</th>
+                      <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.offer")}</th>
+                      <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">{t("insights.funnel.advice.positiveRate")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -201,16 +204,16 @@ export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInb
           </section>
 
           <section className="border-t border-grid pt-4">
-            <h3 className="mb-0.5 text-[15px] font-bold">Puana göre sonuçlar</h3>
+            <h3 className="mb-0.5 text-[15px] font-bold">{t("insights.funnel.score.title")}</h3>
             <p className="mb-2 text-[12px] text-subtle">
-              Yalnızca başvurulmuş ve puanı olan ilanlar ({rep.appliedWithScore} ilan).
+              {t("insights.funnel.score.hint", { count: rep.appliedWithScore })}
             </p>
             {rep.appliedWithScore === 0 ? (
               <p className="text-[13px] text-muted">
-                Başvurulmuş ilanların henüz eşleşme puanı yok. Gelen Kutusu'nda “Eşleştir” çalıştırınca bu tablo dolar.
+                {t("insights.funnel.score.none")}
                 {onOpenInbox && (
                   <Button size="sm" variant="outline" className="ml-2" onClick={onOpenInbox}>
-                    Gelen Kutusu'na git
+                    {t("insights.goInbox")}
                   </Button>
                 )}
               </p>
@@ -218,11 +221,11 @@ export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInb
               <table className="w-full text-left text-[12px]">
                 <thead>
                   <tr className="text-muted">
-                    <th className="border-b border-grid py-1.5 pr-3 font-semibold">Puan aralığı</th>
-                    <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Başvuru</th>
-                    <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Mülakat/Teklif</th>
-                    <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Red</th>
-                    <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">Teklif</th>
+                    <th className="border-b border-grid py-1.5 pr-3 font-semibold">{t("insights.funnel.score.range")}</th>
+                    <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.applied")}</th>
+                    <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.interviewOrOffer")}</th>
+                    <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("insights.funnel.cols.rejected")}</th>
+                    <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">{t("insights.funnel.cols.offer")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -242,18 +245,18 @@ export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInb
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-5 border-t border-grid pt-4">
             <OutcomeTable
-              title="Kaynağa göre"
-              labelHeader="Kaynak"
-              rows={groupRows(rep.bySource, (v) => label(sourceLabels, v) || "Belirtilmemiş")}
+              title={t("insights.market.by.source")}
+              labelHeader={t("insights.funnel.cols.source")}
+              rows={groupRows(rep.bySource, (v) => label(sourceLabels, v) || t("insights.unspecified"))}
             />
             <OutcomeTable
-              title="Role göre"
-              labelHeader="Rol"
-              rows={groupRows(rep.byRole, (v) => (v ? label(roleLabels, v) : "Sınıflandırılmadı"))}
+              title={t("insights.market.by.role")}
+              labelHeader={t("insights.funnel.cols.role")}
+              rows={groupRows(rep.byRole, (v) => (v ? label(roleLabels, v) : t("insights.unclassified")))}
             />
           </div>
           {((rep.bySource ?? []).length === 0 || (rep.byRole ?? []).length === 0) && (
-            <p className="text-[12px] text-subtle">Bu grup için henüz başvuru veya sonuç verisi yok.</p>
+            <p className="text-[12px] text-subtle">{t("insights.funnel.noGroupData")}</p>
           )}
         </>
       )}

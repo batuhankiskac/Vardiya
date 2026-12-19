@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Building2, CalendarClock, StickyNote } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { stateLabels } from "../../lib/labels";
+import { useT } from "../../i18n";
 import type { TrackedJob } from "./api";
 import { isOverdue, whenLabel } from "./time";
 
@@ -15,6 +16,7 @@ interface Props {
 }
 
 function Card({ job, selected, onSelect }: { job: TrackedJob; selected: boolean; onSelect: () => void }) {
+  const t = useT();
   const overdue = isOverdue(job.deadline) && (job.state === "saved" || job.state === "preparing");
   return (
     <div
@@ -43,7 +45,7 @@ function Card({ job, selected, onSelect }: { job: TrackedJob; selected: boolean;
         <Building2 size={11} className="shrink-0" />
         <span className="truncate">{job.company}</span>
         {job.matchScore >= 0 && (
-          <span className="num ml-auto font-bold text-ink" title="Uygunluk puanı">
+          <span className="num ml-auto font-bold text-ink" title={t("tracker.board.scoreTitle")}>
             {job.matchScore}
           </span>
         )}
@@ -51,17 +53,17 @@ function Card({ job, selected, onSelect }: { job: TrackedJob; selected: boolean;
       <div className="mt-0.5 line-clamp-2 text-[13px] leading-snug font-semibold">{job.title}</div>
       {job.deadline && (job.state === "saved" || job.state === "preparing") && (
         <div className={cn("mt-1.5 flex items-center gap-1", overdue ? "font-semibold text-risk" : "text-muted")}>
-          <CalendarClock size={11} /> Son başvuru {whenLabel(job.deadline)}
+          <CalendarClock size={11} /> {t("tracker.board.deadline", { when: whenLabel(job.deadline) })}
         </div>
       )}
       {job.nextActionAt && (
         <div className={cn("mt-1 flex items-center gap-1", isOverdue(job.nextActionAt) ? "font-semibold text-risk" : "text-lacivert")}>
           <CalendarClock size={11} className="shrink-0" />
-          <span className="truncate">{job.nextAction || "Sonraki adım"}</span>
+          <span className="truncate">{job.nextAction || t("tracker.table.nextActionFallback")}</span>
           <span className="shrink-0">{whenLabel(job.nextActionAt)}</span>
         </div>
       )}
-      {job.hasNotes && <StickyNote size={11} className="mt-1 text-subtle" aria-label="Not var" />}
+      {job.hasNotes && <StickyNote size={11} className="mt-1 text-subtle" aria-label={t("tracker.board.hasNotes")} />}
     </div>
   );
 }
@@ -76,6 +78,7 @@ const LANE_COLLAPSED = 40; // px, empty lane folded to a strip
  * Horizontal scroll only appears when even that does not fit (narrow windows).
  */
 export function BoardView({ jobs, selectedId, onSelect, onMove }: Props) {
+  const t = useT();
   const [over, setOver] = useState<string | null>(null);
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [width, setWidth] = useState(0);
@@ -122,8 +125,8 @@ export function BoardView({ jobs, selectedId, onSelect, onMove }: Props) {
               <button
                 type="button"
                 onClick={() => setOpened((o) => new Set(o).add(st))}
-                title={`${stateLabels[st]} (0): aç`}
-                aria-label={`${stateLabels[st]}, 0 ilan. Şeridi aç`}
+                title={t("tracker.board.openLaneTitle", { state: stateLabels[st] })}
+                aria-label={t("tracker.board.openLaneAria", { state: stateLabels[st] })}
                 className="flex h-full flex-col items-center gap-2 py-2.5 text-[13px] font-bold text-muted hover:bg-hover"
               >
                 <span className="num font-normal">0</span>
@@ -137,7 +140,7 @@ export function BoardView({ jobs, selectedId, onSelect, onMove }: Props) {
                 </div>
                 <div className="scroll-thin flex min-h-[60px] flex-1 flex-col gap-1.5 overflow-y-auto p-2">
                   {st === boardStates[0] && jobs.length === 0 && (
-                    <p className="px-1 py-1 text-[13px] text-muted">Gelen Kutusu'nda bir ilanı kaydet; burada görünür.</p>
+                    <p className="px-1 py-1 text-[13px] text-muted">{t("tracker.board.empty")}</p>
                   )}
                   {col.map((j) => (
                     <Card key={j.id} job={j} selected={j.id === selectedId} onSelect={() => onSelect(j.id)} />

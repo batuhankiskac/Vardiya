@@ -8,38 +8,41 @@ import { TextArea } from "../profile/fields";
 import { CopyButton } from "../../components/CopyButton";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
+import { localeNames, tDynamic, useT } from "../../i18n";
 
-const kindLabels: Record<string, string> = { technical: "Mesleki", behavioral: "Davranışsal", company: "Şirket / rol" };
+const kindLabel = (kind: string) => tDynamic(`insights.interview.kind.${kind}`, undefined, kind);
 
 type Lang = "tr" | "en";
 
 function LangSelect({ value, onChange, disabled }: { value: Lang; onChange: (v: Lang) => void; disabled?: boolean }) {
+  const t = useT();
   return (
     <label className="flex items-center gap-1.5 text-[12px] text-muted">
-      <span>Dil</span>
+      <span>{t("insights.interview.language")}</span>
       <select
         className="h-7 rounded-sm border border-grid-strong/70 bg-field px-1.5 text-[12px] focus:border-lacivert"
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value === "tr" ? "tr" : "en")}
       >
-        <option value="tr">Türkçe</option>
-        <option value="en">English</option>
+        <option value="tr">{localeNames.tr}</option>
+        <option value="en">{localeNames.en}</option>
       </select>
     </label>
   );
 }
 
 function RubricView({ rubric }: { rubric: interview.Rubric }) {
+  const t = useT();
   const dims: Array<{ label: string; score: number; note: string }> = [
-    { label: "Yapı (STAR)", score: rubric.structure, note: rubric.structureNote },
-    { label: "Kanıt", score: rubric.evidence, note: rubric.evidenceNote },
-    { label: "Sonuç", score: rubric.result, note: rubric.resultNote },
-    { label: "Netlik", score: rubric.clarity, note: rubric.clarityNote },
+    { label: t("insights.interview.rubric.structure"), score: rubric.structure, note: rubric.structureNote },
+    { label: t("insights.interview.rubric.evidence"), score: rubric.evidence, note: rubric.evidenceNote },
+    { label: t("insights.interview.rubric.result"), score: rubric.result, note: rubric.resultNote },
+    { label: t("insights.interview.rubric.clarity"), score: rubric.clarity, note: rubric.clarityNote },
   ];
   return (
     <div className="space-y-1 border-t border-grid pt-1.5">
-      <div className="text-[12px] font-semibold text-muted">Değerlendirme</div>
+      <div className="text-[12px] font-semibold text-muted">{t("insights.interview.rubric.title")}</div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
         {dims.map((d) => (
           <div key={d.label}>
@@ -61,14 +64,15 @@ function RubricView({ rubric }: { rubric: interview.Rubric }) {
 }
 
 function AskSection({ ask }: { ask: string[] }) {
+  const t = useT();
   if (ask.length === 0) return null;
   return (
     <section className="border-t border-grid pt-3">
       <div className="mb-1.5 flex items-center gap-2">
-        <h3 className="text-[13px] font-bold">Sorulacak sorular</h3>
-        <span className="text-[12px] text-muted">Mülakatta sen sor</span>
+        <h3 className="text-[13px] font-bold">{t("insights.interview.ask.title")}</h3>
+        <span className="text-[12px] text-muted">{t("insights.interview.ask.hint")}</span>
         <span className="flex-1" />
-        <CopyButton text={ask.join("\n")} label="Tümünü kopyala" />
+        <CopyButton text={ask.join("\n")} label={t("insights.interview.ask.copyAll")} />
       </div>
       <ul className="space-y-1">
         {ask.map((s, i) => (
@@ -84,23 +88,24 @@ function AskSection({ ask }: { ask: string[] }) {
 }
 
 function Outline({ q, facts }: { q: interview.Question; facts: Record<string, string | undefined> }) {
+  const t = useT();
   if (!q.grounded || !q.star) {
     return (
       <div className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
-        <div className="font-semibold text-warning">Profilinde bu soruyu destekleyen bir olgu yok</div>
+        <div className="font-semibold text-warning">{t("insights.interview.outline.ungrounded")}</div>
         <p className="selectable mt-0.5 text-fg/90">{q.prepare}</p>
       </div>
     );
   }
   const rows: Array<[string, string]> = [
-    ["Durum", q.star.situation],
-    ["Görev", q.star.task],
-    ["Eylem", q.star.action],
-    ["Sonuç", q.star.result],
+    [t("insights.interview.outline.situation"), q.star.situation],
+    [t("insights.interview.outline.task"), q.star.task],
+    [t("insights.interview.outline.action"), q.star.action],
+    [t("insights.interview.outline.result"), q.star.result],
   ];
   return (
     <div className="border-l-2 border-lacivert py-1 pl-3">
-      <div className="mb-1 text-[13px] font-bold">Cevap taslağı (STAR)</div>
+      <div className="mb-1 text-[13px] font-bold">{t("insights.interview.outline.title")}</div>
       <dl className="grid grid-cols-[3.5rem_1fr] gap-x-3 gap-y-1 text-[13px]">
         {rows
           .filter(([, v]) => v)
@@ -112,7 +117,7 @@ function Outline({ q, facts }: { q: interview.Question; facts: Record<string, st
           ))}
       </dl>
       <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-grid pt-2 text-[12px] text-muted">
-        <span>Dayandığı olgular:</span>
+        <span>{t("insights.interview.outline.facts")}</span>
         {(q.factIds ?? []).map((id) => (
           <Badge key={id} tone="accent" title={facts[id] ?? ""}>
             {id}
@@ -131,6 +136,7 @@ function Outline({ q, facts }: { q: interview.Question; facts: Record<string, st
 }
 
 function QuestionCard({ jobId, q, facts, practice, onPrep }: { jobId: number; q: interview.Question; facts: Record<string, string | undefined>; practice: boolean; onPrep: (p: interview.Prep) => void }) {
+  const t = useT();
   const [text, setText] = useState(q.answer);
   const [showOutline, setShowOutline] = useState(!practice);
   const [busy, setBusy] = useState("");
@@ -151,9 +157,9 @@ function QuestionCard({ jobId, q, facts, practice, onPrep }: { jobId: number; q:
   return (
     <li className="space-y-2 border-t border-grid pt-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        <Badge tone={q.kind === "technical" ? "accent" : q.kind === "behavioral" ? "success" : "neutral"}>{kindLabels[q.kind] ?? q.kind}</Badge>
+        <Badge tone={q.kind === "technical" ? "accent" : q.kind === "behavioral" ? "success" : "neutral"}>{kindLabel(q.kind)}</Badge>
         {q.skill && <Badge tone="outline">{q.skill}</Badge>}
-        {q.answer && <Badge tone="outline">Cevaplandı</Badge>}
+        {q.answer && <Badge tone="outline">{t("insights.interview.answered")}</Badge>}
       </div>
       <p className="selectable text-[15px] leading-snug font-semibold">{q.text}</p>
       {q.why && <p className="selectable text-[12px] text-muted">{q.why}</p>}
@@ -161,21 +167,21 @@ function QuestionCard({ jobId, q, facts, practice, onPrep }: { jobId: number; q:
         <Outline q={q} facts={facts} />
       ) : (
         <Button size="sm" variant="ghost" onClick={() => setShowOutline(true)}>
-          Taslağı göster
+          {t("insights.interview.showOutline")}
         </Button>
       )}
       <div>
-        <TextArea rows={3} value={text} placeholder="Cevabını buraya yaz (pratik). Kaydedilir, geri bildirim isteğe bağlıdır." onChange={(e) => setText(e.target.value)} />
+        <TextArea rows={3} value={text} placeholder={t("insights.interview.answerPlaceholder")} onChange={(e) => setText(e.target.value)} />
         <div className="mt-1.5 flex items-center gap-2">
           <Button size="sm" variant="outline" disabled={!!busy || !dirty} onClick={() => run("save", InsightsService.SaveInterviewAnswer(jobId, q.id, text))}>
             {busy === "save" && <Loader2 size={12} className="animate-spin" />}
-            Kaydet
+            {t("common.save")}
           </Button>
-          <Button size="sm" variant="outline" disabled={!!busy || dirty || !q.answer} onClick={() => run("fb", InsightsService.InterviewFeedback(jobId, q.id))} title="Kaydedilmiş cevabı modele değerlendirt">
+          <Button size="sm" variant="outline" disabled={!!busy || dirty || !q.answer} onClick={() => run("fb", InsightsService.InterviewFeedback(jobId, q.id))} title={t("insights.interview.feedbackTitle")}>
             {busy === "fb" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
-            Geri bildirim al
+            {t("insights.interview.feedback")}
           </Button>
-          {dirty && <span className="text-[12px] text-subtle">Kaydedilmemiş değişiklik var</span>}
+          {dirty && <span className="text-[12px] text-subtle">{t("insights.interview.unsaved")}</span>}
         </div>
       </div>
       {error && (
@@ -198,7 +204,7 @@ function QuestionCard({ jobId, q, facts, practice, onPrep }: { jobId: number; q:
           ))}
           {(fb.unsupported ?? []).map((s, i) => (
             <p key={"u" + i} className="text-warning">
-              ! Profilinle desteklenmiyor: {s}
+              {t("insights.interview.unsupported", { text: s })}
             </p>
           ))}
         </div>
@@ -219,6 +225,7 @@ interface Props {
 
 /** Interview prep of one job: questions, grounded outlines, practice. */
 export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, language }: Props) {
+  const t = useT();
   const [prep, setPrep] = useState<interview.Prep | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -243,7 +250,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
 
   const generate = useCallback(
     (force: boolean) => {
-      if (force && !window.confirm("Sorular yeniden üretilir; yazdığın pratik cevaplar ve geri bildirimler silinir. Devam edilsin mi?")) return;
+      if (force && !window.confirm(t("insights.interview.confirmRegenerate"))) return;
       setBusy(true);
       setError("");
       InsightsService.GenerateInterview(jobId, force, lang)
@@ -251,30 +258,30 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
         .catch((e) => setError(errText(e)))
         .finally(() => setBusy(false));
     },
-    [jobId, lang],
+    [jobId, lang, t],
   );
 
   const remove = useCallback(() => {
-    if (!window.confirm("Mülakat hazırlığı ve kayıtlı pratik cevapların silinsin mi?")) return;
+    if (!window.confirm(t("insights.interview.confirmDelete"))) return;
     setBusy(true);
     setError("");
     InsightsService.DeleteInterview(jobId)
       .then(() => setPrep(null))
       .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
-  }, [jobId]);
+  }, [jobId, t]);
 
   const questions = prep?.questions ?? [];
   const answered = questions.filter((q) => q.answer).length;
   const ask = prep?.ask ?? [];
 
   return (
-    <Dialog open={open} title={`Mülakat hazırlığı: ${title}`} onClose={onClose} className="w-[820px]">
+    <Dialog open={open} title={t("insights.interview.title", { title })} onClose={onClose} className="w-[820px]">
       <div className="max-h-[68vh] space-y-3 overflow-y-auto pr-1">
         {prep === undefined && !error && (
           <div className="flex items-center gap-2 py-6 text-[13px] text-subtle">
             <Loader2 size={14} className="animate-spin" />
-            Yükleniyor…
+            {t("common.loading")}
           </div>
         )}
         {error && (
@@ -286,7 +293,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
                 <>
                   {" "}
                   <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={() => { onClose(); onOpenProfile(); }}>
-                    Profile git
+                    {t("insights.interview.goProfile")}
                   </button>
                 </>
               )}
@@ -296,17 +303,16 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
         {prep === null && (
           <div className="space-y-3 py-2">
             <p className="text-[13px] text-muted">
-              Bu ilan için olası mülakat sorularını (teknik, davranışsal, şirket/rol), STAR biçiminde cevap taslaklarını ve mülakatta sorabileceğin soruları üretir. Taslaklar yalnızca profilindeki olgulara (ID'leriyle) dayanır; bir soruyu destekleyen olgu yoksa
-              taslak yazılmaz, ne hazırlaman gerektiği söylenir. Sorular öneridir.
+              {t("insights.interview.intro")}
             </p>
-            <p className="text-[12px] text-subtle">İlan metni ve şirket notların sorulara eklenir; seçtiğin dilde üretilir.</p>
+            <p className="text-[12px] text-subtle">{t("insights.interview.introHint")}</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="primary" disabled={busy} onClick={() => generate(false)}>
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <MessageSquareText size={14} />}
-                Soruları üret
+                {t("insights.interview.generate")}
               </Button>
               <LangSelect value={lang} onChange={setLang} disabled={busy} />
-              {busy && <span className="text-[12px] text-muted">Kaliteli modelle birkaç dakika sürebilir…</span>}
+              {busy && <span className="text-[12px] text-muted">{t("insights.interview.slow")}</span>}
             </div>
           </div>
         )}
@@ -314,21 +320,21 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
           <>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[12px] text-muted">
-                {questions.length} soru, {answered} cevaplandı
+                {t("insights.interview.counts", { questions: questions.length, answered })}
               </span>
-              {prep.stale && <Badge tone="warning">Profil değişti</Badge>}
+              {prep.stale && <Badge tone="warning">{t("insights.plans.profileChanged")}</Badge>}
               <span className="flex-1" />
-              <Button size="sm" variant="outline" active={practice} onClick={() => setPractice((v) => !v)} title="Taslakları gizle, önce kendi cevabını yaz">
-                Pratik modu
+              <Button size="sm" variant="outline" active={practice} onClick={() => setPractice((v) => !v)} title={t("insights.interview.practiceTitle")}>
+                {t("insights.interview.practice")}
               </Button>
               <LangSelect value={lang} onChange={setLang} disabled={busy} />
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => generate(true)} title="Soruları yeniden üret (ilan ve şirket notların kullanılır; pratik cevapların silinir)">
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => generate(true)} title={t("insights.interview.regenerateTitle")}>
                 {busy ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-                Yeniden üret
+                {t("insights.plans.regenerate")}
               </Button>
-              <Button size="sm" variant="ghost" disabled={busy} onClick={remove} title="Mülakat hazırlığını ve pratik cevaplarını sil">
+              <Button size="sm" variant="ghost" disabled={busy} onClick={remove} title={t("insights.interview.deleteTitle")}>
                 <Trash2 size={12} />
-                Sil
+                {t("common.delete")}
               </Button>
             </div>
             <p className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-[12px] text-warning">{prep.disclaimer}</p>

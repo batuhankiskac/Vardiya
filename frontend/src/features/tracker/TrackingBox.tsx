@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { useT } from "../../i18n";
+import { DateTimeSelect } from "./DateFields";
 import { Select } from "../../components/ui/select";
 import { stateLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
@@ -9,10 +11,7 @@ import { formatDate, formatDateTime } from "../../lib/format";
 import { JobService, TrackerService, type TrackingInfo } from "./api";
 import { fromLocalInput, toLocalInput } from "./time";
 
-const stateOptions = ["new", "saved", "preparing", "applied", "interview", "offer", "rejected", "hidden"].map((v) => ({
-  value: v,
-  label: stateLabels[v],
-}));
+const stateValues = ["new", "saved", "preparing", "applied", "interview", "offer", "rejected", "hidden"];
 
 interface Props {
   jobId: number;
@@ -24,6 +23,8 @@ interface Props {
 
 /** Tracking fields of one job; backed by TrackerService (same data in inbox and tracker). */
 export function TrackingBox({ jobId, full, onChanged }: Props) {
+  const t = useT();
+  const stateOptions = stateValues.map((v) => ({ value: v, label: stateLabels[v] }));
   const [info, setInfo] = useState<TrackingInfo | null>(null);
   const [notes, setNotes] = useState("");
   const [action, setAction] = useState("");
@@ -36,13 +37,13 @@ export function TrackingBox({ jobId, full, onChanged }: Props) {
 
   const load = () =>
     TrackerService.GetTracking(jobId)
-      .then((t) => {
-        setInfo(t);
-        setNotes(t.notes);
-        setAction(t.nextAction);
-        setActionAt(toLocalInput(t.nextActionAt));
-        setContact(t.contact);
-        setDeadline(toLocalInput(t.deadlineAt));
+      .then((tr) => {
+        setInfo(tr);
+        setNotes(tr.notes);
+        setAction(tr.nextAction);
+        setActionAt(toLocalInput(tr.nextActionAt));
+        setContact(tr.contact);
+        setDeadline(toLocalInput(tr.deadlineAt));
         setDirty(false);
         setError("");
       })
@@ -86,70 +87,71 @@ export function TrackingBox({ jobId, full, onChanged }: Props) {
       })
       .catch((e) => setError(errText(e)));
 
-  if (!info) return <div className={error ? "text-[13px] text-risk" : "text-[13px] text-muted"}>{error || "Yükleniyor…"}</div>;
+  if (!info) return <div className={error ? "text-[13px] text-risk" : "text-[13px] text-muted"}>{error || t("common.loading")}</div>;
 
   const label = "mb-0.5 block text-[12px] font-semibold text-muted";
   return (
     <div className="space-y-2.5" onBlur={save}>
       <div>
-        <span className={label}>Durum</span>
+        <span className={label}>{t("tracker.box.state")}</span>
         <Select value={info.state} options={stateOptions} onValueChange={setState} />
       </div>
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <div>
-          <span className={label}>Sonraki adım</span>
-          <Input value={action} placeholder="ör. Mülakat, teknik görev" onChange={(e) => edit(setAction)(e.target.value)} />
+          <span className={label}>{t("tracker.box.nextAction")}</span>
+          <Input value={action} placeholder={t("tracker.box.nextActionPlaceholder")} onChange={(e) => edit(setAction)(e.target.value)} />
         </div>
         <div>
-          <span className={label}>Ne zaman</span>
-          <Input type="datetime-local" value={actionAt} onChange={(e) => edit(setActionAt)(e.target.value)} />
+          <span className={label}>{t("tracker.box.when")}</span>
+          <DateTimeSelect value={actionAt} onChange={edit(setActionAt)} label={t("tracker.box.when")} />
         </div>
       </div>
       {full && (
         <div className="grid grid-cols-2 gap-2">
           <div>
             <span className={label}>
-              Son başvuru{!info.deadlineAt && info.extractedDeadline ? ` (ilandan: ${formatDate(info.extractedDeadline)})` : ""}
+              {t("tracker.box.deadline")}
+              {!info.deadlineAt && info.extractedDeadline ? ` ${t("tracker.box.fromPosting", { date: formatDate(info.extractedDeadline) })}` : ""}
             </span>
-            <Input type="datetime-local" value={deadline} onChange={(e) => edit(setDeadline)(e.target.value)} />
+            <DateTimeSelect value={deadline} onChange={edit(setDeadline)} label={t("tracker.box.deadline")} />
           </div>
           <div>
-            <span className={label}>Kişi</span>
-            <Input value={contact} placeholder="ör. Ayşe H., İK" onChange={(e) => edit(setContact)(e.target.value)} />
+            <span className={label}>{t("tracker.box.contact")}</span>
+            <Input value={contact} placeholder={t("tracker.box.contactPlaceholder")} onChange={(e) => edit(setContact)(e.target.value)} />
           </div>
         </div>
       )}
       <div>
-        <span className={label}>Notlar</span>
+        <span className={label}>{t("tracker.box.notes")}</span>
         <textarea
           value={notes}
           rows={full ? 6 : 3}
-          placeholder="Serbest notlar"
+          placeholder={t("tracker.box.notesPlaceholder")}
           onChange={(e) => edit(setNotes)(e.target.value)}
           className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] placeholder:text-subtle focus:border-lacivert"
         />
       </div>
       <div className="flex items-center gap-2">
         <Button size="sm" variant="outline" disabled={!dirty} onClick={save}>
-          Kaydet
+          {t("common.save")}
         </Button>
         {saved && !dirty && (
           <span className="flex items-center gap-1 text-[12px] text-ok">
-            <Check size={12} /> Kaydedildi
+            <Check size={12} /> {t("common.saved")}
           </span>
         )}
         {error && <span className="text-[12px] text-risk selectable">{error}</span>}
       </div>
       {full && (info.history ?? []).length > 0 && (
         <div>
-          <span className={label}>Geçmiş</span>
+          <span className={label}>{t("tracker.box.history")}</span>
           <ul className="text-[12px]">
             {[...(info.history ?? [])].reverse().map((h, i) => (
               <li key={i} className="grid grid-cols-[120px_1fr] gap-x-3 border-b border-grid py-1 last:border-b-0">
                 <span className="text-muted">{formatDateTime(h.at)}</span>
                 <span className="flex gap-1.5">
                   <span className="text-muted">{stateLabels[h.from] ?? h.from}</span>
-                  <span aria-label="durumundan" className="text-subtle">
+                  <span aria-label={t("tracker.box.fromState")} className="text-subtle">
                     ›
                   </span>
                   <span>{stateLabels[h.to] ?? h.to}</span>

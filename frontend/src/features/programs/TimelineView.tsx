@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { cn } from "../../lib/cn";
-import { fraction, parseDay, startOfDay } from "./dates";
-import { monthNames, type ProgramView } from "./api";
+import { dayLabel, fraction, parseDay, startOfDay } from "./dates";
+import { monthName, type ProgramView } from "./api";
+import { useT } from "../../i18n";
 
 const MONTHS = 12;
 
@@ -11,6 +12,7 @@ const MONTHS = 12;
  * estimated ones striped.
  */
 export function TimelineView({ items, selectedId, onSelect }: { items: ProgramView[]; selectedId: number | null; onSelect: (id: number) => void }) {
+  const t = useT();
   const today = startOfDay(new Date());
   const from = new Date(today.getFullYear(), today.getMonth(), 1);
   const to = new Date(from.getFullYear(), from.getMonth() + MONTHS, 1);
@@ -25,7 +27,7 @@ export function TimelineView({ items, selectedId, onSelect }: { items: ProgramVi
           <div className="relative flex min-w-0 flex-1">
             {months.map((m) => (
               <div key={m.getTime()} className="flex-1 border-l border-grid px-1.5 py-1.5 text-[12px] text-muted">
-                {monthNames[m.getMonth()]}
+                {monthName(m.getMonth())}
                 {m.getMonth() === 0 && <span className="ml-1 font-semibold text-ink">{m.getFullYear()}</span>}
               </div>
             ))}
@@ -33,7 +35,7 @@ export function TimelineView({ items, selectedId, onSelect }: { items: ProgramVi
               className="absolute bottom-0 -translate-x-1/2 rounded-xs bg-hivis px-1 text-[11px] leading-[15px] font-semibold text-hivis-ink"
               style={{ left: `${todayPct}%` }}
             >
-              Bugün
+              {t("programs.timeline.today")}
             </span>
           </div>
         </div>
@@ -46,6 +48,7 @@ export function TimelineView({ items, selectedId, onSelect }: { items: ProgramVi
 }
 
 function Row({ it, from, to, todayPct, months, selected, onSelect }: { it: ProgramView; from: Date; to: Date; todayPct: number; months: number; selected: boolean; onSelect: (id: number) => void }) {
+  const t = useT();
   const open = parseDay(it.window.open);
   const close = parseDay(it.window.close);
   const barStart = open ?? close;
@@ -81,7 +84,7 @@ function Row({ it, from, to, todayPct, months, selected, onSelect }: { it: Progr
               it.tracking.tracked && "outline outline-1 outline-offset-1 outline-ink/50",
             )}
             style={{ left: `${bar.left}%`, width: `${bar.width}%` }}
-            title={`${it.program.company}: ${it.window.open || "?"} – ${it.window.close || "?"}${verified ? "" : " (tahmini)"}`}
+            title={t(verified ? "programs.timeline.barTitle" : "programs.timeline.barTitleEstimated", { company: it.program.company, open: it.window.open ? dayLabel(it.window.open, true) : "?", close: it.window.close ? dayLabel(it.window.close, true) : "?" })}
           />
         )}
         <div aria-hidden className="absolute inset-y-0 w-[2px] -translate-x-1/2 hivis-fill" style={{ left: `${todayPct}%` }} />
