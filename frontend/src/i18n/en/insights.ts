@@ -29,7 +29,7 @@ export default {
   skills: {
     scope: { prefs: "Jobs that fit my preferences", top: "Best-matching jobs", all: "All open jobs" },
     topN: "Top {n}",
-    note: "Counts come from the required and nice-to-have skills in parsed jobs; no AI is used.",
+    note: "Counts come from the required and nice-to-have skills in extracted jobs; no AI is used.",
     trend: {
       flat: "Flat",
       title: "Change in share between the last 4 weeks and the 4 weeks before (percentage points)",
@@ -42,14 +42,14 @@ export default {
       noSkillsTitle: "Skills haven't been extracted from the jobs yet",
       noJobsHint: "Widen the scope or fetch jobs from the Inbox.",
       noSkillsHint: {
-        one: "There is {count} job; use “Parse” in the Inbox to extract the skills it asks for and they will be counted here.",
-        other: "There are {count} jobs; use “Parse” in the Inbox to extract the skills they ask for and they will be counted here.",
+        one: "There is {count} job; use “Extract” in the Inbox to pull out the skills it asks for and they will be counted here.",
+        other: "There are {count} jobs; use “Extract” in the Inbox to pull out the skills they ask for and they will be counted here.",
       },
     },
     stats: {
       jobs: "Jobs in scope",
       withSkills: "Skills extracted",
-      withSkillsHint: "Parse them from the Inbox",
+      withSkillsHint: "Extract them from the Inbox",
       distinct: "Distinct skills",
     },
     noProfile: "Your profile is empty, so your skills can't be compared.",
@@ -61,7 +61,7 @@ export default {
     demand: { one: "{count} job, {share}", other: "{count} jobs, {share}" },
     list: {
       title: "Requested skills",
-      none: "No parsed skills in this scope.",
+      none: "No extracted skills in this scope.",
       barTitle: "{required} required, {nice} nice to have",
       weeklyTitle: "Jobs per week (12 weeks)",
       have: "Have",
