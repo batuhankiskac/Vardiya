@@ -7,6 +7,7 @@ import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { formatDate, relativeTime } from "../../lib/format";
 import { cn } from "../../lib/cn";
+import { EmptyState } from "../../components/EmptyState";
 import { PackageScreen } from "./PackageScreen";
 import { variantLabel } from "./shared";
 
@@ -20,11 +21,13 @@ interface Props {
   onOpen: (jobId: number | null) => void;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
+  /** Go to the inbox (empty state next step). Optional: without it the empty state has no button. */
+  onOpenInbox?: () => void;
   /** A package or job state changed: the inbox should refetch. */
   onChanged: () => void;
 }
 
-export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenSettings, onChanged }: Props) {
+export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenSettings, onOpenInbox, onChanged }: Props) {
   const [rows, setRows] = useState<model.ApplicationSummary[] | null>(null);
   const [error, setError] = useState("");
 
@@ -72,10 +75,13 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
             </div>
           )}
           {rows && rows.length === 0 && (
-            <div className="mt-10 flex max-w-[46ch] flex-col items-start gap-2 border-l-2 border-grid pl-4">
-              <FileText size={20} strokeWidth={1.5} className="text-subtle" />
-              <span className="text-[15px] font-semibold">Henüz başvuru paketi yok</span>
-              <span className="text-[13px] text-muted">Gelen Kutusu'nda bir ilan seç ve "Başvuru hazırla"ya bas.</span>
+            <div className="flex min-h-[320px]">
+              <EmptyState
+                icon={<FileText size={20} strokeWidth={1.5} />}
+                title="Henüz başvuru paketi yok"
+                hint="Gelen Kutusu'nda bir ilan seç ve “Başvuru hazırla”ya bas; CV'n ve ön yazın ilana göre hazırlanır."
+                action={onOpenInbox ? { label: "Gelen Kutusu'na git", onClick: onOpenInbox } : undefined}
+              />
             </div>
           )}
           <ul>

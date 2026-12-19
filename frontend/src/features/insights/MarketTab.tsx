@@ -4,9 +4,10 @@ import { InsightsService, insights } from "../../lib/api";
 import { errText } from "../../lib/errors";
 import { formatDate } from "../../lib/format";
 import { label, remoteLabels, roleLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { EmptyState } from "../../components/EmptyState";
 import { BarList, Sparkline, Stat } from "./charts";
 
-export function MarketTab({ active, onOpenJob }: { active: boolean; onOpenJob: (id: number, title: string) => void }) {
+export function MarketTab({ active, onOpenJob, onOpenInbox }: { active: boolean; onOpenJob: (id: number, title: string) => void; onOpenInbox?: () => void }) {
   const [rep, setRep] = useState<insights.MarketReport | null>(null);
   const [error, setError] = useState("");
 
@@ -26,6 +27,16 @@ export function MarketTab({ active, onOpenJob }: { active: boolean; onOpenJob: (
       <div className="flex items-center gap-2 py-8 text-[13px] text-subtle">
         <Loader2 size={14} className="animate-spin" />
         Yükleniyor…
+      </div>
+    );
+  if (rep.open === 0)
+    return (
+      <div className="flex min-h-[320px]">
+        <EmptyState
+          title="Piyasa özeti için açık ilan yok"
+          hint="İlanları çektikten sonra kaynak, rol, şehir ve haftalık yeni ilan dağılımı burada görünür."
+          action={onOpenInbox ? { label: "Gelen Kutusu'na git", onClick: onOpenInbox } : undefined}
+        />
       </div>
     );
   const weekly = rep.weekly ?? [];

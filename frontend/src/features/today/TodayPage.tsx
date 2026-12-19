@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, EyeOff, FileText, Hourglass, Loader2, Bookmark, RefreshCw, FileDown } from "lucide-react";
-import { AutopilotService, JobService, TodayService, autopilot } from "../../lib/api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CalendarClock, EyeOff, FileText, Hourglass, Loader2, Target, X, Bookmark, RefreshCw, FileDown } from "lucide-react";
+import { AutopilotService, JobService, MatchService, TodayService, autopilot, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
@@ -159,6 +159,94 @@ function AutopilotSection({ st, onRun, onOpenSettings, running }: { st: autopilo
   );
 }
 
+/**
+ * Next step when the pool holds jobs that were never scored. The numbers come
+ * from TodayService (Unscored = open, untriaged, never matched; Eligible = those
+ * passing the hard filters). The button runs the same engine run as the inbox
+ * "Eşleştir" (MatchService.StartUnscored), so topN and provider quota apply; the
+ * confirm step states that cost, like the inbox one does.
+ */
+function UnscoredRow({
+  data,
+  progress,
+  topN,
+  busy,
+  onStart,
+  onOpenSettings,
+}: {
+  data: autopilot.Today;
+  progress: model.MatchProgress | null;
+  topN: number;
+  busy: boolean;
+  onStart: () => void;
+  onOpenSettings: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const n = (v: number) => v.toLocaleString("tr-TR");
+  const scoring = !!progress?.active;
+  return (
+    <div className="border-b border-grid py-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="min-w-0 max-w-[72ch] flex-1 text-[13px]">
+          <span className="font-semibold">{n(data.unscored)} ilan henüz puanlanmadı.</span>{" "}
+          {!data.hasProfile
+            ? "Puanlamak için önce Profil ekranını doldur."
+            : data.unscoredEligible > 0
+              ? `Tercihlerine uyan ${n(data.unscoredEligible)} tanesi var.`
+              : "Hiçbiri tercihlerine uymuyor; tercihlerini Profil ekranından gözden geçirebilirsin."}
+        </p>
+        {scoring ? (
+          <span className="flex items-center gap-2 text-[13px] text-muted" role="status">
+            <Loader2 size={13} className="animate-spin" />
+            {progress?.phase === "rerank" ? `Puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress?.phase === "prefilter" ? "Ön eleme…" : "Filtreleniyor…"}
+            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title="Durdur" aria-label="Puanlamayı durdur">
+              <X size={12} />
+            </Button>
+          </span>
+        ) : (
+          data.hasProfile &&
+          data.unscoredEligible > 0 &&
+          !confirm && (
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => setConfirm(true)}>
+              <Target size={12} />
+              En iyi adayları puanla
+            </Button>
+          )
+        )}
+      </div>
+      {confirm && !scoring && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
+          <span>
+            {n(data.unscoredEligible)} ilan yerelde elenir (ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanır (kota/maliyet kullanır).
+          </span>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() => {
+              setConfirm(false);
+              onStart();
+            }}
+          >
+            Onayla
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirm(false)}>
+            Vazgeç
+          </Button>
+        </div>
+      )}
+      {!data.autopilot.enabled && (
+        <p className="mt-1.5 text-[12px] text-muted">
+          Otomatik pilot kapalı, yeni ilanlar kendiliğinden puanlanmaz.{" "}
+          <button type="button" className="cursor-default rounded-sm font-semibold text-lacivert hover:underline" onClick={onOpenSettings}>
+            Ayarlar'da aç
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.MatchItem; onOpen: () => void; onSave: () => void; onHide: () => void; onPrepare: () => void }) {
   return (
     <div className={cn(rowClass, "relative items-start")}>
@@ -205,6 +293,9 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
   const [exporting, setExporting] = useState("");
   const [progs, setProgs] = useState<ProgramItem[]>([]);
   const [progsErr, setProgsErr] = useState("");
+  const [matchProg, setMatchProg] = useState<model.MatchProgress | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [topN, setTopN] = useState(40);
 
   const load = useCallback(() => {
     TodayService.Get()
@@ -227,6 +318,36 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
     const t = setInterval(load, 20000);
     return () => clearInterval(t);
   }, [active, load, refreshKey]);
+
+  // Matching progress: poll while a run is active so the row shows it and the list reloads when it ends.
+  const scoring = !!matchProg?.active;
+  const wasScoring = useRef(false);
+  useEffect(() => {
+    if (!active) return;
+    const poll = () =>
+      MatchService.Progress()
+        .then((p) => {
+          // A run just ended: reload so fresh scores appear without waiting for the 20 s refresh.
+          if (wasScoring.current && !p.active) load();
+          wasScoring.current = p.active;
+          setMatchProg(p);
+        })
+        .catch(() => {});
+    poll();
+    MatchService.GetSettings()
+      .then((s) => setTopN(s.topN))
+      .catch(() => {});
+    const t = setInterval(poll, scoring ? 1500 : 10000);
+    return () => clearInterval(t);
+  }, [active, scoring, load]);
+
+  const startScoring = () => {
+    setStarting(true);
+    MatchService.StartUnscored()
+      .then(() => MatchService.Progress().then((p) => ((wasScoring.current = p.active), setMatchProg(p))))
+      .catch((e) => toast(errText(e), "error"))
+      .finally(() => setStarting(false));
+  };
 
   const triage = (m: autopilot.MatchItem, state: string) => {
     setData((d) => (d ? { ...d, matches: (d.matches ?? []).filter((x) => x.id !== m.id) } : d));
@@ -308,9 +429,14 @@ export function TodayPage({ active, refreshKey, onOpenJob, onPrepare, onOpenSett
           </div>
 
           <Section title="Yeni ve uygun">
+            {data && data.unscored > 0 && (
+              <UnscoredRow data={data} progress={matchProg} topN={topN} busy={starting} onStart={startScoring} onOpenSettings={onOpenSettings} />
+            )}
             {data && matches.length === 0 && (
               <Empty>
-                Bekleyen uygun ilan yok. Puanlanmış ve henüz ele almadığın ilanlar burada görünür; otomatik pilot kapalıysa Gelen Kutusu'nda "Eşleştir" ile puan ver.
+                {data.unscored > 0
+                  ? "Puanlanmış ve henüz ele almadığın uygun ilan yok."
+                  : "Bekleyen uygun ilan yok. Puanlanmış ve henüz ele almadığın ilanlar burada görünür; yeni ilanlar geldikçe otomatik pilot ya da Gelen Kutusu'ndaki “Eşleştir” puan verir."}
               </Empty>
             )}
             {matches.map((m) => (

@@ -209,3 +209,26 @@ func decodeVec(b []byte) []float32 {
 	}
 	return v
 }
+
+// UnscoredIDs returns the ids of open, untriaged jobs that were never matched
+// (match_status is empty), newest first. total is the full count; ids is capped at
+// limit so callers can bound the work they do per id.
+func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
+	const where = `closed = 0 AND user_state = 'new' AND match_status = ''`
+	if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+where).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM jobs WHERE `+where+` ORDER BY first_seen_at DESC, id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			return nil, 0, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, total, rows.Err()
+}

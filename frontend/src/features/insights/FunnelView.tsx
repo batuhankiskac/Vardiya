@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { InsightsService, insights } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { EmptyState } from "../../components/EmptyState";
 import { errText } from "../../lib/errors";
 import { label, roleLabels, sourceLabels } from "../../lib/labels";
 import { Stat } from "./charts";
@@ -70,7 +72,7 @@ const stages: Array<{ key: keyof insights.FunnelTotals; label: string }> = [
   { key: "rejected", label: "Reddedildi" },
 ];
 
-export function FunnelView({ active }: { active: boolean }) {
+export function FunnelView({ active, onOpenInbox }: { active: boolean; onOpenInbox?: () => void }) {
   const [rep, setRep] = useState<insights.FunnelReport | null>(null);
   const [error, setError] = useState("");
 
@@ -147,8 +149,12 @@ export function FunnelView({ active }: { active: boolean }) {
       </section>
 
       {!rep.hasData ? (
-        <div className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px] text-warning">
-          Henüz başvuru verisi yok. Huni, ilanları Gelen Kutusu veya Takip ekranında Kaydedildi, Hazırlanıyor, Başvuruldu, Mülakat, Teklif veya Reddedildi olarak işaretledikçe dolar.
+        <div className="flex min-h-[320px]">
+          <EmptyState
+            title="Huni için başvuru verisi yok"
+            hint="İlanları Kaydedildi, Başvuruldu, Mülakat ya da Teklif olarak işaretledikçe huni ve oranlar burada dolar."
+            action={onOpenInbox ? { label: "Gelen Kutusu'na git", onClick: onOpenInbox } : undefined}
+          />
         </div>
       ) : (
         <>
@@ -200,7 +206,14 @@ export function FunnelView({ active }: { active: boolean }) {
               Yalnızca başvurulmuş ve puanı olan ilanlar ({rep.appliedWithScore} ilan).
             </p>
             {rep.appliedWithScore === 0 ? (
-              <p className="text-[13px] text-muted">Başvurulmuş ilanların henüz eşleşme puanı yok. Gelen Kutusu'nda "Eşleştir" çalıştırınca bu tablo dolar.</p>
+              <p className="text-[13px] text-muted">
+                Başvurulmuş ilanların henüz eşleşme puanı yok. Gelen Kutusu'nda “Eşleştir” çalıştırınca bu tablo dolar.
+                {onOpenInbox && (
+                  <Button size="sm" variant="outline" className="ml-2" onClick={onOpenInbox}>
+                    Gelen Kutusu'na git
+                  </Button>
+                )}
+              </p>
             ) : (
               <table className="w-full text-left text-[12px]">
                 <thead>

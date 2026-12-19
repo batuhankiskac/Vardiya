@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -118,4 +120,23 @@ func (s *MatchService) RescoreRanked(ctx context.Context) (match.RescoreResult, 
 	}
 	cfg := match.LoadSettings(ctx, s.store).Scoring
 	return match.RescoreRanked(ctx, s.store, cfg)
+}
+
+// StartUnscored matches the open, untriaged jobs that were never scored and
+// pass the hard filters (the "Bugün" next-step button). It goes through the
+// same engine run as "Eşleştir": local prefilter, then the best topN go to the
+// provider. Returns how many jobs it will look at.
+func (s *MatchService) StartUnscored(ctx context.Context) (int, error) {
+	prof, err := s.file.Load()
+	if err != nil || prof.Empty() {
+		return 0, errors.New("eşleştirmek için önce profilini doldur")
+	}
+	_, ids, err := autopilot.UnscoredEligible(ctx, s.store, prof, time.Now())
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, errors.New("tercihlerine uyan puanlanmamış ilan yok")
+	}
+	return len(ids), s.Start(ctx, ids, false, false)
 }

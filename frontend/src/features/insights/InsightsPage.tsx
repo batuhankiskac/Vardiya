@@ -17,7 +17,14 @@ const tabs: Array<{ id: Tab; label: string }> = [
   { id: "funnel", label: "Huni" },
 ];
 
-export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob: (id: number, title: string) => void }) {
+interface Props {
+  active: boolean;
+  onOpenJob: (id: number, title: string) => void;
+  /** Go to the inbox: the next step of every empty tab. Optional: without it those states have no button. */
+  onOpenInbox?: () => void;
+}
+
+export function InsightsPage({ active, onOpenJob, onOpenInbox }: Props) {
   const [tab, setTab] = useState<Tab>("skills");
   const [request, setRequest] = useState<PlanRequest | null>(null);
 
@@ -32,6 +39,7 @@ export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob
           <div className={tab === "skills" ? "" : "hidden"}>
             <SkillsTab
               active={active && tab === "skills"}
+              onOpenInbox={onOpenInbox}
               onPlan={(skill, demand) => {
                 setRequest({ skill, demand, nonce: Date.now() });
                 setTab("plans");
@@ -42,10 +50,10 @@ export function InsightsPage({ active, onOpenJob }: { active: boolean; onOpenJob
             <PlansTab active={active && tab === "plans"} request={request} />
           </div>
           <div className={tab === "market" ? "" : "hidden"}>
-            <MarketTab active={active && tab === "market"} onOpenJob={onOpenJob} />
+            <MarketTab active={active && tab === "market"} onOpenJob={onOpenJob} onOpenInbox={onOpenInbox} />
           </div>
           <div className={tab === "funnel" ? "" : "hidden"}>
-            <FunnelView active={active && tab === "funnel"} />
+            <FunnelView active={active && tab === "funnel"} onOpenInbox={onOpenInbox} />
           </div>
         </div>
       </ScrollArea>

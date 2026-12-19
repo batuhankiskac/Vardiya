@@ -168,6 +168,15 @@ export interface Today {
     "programs": ProgramItem[] | null;
     "autopilot": Status;
     "since": Since;
+
+    /**
+     * Unscored counts open, untriaged jobs never matched; UnscoredEligible is
+     * how many of them pass the hard filters (checked on the newest
+     * UnscoredScanCap). HasProfile false means matching cannot start yet.
+     */
+    "unscored": number;
+    "unscoredEligible": number;
+    "hasProfile": boolean;
 }
 
 /**
