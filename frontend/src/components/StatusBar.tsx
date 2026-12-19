@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AlertCircle, Loader2, Sparkles } from "lucide-react";
 import type { model } from "../lib/api";
 
@@ -10,6 +11,16 @@ interface Props {
 /** Bottom bar: collection progress and the extraction queue. */
 export function StatusBar({ fetch, pipeline, matching }: Props) {
   const finished = pipeline.done + pipeline.failed;
+  // The "finished" message is a notification, not a state: it fades to the idle line ~8 s after the job ends.
+  // Errors (failed > 0) are never faded; they stay until the next run replaces them.
+  const [faded, setFaded] = useState(false);
+  useEffect(() => {
+    setFaded(false);
+    if (pipeline.active || pipeline.total === 0) return;
+    const t = window.setTimeout(() => setFaded(true), 8000);
+    return () => window.clearTimeout(t);
+  }, [pipeline.active, pipeline.total, pipeline.done, pipeline.failed]);
+  const showDone = !pipeline.active && pipeline.total > 0 && (!faded || pipeline.failed > 0);
   return (
     <footer className="flex h-6 shrink-0 items-center gap-5 border-t border-grid bg-paper px-3 text-[12px] text-muted">
       {fetch.running && (
@@ -30,7 +41,7 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
           {pipeline.current && <span className="max-w-[320px] truncate text-subtle">{pipeline.current}</span>}
         </span>
       ) : (
-        pipeline.total > 0 && (
+        showDone && (
           <span className="flex items-center gap-1.5">
             <Sparkles size={11} className="text-subtle" />
             Ayrıştırma bitti: {pipeline.done} tamam
@@ -48,7 +59,7 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
           {matching.current && <span className="max-w-[320px] truncate text-subtle">{matching.current}</span>}
         </span>
       )}
-      {!fetch.running && !pipeline.active && !matching.active && pipeline.total === 0 && <span className="text-subtle">Hazır</span>}
+      {!fetch.running && !pipeline.active && !matching.active && !showDone && <span className="text-subtle">Hazır</span>}
       {pipeline.lastError && pipeline.failed > 0 && !pipeline.active && (
         <span className="flex min-w-0 items-center gap-1 text-danger" title={pipeline.lastError}>
           <AlertCircle size={11} className="shrink-0" />
