@@ -26,8 +26,9 @@ import { useMatchProgress } from "../../lib/useMatchProgress";
 import { ProviderForm } from "../settings/ProviderForm";
 import { ImportReview, MIN_CV_CHARS } from "../profile/ImportDialog";
 import { TagsInput, TextArea } from "../profile/fields";
+import { fmtNumber, t, tRich, useT, type MessageKey } from "../../i18n";
 
-const steps = ["Hoş geldin", "CV'n", "Tercihler", "İlk ilanlar"] as const;
+const steps: MessageKey[] = ["onboarding.steps.welcome", "onboarding.steps.cv", "onboarding.steps.prefs", "onboarding.steps.firstJobs"];
 const typeOrder = ["internship", "new_grad", "full_time", "part_time", "contract"];
 const stageOrder: Stage[] = ["student", "new_grad", "experienced", "career_change"];
 /** Jobs the first run sends to the provider (services.DefaultFirstJobsTopN). */
@@ -64,6 +65,7 @@ type BeforeNext = () => Promise<boolean>;
  * persisted so it does not return; Settings can reopen it.
  */
 export function Onboarding({ open, fetch, onClose }: Props) {
+  const t = useT();
   const [step, setStep] = useState(0);
   const [changed, setChanged] = useState(false);
   // The profile was saved in this wizard session: the last step then starts
@@ -113,14 +115,14 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   return (
     <div className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet">
       <div className={cn("flex shrink-0 items-center justify-between px-5", isMac ? "h-12 pt-3" : "h-10")} style={dragStyle}>
-        <div className="text-[15px] font-[750] tracking-tight">Vardiya kurulumu</div>
+        <div className="text-[15px] font-[750] tracking-tight">{t("onboarding.title")}</div>
         <button
           type="button"
           onClick={() => finish(last)}
           className="flex cursor-default items-center gap-1 rounded-sm text-[13px] text-muted hover:text-ink"
           style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}
         >
-          <X size={13} /> Sihirbazı kapat
+          <X size={13} /> {t("onboarding.closeWizard")}
         </button>
       </div>
       <div className="mx-auto flex w-full max-w-[680px] min-h-0 flex-1 flex-col px-6 pb-6">
@@ -129,7 +131,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
             <li key={s} className="flex flex-1 flex-col gap-1">
               <div className={cn("h-1", i <= step ? "bg-lacivert" : "bg-grid")} />
               <span aria-current={i === step ? "step" : undefined} className={cn("text-[12px]", i === step ? "font-semibold text-ink" : "text-muted")}>
-                {s}
+                {t(s)}
               </span>
             </li>
           ))}
@@ -151,17 +153,17 @@ export function Onboarding({ open, fetch, onClose }: Props) {
         </div>
         <div className="mt-4 flex shrink-0 items-center justify-between border-t border-grid pt-3">
           <Button variant="ghost" disabled={step === 0} onClick={() => goStep(step - 1)}>
-            Geri
+            {t("onboarding.back")}
           </Button>
           <div className="flex items-center gap-2">
             {!last && step > 0 && (
               <Button variant="ghost" onClick={() => goStep(step + 1)}>
-                Bu adımı atla
+                {t("onboarding.skipStep")}
               </Button>
             )}
             <Button variant="primary" disabled={advancing} onClick={next}>
               {advancing && <Loader2 size={13} className="animate-spin" />}
-              {step === 0 ? "Başla" : last ? (firstActive ? "Arka planda devam et" : "Bugün'e git") : "Devam"}
+              {step === 0 ? t("onboarding.start") : last ? (firstActive ? t("onboarding.continueInBackground") : t("onboarding.goToday")) : t("common.continue")}
             </Button>
           </div>
         </div>
@@ -180,32 +182,31 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 }
 
 function Welcome() {
+  const t = useT();
   return (
     <div>
-      <h1 className="text-[24px] leading-tight font-[750] tracking-tight">Vardiya'ya hoş geldin</h1>
+      <h1 className="text-[24px] leading-tight font-[750] tracking-tight">{t("onboarding.welcome.title")}</h1>
       <p className="mt-2 max-w-[72ch] text-[15px] leading-[1.55] text-muted">
-        İş ilanlarını şirketlerin ve ilan sitelerinin herkese açık sayfalarından tek bir yerel havuzda toplar, profiline göre sıralar ve her ilan için neden uygun olduğunu
-        (ya da olmadığını) gösterir. Mesleğin ne olursa olsun.
+        {t("onboarding.welcome.lead")}
       </p>
       <ol className="mt-4 space-y-1.5 text-[13px]">
         <li>
-          <span className="font-semibold">1. CV'ni bırak.</span> <span className="text-muted">PDF, Word ya da metin; profilin ondan çıkar, sen onaylarsın.</span>
+          <span className="font-semibold">{t("onboarding.welcome.step1")}</span> <span className="text-muted">{t("onboarding.welcome.step1Hint")}</span>
         </li>
         <li>
-          <span className="font-semibold">2. Ne aradığını kontrol et.</span> <span className="text-muted">Şehir, unvan ve kariyer aşaması CV'nden önceden dolar.</span>
+          <span className="font-semibold">{t("onboarding.welcome.step2")}</span> <span className="text-muted">{t("onboarding.welcome.step2Hint")}</span>
         </li>
         <li>
-          <span className="font-semibold">3. İlk ilanların hazır.</span> <span className="text-muted">Vardiya ilanları toplar ve sana en uygun 10 tanesini puanlar.</span>
+          <span className="font-semibold">{t("onboarding.welcome.step3")}</span> <span className="text-muted">{t("onboarding.welcome.step3Hint", { n: FIRST_TOP_N })}</span>
         </li>
       </ol>
       <div className="mt-4 border-l-2 border-lacivert bg-accent-soft px-4 py-3 text-[13px] leading-relaxed">
-        <span className="font-semibold">Başvuruyu sen gönderirsin.</span> Vardiya hiçbir başvuruyu kendiliğinden göndermez, hiçbir formu doldurmaz; bulur, sıralar ve
-        taslak hazırlar.
+        <span className="font-semibold">{t("onboarding.welcome.youApply")}</span> {t("onboarding.welcome.youApplyHint")}
       </div>
       <ul className="mt-4 space-y-1.5 text-[13px] text-muted">
-        <li>Tüm veri bu bilgisayarda kalır; API anahtarları yalnız işletim sisteminin anahtarlığında durur.</li>
-        <li>Yapay zekâ için kendi aboneliğini (Claude Code, Mistral Vibe) ya da kendi API anahtarını kullanırsın.</li>
-        <li>Her adım atlanabilir; sonradan Ayarlar'dan bu sihirbazı yeniden açabilirsin.</li>
+        <li>{t("onboarding.welcome.local")}</li>
+        <li>{t("onboarding.welcome.ownAi")}</li>
+        <li>{t("onboarding.welcome.skippable")}</li>
       </ul>
     </div>
   );
@@ -213,6 +214,7 @@ function Welcome() {
 
 /** Provider setup: subscription CLIs first, else an API key form. Routes both bulk and quality tasks to the choice. */
 function ProviderSetup({ onChanged }: { onChanged: () => void }) {
+  const t = useT();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [adding, setAdding] = useState("");
   const [busy, setBusy] = useState("");
@@ -249,14 +251,14 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
       let p: ProviderView | undefined = (await load()).providers?.find((x) => x.preset === preset);
       if (!p) {
         const pr = (snap.presets ?? []).find((x) => x.id === preset);
-        if (!pr) throw new Error("Sağlayıcı bulunamadı");
+        if (!pr) throw new Error(t("onboarding.provider.notFound"));
         const saved = await SettingsService.SaveProvider({ id: "", name: pr.name, kind: pr.kind, preset: pr.id, baseUrl: "", model: pr.defaultModel, cliPath: "", maxConcurrency: 0 }, "");
         p = (await load()).providers?.find((x) => x.id === saved.id);
       }
-      if (!p) throw new Error("Sağlayıcı eklenemedi");
+      if (!p) throw new Error(t("onboarding.provider.addFailed"));
       await route(p.id, p.model);
       const r = await SettingsService.TestProvider(p.id, p.model);
-      setNote(r.ok ? `${p.name} hazır. ${r.message}` : `${p.name} seçildi ama deneme başarısız: ${r.message}`);
+      setNote(r.ok ? t("onboarding.provider.ready", { name: p.name, message: r.message }) : t("onboarding.provider.testFailed", { name: p.name, message: r.message }));
     } catch (e) {
       setNote(errText(e));
     } finally {
@@ -271,30 +273,30 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
     <div className="border border-grid bg-paper px-4 py-3" style={{ borderRadius: 6 }}>
       {cliPresets.length > 0 && (
         <div className="mb-3">
-          <div className="mb-1 text-[13px] font-semibold">Aboneliğini kullan (önerilen)</div>
+          <div className="mb-1 text-[13px] font-semibold">{t("onboarding.provider.useSubscription")}</div>
           {cliPresets.map((c) => (
             <div key={c.binary} className="flex items-center gap-3 border-t border-grid py-2 first:border-0">
               <span className="w-[120px] text-[13px] font-semibold">{c.name}</span>
-              <Badge tone="success">Kurulu</Badge>
+              <Badge tone="success">{t("settings.providers.installed")}</Badge>
               <span className="min-w-0 flex-1 truncate text-[12px] text-subtle" title={c.path}>
                 {c.path}
               </span>
               <Button size="sm" variant="primary" disabled={busy !== ""} onClick={() => useCli(c.preset)}>
                 {busy === c.preset ? <Loader2 size={12} className="animate-spin" /> : null}
-                Bunu kullan
+                {t("onboarding.provider.useThis")}
               </Button>
             </div>
           ))}
           {snap.subscriptionNotice && <p className="mt-1 text-[12px] leading-relaxed text-muted">{snap.subscriptionNotice}</p>}
         </div>
       )}
-      <div className="text-[13px] font-semibold">{cliPresets.length > 0 ? "Ya da API anahtarı ekle" : "API anahtarı ekle"}</div>
-      <p className="mb-2 text-[12px] text-muted">Anahtar yalnız işletim sistemi anahtarlığına yazılır; Vardiya veritabanında ve yedeklerde yer almaz.</p>
+      <div className="text-[13px] font-semibold">{cliPresets.length > 0 ? t("onboarding.provider.orAddKey") : t("onboarding.provider.addKey")}</div>
+      <p className="mb-2 text-[12px] text-muted">{t("onboarding.provider.keyNote")}</p>
       <Select
         className="w-[280px]"
         value={adding}
         onValueChange={setAdding}
-        options={[{ value: "", label: "Sağlayıcı türü seç…" }, ...(snap.presets ?? []).filter((p) => !p.id.startsWith("cli_")).map((p) => ({ value: p.id, label: p.name }))]}
+        options={[{ value: "", label: t("settings.providers.pickKind") }, ...(snap.presets ?? []).filter((p) => !p.id.startsWith("cli_")).map((p) => ({ value: p.id, label: p.name }))]}
       />
       {addPreset && (
         <div className="mt-3">
@@ -324,7 +326,7 @@ function readAsDataURL(f: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result ?? ""));
-    r.onerror = () => reject(r.error ?? new Error("Dosya okunamadı"));
+    r.onerror = () => reject(r.error ?? new Error(t("onboarding.cv.fileReadError")));
     r.readAsDataURL(f);
   });
 }
@@ -338,6 +340,7 @@ const MAX_CV_BYTES = 15 * 1024 * 1024;
  * accepts them. Without a provider the step first offers a compact setup.
  */
 function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void }) {
+  const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
   const [exists, setExists] = useState(false);
@@ -390,7 +393,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
     setWarning("");
     setMsg("");
     if (f.size > MAX_CV_BYTES) {
-      setError("Dosya çok büyük (en fazla 15 MB).");
+      setError(t("onboarding.cv.tooBig", { mb: 15 }));
       return;
     }
     setFileName(f.name);
@@ -399,7 +402,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
       const res = await ProfileService.CVTextFromFile(f.name, await readAsDataURL(f));
       setText(res.text);
       if (res.warning || res.text.trim().length < MIN_CV_CHARS) {
-        setWarning(res.warning || "Dosyadan yeterli metin çıkmadı. CV metnini yapıştırmayı dene.");
+        setWarning(res.warning || t("onboarding.cv.tooLittleText"));
         setShowPaste(true);
         setPhase("idle");
         return;
@@ -425,7 +428,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
     try {
       const ex = await ProfileService.Example();
       const res = await ProfileService.Save(ex.profile!);
-      setMsg(res.ok ? "Örnek profil kaydedildi (kurgusal kişi). Profil ekranından kendi bilgilerinle değiştir." : res.error || "Kaydedilemedi");
+      setMsg(res.ok ? t("onboarding.cv.exampleSaved") : res.error || t("onboarding.saveFailed"));
       if (res.ok) onProfileSaved();
     } catch (e) {
       setMsg(errText(e));
@@ -437,15 +440,16 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
   if (phase === "review" && prop) {
     return (
       <div>
-        <h2 className="text-[18px] font-bold">CV'nden çıkan profil</h2>
+        <h2 className="text-[18px] font-bold">{t("onboarding.cv.reviewTitle")}</h2>
         <p className="mt-1 mb-3 text-[13px] text-muted">
-          {fileName ? `${fileName} okundu. ` : ""}Her madde CV'nden birebir alıntıyla geldi; alıntısı CV'de bulunmayanlar elendi. İstemediklerinin işaretini kaldır.
+          {fileName ? `${t("onboarding.cv.fileRead", { name: fileName })} ` : ""}
+          {t("onboarding.cv.reviewHint")}
         </p>
         <ImportReview
           proposal={prop}
           listClassName="space-y-4 pr-1"
-          backLabel="Başka dosya seç"
-          applyLabel={(n) => `Kabul et ve devam et (${n})`}
+          backLabel={t("onboarding.cv.pickAnother")}
+          applyLabel={(n) => t("onboarding.cv.accept", { n })}
           onBack={() => {
             setProp(null);
             setPhase("idle");
@@ -460,18 +464,16 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
 
   return (
     <div>
-      <h2 className="text-[18px] font-bold">CV'ni bırak</h2>
+      <h2 className="text-[18px] font-bold">{t("onboarding.cv.title")}</h2>
       <p className="mt-1 mb-3 text-[13px] text-muted">
-        Eşleştirme profilini kullanır: eğitim, deneyim, beceriler, ehliyet ve lisanslar. CV'nden çıkarılır; Vardiya CV'nde yazmayan hiçbir şey eklemez ve sen onaylamadan
-        hiçbir şey kaydedilmez.
+        {t("onboarding.cv.lead")}
       </p>
 
       {routed === "" || showSetup ? (
         <section className="mb-4">
           {routed === "" && (
             <p className="mb-2 max-w-[72ch] text-[13px] leading-relaxed">
-              CV'ni okumak ve ilanları puanlamak için bir yapay zekâ bağlantısı gerekiyor. Aboneliğini (Claude Code, Mistral Vibe) ya da kendi API anahtarını
-              kullanabilirsin; istekler doğrudan senin hesabından gider. İstemezsen bu adımı atla ve profilini sonra Profil ekranından elle doldur.
+              {t("onboarding.cv.needAi")}
             </p>
           )}
           <ProviderSetup
@@ -486,11 +488,9 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
         routed && (
           <div className="mb-3 flex items-center gap-2 text-[13px]">
             <Check size={13} className="text-ok" />
-            <span>
-              Yapay zekâ: <span className="font-semibold">{routed}</span>
-            </span>
+            <span>{tRich("onboarding.cv.aiIs", { name: <span className="font-semibold">{routed}</span> })}</span>
             <button type="button" className="cursor-default text-lacivert hover:underline" onClick={() => setShowSetup(true)}>
-              Değiştir
+              {t("onboarding.cv.change")}
             </button>
           </div>
         )
@@ -498,7 +498,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
 
       {exists && (
         <div className="mb-3 flex items-center gap-1.5 border-l-2 border-ok bg-ok/10 px-3 py-2 text-[13px] text-ok">
-          <Check size={13} /> Profilin zaten var. CV'den gelenler üzerine eklenir; istersen bu adımı atla.
+          <Check size={13} /> {t("onboarding.cv.profileExists")}
         </div>
       )}
 
@@ -529,15 +529,15 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
         {busy ? (
           <>
             <Loader2 size={18} className="animate-spin text-lacivert" />
-            <div className="text-[13px] font-semibold">{phase === "reading" ? `${fileName} okunuyor…` : "CV'n inceleniyor…"}</div>
-            {phase === "analysing" && <div className="text-[12px] text-muted">Seçili sağlayıcı CV'ni yapılandırıyor; genelde yarım dakika sürer.</div>}
+            <div className="text-[13px] font-semibold">{phase === "reading" ? t("onboarding.cv.reading", { name: fileName }) : t("onboarding.cv.analysing")}</div>
+            {phase === "analysing" && <div className="text-[12px] text-muted">{t("onboarding.cv.analysingHint")}</div>}
           </>
         ) : (
           <>
             <FileUp size={20} className="text-lacivert" />
-            <div className="text-[15px] font-semibold">CV dosyanı buraya sürükle</div>
-            <div className="text-[12px] text-muted">ya da tıklayıp seç: PDF, Word (DOCX) veya metin dosyası</div>
-            {!hasRoute && routed !== null && <div className="mt-1 text-[12px] text-subtle">Önce yukarıdan bir yapay zekâ bağla.</div>}
+            <div className="text-[15px] font-semibold">{t("onboarding.cv.drop")}</div>
+            <div className="text-[12px] text-muted">{t("onboarding.cv.dropHint")}</div>
+            {!hasRoute && routed !== null && <div className="mt-1 text-[12px] text-subtle">{t("onboarding.cv.connectFirst")}</div>}
           </>
         )}
       </div>
@@ -562,7 +562,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
               setPhase("idle");
             }}
           >
-            Vazgeç
+            {t("common.cancel")}
           </Button>
         </div>
       )}
@@ -572,25 +572,27 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
       <div className="mt-4 border-t border-grid pt-3">
         {!showPaste ? (
           <button type="button" className="cursor-default text-[13px] text-lacivert hover:underline" onClick={() => setShowPaste(true)}>
-            Dosyan yok mu? CV metnini yapıştır
+            {t("onboarding.cv.noFile")}
           </button>
         ) : (
           <div className="space-y-2">
-            <div className="text-[13px] font-semibold">CV metnini yapıştır</div>
-            <TextArea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="CV metni…" spellCheck={false} />
+            <div className="text-[13px] font-semibold">{t("onboarding.cv.paste")}</div>
+            <TextArea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("onboarding.cv.pastePlaceholder")} spellCheck={false} />
             <Button variant="outline" disabled={!hasRoute || busy || text.trim().length < MIN_CV_CHARS} onClick={() => analyse(text)}>
-              Analiz et
+              {t("onboarding.cv.analyse")}
             </Button>
           </div>
         )}
       </div>
 
       <p className="mt-4 text-[12px] text-subtle">
-        Sadece denemek mi istiyorsun?{" "}
-        <button type="button" className="cursor-default text-lacivert hover:underline" onClick={loadExample}>
-          Kurgusal örnek profili yükle
-        </button>
-        . Ya da bu adımı atla ve profili sonra Profil ekranından elle doldur.
+        {tRich("onboarding.cv.tryExample", {
+          link: (
+            <button type="button" className="cursor-default text-lacivert hover:underline" onClick={loadExample}>
+              {t("onboarding.cv.exampleLink")}
+            </button>
+          ),
+        })}
       </p>
       {msg && <div className="mt-2 text-[13px] text-muted">{msg}</div>}
     </div>
@@ -602,28 +604,30 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
  * roles, city) where the user has not chosen yet; saved on "Devam".
  */
 function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
+  const t = useT();
   const [prefs, setPrefs] = useState<profile.Preferences | null>(null);
-  const [prefilled, setPrefilled] = useState<string[]>([]);
+  // Keys, translated at render so a language switch updates the note.
+  const [prefilled, setPrefilled] = useState<MessageKey[]>([]);
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
     Promise.all([ProfileService.Get(), ProfileService.SuggestPrefs().catch(() => null)])
       .then(([d, sug]) => {
         const p: profile.Preferences = { ...(d.profile?.preferences ?? ({} as profile.Preferences)) };
-        const filled: string[] = [];
+        const filled: MessageKey[] = [];
         if (sug) {
           if (!p.careerStage && sug.careerStage) {
             p.careerStage = sug.careerStage;
             if (!(p.seniorityLevels ?? []).length) p.seniorityLevels = defaultSeniority(sug.careerStage as Stage);
-            filled.push("kariyer aşaması");
+            filled.push("onboarding.prefs.filledStage");
           }
           if (!(p.targetRoles ?? []).length && (sug.targetRoles ?? []).length) {
             p.targetRoles = sug.targetRoles;
-            filled.push("hedef unvanlar");
+            filled.push("onboarding.prefs.filledRoles");
           }
           if (!(p.cities ?? []).length && (sug.cities ?? []).length) {
             p.cities = sug.cities;
-            filled.push("şehir");
+            filled.push("onboarding.prefs.filledCity");
           }
         }
         setPrefs(p);
@@ -646,7 +650,7 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
         p.preferences = { ...p.preferences, ...cur };
         const res = await ProfileService.Save(p);
         if (!res.ok) {
-          setMsg(res.error || "Kaydedilemedi");
+          setMsg(res.error || t("onboarding.saveFailed"));
           return false;
         }
         onSaved();
@@ -659,7 +663,7 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
     return () => setBeforeNext(null);
   }, [setBeforeNext, onSaved]);
 
-  if (!prefs) return <div className="text-[13px] text-muted">{msg || "Yükleniyor…"}</div>;
+  if (!prefs) return <div className="text-[13px] text-muted">{msg || t("common.loading")}</div>;
   const stage = (prefs.careerStage || "") as Stage | "";
   const studentLike = stage === "student" || stage === "new_grad";
   const toggle = (key: "seniorityLevels" | "employmentTypes", v: string, on: boolean) => {
@@ -668,18 +672,18 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
   };
   const pickStage = (st: Stage) => setPrefs({ ...prefs, careerStage: st, seniorityLevels: defaultSeniority(st) });
 
-  const types = typeOrder.filter((t) => studentLike || (t !== "internship" && t !== "new_grad") || (prefs.employmentTypes ?? []).includes(t));
+  const types = typeOrder.filter((ty) => studentLike || (ty !== "internship" && ty !== "new_grad") || (prefs.employmentTypes ?? []).includes(ty));
 
   return (
     <div>
-      <h2 className="text-[18px] font-bold">Ne arıyorsun?</h2>
-      <p className="mt-1 mb-3 text-[13px] text-muted">Bunlar sert filtrelerde ve sıralamada kullanılır. İlan bir şey söylemiyorsa elenmez. Hepsi isteğe bağlıdır; Devam'a basınca kaydedilir.</p>
+      <h2 className="text-[18px] font-bold">{t("onboarding.prefs.title")}</h2>
+      <p className="mt-1 mb-3 text-[13px] text-muted">{t("onboarding.prefs.lead")}</p>
       {prefilled.length > 0 && (
         <div className="mb-3 border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[13px]">
-          Profilinden dolduruldu: {prefilled.join(", ")}. Kontrol et, gerekirse değiştir.
+          {t("onboarding.prefs.prefilled", { fields: prefilled.map((k) => t(k)).join(", ") })}
         </div>
       )}
-      <Card title="Şu an neredesin?">
+      <Card title={t("onboarding.prefs.stage")}>
         <div className="grid grid-cols-2 gap-2">
           {stageOrder.map((st) => (
             <button
@@ -695,27 +699,27 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
           ))}
         </div>
       </Card>
-      <Card title="Hedef iş unvanları">
-        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => setPrefs({ ...prefs, targetRoles: v })} placeholder="Hemşire, Muhasebe uzmanı, Satış danışmanı, Yazılım geliştirici (Enter ile ekle)" />
+      <Card title={t("onboarding.prefs.roles")}>
+        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => setPrefs({ ...prefs, targetRoles: v })} placeholder={t("onboarding.prefs.rolesPlaceholder")} />
       </Card>
-      <Card title="Şehirler">
-        <TagsInput value={prefs.cities ?? []} onChange={(v) => setPrefs({ ...prefs, cities: v })} placeholder="Ankara, İzmir, Bursa… (Enter ile ekle)" />
+      <Card title={t("onboarding.prefs.cities")}>
+        <TagsInput value={prefs.cities ?? []} onChange={(v) => setPrefs({ ...prefs, cities: v })} placeholder={t("onboarding.prefs.citiesPlaceholder")} />
         <div className="mt-2">
-          <Checkbox checked={prefs.remoteOk} onChange={(on) => setPrefs({ ...prefs, remoteOk: on })} label="Uzaktan çalışmaya açığım" />
+          <Checkbox checked={prefs.remoteOk} onChange={(on) => setPrefs({ ...prefs, remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
         </div>
       </Card>
-      <Card title="Hangi alanlarda?">
+      <Card title={t("onboarding.prefs.fields")}>
         <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => setPrefs({ ...prefs, roleCategories: v })} />
       </Card>
       <div className="grid grid-cols-2 gap-3">
-        <Card title="Kıdem düzeyi">
+        <Card title={t("onboarding.prefs.seniority")}>
           {seniorityOrder.map((k) => (
             <Checkbox key={k} checked={(prefs.seniorityLevels ?? []).includes(k)} onChange={(on) => toggle("seniorityLevels", k, on)} label={seniorityLabels[k]} />
           ))}
         </Card>
-        <Card title="Çalışma türü">
-          {types.map((t) => (
-            <Checkbox key={t} checked={(prefs.employmentTypes ?? []).includes(t)} onChange={(on) => toggle("employmentTypes", t, on)} label={typeLabels[t]} />
+        <Card title={t("onboarding.prefs.types")}>
+          {types.map((ty) => (
+            <Checkbox key={ty} checked={(prefs.employmentTypes ?? []).includes(ty)} onChange={(on) => toggle("employmentTypes", ty, on)} label={typeLabels[ty]} />
           ))}
         </Card>
       </div>
@@ -770,6 +774,7 @@ function FirstJobsStep({
   onStarted: () => void;
   onActive: (active: boolean) => void;
 }) {
+  const t = useT();
   const [st, setSt] = useState<FirstJobsStatus | null>(null);
   const [ready, setReady] = useState<{ profile: boolean; provider: boolean } | null>(null);
   const [err, setErr] = useState("");
@@ -824,8 +829,8 @@ function FirstJobsStep({
 
   const active = !!st?.active;
   useEffect(() => {
-    const t = setInterval(poll, active ? 700 : 3000);
-    return () => clearInterval(t);
+    const id = setInterval(poll, active ? 700 : 3000);
+    return () => clearInterval(id);
   }, [poll, active]);
   useEffect(() => () => onActive(false), [onActive]);
 
@@ -839,79 +844,79 @@ function FirstJobsStep({
 
   return (
     <div>
-      <h2 className="text-[18px] font-bold">{phase === "done" ? "İlk ilanların hazır" : "İlk ilanların hazırlanıyor"}</h2>
+      <h2 className="text-[18px] font-bold">{phase === "done" ? t("onboarding.first.titleDone") : t("onboarding.first.title")}</h2>
       <p className="mt-1 mb-3 max-w-[72ch] text-[13px] text-muted">
-        Vardiya şirketlerin herkese açık iş sayfalarından ilanları toplar (nazikçe, sırayla), tercihlerine uyanları ayıklar ve en umut verici {FIRST_TOP_N} tanesini
-        profiline göre puanlar. Beklemek zorunda değilsin: arka planda sürer, sonuç Bugün ekranına düşer.
+        {t("onboarding.first.lead", { n: FIRST_TOP_N })}
       </p>
 
       <div className="border-t border-grid">
-        <RunRow state={fetchState} title="İlanlar toplanıyor">
+        <RunRow state={fetchState} title={t("onboarding.first.collecting")}>
           {phase === "fetch" && fetch.running ? (
             <>
               <div className="mt-0.5 flex gap-4 text-[12px] text-muted">
                 <span>
-                  <span className="num">{fetch.done}</span>/<span className="num">{fetch.total}</span> kaynak
+                  {tRich("onboarding.first.sources", { done: <span className="num">{fetch.done}</span>, total: <span className="num">{fetch.total}</span> }, fetch.total)}
                 </span>
-                <span>
-                  <span className="num">{fetch.newJobs.toLocaleString("tr-TR")}</span> yeni ilan
-                </span>
-                {st?.waitingFetch && <span>Açılışta başlayan çekme sürüyor</span>}
+                <span>{tRich("onboarding.first.newJobs", { n: <span className="num">{fmtNumber(fetch.newJobs)}</span> }, fetch.newJobs)}</span>
+                {st?.waitingFetch && <span>{t("onboarding.first.waitingFetch")}</span>}
               </div>
               <Bar value={fetch.done} total={fetch.total} />
             </>
           ) : phase === "fetch" ? (
-            <div className="mt-0.5 text-[12px] text-muted">Kaynaklar hazırlanıyor…</div>
+            <div className="mt-0.5 text-[12px] text-muted">{t("onboarding.first.preparing")}</div>
           ) : fetchState === "ok" ? (
             <div className="mt-0.5 text-[12px] text-muted">
-              Bitti.{fetch.finishedAt && fetch.total > 0 ? ` Son çekmede ${fetch.newJobs.toLocaleString("tr-TR")} yeni ilan${fetch.failed > 0 ? `, ${fetch.failed} kaynakta hata` : ""}.` : ""}
+              {t("onboarding.first.done")}
+              {fetch.finishedAt && fetch.total > 0
+                ? ` ${t("onboarding.first.lastFetch", { count: fetch.newJobs })}${fetch.failed > 0 ? t("common.toast.fetchFailedSources", { count: fetch.failed }) : ""}.`
+                : ""}
             </div>
           ) : null}
         </RunRow>
-        <RunRow state={scoreState} title={`En uygun ${FIRST_TOP_N} ilan puanlanıyor`}>
+        <RunRow state={scoreState} title={t("onboarding.first.scoring", { n: FIRST_TOP_N })}>
           {phase === "score" &&
             (matching.active && matching.phase === "rerank" ? (
               <>
                 <div className="mt-0.5 text-[12px] text-muted">
-                  <span className="num">{matching.reranked}</span>/<span className="num">{toRerank}</span> ilan puanlandı
-                  {matching.failed > 0 ? `, ${matching.failed} hata` : ""}
+                  {tRich("onboarding.first.scored", { done: <span className="num">{matching.reranked}</span>, total: <span className="num">{toRerank}</span> }, toRerank)}
+                  {matching.failed > 0 ? t("common.toast.errorsSuffix", { count: matching.failed }) : ""}
                 </div>
                 <Bar value={matching.reranked} total={toRerank} />
               </>
             ) : (
-              <div className="mt-0.5 text-[12px] text-muted">{matching.active ? "Tercihlerine uyan ilanlar ayıklanıyor…" : "Sıra bekleniyor…"}</div>
+              <div className="mt-0.5 text-[12px] text-muted">{matching.active ? t("onboarding.first.filtering") : t("onboarding.first.queued")}</div>
             ))}
-          {scoreState === "skip" && <div className="mt-0.5 text-[12px] text-muted">Atlandı: puanlama için profil ve yapay zekâ bağlantısı gerekiyor.</div>}
-          {scoreState === "wait" && !canScore && ready && <div className="mt-0.5 text-[12px] text-muted">Puanlama için önce profil ve yapay zekâ bağlantısı gerekiyor.</div>}
+          {scoreState === "skip" && <div className="mt-0.5 text-[12px] text-muted">{t("onboarding.first.skipped")}</div>}
+          {scoreState === "wait" && !canScore && ready && <div className="mt-0.5 text-[12px] text-muted">{t("onboarding.first.needs")}</div>}
         </RunRow>
       </div>
 
-      <p className="mt-3 text-[12px] text-subtle">Puanlama senin yapay zekâ sağlayıcının kotasını kullanır: en fazla {FIRST_TOP_N} istek.</p>
+      <p className="mt-3 text-[12px] text-subtle">{t("onboarding.first.quota", { n: FIRST_TOP_N })}</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {neverStarted && ready && (
           <Button variant="primary" onClick={() => start(ready)}>
-            {canScore ? "İlk ilanları hazırla" : "İlanları topla"}
+            {canScore ? t("onboarding.first.prepare") : t("onboarding.first.collect")}
           </Button>
         )}
         {active && (
           <Button variant="outline" onClick={() => OnboardingService.CancelFirstJobs().then(poll)}>
-            Durdur
+            {t("onboarding.first.stop")}
           </Button>
         )}
         {!active && (phase === "cancelled" || phase === "error") && ready && (
           <Button variant="ghost" onClick={() => ready && start(ready)}>
-            Yeniden dene
+            {t("onboarding.first.retry")}
           </Button>
         )}
       </div>
       {phase === "done" && (
         <div className="mt-3 flex items-center gap-1.5 text-[13px] text-ok">
-          <Check size={13} /> {st?.message || "Hazır."} Bugün ekranında sıralı ilanların seni bekliyor.
+          <Check size={13} /> {st?.message || t("onboarding.first.ready")} {t("onboarding.first.waitingToday")}
         </div>
       )}
       {phase === "cancelled" && (
-        <div className="mt-3 text-[13px] text-muted">Durduruldu. Bugün ekranındaki "En iyi adayları puanla" ile istediğin zaman sürdürebilirsin.</div>
+        <div className="mt-3 text-[13px] text-muted">{t("onboarding.first.cancelled")}</div>
       )}
       {(phase === "error" || err) && <div className="selectable mt-3 text-[13px] text-risk">{st?.error || err}</div>}
     </div>
