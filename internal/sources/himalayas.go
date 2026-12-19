@@ -10,7 +10,8 @@ import (
 )
 
 // Himalayas reads GET {BaseURL}/jobs/api/search?q=<phrase>&page=N (20
-// postings per page), once per phrase in Company.Queries. Every Himalayas job
+// postings per page), once per phrase in Company.Queries (default: one empty phrase = newest
+// postings of every category). Every Himalayas job
 // is remote; locationRestrictions name the countries it is open to. The job
 // URL is the Himalayas page (link back / attribution).
 type Himalayas struct {
@@ -43,7 +44,7 @@ type himalayasResponse struct {
 func (h *Himalayas) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
 	var res Result
 	seen := map[string]bool{}
-	for _, q := range queriesOr(req.Company, "software intern", "junior software engineer") {
+	for _, q := range queriesOr(req.Company, "") {
 		for p := 1; p <= max(h.MaxPages, 1); p++ {
 			var body himalayasResponse
 			u := fmt.Sprintf("%s/jobs/api/search?q=%s&page=%d", h.BaseURL, url.QueryEscape(q), p)

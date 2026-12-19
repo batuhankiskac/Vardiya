@@ -10,7 +10,9 @@
 # Fields: slug (our id), name, ats (greenhouse|lever|ashby|workable|
 # smartrecruiters|recruitee), board (ATS-side slug), region ("eu" for Lever EU
 # accounts), country (HQ, ISO-2), countries (optional ISO-2 filter: keep only
-# postings located there), note (why it is here), website.
+# postings located there), note (why it is here), website, pack (optional;
+# "tech" = Teknoloji paketi: tech-only aggregators, on by default only for
+# tech profiles on new installs).
 
 companies:
   # --- Turkey: companies with offices / postings in Turkey -----------------
@@ -281,70 +283,61 @@ companies:
     ats: kariyer
     board: feed
     country: TR
-    note: "Türkiye'nin en büyük ilan sitesi; kimlik gerektirmeyen JSON arama ağ geçidi (belgelenmemiş). Aramalar ≥2,5 sn arayla, küçük sayfalar. Arama ifadesine şehir eklenemiyor (sonuç 0 dönüyor); konum filtresi gelen ilanlar üzerinde."
+    note: "Türkiye'nin en büyük ilan sitesi; kimlik gerektirmeyen JSON arama ağ geçidi (belgelenmemiş). Aramalar ≥2,5 sn arayla, küçük sayfalar. Her meslek için en yeni ilanlar; boş sorgu genel liste, profildeki hedef rol/şehirlerden arama ifadeleri türetilir (ifadeye şehir eklenebilir: 2026-12-19 doğrulandı)."
     website: https://www.kariyer.net/is-ilanlari
-    queries: ["stajyer yazılım", "yazılım stajı", "junior yazılım", "yeni mezun yazılım", "yazılım mühendisi stajyer", "stajyer bilgi işlem"]
-    keywords: [yazılım, yazilim, software, developer, geliştirici, programcı, mühendis, bilgi işlem, bilişim, it, bt, frontend, backend, full stack, fullstack, mobil, android, ios, devops, siber, veri, data, yapay zeka, test, qa, sistem, network]
   - slug: secretcv
     name: SecretCV
     ats: secretcv
     board: feed
     country: TR
-    note: "Türkiye iş ilanları sitesi; robots.txt arama ve sayfalama sorgularını kapatıyor, izinli kategori sayfalarının ilk sayfası ve ilan detayları (schema.org JobPosting JSON-LD) okunur. İlanların çoğu mavi yakalı; yazılım anahtar kelimeleri süzer. İşveren karttan, açıklama/tarih/bitiş detaydan gelir."
+    note: "Türkiye iş ilanları sitesi; robots.txt arama ve sayfalama sorgularını kapatıyor, izinli kategori sayfalarının ilk sayfası ve ilan detayları (schema.org JobPosting JSON-LD) okunur. Her meslek için genel liste; profildeki şehirlerden şehir sayfaları türetilir. İşveren karttan, açıklama/tarih/bitiş detaydan gelir."
     website: https://www.secretcv.com/is-ilanlari
-    queries: ["is-ilanlari/staj-is-ilanlari", "is-ilanlari/yeni-mezun-is-ilanlari", "is-ilanlari/istanbul-is-ilanlari"]
-    keywords: [yazılım, yazilim, software, developer, geliştirici, gelistirici, programcı, programci, mühendis, muhendis, bilgi işlem, bilisim, bilişim, bilgisayar, it, bt, frontend, backend, full stack, fullstack, mobil, android, ios, devops, siber, veri, data, yapay zeka, test, qa, sistem, network]
   - slug: iskur
     name: İŞKUR
     ats: iskur
     board: feed
     country: TR
-    note: "Türkiye İş Kurumu açık iş ilanları (esube.iskur.gov.tr); robots izinli, üyelik/captcha yok. ASP.NET arama formu gizli ViewState ile POST edilir; her aramada ilk sayfa (15 ilan) okunur. İşveren adı üyeliksiz gizli olduğundan ilanlar İŞKUR adıyla kaydedilir; açıklama herkese açık detaydan alınır."
+    note: "Türkiye İş Kurumu açık iş ilanları (esube.iskur.gov.tr); robots izinli, üyelik/captcha yok. ASP.NET arama formu gizli ViewState ile POST edilir; her aramada ilk sayfa (15 ilan) okunur. Varsayılan: boş arama = tüm açık ilanlar; profildeki hedef rollerden arama ifadeleri türetilir. İşveren adı üyeliksiz gizli olduğundan ilanlar İŞKUR adıyla kaydedilir; açıklama herkese açık detaydan alınır."
     website: https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx
-    queries: [yazılım, bilişim, stajyer]
-    keywords: [yazılım, yazilim, software, developer, geliştirici, gelistirici, programcı, programci, mühendis, muhendis, bilgi işlem, bilisim, bilişim, bilgisayar, it, bt, frontend, backend, full stack, fullstack, mobil, android, ios, devops, siber, veri, data, yapay zeka, test, qa, sistem, network]
   - slug: remotive
     name: Remotive
     ats: remotive
     board: feed
     note: "Uzaktan çalışma ilanları. Kaynak gösterimi zorunlu (bağlantı + \"via Remotive\"), 24 saat gecikmeli, günde en çok ~4 istek (6 saatte bir çekilir)."
     website: https://remotive.com
-    queries: [software-dev, data]
-    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+    pack: tech
   - slug: remoteok
     name: RemoteOK
     ats: remoteok
     board: feed
     note: "Uzaktan çalışma ilanları. Kaynak gösterimi zorunlu (RemoteOK bağlantısı + \"via RemoteOK\")."
     website: https://remoteok.com
-    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+    pack: tech
   - slug: arbeitnow
     name: Arbeitnow
     ats: arbeitnow
     board: feed
     note: "Avrupa (çoğunlukla Almanya) ilanları, vize desteği olanlar dahil; ilk 2 sayfa (600 ilan)."
     website: https://www.arbeitnow.com
-    keywords: [software, developer, programmer, entwickler, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, praktikum, werkstudent, junior, graduate, trainee]
+    pack: tech
   - slug: himalayas
     name: Himalayas
     ats: himalayas
     board: feed
-    note: "Uzaktan çalışma ilanları; arama ifadeleriyle (staj/junior odaklı)."
+    note: "Uzaktan çalışma ilanları; varsayılan boş arama = tüm kategorilerin en yeni ilanları."
     website: https://himalayas.app
-    queries: [software intern, junior software engineer, graduate developer]
-    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+    pack: tech
   - slug: weworkremotely
     name: We Work Remotely
     ats: weworkremotely
     board: feed
-    note: "Uzaktan çalışma ilanları (programlama + devops RSS). Kaynak bağlantısı korunur."
+    note: "Uzaktan çalışma ilanları (tüm kategoriler RSS). Kaynak bağlantısı korunur."
     website: https://weworkremotely.com
-    queries: [remote-programming-jobs, remote-devops-sysadmin-jobs]
-    keywords: [software, developer, programmer, engineer, devops, frontend, front-end, backend, back-end, full stack, fullstack, full-stack, mobile, data, machine learning, python, java, javascript, typescript, react, node, golang, rust, cloud, security, qa, intern, junior, graduate, trainee]
+    pack: tech
   - slug: hackernews
     name: HN Who is hiring
     ats: hackernews
     board: feed
-    note: "Hacker News aylık \"Who is hiring?\" başlığının ana yorumları (sezgisel ayrıştırma). Başlıkta çoğu ilan kıdemli olduğundan varsayılan filtre staj/junior odaklı."
+    note: "Hacker News aylık \"Who is hiring?\" başlığının ana yorumları (sezgisel ayrıştırma). Tüm kıdem düzeyleri; kıdem süzmesi eşleştirmede yapılır."
     website: https://news.ycombinator.com/submitted?id=whoishiring
-    keywords: [intern, internship, junior, new grad, graduate, entry level, entry-level, early career, student, apprentice, trainee, working student]
+    pack: tech

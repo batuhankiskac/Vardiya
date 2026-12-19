@@ -43,14 +43,42 @@ func TestEmbeddedTurkishPlatformsAndWorkable(t *testing.T) {
 		if !ok || c.ATS != ats || !ats.IsFeed() || ats.Kind() != model.KindPlatform {
 			t.Errorf("%s: %+v present=%v", slug, c, ok)
 		}
-		if len(c.Queries) == 0 || len(c.Keywords) == 0 {
-			t.Errorf("%s: missing default queries/keywords", slug)
+		// General platforms serve every profession: no seeded tech filter.
+		if len(c.Queries) != 0 || len(c.Keywords) != 0 || c.Pack != "" {
+			t.Errorf("%s: want empty queries/keywords and no pack, got %+v", slug, c)
 		}
 	}
 	for _, slug := range []string{"vertigogames", "rapsodo", "oredata", "complead", "hyperlab"} {
 		c, ok := bySlug[slug]
 		if !ok || c.ATS != model.ATSWorkable || c.Board == "" || c.Note == "" {
 			t.Errorf("workable board %s: %+v present=%v", slug, c, ok)
+		}
+	}
+}
+
+func TestEmbeddedPacksAndGeneralDefaults(t *testing.T) {
+	list, err := Companies()
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]model.Company{}
+	for _, c := range list {
+		by[c.Slug] = c
+	}
+	if c := by["kariyer"]; len(c.Queries) != 0 || len(c.Keywords) != 0 || c.Pack != "" {
+		t.Errorf("kariyer must be general: %+v", c)
+	}
+	for _, slug := range []string{"hackernews", "weworkremotely", "remotive", "remoteok", "himalayas", "arbeitnow"} {
+		if by[slug].Pack != model.PackTech {
+			t.Errorf("%s: pack = %q, want tech", slug, by[slug].Pack)
+		}
+		if len(by[slug].Keywords) != 0 {
+			t.Errorf("%s: seeded keywords should be empty (keep everything)", slug)
+		}
+	}
+	for _, c := range list {
+		if c.Pack != "" && c.Pack != model.PackTech {
+			t.Errorf("%s: unknown pack %q", c.Slug, c.Pack)
 		}
 	}
 }

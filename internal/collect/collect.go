@@ -49,6 +49,10 @@ type Options struct {
 	Now          func() time.Time
 }
 
+// AdjustFunc may rewrite a company right before it is fetched (the services
+// layer derives platform queries from the user's profile). Nil = no change.
+type AdjustFunc func(ctx context.Context, co model.Company) model.Company
+
 // Collector runs fetches. Safe for concurrent use.
 type Collector struct {
 	store   *store.Store
@@ -57,6 +61,8 @@ type Collector struct {
 	workers int
 	emit    func(model.FetchProgress)
 	now     func() time.Time
+	// Adjust is set once at wiring time, before the first fetch.
+	Adjust AdjustFunc
 
 	running  atomic.Bool
 	mu       sync.Mutex
@@ -215,6 +221,9 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	src, ok := c.sources[co.ATS]
 	if !ok {
 		return 0, 0, fmt.Errorf("no adapter for ATS %q", co.ATS)
+	}
+	if c.Adjust != nil {
+		co = c.Adjust(ctx, co)
 	}
 	etag, lm, err := c.store.Validators(ctx, co.Slug)
 	if err != nil {

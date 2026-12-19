@@ -157,6 +157,7 @@ func main() {
 		&interview.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr},
 		st)
 	sourceSvc := services.NewSourceService(st, collector, yt)
+	sourceSvc.Profile = profFile.Load
 	sourceSvc.Emit = func(p model.FetchProgress) {
 		if app != nil {
 			app.Event.Emit(services.EventCollectProgress, p)

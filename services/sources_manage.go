@@ -33,6 +33,8 @@ var userATS = map[model.ATS]bool{
 // SetSourceEnabled switches one source on or off for "fetch all" and
 // scheduled runs. A disabled source can still be fetched explicitly.
 func (s *SourceService) SetSourceEnabled(ctx context.Context, slug string, enabled bool) error {
+	// A hand toggle pins the source against automatic pack defaults.
+	_ = s.store.SetSetting(ctx, settingPackManualPrefix+slug, "1")
 	return s.store.SetCompanyDisabled(ctx, slug, !enabled)
 }
 

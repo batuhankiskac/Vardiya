@@ -31,6 +31,16 @@ export function AddCompany(name: string, ats: model$0.ATS, board: string, region
 }
 
 /**
+ * ApplyPackDefaults switches pack sources on for tech profiles and off for
+ * the rest on installs with pack-aware seeding (see settingPackAuto). Sources
+ * the user toggled by hand are left alone. Cheap and idempotent: called at
+ * startup and before every full fetch so a profile change takes effect.
+ */
+export function ApplyPackDefaults(): $CancellablePromise<void> {
+    return $Call.ByID(3804829304);
+}
+
+/**
  * AutoRefreshHours returns the scheduled refresh interval (0 = off).
  */
 export function AutoRefreshHours(): $CancellablePromise<number> {
@@ -61,6 +71,8 @@ export function FetchYouthall(): $CancellablePromise<void> {
 
 /**
  * ListSources returns every curated company with job counts and fetch health.
+ * Company.Pack ("tech" = Teknoloji paketi) is filled from companies.yaml so
+ * the UI can group those sources.
  */
 export function ListSources(): $CancellablePromise<model$0.SourceStatus[] | null> {
     return $Call.ByID(3010605773);

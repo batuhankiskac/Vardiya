@@ -12,7 +12,7 @@ import (
 
 // WeWorkRemotely reads the public RSS feeds
 // {BaseURL}/categories/<feed>.rss, one per entry of Company.Queries (default
-// the programming and devops categories). Titles are "Company: Role". The
+// the site-wide feed of every category). Titles are "Company: Role". The
 // job URL is the weworkremotely.com page (attribution), without RSS utm
 // parameters.
 type WeWorkRemotely struct {
@@ -34,11 +34,19 @@ type wwrFeed struct {
 	} `xml:"channel>item"`
 }
 
+// wwrAllFeed is the pseudo category of the site-wide feed (/remote-jobs.rss,
+// every profession); other queries are category names under /categories/.
+const wwrAllFeed = "all"
+
 func (w *WeWorkRemotely) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
 	var res Result
 	seen := map[string]bool{}
-	for _, feed := range queriesOr(req.Company, "remote-programming-jobs", "remote-devops-sysadmin-jobs") {
-		b, err := getBytes(ctx, c, fmt.Sprintf("%s/categories/%s.rss", w.BaseURL, feed), "application/rss+xml, application/xml")
+	for _, feed := range queriesOr(req.Company, wwrAllFeed) {
+		feedURL := fmt.Sprintf("%s/categories/%s.rss", w.BaseURL, feed)
+		if feed == wwrAllFeed {
+			feedURL = w.BaseURL + "/remote-jobs.rss"
+		}
+		b, err := getBytes(ctx, c, feedURL, "application/rss+xml, application/xml")
 		if err != nil {
 			return Result{}, err
 		}

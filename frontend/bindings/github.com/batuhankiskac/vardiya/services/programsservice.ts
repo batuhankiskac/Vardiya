@@ -60,6 +60,16 @@ export function List(): $CancellablePromise<$models.ProgramView[] | null> {
 }
 
 /**
+ * ProgramsEnabled reports whether the Programlar screen applies: talent
+ * programs are for students and new graduates (profile.StudentMode). The UI
+ * hides the nav item when false; stored programs are kept. An unreadable
+ * profile counts as enabled.
+ */
+export function ProgramsEnabled(): $CancellablePromise<boolean> {
+    return $Call.ByID(989742301);
+}
+
+/**
  * SetWindow records an application window the user read from an official
  * announcement (verified). Both dates empty removes the year's window.
  */
