@@ -114,7 +114,7 @@ export default {
     queued: "Extraction queued",
     notQueued: "Extraction not queued",
     done: "Done",
-    hint: "Paste the address of a job page. The page is downloaded (robots.txt is respected), the job data is read and extracted with the selected provider. The source shows as \"Added by hand\".",
+    hint: "Paste the address of a job page. The page is downloaded (robots.txt is respected), the job data is read and extracted with the selected provider. The source shows as \"Added manually\".",
   },
   match: {
     noJobs: "No jobs in the list",
