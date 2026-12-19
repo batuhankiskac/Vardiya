@@ -29,7 +29,7 @@ import (
 const UserAgent = "Vardiya/" + AppVersion + " (personal job search app)"
 
 // AppVersion is the single place the app version lives (UI, User-Agent).
-const AppVersion = "0.7.0"
+const AppVersion = "0.8.0"
 
 // FeedExpiry is how long a posting of a feed source (aggregator, platform)
 // may go unseen before it is closed.
