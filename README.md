@@ -97,4 +97,4 @@ Contributions are welcome, especially new job sources and testing with non-tech 
 
 ## License
 
-TBD — see `LICENSE`.
+[MIT](LICENSE) © 2026 Batuhan Kıskaç.
