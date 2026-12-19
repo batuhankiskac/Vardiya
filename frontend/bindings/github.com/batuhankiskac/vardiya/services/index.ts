@@ -9,6 +9,7 @@ import * as EmailService from "./emailservice.js";
 import * as InsightsService from "./insightsservice.js";
 import * as JobService from "./jobservice.js";
 import * as MatchService from "./matchservice.js";
+import * as OnboardingService from "./onboardingservice.js";
 import * as PipelineService from "./pipelineservice.js";
 import * as ProfileService from "./profileservice.js";
 import * as ProgramsService from "./programsservice.js";
@@ -30,6 +31,7 @@ export {
     InsightsService,
     JobService,
     MatchService,
+    OnboardingService,
     PipelineService,
     ProfileService,
     ProgramsService,
@@ -49,12 +51,14 @@ export type {
     ApplyProgress,
     ApplyStatus,
     AutoBackupInfo,
+    CVFile,
     DataInfo,
     DigestExport,
     EmailAddItem,
     EmailAddSummary,
     EmailPreview,
     ExportResult,
+    FirstJobsStatus,
     IMAPSettings,
     ImportPreview,
     LabelStatus,
@@ -62,6 +66,7 @@ export type {
     OnboardingState,
     PendingResult,
     PermissionInfo,
+    PrefSuggestion,
     ProfileDoc,
     ProgramInput,
     ProgramLink,

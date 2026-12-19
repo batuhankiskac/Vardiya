@@ -2,16 +2,22 @@ package services
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
+	"sort"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/docs"
+	"github.com/batuhankiskac/vardiya/internal/doctext"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // ProfileService serves the Profile screen: the master profile (YAML file in
@@ -257,4 +263,95 @@ func (s *ProfileService) ApplyImport(ctx context.Context, accepted []profile.Imp
 		return SaveResult{}, err
 	}
 	return s.save(ctx, next), nil
+}
+
+// CVFile is the text read out of a dropped or picked CV file.
+type CVFile struct {
+	Text   string `json:"text"`
+	Method string `json:"method"` // pdftotext | go-pdf | docx | text
+	// Warning explains a likely bad extraction (e.g. a scanned PDF with no
+	// text layer); the UI then offers the paste fallback.
+	Warning string `json:"warning"`
+}
+
+// CVTextFromFile extracts plain text from a CV file (PDF, DOCX or TXT) sent
+// by the UI as base64 (drag and drop or <input type=file>). Nothing is
+// stored and no model is called; the UI passes the text on to ImportCV.
+func (s *ProfileService) CVTextFromFile(ctx context.Context, name, dataBase64 string) (CVFile, error) {
+	if i := strings.Index(dataBase64, ","); i >= 0 && strings.HasPrefix(dataBase64, "data:") {
+		dataBase64 = dataBase64[i+1:] // tolerate a data: URL from FileReader
+	}
+	data, err := base64.StdEncoding.DecodeString(dataBase64)
+	if err != nil {
+		return CVFile{}, errors.New("dosya okunamadı")
+	}
+	text, method, err := doctext.Extract(ctx, name, data)
+	if err != nil {
+		return CVFile{}, err
+	}
+	out := CVFile{Text: text, Method: method}
+	if n := len([]rune(strings.TrimSpace(text))); n < 80 {
+		out.Warning = "Dosyadan neredeyse hiç metin çıkmadı (taranmış ya da resim olarak kaydedilmiş olabilir). CV metnini kopyalayıp yapıştırmayı dene."
+	}
+	return out, nil
+}
+
+// PrefSuggestion is what the onboarding can prefill in "Ne arıyorsun?" from
+// the saved profile (usually right after a CV import). Fields are empty when
+// the profile says nothing; the user still reviews and saves them.
+type PrefSuggestion struct {
+	CareerStage string   `json:"careerStage"` // derived stage (profile.Stage), "" without a profile
+	TargetRoles []string `json:"targetRoles"` // most recent experience roles, newest first
+	Cities      []string `json:"cities"`      // basics.city
+}
+
+// SuggestPrefs derives onboarding preference defaults from the active
+// profile: nothing is invented, every value is a profile fact.
+func (s *ProfileService) SuggestPrefs(_ context.Context) (PrefSuggestion, error) {
+	p, err := s.file.Load()
+	if err != nil {
+		return PrefSuggestion{TargetRoles: []string{}, Cities: []string{}}, err
+	}
+	return suggestPrefs(p, time.Now()), nil
+}
+
+// maxSuggestedRoles bounds the target roles proposed from experience.
+const maxSuggestedRoles = 3
+
+func suggestPrefs(p *profile.Profile, now time.Time) PrefSuggestion {
+	out := PrefSuggestion{TargetRoles: []string{}, Cities: []string{}}
+	if p == nil || p.Empty() {
+		return out
+	}
+	// Explicit stage stays; otherwise derive it from education/experience.
+	out.CareerStage = p.Stage(now)
+	// Newest first: ongoing entries (no end), then by end, then by start.
+	ex := append([]profile.Experience(nil), p.Experience...)
+	sort.SliceStable(ex, func(i, j int) bool {
+		ei, ej := ex[i].End, ex[j].End
+		if (ei == "") != (ej == "") {
+			return ei == ""
+		}
+		if ei != ej {
+			return ei > ej
+		}
+		return ex[i].Start > ex[j].Start
+	})
+	seen := map[string]bool{}
+	for _, e := range ex {
+		r := strings.TrimSpace(e.Role)
+		k := textnorm.Key(r) // Turkish-aware fold: "ELEMANI" == "elemanı"
+		if r == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out.TargetRoles = append(out.TargetRoles, r)
+		if len(out.TargetRoles) == maxSuggestedRoles {
+			break
+		}
+	}
+	if c := strings.TrimSpace(p.Basics.City); c != "" {
+		out.Cities = append(out.Cities, c)
+	}
+	return out
 }
