@@ -9,6 +9,7 @@ import { Button } from "../../components/ui/button";
 import { countryLabel, label, remoteLabels, roleGroups, roleLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
+import { useT } from "../../i18n";
 
 type ListKey = "types" | "remote" | "cities" | "countries" | "companies" | "sources" | "roleCategories";
 
@@ -37,6 +38,7 @@ function Section({ title, children, extra }: { title: string; children: ReactNod
 }
 
 export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
+  const t = useT();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const selected = (key: ListKey) => (filter[key] ?? []) as string[];
@@ -75,10 +77,10 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             className="ml-1.5 h-6 rounded-sm text-[12px] font-semibold text-lacivert cursor-default hover:underline"
             onClick={() => setExpanded({ ...expanded, [key]: !open })}
           >
-            {open ? "Daha az göster" : `Tümünü göster (${rows.length})`}
+            {open ? t("inbox.filter.showLess") : t("inbox.filter.showAll", { n: rows.length })}
           </button>
         )}
-        {rows.length === 0 && <div className="px-1.5 text-[12px] text-subtle">Bu listede değer yok</div>}
+        {rows.length === 0 && <div className="px-1.5 text-[12px] text-subtle">{t("inbox.filter.noValues")}</div>}
       </>
     );
   };
@@ -101,45 +103,45 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
   return (
     <div className="flex w-[216px] shrink-0 flex-col border-r border-grid bg-paper">
       <div className={cn("flex shrink-0 items-center justify-between px-3", headerClass)} style={dragStyle}>
-        <span className="text-[15px] font-bold">Filtreler</span>
+        <span className="text-[15px] font-bold">{t("inbox.filter.title")}</span>
         {active && (
-          <Button size="sm" variant="ghost" onClick={onReset} style={noDragStyle} title="Filtreleri sıfırla">
+          <Button size="sm" variant="ghost" onClick={onReset} style={noDragStyle} title={t("inbox.filter.resetTitle")}>
             <RotateCcw size={12} />
-            Sıfırla
+            {t("inbox.filter.reset")}
           </Button>
         )}
       </div>
       <Separator />
       <ScrollArea className="flex-1 pb-4">
-        <Section title="Görünüm">
+        <Section title={t("inbox.filter.view")}>
           <div className="px-1.5 pb-1">
             <Select
               value={stateValue}
               onValueChange={(v) => onChange({ ...filter, states: v ? [v as model.UserState] : [] } as model.JobFilter)}
               options={[
-                { value: "", label: "Tüm ilanlar" },
-                { value: "saved", label: "Kaydedilenler" },
-                { value: "hidden", label: "Gizlenenler" },
+                { value: "", label: t("inbox.filter.allJobs") },
+                { value: "saved", label: t("inbox.filter.savedJobs") },
+                { value: "hidden", label: t("inbox.filter.hiddenJobs") },
               ]}
             />
           </div>
           <Checkbox
             checked={filter.hideClosed}
             onChange={(on) => onChange({ ...filter, hideClosed: on } as model.JobFilter)}
-            label="Kapanan ilanları gizle"
+            label={t("inbox.filter.hideClosed")}
           />
           <Checkbox
             checked={!!filter.hideSuspicious}
             onChange={(on) => onChange({ ...filter, hideSuspicious: on } as model.JobFilter)}
-            label="Şüphelileri gizle"
+            label={t("inbox.filter.hideSuspicious")}
           />
           <Checkbox
             checked={filter.hideStale}
             onChange={(on) => onChange({ ...filter, hideStale: on } as model.JobFilter)}
-            label="Eskimiş ilanları gizle"
+            label={t("inbox.filter.hideStale")}
           />
         </Section>
-        <Section title="Meslek alanı">
+        <Section title={t("inbox.filter.roleField")}>
           {roleGroups.map((g) => {
             const open = groupOpen(g.title, g.roles);
             const nSel = g.roles.filter((r) => roles.includes(r)).length;
@@ -172,7 +174,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             <Checkbox checked={roles.includes("business")} onChange={(on) => toggle("roleCategories", "business", on)} label={label(roleLabels, "business")} count={legacyCount} />
           )}
         </Section>
-        <Section title="Tür">
+        <Section title={t("inbox.filter.type")}>
           {ordered(facets.types ?? [], typeOrder).map((f) => (
             <Checkbox
               key={f.value}
@@ -183,7 +185,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             />
           ))}
         </Section>
-        <Section title="Çalışma şekli">
+        <Section title={t("inbox.filter.workMode")}>
           {ordered(facets.remote ?? [], remoteOrder).map((f) => (
             <Checkbox
               key={f.value}
@@ -194,10 +196,10 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             />
           ))}
         </Section>
-        <Section title="Ülke">{facetList("countries", facets.countries ?? [], (f) => countryLabel(f.value), 6)}</Section>
-        <Section title="Şehir">{facetList("cities", facets.cities ?? [], (f) => f.label)}</Section>
-        <Section title="Şirket">{facetList("companies", facets.companies ?? [], (f) => f.label)}</Section>
-        <Section title="Kaynak">{facetList("sources", facets.sources ?? [], (f) => label(sourceLabels, f.value))}</Section>
+        <Section title={t("inbox.filter.country")}>{facetList("countries", facets.countries ?? [], (f) => countryLabel(f.value), 6)}</Section>
+        <Section title={t("inbox.filter.city")}>{facetList("cities", facets.cities ?? [], (f) => f.label)}</Section>
+        <Section title={t("inbox.filter.company")}>{facetList("companies", facets.companies ?? [], (f) => f.label)}</Section>
+        <Section title={t("inbox.filter.source")}>{facetList("sources", facets.sources ?? [], (f) => label(sourceLabels, f.value))}</Section>
       </ScrollArea>
     </div>
   );

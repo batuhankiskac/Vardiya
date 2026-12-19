@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
+import { useT } from "../../i18n";
 
 interface Props {
   open: boolean;
@@ -14,6 +15,7 @@ interface Props {
 
 /** "URL ile ekle": paste any job URL; the page is fetched and extracted. */
 export function AddUrlDialog({ open, onClose, onAdded }: Props) {
+  const t = useT();
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +42,7 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
   };
 
   return (
-    <Dialog open={open} title="URL ile ekle" onClose={close}>
+    <Dialog open={open} title={t("inbox.addUrl.title")} onClose={close}>
       {result ? (
         <div className="space-y-3 text-[13px]">
           <div>
@@ -48,22 +50,21 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
             <div className="text-muted">{result.company}</div>
           </div>
           <ul className="list-disc space-y-0.5 pl-4 text-[12px] text-muted">
-            <li>{result.created ? "Havuza eklendi" : "Bu adres zaten havuzdaydı; güncellendi"}</li>
-            <li>{result.fromJsonLd ? "Sayfadaki yapılandırılmış ilan verisi (JSON-LD) kullanıldı" : "Sayfa metni okundu"}</li>
-            <li>{result.queued ? "Ayrıştırma sıraya eklendi" : "Ayrıştırma sıraya eklenmedi"}</li>
+            <li>{result.created ? t("inbox.addUrl.added") : t("inbox.addUrl.existing")}</li>
+            <li>{result.fromJsonLd ? t("inbox.addUrl.jsonLd") : t("inbox.addUrl.pageText")}</li>
+            <li>{result.queued ? t("inbox.addUrl.queued") : t("inbox.addUrl.notQueued")}</li>
           </ul>
           {result.warning && <div className="text-[12px] text-warning">{result.warning}</div>}
           <div className="flex justify-end">
             <Button variant="primary" onClick={close}>
-              Tamam
+              {t("inbox.addUrl.done")}
             </Button>
           </div>
         </div>
       ) : (
         <div className="space-y-3">
           <p className="text-[12px] text-muted">
-            Bir ilan sayfasının adresini yapıştır. Sayfa indirilir (robots.txt'e uyulur), ilan verisi okunur ve seçili sağlayıcıyla
-            ayrıştırılır. Kaynak "Elle eklendi" olarak görünür.
+            {t("inbox.addUrl.hint")}
           </p>
           <Input
             autoFocus
@@ -76,11 +77,11 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
           {error && <div className="text-[13px] text-risk">{error}</div>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={close}>
-              Vazgeç
+              {t("common.cancel")}
             </Button>
             <Button variant="primary" disabled={busy || !url.trim()} onClick={submit}>
               {busy && <Loader2 size={13} className="animate-spin" />}
-              Ekle
+              {t("common.add")}
             </Button>
           </div>
         </div>

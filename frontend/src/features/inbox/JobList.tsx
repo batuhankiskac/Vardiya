@@ -8,6 +8,7 @@ import { cn } from "../../lib/cn";
 import { fullDateTime, shortAge } from "../../lib/format";
 import { countryLabel, extractionLabels } from "../../lib/labels";
 import { FlagBadges } from "./FlagBadges";
+import { useT } from "../../i18n";
 
 const ROW = 58;
 
@@ -24,8 +25,9 @@ interface Props {
 }
 
 export function TypeBadge({ type }: { type: string }) {
-  if (type === "internship") return <Badge tone="accent">Staj</Badge>;
-  if (type === "new_grad") return <Badge tone="success">Yeni mezun</Badge>;
+  const t = useT();
+  if (type === "internship") return <Badge tone="accent">{t("inbox.list.internship")}</Badge>;
+  if (type === "new_grad") return <Badge tone="success">{t("inbox.list.newGrad")}</Badge>;
   return null;
 }
 
@@ -49,22 +51,24 @@ export function ExtractionMark({ status }: { status: string }) {
 
 /** Fit marker: LLM score when ranked, quiet hints otherwise. */
 export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
+  const t = useT();
   if (j.matchStatus === "ranked") {
     return (
-      <span className={cn("num w-7 text-right text-[13px] font-bold", j.matchStale && "text-subtle")} title={j.matchStale ? "Profil değişti: yeniden eşleştir" : "Uygunluk puanı"}>
+      <span className={cn("num w-7 text-right text-[13px] font-bold", j.matchStale && "text-subtle")} title={j.matchStale ? t("inbox.list.stale") : t("inbox.list.score")}>
         {Math.round(j.matchScore)}
         {j.matchStale ? "↻" : ""}
       </span>
     );
   }
-  if (j.matchStatus === "filtered_out") return <Badge tone="outline" title="Sert filtreler elendi">Elendi</Badge>;
-  if (j.matchStatus === "prefiltered") return <Badge tone="outline" title="Ön elemeden geçti, henüz LLM ile puanlanmadı">Ön eleme</Badge>;
+  if (j.matchStatus === "filtered_out") return <Badge tone="outline" title={t("inbox.list.filteredOutTitle")}>{t("inbox.list.filteredOut")}</Badge>;
+  if (j.matchStatus === "prefiltered") return <Badge tone="outline" title={t("inbox.list.prefilteredTitle")}>{t("inbox.list.prefiltered")}</Badge>;
   return null;
 }
 
 export function RemoteBadge({ remote }: { remote: string }) {
-  if (remote === "remote") return <Badge tone="neutral">Uzaktan</Badge>;
-  if (remote === "hybrid") return <Badge tone="outline">Hibrit</Badge>;
+  const t = useT();
+  if (remote === "remote") return <Badge tone="neutral">{t("inbox.list.remote")}</Badge>;
+  if (remote === "hybrid") return <Badge tone="outline">{t("inbox.list.hybrid")}</Badge>;
   return null;
 }
 
@@ -77,6 +81,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
   { items, total, selectedId, onSelect, onEndReached },
   ref,
 ) {
+  const t = useT();
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: items.length,
@@ -96,7 +101,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
   }, [last?.index, items.length, total, onEndReached]);
 
   return (
-    <div ref={parentRef} className="scroll-thin min-h-0 flex-1 overflow-auto" role="listbox" aria-label="İlanlar">
+    <div ref={parentRef} className="scroll-thin min-h-0 flex-1 overflow-auto" role="listbox" aria-label={t("inbox.list.aria")}>
       <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {virtualItems.map((v) => {
           const j = items[v.index];
@@ -118,7 +123,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
             >
               <MatchEdge score={j.matchScore} scored={j.matchStatus === "ranked"} stale={j.matchStale} />
               <div className="flex min-w-0 items-center gap-1.5">
-                {j.userState === "saved" && <Star size={12} className="shrink-0 fill-lacivert text-lacivert" aria-label="Kaydedildi" />}
+                {j.userState === "saved" && <Star size={12} className="shrink-0 fill-lacivert text-lacivert" aria-label={t("common.saved")} />}
                 <span className="truncate text-[13px] font-semibold">{j.title}</span>
                 <ExtractionMark status={j.extractionStatus} />
               </div>
@@ -130,7 +135,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                   <MatchMark j={j} />
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />
-                  {j.closed && <Badge tone="danger">Kapandı</Badge>}
+                  {j.closed && <Badge tone="danger">{t("inbox.list.closed")}</Badge>}
                   <span className="w-[44px] text-right text-[12px] whitespace-nowrap text-subtle" title={fullDateTime(j.postedAt || j.firstSeenAt)}>
                     {shortAge(j.postedAt || j.firstSeenAt)}
                   </span>

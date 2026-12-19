@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
+import { useT } from "../../i18n";
 
 interface NameProps {
   open: boolean;
@@ -17,6 +18,7 @@ interface NameProps {
 
 /** Asks for a view name (save and rename share it). */
 export function NameDialog({ open, title, initial, submitLabel, onClose, onSubmit, hint }: NameProps) {
+  const t = useT();
   const [name, setName] = useState(initial);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,14 +45,14 @@ export function NameDialog({ open, title, initial, submitLabel, onClose, onSubmi
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && submit()}
-        placeholder="Örn. Ankara satış ilanları"
+        placeholder={t("saved.name.placeholder")}
         maxLength={80}
       />
       {hint && <p className="mt-2 text-[12px] text-muted">{hint}</p>}
       {error && <p className="mt-2 text-[13px] text-risk">{error}</p>}
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
-          Vazgeç
+          {t("common.cancel")}
         </Button>
         <Button variant="primary" disabled={!name.trim() || busy} onClick={submit}>
           {submitLabel}
@@ -67,16 +69,17 @@ interface DeleteProps {
 }
 
 export function DeleteViewDialog({ view, onClose, onDeleted }: DeleteProps) {
+  const t = useT();
   const [error, setError] = useState("");
   return (
-    <Dialog open={view !== null} title="Görünümü sil" onClose={onClose} className="w-[400px]">
+    <Dialog open={view !== null} title={t("saved.delete.title")} onClose={onClose} className="w-[400px]">
       <p className="text-[13px]">
-        “{view?.name}” görünümü silinsin mi? İlanlar silinmez, yalnız kayıtlı filtre kalkar.
+        {t("saved.delete.confirm", { name: view?.name ?? "" })}
       </p>
       {error && <p className="mt-2 text-[13px] text-risk">{error}</p>}
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
-          Vazgeç
+          {t("common.cancel")}
         </Button>
         <Button
           variant="danger"
@@ -90,7 +93,7 @@ export function DeleteViewDialog({ view, onClose, onDeleted }: DeleteProps) {
               .catch((e) => setError(errText(e)))
           }
         >
-          Sil
+          {t("common.delete")}
         </Button>
       </div>
     </Dialog>

@@ -3,6 +3,7 @@ import { Bookmark, Pencil, Trash2 } from "lucide-react";
 import { SavedSearchService, model } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
+import { useT } from "../../i18n";
 import { DeleteViewDialog, NameDialog } from "./ViewDialogs";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 
 /** Saved inbox views, nested under "Gelen Kutusu" in the left nav. */
 export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
+  const t = useT();
   const [renaming, setRenaming] = useState<model.SavedSearch | null>(null);
   const [deleting, setDeleting] = useState<model.SavedSearch | null>(null);
   if (views.length === 0) return null;
@@ -35,16 +37,16 @@ export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
               <span className="min-w-0 flex-1 truncate">{v.name}</span>
             </button>
             <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
-              <button type="button" aria-label="Yeniden adlandır" className="cursor-default rounded-sm p-0.5 text-subtle hover:text-ink" onClick={() => setRenaming(v)}>
+              <button type="button" aria-label={t("saved.nav.rename")} className="cursor-default rounded-sm p-0.5 text-subtle hover:text-ink" onClick={() => setRenaming(v)}>
                 <Pencil size={11} />
               </button>
-              <button type="button" aria-label="Sil" className="cursor-default rounded-sm p-0.5 text-subtle hover:text-risk" onClick={() => setDeleting(v)}>
+              <button type="button" aria-label={t("common.delete")} className="cursor-default rounded-sm p-0.5 text-subtle hover:text-risk" onClick={() => setDeleting(v)}>
                 <Trash2 size={11} />
               </button>
             </span>
             <span className="flex shrink-0 items-center gap-1.5 group-focus-within:hidden group-hover:hidden">
               {v.new > 0 && (
-                <span className="rounded-xs bg-hivis px-1 text-[11px] leading-[15px] font-semibold text-hivis-ink" title={`Son bakışından beri ${v.new} yeni ilan`}>
+                <span className="rounded-xs bg-hivis px-1 text-[11px] leading-[15px] font-semibold text-hivis-ink" title={t("saved.nav.newSince", { count: v.new })}>
                   +{v.new}
                 </span>
               )}
@@ -55,9 +57,9 @@ export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
       </div>
       <NameDialog
         open={renaming !== null}
-        title="Görünümü yeniden adlandır"
+        title={t("saved.nav.renameTitle")}
         initial={renaming?.name ?? ""}
-        submitLabel="Kaydet"
+        submitLabel={t("common.save")}
         onClose={() => setRenaming(null)}
         onSubmit={async (name) => {
           if (!renaming) return;

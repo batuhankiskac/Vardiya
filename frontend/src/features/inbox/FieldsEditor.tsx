@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { JobService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
 import { remoteLabels, roleLabels, seniorityLabels, typeLabels } from "../../lib/labels";
+import { fmtDate, useT } from "../../i18n";
 
 interface Props {
   job: model.Job;
@@ -13,12 +14,78 @@ interface Props {
 
 const opts = (m: Record<string, string>, blank?: string) => [...(blank !== undefined ? [{ value: "", label: blank }] : []), ...Object.entries(m).map(([value, label]) => ({ value, label }))];
 
+const selectClass = "h-7 rounded-sm border border-grid-strong/70 bg-field px-1.5 text-[13px] text-ink focus:border-lacivert";
+
+/**
+ * Day / month / year picker for "YYYY-MM-DD" values ("" = no date). A native
+ * `<input type="date">` follows the OS locale inside the Wails webview rather
+ * than the UI language, so three selects are used instead. onChange fires once
+ * all three parts are chosen, or with "" when all three are cleared.
+ */
+function DateSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT();
+  const parse = (v: string) => {
+    const [y = "", m = "", d = ""] = v.split("-");
+    // A zero date ("0001-01-01") means "none".
+    return Number(y) < 1900 ? { y: "", m: "", d: "" } : { y, m, d };
+  };
+  const [parts, setParts] = useState(() => parse(value));
+  useEffect(() => setParts(parse(value)), [value]);
+
+  const thisYear = new Date().getFullYear();
+  const storedYear = Number(parts.y) || thisYear;
+  const years: number[] = [];
+  for (let y = Math.min(thisYear - 1, storedYear); y <= Math.max(thisYear + 3, storedYear); y++) years.push(y);
+
+  const update = (next: { y: string; m: string; d: string }) => {
+    // Clamp the day to the month's length (31 Feb -> 28/29 Feb).
+    if (next.y && next.m && next.d) {
+      const last = new Date(Number(next.y), Number(next.m), 0).getDate();
+      if (Number(next.d) > last) next = { ...next, d: String(last).padStart(2, "0") };
+    }
+    setParts(next);
+    if (next.y && next.m && next.d) onChange(`${next.y}-${next.m}-${next.d}`);
+    else if (!next.y && !next.m && !next.d) onChange("");
+  };
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  return (
+    <span className="flex items-center gap-1" role="group">
+      <select className={selectClass} value={parts.d} onChange={(e) => update({ ...parts, d: e.target.value })} aria-label={t("inbox.fields.day")}>
+        <option value="">–</option>
+        {Array.from({ length: 31 }, (_, i) => pad(i + 1)).map((d) => (
+          <option key={d} value={d}>
+            {Number(d)}
+          </option>
+        ))}
+      </select>
+      <select className={selectClass} value={parts.m} onChange={(e) => update({ ...parts, m: e.target.value })} aria-label={t("inbox.fields.month")}>
+        <option value="">–</option>
+        {Array.from({ length: 12 }, (_, i) => (
+          <option key={i} value={pad(i + 1)}>
+            {fmtDate(new Date(2000, i, 1), { month: "long" })}
+          </option>
+        ))}
+      </select>
+      <select className={selectClass} value={parts.y} onChange={(e) => update({ ...parts, y: e.target.value })} aria-label={t("inbox.fields.year")}>
+        <option value="">–</option>
+        {years.map((y) => (
+          <option key={y} value={String(y)}>
+            {y}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 /**
  * Hand edit of extracted fields (SetUserField). A value saved here is pinned:
  * extraction and board refreshes never overwrite it, and the matcher's hard
  * filters use it.
  */
 export function FieldsEditor({ job, onChanged }: Props) {
+  const t = useT();
   const [error, setError] = useState("");
   const src = job.fieldSrc ?? {};
   const req = job.requirements;
@@ -32,7 +99,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
     <div className="contents">
       <div className="flex items-center gap-1.5 self-center text-[12px] text-muted">
         {label}
-        {src[field] === "user" && <Badge tone="accent">elle</Badge>}
+        {src[field] === "user" && <Badge tone="accent">{t("inbox.fields.manual")}</Badge>}
       </div>
       <div>{children}</div>
     </div>
@@ -43,54 +110,54 @@ export function FieldsEditor({ job, onChanged }: Props) {
 
   return (
     <div className="mt-3 border-l-2 border-lacivert py-1 pl-3">
-      <p className="mb-2 max-w-[72ch] text-[12px] text-muted">Elle girdiğin değer kalıcıdır: yeniden ayrıştırma ve pano yenilemesi bunu ezmez; sert filtreler bu değerleri kullanır.</p>
+      <p className="mb-2 max-w-[72ch] text-[12px] text-muted">{t("inbox.fields.hint")}</p>
       <div className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5">
-        <Row field="employment_type" label="Çalışma türü">
+        <Row field="employment_type" label={t("inbox.fields.type")}>
           <Select value={job.employmentType} onValueChange={(v) => save("employment_type", v)} options={opts(typeLabels)} />
         </Row>
-        <Row field="remote" label="Çalışma şekli">
+        <Row field="remote" label={t("inbox.fields.workMode")}>
           <Select value={job.remote} onValueChange={(v) => save("remote", v)} options={opts(remoteLabels)} />
         </Row>
-        <Row field="city" label="Şehir">
+        <Row field="city" label={t("inbox.fields.city")}>
           {text("city", job.city)}
         </Row>
-        <Row field="country" label="Ülke (iki harf)">
+        <Row field="country" label={t("inbox.fields.country")}>
           {text("country", job.country, "TR")}
         </Row>
-        <Row field="seniority" label="Kıdem">
-          <Select value={job.seniority} onValueChange={(v) => save("seniority", v)} options={opts(seniorityLabels, "Belirsiz")} />
+        <Row field="seniority" label={t("inbox.fields.seniority")}>
+          <Select value={job.seniority} onValueChange={(v) => save("seniority", v)} options={opts(seniorityLabels, t("inbox.fields.unknown"))} />
         </Row>
-        <Row field="language" label="İlan dili">
+        <Row field="language" label={t("inbox.fields.language")}>
           <Select
             value={job.language}
             onValueChange={(v) => save("language", v)}
             options={[
-              { value: "", label: "Belirsiz" },
-              { value: "tr", label: "Türkçe" },
-              { value: "en", label: "İngilizce" },
-              { value: "other", label: "Diğer" },
+              { value: "", label: t("inbox.fields.unknown") },
+              { value: "tr", label: t("inbox.fields.langTr") },
+              { value: "en", label: t("inbox.fields.langEn") },
+              { value: "other", label: t("inbox.fields.langOther") },
             ]}
           />
         </Row>
-        <Row field="role_category" label="Rol kategorisi">
-          <Select value={job.roleCategory} onValueChange={(v) => save("role_category", v)} options={opts(roleLabels, "Belirsiz")} />
+        <Row field="role_category" label={t("inbox.fields.role")}>
+          <Select value={job.roleCategory} onValueChange={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
         </Row>
-        <Row field="deadline" label="Son başvuru">
-          <Input type="date" key={job.deadlineAt} defaultValue={job.deadlineAt.slice(0, 10)} onChange={(e) => save("deadline", e.target.value ? `${e.target.value}T20:59:59Z` : "")} />
+        <Row field="deadline" label={t("inbox.fields.deadline")}>
+          <DateSelect value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}T20:59:59Z` : "")} />
         </Row>
         {/* Student-style requirements only appear when the posting actually states them. */}
         {(!!req.classYears || src.class_years === "user") && (
-          <Row field="class_years" label="Sınıf koşulu">
-            {text("class_years", req.classYears, "3-4. sınıf")}
+          <Row field="class_years" label={t("inbox.fields.classYears")}>
+            {text("class_years", req.classYears, t("inbox.fields.classYearsExample"))}
           </Row>
         )}
         {(!!req.graduationWindow || src.graduation_window === "user") && (
-          <Row field="graduation_window" label="Mezuniyet koşulu">
-            {text("graduation_window", req.graduationWindow, "2026 mezunu")}
+          <Row field="graduation_window" label={t("inbox.fields.graduation")}>
+            {text("graduation_window", req.graduationWindow, t("inbox.fields.graduationExample"))}
           </Row>
         )}
         {(req.gpaMin > 0 || src.gpa_min === "user") && (
-          <Row field="gpa_min" label="En düşük not ort.">
+          <Row field="gpa_min" label={t("inbox.fields.gpa")}>
             {text("gpa_min", req.gpaMin ? String(req.gpaMin) : "", "2.5")}
           </Row>
         )}

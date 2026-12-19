@@ -21,6 +21,7 @@ import { ProgramBadge } from "../programs/ProgramBadge";
 import { InterviewDialog } from "../insights/InterviewDialog";
 import { CompanyDialog } from "../insights/CompanyDialog";
 import { formatSalary } from "../../lib/salary";
+import { fmtDecimal, useT } from "../../i18n";
 
 interface Props {
   jobId: number | null;
@@ -62,16 +63,17 @@ function Chips({ items, tone }: { items: string[]; tone: "accent" | "outline" })
 
 /** Extracted fields: summary, skills, requirements, evidence, status. */
 function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChanged: () => void; onEdited: () => void }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const done = job.extractionStatus === "done";
   const req = job.requirements;
   const reqRows: Array<[string, string]> = [];
-  if (req.classYears) reqRows.push(["Sınıf", req.classYears]);
-  if (req.gpaMin > 0) reqRows.push(["Not ortalaması", `en az ${req.gpaMin.toLocaleString("tr-TR")}`]);
-  if (req.graduationWindow) reqRows.push(["Mezuniyet", req.graduationWindow]);
-  if ((req.languages ?? []).length) reqRows.push(["Dil", (req.languages ?? []).join(", ")]);
+  if (req.classYears) reqRows.push([t("inbox.extraction.classYears"), req.classYears]);
+  if (req.gpaMin > 0) reqRows.push([t("inbox.extraction.gpa"), t("inbox.extraction.gpaAtLeast", { n: fmtDecimal(req.gpaMin, 2) })]);
+  if (req.graduationWindow) reqRows.push([t("inbox.extraction.graduation"), req.graduationWindow]);
+  if ((req.languages ?? []).length) reqRows.push([t("inbox.extraction.languages"), (req.languages ?? []).join(", ")]);
   const other = req.other ?? [];
   const skillsReq = job.skillsRequired ?? [];
   const skillsNice = job.skillsNice ?? [];
@@ -89,24 +91,24 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
   return (
     <section className="mt-6 border-t border-grid pt-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[15px] font-bold">Ayrıştırılan bilgiler</h3>
+        <h3 className="text-[15px] font-bold">{t("inbox.extraction.title")}</h3>
         <Badge tone={done ? "success" : job.extractionStatus === "failed" ? "danger" : "outline"}>
           {extractionLabels[job.extractionStatus] ?? job.extractionStatus}
         </Badge>
         {done && job.extractedAt && <span className="text-[12px] text-subtle">{formatDate(job.extractedAt)}</span>}
-        <Button size="sm" variant="ghost" className="ml-auto" active={editing} onClick={() => setEditing((v) => !v)} title="Çıkarılan alanları elle düzelt">
+        <Button size="sm" variant="ghost" className="ml-auto" active={editing} onClick={() => setEditing((v) => !v)} title={t("inbox.extraction.editTitle")}>
           <Pencil size={12} />
-          Düzenle
+          {t("inbox.extraction.edit")}
         </Button>
         <Button
           size="sm"
           variant="outline"
           disabled={busy || job.extractionStatus === "queued"}
           onClick={run}
-          title={done ? "Yeniden ayrıştır (önbellekten gelir)" : "Bu ilanı ayrıştır"}
+          title={done ? t("inbox.extraction.reextractTitle") : t("inbox.extraction.extractTitle")}
         >
           <Sparkles size={12} />
-          {done ? "Yeniden ayrıştır" : "Ayrıştır"}
+          {done ? t("inbox.extraction.reextract") : t("inbox.extraction.extract")}
         </Button>
       </div>
       {editing && <FieldsEditor job={job} onChanged={onEdited} />}
@@ -118,7 +120,7 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
       )}
       {!done && job.extractionStatus !== "failed" && !error && (
         <p className="mt-2 text-[13px] text-muted">
-          {job.extractionStatus === "queued" ? "Sırada, birazdan hazır olur." : "Bu ilan henüz ayrıştırılmadı: yetenekler, koşullar ve özet burada görünecek."}
+          {job.extractionStatus === "queued" ? t("inbox.extraction.queued") : t("inbox.extraction.notYet")}
         </p>
       )}
       {done && (
@@ -126,19 +128,19 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
           {job.summary && <p className="selectable max-w-[72ch] text-[15px] leading-[1.55]">{job.summary}</p>}
           {skillsReq.length > 0 && (
             <div>
-              <div className="mb-1 text-[12px] font-semibold text-muted">Aranan yetenekler</div>
+              <div className="mb-1 text-[12px] font-semibold text-muted">{t("inbox.extraction.skillsRequired")}</div>
               <Chips items={skillsReq} tone="accent" />
             </div>
           )}
           {skillsNice.length > 0 && (
             <div>
-              <div className="mb-1 text-[12px] font-semibold text-muted">Artı olacak yetenekler</div>
+              <div className="mb-1 text-[12px] font-semibold text-muted">{t("inbox.extraction.skillsNice")}</div>
               <Chips items={skillsNice} tone="outline" />
             </div>
           )}
           {(reqRows.length > 0 || other.length > 0) && (
             <div>
-              <div className="mb-1 text-[12px] font-semibold text-muted">Koşullar</div>
+              <div className="mb-1 text-[12px] font-semibold text-muted">{t("inbox.extraction.requirements")}</div>
               <dl className="grid grid-cols-[140px_1fr] gap-x-4 gap-y-0.5 text-[13px]">
                 {reqRows.map(([k, v]) => (
                   <div key={k} className="contents">
@@ -157,11 +159,11 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
             </div>
           )}
           {reqRows.length === 0 && other.length === 0 && skillsReq.length === 0 && (
-            <p className="text-[13px] text-muted">İlanda belirgin bir koşul ya da yetenek bulunamadı.</p>
+            <p className="text-[13px] text-muted">{t("inbox.extraction.nothing")}</p>
           )}
           {evidence.length > 0 && (
             <details className="text-[13px]">
-              <summary className="cursor-default rounded-sm text-muted hover:text-ink">Kanıt alıntıları ({evidence.length})</summary>
+              <summary className="cursor-default rounded-sm text-muted hover:text-ink">{t("inbox.extraction.evidence", { n: evidence.length })}</summary>
               <ul className="mt-1.5 space-y-1">
                 {evidence.map((e) => (
                   <li key={e.field} className="selectable">
@@ -177,8 +179,9 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
   );
 }
 
-/** "Diğer" overflow menu: rarely used job actions, kept out of the primary action row. */
+/** "More" overflow menu: rarely used job actions, kept out of the primary action row. */
 function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; title?: string; onClick: () => void }> }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -196,9 +199,9 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
   }, [open]);
   return (
     <span ref={ref} className="relative">
-      <Button variant="ghost" active={open} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Mülakat hazırlığı, şirket">
+      <Button variant="ghost" active={open} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={t("inbox.detail.moreTitle")}>
         <MoreHorizontal size={14} />
-        Diğer
+        {t("inbox.detail.more")}
       </Button>
       {open && (
         <div role="menu" className="anim-pop absolute top-8 left-0 z-30 w-[240px] rounded-lg border border-grid bg-sheet py-1 shadow-pop">
@@ -225,6 +228,7 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
 }
 
 export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: Props) {
+  const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
@@ -236,7 +240,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   const [watchError, setWatchError] = useState<{ slug: string; text: string }>({ slug: "", text: "" });
   const [watchReload, setWatchReload] = useState(0);
   const watchSeq = useRef(0);
-  // Inline "Puanla" next to the empty match bar (same call as the Uygunluk section).
+  // Inline "Score" next to the empty match bar (same call as the Fit section).
   const [scoring, setScoring] = useState(false);
   const [scoreError, setScoreError] = useState("");
 
@@ -320,7 +324,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
         setWatchState({ slug, watched: next });
         setWatchBusySlug((cur) => (cur === slug ? null : cur));
         toast(
-          next ? `${name} takip ediliyor: yeni ilan açılınca bildirim gelir` : `${name} takipten çıkarıldı`,
+          next ? t("inbox.detail.following", { name }) : t("inbox.detail.unfollowed", { name }),
           next ? "success" : "info",
         );
       })
@@ -348,17 +352,17 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
         {header}
         <div className="flex flex-1 items-center justify-center px-8">
           {error ? (
-            <p className="max-w-[46ch] text-[13px] text-risk selectable">İlan açılamadı: {error}. Listeden yeniden seç.</p>
+            <p className="max-w-[46ch] text-[13px] text-risk selectable">{t("inbox.detail.openError", { error })}</p>
           ) : (
             <div className="flex max-w-[46ch] flex-col items-start gap-2 border-l-2 border-grid pl-4">
-              <span className="text-[15px] font-semibold">Ayrıntıları görmek için listeden bir ilan seç</span>
+              <span className="text-[15px] font-semibold">{t("inbox.detail.pickJob")}</span>
               <span className="flex items-center gap-4 text-[13px] text-muted">
                 <span className="flex items-center gap-1">
                   <Kbd>J</Kbd>
-                  <Kbd>K</Kbd> gez
+                  <Kbd>K</Kbd> {t("inbox.detail.navigate")}
                 </span>
                 <span className="flex items-center gap-1">
-                  <Kbd>/</Kbd> ara
+                  <Kbd>/</Kbd> {t("inbox.detail.search")}
                 </span>
               </span>
             </div>
@@ -392,21 +396,21 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
                     onClick={toggleWatch}
                     title={
                       watchLoading
-                        ? "Takip durumu yükleniyor"
+                        ? t("inbox.detail.followLoading")
                         : watched
-                          ? "Bu şirketin yeni ilanları için bildirim almayı bırak"
-                          : "Bu şirketin yeni ilanları için bildirim al"
+                          ? t("inbox.detail.unfollowTitle")
+                          : t("inbox.detail.followTitle")
                     }
                   >
                     {watchLoading ? (
                       <>
                         <Loader2 size={12} className="animate-spin" />
-                        Takip durumu…
+                        {t("inbox.detail.followStatus")}
                       </>
                     ) : (
                       <>
                         {watched ? <BellOff size={12} /> : <Bell size={12} />}
-                        {watched ? "Takipten çıkar" : "Şirketi takip et"}
+                        {watched ? t("inbox.detail.unfollow") : t("inbox.detail.follow")}
                       </>
                     )}
                   </Button>
@@ -419,7 +423,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
                         className="cursor-default underline hover:text-ink"
                         onClick={() => setWatchReload((v) => v + 1)}
                       >
-                        Tekrar dene
+                        {t("inbox.detail.retry")}
                       </button>
                     </span>
                   )}
@@ -437,16 +441,16 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
                 <MatchSegments key={job.id} score={job.matchScore} stale={job.matchStale} />
                 <span className="shrink-0 text-[15px]">
                   <span className="font-bold">{Math.round(job.matchScore)}</span>
-                  <span className="text-muted"> / 100 uygunluk</span>
+                  <span className="text-muted">{t("inbox.detail.scoreOutOf")}</span>
                 </span>
               </>
             ) : (
               <>
                 <div aria-hidden className="h-2.5 w-full max-w-[320px] border border-dashed border-grid-strong" />
-                {job.matchStatus === "filtered_out" && <span className="shrink-0 text-[13px] text-muted">Sert filtreyle elendi</span>}
-                <Button size="sm" variant="outline" disabled={scoring} onClick={scoreJob} title="Bu ilanı LLM ile puanla; sert filtreye takılsa da çalışır">
+                {job.matchStatus === "filtered_out" && <span className="shrink-0 text-[13px] text-muted">{t("inbox.detail.hardFiltered")}</span>}
+                <Button size="sm" variant="outline" disabled={scoring} onClick={scoreJob} title={t("inbox.detail.scoreTitle")}>
                   {scoring ? <Loader2 size={12} className="animate-spin" /> : <Target size={12} />}
-                  {scoring ? "Puanlanıyor…" : job.matchStatus === "filtered_out" ? "Yine de puanla" : "Puanla"}
+                  {scoring ? t("inbox.detail.scoringNow") : job.matchStatus === "filtered_out" ? t("inbox.detail.scoreAnyway") : t("inbox.detail.score")}
                 </Button>
               </>
             )}
@@ -460,59 +464,59 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
 
           <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-2.5 text-[13px]">
             <div>
-              <dt className="text-[12px] text-muted">Tür</dt>
+              <dt className="text-[12px] text-muted">{t("inbox.detail.type")}</dt>
               <dd>{label(typeLabels, job.employmentType)}</dd>
             </div>
             <div>
-              <dt className="text-[12px] text-muted">Çalışma şekli</dt>
+              <dt className="text-[12px] text-muted">{t("inbox.detail.workMode")}</dt>
               <dd>{label(remoteLabels, job.remote)}</dd>
             </div>
             {job.country && (
               <div>
-                <dt className="text-[12px] text-muted">Ülke</dt>
+                <dt className="text-[12px] text-muted">{t("inbox.detail.country")}</dt>
                 <dd>{countryLabel(job.country)}</dd>
               </div>
             )}
             {job.roleCategory && job.roleCategory !== "other" && (
               <div>
-                <dt className="text-[12px] text-muted">Rol</dt>
+                <dt className="text-[12px] text-muted">{t("inbox.detail.role")}</dt>
                 <dd>{label(roleLabels, job.roleCategory)}</dd>
               </div>
             )}
             {job.seniority && job.seniority !== "intern" && (
               <div>
-                <dt className="text-[12px] text-muted">Kıdem</dt>
+                <dt className="text-[12px] text-muted">{t("inbox.detail.seniority")}</dt>
                 <dd>{label(seniorityLabels, job.seniority)}</dd>
               </div>
             )}
-            <div title={isAggregator ? "İlan bu toplayıcıdan geldi; ilana git bağlantısı kaynağın sayfasıdır" : undefined}>
-              <dt className="text-[12px] text-muted">{isAggregator ? "Toplayıcı kaynak" : "Kaynak"}</dt>
+            <div title={isAggregator ? t("inbox.detail.aggregatorTitle") : undefined}>
+              <dt className="text-[12px] text-muted">{isAggregator ? t("inbox.detail.aggregatorSource") : t("inbox.detail.source")}</dt>
               <dd>{label(sourceLabels, job.source)}</dd>
             </div>
             {job.postedAt && (
               <div>
-                <dt className="text-[12px] text-muted">Yayın</dt>
+                <dt className="text-[12px] text-muted">{t("inbox.detail.posted")}</dt>
                 <dd>
                   {formatDate(job.postedAt)} <span className="text-muted">({relativeTime(job.postedAt)})</span>
                 </dd>
               </div>
             )}
             <div>
-              <dt className="text-[12px] text-muted">İlk görülme</dt>
+              <dt className="text-[12px] text-muted">{t("inbox.detail.firstSeen")}</dt>
               <dd>{formatDate(job.firstSeenAt)}</dd>
             </div>
             {job.deadlineAt && (
               <div>
-                <dt className="text-[12px] text-muted">Son başvuru</dt>
+                <dt className="text-[12px] text-muted">{t("inbox.detail.deadline")}</dt>
                 <dd className="font-semibold">{formatDate(job.deadlineAt)}</dd>
               </div>
             )}
             {(job.salaryText || job.salaryMin != null) && (
               <div>
-                <dt className="text-[12px] text-muted">{job.salaryMin != null ? "Maaş" : "Ücret"}</dt>
+                <dt className="text-[12px] text-muted">{job.salaryMin != null ? t("inbox.detail.salary") : t("inbox.detail.pay")}</dt>
                 <dd className="selectable">
                   {job.salaryMin != null ? formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency, job.salaryPeriod, job.salaryNet) : job.salaryText}
-                  {job.salaryMin != null && job.salaryText && <span className="block text-[12px] text-subtle">İlanda: {job.salaryText}</span>}
+                  {job.salaryMin != null && job.salaryText && <span className="block text-[12px] text-subtle">{t("inbox.detail.inPosting", { text: job.salaryText })}</span>}
                 </dd>
               </div>
             )}
@@ -520,64 +524,64 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5 empty:hidden">
             <ProgramBadge company={job.company} title={job.title} />
-            {job.closed && <Badge tone="danger">Kapandı</Badge>}
-            {saved && <Badge tone="accent">Kaydedildi</Badge>}
-            {hidden && <Badge tone="neutral">Gizlendi</Badge>}
+            {job.closed && <Badge tone="danger">{t("inbox.detail.closed")}</Badge>}
+            {saved && <Badge tone="accent">{t("common.saved")}</Badge>}
+            {hidden && <Badge tone="neutral">{t("inbox.detail.hiddenBadge")}</Badge>}
           </div>
 
           <QualityPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
 
           {/* One primary action (lacivert); the rest step back. Shortcuts s / h / o are handled by the inbox page. */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button variant="primary" onClick={() => onPrepare(job.id)} title="CV, ön yazı ve form cevapları taslağı">
+            <Button variant="primary" onClick={() => onPrepare(job.id)} title={t("inbox.detail.prepareTitle")}>
               <FileText size={14} />
-              Başvuru hazırla
+              {t("inbox.detail.prepare")}
             </Button>
-            <Button variant="outline" onClick={() => openExternal(job.url)} title="İlanı kaynağında aç (o)">
+            <Button variant="outline" onClick={() => openExternal(job.url)} title={t("inbox.detail.goToTitle")}>
               <ExternalLink size={14} />
-              {isAggregator ? `İlana git (${label(sourceLabels, job.source)})` : "İlana git"}
+              {isAggregator ? t("inbox.detail.goToSource", { source: label(sourceLabels, job.source) }) : t("inbox.detail.goTo")}
             </Button>
             {job.applyUrl && job.applyUrl !== job.url && (
               <Button variant="outline" onClick={() => openExternal(job.applyUrl)}>
                 <Send size={14} />
-                Başvuru sayfası
+                {t("inbox.detail.applyPage")}
               </Button>
             )}
             <Button
               variant="ghost"
               active={saved}
               onClick={() => onSetState(job.id, saved ? model.UserState.StateNew : model.UserState.StateSaved)}
-              title="Kaydet (s)"
+              title={t("inbox.detail.saveTitle")}
             >
               <Star size={14} className={cn(saved && "fill-current")} />
-              {saved ? "Kaydedildi" : "Kaydet"}
+              {saved ? t("common.saved") : t("common.save")}
             </Button>
             <Button
               variant="ghost"
               active={hidden}
               onClick={() => onSetState(job.id, hidden ? model.UserState.StateNew : model.UserState.StateHidden)}
-              title="Gizle (h)"
+              title={t("inbox.detail.hideTitle")}
             >
               {hidden ? <Eye size={14} /> : <EyeOff size={14} />}
-              {hidden ? "Göster" : "Gizle"}
+              {hidden ? t("inbox.detail.show") : t("inbox.detail.hide")}
             </Button>
             <MoreMenu
               items={[
-                { label: "Mülakat hazırlığı", icon: <MessageSquareText size={14} />, title: "Olası sorular ve profiline dayalı cevap taslakları", onClick: () => setDialog("interview") },
-                { label: "Şirket", icon: <Building2 size={14} />, title: "Şirketin havuzdaki ilanları, geçmişin ve notların", onClick: () => setDialog("company") },
+                { label: t("inbox.detail.interviewPrep"), icon: <MessageSquareText size={14} />, title: t("inbox.detail.interviewPrepTitle"), onClick: () => setDialog("interview") },
+                { label: t("inbox.detail.company"), icon: <Building2 size={14} />, title: t("inbox.detail.companyTitle"), onClick: () => setDialog("company") },
               ]}
             />
           </div>
 
           <section className="mt-6 border-t border-grid pt-4">
-            <h3 className="mb-2 text-[15px] font-bold">Takip</h3>
+            <h3 className="mb-2 text-[15px] font-bold">{t("inbox.detail.tracking")}</h3>
             <TrackingBox jobId={job.id} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           </section>
 
           <MatchPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
 
-          <h3 className="mt-6 border-t border-grid pt-4 pb-2 text-[15px] font-bold">İlan metni</h3>
+          <h3 className="mt-6 border-t border-grid pt-4 pb-2 text-[15px] font-bold">{t("inbox.detail.descriptionTitle")}</h3>
 
           {job.descriptionHtml ? (
             <div
@@ -587,12 +591,12 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
               dangerouslySetInnerHTML={{ __html: job.descriptionHtml }}
             />
           ) : (
-            <p className="text-[13px] text-muted">Bu ilan için açıklama yok. Ayrıntılar için "İlana git" ile kaynağı aç.</p>
+            <p className="text-[13px] text-muted">{t("inbox.detail.noDescription")}</p>
           )}
 
           {extraPostings.length > 0 && (
             <div className="mt-6">
-              <h3 className="mb-1 text-[15px] font-bold">Aynı ilanın diğer bağlantıları</h3>
+              <h3 className="mb-1 text-[15px] font-bold">{t("inbox.detail.otherLinks")}</h3>
               <ul className="space-y-0.5 text-[13px]">
                 {extraPostings.map((p) => (
                   <li key={p.source + p.sourceId}>

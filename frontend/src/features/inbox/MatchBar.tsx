@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { errText } from "../../lib/errors";
 import { useCommand } from "../../lib/commands";
+import { useT } from "../../i18n";
 
 interface Props {
   filter: model.JobFilter;
@@ -22,6 +23,7 @@ interface Props {
  * "Sadece bana uygun" quick filter, progress, and the stale-profile banner.
  */
 export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfile, onChanged }: Props) {
+  const t = useT();
   const [status, setStatus] = useState<MatchStatus | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
@@ -32,15 +34,15 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
     if (!progress.active) MatchService.Status().then(setStatus).catch(() => {});
   }, [progress.active, progress.summary]);
 
-  const report = (t: string) => {
-    setMsg(t);
+  const report = (text: string) => {
+    setMsg(text);
     setTimeout(() => setMsg(""), 7000);
   };
 
   const ask = () => {
     setBusy(true);
     MatchService.CountFiltered(filter)
-      .then((n) => (n === 0 ? report("Listede ilan yok") : setConfirm(n)))
+      .then((n) => (n === 0 ? report(t("inbox.match.noJobs")) : setConfirm(n)))
       .catch((e) => report(errText(e)))
       .finally(() => setBusy(false));
   };
@@ -64,56 +66,60 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
   };
 
   const noProfile = status && !status.hasProfile;
-  // Palette: "Eşleştir" runs the same confirm flow as the button.
-  useCommand("match-filtered", () => (noProfile ? report("Eşleştirmek için önce profilini doldur") : ask()));
+  // Palette: "Match" runs the same confirm flow as the button.
+  useCommand("match-filtered", () => (noProfile ? report(t("inbox.match.needProfile")) : ask()));
   const threshold = status?.settings.threshold ?? 60;
   const topN = status?.settings.topN ?? 40;
 
   // Rendered as `contents` inside the inbox action row (see ExtractBar).
   return (
     <div className="contents">
-      <Button size="sm" variant="outline" disabled={busy || progress.active || !!noProfile} onClick={ask} title="Listedeki ilanları profile göre eşleştir">
-        Eşleştir
+      <Button size="sm" variant="outline" disabled={busy || progress.active || !!noProfile} onClick={ask} title={t("inbox.match.runTitle")}>
+        {t("inbox.match.run")}
       </Button>
-      <Button size="sm" variant="outline" disabled={busy || progress.active || selectedId == null || !!noProfile} onClick={runSelected} title="Seçili ilanı LLM ile puanla (sert filtreye takılsa da)">
-        Seçiliyi puanla
+      <Button size="sm" variant="outline" disabled={busy || progress.active || selectedId == null || !!noProfile} onClick={runSelected} title={t("inbox.match.scoreSelectedTitle")}>
+        {t("inbox.match.scoreSelected")}
       </Button>
       {progress.active && (
         <span className="flex items-center gap-1 text-[12px] text-muted">
           <Loader2 size={11} className="animate-spin" />
-          {progress.phase === "rerank" ? `Puanlanıyor ${progress.reranked}/${progress.toRerank}` : progress.phase === "prefilter" ? "Ön eleme…" : "Filtreleniyor…"}
-          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title="Durdur" aria-label="Puanlamayı durdur">
+          {progress.phase === "rerank"
+            ? t("inbox.match.scoring", { done: progress.reranked, total: progress.toRerank })
+            : progress.phase === "prefilter"
+              ? t("inbox.match.prefilter")
+              : t("inbox.match.filtering")}
+          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => MatchService.Cancel()} title={t("inbox.match.stop")} aria-label={t("inbox.match.stopAria")}>
             <X size={12} />
           </Button>
         </span>
       )}
       {noProfile && (
         <div className="order-2 mt-1 basis-full text-[13px] text-muted">
-          Eşleştirmek için önce{" "}
+          {t("inbox.match.needProfilePrefix")}
           <button type="button" className="cursor-default rounded-sm font-semibold text-lacivert hover:underline" onClick={onOpenProfile}>
-            profilini doldur
+            {t("inbox.match.fillProfile")}
           </button>
           .
         </div>
       )}
       {status && status.stale > 0 && !progress.active && (
         <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1 text-[13px]">
-          <span>Profil değişti: {status.stale} sonuç eski.</span>
+          <span>{t("inbox.match.staleBanner", { count: status.stale })}</span>
           <Button size="sm" variant="primary" disabled={busy} onClick={ask}>
-            Yeniden eşleştir
+            {t("inbox.match.rematch")}
           </Button>
         </div>
       )}
       {confirm !== null && (
         <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
           <span>
-            {confirm.toLocaleString("tr-TR")} ilan elenip ön elemeden geçirilecek (yerel, ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanacak (kota/maliyet kullanır).
+            {t("inbox.match.confirm", { count: confirm, topN })}
           </span>
           <Button size="sm" variant="primary" onClick={() => run(false)}>
-            Onayla
+            {t("inbox.extract.confirmYes")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>
-            Vazgeç
+            {t("common.cancel")}
           </Button>
         </div>
       )}
@@ -121,9 +127,9 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
         <Checkbox
           checked={(filter.minScore ?? 0) > 0}
           onChange={(on) => setFilter({ ...filter, minScore: on ? threshold : 0 } as model.JobFilter)}
-          label={`Sadece bana uygun (≥ ${threshold})`}
+          label={t("inbox.match.onlyFit", { n: threshold })}
         />
-        <Checkbox checked={!!filter.hideFilteredOut} onChange={(on) => setFilter({ ...filter, hideFilteredOut: on } as model.JobFilter)} label="Elenenleri gizle" />
+        <Checkbox checked={!!filter.hideFilteredOut} onChange={(on) => setFilter({ ...filter, hideFilteredOut: on } as model.JobFilter)} label={t("inbox.match.hideFiltered")} />
       </div>
       {(msg || (!progress.active && progress.summary)) && <div className="order-3 basis-full px-0.5 text-[12px] text-muted selectable">{msg || progress.summary}</div>}
       {!progress.active && progress.lastError && !msg && <div className="order-3 basis-full px-0.5 text-[12px] text-risk selectable">{progress.lastError}</div>}

@@ -21,11 +21,12 @@ import { defaultFilter, normalizeFilter, sameFilter } from "../saved/viewFilter"
 import { emitCommand, useCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
+import { fmtNumber, t as translate, tRich, useT } from "../../i18n";
 
 const FILTERS_KEY = "vardiya.inbox-filters";
 const FIT_KEY = "vardiya.inbox-fit";
 
-/** The remembered "Bana uygun" choice; on unless the user switched to "Tümü". */
+/** The remembered "Fits me" choice; on unless the user switched to "All". */
 function readFitPref(): boolean {
   try {
     return localStorage.getItem(FIT_KEY) !== "0";
@@ -35,7 +36,7 @@ function readFitPref(): boolean {
 }
 
 /**
- * The "Bana uygun" preset: the profile's preferences mapped onto the existing
+ * The "Fits me" preset: the profile's preferences mapped onto the existing
  * filter fields, mirroring the hard filters of internal/match ("unknown never
  * excludes": unknown type and role stay in). Without a profile only senior
  * postings are dropped.
@@ -58,27 +59,28 @@ function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
 const fitKeys = ["types", "roleCategories", "places", "hideSenior"] as const;
 
 /**
- * Quick "kıdem" chips derived from the profile's wanted seniority. Staj / Yeni mezun
+ * Quick seniority chips derived from the profile's wanted seniority. Internship / New grad
  * (employment type) appear only in student mode; "junior" also matches interns in the
  * store filter. Mid and above use their seniority slug (store support: see report).
  */
 function levelChipsFor(p: profile.Profile | null): { value: string; label: string }[] {
+  const t = translate;
   const wanted = wantedSeniority(p);
   const chips: { value: string; label: string }[] = [];
   if (isStudentMode(p)) {
-    chips.push({ value: "internship", label: "Staj" }, { value: "new_grad", label: "Yeni mezun" });
+    chips.push({ value: "internship", label: t("inbox.page.chipInternship") }, { value: "new_grad", label: t("inbox.page.chipNewGrad") });
   }
-  if (wanted.includes("junior") || wanted.includes("intern")) chips.push({ value: "junior", label: "Başlangıç" });
+  if (wanted.includes("junior") || wanted.includes("intern")) chips.push({ value: "junior", label: t("inbox.page.chipEntry") });
   for (const l of ["mid", "senior", "lead", "manager", "director"]) {
     if (wanted.includes(l)) chips.push({ value: l, label: seniorityLabels[l] });
   }
   return chips;
 }
 
-/** Quick location chips: the profile's cities plus "Uzaktan" when remote work is fine. */
+/** Quick location chips: the profile's cities plus "Remote" when remote work is fine. */
 function placeChipsFor(p: profile.Profile | null): { value: string; label: string }[] {
   const chips = (p?.preferences?.cities ?? []).slice(0, 4).map((c) => ({ value: c, label: c }));
-  if (p?.preferences?.remoteOk || chips.length === 0) chips.push({ value: "remote", label: "Uzaktan" });
+  if (p?.preferences?.remoteOk || chips.length === 0) chips.push({ value: "remote", label: translate("inbox.page.chipRemote") });
   return chips;
 }
 
@@ -129,8 +131,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const fitRef = useRef(fit);
   fitRef.current = fit;
   const prefsRef = useRef<profile.Profile | null>(null);
-  const levelChips = useMemo(() => levelChipsFor(userProfile), [userProfile]);
-  const placeChips = useMemo(() => placeChipsFor(userProfile), [userProfile]);
+  const t = useT();
+  // Chip labels are translated, so they are computed at render time (not memoised) to follow a language switch.
+  const levelChips = levelChipsFor(userProfile);
+  const placeChips = placeChipsFor(userProfile);
   // Until the profile is read the preset only hides senior postings; the rest is applied once it loads.
   const [filter, setFilter] = useState<model.JobFilter>(() => (readFitPref() ? ({ ...defaultFilter(), hideSenior: true } as model.JobFilter) : defaultFilter()));
   // What "no filters" means right now: the fit preset when "Bana uygun" is on.
@@ -223,7 +227,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!focusJob) return;
     wanted.current = { id: focusJob.id, until: Date.now() + 4000 };
     // Override every filter that could hide the job: closed, stale, hidden, any user
-    // state and suspicious-flagged postings. Callers (Insights, Bugün, palette)
+    // state and suspicious-flagged postings. Callers (Insights, Today, palette)
     // may not know the job's current state, so all states are listed explicitly.
     const f = {
       ...defaultFilter(),
@@ -247,7 +251,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const jobs = useJobs(filter);
   const { items, reload } = jobs;
 
-  // A package screen changed a job (e.g. "Başvuruldu"): refetch list and detail.
+  // A package screen changed a job (e.g. "Applied"): refetch list and detail.
   const lastRefresh = useRef(refreshKey);
   useEffect(() => {
     if (lastRefresh.current === refreshKey) return;
@@ -414,7 +418,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!activeView) return;
     SavedSearchService.UpdateFilter(activeView.id, filter)
       .then(() => {
-        toast(`“${activeView.name}” görünümü güncellendi`, "success");
+        toast(t("inbox.page.viewUpdated", { name: activeView.name }), "success");
         emitCommand("saved-searches-changed");
       })
       .catch((e) => toast(errText(e), "error"));
@@ -431,7 +435,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ara: başlık, şirket, konum, açıklama"
+              placeholder={t("inbox.page.searchPlaceholder")}
               className="pr-7 pl-7"
               spellCheck={false}
             />
@@ -441,21 +445,21 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           </div>
           <div className="flex shrink-0 items-center gap-1" style={noDragStyle}>
             {viewDrifted && (
-              <Button size="sm" variant="outline" onClick={updateView} title="Kayıtlı görünümü şu anki filtreyle güncelle">
+              <Button size="sm" variant="outline" onClick={updateView} title={t("inbox.page.updateViewTitle")}>
                 <BookmarkCheck size={12} />
-                Güncelle
+                {t("inbox.page.updateView")}
               </Button>
             )}
-            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setSaveOpen(true)} title="Bu filtreyi görünüm olarak kaydet" aria-label="Görünümü kaydet">
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setSaveOpen(true)} title={t("inbox.page.saveViewTitle")} aria-label={t("inbox.page.saveViewAria")}>
               <Bookmark size={14} />
             </Button>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 bg-paper px-3 pb-1.5">
-          <div role="group" aria-label="Liste kapsamı" className="flex shrink-0 overflow-hidden rounded-sm border border-grid-strong/70">
+          <div role="group" aria-label={t("inbox.page.scopeAria")} className="flex shrink-0 overflow-hidden rounded-sm border border-grid-strong/70">
             {[
-              { on: true, label: "Bana uygun", title: "Profilindeki tercihlere göre süz: rol alanların, çalışma türlerin, şehirlerin ve uzaktan; kıdem tercihine uymayan üst düzey ilanlar gizli" },
-              { on: false, label: "Tümü", title: "Tercihlere bakmadan tüm ilanlar" },
+              { on: true, label: t("inbox.page.fit"), title: t("inbox.page.fitTitle") },
+              { on: false, label: t("inbox.page.all"), title: t("inbox.page.allTitle") },
             ].map((o) => (
               <button
                 key={o.label}
@@ -469,14 +473,14 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
               </button>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Kıdem">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("inbox.page.levelAria")}>
             {levelChips.map((c) => (
               <Chip key={c.value} on={(filter.levels ?? []).includes(c.value)} onClick={() => toggleIn("levels", c.value)}>
                 {c.label}
               </Chip>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Konum">
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t("inbox.page.placeAria")}>
             {placeChips.map((c) => (
               <Chip key={c.value} on={(filter.places ?? []).includes(c.value)} onClick={() => toggleIn("places", c.value)}>
                 {c.label}
@@ -485,23 +489,23 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           </div>
         </div>
         <div className="flex h-9 shrink-0 items-center gap-2 bg-paper px-3 text-[12px] text-muted">
-          <Button size="sm" variant="ghost" active={filtersOpen} onClick={toggleFilters} aria-pressed={filtersOpen} title={filtersOpen ? "Filtre sütununu gizle" : "Filtre sütununu göster"}>
+          <Button size="sm" variant="ghost" active={filtersOpen} onClick={toggleFilters} aria-pressed={filtersOpen} title={filtersOpen ? t("inbox.page.filtersHide") : t("inbox.page.filtersShow")}>
             <SlidersHorizontal size={12} />
-            Filtreler
-            {!noFilters && <span aria-label="Filtre uygulanıyor" className="h-1.5 w-1.5 rounded-full bg-lacivert" />}
+            {t("inbox.page.filters")}
+            {!noFilters && <span aria-label={t("inbox.page.filtersActive")} className="h-1.5 w-1.5 rounded-full bg-lacivert" />}
           </Button>
           <span className="flex flex-1 items-center gap-1.5">
             {jobs.loading && <Loader2 size={12} className="animate-spin" />}
-            <span className="font-semibold text-ink">{jobs.total.toLocaleString("tr-TR")}</span> ilan
+            {tRich("inbox.page.count", { count: <span className="font-semibold text-ink">{fmtNumber(jobs.total)}</span> }, jobs.total)}
           </span>
           <Select
             className="w-[150px]"
             value={filter.sort || "newest"}
             onValueChange={(v) => setFilter({ ...filter, sort: v } as model.JobFilter)}
             options={[
-              { value: "newest", label: "En yeni yayın" },
-              { value: "first_seen", label: "Son eklenen" },
-              { value: "match", label: "Uygunluk" },
+              { value: "newest", label: t("inbox.page.sortNewest") },
+              { value: "first_seen", label: t("inbox.page.sortFirstSeen") },
+              { value: "match", label: t("inbox.page.sortMatch") },
             ]}
           />
         </div>
@@ -532,23 +536,23 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             }}
           />
         </div>
-        {jobs.error && <div className="border-b border-grid px-3 py-2 text-[13px] text-risk selectable">İlanlar yüklenemedi: {jobs.error}</div>}
+        {jobs.error && <div className="border-b border-grid px-3 py-2 text-[13px] text-risk selectable">{t("inbox.page.loadError", { error: jobs.error })}</div>}
         {items.length === 0 && !jobs.loading ? (
           progress.running ? (
-            <EmptyState icon={<Loader2 size={20} className="animate-spin" />} title="İlanlar çekiliyor…" hint="Yeni ilanlar geldikçe liste kendiliğinden dolar." />
+            <EmptyState icon={<Loader2 size={20} className="animate-spin" />} title={t("inbox.page.fetchingTitle")} hint={t("inbox.page.fetchingHint")} />
           ) : noFilters && jobs.total === 0 ? (
-            <EmptyState icon={<InboxIcon size={22} />} title="Henüz ilan yok" hint="Şirket panolarından ilanları çek ya da bir ilan adresini elle ekle.">
+            <EmptyState icon={<InboxIcon size={22} />} title={t("inbox.page.emptyTitle")} hint={t("inbox.page.emptyHint")}>
               <Button variant="primary" onClick={() => SourceService.FetchAll().catch((e) => toast(errText(e), "error"))}>
-                Tümünü çek
+                {t("inbox.page.fetchAll")}
               </Button>
               <Button variant="outline" onClick={() => emitCommand("add-url")}>
-                URL ile ekle
+                {t("inbox.extract.addUrl")}
               </Button>
             </EmptyState>
           ) : (
-            <EmptyState icon={<SearchX size={22} />} title="Bu filtrelerle eşleşen ilan yok" hint="Filtreleri gevşet ya da aramayı değiştir.">
+            <EmptyState icon={<SearchX size={22} />} title={t("inbox.page.noMatchTitle")} hint={t("inbox.page.noMatchHint")}>
               <Button variant="outline" onClick={resetFilters}>
-                Filtreleri temizle
+                {t("inbox.page.clearFilters")}
               </Button>
             </EmptyState>
           )
@@ -565,16 +569,16 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
       </div>
       <NameDialog
         open={saveOpen}
-        title="Görünümü kaydet"
+        title={t("inbox.page.saveDialogTitle")}
         initial=""
-        submitLabel="Kaydet"
-        hint="Şu anki filtreler sol menüde, Gelen Kutusu'nun altında canlı sayıyla görünür; son bakışından beri gelen yeni ilanlar rozetle işaretlenir."
+        submitLabel={t("common.save")}
+        hint={t("inbox.page.saveDialogHint")}
         onClose={() => setSaveOpen(false)}
         onSubmit={async (name) => {
           const v = await SavedSearchService.Create(name, filter);
           emitCommand("saved-searches-changed");
           onViewSaved(v);
-          toast(`“${v.name}” kaydedildi`, "success");
+          toast(t("inbox.page.viewSaved", { name: v.name }), "success");
         }}
       />
       <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />

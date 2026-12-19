@@ -11,6 +11,7 @@ import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
 import { formatDate } from "../../lib/format";
 import { label, sourceLabels } from "../../lib/labels";
+import { useT } from "../../i18n";
 
 interface Props {
   open: boolean;
@@ -29,12 +30,13 @@ async function fileToBase64(f: File): Promise<string> {
 }
 
 /**
- * "E-posta ile ekle": job-alert e-mails (LinkedIn, Kariyer.net, Youthall,
+ * "Add from email": job-alert e-mails (LinkedIn, Kariyer.net, Youthall,
  * Indeed, Glassdoor) are read from dropped .eml/.mbox files, pasted text or a
  * read-only IMAP folder. Nothing is added before the user ticks jobs in the
  * preview.
  */
 export function EmailImportDialog({ open, onClose, onAdded }: Props) {
+  const t = useT();
   const [tab, setTab] = useState<"file" | "imap">("file");
   const [busy, setBusy] = useState<"" | "read" | "add">("");
   const [error, setError] = useState("");
@@ -88,7 +90,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   const selectable = candidates.filter((c) => !c.exists);
 
   return (
-    <Dialog open={open} title="E-posta ile ekle" onClose={close} className="w-[760px]">
+    <Dialog open={open} title={t("inbox.email.title")} onClose={close} className="w-[760px]">
       {result ? (
         <ResultView result={result} onDone={close} />
       ) : (
@@ -97,8 +99,8 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
             value={tab}
             onChange={setTab}
             items={[
-              { id: "file", label: "Dosya ya da yapıştır" },
-              { id: "imap", label: "IMAP" },
+              { id: "file", label: t("inbox.email.tabFile") },
+              { id: "imap", label: t("inbox.email.tabImap") },
             ]}
           />
 
@@ -114,23 +116,26 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
                 <span>
-                  {preview.messages} e-posta okundu, {candidates.length} ilan bulundu
-                  {preview.skipped > 0 && `, ${preview.skipped} büyük e-posta atlandı`}.
+                  {t("inbox.email.summary", {
+                    read: t("inbox.email.emailsRead", { count: preview.messages }),
+                    found: t("inbox.email.jobsFound", { count: candidates.length }),
+                    skipped: preview.skipped > 0 ? t("inbox.email.skipped", { count: preview.skipped }) : "",
+                  })}
                 </span>
-                {preview.more && <span className="text-warning">Daha fazla yeni e-posta var; tekrar kontrol et.</span>}
+                {preview.more && <span className="text-warning">{t("inbox.email.more")}</span>}
                 {selectable.length > 0 && (
                   <button
                     type="button"
                     className="ml-auto cursor-default rounded-sm font-semibold text-lacivert hover:underline"
                     onClick={() => setPicked(picked.size === selectable.length ? new Set() : new Set(selectable.map((c) => c.key)))}
                   >
-                    {picked.size === selectable.length ? "Seçimi kaldır" : "Tümünü seç"}
+                    {picked.size === selectable.length ? t("inbox.email.deselect") : t("inbox.email.selectAll")}
                   </button>
                 )}
               </div>
               {candidates.length === 0 ? (
                 <p className="border-y border-grid py-4 text-[13px] text-muted">
-                  Bu e-postalarda tanınan bir ilan bağlantısı bulunamadı. Desteklenenler: LinkedIn, Kariyer.net, Youthall, Indeed, Glassdoor.
+                  {t("inbox.email.noneFound")}
                 </p>
               ) : (
                 <ul className="scroll-thin max-h-[300px] divide-y divide-grid overflow-auto border-y border-grid">
@@ -151,15 +156,15 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
               )}
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[12px] text-subtle">
-                  LinkedIn, Indeed ve Glassdoor sayfaları indirilmez: yalnızca e-postadaki bilgiler ve bağlantı saklanır.
+                  {t("inbox.email.noDownload")}
                 </span>
                 <div className="flex gap-2">
                   <Button variant="ghost" onClick={close}>
-                    Vazgeç
+                    {t("common.cancel")}
                   </Button>
                   <Button variant="primary" disabled={busy !== "" || picked.size === 0} onClick={add}>
                     {busy === "add" && <Loader2 size={13} className="animate-spin" />}
-                    Seçilenleri ekle ({picked.size})
+                    {t("inbox.email.addSelected", { n: picked.size })}
                   </Button>
                 </div>
               </div>
@@ -172,27 +177,29 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
 }
 
 function CandidateRow({ c, checked, onChange }: { c: emailimport.Candidate; checked: boolean; onChange: (on: boolean) => void }) {
+  const t = useT();
   return (
     <li className={cn("flex items-center gap-2 px-2.5 py-1.5", c.exists && "opacity-60")}>
       <input type="checkbox" className="shrink-0" checked={checked} disabled={c.exists} onChange={(e) => onChange(e.target.checked)} aria-label={c.title || c.url} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-semibold">{c.title || c.url}</div>
-        <div className="truncate text-[12px] text-muted">{[c.company, c.location].filter(Boolean).join(", ") || "Şirket ve konum e-postada yok"}</div>
+        <div className="truncate text-[12px] text-muted">{[c.company, c.location].filter(Boolean).join(", ") || t("inbox.email.noCompany")}</div>
       </div>
       <Badge tone="outline">{label(sourceLabels, c.source)}</Badge>
-      {c.fetchPage && !c.exists && <Badge tone="neutral" title="Ekleyince ilan sayfası (robots.txt'e uyularak) indirilir">sayfa indirilir</Badge>}
-      {c.exists && <Badge tone="success">Havuzda</Badge>}
+      {c.fetchPage && !c.exists && <Badge tone="neutral" title={t("inbox.email.pageFetchedTitle")}>{t("inbox.email.pageFetched")}</Badge>}
+      {c.exists && <Badge tone="success">{t("inbox.email.inPool")}</Badge>}
     </li>
   );
 }
 
 function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise<EmailPreview>) => void; onError: (m: string) => void }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [over, setOver] = useState(false);
 
   const readFiles = async (files: File[]) => {
     const ok = files.filter((f) => f.size <= MAX_FILE);
-    if (ok.length === 0) return onError("Dosya 32 MB sınırını aşıyor (Dosya seç düğmesi 64 MB'a kadar okur).");
+    if (ok.length === 0) return onError(t("inbox.email.tooBig"));
     onRead(Promise.all(ok.map(fileToBase64)).then((b) => EmailService.ParseFiles(b)));
   };
 
@@ -215,10 +222,10 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         )}
       >
         <Mail size={18} className="text-subtle" />
-        <span>.eml veya .mbox dosyalarını buraya bırak (Gmail, Apple Mail, Outlook'tan dışa aktarılmış)</span>
+        <span>{t("inbox.email.drop")}</span>
         <Button size="sm" variant="outline" disabled={busy} onClick={() => onRead(EmailService.PickFiles())}>
           <FileUp size={12} />
-          Dosya seç…
+          {t("inbox.email.pickFile")}
         </Button>
       </div>
       <textarea
@@ -226,13 +233,13 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         onChange={(e) => setText(e.target.value)}
         rows={5}
         spellCheck={false}
-        placeholder="Ya da e-postanın tamamını (kaynağı) ya da yalnızca metnini buraya yapıştır…"
+        placeholder={t("inbox.email.pastePlaceholder")}
         className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] text-fg placeholder:text-subtle focus:border-lacivert"
       />
       <div className="flex justify-end">
         <Button variant="outline" disabled={busy || !text.trim()} onClick={() => onRead(EmailService.ParseText(text))}>
           {busy && <Loader2 size={13} className="animate-spin" />}
-          Oku
+          {t("inbox.email.read")}
         </Button>
       </div>
     </div>
@@ -240,12 +247,14 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
 }
 
 function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise<EmailPreview>) => void; onError: (m: string) => void }) {
+  const t = useT();
   const [cfg, setCfg] = useState<emailimport.IMAPConfig | null>(null);
   const [hasPw, setHasPw] = useState(false);
   const [lastCheck, setLastCheck] = useState("");
   const [password, setPassword] = useState("");
   const [senders, setSenders] = useState("");
-  const [saved, setSaved] = useState("");
+  // Whether the "saved" confirmation is showing (the text itself is translated at render time).
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     EmailService.GetIMAP()
@@ -258,7 +267,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
       .catch((e) => onError(errText(e)));
   }, [onError]);
 
-  if (!cfg) return <div className="text-[12px] text-subtle">Yükleniyor…</div>;
+  if (!cfg) return <div className="text-[12px] text-subtle">{t("common.loading")}</div>;
   const set = (patch: Partial<emailimport.IMAPConfig>) => setCfg({ ...cfg, ...patch } as emailimport.IMAPConfig);
 
   const current = (): emailimport.IMAPConfig => ({ ...cfg, senders: senders.split(",").map((s) => s.trim()).filter(Boolean) });
@@ -268,8 +277,8 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
       await EmailService.SaveIMAP(current(), password, false);
       if (password) setHasPw(true);
       setPassword("");
-      setSaved("Kaydedildi");
-      setTimeout(() => setSaved(""), 3000);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 3000);
       return true;
     } catch (e) {
       onError(errText(e));
@@ -290,17 +299,16 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
   return (
     <div className="space-y-2.5">
       <p className="text-[12px] text-muted">
-        Vardiya posta kutunu yalnızca okur: ileti silmez, okundu işaretlemez, taşımaz. Gmail/Outlook için normal şifren değil, "uygulama şifresi" gerekir; şifre işletim sisteminin anahtar
-        zincirinde saklanır. Yalnızca son kontrolden sonra gelen e-postalar alınır (ilk kontrol: son 30 gün).
+        {t("inbox.email.imapHint")}
       </p>
       <div className="grid grid-cols-[1fr_96px_140px] gap-2">
-        <Field label="Sunucu">
+        <Field label={t("inbox.email.host")}>
           <Input value={cfg.host} onChange={(e) => set({ host: e.target.value })} placeholder="imap.gmail.com" spellCheck={false} />
         </Field>
-        <Field label="Port">
+        <Field label={t("inbox.email.port")}>
           <Input type="number" value={cfg.port} onChange={(e) => set({ port: Number(e.target.value) })} />
         </Field>
-        <Field label="Güvenlik">
+        <Field label={t("inbox.email.security")}>
           <Select
             value={cfg.security}
             onValueChange={(v) => set({ security: v, port: v === "starttls" ? 143 : 993 })}
@@ -312,31 +320,31 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Kullanıcı adı">
+        <Field label={t("inbox.email.username")}>
           <Input value={cfg.username} onChange={(e) => set({ username: e.target.value })} placeholder="ad@gmail.com" spellCheck={false} autoComplete="off" />
         </Field>
-        <Field label="Uygulama şifresi">
-          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={hasPw ? "Kayıtlı (değiştirmek için yaz)" : "Uygulama şifresi"} autoComplete="new-password" />
+        <Field label={t("inbox.email.password")}>
+          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={hasPw ? t("inbox.email.passwordSaved") : t("inbox.email.password")} autoComplete="new-password" />
         </Field>
-        <Field label="Klasör / etiket">
+        <Field label={t("inbox.email.folder")}>
           <Input value={cfg.folder} onChange={(e) => set({ folder: e.target.value })} placeholder="INBOX" spellCheck={false} />
         </Field>
-        <Field label="Gönderen filtresi (virgülle)">
-          <Input value={senders} onChange={(e) => setSenders(e.target.value)} placeholder="boş: LinkedIn, Kariyer.net, Youthall, Indeed, Glassdoor" spellCheck={false} />
+        <Field label={t("inbox.email.senders")}>
+          <Input value={senders} onChange={(e) => setSenders(e.target.value)} placeholder={t("inbox.email.sendersPlaceholder")} spellCheck={false} />
         </Field>
       </div>
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] text-subtle">
-          {saved || (lastCheck ? `Son kontrol: ${formatDate(lastCheck)}` : "Henüz kontrol edilmedi")}
-          {hasPw && !saved && <span className="ml-3">Şifre kayıtlı</span>}
+          {saved ? t("common.saved") : lastCheck ? t("inbox.email.lastCheck", { date: formatDate(lastCheck) }) : t("inbox.email.neverChecked")}
+          {hasPw && !saved && <span className="ml-3">{t("inbox.email.passwordSavedNote")}</span>}
         </span>
         <div className="flex gap-2">
           <Button variant="ghost" disabled={busy} onClick={() => void save()}>
-            Kaydet
+            {t("common.save")}
           </Button>
           <Button variant="primary" disabled={busy || !cfg.host || !cfg.username} onClick={() => void check()}>
             {busy && <Loader2 size={13} className="animate-spin" />}
-            Şimdi kontrol et
+            {t("inbox.email.checkNow")}
           </Button>
         </div>
       </div>
@@ -354,13 +362,14 @@ function Field({ label: text, children }: { label: string; children: React.React
 }
 
 function ResultView({ result, onDone }: { result: EmailAddSummary; onDone: () => void }) {
+  const t = useT();
   const problems = (result.items ?? []).filter((i) => i.error || i.warning);
   return (
     <div className="space-y-3 text-[13px]">
       <ul className="list-disc space-y-0.5 pl-4 text-[13px]">
-        <li>{result.created} ilan havuza eklendi</li>
-        {result.existing > 0 && <li>{result.existing} ilan zaten havuzdaydı</li>}
-        {result.failed > 0 && <li className="text-risk">{result.failed} ilan eklenemedi</li>}
+        <li>{t("inbox.email.resultCreated", { count: result.created })}</li>
+        {result.existing > 0 && <li>{t("inbox.email.resultExisting", { count: result.existing })}</li>}
+        {result.failed > 0 && <li className="text-risk">{t("inbox.email.resultFailed", { count: result.failed })}</li>}
       </ul>
       {problems.length > 0 && (
         <ul className="selectable scroll-thin max-h-[160px] space-y-1 overflow-auto text-[12px] text-muted">
@@ -373,7 +382,7 @@ function ResultView({ result, onDone }: { result: EmailAddSummary; onDone: () =>
       )}
       <div className="flex justify-end">
         <Button variant="primary" onClick={onDone}>
-          Tamam
+          {t("inbox.email.done")}
         </Button>
       </div>
     </div>

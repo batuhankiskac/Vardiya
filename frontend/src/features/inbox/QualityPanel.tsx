@@ -7,6 +7,7 @@ import { errText } from "../../lib/errors";
 import { label, sourceLabels } from "../../lib/labels";
 import { flagMeta } from "./FlagBadges";
 import { openExternal } from "./JobDetail";
+import { useT } from "../../i18n";
 
 interface Props {
   job: model.Job;
@@ -15,11 +16,12 @@ interface Props {
 }
 
 /**
- * "Uyarılar": every quality flag with its explanation, and for duplicates the
+ * "Warnings": every quality flag with its explanation, and for duplicates the
  * other copies of the job with merge/hide actions. Renders nothing for a
  * clean job.
  */
 export function QualityPanel({ job, onChanged }: Props) {
+  const t = useT();
   const flags = job.flags ?? [];
   const isDup = flags.some((f) => f.code === "duplicate");
   const [info, setInfo] = useState<DuplicateInfo | null>(null);
@@ -51,12 +53,12 @@ export function QualityPanel({ job, onChanged }: Props) {
 
   return (
     <section className="mt-6 border-t border-grid pt-4">
-      <h3 className="mb-2 text-[15px] font-bold">Uyarılar</h3>
+      <h3 className="mb-2 text-[15px] font-bold">{t("inbox.quality.title")}</h3>
       <ul className="space-y-1.5">
         {flags.map((f) => (
           <li key={f.code} className="flex items-start gap-2 text-[13px]">
             <Badge tone={flagMeta[f.code]?.tone ?? "neutral"} className="mt-px">
-              {flagMeta[f.code]?.label ?? f.code}
+              {flagMeta[f.code] ? t(flagMeta[f.code].label) : f.code}
             </Badge>
             <span className="selectable text-muted">{f.detail}</span>
           </li>
@@ -65,7 +67,7 @@ export function QualityPanel({ job, onChanged }: Props) {
 
       {others.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1 text-[12px] font-semibold text-muted">Diğer kaynaklardaki kopyalar</div>
+          <div className="mb-1 text-[12px] font-semibold text-muted">{t("inbox.quality.others")}</div>
           <ul className="space-y-1">
             {others.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -75,13 +77,13 @@ export function QualityPanel({ job, onChanged }: Props) {
                 </button>
                 <span className="text-subtle">{o.company}</span>
                 <span className="ml-auto flex gap-1">
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => QualityService.Merge(o.id, job.id))} title="Bu kopyayı bu ilanla birleştir: kopya listeden kalkar, bağlantısı bu ilanda görünür">
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => QualityService.Merge(o.id, job.id))} title={t("inbox.quality.mergeTitle")}>
                     <GitMerge size={12} />
-                    Birleştir
+                    {t("inbox.quality.merge")}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => JobService.SetUserState(o.id, model.UserState.StateHidden))} title="Bu kopyayı gizle">
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => JobService.SetUserState(o.id, model.UserState.StateHidden))} title={t("inbox.quality.hideTitle")}>
                     <EyeOff size={12} />
-                    Gizle
+                    {t("inbox.quality.hide")}
                   </Button>
                 </span>
               </li>
@@ -92,7 +94,7 @@ export function QualityPanel({ job, onChanged }: Props) {
 
       {merged.length > 0 && (
         <div className="mt-3">
-          <div className="mb-1 text-[12px] font-semibold text-muted">Bu ilanla birleştirilenler</div>
+          <div className="mb-1 text-[12px] font-semibold text-muted">{t("inbox.quality.merged")}</div>
           <ul className="space-y-1">
             {merged.map((o) => (
               <li key={o.id} className="flex items-center gap-2 text-[13px]">
@@ -100,7 +102,7 @@ export function QualityPanel({ job, onChanged }: Props) {
                 <span className="min-w-0 truncate text-muted">{o.title}</span>
                 <Button size="sm" variant="ghost" className="ml-auto" disabled={busy} onClick={() => act(() => QualityService.Unmerge(o.id))}>
                   <Undo2 size={12} />
-                  Ayır
+                  {t("inbox.quality.unmerge")}
                 </Button>
               </li>
             ))}
