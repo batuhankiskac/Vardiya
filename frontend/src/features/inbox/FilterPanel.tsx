@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { model } from "../../lib/api";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Select } from "../../components/ui/select";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
 import { Button } from "../../components/ui/button";
-import { countryLabel, label, remoteLabels, roleLabels, sourceLabels, technicalRoles, typeLabels } from "../../lib/labels";
+import { countryLabel, label, remoteLabels, roleGroups, roleLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 
@@ -23,7 +23,6 @@ interface Props {
 // counts change; zero-count values stay visible (and checkable).
 const typeOrder = ["internship", "new_grad", "full_time", "part_time", "contract", "unknown"];
 const remoteOrder = ["remote", "hybrid", "onsite", "unknown"];
-const roleOrder = ["software", "data", "devops-cloud", "security", "hardware-embedded", "product-design", "business", "other"];
 
 function Section({ title, children, extra }: { title: string; children: ReactNode; extra?: ReactNode }) {
   return (
@@ -86,7 +85,12 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
 
   const stateValue = filter.states?.length ? filter.states[0] : "";
   const roles = selected("roleCategories");
-  const techOnly = technicalRoles.length === roles.length && technicalRoles.every((r) => roles.includes(r));
+  const roleCounts = new Map((facets.roles ?? []).map((f) => [f.value, f.count]));
+  // A role group is open when toggled open, or (until toggled) when it holds a selection or any jobs.
+  const groupOpen = (title: string, members: string[]) =>
+    title in expanded ? expanded[title] : members.some((r) => roles.includes(r) || (roleCounts.get(r) ?? 0) > 0);
+  // Jobs still carrying the legacy "business" slug stay filterable.
+  const legacyCount = roleCounts.get("business") ?? 0;
   const active =
     (["types", "remote", "cities", "countries", "companies", "sources", "roleCategories"] as ListKey[]).some((k) => selected(k).length > 0) ||
     !!stateValue ||
@@ -135,21 +139,38 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             label="Eskimiş ilanları gizle"
           />
         </Section>
-        <Section title="Rol">
-          <Checkbox
-            checked={techOnly}
-            onChange={(on) => onChange({ ...filter, roleCategories: on ? [...technicalRoles] : [] } as model.JobFilter)}
-            label={<span className="font-semibold">Sadece yazılım ve teknik</span>}
-          />
-          {ordered(facets.roles ?? [], roleOrder).map((f) => (
-            <Checkbox
-              key={f.value}
-              checked={roles.includes(f.value)}
-              onChange={(on) => toggle("roleCategories", f.value, on)}
-              label={label(roleLabels, f.value)}
-              count={f.count}
-            />
-          ))}
+        <Section title="Meslek alanı">
+          {roleGroups.map((g) => {
+            const open = groupOpen(g.title, g.roles);
+            const nSel = g.roles.filter((r) => roles.includes(r)).length;
+            return (
+              <div key={g.title}>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setExpanded({ ...expanded, [g.title]: !open })}
+                  className="flex h-6 w-full items-center gap-1 rounded-sm px-1 text-left text-[12px] font-semibold text-muted cursor-default hover:bg-hover hover:text-ink"
+                >
+                  {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  <span className="flex-1">{g.title}</span>
+                  {nSel > 0 && <span className="text-lacivert">{nSel}</span>}
+                </button>
+                {open &&
+                  g.roles.map((r) => (
+                    <Checkbox
+                      key={r}
+                      checked={roles.includes(r)}
+                      onChange={(on) => toggle("roleCategories", r, on)}
+                      label={roleLabels[r]}
+                      count={roleCounts.get(r) ?? 0}
+                    />
+                  ))}
+              </div>
+            );
+          })}
+          {(legacyCount > 0 || roles.includes("business")) && (
+            <Checkbox checked={roles.includes("business")} onChange={(on) => toggle("roleCategories", "business", on)} label={label(roleLabels, "business")} count={legacyCount} />
+          )}
         </Section>
         <Section title="Tür">
           {ordered(facets.types ?? [], typeOrder).map((f) => (

@@ -60,7 +60,7 @@ export function AutopilotSection() {
       <div className="border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
         Her ilan çekiminden sonra yalnızca <b>yeni</b> ilanlar işlenir: önce yerel filtreler ve anahtar kelime ön elemesi, sonra (yalnız makul görünenler için)
         ayrıştırma, ardından tercih filtreleri tekrar ve en iyi ilanlar için LLM puanlaması. Aşağıdaki günlük sınırlar aşılmaz; sınır dolunca iş ertesi gün
-        (İstanbul saatiyle gece yarısı) devam eder. Açmadan önce var olan ilanlara dokunulmaz.
+        (yerel saatle gece yarısı) devam eder. Açmadan önce var olan ilanlara dokunulmaz.
       </div>
       <label className="flex cursor-default items-start gap-2 border-y border-grid py-3 text-[13px]">
         <input type="checkbox" className="mt-0.5" checked={s.enabled} onChange={(e) => save({ ...s, enabled: e.target.checked })} />

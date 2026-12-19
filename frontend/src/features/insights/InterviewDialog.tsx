@@ -9,7 +9,7 @@ import { CopyButton } from "../../components/CopyButton";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 
-const kindLabels: Record<string, string> = { technical: "Teknik", behavioral: "Davranışsal", company: "Şirket / rol" };
+const kindLabels: Record<string, string> = { technical: "Mesleki", behavioral: "Davranışsal", company: "Şirket / rol" };
 
 type Lang = "tr" | "en";
 

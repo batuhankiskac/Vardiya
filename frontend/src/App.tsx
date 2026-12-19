@@ -25,6 +25,8 @@ import {
   Wand2,
 } from "lucide-react";
 import { cn } from "./lib/cn";
+import { useProfile } from "./lib/useProfile";
+import { isStudentMode } from "./lib/stage";
 import { AppService, SavedSearchService, SourceService, SystemService, model } from "./lib/api";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
@@ -66,7 +68,6 @@ const nav: Array<{ id: Screen; label: string; icon: typeof Inbox }> = [
   { id: "settings", label: "Ayarlar", icon: Settings },
 ];
 
-const screenIds = nav.map((n) => n.id);
 const SCREEN_KEY = "ui.screen";
 const RAIL_KEY = "vardiya.rail-collapsed";
 
@@ -106,6 +107,11 @@ export default function App() {
   const [wizardOpen, setWizardOpen] = useState(false);
   // The wizard may write the profile and providers behind the mounted pages' back; remount them after it.
   const [epoch, setEpoch] = useState(0);
+  const userProfile = useProfile(`${epoch}:${screen === "profile"}`);
+  const studentMode = isStudentMode(userProfile);
+  // Programs (internship/new-grad programmes) only make sense for students and new graduates.
+  const visibleNav = useMemo(() => nav.filter((n) => n.id !== "programs" || studentMode), [studentMode]);
+  const screenIds = useMemo(() => visibleNav.map((n) => n.id), [visibleNav]);
   const [appVersion, setAppVersion] = useState<string | null>(null);
 
   const [activeViewId, setActiveViewId] = useState<number | null>(null);
@@ -127,6 +133,9 @@ export default function App() {
       .then((info) => setAppVersion(info.version))
       .catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!studentMode && screen === "programs") setScreen("today");
+  }, [studentMode, screen]);
   const go = useCallback((s: Screen) => {
     setScreen(s);
     AppService.SetUIState(SCREEN_KEY, s).catch(() => {});
@@ -197,7 +206,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [go]);
+  }, [go, screenIds]);
 
   // The inbox owns the filter, so inbox-bound actions switch to it and then
   // hand over to the screen's own confirm flow.
@@ -210,7 +219,7 @@ export default function App() {
   );
 
   const items: PaletteItem[] = useMemo(() => {
-    const screens: PaletteItem[] = nav.map(({ id, label, icon: Icon }, i) => ({
+    const screens: PaletteItem[] = visibleNav.map(({ id, label, icon: Icon }, i) => ({
       id: `screen:${id}`,
       group: "Ekranlar",
       label,
@@ -242,7 +251,7 @@ export default function App() {
       run: () => openView(v),
     }));
     return [...screens, ...actions, ...saved];
-  }, [views, go, showAllInbox, openView, fetchAll, cycleTheme, inboxAction]);
+  }, [views, go, showAllInbox, openView, fetchAll, cycleTheme, inboxAction, visibleNav]);
 
   return (
     <div className="flex h-full">
@@ -254,7 +263,7 @@ export default function App() {
           {!railCollapsed && <span>Vardiya</span>}
         </div>
         <nav className="flex min-h-0 flex-col overflow-y-auto scroll-thin" aria-label="Ekranlar">
-          {nav.map(({ id, label, icon: Icon }) => {
+          {visibleNav.map(({ id, label, icon: Icon }) => {
             const selected = screen === id && (id !== "inbox" || activeViewId === null);
             return (
               <div key={id}>
@@ -330,6 +339,7 @@ export default function App() {
           <TodayPage
             active={screen === "today" && !paletteOpen && !wizardOpen}
             refreshKey={tick}
+            studentMode={studentMode}
             onOpenJob={(id, title, userState) => {
               go("inbox");
               setActiveViewId(null);
@@ -350,6 +360,7 @@ export default function App() {
             matching={matching}
             active={screen === "inbox" && !paletteOpen && !wizardOpen}
             onOpenProfile={() => go("profile")}
+            profile={userProfile}
             viewRequest={viewRequest}
             activeView={activeView}
             focusJob={focusJob}
@@ -378,9 +389,11 @@ export default function App() {
         <div className={cn("min-h-0 flex-1", screen === "tracker" ? "flex" : "hidden")}>
           <TrackerPage active={screen === "tracker"} />
         </div>
-        <div className={cn("min-h-0 flex-1", screen === "programs" ? "flex" : "hidden")}>
-          <ProgramsPage active={screen === "programs"} />
-        </div>
+        {studentMode && (
+          <div className={cn("min-h-0 flex-1", screen === "programs" ? "flex" : "hidden")}>
+            <ProgramsPage active={screen === "programs"} />
+          </div>
+        )}
         <div className={cn("min-h-0 flex-1", screen === "insights" ? "flex" : "hidden")}>
           <InsightsPage
             active={screen === "insights"}

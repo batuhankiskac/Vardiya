@@ -7,15 +7,17 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
-import { roleLabels, typeLabels } from "../../lib/labels";
+import { RolePicker } from "../../components/RolePicker";
+import { careerStageHints, careerStageLabels, seniorityLabels, seniorityOrder, typeLabels } from "../../lib/labels";
+import { defaultSeniority, type Stage } from "../../lib/stage";
 import { dragStyle, isMac } from "../../lib/platform";
 import { ProviderForm } from "../settings/ProviderForm";
 import { ImportDialog } from "../profile/ImportDialog";
 import { TagsInput } from "../profile/fields";
 
 const steps = ["Hoş geldin", "Yapay zekâ", "Profil", "Tercihler", "İlk çekme"] as const;
-const roleOrder = ["software", "data", "devops-cloud", "security", "hardware-embedded", "product-design", "business", "other"];
 const typeOrder = ["internship", "new_grad", "full_time", "part_time", "contract"];
+const stageOrder: Stage[] = ["student", "new_grad", "experienced", "career_change"];
 
 const emptySnap: SettingsSnapshot = {
   providers: [],
@@ -118,7 +120,7 @@ function Welcome() {
     <div>
       <h1 className="text-[24px] leading-tight font-[750] tracking-tight">Vardiya'ya hoş geldin</h1>
       <p className="mt-2 max-w-[72ch] text-[15px] leading-[1.55] text-muted">
-        Staj ve iş ilanlarını şirketlerin herkese açık panolarından tek bir yerel havuzda toplar, profiline göre sıralar ve her ilan için neden uygun olduğunu
+        İş ilanlarını şirketlerin ve ilan sitelerinin herkese açık sayfalarından tek bir yerel havuzda toplar, profiline göre sıralar ve her ilan için neden uygun olduğunu
         (ya da olmadığını) gösterir.
       </p>
       <div className="mt-4 border-l-2 border-lacivert bg-accent-soft px-4 py-3 text-[13px] leading-relaxed">
@@ -292,7 +294,7 @@ function ProfileStep({ onChanged }: { onChanged: () => void }) {
     <div>
       <h2 className="text-[18px] font-bold">Profilin</h2>
       <p className="mt-1 mb-3 text-[13px] text-muted">
-        Eşleştirme için ana profile ihtiyaç var: eğitim, deneyim, projeler, beceriler. Vardiya yalnız profilinde yazanı kullanır, uydurmaz.
+        Eşleştirme için ana profile ihtiyaç var: eğitim, deneyim, beceriler, varsa ehliyet ve lisanslar. Vardiya yalnız profilinde yazanı kullanır, uydurmaz.
       </p>
       {exists && (
         <div className="mb-3 flex items-center gap-1.5 border-l-2 border-ok bg-ok/10 px-3 py-2 text-[13px] text-ok">
@@ -340,10 +342,13 @@ function PrefsStep({ onChanged }: { onChanged: () => void }) {
   }, []);
 
   if (!prefs) return <div className="text-[13px] text-muted">{msg || "Yükleniyor…"}</div>;
-  const toggle = (key: "roleCategories" | "employmentTypes", v: string, on: boolean) => {
+  const stage = (prefs.careerStage || "") as Stage | "";
+  const studentLike = stage === "student" || stage === "new_grad";
+  const toggle = (key: "seniorityLevels" | "employmentTypes", v: string, on: boolean) => {
     const cur = prefs[key] ?? [];
     setPrefs({ ...prefs, [key]: on ? [...cur, v] : cur.filter((x) => x !== v) });
   };
+  const pickStage = (st: Stage) => setPrefs({ ...prefs, careerStage: st, seniorityLevels: defaultSeniority(st) });
 
   const save = async () => {
     setBusy(true);
@@ -363,31 +368,55 @@ function PrefsStep({ onChanged }: { onChanged: () => void }) {
     }
   };
 
+  const types = typeOrder.filter((t) => studentLike || (t !== "internship" && t !== "new_grad") || (prefs.employmentTypes ?? []).includes(t));
+
   return (
     <div>
       <h2 className="text-[18px] font-bold">Ne arıyorsun?</h2>
-      <p className="mt-1 mb-3 text-[13px] text-muted">Bunlar sert filtrelerde ve sıralamada kullanılır. İlan bir şey söylemiyorsa elenmez.</p>
+      <p className="mt-1 mb-3 text-[13px] text-muted">Bunlar sert filtrelerde ve sıralamada kullanılır. İlan bir şey söylemiyorsa elenmez. Hepsi isteğe bağlıdır.</p>
+      <Card title="Şu an neredesin?">
+        <div className="grid grid-cols-2 gap-2">
+          {stageOrder.map((st) => (
+            <button
+              key={st}
+              type="button"
+              aria-pressed={stage === st}
+              onClick={() => pickStage(st)}
+              className={cn(
+                "cursor-default border px-3 py-2 text-left hover:bg-hover",
+                stage === st ? "border-lacivert bg-accent-soft" : "border-grid",
+              )}
+            >
+              <div className="text-[13px] font-semibold">{careerStageLabels[st]}</div>
+              <div className="text-[12px] text-muted">{careerStageHints[st]}</div>
+            </button>
+          ))}
+        </div>
+      </Card>
+      <Card title="Hangi alanlarda?">
+        <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => setPrefs({ ...prefs, roleCategories: v })} />
+      </Card>
+      <Card title="Hedef iş unvanları (isteğe bağlı)">
+        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => setPrefs({ ...prefs, targetRoles: v })} placeholder="Hemşire, Muhasebe uzmanı, Satış danışmanı, Yazılım geliştirici (Enter ile ekle)" />
+      </Card>
+      <Card title="Şehirler">
+        <TagsInput value={prefs.cities ?? []} onChange={(v) => setPrefs({ ...prefs, cities: v })} placeholder="Ankara, İzmir, Bursa… (Enter ile ekle)" />
+        <div className="mt-2">
+          <Checkbox checked={prefs.remoteOk} onChange={(on) => setPrefs({ ...prefs, remoteOk: on })} label="Uzaktan çalışmaya açığım" />
+        </div>
+      </Card>
       <div className="grid grid-cols-2 gap-3">
-        <Card title="Rol alanları">
-          {roleOrder.map((r) => (
-            <Checkbox key={r} checked={(prefs.roleCategories ?? []).includes(r)} onChange={(on) => toggle("roleCategories", r, on)} label={roleLabels[r]} />
+        <Card title="Kıdem düzeyi">
+          {seniorityOrder.map((k) => (
+            <Checkbox key={k} checked={(prefs.seniorityLevels ?? []).includes(k)} onChange={(on) => toggle("seniorityLevels", k, on)} label={seniorityLabels[k]} />
           ))}
         </Card>
         <Card title="Çalışma türü">
-          {typeOrder.map((t) => (
+          {types.map((t) => (
             <Checkbox key={t} checked={(prefs.employmentTypes ?? []).includes(t)} onChange={(on) => toggle("employmentTypes", t, on)} label={typeLabels[t]} />
           ))}
-          <div className="mt-2 border-t border-grid pt-2">
-            <Checkbox checked={prefs.remoteOk} onChange={(on) => setPrefs({ ...prefs, remoteOk: on })} label="Uzaktan çalışmaya açığım" />
-          </div>
         </Card>
       </div>
-      <Card title="Şehirler">
-        <TagsInput value={prefs.cities ?? []} onChange={(v) => setPrefs({ ...prefs, cities: v })} placeholder="İstanbul, Ankara… (Enter ile ekle)" />
-      </Card>
-      <Card title="Hedef roller (isteğe bağlı)">
-        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => setPrefs({ ...prefs, targetRoles: v })} placeholder="Backend stajyeri, Veri analisti… (Enter ile ekle)" />
-      </Card>
       <div className="flex items-center gap-3">
         <Button variant="primary" disabled={busy} onClick={save}>
           Tercihleri kaydet

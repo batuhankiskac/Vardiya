@@ -52,7 +52,7 @@ export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
         </p>
         <div>
           <div className="mb-1 font-semibold">Anahtar kelime filtresi</div>
-          <textarea className={areaClass} rows={6} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="Her satıra ya da virgülle bir kelime: intern, junior, yazılım ..." />
+          <textarea className={areaClass} rows={6} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder="Her satıra ya da virgülle bir kelime: stajyer, uzman, muhasebe, hemşire ..." />
           <div className="mt-1 text-[12px] text-subtle">Kelime başı eşleşir ("intern" → "internship"); 3 harfe kadar olanlar tam kelime olmalıdır ("ai" → "air" değil).</div>
         </div>
         {q && (

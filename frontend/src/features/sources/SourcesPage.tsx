@@ -74,11 +74,25 @@ export function SourcesPage({ progress }: Props) {
   const totalJobs = rows.reduce((n, r) => n + r.jobCount, 0);
   const failing = rows.filter((r) => r.lastError).length;
   const groups: { kind: string; title: string; hint: string; rows: model.SourceStatus[] }[] = [
-    { kind: "platform", title: "Türkiye platformları", hint: "Kariyer.net (JSON arama ağ geçidi), SecretCV, İŞKUR ve Youthall", rows: [] },
+    { kind: "platform", title: "Türkiye platformları", hint: "Kariyer.net, SecretCV, İŞKUR ve Youthall", rows: [] },
     { kind: "aggregator", title: "Toplayıcılar", hint: "Uzaktan çalışma ve Avrupa ilan akışları; ilanlar kaynağa bağlantı ve \"via\" etiketiyle gösterilir", rows: [] },
     { kind: "ats", title: "ATS şirketleri", hint: "Tek tek şirket kariyer panoları", rows: [] },
   ];
-  for (const r of rows) (groups.find((g) => g.kind === r.kind) ?? groups[2]).rows.push(r);
+  // Optional `pack` (e.g. "tech"): sources of a themed pack get their own section instead of their kind's.
+  const packOf = (r: model.SourceStatus) => ((r as unknown as { pack?: string }).pack || (r.company as unknown as { pack?: string }).pack || "").toString();
+  const packs: Record<string, { title: string; hint: string }> = {
+    tech: { title: "Teknoloji paketi", hint: "Yazılım, veri ve BT alanına özel kaynaklar; teknoloji dışı bir alan arıyorsan kapatabilirsin" },
+  };
+  const packGroups: typeof groups = [];
+  for (const r of rows) {
+    const pk = packOf(r);
+    if (pk) {
+      let g = packGroups.find((x) => x.kind === `pack:${pk}`);
+      if (!g) packGroups.push((g = { kind: `pack:${pk}`, title: packs[pk]?.title ?? pk, hint: packs[pk]?.hint ?? "Kaynak paketi", rows: [] }));
+      g.rows.push(r);
+    } else (groups.find((g) => g.kind === r.kind) ?? groups[2]).rows.push(r);
+  }
+  groups.push(...packGroups);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -141,7 +155,7 @@ export function SourcesPage({ progress }: Props) {
         <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-t border-grid bg-paper px-6 py-3 text-[13px]">
           <div>
             <div className="font-semibold">Youthall</div>
-            <div className="text-[12px] text-muted">Staj ve yetenek programları. Site haritası ve sayfa verisinden (JSON-LD), en az 2 sn arayla, artımlı çekilir.</div>
+            <div className="text-[12px] text-muted">Öğrenci ve yeni mezun programları. Site haritası ve sayfa verisinden (JSON-LD), en az 2 sn arayla, artımlı çekilir.</div>
           </div>
           <span className="text-muted">
             {yt.open.toLocaleString("tr-TR")} açık / {yt.jobs.toLocaleString("tr-TR")} ilan
