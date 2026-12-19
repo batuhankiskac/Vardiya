@@ -228,13 +228,18 @@ func main() {
 		}
 	}
 
+	matchSvc := services.NewMatchService(engine, st, profFile)
+	// The first-launch fetch (SourceService.ServiceStartup) and the
+	// onboarding's "first jobs" run share one collector: the onboarding waits
+	// for a running fetch or reuses a fresh one instead of starting another.
 	svcs := []application.Service{
 		application.NewService(jobSvc),
 		application.NewService(sourceSvc),
 		application.NewService(services.NewSettingsService(st, llmMgr)),
 		application.NewService(pipeSvc),
 		application.NewService(services.NewProfileService(profFile, st, llmMgr)),
-		application.NewService(services.NewMatchService(engine, st, profFile)),
+		application.NewService(matchSvc),
+		application.NewService(services.NewOnboardingService(sourceSvc, matchSvc)),
 		application.NewService(applySvc),
 		application.NewService(trackerSvc),
 		application.NewService(programsSvc),

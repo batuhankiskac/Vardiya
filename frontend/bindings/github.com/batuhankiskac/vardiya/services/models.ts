@@ -66,6 +66,24 @@ export interface AutoBackupInfo {
 }
 
 /**
+ * CVFile is the text read out of a dropped or picked CV file.
+ */
+export interface CVFile {
+    "text": string;
+
+    /**
+     * pdftotext | go-pdf | docx | text
+     */
+    "method": string;
+
+    /**
+     * Warning explains a likely bad extraction (e.g. a scanned PDF with no
+     * text layer); the UI then offers the paste fallback.
+     */
+    "warning": string;
+}
+
+/**
  * DataInfo is the summary shown in the Veri section.
  */
 export interface DataInfo {
@@ -142,6 +160,43 @@ export interface ExportResult {
 }
 
 /**
+ * FirstJobsStatus is the state of the onboarding's "first jobs" run: fetch
+ * (or wait for the fetch already running), then score the best topN.
+ * Fetch and scoring details come from the usual collect:progress and
+ * match:progress events; this only says which phase the run is in.
+ */
+export interface FirstJobsStatus {
+    "active": boolean;
+
+    /**
+     * Phase: "" (never started) | fetch | score | done | cancelled | error
+     */
+    "phase": string;
+
+    /**
+     * WaitingFetch: the fetch being waited for was started elsewhere (the
+     * first-launch fetch or the scheduler), not by this run.
+     */
+    "waitingFetch": boolean;
+
+    /**
+     * provider reranks asked for (0 = fetch only)
+     */
+    "topN": number;
+
+    /**
+     * eligible unscored jobs the scoring run looks at
+     */
+    "scoring": number;
+
+    /**
+     * Message is the Turkish one-liner for the end state.
+     */
+    "message": string;
+    "error": string;
+}
+
+/**
  * IMAPSettings is the saved IMAP configuration as the UI sees it. The
  * password is never returned, only whether one is stored.
  */
@@ -212,6 +267,28 @@ export interface PendingResult {
      * automatic safety backup taken first
      */
     "preBackup": string;
+}
+
+/**
+ * PrefSuggestion is what the onboarding can prefill in "Ne arıyorsun?" from
+ * the saved profile (usually right after a CV import). Fields are empty when
+ * the profile says nothing; the user still reviews and saves them.
+ */
+export interface PrefSuggestion {
+    /**
+     * derived stage (profile.Stage), "" without a profile
+     */
+    "careerStage": string;
+
+    /**
+     * most recent experience roles, newest first
+     */
+    "targetRoles": string[] | null;
+
+    /**
+     * basics.city
+     */
+    "cities": string[] | null;
 }
 
 /**

@@ -9,6 +9,7 @@ export {
   InsightsService,
   JobService,
   MatchService,
+  OnboardingService,
   PipelineService,
   ProfileService,
   QualityService,
@@ -20,6 +21,9 @@ export {
 } from "../../bindings/github.com/batuhankiskac/vardiya/services";
 export type {
   ApplyStatus,
+  CVFile,
+  FirstJobsStatus,
+  PrefSuggestion,
   ApplyProgress as ApplyProgressData,
   DataInfo,
   EmailAddSummary,

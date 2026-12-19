@@ -127,6 +127,17 @@ func (s *MatchService) RescoreRanked(ctx context.Context) (match.RescoreResult, 
 // same engine run as "Eşleştir": local prefilter, then the best topN go to the
 // provider. Returns how many jobs it will look at.
 func (s *MatchService) StartUnscored(ctx context.Context) (int, error) {
+	return s.StartUnscoredTop(ctx, 0)
+}
+
+// maxUnscoredTop bounds the topN override (same ceiling as Settings.TopN).
+const maxUnscoredTop = 500
+
+// StartUnscoredTop is StartUnscored with a per-run cap on the provider
+// reranks: topN > 0 overrides Settings.TopN for this run only (the
+// onboarding scores the best 10 so the first results arrive in a minute and
+// cost little); topN <= 0 keeps the configured TopN.
+func (s *MatchService) StartUnscoredTop(ctx context.Context, topN int) (int, error) {
 	prof, err := s.file.Load()
 	if err != nil || prof.Empty() {
 		return 0, errors.New("eşleştirmek için önce profilini doldur")
@@ -136,7 +147,21 @@ func (s *MatchService) StartUnscored(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	if len(ids) == 0 {
-		return 0, errors.New("tercihlerine uyan puanlanmamış ilan yok")
+		return 0, ErrNoUnscored
 	}
-	return len(ids), s.Start(ctx, ids, false, false)
+	if len(ids) > maxMatchBatch {
+		ids = ids[:maxMatchBatch]
+	}
+	if topN > maxUnscoredTop {
+		topN = maxUnscoredTop
+	}
+	if topN < 0 {
+		topN = 0
+	}
+	// The run outlives the request that started it.
+	return len(ids), s.engine.Start(context.Background(), match.RunRequest{IDs: ids, Limit: topN})
 }
+
+// ErrNoUnscored means every eligible job is already scored (or none passes
+// the hard filters).
+var ErrNoUnscored = errors.New("tercihlerine uyan puanlanmamış ilan yok")

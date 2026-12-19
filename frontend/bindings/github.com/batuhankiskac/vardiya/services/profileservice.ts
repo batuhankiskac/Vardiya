@@ -34,6 +34,15 @@ export function ApplyLabels(lang: string, edits: profile$0.LabelEdit[] | null): 
 }
 
 /**
+ * CVTextFromFile extracts plain text from a CV file (PDF, DOCX or TXT) sent
+ * by the UI as base64 (drag and drop or <input type=file>). Nothing is
+ * stored and no model is called; the UI passes the text on to ImportCV.
+ */
+export function CVTextFromFile(name: string, dataBase64: string): $CancellablePromise<$models.CVFile> {
+    return $Call.ByID(2585646819, name, dataBase64);
+}
+
+/**
  * CheckYAML parses and validates YAML text without saving it.
  */
 export function CheckYAML(text: string): $CancellablePromise<$models.YAMLCheck> {
@@ -152,6 +161,14 @@ export function StrengthenPropose(answers: profile$0.BulletAnswers[] | null): $C
  */
 export function StrengthenQuestions(ids: string[] | null): $CancellablePromise<profile$0.BulletQuestions[] | null> {
     return $Call.ByID(3352926454, ids);
+}
+
+/**
+ * SuggestPrefs derives onboarding preference defaults from the active
+ * profile: nothing is invented, every value is a profile fact.
+ */
+export function SuggestPrefs(): $CancellablePromise<$models.PrefSuggestion> {
+    return $Call.ByID(578768591);
 }
 
 /**

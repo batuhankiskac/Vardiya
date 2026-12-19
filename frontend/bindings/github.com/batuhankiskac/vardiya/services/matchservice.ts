@@ -91,6 +91,16 @@ export function StartUnscored(): $CancellablePromise<number> {
 }
 
 /**
+ * StartUnscoredTop is StartUnscored with a per-run cap on the provider
+ * reranks: topN > 0 overrides Settings.TopN for this run only (the
+ * onboarding scores the best 10 so the first results arrive in a minute and
+ * cost little); topN <= 0 keeps the configured TopN.
+ */
+export function StartUnscoredTop(topN: number): $CancellablePromise<number> {
+    return $Call.ByID(2231649559, topN);
+}
+
+/**
  * Status reports the profile and result counts.
  */
 export function Status(): $CancellablePromise<$models.MatchStatus> {

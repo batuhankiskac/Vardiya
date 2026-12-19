@@ -422,9 +422,10 @@ export default function App() {
       <Onboarding
         open={wizardOpen}
         fetch={progress}
-        onClose={(changed) => {
+        onClose={(changed, landToday) => {
           setWizardOpen(false);
           if (changed) setEpoch((n) => n + 1);
+          if (landToday) go("today");
         }}
       />
       <Toaster />
