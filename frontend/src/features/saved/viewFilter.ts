@@ -17,6 +17,9 @@ export const defaultFilter = (): model.JobFilter => ({
   hideFilteredOut: false,
   hideSuspicious: false,
   hideStale: true,
+  levels: [],
+  places: [],
+  hideSenior: false,
 });
 
 /** Fills missing array fields (Go nil slices arrive as null) so the filter panel can read them. */

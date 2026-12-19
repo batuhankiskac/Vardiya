@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
-import { Bell, BellOff, EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, Loader2, MessageSquareText, Building2 } from "lucide-react";
-import { JobService, PipelineService, SourceService, SystemService, model } from "../../lib/api";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Bell, BellOff, EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, Loader2, MessageSquareText, Building2, MoreHorizontal, Target } from "lucide-react";
+import { JobService, MatchService, PipelineService, SourceService, SystemService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
-import { Separator } from "../../components/ui/separator";
 import { MatchSegments } from "../../components/MatchMeter";
 import { formatDate, relativeTime } from "../../lib/format";
 import { aggregatorSources, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
@@ -177,6 +176,53 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
   );
 }
 
+/** "Diğer" overflow menu: rarely used job actions, kept out of the primary action row. */
+function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; title?: string; onClick: () => void }> }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: globalThis.MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("mousedown", away);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", away);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <span ref={ref} className="relative">
+      <Button variant="ghost" active={open} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title="Mülakat hazırlığı, şirket">
+        <MoreHorizontal size={14} />
+        Diğer
+      </Button>
+      {open && (
+        <div role="menu" className="anim-pop absolute top-8 left-0 z-30 w-[240px] rounded-lg border border-grid bg-sheet py-1 shadow-pop">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              title={it.title}
+              className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover"
+              onClick={() => {
+                setOpen(false);
+                it.onClick();
+              }}
+            >
+              <span className="text-muted">{it.icon}</span>
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: Props) {
   const [job, setJob] = useState<model.Job | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -189,6 +235,9 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   const [watchError, setWatchError] = useState<{ slug: string; text: string }>({ slug: "", text: "" });
   const [watchReload, setWatchReload] = useState(0);
   const watchSeq = useRef(0);
+  // Inline "Puanla" next to the empty match bar (same call as the Uygunluk section).
+  const [scoring, setScoring] = useState(false);
+  const [scoreError, setScoreError] = useState("");
 
   useEffect(() => {
     if (jobId == null) {
@@ -242,6 +291,19 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
       watchSeq.current++;
     };
   }, [watchSlug, job?.id, watchReload]);
+
+  const scoreJob = () => {
+    if (!job || scoring) return;
+    setScoring(true);
+    setScoreError("");
+    MatchService.Start([job.id], true, true)
+      .then(onMatched)
+      .catch((e) => setScoreError(errText(e)))
+      .finally(() => setScoring(false));
+  };
+
+  // A different job starts without the previous job's scoring error.
+  useEffect(() => setScoreError(""), [jobId]);
 
   const toggleWatch = () => {
     if (!job || !job.companySlug || watchBusy || watchLoading) return;
@@ -380,10 +442,20 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
             ) : (
               <>
                 <div aria-hidden className="h-2.5 w-full max-w-[320px] border border-dashed border-grid-strong" />
-                <span className="shrink-0 text-[13px] text-muted">{job.matchStatus === "filtered_out" ? "Sert filtreyle elendi" : "Henüz puanlanmadı"}</span>
+                {job.matchStatus === "filtered_out" && <span className="shrink-0 text-[13px] text-muted">Sert filtreyle elendi</span>}
+                <Button size="sm" variant="outline" disabled={scoring} onClick={scoreJob} title="Bu ilanı LLM ile puanla; sert filtreye takılsa da çalışır">
+                  {scoring ? <Loader2 size={12} className="animate-spin" /> : <Target size={12} />}
+                  {scoring ? "Puanlanıyor…" : job.matchStatus === "filtered_out" ? "Yine de puanla" : "Puanla"}
+                </Button>
               </>
             )}
           </div>
+          {scoreError && (
+            <div className="mt-1.5 flex items-start gap-1.5 text-[13px] text-risk">
+              <AlertCircle size={13} className="mt-0.5 shrink-0" />
+              <span className="selectable">{scoreError}</span>
+            </div>
+          )}
 
           <dl className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-2.5 text-[13px]">
             <div>
@@ -451,8 +523,13 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
 
           <QualityPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
 
+          {/* One primary action (lacivert); the rest step back. Shortcuts s / h / o are handled by the inbox page. */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button variant="primary" onClick={() => openExternal(job.url)}>
+            <Button variant="primary" onClick={() => onPrepare(job.id)} title="CV, ön yazı ve form cevapları taslağı">
+              <FileText size={14} />
+              Başvuru hazırla
+            </Button>
+            <Button variant="outline" onClick={() => openExternal(job.url)} title="İlanı kaynağında aç (o)">
               <ExternalLink size={14} />
               {isAggregator ? `İlana git (${label(sourceLabels, job.source)})` : "İlana git"}
             </Button>
@@ -462,21 +539,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
                 Başvuru sayfası
               </Button>
             )}
-            <Button variant="outline" onClick={() => onPrepare(job.id)} title="CV, ön yazı ve form cevapları taslağı">
-              <FileText size={14} />
-              Başvuru hazırla
-            </Button>
-            <Button variant="outline" onClick={() => setDialog("interview")} title="Olası sorular ve profiline dayalı cevap taslakları">
-              <MessageSquareText size={14} />
-              Mülakat hazırlığı
-            </Button>
-            <Button variant="outline" onClick={() => setDialog("company")} title="Şirketin havuzdaki ilanları, geçmişin ve notların">
-              <Building2 size={14} />
-              Şirket
-            </Button>
-            <Separator vertical className="mx-1 h-5" />
             <Button
-              variant="outline"
+              variant="ghost"
               active={saved}
               onClick={() => onSetState(job.id, saved ? model.UserState.StateNew : model.UserState.StateSaved)}
               title="Kaydet (s)"
@@ -485,7 +549,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
               {saved ? "Kaydedildi" : "Kaydet"}
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               active={hidden}
               onClick={() => onSetState(job.id, hidden ? model.UserState.StateNew : model.UserState.StateHidden)}
               title="Gizle (h)"
@@ -493,6 +557,12 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
               {hidden ? <Eye size={14} /> : <EyeOff size={14} />}
               {hidden ? "Göster" : "Gizle"}
             </Button>
+            <MoreMenu
+              items={[
+                { label: "Mülakat hazırlığı", icon: <MessageSquareText size={14} />, title: "Olası sorular ve profiline dayalı cevap taslakları", onClick: () => setDialog("interview") },
+                { label: "Şirket", icon: <Building2 size={14} />, title: "Şirketin havuzdaki ilanları, geçmişin ve notların", onClick: () => setDialog("company") },
+              ]}
+            />
           </div>
 
           <section className="mt-6 border-t border-grid pt-4">

@@ -313,6 +313,16 @@ type JobFilter struct {
 	HideSuspicious bool `json:"hideSuspicious"`
 	// HideStale drops jobs flagged "stale" by internal/quality.
 	HideStale bool `json:"hideStale"`
+	// Levels is an OR-group of quick "kıdem" chips: "internship" and "new_grad"
+	// match the employment type, "junior" matches the extracted seniority.
+	// Empty = no restriction. ANDed with Types and the other facets.
+	Levels []string `json:"levels"`
+	// Places is an OR-group of locations: a city name (matched on city or
+	// location text, Turkish-fold tolerant) or the token "remote" (remote
+	// postings open to Turkey). Empty = no restriction.
+	Places []string `json:"places"`
+	// HideSenior drops postings whose extracted seniority is senior or above.
+	HideSenior bool `json:"hideSenior"`
 }
 
 // Page is offset pagination. Limit is clamped by the store.
