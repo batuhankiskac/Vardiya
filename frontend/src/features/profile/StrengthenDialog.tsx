@@ -5,6 +5,7 @@ import type { StrengthenProposal } from "../../../bindings/github.com/batuhankis
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
+import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { Flags } from "../applications/shared";
 import { TextArea } from "./fields";
@@ -24,6 +25,7 @@ type Step = "pick" | "ask" | "review";
  * its evidence. The old bullet stays.
  */
 export function StrengthenDialog({ open, onClose, onApplied }: Props) {
+  const t = useT();
   const [step, setStep] = useState<Step>("pick");
   const [weak, setWeak] = useState<profile.WeakBullet[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -89,7 +91,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
     ProfileService.StrengthenApply(list)
       .then((res) => {
         if (!res.ok) {
-          setError(res.error || "Profil geçersiz");
+          setError(res.error || t("profile.import.invalid"));
           return;
         }
         onApplied(res);
@@ -102,14 +104,14 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
   const answered = Object.values(answers).some((a) => a.some((s) => s.trim() !== ""));
 
   return (
-    <Dialog open={open} onClose={onClose} title="Maddeleri güçlendir" className="w-[780px]">
+    <Dialog open={open} onClose={onClose} title={t("profile.strengthen.title")} className="w-[780px]">
       {step === "pick" && (
         <div className="space-y-3">
           <p className="text-[12px] text-muted">
-            Kısa ya da sayısız maddeler için sana sorular sorulur. Yeni madde yalnızca senin yazdığın cevaplardan oluşturulur (uydurma yok); cevapların profilde kanıt olarak saklanır ve yeni madde yeni bir olgu kimliği alır. Eski madde profilde kalır.
+            {t("profile.strengthen.intro")}
           </p>
           <div className="scroll-thin max-h-[48vh] space-y-1.5 overflow-auto pr-1">
-            {weak.length === 0 && <p className="text-[13px] text-subtle">Güçlendirilecek kısa madde bulunamadı.</p>}
+            {weak.length === 0 && <p className="text-[13px] text-subtle">{t("profile.strengthen.noneWeak")}</p>}
             {weak.map((w) => (
               <label key={w.id} className="flex cursor-default items-start gap-2 rounded-sm border border-grid bg-paper px-2.5 py-2">
                 <input
@@ -136,11 +138,11 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           {error && <div className="selectable text-[13px] text-risk">{error}</div>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>
-              Vazgeç
+              {t("common.cancel")}
             </Button>
             <Button variant="primary" disabled={busy || picked.size === 0} onClick={ask}>
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
-              Sorulara geç ({picked.size})
+              {t("profile.strengthen.toQuestions", { count: picked.size })}
             </Button>
           </div>
         </div>
@@ -148,7 +150,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
 
       {step === "ask" && (
         <div className="space-y-3">
-          <p className="text-[12px] text-muted">Bildiğin kadarını kısaca yaz; boş bıraktığın soru kullanılmaz. Bilmediğin sayıyı tahmin etme.</p>
+          <p className="text-[12px] text-muted">{t("profile.strengthen.askHint")}</p>
           <div className="scroll-thin max-h-[54vh] space-y-4 overflow-auto pr-1">
             {questions.map((b) => (
               <section key={b.id} className="rounded-sm border border-grid bg-paper p-2.5">
@@ -172,11 +174,11 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           {error && <div className="selectable text-[13px] text-risk">{error}</div>}
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setStep("pick")}>
-              Geri
+              {t("profile.import.back")}
             </Button>
             <Button variant="primary" disabled={busy || !answered} onClick={propose}>
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
-              Maddeleri yaz
+              {t("profile.strengthen.write")}
             </Button>
           </div>
         </div>
@@ -184,9 +186,9 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
 
       {step === "review" && (
         <div className="space-y-3">
-          <p className="text-[12px] text-muted">Önerileri düzenleyip onayla. Kırmızı uyarılı olanlar cevaplarında olmayan bir bilgi içeriyor; düzeltmeden eklenmez (işaretsiz gelir).</p>
+          <p className="text-[12px] text-muted">{t("profile.strengthen.reviewHint")}</p>
           <div className="scroll-thin max-h-[54vh] space-y-3 overflow-auto pr-1">
-            {proposals.length === 0 && <p className="text-[13px] text-subtle">Cevap yazılmadığı için öneri çıkmadı.</p>}
+            {proposals.length === 0 && <p className="text-[13px] text-subtle">{t("profile.strengthen.noProposals")}</p>}
             {proposals.map((p) => (
               <div key={p.bulletId} className="rounded-sm border border-grid bg-paper p-2.5">
                 <label className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-muted">
@@ -205,18 +207,18 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
                 <p className="selectable mb-1 text-[13px] text-risk line-through">{p.old}</p>
                 <TextArea rows={2} value={texts[p.bulletId] ?? ""} onChange={(e) => setTexts({ ...texts, [p.bulletId]: e.target.value })} />
                 <Flags flags={p.flags} />
-                <p className="selectable mt-1 text-[12px] text-subtle">Kanıt (cevapların): {p.evidence}</p>
+                <p className="selectable mt-1 text-[12px] text-subtle">{t("profile.strengthen.evidence", { text: p.evidence })}</p>
               </div>
             ))}
           </div>
           {error && <div className="selectable text-[13px] text-risk">{error}</div>}
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setStep("ask")}>
-              Geri
+              {t("profile.import.back")}
             </Button>
             <Button variant="primary" disabled={busy || accepted.size === 0} onClick={save}>
               {busy && <Loader2 size={13} className="animate-spin" />}
-              Yeni madde olarak ekle ({accepted.size})
+              {t("profile.strengthen.addNew", { count: accepted.size })}
             </Button>
           </div>
         </div>

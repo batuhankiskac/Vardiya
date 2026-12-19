@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { useT } from "../../i18n";
 import { cn } from "../../lib/cn";
 
 /** Small building blocks of the structured profile editor. */
@@ -69,15 +70,16 @@ export function NumberInput({ value, onChange, step, min, max, placeholder }: { 
 }
 
 export function Toolbar({ index, count, onMove, onRemove }: { index: number; count: number; onMove: (delta: number) => void; onRemove: () => void }) {
+  const t = useT();
   return (
     <span className="flex shrink-0 items-center">
-      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index === 0} onClick={() => onMove(-1)} title="Yukarı taşı">
+      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index === 0} onClick={() => onMove(-1)} title={t("profile.fields.moveUp")}>
         <ArrowUp size={13} />
       </Button>
-      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index >= count - 1} onClick={() => onMove(1)} title="Aşağı taşı">
+      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index >= count - 1} onClick={() => onMove(1)} title={t("profile.fields.moveDown")}>
         <ArrowDown size={13} />
       </Button>
-      <Button size="icon" variant="ghost" className="h-6 w-6 hover:text-danger" onClick={onRemove} title="Sil">
+      <Button size="icon" variant="ghost" className="h-6 w-6 hover:text-danger" onClick={onRemove} title={t("common.delete")}>
         <Trash2 size={13} />
       </Button>
     </span>
@@ -85,7 +87,8 @@ export function Toolbar({ index, count, onMove, onRemove }: { index: number; cou
 }
 
 export function IdTag({ id }: { id: string }) {
-  if (!id) return <span className="text-[12px] text-subtle">Yeni kayıt, kimliği kaydedince verilir</span>;
+  const t = useT();
+  if (!id) return <span className="text-[12px] text-subtle">{t("profile.fields.newRecord")}</span>;
   return <code className="selectable rounded-xs bg-hover px-1 text-[12px] text-muted">{id}</code>;
 }
 
@@ -111,15 +114,16 @@ interface CardListProps<T> {
 
 /** A list of cards with add / remove / reorder; the generic spine of every section. */
 export function CardList<T>({ title, items, onChange, empty, addLabel, heading, idOf, render }: CardListProps<T>) {
+  const t = useT();
   return (
     <section className="mt-5 first:mt-0">
       <h2 className="mb-2 text-[18px] font-bold">{title}</h2>
       <div className="space-y-3">
-        {items.length === 0 && <p className="text-[13px] text-muted">Henüz kayıt yok. Aşağıdaki düğmeyle ekle.</p>}
+        {items.length === 0 && <p className="text-[13px] text-muted">{t("profile.fields.empty")}</p>}
         {items.map((it, i) => (
           <div key={idOf(it) || `new-${i}`} className="border-t border-grid">
             <div className="flex items-center gap-2 py-1.5">
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{heading(it) || "(adsız)"}</span>
+              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{heading(it) || t("profile.fields.unnamed")}</span>
               <IdTag id={idOf(it)} />
               <Toolbar index={i} count={items.length} onMove={(d) => onChange(moved(items, i, d))} onRemove={() => onChange(items.filter((_, k) => k !== i))} />
             </div>

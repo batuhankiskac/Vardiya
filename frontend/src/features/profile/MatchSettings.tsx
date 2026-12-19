@@ -4,6 +4,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
+import { useT, type MessageKey } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { Field } from "./fields";
 
@@ -26,40 +27,41 @@ function scoringToText(c: Scoring): ScoringText {
   };
 }
 
-function scoringFromText(t: ScoringText): { ok: true; value: Scoring } | { ok: false; error: string } {
+function scoringFromText(txt: ScoringText): { ok: true; value: Scoring } | { ok: false; error: MessageKey } {
   const parse = (raw: string): number | null => {
     const text = raw.trim();
     if (text === "") return null;
     const n = Number(text);
     return Number.isFinite(n) ? n : null;
   };
-  const must = parse(t.must);
-  const should = parse(t.should);
-  const nice = parse(t.nice);
+  const must = parse(txt.must);
+  const should = parse(txt.should);
+  const nice = parse(txt.nice);
   if (must === null || should === null || nice === null || must <= 0 || should <= 0 || nice <= 0) {
-    return { ok: false, error: "Puan ağırlıkları boş olamaz ve 0'dan büyük bir sayı olmalı." };
+    return { ok: false, error: "profile.match.errWeights" };
   }
-  const met = parse(t.met);
-  const partial = parse(t.partial);
-  const unknown = parse(t.unknown);
-  const notMet = parse(t.notMet);
+  const met = parse(txt.met);
+  const partial = parse(txt.partial);
+  const unknown = parse(txt.unknown);
+  const notMet = parse(txt.notMet);
   if (
     met === null || met < 0 || met > 1 ||
     partial === null || partial < 0 || partial > 1 ||
     unknown === null || unknown < 0 || unknown > 1 ||
     notMet === null || notMet < 0 || notMet > 1
   ) {
-    return { ok: false, error: "Durum değerleri boş olamaz ve 0 ile 1 arasında olmalı (örn. 0,5)." };
+    return { ok: false, error: "profile.match.errStates" };
   }
-  const cap = parse(t.cap);
+  const cap = parse(txt.cap);
   if (cap === null || !Number.isInteger(cap) || cap < 1 || cap > 100) {
-    return { ok: false, error: "Puan üst sınırı 1 ile 100 arasında bir tam sayı olmalı." };
+    return { ok: false, error: "profile.match.errCap" };
   }
   return { ok: true, value: { must, should, nice, met, partial, unknown, notMet, cap } };
 }
 
 /** Matching knobs: threshold, rerank budget, provider class, embeddings and score calibration. */
 export function MatchSettings() {
+  const t = useT();
   const [s, setS] = useState<Settings | null>(null);
   const [scoringText, setScoringText] = useState<ScoringText | null>(null);
   const [providers, setProviders] = useState<ProviderView[]>([]);
@@ -90,20 +92,20 @@ export function MatchSettings() {
     refreshFunnel();
   }, []);
 
-  if (!s || !scoringText) return <div className="text-[12px] text-muted">{msg || "Yükleniyor…"}</div>;
+  if (!s || !scoringText) return <div className="text-[12px] text-muted">{msg || t("common.loading")}</div>;
 
   const num = (v: string, fallback: number) => (v === "" || Number.isNaN(Number(v)) ? fallback : Number(v));
   const setScoring = (key: keyof Scoring, value: string) => setScoringText({ ...scoringText, [key]: value });
   const resetScoring = () => {
     setScoringText(scoringToText(defaultScoring));
-    setMsg("Varsayılan puan ağırlıkları yüklendi; uygulamak için Kaydet'e bas.");
+    setMsg(t("profile.match.defaultsLoaded"));
     setMsgError(false);
   };
 
   const save = async () => {
     const parsed = scoringFromText(scoringText);
     if (!parsed.ok) {
-      setMsg(parsed.error);
+      setMsg(t(parsed.error));
       setMsgError(true);
       return;
     }
@@ -124,13 +126,13 @@ export function MatchSettings() {
     setScoringText(scoringToText(scoring));
     try {
       const res = await MatchService.RescoreRanked();
-      const parts = [`${res.updated} ilanın puanı yeniden hesaplandı`];
-      if (res.skipped) parts.push(`${res.skipped} atlandı`);
-      if (res.failed) parts.push(`${res.failed} başarısız`);
-      setMsg(`Kaydedildi. ${parts.join(", ")}.`);
+      const parts = [t("profile.match.rescored", { count: res.updated })];
+      if (res.skipped) parts.push(t("profile.match.skipped", { count: res.skipped }));
+      if (res.failed) parts.push(t("profile.match.failed", { count: res.failed }));
+      setMsg(t("profile.match.savedParts", { parts: parts.join(", ") }));
       setMsgError(false);
     } catch (e) {
-      setMsg(`Ayarlar kaydedildi, ancak puanlar yeniden hesaplanamadı: ${errText(e)}`);
+      setMsg(t("profile.match.rescoreFailed", { error: errText(e) }));
       setMsgError(true);
     }
     await refreshFunnel();
@@ -142,51 +144,51 @@ export function MatchSettings() {
 
   return (
     <div className="max-w-[560px] space-y-4">
-      <h2 className="text-[18px] font-bold">Eşleştirme ayarları</h2>
+      <h2 className="text-[18px] font-bold">{t("profile.match.title")}</h2>
       <div className="grid grid-cols-2 gap-3">
-        <Field label='"Sadece bana uygun" eşiği (0-100)'>
+        <Field label={t("profile.match.threshold")}>
           <Input type="number" min={0} max={100} value={s.threshold} onChange={(e) => setS({ ...s, threshold: num(e.target.value, 60) })} />
         </Field>
-        <Field label="Her çalıştırmada LLM ile puanlanacak ilan sayısı" hint="Ön elemeden geçenlerin en iyileri; seçili ilanlar bu sınıra takılmaz.">
+        <Field label={t("profile.match.topN")} hint={t("profile.match.topNHint")}>
           <Input type="number" min={1} max={500} value={s.topN} onChange={(e) => setS({ ...s, topN: num(e.target.value, 40) })} />
         </Field>
       </div>
-      <Field label="Puanlamayı hangi görev sağlayıcısı yapsın?" hint="Toplu: ucuz ve hızlı (varsayılan). Kaliteli: daha güçlü model, daha yavaş. Sağlayıcıları Ayarlar > Yönlendirme'den seç.">
+      <Field label={t("profile.match.rerank")} hint={t("profile.match.rerankHint")}>
         <Select
           value={s.rerankClass}
           onValueChange={(v) => setS({ ...s, rerankClass: v })}
           options={[
-            { value: "bulk", label: "Toplu işler" },
-            { value: "quality", label: "Kaliteli işler" },
+            { value: "bulk", label: t("profile.match.classBulk") },
+            { value: "quality", label: t("profile.match.classQuality") },
           ]}
         />
       </Field>
       <div className="space-y-2 border-y border-grid py-3">
-        <div className="text-[13px] font-semibold">Ön eleme (yerel ve ücretsiz)</div>
+        <div className="text-[13px] font-semibold">{t("profile.match.prefilter")}</div>
         <p className="text-[12px] text-muted">
-          Gömme (embedding) varsa profil ile ilan arasındaki kosinüs benzerliği, yoksa Türkçe/İngilizce anahtar kelime örtüşmesi (BM25) kullanılır. Otomatik kipte yerel Ollama'da bge-m3 aranır (localhost:11434).
+          {t("profile.match.prefilterHint")}
         </p>
-        <Field label="Kip">
+        <Field label={t("profile.match.mode")}>
           <Select
             value={s.embedding.mode}
             onValueChange={(v) => setS({ ...s, embedding: { ...s.embedding, mode: v } })}
             options={[
-              { value: "auto", label: "Otomatik (Ollama bge-m3 varsa)" },
-              { value: "provider", label: "OpenAI uyumlu sağlayıcı" },
-              { value: "off", label: "Kapalı (anahtar kelime)" },
+              { value: "auto", label: t("profile.match.modeAuto") },
+              { value: "provider", label: t("profile.match.modeProvider") },
+              { value: "off", label: t("profile.match.modeOff") },
             ]}
           />
         </Field>
         {s.embedding.mode === "provider" && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Sağlayıcı">
+            <Field label={t("profile.match.provider")}>
               <Select
                 value={s.embedding.providerId}
                 onValueChange={(v) => setS({ ...s, embedding: { ...s.embedding, providerId: v } })}
-                options={[{ value: "", label: "Seçilmedi" }, ...providers.map((p) => ({ value: p.id, label: p.name }))]}
+                options={[{ value: "", label: t("profile.match.notSelected") }, ...providers.map((p) => ({ value: p.id, label: p.name }))]}
               />
             </Field>
-            <Field label="Gömme modeli">
+            <Field label={t("profile.match.embedModel")}>
               <Input value={s.embedding.model} placeholder="text-embedding-3-small" spellCheck={false} onChange={(e) => setS({ ...s, embedding: { ...s.embedding, model: e.target.value } })} />
             </Field>
           </div>
@@ -195,79 +197,79 @@ export function MatchSettings() {
 
       <div className="space-y-3 border-t border-grid pt-4">
         <div>
-          <h3 className="text-[15px] font-bold">Puan ağırlıkları / kalibrasyon</h3>
+          <h3 className="text-[15px] font-bold">{t("profile.match.calibration")}</h3>
           <p className="text-[12px] text-muted">
-            Puan = 100 × Σ(ağırlık × durum) / Σ(ağırlık). "Tahmin" kaynaklı şartlar beklenen ağırlığıyla sayılır. Kaydettiğinde puanlı ilanların puanı yeniden hesaplanır; rubric satırları değişmez.
+            {t("profile.match.calibrationHint")}
           </p>
         </div>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="Şart (must) ağırlığı">
+          <Field label={t("profile.match.wMust")}>
             <Input type="number" min={0.1} step={0.1} value={scoringText.must} onChange={(e) => setScoring("must", e.target.value)} />
           </Field>
-          <Field label="Beklenen (should) ağırlığı">
+          <Field label={t("profile.match.wShould")}>
             <Input type="number" min={0.1} step={0.1} value={scoringText.should} onChange={(e) => setScoring("should", e.target.value)} />
           </Field>
-          <Field label="Artı (nice) ağırlığı">
+          <Field label={t("profile.match.wNice")}>
             <Input type="number" min={0.1} step={0.1} value={scoringText.nice} onChange={(e) => setScoring("nice", e.target.value)} />
           </Field>
         </div>
         <div className="grid grid-cols-4 gap-3">
-          <Field label="Karşılandı (met)">
+          <Field label={t("profile.match.sMet")}>
             <Input type="number" min={0} max={1} step={0.05} value={scoringText.met} onChange={(e) => setScoring("met", e.target.value)} />
           </Field>
-          <Field label="Kısmen (partial)">
+          <Field label={t("profile.match.sPartial")}>
             <Input type="number" min={0} max={1} step={0.05} value={scoringText.partial} onChange={(e) => setScoring("partial", e.target.value)} />
           </Field>
-          <Field label="Bilinmiyor (unknown)">
+          <Field label={t("profile.match.sUnknown")}>
             <Input type="number" min={0} max={1} step={0.05} value={scoringText.unknown} onChange={(e) => setScoring("unknown", e.target.value)} />
           </Field>
-          <Field label="Karşılanmadı (not met)">
+          <Field label={t("profile.match.sNotMet")}>
             <Input type="number" min={0} max={1} step={0.05} value={scoringText.notMet} onChange={(e) => setScoring("notMet", e.target.value)} />
           </Field>
         </div>
         <div className="grid grid-cols-2 items-end gap-3">
-          <Field label="Şart karşılanmazsa puan üst sınırı (1-100)" hint="Karşılanmayan bir şart olduğunda puan bu değeri geçemez.">
+          <Field label={t("profile.match.cap")} hint={t("profile.match.capHint")}>
             <Input type="number" min={1} max={100} step={1} value={scoringText.cap} onChange={(e) => setScoring("cap", e.target.value)} />
           </Field>
           <div>
             <Button variant="outline" disabled={busy} onClick={resetScoring}>
-              Varsayılanlara dön
+              {t("profile.match.resetDefaults")}
             </Button>
           </div>
         </div>
       </div>
 
       <div className="space-y-2 border-t border-grid pt-4">
-        <h3 className="text-[15px] font-bold">Huni ve eşik önerisi</h3>
-        {funnelError && <p className="selectable text-[12px] text-risk">Huni verisi alınamadı: {funnelError}</p>}
-        {!funnel && !funnelError && <p className="text-[12px] text-muted">Yükleniyor…</p>}
+        <h3 className="text-[15px] font-bold">{t("profile.match.funnelTitle")}</h3>
+        {funnelError && <p className="selectable text-[12px] text-risk">{t("profile.match.funnelError", { error: funnelError })}</p>}
+        {!funnel && !funnelError && <p className="text-[12px] text-muted">{t("common.loading")}</p>}
         {funnel && !funnel.hasData && (
-          <p className="text-[13px] text-muted">Henüz başvuru verisi yok. İlanları Başvuruldu olarak işaretledikçe eşik önerisi burada oluşur.</p>
+          <p className="text-[13px] text-muted">{t("profile.match.noData")}</p>
         )}
         {funnel && funnel.hasData && (
           <>
             <p className="selectable text-[13px] text-muted">{advice?.reason}</p>
             {recommended !== null && recommended !== undefined && (
               <div className="flex items-center gap-2">
-                <Badge tone="accent">Önerilen eşik: {recommended}</Badge>
+                <Badge tone="accent">{t("profile.match.recommended", { value: recommended })}</Badge>
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={busy || recommended === s.threshold}
                   onClick={() => setS({ ...s, threshold: recommended })}
                 >
-                  Eşiğe uygula
+                  {t("profile.match.applyThreshold")}
                 </Button>
               </div>
             )}
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="text-muted">
-                  <th className="border-b border-grid py-1.5 pr-3 font-semibold">Puan aralığı</th>
-                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Başvuru</th>
-                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Mülakat/Teklif</th>
-                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">Red</th>
-                  <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">Teklif</th>
+                  <th className="border-b border-grid py-1.5 pr-3 font-semibold">{t("profile.match.colRange")}</th>
+                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("profile.match.colApplied")}</th>
+                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("profile.match.colInterview")}</th>
+                  <th className="border-b border-grid px-2 py-1.5 text-right font-semibold">{t("profile.match.colRejected")}</th>
+                  <th className="border-b border-grid py-1.5 pl-2 text-right font-semibold">{t("profile.match.colOffer")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -284,12 +286,12 @@ export function MatchSettings() {
             </table>
           </>
         )}
-        <p className="text-[12px] text-subtle">Ayrıntılı aşama, kaynak ve rol tabloları için İçgörüler &gt; Huni sekmesine bak.</p>
+        <p className="text-[12px] text-subtle">{t("profile.match.funnelMore")}</p>
       </div>
 
       <div className="flex items-center gap-3">
         <Button variant="primary" disabled={busy} onClick={save}>
-          {busy ? "Kaydediliyor…" : "Kaydet"}
+          {busy ? t("profile.match.saving") : t("common.save")}
         </Button>
         {msg && <span className={msgError ? "selectable text-[12px] text-risk" : "text-[12px] text-muted"}>{msg}</span>}
       </div>

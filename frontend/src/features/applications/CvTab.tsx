@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
 import { wordDiff } from "../../lib/diff";
+import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { ConfirmButton, Flags } from "./shared";
@@ -37,6 +38,7 @@ function Diff({ master, text }: { master: string; text: string }) {
 }
 
 export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+  const t = useT();
   const [draft, setDraft] = useState<Draft>(() => toDraft(view));
   const [images, setImages] = useState<string[]>([]);
   const [pages, setPages] = useState(0);
@@ -69,7 +71,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
   useEffect(() => {
     const json = JSON.stringify(draft);
     if (json === baseline.current) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const my = ++saveSeq.current;
       setSaving(true);
       ApplyService.SaveCV(jobId, draft as apply.BulletEdit[])
@@ -83,13 +85,13 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .catch((e) => my === saveSeq.current && setError(errText(e)))
         .finally(() => my === saveSeq.current && setSaving(false));
     }, 700);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [draft, jobId, onView, refreshPreview]);
 
   // First render of the preview (the parent remounts this tab, via key, after a regeneration).
   useEffect(() => {
-    const t = setTimeout(refreshPreview, 150);
-    return () => clearTimeout(t);
+    const timer = setTimeout(refreshPreview, 150);
+    return () => clearTimeout(timer);
   }, [refreshPreview]);
 
   const bvById = new Map((view.bulletViews ?? []).map((b) => [b.factId, b]));
@@ -111,24 +113,24 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
       <ScrollArea className="min-w-0 flex-1 border-r border-border">
         <div className="space-y-3 px-5 py-4">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[18px] font-bold">CV maddeleri</h2>
+            <h2 className="text-[18px] font-bold">{t("applications.cv.title")}</h2>
             {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
             <span className="flex-1" />
             <ConfirmButton
               needsConfirm={anyEdited}
               disabled={busy}
-              warn="Düzenlemelerin silinir."
-              title="Olguları yeniden seç ve maddeleri yeniden yaz"
+              warn={t("applications.shared.editsLost")}
+              title={t("applications.cv.regenTitle")}
               onConfirm={onRegenerate}
             >
               <RotateCcw size={12} />
-              CV'yi yeniden oluştur
+              {t("applications.cv.regen")}
             </ConfirmButton>
           </div>
           {view.selection?.rationale && <p className="selectable text-[12px] text-muted">{view.selection.rationale}</p>}
           {(view.emphasized ?? []).length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[12px] text-subtle">Öne çıkan beceriler:</span>
+              <span className="text-[12px] text-subtle">{t("applications.cv.emphasized")}</span>
               {(view.emphasized ?? []).map((s) => (
                 <Badge key={s} tone="accent">
                   {s}
@@ -137,7 +139,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
             </div>
           )}
           {(view.selection?.dropped ?? []).length > 0 && (
-            <p className="text-[12px] text-warning">Modelin önerdiği {(view.selection.dropped ?? []).length} geçersiz kimlik atıldı: {(view.selection.dropped ?? []).join(", ")}</p>
+            <p className="text-[12px] text-warning">{t("applications.cv.dropped", { count: (view.selection.dropped ?? []).length, ids: (view.selection.dropped ?? []).join(", ") })}</p>
           )}
           {error && <p className="selectable text-[13px] text-risk">{error}</p>}
 
@@ -154,23 +156,23 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
                 <div className={cn("rounded-sm border bg-paper p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
                   <div className="mb-1 flex items-center gap-1.5">
                     <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
-                    {bv?.generated && !bv.edited && <Badge tone="outline">Yeniden yazıldı</Badge>}
-                    {bv?.edited && <Badge tone="neutral">Düzenlendi</Badge>}
-                    {!changed && !bv?.generated && <Badge tone="outline">Ana metin</Badge>}
+                    {bv?.generated && !bv.edited && <Badge tone="outline">{t("applications.cv.rewritten")}</Badge>}
+                    {bv?.edited && <Badge tone="neutral">{t("applications.shared.edited")}</Badge>}
+                    {!changed && !bv?.generated && <Badge tone="outline">{t("applications.cv.master")}</Badge>}
                     <span className="flex-1" />
                     {changed && (
-                      <Button size="sm" variant="ghost" title="Ana profil metnine dön" onClick={() => setText(i, master)}>
+                      <Button size="sm" variant="ghost" title={t("applications.cv.revertTitle")} onClick={() => setText(i, master)}>
                         <Undo2 size={12} />
-                        Ana metne dön
+                        {t("applications.cv.revert")}
                       </Button>
                     )}
-                    <Button size="icon" variant="ghost" className="h-6 w-6" title="Yukarı" disabled={i === 0} onClick={() => move(i, -1)}>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.up")} disabled={i === 0} onClick={() => move(i, -1)}>
                       <ArrowUp size={12} />
                     </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6" title="Aşağı" disabled={i === draft.length - 1} onClick={() => move(i, 1)}>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.down")} disabled={i === draft.length - 1} onClick={() => move(i, 1)}>
                       <ArrowDown size={12} />
                     </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6" title="CV'den çıkar" onClick={() => remove(i)}>
+                    <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.remove")} onClick={() => remove(i)}>
                       <Trash2 size={12} />
                     </Button>
                   </div>
@@ -178,10 +180,10 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
                   <Flags flags={flags} />
                   {changed && (
                     <details className="mt-1.5">
-                      <summary className="cursor-default text-[12px] text-muted hover:text-fg">Ana olguyla fark</summary>
+                      <summary className="cursor-default text-[12px] text-muted hover:text-fg">{t("applications.cv.diff")}</summary>
                       <div className="mt-1 space-y-1 border-l-2 border-grid py-1 pl-2">
                         <Diff master={master} text={d.text} />
-                        <p className="selectable text-[12px] text-subtle">Ana metin: {master}</p>
+                        <p className="selectable text-[12px] text-subtle">{t("applications.cv.masterText", { text: master })}</p>
                       </div>
                     </details>
                   )}
@@ -189,7 +191,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
               </div>
             );
           })}
-          {draft.length === 0 && <p className="text-[13px] text-subtle">CV'de madde yok. Aşağıdan profilindeki bir maddeyi ekleyebilirsin.</p>}
+          {draft.length === 0 && <p className="text-[13px] text-subtle">{t("applications.cv.empty")}</p>}
 
           {addable.length > 0 && (
             <div className="flex items-center gap-2 pt-1">
@@ -198,7 +200,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
               >
-                <option value="">Profilden madde ekle…</option>
+                <option value="">{t("applications.cv.addFromProfile")}</option>
                 {addable.map((a) => (
                   <option key={a.factId} value={a.factId}>
                     {a.item}: {a.text.slice(0, 80)}
@@ -216,7 +218,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
                 }}
               >
                 <Plus size={12} />
-                Ekle
+                {t("common.add")}
               </Button>
             </div>
           )}
@@ -226,11 +228,11 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
       <ScrollArea className="w-[44%] max-w-[560px] shrink-0 bg-paper">
         <div className="space-y-2 p-4">
           <div className="flex items-center gap-2 text-[12px] text-subtle">
-            <span>Önizleme</span>
+            <span>{t("applications.cv.preview")}</span>
             <select
               className="h-6 rounded-sm border border-grid-strong/70 bg-field px-1.5 text-[12px] text-ink focus:border-lacivert"
               value={view.template || "classic"}
-              title="CV şablonu (ikisi de tek sütun, ATS uyumlu)"
+              title={t("applications.cv.templateTitle")}
               onChange={(e) =>
                 ApplyService.SetTemplate(jobId, e.target.value)
                   .then((v) => {
@@ -240,16 +242,16 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
                   .catch((err) => setError(errText(err)))
               }
             >
-              <option value="classic">Klasik</option>
-              <option value="modern">Modern (vurgu çizgili)</option>
+              <option value="classic">{t("applications.cv.classic")}</option>
+              <option value="modern">{t("applications.cv.modern")}</option>
             </select>
             {rendering && <Loader2 size={12} className="animate-spin" />}
-            {pages > 1 && <Badge tone="danger">{pages} sayfa</Badge>}
+            {pages > 1 && <Badge tone="danger">{t("applications.cv.pages", { count: pages })}</Badge>}
           </div>
           {warning && <p className="text-[12px] text-warning">{warning}</p>}
           {previewErr && <p className="selectable text-[13px] text-risk">{previewErr}</p>}
           {images.map((src, i) => (
-            <img key={i} src={src} alt={`CV sayfa ${i + 1}`} className="w-full rounded-xs border border-grid bg-white" draggable={false} />
+            <img key={i} src={src} alt={t("applications.cv.pageAlt", { n: i + 1 })} className="w-full rounded-xs border border-grid bg-white" draggable={false} />
           ))}
         </div>
       </ScrollArea>

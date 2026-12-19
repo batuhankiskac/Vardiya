@@ -5,6 +5,7 @@ import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
+import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { CopyButton } from "../../components/CopyButton";
@@ -21,6 +22,7 @@ interface Props {
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+  const t = useT();
   const [text, setText] = useState(view.letter?.text ?? "");
   const [note, setNote] = useState(view.letter?.note ?? "");
   const [saving, setSaving] = useState(false);
@@ -31,7 +33,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
   // Regeneration remounts this tab (key), so the initial state is enough; saves keep the draft.
   useEffect(() => {
     if (text === baseline.current) return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       const my = ++seq.current;
       setSaving(true);
       ApplyService.SaveLetter(jobId, text)
@@ -44,7 +46,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .catch((e) => my === seq.current && setError(errText(e)))
         .finally(() => my === seq.current && setSaving(false));
     }, 800);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [text, jobId, onView]);
 
   const words = wordCount(text);
@@ -52,28 +54,28 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
     <ScrollArea className="flex-1">
       <div className="max-w-[760px] space-y-3 px-6 py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[18px] font-bold">Ön yazı</h2>
-          {view.letter?.edited && <Badge tone="neutral">Düzenlendi</Badge>}
+          <h2 className="text-[18px] font-bold">{t("applications.letter.title")}</h2>
+          {view.letter?.edited && <Badge tone="neutral">{t("applications.shared.edited")}</Badge>}
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
           <CopyButton text={text} />
-          <ConfirmButton needsConfirm={!!view.letter?.edited || text !== (view.letter?.text ?? "")} disabled={busy} warn="Yazdığın metin silinir." onConfirm={() => onRegenerate(note)}>
+          <ConfirmButton needsConfirm={!!view.letter?.edited || text !== (view.letter?.text ?? "")} disabled={busy} warn={t("applications.letter.editsLost")} onConfirm={() => onRegenerate(note)}>
             <RotateCcw size={12} />
-            {text.trim() ? "Yeniden yaz" : "Ön yazı oluştur"}
+            {text.trim() ? t("applications.letter.rewrite") : t("applications.letter.create")}
           </ConfirmButton>
         </div>
         <label className="block">
-          <span className="text-[12px] text-muted">Motivasyon notun (isteğe bağlı, kendi cümlen: ön yazıda yalnızca bundan ve ilandaki somut ayrıntılardan yararlanılır)</span>
-          <Input className="mt-1" value={note} placeholder="Örn. Bu pozisyonda çalışmak istiyorum çünkü ..." onChange={(e) => setNote(e.target.value)} />
+          <span className="text-[12px] text-muted">{t("applications.letter.noteLabel")}</span>
+          <Input className="mt-1" value={note} placeholder={t("applications.letter.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
         </label>
         {error && <p className="selectable text-[13px] text-risk">{error}</p>}
-        <TextArea rows={16} value={text} placeholder="Ön yazı henüz yok." onChange={(e) => setText(e.target.value)} className="leading-relaxed" />
+        <TextArea rows={16} value={text} placeholder={t("applications.letter.placeholder")} onChange={(e) => setText(e.target.value)} className="leading-relaxed" />
         <div className="flex items-center gap-3 text-[12px]">
-          <span className={cn(words > 250 ? "text-danger" : words > 200 ? "text-warning" : "text-muted")}>{words} kelime</span>
-          <span className="text-subtle">sınır 250</span>
+          <span className={cn(words > 250 ? "text-danger" : words > 200 ? "text-warning" : "text-muted")}>{t("applications.letter.words", { count: words })}</span>
+          <span className="text-subtle">{t("applications.letter.limit", { count: 250 })}</span>
           {(view.letter?.factIds ?? []).length > 0 && (
             <span className="flex flex-wrap items-center gap-1 text-subtle">
-              Dayandığı olgular:
+              {t("applications.shared.basedOn")}
               {(view.letter.factIds ?? []).map((id) => (
                 <code key={id} className="rounded-xs bg-hover px-1 text-[12px] text-muted">
                   {id}
@@ -83,7 +85,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
           )}
         </div>
         <Flags flags={view.letterFlags} />
-        {(view.letterFlags ?? []).length === 0 && text.trim() && <p className="text-[12px] text-success">Doğrulayıcı: desteksiz sayı, teknoloji veya jenerik ifade bulunmadı.</p>}
+        {(view.letterFlags ?? []).length === 0 && text.trim() && <p className="text-[12px] text-success">{t("applications.letter.validatorOk")}</p>}
       </div>
     </ScrollArea>
   );

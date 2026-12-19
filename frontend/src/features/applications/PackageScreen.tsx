@@ -7,6 +7,7 @@ import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
+import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
@@ -24,7 +25,7 @@ type Tab = "cv" | "letter" | "answers" | "keywords" | "ats" | "export";
 
 const open = (url: string) => url && SystemService.OpenURL(url).catch((e) => console.error(e));
 
-const statusLabel: Record<string, string> = { draft: "Taslak", ready: "Hazır", applied: "Başvuruldu" };
+const statusKey = { draft: "applications.list.statusDraft", ready: "applications.list.statusReady", applied: "applications.list.statusApplied" } as const;
 
 interface Props {
   jobId: number;
@@ -49,6 +50,7 @@ function useApplyProgress(jobId: number): ApplyProgressData | null {
 }
 
 export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
+  const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
   const [view, setView] = useState<apply.View | null | undefined>(undefined);
   const [status, setStatus] = useState<ApplyStatus | null>(null);
@@ -112,7 +114,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
     setError("");
     ApplyService.SavePDF(jobId)
       .then((path) => {
-        if (path) setMsg("PDF kaydedildi: " + path);
+        if (path) setMsg(t("applications.pkg.pdfSaved", { path }));
         onChanged();
       })
       .catch((e) => setError(errText(e)))
@@ -121,41 +123,41 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
 
   const reveal = () => ApplyService.RevealFolder(jobId).catch((e) => setError(errText(e)));
 
-  const title = job ? `${job.company}: ${job.title}` : "Başvuru paketi";
+  const title = job ? `${job.company}: ${job.title}` : t("applications.pkg.title");
   const j = view?.job ?? (job ? { url: job.url, applyUrl: job.applyUrl } : null);
 
   const header = (
     <div className="shrink-0">
       <div className={cn("flex items-center gap-3 px-6", headerClass)} style={dragStyle}>
         <div className="flex min-w-0 flex-1 items-center gap-3" style={noDragStyle}>
-          <Button size="sm" variant="ghost" onClick={onBack} title="Başvuru listesine dön">
+          <Button size="sm" variant="ghost" onClick={onBack} title={t("applications.pkg.back")}>
             <ArrowLeft size={13} />
-            Başvurular
+            {t("applications.pkg.backLabel")}
           </Button>
           <div className="min-w-0">
             {job && <div className="truncate text-[12px] font-semibold text-muted">{job.company}</div>}
-            <h1 className="selectable truncate text-[18px] leading-tight font-[750] tracking-tight">{job ? job.title : "Başvuru paketi"}</h1>
+            <h1 className="selectable truncate text-[18px] leading-tight font-[750] tracking-tight">{job ? job.title : t("applications.pkg.title")}</h1>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {view && <Badge tone={view.status === "applied" ? "success" : view.status === "ready" ? "accent" : "neutral"}>{statusLabel[view.status] ?? view.status}</Badge>}
-            {view && <Badge tone="outline">{view.lang === "tr" ? "Türkçe" : "English"}</Badge>}
-            {view && <Badge tone="outline" title="Bu paketin oluşturulduğu profil varyantı">{variantLabel(view.profileVariant)}</Badge>}
-            {view?.stale && <Badge tone="warning">Profil değişti</Badge>}
-            {view && view.flagErrors > 0 && <Badge tone="danger">{view.flagErrors} doğrulanmamış</Badge>}
-            {view && view.flagWarns > 0 && <Badge tone="warning">{view.flagWarns} uyarı</Badge>}
+            {view && <Badge tone={view.status === "applied" ? "success" : view.status === "ready" ? "accent" : "neutral"}>{view.status in statusKey ? t(statusKey[view.status as keyof typeof statusKey]) : view.status}</Badge>}
+            {view && <Badge tone="outline">{view.lang === "tr" ? t("applications.lang.tr") : t("applications.lang.en")}</Badge>}
+            {view && <Badge tone="outline" title={t("applications.pkg.variantTitle")}>{variantLabel(view.profileVariant)}</Badge>}
+            {view?.stale && <Badge tone="warning">{t("applications.pkg.stale")}</Badge>}
+            {view && view.flagErrors > 0 && <Badge tone="danger">{t("applications.pkg.unverified", { count: view.flagErrors })}</Badge>}
+            {view && view.flagWarns > 0 && <Badge tone="warning">{t("applications.pkg.warnings", { count: view.flagWarns })}</Badge>}
           </div>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-1.5 border-t border-grid bg-paper px-6 py-1.5">
         {job && (
           <>
-            <Button size="sm" variant="ghost" onClick={() => setDialog("interview")} title="Olası sorular ve profiline dayalı cevap taslakları">
+            <Button size="sm" variant="ghost" onClick={() => setDialog("interview")} title={t("applications.pkg.interviewTitle")}>
               <MessageSquareText size={12} />
-              Mülakat hazırlığı
+              {t("applications.pkg.interview")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setDialog("company")} title="Şirketin havuzdaki ilanları, geçmişin ve notların">
+            <Button size="sm" variant="ghost" onClick={() => setDialog("company")} title={t("applications.pkg.companyTitle")}>
               <Building2 size={12} />
-              Şirket
+              {t("applications.pkg.company")}
             </Button>
             <InterviewDialog jobId={jobId} title={title} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
             <CompanyDialog jobId={jobId} open={dialog === "company"} onClose={() => setDialog(null)} />
@@ -164,41 +166,41 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         {view && j?.url && (
           <Button size="sm" variant="ghost" onClick={() => open(j.url)}>
             <ExternalLink size={12} />
-            İlana git
+            {t("applications.pkg.goPosting")}
           </Button>
         )}
         {view && j?.applyUrl && j.applyUrl !== j.url && (
           <Button size="sm" variant="ghost" onClick={() => open(j.applyUrl)}>
             <Send size={12} />
-            Başvuru sayfası
+            {t("applications.pkg.applyPage")}
           </Button>
         )}
         {view && (
           <div className="ml-auto flex items-center gap-1.5">
             <Button size="sm" variant="outline" disabled={busy} onClick={savePDF}>
               <Download size={12} />
-              PDF'i kaydet
+              {t("applications.pkg.savePdf")}
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={reveal}>
               <FolderOpen size={12} />
-              Klasörde göster
+              {t("applications.pkg.reveal")}
             </Button>
             {view.status === "applied" ? (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setApplication("ready")} title="Başvuruldu işaretini geri al">
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setApplication("ready")} title={t("applications.pkg.undoApplied")}>
                 <Undo2 size={12} />
-                Geri al
+                {t("applications.pkg.undo")}
               </Button>
             ) : (
               <>
                 {view.status === "draft" && (
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => setApplication("ready")}>
                     <Check size={12} />
-                    Hazır olarak işaretle
+                    {t("applications.pkg.markReady")}
                   </Button>
                 )}
-                <Button size="sm" variant="primary" disabled={busy} onClick={() => setApplication("applied")} title="Başvuruyu kendin yaptıktan sonra işaretle; uygulama hiçbir şey göndermez">
+                <Button size="sm" variant="primary" disabled={busy} onClick={() => setApplication("applied")} title={t("applications.pkg.appliedTitle")}>
                   <Check size={12} />
-                  Başvurdum
+                  {t("applications.pkg.applied")}
                 </Button>
               </>
             )}
@@ -216,16 +218,15 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         {header}
         <ScrollArea className="flex-1">
           <div className="max-w-[640px] space-y-4 px-6 py-8">
-            <h2 className="text-[18px] font-bold">Başvuru paketi hazırla</h2>
+            <h2 className="text-[18px] font-bold">{t("applications.pkg.prepare")}</h2>
             <p className="text-[13px] text-muted">
-              Profilindeki olgulardan bu ilana uygun bir tek sayfalık CV, ön yazı ve form cevapları taslağı üretilir. Her cümle bir profil olgusuna bağlanır; uydurma sayı, teknoloji ve tarihler işaretlenir.
-              Hiçbir şey gönderilmez: başvuruyu sen yaparsın.
+              {t("applications.pkg.intro")}
             </p>
             {status && !status.hasProfile && (
               <div className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
-                Profilin boş; paket profil olgularından üretilir.{" "}
+                {t("applications.pkg.emptyProfile")}{" "}
                 <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={onOpenProfile}>
-                  Profili doldur
+                  {t("applications.pkg.fillProfile")}
                 </button>
               </div>
             )}
@@ -233,34 +234,34 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
               <div className="selectable border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
                 {status!.typstError}{" "}
                 <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={onOpenSettings}>
-                  Ayarlar'da düzelt
+                  {t("applications.pkg.fixInSettings")}
                 </button>
               </div>
             )}
             <div className="flex items-end gap-3">
               <label className="flex flex-col gap-1">
-                <span className="text-[12px] text-muted">Dil</span>
+                <span className="text-[12px] text-muted">{t("applications.pkg.language")}</span>
                 <select className="h-8 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] focus:border-lacivert" value={lang} onChange={(e) => setLang(e.target.value)}>
-                  <option value="en">English</option>
-                  <option value="tr">Türkçe</option>
+                  <option value="en">{t("applications.lang.en")}</option>
+                  <option value="tr">{t("applications.lang.tr")}</option>
                 </select>
               </label>
-              <span className="pb-1.5 text-[12px] text-subtle">İlan dili: {job?.language === "tr" ? "Türkçe" : job?.language === "en" ? "English" : "belirsiz"}</span>
+              <span className="pb-1.5 text-[12px] text-subtle">{t("applications.pkg.postingLang", { lang: job?.language === "tr" ? t("applications.lang.tr") : job?.language === "en" ? t("applications.lang.en") : t("applications.pkg.unknown") })}</span>
             </div>
             <label className="block">
-              <span className="text-[12px] text-muted">Motivasyon notun (isteğe bağlı)</span>
-              <TextArea rows={2} className="mt-1" value={note} placeholder="Ön yazıda kullanılacak, kendi cümlen. Boş bırakırsan genel bir motivasyon cümlesi yazılmaz." onChange={(e) => setNote(e.target.value)} />
+              <span className="text-[12px] text-muted">{t("applications.pkg.noteLabel")}</span>
+              <TextArea rows={2} className="mt-1" value={note} placeholder={t("applications.pkg.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
             </label>
             {error && <p className="selectable text-[13px] text-risk">{error}</p>}
             <div className="flex items-center gap-3">
               <Button variant="primary" disabled={busy || !job || (status ? !status.hasProfile : false)} onClick={generate}>
                 {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                Paket oluştur
+                {t("applications.pkg.generate")}
               </Button>
               {busy && (
                 <span className="flex flex-col text-[12px] text-muted">
-                  <span>{progress ? `${progress.stage} (${progress.step}/${progress.total})` : "Başlıyor…"}</span>
-                  <span>Kaliteli modelle birkaç dakika sürebilir.</span>
+                  <span>{progress ? `${progress.stage} (${progress.step}/${progress.total})` : t("applications.pkg.starting")}</span>
+                  <span>{t("applications.pkg.mayTakeMinutes")}</span>
                 </span>
               )}
             </div>
@@ -276,7 +277,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         {header}
         <div className="flex flex-1 items-center justify-center text-[13px] text-subtle">
           <Loader2 size={14} className="mr-2 animate-spin" />
-          Yükleniyor…
+          {t("common.loading")}
         </div>
       </div>
     );
@@ -284,11 +285,11 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
 
   const tabs: Array<{ id: Tab; label: string; badge?: number }> = [
     { id: "cv", label: "CV", badge: (view.bulletViews ?? []).reduce((n, b) => n + (b.flags ?? []).length, 0) },
-    { id: "letter", label: "Ön yazı", badge: (view.letterFlags ?? []).length },
-    { id: "answers", label: "Form cevapları", badge: (view.answerViews ?? []).reduce((n, a) => n + (a.flags ?? []).length, 0) },
-    { id: "keywords", label: "Eksik anahtar kelimeler", badge: (view.keywords ?? []).filter((k) => k.status === "missing").length },
-    { id: "ats", label: "ATS kontrolü" },
-    { id: "export", label: "Dışa aktar" },
+    { id: "letter", label: t("applications.letter.title"), badge: (view.letterFlags ?? []).length },
+    { id: "answers", label: t("applications.answers.title"), badge: (view.answerViews ?? []).reduce((n, a) => n + (a.flags ?? []).length, 0) },
+    { id: "keywords", label: t("applications.pkg.tabKeywords"), badge: (view.keywords ?? []).filter((k) => k.status === "missing").length },
+    { id: "ats", label: t("applications.ats.title") },
+    { id: "export", label: t("applications.pkg.tabExport") },
   ];
 
   return (
@@ -300,13 +301,13 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
           className="h-9"
           value={tab}
           onChange={setTab}
-          items={tabs.map((t) => ({
-            id: t.id,
-            label: t.label,
+          items={tabs.map((tb) => ({
+            id: tb.id,
+            label: tb.label,
             // Flags to review need the user: hi-vis count.
-            badge: t.badge ? (
-              <span className="rounded-xs bg-hivis px-1 text-[11px] font-semibold text-hivis-ink" title={`${t.badge} işaret gözden geçirilmeli`}>
-                {t.badge}
+            badge: tb.badge ? (
+              <span className="rounded-xs bg-hivis px-1 text-[11px] font-semibold text-hivis-ink" title={t("applications.pkg.flagsToReview", { count: tb.badge })}>
+                {tb.badge}
               </span>
             ) : undefined,
           }))}
@@ -315,7 +316,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         {busy && (
           <span className="flex items-center gap-1.5 text-[12px] text-muted">
             <Loader2 size={12} className="animate-spin" />
-            {progress ? `${progress.stage} (${progress.step}/${progress.total})` : "Çalışıyor…"}
+            {progress ? `${progress.stage} (${progress.step}/${progress.total})` : t("applications.pkg.working")}
           </span>
         )}
       </div>
@@ -323,7 +324,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
         <div className="shrink-0 space-y-1 px-6 pt-2 text-[13px]">
           {error && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-risk">{error}</div>}
           {msg && <div className="selectable border-l-2 border-lacivert bg-accent-soft px-3 py-1.5">{msg}</div>}
-          {view.stale && <div className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-warning">Profilin bu paket oluşturulduktan sonra değişti. İstersen CV'yi yeniden oluştur; düzenlemelerin yeniden oluşturulan bölümde silinir.</div>}
+          {view.stale && <div className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-warning">{t("applications.pkg.staleHint")}</div>}
         </div>
       )}
       <div className="flex min-h-0 flex-1">
