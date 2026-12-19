@@ -20,7 +20,7 @@ export interface CLIInfo {
     "preset": string;
 
     /**
-     * what has not been verified, if anything
+     * what has not been verified, if anything (message text in DetectCLIs output, a message key inside CLISpecs)
      */
     "unchecked": string;
 }
