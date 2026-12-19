@@ -5,6 +5,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
+import { EmptyState } from "../../components/EmptyState";
 import { Sparkline, Stat } from "./charts";
 
 const scopes = [
@@ -17,6 +18,7 @@ interface Props {
   active: boolean;
   /** Open the learning plan of a skill (switches tab and generates). */
   onPlan: (skill: string, demand: number) => void;
+  onOpenInbox?: () => void;
 }
 
 function Trend({ s }: { s: insights.SkillStat }) {
@@ -33,7 +35,7 @@ function Trend({ s }: { s: insights.SkillStat }) {
   );
 }
 
-export function SkillsTab({ active, onPlan }: Props) {
+export function SkillsTab({ active, onPlan, onOpenInbox }: Props) {
   const [scope, setScope] = useState("prefs");
   const [topN, setTopN] = useState(50);
   const [rep, setRep] = useState<insights.DemandReport | null>(null);
@@ -84,12 +86,28 @@ export function SkillsTab({ active, onPlan }: Props) {
 
       {rep && (
         <>
+          {rep.withSkills === 0 && (
+            <div className="flex min-h-[260px]">
+              {rep.scope === "top" && rep.jobs === 0 ? (
+                <EmptyState
+                  title="Henüz puanlanmış ilan yok"
+                  hint="Bu kapsam puanlanmış ilanlardan okur. Gelen Kutusu'nda “Eşleştir” ile ilanlara puan ver."
+                  action={onOpenInbox ? { label: "Gelen Kutusu'na git", onClick: onOpenInbox } : undefined}
+                />
+              ) : (
+                <EmptyState
+                  title={rep.jobs === 0 ? "Bu kapsamda ilan yok" : "İlanların yetenekleri henüz çıkarılmamış"}
+                  hint={rep.jobs === 0 ? "Kapsamı genişlet ya da Gelen Kutusu'ndan ilan çek." : `${rep.jobs.toLocaleString("tr-TR")} ilan var; Gelen Kutusu'nda “Ayrıştır” ile aranan yetenekleri çıkar, burada sayılır.`}
+                  action={onOpenInbox ? { label: "Gelen Kutusu'na git", onClick: onOpenInbox } : undefined}
+                />
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-6">
             <Stat label="Kapsamdaki ilan" value={rep.jobs} />
             <Stat label="Yeteneği ayrıştırılmış" value={rep.withSkills} hint={rep.jobs > rep.withSkills ? "Gelen Kutusu'ndan ayrıştır" : undefined} />
             <Stat label="Farklı yetenek" value={skills.length} />
           </div>
-          {rep.scope === "top" && rep.jobs === 0 && <p className="text-[13px] text-muted">Henüz puanlanmış ilan yok: Gelen Kutusu'nda "Eşleştir" çalıştır.</p>}
           {!rep.hasProfile && <p className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px] text-warning">Profilin boş: hangi yeteneklere sahip olduğun karşılaştırılamıyor.</p>}
 
           {rep.hasProfile && (rep.missing ?? []).length > 0 && (

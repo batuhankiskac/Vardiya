@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
@@ -72,6 +73,12 @@ type Today struct {
 	Programs          []ProgramItem `json:"programs"`
 	Autopilot         Status        `json:"autopilot"`
 	Since             Since         `json:"since"`
+	// Unscored counts open, untriaged jobs never matched; UnscoredEligible is
+	// how many of them pass the hard filters (checked on the newest
+	// UnscoredScanCap). HasProfile false means matching cannot start yet.
+	Unscored         int  `json:"unscored"`
+	UnscoredEligible int  `json:"unscoredEligible"`
+	HasProfile       bool `json:"hasProfile"`
 }
 
 const (
@@ -166,7 +173,7 @@ func DueSoon(ctx context.Context, st *store.Store, now time.Time) (model.Deadlin
 }
 
 // BuildToday assembles the screen. status comes from Runner.Status.
-func BuildToday(ctx context.Context, st *store.Store, status Status, now time.Time) (Today, error) {
+func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, status Status, now time.Time) (Today, error) {
 	t := Today{GeneratedAt: model.FormatTime(now), Threshold: status.Threshold, Autopilot: status, Programs: []ProgramItem{}}
 	var err error
 	if t.Matches, err = TopMatches(ctx, st, model.FormatTime(now.Add(-matchWindow)), status.Threshold, matchLimit, true, now); err != nil {
@@ -175,6 +182,12 @@ func BuildToday(ctx context.Context, st *store.Store, status Status, now time.Ti
 	if t.Deadlines, err = DueSoon(ctx, st, now); err != nil {
 		return t, err
 	}
-	t.Since, err = SinceYesterday(ctx, st, now)
+	if t.Since, err = SinceYesterday(ctx, st, now); err != nil {
+		return t, err
+	}
+	var eligible []int64
+	t.Unscored, eligible, err = UnscoredEligible(ctx, st, prof, now)
+	t.UnscoredEligible = len(eligible)
+	t.HasProfile = prof != nil && !prof.Empty()
 	return t, err
 }

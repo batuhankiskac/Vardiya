@@ -139,7 +139,7 @@ func TestBuildToday(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	st := seedWeek(t, now)
 	// The Python job was saved in seedWeek, so only the untriaged high match remains in the list.
-	today, err := BuildToday(ctx, st, Status{Threshold: 60}, now)
+	today, err := BuildToday(ctx, st, nil, Status{Threshold: 60}, now)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/match"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
@@ -28,7 +29,11 @@ func NewTodayService(st *store.Store, r *autopilot.Runner) *TodayService {
 
 // Get assembles the Bugün screen.
 func (s *TodayService) Get(ctx context.Context) (autopilot.Today, error) {
-	return autopilot.BuildToday(ctx, s.store, s.runner.Status(ctx), time.Now())
+	var prof *profile.Profile
+	if s.runner.Profile != nil {
+		prof, _ = s.runner.Profile() // a missing profile just disables the scoring offer
+	}
+	return autopilot.BuildToday(ctx, s.store, prof, s.runner.Status(ctx), time.Now())
 }
 
 // DigestExport is the outcome of "Haftalık özet". Path is empty when the user cancelled.

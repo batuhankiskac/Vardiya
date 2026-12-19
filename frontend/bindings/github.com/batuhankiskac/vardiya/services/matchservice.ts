@@ -81,6 +81,16 @@ export function StartFiltered(filter: model$0.JobFilter, force: boolean): $Cance
 }
 
 /**
+ * StartUnscored matches the open, untriaged jobs that were never scored and
+ * pass the hard filters (the "Bugün" next-step button). It goes through the
+ * same engine run as "Eşleştir": local prefilter, then the best topN go to the
+ * provider. Returns how many jobs it will look at.
+ */
+export function StartUnscored(): $CancellablePromise<number> {
+    return $Call.ByID(2629413748);
+}
+
+/**
  * Status reports the profile and result counts.
  */
 export function Status(): $CancellablePromise<$models.MatchStatus> {
