@@ -28,3 +28,6 @@ coverage.out
 Thumbs.db
 .idea/
 .vscode/
+
+# local release artifacts (scripts/release.sh)
+/dist/

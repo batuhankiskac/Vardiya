@@ -1,0 +1,49 @@
+# Homebrew cask for Vardiya, served from this repository as a tap:
+#   brew tap batuhankiskac/vardiya https://github.com/batuhankiskac/Vardiya
+#   brew install --cask vardiya
+#
+# Maintainer notes:
+# - scripts/release.sh rewrites `version` and `sha256` after building the
+#   macOS zip; do not edit them by hand during a release.
+# - The build is arm64 only (Apple silicon) and not code-signed, so the
+#   quarantine flag is removed after install; without that Gatekeeper refuses
+#   to open the app. Drop the postflight once releases are signed/notarized.
+# - The zip contains `vardiya.app` (lower case, Wails output name); it is
+#   installed as `Vardiya.app` so Spotlight/Launchpad show the product name.
+cask "vardiya" do
+  version "0.8.0"
+  sha256 "98db7e47707cd97e6bd7e9bc2b8e16cc9689185670104c9514f18437b89f6145"
+
+  url "https://github.com/batuhankiskac/Vardiya/releases/download/v#{version}/Vardiya-v#{version}-macos.zip"
+  name "Vardiya"
+  desc "Local-first job search app: collect postings, match them to your profile"
+  homepage "https://github.com/batuhankiskac/Vardiya"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on arch: :arm64
+  depends_on macos: ">= :monterey"
+
+  app "vardiya.app", target: "Vardiya.app"
+
+  postflight do
+    system_command "/usr/bin/xattr",
+                   args: ["-dr", "com.apple.quarantine", "#{appdir}/Vardiya.app"],
+                   sudo: false
+  end
+
+  zap trash: [
+    "~/Library/Application Support/Vardiya",
+    "~/Library/Caches/com.batuhankiskac.vardiya",
+    "~/Library/Preferences/com.batuhankiskac.vardiya.plist",
+    "~/Library/WebKit/com.batuhankiskac.vardiya",
+  ]
+
+  caveats <<~EOS
+    Vardiya is not code-signed yet; the cask removes the quarantine flag so
+    macOS lets it open. Your data stays in ~/Library/Application Support/Vardiya.
+  EOS
+end

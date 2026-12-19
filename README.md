@@ -1,6 +1,6 @@
 # Vardiya
 
-> **Türkçe özet:** Vardiya, Türkiye'de iş arayan herkes için (hemşire, muhasebeci, öğretmen, satış danışmanı, depo çalışanı, tasarımcı, yazılımcı, öğrenci, yeni mezun, deneyimli ya da kariyer değiştiren) yerel çalışan bir masaüstü iş arama uygulamasıdır. İlanları herkese açık kaynaklardan tek bir yerel havuzda toplar, profiline göre sıralar, neden uyduğunu (ya da uymadığını) gösterir ve istersen başvuru paketini (CV, ön yazı, form cevapları) hazırlar. **Başvuruyu hep sen gönderirsin**; verilerin bilgisayarında kalır, API anahtarların işletim sisteminin anahtarlığında durur. Arayüz Türkçedir. Kurulum için [Releases](../../releases) sayfasına bakın.
+> **Türkçe özet:** Vardiya, Türkiye'de iş arayan herkes için (hemşire, muhasebeci, öğretmen, satış danışmanı, depo çalışanı, tasarımcı, yazılımcı, öğrenci, yeni mezun, deneyimli ya da kariyer değiştiren) yerel çalışan bir masaüstü iş arama uygulamasıdır. İlanları herkese açık kaynaklardan tek bir yerel havuzda toplar, profiline göre sıralar, neden uyduğunu (ya da uymadığını) gösterir ve istersen başvuru paketini (CV, ön yazı, form cevapları) hazırlar. **Başvuruyu hep sen gönderirsin**; verilerin bilgisayarında kalır, API anahtarların işletim sisteminin anahtarlığında durur. Arayüz Türkçedir. Kurulum: macOS'ta `brew tap batuhankiskac/vardiya https://github.com/batuhankiskac/Vardiya && brew install --cask vardiya`, ya da [Releases](../../releases) sayfasından indirin.
 
 A local-first desktop app for anyone in Turkey searching for a job: any profession, any career stage.
 
@@ -30,8 +30,17 @@ yourself. The UI is in Turkish.
 
 ## Install
 
-Download the latest build for macOS or Windows from the [Releases](../../releases) page. Builds are not code-signed yet:
-on macOS right-click → Open the first time; on Windows choose "More info → Run anyway" in SmartScreen.
+**macOS (Apple silicon) with Homebrew:**
+
+```bash
+brew tap batuhankiskac/vardiya https://github.com/batuhankiskac/Vardiya
+brew install --cask vardiya
+```
+
+`brew upgrade --cask vardiya` updates it later. Or download the latest build for macOS or Windows from the
+[Releases](../../releases) page. Builds are not code-signed yet: on macOS right-click → Open the first time
+(the Homebrew cask handles this for you); on Windows choose "More info → Run anyway" in SmartScreen.
+Intel Macs are not supported by the prebuilt app yet; build from source instead.
 On first launch a short wizard asks where you are in your career, what you are looking for and (optionally) connects an AI provider.
 
 ## Build from source
