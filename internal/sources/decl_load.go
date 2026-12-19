@@ -2,7 +2,6 @@ package sources
 
 import (
 	"embed"
-	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -10,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -64,7 +64,7 @@ func LoadDeclared(bundled fs.FS, userDir string) *DeclCatalog {
 		}
 		if err == nil {
 			if prev, dup := seen[d.ID]; dup {
-				err = fmt.Errorf("id %q is already used by %s", d.ID, prev)
+				err = i18n.Errorf("sources.decl.idInUse", d.ID, prev)
 			}
 		}
 		if err != nil {
@@ -93,11 +93,11 @@ func LoadDeclared(bundled fs.FS, userDir string) *DeclCatalog {
 				continue
 			}
 			if count++; count > declMaxFiles {
-				add(name, DeclOriginUser, nil, fmt.Errorf("skipped: more than %d definition files", declMaxFiles))
+				add(name, DeclOriginUser, nil, i18n.Errorf("sources.decl.tooManyFiles", declMaxFiles))
 				continue
 			}
 			if !de.Type().IsRegular() { // no symlinks, no directories
-				add(name, DeclOriginUser, nil, fmt.Errorf("not a regular file"))
+				add(name, DeclOriginUser, nil, i18n.Errorf("sources.decl.notRegularFile"))
 				continue
 			}
 			b, rerr := readLimited(filepath.Join(userDir, name))

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -59,7 +59,7 @@ func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, e
 			}
 			items, err := a.items(body)
 			if err != nil {
-				return Result{}, fmt.Errorf("%s: %w", target, err)
+				return Result{}, fmt.Errorf(i18n.L("sources.decl.targetErr"), target, err)
 			}
 			rawItems += len(items)
 			added := 0
@@ -83,7 +83,7 @@ func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, e
 		}
 	}
 	if rawItems > 0 && len(res.Jobs) == 0 {
-		return Result{}, errors.New("items were found but none had a usable title and URL; check the fields mapping")
+		return Result{}, i18n.Errorf("sources.decl.noUsableItems")
 	}
 	return res, nil
 }
@@ -92,7 +92,7 @@ func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, e
 // http(s) because net/http only follows those.
 func (a *Declarative) get(ctx context.Context, c Doer, target string) ([]byte, error) {
 	if err := checkHTTPURL(target); err != nil {
-		return nil, fmt.Errorf("%s: %w", target, err)
+		return nil, fmt.Errorf(i18n.L("sources.decl.targetErr"), target, err)
 	}
 	hr, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
@@ -122,7 +122,7 @@ func (a *Declarative) get(ctx context.Context, c Doer, target string) ([]byte, e
 		return nil, err
 	}
 	if len(b) > DeclMaxBody {
-		return nil, fmt.Errorf("response of %s is larger than %d MB", target, DeclMaxBody>>20)
+		return nil, i18n.Errorf("sources.decl.responseTooLarge", target, DeclMaxBody>>20)
 	}
 	return b, nil
 }
@@ -264,19 +264,19 @@ func jsonItems(body []byte, path string) ([]declItem, error) {
 	dec.UseNumber() // keeps large numeric ids exact
 	var root any
 	if err := dec.Decode(&root); err != nil {
-		return nil, fmt.Errorf("decode JSON: %w", err)
+		return nil, fmt.Errorf(i18n.L("sources.decl.decodeJson"), err)
 	}
 	node := root
 	if p := strings.TrimSpace(path); p != "" {
 		vals := jsonPath(root, strings.Split(p, "."))
 		if len(vals) != 1 {
-			return nil, fmt.Errorf("items path %q not found in the response", p)
+			return nil, i18n.Errorf("sources.decl.itemsPathMissing", p)
 		}
 		node = vals[0]
 	}
 	arr, ok := node.([]any)
 	if !ok {
-		return nil, fmt.Errorf("items path %q is not an array", path)
+		return nil, i18n.Errorf("sources.decl.itemsPathNotArray", path)
 	}
 	out := make([]declItem, 0, len(arr))
 	for _, e := range arr {
@@ -358,7 +358,7 @@ func rssItems(body []byte) ([]declItem, error) {
 	dec := xml.NewDecoder(bytes.NewReader(body))
 	dec.Strict = false
 	if t := bytes.TrimSpace(body); len(t) == 0 || t[0] != '<' {
-		return nil, errors.New("response is not XML")
+		return nil, i18n.Errorf("sources.decl.notXml")
 	}
 	var stack []*xmlNode
 	var items []declItem
@@ -368,7 +368,7 @@ func rssItems(body []byte) ([]declItem, error) {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("decode XML: %w", err)
+			return nil, fmt.Errorf(i18n.L("sources.decl.decodeXml"), err)
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:

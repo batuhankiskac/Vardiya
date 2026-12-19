@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"gopkg.in/yaml.v3"
 )
@@ -78,13 +79,13 @@ func (p *Paths) UnmarshalYAML(n *yaml.Node) error {
 	case yaml.SequenceNode:
 		for _, c := range n.Content {
 			if c.Kind != yaml.ScalarNode {
-				return fmt.Errorf("line %d: a field mapping must be a path or a list of paths", c.Line)
+				return fmt.Errorf(i18n.L("sources.decl.fieldMappingShape"), c.Line)
 			}
 			*p = append(*p, c.Value)
 		}
 		return nil
 	}
-	return fmt.Errorf("line %d: a field mapping must be a path or a list of paths", n.Line)
+	return fmt.Errorf(i18n.L("sources.decl.fieldMappingShape"), n.Line)
 }
 
 // DefFields maps RawJob fields to paths in an item. For json a path is a dot
@@ -132,13 +133,13 @@ var (
 // errors so typos do not silently do nothing.
 func ParseDef(b []byte) (*Def, error) {
 	if len(b) > DeclMaxFileBytes {
-		return nil, fmt.Errorf("file is larger than %d KB", DeclMaxFileBytes>>10)
+		return nil, i18n.Errorf("sources.decl.fileTooLarge", DeclMaxFileBytes>>10)
 	}
 	var d Def
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	dec.KnownFields(true)
 	if err := dec.Decode(&d); err != nil {
-		return nil, fmt.Errorf("invalid YAML: %w", err)
+		return nil, fmt.Errorf(i18n.L("sources.decl.invalidYaml"), err)
 	}
 	if err := d.Validate(); err != nil {
 		return nil, err
@@ -153,78 +154,78 @@ func (d *Def) Validate() error {
 	d.Kind = strings.ToLower(strings.TrimSpace(d.Kind))
 	d.Pack = strings.ToLower(strings.TrimSpace(d.Pack))
 	if !reDeclID.MatchString(d.ID) {
-		return fmt.Errorf("id %q must be 2-40 characters of a-z, 0-9 and '-' and start with a letter or digit", d.ID)
+		return i18n.Errorf("sources.decl.badId", d.ID)
 	}
 	if d.Name == "" {
-		return fmt.Errorf("name is required")
+		return i18n.Errorf("sources.decl.nameRequired")
 	}
 	if d.Pack != "" && d.Pack != model.PackTech && d.Pack != model.PackPublic {
-		return fmt.Errorf("pack %q must be empty, %q or %q", d.Pack, model.PackTech, model.PackPublic)
+		return i18n.Errorf("sources.decl.badPack", d.Pack, model.PackTech, model.PackPublic)
 	}
 	if d.Homepage != "" {
 		if err := checkHTTPURL(d.Homepage); err != nil {
-			return fmt.Errorf("homepage: %w", err)
+			return fmt.Errorf(i18n.L("sources.decl.homepage"), err)
 		}
 	}
 	switch d.Kind {
 	case "json", "rss":
 	case "html":
-		return fmt.Errorf("kind \"html\" is not supported (no CSS selector library); use \"json\" or \"rss\", or write a Go adapter")
+		return i18n.Errorf("sources.decl.htmlKind")
 	default:
-		return fmt.Errorf("kind %q must be \"json\" or \"rss\"", d.Kind)
+		return i18n.Errorf("sources.decl.badKind", d.Kind)
 	}
 	r := &d.Request
 	if r.Method == "" {
 		r.Method = "GET"
 	}
 	if !strings.EqualFold(r.Method, "GET") {
-		return fmt.Errorf("request.method: only GET is supported")
+		return i18n.Errorf("sources.decl.onlyGet")
 	}
 	r.Method = "GET"
 	if strings.TrimSpace(r.URL) == "" {
-		return fmt.Errorf("request.url is required")
+		return i18n.Errorf("sources.decl.urlRequired")
 	}
 	if err := checkHTTPURL(expandURL(r.URL, 1, "x")); err != nil {
-		return fmt.Errorf("request.url: %w", err)
+		return fmt.Errorf(i18n.L("sources.decl.requestUrl"), err)
 	}
 	for k, v := range r.Headers {
 		if !reHeaderName.MatchString(k) {
-			return fmt.Errorf("request.headers: invalid header name %q", k)
+			return i18n.Errorf("sources.decl.badHeaderName", k)
 		}
 		if forbiddenHeaders[strings.ToLower(k)] {
-			return fmt.Errorf("request.headers: %q is not allowed (no credentials or cookies in definitions)", k)
+			return i18n.Errorf("sources.decl.headerNotAllowed", k)
 		}
 		if strings.ContainsAny(v, "\r\n") || len(v) > 300 {
-			return fmt.Errorf("request.headers: bad value for %q", k)
+			return i18n.Errorf("sources.decl.badHeaderValue", k)
 		}
 	}
 	if r.MaxPages < 0 || r.MaxPages > DeclMaxPages {
-		return fmt.Errorf("request.max_pages must be between 1 and %d", DeclMaxPages)
+		return i18n.Errorf("sources.decl.maxPagesRange", DeclMaxPages)
 	}
 	if r.MaxPages == 0 {
 		r.MaxPages = 1
 	}
 	if r.MaxPages > 1 && !strings.Contains(r.URL, "{page}") {
-		return fmt.Errorf("request.max_pages > 1 needs {page} in request.url")
+		return i18n.Errorf("sources.decl.maxPagesNeedsPage")
 	}
 	if r.FirstPage != nil && (*r.FirstPage < 0 || *r.FirstPage > 1000) {
-		return fmt.Errorf("request.first_page must be between 0 and 1000")
+		return i18n.Errorf("sources.decl.firstPageRange")
 	}
 	if r.PageSize < 0 {
-		return fmt.Errorf("request.page_size must not be negative")
+		return i18n.Errorf("sources.decl.pageSizeNegative")
 	}
 	if len(d.Fields.Title) == 0 {
-		return fmt.Errorf("fields.title is required")
+		return i18n.Errorf("sources.decl.titleRequired")
 	}
 	if len(d.Fields.URL) == 0 {
-		return fmt.Errorf("fields.url is required")
+		return i18n.Errorf("sources.decl.fieldUrlRequired")
 	}
 	if len(d.Queries) > DeclMaxQueries {
-		return fmt.Errorf("at most %d queries", DeclMaxQueries)
+		return i18n.Errorf("sources.decl.tooManyQueries", DeclMaxQueries)
 	}
 	if v := strings.ToLower(strings.TrimSpace(d.Defaults.Remote)); v != "" {
 		if remoteFromText(v) == model.RemoteUnknown {
-			return fmt.Errorf("defaults.remote %q must be remote, hybrid or onsite", d.Defaults.Remote)
+			return i18n.Errorf("sources.decl.badRemote", d.Defaults.Remote)
 		}
 	}
 	return nil
@@ -234,16 +235,16 @@ func (d *Def) Validate() error {
 func checkHTTPURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return fmt.Errorf("not a valid URL")
+		return i18n.Errorf("sources.decl.notValidUrl")
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return fmt.Errorf("only http and https URLs are allowed")
+		return i18n.Errorf("sources.decl.onlyHttp")
 	}
 	if u.Host == "" {
-		return fmt.Errorf("URL has no host")
+		return i18n.Errorf("sources.decl.noHost")
 	}
 	if u.User != nil {
-		return fmt.Errorf("URLs must not contain credentials")
+		return i18n.Errorf("sources.decl.urlCredentials")
 	}
 	return nil
 }

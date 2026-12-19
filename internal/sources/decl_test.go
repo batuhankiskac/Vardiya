@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -177,6 +178,8 @@ func TestDeclFetchErrors(t *testing.T) {
 }
 
 func TestDeclBodyCap(t *testing.T) {
+	i18n.SetCurrent("en") // the assertion below matches the English text
+	t.Cleanup(func() { i18n.SetCurrent("tr") })
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"a":"` + strings.Repeat("x", DeclMaxBody+10) + `"}`))
 	}))
