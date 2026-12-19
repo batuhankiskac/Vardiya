@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // openCodeGoUsageURL is the documented OpenCode Go usage endpoint
@@ -55,20 +57,20 @@ func OpenCodeGoUsage(ctx context.Context, hc *http.Client, key string) (string, 
 	for _, m := range []struct {
 		label string
 		m     meter
-	}{{"5 saat", doc.Usage.Rolling}, {"hafta", doc.Usage.Weekly}, {"ay", doc.Usage.Monthly}} {
+	}{{i18n.L("llm.quota.5h"), doc.Usage.Rolling}, {i18n.L("llm.quota.week"), doc.Usage.Weekly}, {i18n.L("llm.quota.month"), doc.Usage.Monthly}} {
 		if m.m.Percent == nil {
 			continue
 		}
-		p := fmt.Sprintf("%s %%%d", m.label, *m.m.Percent)
+		p := fmt.Sprintf(i18n.L("llm.quota.meter"), m.label, *m.m.Percent)
 		if m.m.Status == "rate-limited" {
-			p += " (sınırda)"
+			p += i18n.L("llm.quota.limited")
 		}
 		parts = append(parts, p)
 	}
 	if len(parts) == 0 {
 		return "", nil
 	}
-	return "Kota kullanımı: " + strings.Join(parts, " · "), nil
+	return i18n.L("llm.quota.prefix", strings.Join(parts, " · ")), nil
 }
 
 // QuotaInfo returns a short quota line for providers whose plan exposes one

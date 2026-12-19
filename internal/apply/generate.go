@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -624,10 +625,10 @@ func LetterFlags(p *profile.Profile, j model.Job, l Letter) []Flag {
 	lx := NewLexicon(p)
 	fl := Check(lx, l.Text, letterCorpus(p, l.FactIDs, j))
 	if n := WordCount(l.Text); n > MaxLetterWords {
-		fl = append(fl, Flag{FlagLength, SevError, fmt.Sprint(n), fmt.Sprintf("%d kelime: sınır %d.", n, MaxLetterWords)})
+		fl = append(fl, Flag{FlagLength, SevError, fmt.Sprint(n), i18n.L("apply.wordsTheLimitIs", n, MaxLetterWords)})
 	}
 	if len(l.FactIDs) == 0 && strings.TrimSpace(l.Text) != "" {
-		fl = append(fl, Flag{FlagNoSource, SevWarn, "", "Mektup hiçbir olguya bağlanmamış."})
+		fl = append(fl, Flag{FlagNoSource, SevWarn, "", i18n.L("apply.letterNotLinked")})
 	}
 	return fl
 }

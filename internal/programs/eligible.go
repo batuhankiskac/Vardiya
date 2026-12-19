@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -42,29 +43,29 @@ func Check(p Program, who Person) Eligibility {
 	switch {
 	case who.Student && who.ClassYear > 0 && len(p.Classes) > 0:
 		if !containsInt(p.Classes, who.ClassYear) {
-			no = append(no, fmt.Sprintf("%d. sınıf: program %s sınıf öğrencilerine açık", who.ClassYear, joinInts(p.Classes)))
+			no = append(no, i18n.L("programs.yearTheProgramIsOpen", who.ClassYear, joinInts(p.Classes)))
 		}
 	case who.Graduated && (len(p.Classes) > 0 || p.NewGradOK):
 		if !p.NewGradOK {
-			no = append(no, "program mezunlara açık değil")
+			no = append(no, i18n.L("programs.elig.noGrads"))
 		}
 	case len(p.Classes) > 0 || p.NewGradOK:
-		unk = append(unk, "sınıf bilgisi profilde yok")
+		unk = append(unk, i18n.L("programs.elig.noClass"))
 	}
 	if p.MinGPA > 0 {
 		switch {
 		case who.GPA == 0:
-			unk = append(unk, fmt.Sprintf("ortalama profilde yok (en az %.2f isteniyor)", p.MinGPA))
+			unk = append(unk, i18n.L("programs.elig.noGPA", p.MinGPA))
 		case who.GPA < p.MinGPA:
-			no = append(no, fmt.Sprintf("ortalaman %.2f, en az %.2f isteniyor", who.GPA, p.MinGPA))
+			no = append(no, i18n.L("programs.elig.lowGPA", who.GPA, p.MinGPA))
 		}
 	}
 	if len(p.Departments) > 0 {
 		switch {
 		case strings.TrimSpace(who.Field) == "":
-			unk = append(unk, "bölüm profilde yok")
+			unk = append(unk, i18n.L("programs.elig.noField"))
 		case !departmentMatches(p.Departments, who.Field):
-			unk = append(unk, "bölümün listelenen bölümlerle eşleşmiyor, programa bakarak doğrula")
+			unk = append(unk, i18n.L("programs.elig.fieldMismatch"))
 		}
 	}
 	switch {
@@ -73,9 +74,9 @@ func Check(p Program, who Person) Eligibility {
 	case len(unk) > 0:
 		return Eligibility{Verdict: Unknown, Reasons: unk}
 	case len(p.Classes) == 0 && !p.NewGradOK && p.MinGPA == 0 && len(p.Departments) == 0:
-		return Eligibility{Verdict: Unknown, Reasons: []string{"programın koşulları bilinmiyor"}}
+		return Eligibility{Verdict: Unknown, Reasons: []string{i18n.L("programs.elig.unknownRules")}}
 	}
-	return Eligibility{Verdict: Eligible, Reasons: []string{"profilin koşullara uyuyor"}}
+	return Eligibility{Verdict: Eligible, Reasons: []string{i18n.L("programs.elig.matches")}}
 }
 
 func departmentMatches(depts []string, field string) bool {

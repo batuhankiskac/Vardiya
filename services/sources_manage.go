@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -66,10 +67,10 @@ func userCompany(name string, ats model.ATS, board, region string) (model.Compan
 		return model.Company{}, fmt.Errorf("desteklenmeyen ATS: %q", ats)
 	}
 	if !reBoard.MatchString(board) {
-		return model.Company{}, errors.New("pano adı (slug) yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir")
+		return model.Company{}, i18n.NewError("svc.boardNameSlugMayContain")
 	}
 	if region != "" && region != "eu" {
-		return model.Company{}, errors.New("bölge boş ya da \"eu\" olmalı")
+		return model.Company{}, i18n.NewError("svc.regionMustBeEmptyOr")
 	}
 	if name == "" {
 		name = board
@@ -129,7 +130,7 @@ func (s *SourceService) AutoRefreshHours(ctx context.Context) (int, error) {
 // app runs (0 = off).
 func (s *SourceService) SetAutoRefreshHours(ctx context.Context, hours int) error {
 	if hours < 0 || hours > maxAutoRefreshHours {
-		return fmt.Errorf("aralık 0 ile %d saat arasında olmalı", maxAutoRefreshHours)
+		return i18n.NewError("svc.intervalMustBeBetween0", maxAutoRefreshHours)
 	}
 	return s.store.SetSetting(ctx, settingAutoRefreshHours, strconv.Itoa(hours))
 }

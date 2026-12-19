@@ -164,6 +164,9 @@ func main() {
 			_ = st.SetSetting(context.Background(), i18n.SettingKey, i18n.TR)
 		}
 	}
+	// Process-wide language for Go text rendered without a request context
+	// (match reasons, autopilot notes, ...); SetUIState keeps it current.
+	i18n.SetCurrent(i18n.FromSettings(context.Background(), st))
 	engine := match.NewEngine(st, llmMgr, profFile.Load)
 	engine.Embedder = func(ctx context.Context, cfg match.EmbeddingConfig) (match.Embedder, error) {
 		return match.ResolveEmbedder(ctx, cfg, llmMgr.Provider)
@@ -219,12 +222,12 @@ func main() {
 	ap.Busy = func() string {
 		switch {
 		case collector.Progress().Running:
-			return "kaynak çekimi sürüyor"
+			return i18n.L("busy.fetch")
 		case engine.Active():
-			return "eşleştirme sürüyor"
+			return i18n.L("busy.match")
 		}
 		if yt, err := sourceSvc.YouthallStatus(context.Background()); err == nil && yt.Running {
-			return "Youthall çekimi sürüyor"
+			return i18n.L("busy.youthall")
 		}
 		return ""
 	}
@@ -351,7 +354,11 @@ func main() {
 	})
 	remindSvc.OnToday = trayMenu.SetToday
 	// The UI stores ui.language (Settings → Dil / Language, or first launch); relabel the tray live.
-	appSvc.OnLanguage = trayMenu.SetLanguage
+	// Quality flags are persisted as text, so rescan to rewrite them in the new language.
+	appSvc.OnLanguage = func(lang string) {
+		trayMenu.SetLanguage(lang)
+		go scanQuality()
+	}
 	// Ask for notification permission once; a refusal just means no popups.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		if notifier == nil {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
@@ -96,9 +97,15 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 	return d, nil
 }
 
-var stateTR = map[string]string{
-	"applied": "başvuruldu", "interview": "mülakat", "offer": "teklif", "rejected": "olumsuz",
-	"saved": "kaydedildi", "preparing": "hazırlanıyor", "new": "yeni",
+// stateLabel is the digest wording of an application state in the UI language.
+func stateLabel(state string) string {
+	if state == "" {
+		return ""
+	}
+	if s := i18n.L("state." + state); s != "state."+state {
+		return s
+	}
+	return ""
 }
 
 func local(iso string) string {
@@ -122,17 +129,17 @@ func (d Digest) period() string { return local(d.From) + " – " + local(d.To) }
 // Markdown renders the digest.
 func (d Digest) Markdown() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Vardiya haftalık özet\n\n%s\n\n", d.period())
-	b.WriteString("## Özet\n\n")
-	fmt.Fprintf(&b, "- Yeni ilan: %d\n- Gönderilen başvuru: %d\n- Yanıt: %d (mülakat %d, teklif %d)\n- Yaklaşan tarih: %d\n\n",
+	fmt.Fprintf(&b, "# %s\n\n%s\n\n", i18n.L("digest.title"), d.period())
+	fmt.Fprintf(&b, "## %s\n\n", i18n.L("digest.summary"))
+	fmt.Fprintf(&b, i18n.L("digest.statsList"),
 		d.NewJobs, d.Summary.Applied, d.Summary.Responses, d.Summary.Interviews, d.Summary.Offers, len(d.Upcoming))
 
-	fmt.Fprintf(&b, "## En uygun ilanlar (puan %d ve üzeri)\n\n", d.Threshold)
+	fmt.Fprintf(&b, "## %s\n\n", i18n.L("digest.top", d.Threshold))
 	if len(d.TopMatches) == 0 {
-		b.WriteString("Bu hafta eşiği geçen yeni ilan yok.\n\n")
+		b.WriteString(i18n.L("digest.topEmpty") + "\n\n")
 	}
 	for i, m := range d.TopMatches {
-		fmt.Fprintf(&b, "%d. **%s · %s** — %d puan", i+1, m.Company, m.Title, m.Score)
+		b.WriteString(i18n.L("digest.topLine", i+1, m.Company, m.Title, m.Score))
 		if m.City != "" {
 			fmt.Fprintf(&b, " — %s", m.City)
 		}
@@ -148,26 +155,26 @@ func (d Digest) Markdown() string {
 		b.WriteString("\n")
 	}
 
-	b.WriteString("## Gönderilen başvurular\n\n")
+	b.WriteString("## " + i18n.L("digest.applied") + "\n\n")
 	if len(d.Applied) == 0 {
-		b.WriteString("Bu hafta başvuru gönderilmedi.\n")
+		b.WriteString(i18n.L("digest.appliedEmpty") + "\n")
 	}
 	for _, e := range d.Applied {
 		fmt.Fprintf(&b, "- %s · %s (%s)\n", e.Company, e.Title, local(e.At))
 	}
-	b.WriteString("\n## Yanıtlar\n\n")
+	b.WriteString("\n## " + i18n.L("digest.responses") + "\n\n")
 	if len(d.Responses) == 0 {
-		b.WriteString("Bu hafta yanıt gelmedi.\n")
+		b.WriteString(i18n.L("digest.responsesEmpty") + "\n")
 	}
 	for _, e := range d.Responses {
-		fmt.Fprintf(&b, "- %s · %s: %s (%s)\n", e.Company, e.Title, stateTR[e.State], local(e.At))
+		fmt.Fprintf(&b, "- %s · %s: %s (%s)\n", e.Company, e.Title, stateLabel(e.State), local(e.At))
 	}
-	b.WriteString("\n## Yaklaşan son tarihler ve adımlar\n\n")
+	b.WriteString("\n## " + i18n.L("digest.upcoming") + "\n\n")
 	if len(d.Upcoming) == 0 {
-		b.WriteString("Önümüzdeki üç haftada kayıtlı tarih yok.\n")
+		b.WriteString(i18n.L("digest.upcomingEmpty") + "\n")
 	}
 	for _, it := range d.Upcoming {
-		fmt.Fprintf(&b, "- %s — %s · %s (%s)\n", localTime(it.At), it.Label, it.Company+" / "+it.Title, stateTR[string(it.State)])
+		fmt.Fprintf(&b, "- %s — %s · %s (%s)\n", localTime(it.At), it.Label, it.Company+" / "+it.Title, stateLabel(string(it.State)))
 	}
 	return b.String()
 }
@@ -176,19 +183,20 @@ func (d Digest) Markdown() string {
 func (d Digest) HTML() string {
 	e := html.EscapeString
 	var b strings.Builder
-	b.WriteString(`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Vardiya haftalık özet</title><style>
+	b.WriteString(`<!DOCTYPE html><html lang="` + i18n.L("digest.htmlLang") + `"><head><meta charset="utf-8"><title>` + e(i18n.L("digest.title")) + `</title><style>
 body{font:15px/1.5 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#1c1c1e}
 h1{font-size:1.5rem}h2{font-size:1.05rem;margin-top:1.8rem;border-bottom:1px solid #ddd;padding-bottom:.2rem}
 .muted{color:#6b6b70}.score{font-weight:600}li{margin:.35rem 0}a{color:#2750d8}
 .stats{display:flex;gap:1.5rem;flex-wrap:wrap}.stats div{min-width:5rem}.stats b{display:block;font-size:1.4rem}
 </style></head><body>`)
-	fmt.Fprintf(&b, "<h1>Vardiya haftalık özet</h1><p class=\"muted\">%s</p>", e(d.period()))
-	fmt.Fprintf(&b, `<div class="stats"><div><b>%d</b>yeni ilan</div><div><b>%d</b>başvuru</div><div><b>%d</b>yanıt</div><div><b>%d</b>yaklaşan tarih</div></div>`,
-		d.NewJobs, d.Summary.Applied, d.Summary.Responses, len(d.Upcoming))
+	fmt.Fprintf(&b, "<h1>%s</h1><p class=\"muted\">%s</p>", e(i18n.L("digest.title")), e(d.period()))
+	fmt.Fprintf(&b, `<div class="stats"><div><b>%d</b>%s</div><div><b>%d</b>%s</div><div><b>%d</b>%s</div><div><b>%d</b>%s</div></div>`,
+		d.NewJobs, e(i18n.L("digest.stat.newJobs")), d.Summary.Applied, e(i18n.L("digest.stat.applied")),
+		d.Summary.Responses, e(i18n.L("digest.stat.responses")), len(d.Upcoming), e(i18n.L("digest.stat.upcoming")))
 
-	fmt.Fprintf(&b, "<h2>En uygun ilanlar (puan %d ve üzeri)</h2>", d.Threshold)
+	fmt.Fprintf(&b, "<h2>%s</h2>", e(i18n.L("digest.top", d.Threshold)))
 	if len(d.TopMatches) == 0 {
-		b.WriteString(`<p class="muted">Bu hafta eşiği geçen yeni ilan yok.</p>`)
+		b.WriteString(`<p class="muted">` + e(i18n.L("digest.topEmpty")) + `</p>`)
 	} else {
 		b.WriteString("<ol>")
 		for _, m := range d.TopMatches {
@@ -219,15 +227,15 @@ h1{font-size:1.5rem}h2{font-size:1.05rem;margin-top:1.8rem;border-bottom:1px sol
 		}
 		b.WriteString("</ul>")
 	}
-	list("Gönderilen başvurular", "Bu hafta başvuru gönderilmedi.", len(d.Applied), func(i int) string {
+	list(i18n.L("digest.applied"), i18n.L("digest.appliedEmpty"), len(d.Applied), func(i int) string {
 		x := d.Applied[i]
 		return e(fmt.Sprintf("%s · %s (%s)", x.Company, x.Title, local(x.At)))
 	})
-	list("Yanıtlar", "Bu hafta yanıt gelmedi.", len(d.Responses), func(i int) string {
+	list(i18n.L("digest.responses"), i18n.L("digest.responsesEmpty"), len(d.Responses), func(i int) string {
 		x := d.Responses[i]
-		return e(fmt.Sprintf("%s · %s: %s (%s)", x.Company, x.Title, stateTR[x.State], local(x.At)))
+		return e(fmt.Sprintf("%s · %s: %s (%s)", x.Company, x.Title, stateLabel(x.State), local(x.At)))
 	})
-	list("Yaklaşan son tarihler ve adımlar", "Önümüzdeki üç haftada kayıtlı tarih yok.", len(d.Upcoming), func(i int) string {
+	list(i18n.L("digest.upcoming"), i18n.L("digest.upcomingEmpty"), len(d.Upcoming), func(i int) string {
 		x := d.Upcoming[i]
 		return e(fmt.Sprintf("%s — %s · %s / %s", localTime(x.At), x.Label, x.Company, x.Title))
 	})

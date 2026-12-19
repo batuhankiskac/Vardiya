@@ -14,6 +14,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -35,7 +36,7 @@ func Items(jobs []model.TrackedJob) []model.DeadlineItem {
 		switch j.State {
 		case model.StateNew, model.StateSaved, model.StatePreparing:
 			if j.Deadline != "" && !j.Closed && !model.ParseTime(j.Deadline).IsZero() {
-				out = append(out, model.DeadlineItem{JobID: j.ID, Title: j.Title, Company: j.Company, State: j.State, Kind: "deadline", Label: "Son başvuru", At: j.Deadline})
+				out = append(out, model.DeadlineItem{JobID: j.ID, Title: j.Title, Company: j.Company, State: j.State, Kind: "deadline", Label: i18n.L("remind.deadline"), At: j.Deadline})
 			}
 		}
 		if j.State == model.StateHidden || j.State == model.StateRejected {
@@ -44,7 +45,7 @@ func Items(jobs []model.TrackedJob) []model.DeadlineItem {
 		if j.NextActionAt != "" && !model.ParseTime(j.NextActionAt).IsZero() {
 			label := j.NextAction
 			if label == "" {
-				label = "Sonraki adım"
+				label = i18n.L("remind.nextStep")
 			}
 			out = append(out, model.DeadlineItem{JobID: j.ID, Title: j.Title, Company: j.Company, State: j.State, Kind: "action", Label: label, At: j.NextActionAt})
 		}
@@ -110,7 +111,7 @@ func Due(items []model.DeadlineItem, now time.Time) []Notice {
 			if at.After(now) && at.Sub(now) <= DeadlineWindow {
 				out = append(out, Notice{
 					Key:   fmt.Sprintf("deadline:%d:%s", it.JobID, it.At),
-					Title: "Son başvuru yaklaşıyor",
+					Title: i18n.L("tracker.deadlineApproaching"),
 					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.In(now.Location()).Format("2 Jan 15:04")),
 				})
 			}
@@ -118,7 +119,7 @@ func Due(items []model.DeadlineItem, now time.Time) []Notice {
 			if dayStart(at.In(now.Location())).Equal(today) {
 				out = append(out, Notice{
 					Key:   fmt.Sprintf("action:%d:%s", it.JobID, it.At),
-					Title: "Bugün: " + it.Label,
+					Title: i18n.L("tracker.todayLabel", it.Label),
 					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.In(now.Location()).Format("15:04")),
 				})
 			}

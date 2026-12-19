@@ -17,6 +17,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -99,4 +100,59 @@ func ShortDateTime(lang string, t time.Time) string {
 		return t.Format("2 Jan 15:04")
 	}
 	return fmt.Sprintf("%d %s %s", t.Day(), monthsTR[t.Month()-1], t.Format("15:04"))
+}
+
+// current is the process-wide UI language for code that has no request
+// context (engines, collectors, package-level sentinels). It is written at
+// start-up (main.go) and whenever the user switches language
+// (AppService.SetUIState); read it via Current. Services that already hold a
+// store may keep using FromSettings, both agree because there is one writer path.
+var current atomic.Value // string
+
+// SetCurrent stores the process-wide UI language (normalised).
+func SetCurrent(lang string) { current.Store(Normalize(lang)) }
+
+// Current returns the process-wide UI language, Default before SetCurrent.
+func Current() string {
+	if v, ok := current.Load().(string); ok {
+		return v
+	}
+	return Default
+}
+
+// Has reports whether key exists in the Turkish (source) table.
+func Has(key string) bool { _, ok := messages[TR][key]; return ok }
+
+// L is T in the current process-wide language.
+func L(key string, args ...any) string { return T(Current(), key, args...) }
+
+// LN is TN in the current process-wide language.
+func LN(key string, n int, args ...any) string { return TN(Current(), key, n, args...) }
+
+// Error is an error whose text is resolved when Error() is called, not when
+// it is created, so package-level sentinels (var ErrX = i18n.NewError(..))
+// still follow a later language switch. Identity comparison (errors.Is against
+// the sentinel pointer) keeps working because NewError returns a pointer.
+type Error struct {
+	Key  string
+	Args []any
+}
+
+// NewError builds a lazily localised error for key.
+func NewError(key string, args ...any) *Error { return &Error{Key: key, Args: args} }
+
+// Errorf is NewError returning the error interface (call-site shorthand).
+func Errorf(key string, args ...any) error { return NewError(key, args...) }
+
+func (e *Error) Error() string { return L(e.Key, e.Args...) }
+
+// register merges per-area message tables into messages. Area files call it
+// from init() so messages.go does not grow into one unreadable block.
+func register(tr, en map[string]string) {
+	for k, v := range tr {
+		messages[TR][k] = v
+	}
+	for k, v := range en {
+		messages[EN][k] = v
+	}
 }

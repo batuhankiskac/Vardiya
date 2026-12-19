@@ -3,12 +3,12 @@ package profile
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -179,7 +179,7 @@ type cvResult struct {
 func ProposeFromCV(ctx context.Context, r Runner, cur *Profile, cvText string) (ImportProposal, error) {
 	cvText = strings.TrimSpace(cvText)
 	if len(cvText) < 80 {
-		return ImportProposal{}, errors.New("CV metni çok kısa")
+		return ImportProposal{}, i18n.NewError("profile.theCvTextIsToo")
 	}
 	temp := 0.0
 	resp, err := r.Run(ctx, llm.Task{Class: llm.ClassQuality, Name: "cv_import", PromptVersion: ImportVersion},
@@ -236,12 +236,12 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 
 	// Basics: each value must itself occur in the CV text.
 	basics := []struct{ field, label, val, old string }{
-		{"name", "Ad soyad", str(res.Basics.Name), cur.Basics.Name},
-		{"email", "E-posta", str(res.Basics.Email), cur.Basics.Email},
-		{"phone", "Telefon", str(res.Basics.Phone), cur.Basics.Phone},
-		{"city", "Şehir", str(res.Basics.City), cur.Basics.City},
-		{"summary", "Özet", str(res.Basics.Summary), cur.Basics.Summary},
-		{"military_status", "Askerlik durumu", str(res.Basics.MilitaryStatus), cur.Basics.MilitaryStatus},
+		{"name", i18n.L("profile.basics.name"), str(res.Basics.Name), cur.Basics.Name},
+		{"email", i18n.L("profile.basics.email"), str(res.Basics.Email), cur.Basics.Email},
+		{"phone", i18n.L("profile.basics.phone"), str(res.Basics.Phone), cur.Basics.Phone},
+		{"city", i18n.L("profile.basics.city"), str(res.Basics.City), cur.Basics.City},
+		{"summary", i18n.L("profile.basics.summary"), str(res.Basics.Summary), cur.Basics.Summary},
+		{"military_status", i18n.L("profile.basics.military"), str(res.Basics.MilitaryStatus), cur.Basics.MilitaryStatus},
 	}
 	for _, b := range basics {
 		if b.val == "" {
@@ -283,7 +283,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		if haveLink[strings.ToLower(l.URL)] {
 			continue
 		}
-		add(ImportChange{Section: "basics", Op: OpAdd, Title: "Bağlantı: " + l.Label, Lines: []string{l.URL}, Quote: l.URL, Payload: payload(map[string]any{"link": l})})
+		add(ImportChange{Section: "basics", Op: OpAdd, Title: i18n.L("profile.linkTitle", l.Label), Lines: []string{l.URL}, Quote: l.URL, Payload: payload(map[string]any{"link": l})})
 	}
 
 	for _, e := range res.Education {
@@ -672,11 +672,11 @@ func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
 					}
 				}
 				if !found {
-					err = fmt.Errorf("madde için kayıt bulunamadı: %s", v.ItemID)
+					err = i18n.NewError("profile.noRecordFoundForThe", v.ItemID)
 				}
 			}
 		default:
-			err = fmt.Errorf("bilinmeyen bölüm %q", c.Section)
+			err = i18n.NewError("profile.unknownSection", c.Section)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", c.Title, err)

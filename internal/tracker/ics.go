@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -40,16 +41,16 @@ func EventsFromJobs(jobs []model.TrackedJob) []CalendarEvent {
 		var summary, desc string
 		switch it.Kind {
 		case "deadline":
-			summary = "Son tarih: " + label
-			desc = "Son başvuru tarihi: " + label
+			summary = i18n.L("tracker.ics.deadline", label)
+			desc = i18n.L("tracker.ics.deadlineDesc", label)
 		default:
 			lbl := strings.TrimSpace(it.Label)
-			if lbl == "" || lbl == "Sonraki adım" {
-				summary = "Sonraki adım: " + label
+			if lbl == "" || lbl == i18n.T(i18n.TR, "remind.nextStep") || lbl == i18n.T(i18n.EN, "remind.nextStep") {
+				summary = i18n.L("tracker.ics.next", label)
 				desc = label
 			} else {
-				summary = "Sonraki adım: " + lbl + " — " + label
-				desc = "Sonraki adım: " + lbl + "\n" + label
+				summary = i18n.L("tracker.ics.nextLabel", lbl, label)
+				desc = i18n.L("tracker.ics.nextLabelDesc", lbl, label)
 			}
 		}
 		out = append(out, CalendarEvent{

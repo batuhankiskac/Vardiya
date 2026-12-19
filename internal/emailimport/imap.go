@@ -13,6 +13,8 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // IMAP limits: a check is bounded so a huge mailbox cannot stall the app.
@@ -77,13 +79,13 @@ func (c *IMAPConfig) Validate() error {
 	case c.Host == "" || strings.ContainsAny(c.Host, " /\\"):
 		return errors.New("sunucu adresi gerekli")
 	case c.Username == "":
-		return errors.New("kullanıcı adı gerekli")
+		return i18n.NewError("emailimport.usernameIsRequired")
 	case c.Port < 1 || c.Port > 65535:
-		return errors.New("geçersiz port")
+		return i18n.NewError("emailimport.invalidPort")
 	case c.Security != SecurityTLS && c.Security != SecuritySTARTTLS && c.Security != SecurityNone:
-		return errors.New("geçersiz güvenlik modu")
+		return i18n.NewError("emailimport.invalidSecurityMode")
 	case c.Security == SecurityNone && !isLoopback(c.Host):
-		return errors.New("şifresiz bağlantıya yalnızca yerel sunucuda izin verilir")
+		return i18n.NewError("emailimport.anUnencryptedConnectionIsAllowed")
 	}
 	var senders []string
 	for _, s := range c.Senders {
@@ -142,7 +144,7 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	}
 	c, err := dial(cfg)
 	if err != nil {
-		return res, fmt.Errorf("sunucuya bağlanılamadı: %w", err)
+		return res, fmt.Errorf(i18n.L("emailimport.couldNotConnectToThe"), err)
 	}
 	done := make(chan struct{})
 	defer close(done)
@@ -158,13 +160,13 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	defer c.Close()
 
 	if err := c.Login(cfg.Username, password).Wait(); err != nil {
-		return res, fmt.Errorf("giriş başarısız (uygulama şifresini kontrol et): %w", err)
+		return res, fmt.Errorf(i18n.L("emailimport.loginFailedCheckTheApp"), err)
 	}
 	defer func() { c.Logout().Wait() }() // the call must run at return, not at defer time
 
 	sel, err := c.Select(cfg.Folder, &imap.SelectOptions{ReadOnly: true}).Wait()
 	if err != nil {
-		return res, fmt.Errorf("klasör açılamadı (%s): %w", cfg.Folder, err)
+		return res, fmt.Errorf(i18n.L("emailimport.couldNotOpenTheFolder"), cfg.Folder, err)
 	}
 	res.State = st
 	if st.UIDValidity != sel.UIDValidity {
@@ -189,7 +191,7 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 			crit.Header = []imap.SearchCriteriaHeaderField{{Key: "From", Value: s}}
 			data, err := c.UIDSearch(&crit, nil).Wait()
 			if err != nil {
-				return res, fmt.Errorf("arama başarısız: %w", err)
+				return res, fmt.Errorf(i18n.L("emailimport.searchFailed"), err)
 			}
 			for _, u := range data.AllUIDs() {
 				if u > last { // "n:*" always includes the newest message
@@ -200,7 +202,7 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	} else {
 		data, err := c.UIDSearch(&base, nil).Wait()
 		if err != nil {
-			return res, fmt.Errorf("arama başarısız: %w", err)
+			return res, fmt.Errorf(i18n.L("emailimport.searchFailed"), err)
 		}
 		for _, u := range data.AllUIDs() {
 			if u > last {
@@ -225,7 +227,7 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 
 	sizes, err := c.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true, RFC822Size: true}).Collect()
 	if err != nil {
-		return res, fmt.Errorf("ileti boyutları alınamadı: %w", err)
+		return res, fmt.Errorf(i18n.L("emailimport.couldNotGetTheMessage"), err)
 	}
 	var want imap.UIDSet
 	for _, m := range sizes {
@@ -239,7 +241,7 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 		body := &imap.FetchItemBodySection{Peek: true}
 		msgs, err := c.Fetch(want, &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{body}}).Collect()
 		if err != nil {
-			return res, fmt.Errorf("iletiler alınamadı: %w", err)
+			return res, fmt.Errorf(i18n.L("emailimport.couldNotFetchTheMessages"), err)
 		}
 		slices.SortFunc(msgs, func(a, b *imapclient.FetchMessageBuffer) int { return int(a.UID) - int(b.UID) })
 		for _, m := range msgs {

@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -133,8 +134,8 @@ type Prep struct {
 	Disclaimer  string            `json:"disclaimer"`
 }
 
-// Disclaimer is shown with every prep.
-const Disclaimer = "Sorular ve cevap taslakları öneridir. Taslaklar yalnızca profilindeki olgulara dayanır; olgusu olmayan sorularda ne hazırlaman gerektiği yazılır."
+// disclaimerKey is the message shown with every prep (see Prep.Disclaimer).
+const disclaimerKey = "interview.disclaimer"
 
 // doc is the JSON stored in interview_prep.data.
 type doc struct {
@@ -163,14 +164,14 @@ func (e *Engine) now() time.Time {
 
 func (e *Engine) loadProfile() (*profile.Profile, error) {
 	if e.Profile == nil {
-		return nil, errors.New("profil okunamıyor")
+		return nil, i18n.NewError("interview.cannotReadTheProfile")
 	}
 	p, err := e.Profile()
 	if err != nil {
 		return nil, err
 	}
 	if p == nil || p.Empty() {
-		return nil, errors.New("Önce profilini doldur: cevap taslakları yalnızca profildeki olgulara dayanır")
+		return nil, i18n.NewError("interview.fillInYourProfileFirst")
 	}
 	return p, nil
 }
@@ -549,7 +550,7 @@ func (e *Engine) view(ctx context.Context, row store.PrepRow) *Prep {
 		ask = []string{}
 	}
 	p := &Prep{JobID: row.JobID, Questions: d.Questions, Ask: ask, Language: d.Language, Facts: map[string]string{},
-		GeneratedBy: d.GeneratedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Disclaimer: Disclaimer}
+		GeneratedBy: d.GeneratedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Disclaimer: i18n.L(disclaimerKey)}
 	if prof, err := e.Profile(); err == nil && prof != nil {
 		idx := factIndex(prof)
 		for _, q := range p.Questions {
@@ -557,7 +558,7 @@ func (e *Engine) view(ctx context.Context, row store.PrepRow) *Prep {
 				if t, ok := idx[id]; ok {
 					p.Facts[id] = t
 				} else {
-					p.Facts[id] = "(profilden silinmiş)"
+					p.Facts[id] = i18n.L("interview.removedFromProfile")
 				}
 			}
 		}
@@ -616,7 +617,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	}
 	var raw rawQuestions
 	if err := json.Unmarshal(resp.JSON, &raw); err != nil {
-		return nil, fmt.Errorf("sorular çözümlenemedi: %w", err)
+		return nil, fmt.Errorf(i18n.L("interview.couldNotParseTheQuestions"), err)
 	}
 	// Re-check: a provider/cached answer must satisfy the same rules.
 	if err := check(resp.JSON); err != nil {
@@ -795,7 +796,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		return nil, err
 	}
 	if cur == nil {
-		return nil, errors.New("önce soruları üret")
+		return nil, i18n.NewError("interview.generateTheQuestionsFirst")
 	}
 	var q *Question
 	for i := range cur.Questions {
@@ -807,7 +808,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		return nil, fmt.Errorf("bilinmeyen soru %q", qid)
 	}
 	if strings.TrimSpace(q.Answer) == "" {
-		return nil, errors.New("önce cevabını yaz ve kaydet")
+		return nil, i18n.NewError("interview.writeAndSaveYourAnswer")
 	}
 	job, err := e.Store.GetJob(ctx, jobID)
 	if err != nil {
@@ -847,7 +848,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 			continue
 		}
 		if fbLang == "tr" {
-			fb.Unsupported = append(fb.Unsupported, fmt.Sprintf("Cevabındaki %q sayısı profilinde geçmiyor.", n))
+			fb.Unsupported = append(fb.Unsupported, i18n.L("interview.theNumberInYourAnswer", n))
 		} else {
 			fb.Unsupported = append(fb.Unsupported, fmt.Sprintf("The number %q in your answer is not in your profile.", n))
 		}
@@ -855,7 +856,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 	answer := q.Answer
 	return e.mutate(ctx, jobID, qid, func(q *Question) error {
 		if q.Answer != answer {
-			return errors.New("cevap değişti, geri bildirimi yeniden iste")
+			return i18n.NewError("interview.theAnswerChangedAskFor")
 		}
 		q.Feedback = fb
 		return nil

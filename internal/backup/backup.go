@@ -35,6 +35,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -86,7 +87,7 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 
 	snap := filepath.Join(tmp, dbName)
 	if _, err := db.ExecContext(ctx, "VACUUM INTO "+sqlQuote(snap)); err != nil {
-		return Manifest{}, fmt.Errorf("veritabanı kopyalanamadı: %w", err)
+		return Manifest{}, fmt.Errorf(i18n.L("backup.couldNotCopyTheDatabase"), err)
 	}
 	m := Manifest{Format: FormatVersion, App: "vardiya", AppVersion: appVersion, CreatedAt: time.Now().UTC().Format("2006-01-02T15:04:05Z")}
 	m.SchemaVersion, m.Jobs = snapshotInfo(ctx, snap)
@@ -201,7 +202,7 @@ func PreBackup(ctx context.Context, db *sql.DB, dataDir, appVersion, reason stri
 func Inspect(zipPath string) (Manifest, error) {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
-		return Manifest{}, fmt.Errorf("zip açılamadı: %w", err)
+		return Manifest{}, fmt.Errorf(i18n.L("backup.couldNotOpenTheZip"), err)
 	}
 	defer zr.Close()
 	m, _, err := inspectReader(&zr.Reader)
@@ -250,7 +251,7 @@ func validPointerContent(b []byte) bool {
 
 func validatePointerEntry(f *zip.File) error {
 	if f.UncompressedSize64 > maxPointerBytes {
-		return errors.New("profil işaretçisi çok büyük")
+		return i18n.NewError("backup.profilePointerIsTooLarge")
 	}
 	rc, err := f.Open()
 	if err != nil {
@@ -262,10 +263,10 @@ func validatePointerEntry(f *zip.File) error {
 		return err
 	}
 	if len(b) > maxPointerBytes {
-		return errors.New("profil işaretçisi çok büyük")
+		return i18n.NewError("backup.profilePointerIsTooLarge")
 	}
 	if !validPointerContent(b) {
-		return errors.New("geçersiz profil işaretçisi")
+		return i18n.NewError("backup.invalidProfilePointer")
 	}
 	return nil
 }
@@ -274,7 +275,7 @@ func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
 	var m Manifest
 	var manifest, db *zip.File
 	if len(zr.File) > maxEntries {
-		return m, nil, errors.New("arşivde çok fazla dosya var")
+		return m, nil, i18n.NewError("backup.theArchiveHasTooMany")
 	}
 	var total uint64
 	for _, f := range zr.File {
@@ -282,10 +283,10 @@ func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
 			continue
 		}
 		if !safeName(f.Name) {
-			return m, nil, fmt.Errorf("arşivde beklenmeyen dosya: %q", f.Name)
+			return m, nil, i18n.NewError("backup.unexpectedFileInTheArchive", f.Name)
 		}
 		if f.UncompressedSize64 > maxEntryBytes {
-			return m, nil, fmt.Errorf("%q çok büyük", f.Name)
+			return m, nil, i18n.NewError("backup.isTooLarge", f.Name)
 		}
 		total += f.UncompressedSize64
 		switch f.Name {
@@ -300,10 +301,10 @@ func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
 		}
 	}
 	if total > maxTotalBytes {
-		return m, nil, errors.New("arşiv çok büyük")
+		return m, nil, i18n.NewError("backup.theArchiveIsTooLarge")
 	}
 	if manifest == nil || db == nil {
-		return m, nil, errors.New("bu bir Vardiya yedeği değil (manifest.json veya vardiya.db yok)")
+		return m, nil, i18n.NewError("backup.thisIsNotAVardiya")
 	}
 	rc, err := manifest.Open()
 	if err != nil {
@@ -311,16 +312,16 @@ func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
 	}
 	defer rc.Close()
 	if err := json.NewDecoder(io.LimitReader(rc, 1<<20)).Decode(&m); err != nil {
-		return m, nil, fmt.Errorf("manifest okunamadı: %w", err)
+		return m, nil, fmt.Errorf(i18n.L("backup.couldNotReadTheManifest"), err)
 	}
 	if m.App != "vardiya" {
-		return m, nil, errors.New("bu bir Vardiya yedeği değil")
+		return m, nil, i18n.NewError("backup.thisIsNotAVardiya2")
 	}
 	if m.Format != FormatVersion {
-		return m, nil, fmt.Errorf("desteklenmeyen yedek biçimi: %d", m.Format)
+		return m, nil, i18n.NewError("backup.unsupportedBackupFormat", m.Format)
 	}
 	if m.SchemaVersion > store.KnownSchemaVersion() {
-		return m, nil, errors.New("yedek, bu uygulamadan daha yeni bir sürümle alınmış; önce uygulamayı güncelle")
+		return m, nil, i18n.NewError("backup.theBackupWasMadeBy")
 	}
 	return m, db, nil
 }
@@ -331,7 +332,7 @@ func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
 func StageImport(zipPath, dataDir string) (Manifest, error) {
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
-		return Manifest{}, fmt.Errorf("zip açılamadı: %w", err)
+		return Manifest{}, fmt.Errorf(i18n.L("backup.couldNotOpenTheZip"), err)
 	}
 	defer zr.Close()
 	m, _, err := inspectReader(&zr.Reader)
@@ -366,7 +367,7 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 		}
 		written += n
 		if written > maxTotalBytes {
-			return m, errors.New("arşiv çok büyük")
+			return m, i18n.NewError("backup.theArchiveIsTooLarge")
 		}
 	}
 	if err := checkDB(filepath.Join(pending, dbName)); err != nil {
@@ -483,11 +484,11 @@ func checkDB(p string) error {
 	defer db.Close()
 	var res string
 	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&res); err != nil || res != "ok" {
-		return errors.New("yedekteki veritabanı bozuk")
+		return i18n.NewError("backup.theDatabaseInTheBackup")
 	}
 	var n int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name IN ('jobs','schema_migrations','settings')`).Scan(&n); err != nil || n != 3 {
-		return errors.New("yedekteki veritabanı bir Vardiya veritabanı değil")
+		return i18n.NewError("backup.theDatabaseInTheBackup2")
 	}
 	return nil
 }
@@ -543,7 +544,7 @@ func extract(f *zip.File, dst string) (int64, error) {
 		err = cerr
 	}
 	if err == nil && n > maxEntryBytes {
-		err = fmt.Errorf("%q çok büyük", f.Name)
+		err = i18n.NewError("backup.isTooLarge", f.Name)
 	}
 	return n, err
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/autopilot"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -68,10 +69,10 @@ func (s *MatchService) Status(ctx context.Context) (MatchStatus, error) {
 // explicit user choice (rerank all of them, even ones a hard filter excludes).
 func (s *MatchService) Start(_ context.Context, ids []int64, selected, force bool) error {
 	if len(ids) == 0 {
-		return errors.New("eşleştirilecek ilan yok")
+		return i18n.NewError("match.err.noJobs")
 	}
 	if len(ids) > maxMatchBatch {
-		return errors.New("tek seferde en fazla 2000 ilan eşleştirilebilir")
+		return i18n.NewError("match.err.tooManyJobs")
 	}
 	// The run outlives the request that started it.
 	return s.engine.Start(context.Background(), match.RunRequest{IDs: ids, Selected: selected, Force: force})
@@ -140,7 +141,7 @@ const maxUnscoredTop = 500
 func (s *MatchService) StartUnscoredTop(ctx context.Context, topN int) (int, error) {
 	prof, err := s.file.Load()
 	if err != nil || prof.Empty() {
-		return 0, errors.New("eşleştirmek için önce profilini doldur")
+		return 0, i18n.NewError("match.err.noProfileFirst")
 	}
 	_, ids, err := autopilot.UnscoredEligible(ctx, s.store, prof, time.Now())
 	if err != nil {
@@ -164,4 +165,4 @@ func (s *MatchService) StartUnscoredTop(ctx context.Context, topN int) (int, err
 
 // ErrNoUnscored means every eligible job is already scored (or none passes
 // the hard filters).
-var ErrNoUnscored = errors.New("tercihlerine uyan puanlanmamış ilan yok")
+var ErrNoUnscored = i18n.NewError("match.err.noUnscored")

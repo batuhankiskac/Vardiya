@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -89,8 +90,8 @@ type Plan struct {
 	GeneratedBy string `json:"generatedBy"`
 }
 
-// Disclaimer is shown with every plan.
-const Disclaimer = "Bu plan bir öneridir, otomatik üretildi. Kaynak bağlantılarını kullanmadan önce kontrol et; profiline yalnızca gerçekten yaptığın işi ekle."
+// disclaimerKey is the message shown with every plan (see Plan.Disclaimer).
+const disclaimerKey = "insights.disclaimer"
 
 var planSchema = json.RawMessage(`{
  "type":"object","additionalProperties":false,
@@ -158,7 +159,7 @@ func validatePlan(raw json.RawMessage) error {
 
 // buildPlan converts the model result into a Plan, sanitising resources.
 func buildPlan(key, skill string, r planResult) Plan {
-	p := Plan{SkillKey: key, Skill: skill, Summary: strings.TrimSpace(r.Summary), Done: []string{}, Disclaimer: Disclaimer, Suggestion: true}
+	p := Plan{SkillKey: key, Skill: skill, Summary: strings.TrimSpace(r.Summary), Done: []string{}, Disclaimer: i18n.L(disclaimerKey), Suggestion: true}
 	for i, w := range r.Weeks {
 		wk := Week{Week: i + 1, Goal: strings.TrimSpace(w.Goal), Tasks: []Task{}, Resources: []Resource{}}
 		for j, t := range w.Tasks {
@@ -238,7 +239,7 @@ func (e *Engine) fromRow(ctx context.Context, r store.PlanRow) *Plan {
 		p = Plan{SkillKey: r.SkillKey, Skill: r.Skill}
 	}
 	p.SkillKey, p.Skill, p.Saved, p.CreatedAt, p.UpdatedAt = r.SkillKey, r.Skill, r.Saved, r.CreatedAt, r.UpdatedAt
-	p.Disclaimer, p.Suggestion = Disclaimer, true
+	p.Disclaimer, p.Suggestion = i18n.L(disclaimerKey), true
 	p.Done = []string{}
 	_ = json.Unmarshal([]byte(r.Progress), &p.Done)
 	if p.Done == nil {
@@ -264,7 +265,7 @@ func (e *Engine) GeneratePlan(ctx context.Context, skill string, demand int, exa
 	}
 	key := norm.Key(skill)
 	if key == "" {
-		return nil, errors.New("beceri adı boş")
+		return nil, i18n.NewError("insights.skillNameIsEmpty")
 	}
 	display := skill
 	if cs := norm.Canon(skill); len(cs) > 0 && cs[0].Known {
@@ -296,7 +297,7 @@ func (e *Engine) GeneratePlan(ctx context.Context, skill string, demand int, exa
 	}
 	var res planResult
 	if err := json.Unmarshal(resp.JSON, &res); err != nil {
-		return nil, fmt.Errorf("plan çözümlenemedi: %w", err)
+		return nil, fmt.Errorf(i18n.L("insights.couldNotParseThePlan"), err)
 	}
 	plan := buildPlan(key, display, res)
 	plan.Demand = demand
@@ -343,7 +344,7 @@ func (e *Engine) SetTaskDone(ctx context.Context, key, taskID string, done bool)
 		}
 	}
 	if !valid {
-		return nil, fmt.Errorf("bilinmeyen görev %q", taskID)
+		return nil, i18n.NewError("insights.unknownTask", taskID)
 	}
 	set := map[string]bool{}
 	for _, d := range p.Done {

@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -18,6 +17,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/emailimport"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
@@ -91,7 +91,7 @@ func (s *EmailService) preview(ctx context.Context, msgs []emailimport.Message) 
 // ParseText reads pasted e-mail source or body text.
 func (s *EmailService) ParseText(ctx context.Context, text string) (EmailPreview, error) {
 	if len(text) > maxImportFileBytes {
-		return EmailPreview{}, errors.New("metin çok büyük")
+		return EmailPreview{}, i18n.NewError("svc.theTextIsTooLarge")
 	}
 	msgs, err := emailimport.ParseInput([]byte(text))
 	if err != nil {
@@ -108,7 +108,7 @@ func (s *EmailService) ParseFiles(ctx context.Context, filesBase64 []string) (Em
 	for _, b64 := range filesBase64 {
 		raw, err := base64.StdEncoding.DecodeString(b64)
 		if err != nil {
-			firstErr = errors.New("dosya okunamadı")
+			firstErr = i18n.NewError("svc.couldNotReadTheFile")
 			continue
 		}
 		msgs, err := emailimport.ParseInput(raw)
@@ -120,7 +120,7 @@ func (s *EmailService) ParseFiles(ctx context.Context, filesBase64 []string) (Em
 	}
 	if len(all) == 0 {
 		if firstErr == nil {
-			firstErr = errors.New("e-posta bulunamadı")
+			firstErr = i18n.NewError("svc.noEmailFound")
 		}
 		return EmailPreview{}, firstErr
 	}
@@ -131,11 +131,11 @@ func (s *EmailService) ParseFiles(ctx context.Context, filesBase64 []string) (Em
 func (s *EmailService) PickFiles(ctx context.Context) (EmailPreview, error) {
 	app := application.Get()
 	if app == nil {
-		return EmailPreview{}, errors.New("uygulama hazır değil")
+		return EmailPreview{}, i18n.NewError("svc.theAppIsNotReady")
 	}
 	paths, err := app.Dialog.OpenFile().
-		SetTitle("İş alarmı e-postalarını seç").
-		AddFilter("E-posta dosyaları", "*.eml;*.mbox;*.txt").
+		SetTitle(i18n.L("svc.chooseAlertEmails")).
+		AddFilter(i18n.L("svc.emailFiles"), "*.eml;*.mbox;*.txt").
 		CanChooseFiles(true).
 		CanChooseDirectories(false).
 		PromptForMultipleSelection()
@@ -177,7 +177,7 @@ func readLimited(path string) ([]byte, error) {
 		return nil, err
 	}
 	if len(b) > maxImportFileBytes {
-		return nil, fmt.Errorf("%s: dosya 64 MB sınırını aşıyor", path)
+		return nil, i18n.NewError("svc.theFileExceedsThe64", path)
 	}
 	return b, nil
 }
@@ -327,16 +327,16 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 // user does not add now stay reachable through the e-mail itself.
 func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 	if !s.checking.TryLock() {
-		return EmailPreview{}, errors.New("bir kontrol zaten çalışıyor")
+		return EmailPreview{}, i18n.NewError("svc.aCheckIsAlreadyRunning")
 	}
 	defer s.checking.Unlock()
 	cfg, state := s.loadIMAP(ctx)
 	if cfg.Host == "" {
-		return EmailPreview{}, errors.New("önce IMAP ayarlarını kaydet")
+		return EmailPreview{}, i18n.NewError("svc.saveTheImapSettingsFirst")
 	}
 	pw, err := s.keys.Get(keyIMAPPassword)
 	if err != nil {
-		return EmailPreview{}, errors.New("uygulama şifresi kayıtlı değil")
+		return EmailPreview{}, i18n.NewError("svc.noAppPasswordSaved")
 	}
 	res, err := s.fetchIMAP(ctx, cfg, pw, state)
 	if err != nil {
@@ -414,17 +414,17 @@ func (s *EmailService) loadResponseState(ctx context.Context) emailimport.IMAPSt
 func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseSummary, error) {
 	var sum model.EmailResponseSummary
 	if !s.responseChecking.TryLock() {
-		return sum, errors.New("yanıt taraması zaten çalışıyor")
+		return sum, i18n.NewError("svc.aReplyScanIsAlready")
 	}
 	defer s.responseChecking.Unlock()
 
 	cfg, _ := s.loadIMAP(ctx)
 	if cfg.Host == "" {
-		return sum, errors.New("önce IMAP ayarlarını kaydet")
+		return sum, i18n.NewError("svc.saveTheImapSettingsFirst")
 	}
 	pw, err := s.keys.Get(keyIMAPPassword)
 	if err != nil {
-		return sum, errors.New("uygulama şifresi kayıtlı değil")
+		return sum, i18n.NewError("svc.noAppPasswordSaved")
 	}
 	state := s.loadResponseState(ctx)
 	res, err := s.fetchResponses(ctx, cfg, pw, state)

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/typst"
@@ -47,7 +48,7 @@ func squash(s string) string {
 func CheckPDF(ctx context.Context, pdf []byte, cv typst.CV, keySkills []string) (ATSReport, error) {
 	text, method, err := pdftext.Extract(ctx, pdf)
 	if err != nil {
-		return ATSReport{}, fmt.Errorf("PDF'den metin çıkarılamadı: %w", err)
+		return ATSReport{}, fmt.Errorf(i18n.L("apply.couldNotExtractTextFrom"), err)
 	}
 	pages, _ := pdftext.Pages(pdf)
 	return ATSFromText(text, method, pages, cv, keySkills), nil
@@ -61,12 +62,12 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		r.Checks = append(r.Checks, ATSCheck{Name: name, OK: ok, Detail: detail})
 	}
 
-	add("Metin çıkarılabiliyor", len([]rune(strings.TrimSpace(text))) >= 150, fmt.Sprintf("%d karakter (%s)", len([]rune(text)), method))
-	add("Sayfa sayısı", pages <= 1, fmt.Sprintf("%d sayfa", pages))
-	add("Ad okunuyor", cv.Name == "" || strings.Contains(sq, squash(cv.Name)), cv.Name)
+	add(i18n.L("apply.ats.textExtractable"), len([]rune(strings.TrimSpace(text))) >= 150, i18n.L("apply.ats.chars", len([]rune(text)), method))
+	add(i18n.L("apply.ats.pageCount"), pages <= 1, i18n.L("apply.ats.pages", pages))
+	add(i18n.L("apply.ats.nameRead"), cv.Name == "" || strings.Contains(sq, squash(cv.Name)), cv.Name)
 	for _, c := range cv.Contact {
 		if strings.Contains(c.Text, "@") {
-			add("E-posta okunuyor", strings.Contains(sq, squash(c.Text)), c.Text)
+			add(i18n.L("apply.ats.emailRead"), strings.Contains(sq, squash(c.Text)), c.Text)
 		}
 	}
 
@@ -87,8 +88,8 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		pos = maxInt(last, 0) + i
 		last = pos + len(squash(s.Heading))
 	}
-	add("Bölüm başlıkları bulunuyor", len(missing) == 0, strings.Join(heads, " · ")+missingNote(missing))
-	add("Bölüm sırası korunuyor", order, "okuma sırası şablondaki sırayla aynı olmalı")
+	add(i18n.L("apply.ats.headings"), len(missing) == 0, strings.Join(heads, " · ")+missingNote(missing))
+	add(i18n.L("apply.ats.order"), order, i18n.L("apply.ats.orderDetail"))
 
 	// Entry titles in order (reading order of the body).
 	var probes []string
@@ -108,7 +109,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		}
 		at += i + len(squash(p))
 	}
-	add("Başlık/kurum adları sırayla okunuyor", probeOK, firstNonEmpty(bad, fmt.Sprintf("%d kayıt", len(probes))))
+	add(i18n.L("apply.ats.entries"), probeOK, firstNonEmpty(bad, i18n.L("apply.entries", len(probes))))
 
 	// Turkish letters must survive extraction.
 	want := map[rune]bool{}
@@ -123,10 +124,10 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 			lost = append(lost, string(ch))
 		}
 	}
-	add("Türkçe karakterler korunuyor", len(lost) == 0, firstNonEmpty(strings.Join(lost, " "), fmt.Sprintf("%d farklı harf denendi", len(want))))
+	add(i18n.L("apply.ats.turkishChars"), len(lost) == 0, firstNonEmpty(strings.Join(lost, " "), i18n.L("apply.distinctLettersTried", len(want))))
 
 	garbled := strings.Contains(text, "\uFFFD") || strings.Contains(text, "(cid:")
-	add("Bozuk karakter yok", !garbled, "")
+	add(i18n.L("apply.ats.noGarbled"), !garbled, "")
 
 	var lostSkills []string
 	for _, s := range keySkills {
@@ -134,7 +135,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 			lostSkills = append(lostSkills, s)
 		}
 	}
-	add("Anahtar beceriler okunuyor", len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), fmt.Sprintf("%d beceri", len(keySkills))))
+	add(i18n.L("apply.ats.skills"), len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), i18n.L("apply.ats.skillCount", len(keySkills))))
 
 	r.OK = true
 	for _, c := range r.Checks {
@@ -149,7 +150,7 @@ func missingNote(m []string) string {
 	if len(m) == 0 {
 		return ""
 	}
-	return " (eksik: " + strings.Join(m, ", ") + ")"
+	return " " + i18n.L("apply.ats.missing", strings.Join(m, ", "))
 }
 
 func maxInt(a, b int) int {

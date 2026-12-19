@@ -1,6 +1,10 @@
 package llm
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
+)
 
 // Struct modes: how a preset gets JSON out of the model.
 const (
@@ -22,7 +26,8 @@ type PresetGroup struct {
 	Label string `json:"label"`
 }
 
-// PresetGroups lists the groups in display order (labels are Turkish UI text).
+// PresetGroups lists the groups in display order (labels are Turkish UI text;
+// LocalizedPresetGroups / LocalizedPresets return the current UI language).
 var PresetGroups = []PresetGroup{
 	{ID: GroupSubscription, Label: "Abonelikler (CLI)"},
 	{ID: GroupAPI, Label: "API anahtarı"},
@@ -180,4 +185,34 @@ func EstimateCost(preset, model string, u Usage) (cost float64, ok bool) {
 	}
 	p := prices[best]
 	return (float64(u.In)*p.in + float64(u.Out)*p.out) / 1e6, true
+}
+
+// LocalizedPresetGroups returns PresetGroups with labels in the UI language.
+func LocalizedPresetGroups() []PresetGroup {
+	out := make([]PresetGroup, len(PresetGroups))
+	for i, g := range PresetGroups {
+		out[i] = g
+		if k := "preset.group." + g.ID; i18n.Has(k) {
+			out[i].Label = i18n.L(k)
+		}
+	}
+	return out
+}
+
+// LocalizedPresets returns a copy of Presets whose Name and Note follow the UI
+// language. Presets without a "preset.<id>.name/note" message keep their text
+// (brand names stay as they are). The Turkish literals in Presets are the
+// fallback and must match the Turkish messages.
+func LocalizedPresets() []Preset {
+	out := make([]Preset, len(Presets))
+	copy(out, Presets)
+	for i := range out {
+		if k := "preset." + out[i].ID + ".name"; i18n.Has(k) {
+			out[i].Name = i18n.L(k)
+		}
+		if k := "preset." + out[i].ID + ".note"; i18n.Has(k) {
+			out[i].Note = i18n.L(k)
+		}
+	}
+	return out
 }

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -214,17 +215,17 @@ func (c *Crawler) discoverSitemaps(ctx context.Context, base string) (jobs, prog
 	}
 	jb, err := c.Fetcher.FetchSitemap(ctx, jobsURL)
 	if err != nil {
-		return nil, nil, fmt.Errorf("iş ilanı sitemap'i: %w", err)
+		return nil, nil, fmt.Errorf(i18n.L("youthall.jobPostingSitemap"), err)
 	}
 	if jobs, err = parseSitemap(jb); err != nil {
-		return nil, nil, fmt.Errorf("iş ilanı sitemap'i çözümlenemedi: %w", err)
+		return nil, nil, fmt.Errorf(i18n.L("youthall.couldNotParseTheJob"), err)
 	}
 	pb, err := c.Fetcher.FetchSitemap(ctx, progURL)
 	if err != nil {
-		return nil, nil, fmt.Errorf("yetenek programı sitemap'i: %w", err)
+		return nil, nil, fmt.Errorf(i18n.L("youthall.talentProgramSitemap"), err)
 	}
 	if programs, err = parseSitemap(pb); err != nil {
-		return nil, nil, fmt.Errorf("yetenek programı sitemap'i çözümlenemedi: %w", err)
+		return nil, nil, fmt.Errorf(i18n.L("youthall.couldNotParseTheTalent"), err)
 	}
 	return jobs, programs, nil
 }

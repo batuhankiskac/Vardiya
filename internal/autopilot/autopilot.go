@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
@@ -29,8 +30,8 @@ type Matcher interface {
 
 // Errors returned by Run.
 var (
-	ErrDisabled = errors.New("otomatik pilot kapalı")
-	ErrRunning  = errors.New("otomatik pilot zaten çalışıyor")
+	ErrDisabled = i18n.NewError("autopilot.err.disabled")
+	ErrRunning  = i18n.NewError("autopilot.err.running")
 )
 
 // extractingTimeout is how long a job may sit in "extracting" before it is
@@ -88,20 +89,21 @@ func (p RunReport) empty() bool {
 	return p.NewJobs+p.ExtractCalls+p.RerankCalls+p.Notified == 0 && p.Error == ""
 }
 
-// Summary is the one-line Turkish description stored with the run.
+// Summary is the one-line description stored with the run, in the UI language
+// at the time of the run (it is persisted as text, not re-rendered later).
 func (p RunReport) Summary() string {
 	var parts []string
 	if p.NewJobs > 0 {
-		parts = append(parts, fmt.Sprintf("%d yeni ilan (%d uygun görüldü, %d elendi)", p.NewJobs, p.Plausible, p.Skipped))
+		parts = append(parts, i18n.L("autopilot.summary.newJobs", p.NewJobs, p.Plausible, p.Skipped))
 	}
 	if p.ExtractCalls > 0 {
-		parts = append(parts, fmt.Sprintf("%d ayrıştırma", p.ExtractCalls))
+		parts = append(parts, i18n.L("autopilot.summary.extract", p.ExtractCalls))
 	}
 	if p.RerankCalls > 0 {
-		parts = append(parts, fmt.Sprintf("%d puanlama", p.RerankCalls))
+		parts = append(parts, i18n.L("autopilot.summary.rerank", p.RerankCalls))
 	}
 	if p.Notified > 0 {
-		parts = append(parts, fmt.Sprintf("%d uygun ilan bildirildi", p.Notified))
+		parts = append(parts, i18n.L("autopilot.summary.notified", p.Notified))
 	}
 	parts = append(parts, p.Notes...)
 	return strings.Join(parts, " · ")
@@ -153,7 +155,7 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 		return err
 	}
 	if prof.Empty() {
-		rep.Notes = append(rep.Notes, "önce profilini doldur")
+		rep.Notes = append(rep.Notes, i18n.L("autopilot.note.fillProfile"))
 		return nil
 	}
 	if err := r.discover(ctx, cfg, rep); err != nil {
@@ -166,10 +168,10 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 		return err
 	}
 	if reason := r.busyReason(ctx); reason != "" {
-		rep.Notes = append(rep.Notes, reason+"; sonra denenecek")
+		rep.Notes = append(rep.Notes, i18n.L("autopilot.note.retryLater", reason))
 	} else {
 		if err := r.extract(ctx, cfg, rep); err != nil {
-			rep.Notes = append(rep.Notes, "ayrıştırma başlatılamadı: "+err.Error())
+			rep.Notes = append(rep.Notes, i18n.L("autopilot.note.extractFailed", err.Error()))
 		}
 		if err := r.rerank(ctx, cfg, prof, rep); err != nil {
 			return err
@@ -193,7 +195,7 @@ func (r *Runner) busyReason(ctx context.Context) string {
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id
 		WHERE a.stage = ? AND j.extraction_status = ?`, StageExtracting, model.ExtractionQueued).Scan(&ours)
 	if pend+run > ours {
-		return "ayrıştırma kuyruğunda başka işler var"
+		return i18n.L("autopilot.busy.extractQueue")
 	}
 	return ""
 }
@@ -261,12 +263,12 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 		stage, reason, pre := StageCandidate, "", 0.0
 		switch {
 		case j.Closed || j.UserState != model.StateNew:
-			stage, reason = StageSkipped, "ilan artık yeni değil"
+			stage, reason = StageSkipped, i18n.L("autopilot.skip.notNew")
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
 				stage, reason = StageSkipped, firstFailure(f)
 			} else if score, ok := KeywordScore(terms, j); !ok {
-				stage, reason = StageSkipped, "anahtar kelime eşleşmesi yok"
+				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
 			} else {
 				pre = score
 			}
@@ -282,7 +284,7 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 	}
 	for _, id := range ids { // job vanished
 		if !seen[id] {
-			_ = r.setStage(ctx, id, StageSkipped, "ilan silinmiş", 0)
+			_ = r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.skip.deleted"), 0)
 		}
 	}
 	return nil
@@ -315,12 +317,12 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		case model.ExtractionDone:
 			err = r.setStage(ctx, it.id, StageReady, "", r.preOf(ctx, it.id))
 		case model.ExtractionFailed:
-			err = r.setStage(ctx, it.id, StageSkipped, "ayrıştırma başarısız", 0)
+			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
 		case model.ExtractionNone:
 			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id)) // queue entry was purged: ask again
 		default:
 			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout {
-				err = r.setStage(ctx, it.id, StageSkipped, "ayrıştırma zaman aşımı", 0)
+				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractTimeout"), 0)
 			}
 		}
 		if err != nil {
@@ -353,13 +355,13 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 		pre := r.preOf(ctx, j.ID)
 		switch {
 		case j.Closed || j.UserState != model.StateNew:
-			err = r.setStage(ctx, j.ID, StageSkipped, "ilan artık yeni değil", pre)
+			err = r.setStage(ctx, j.ID, StageSkipped, i18n.L("autopilot.skip.notNew"), pre)
 		case j.ExtractionStatus == model.ExtractionDone:
 			err = r.setStage(ctx, j.ID, StageReady, "", pre)
 		case j.ExtractionStatus == model.ExtractionQueued:
 			err = r.setStage(ctx, j.ID, StageExtracting, "", pre) // someone else's call, not ours to count
 		case j.ExtractionStatus == model.ExtractionFailed:
-			err = r.setStage(ctx, j.ID, StageSkipped, "ayrıştırma başarısız", pre)
+			err = r.setStage(ctx, j.ID, StageSkipped, i18n.L("autopilot.skip.extractFailed"), pre)
 		default:
 			need = append(need, j.ID) // ids came ordered by pre desc
 		}
@@ -411,14 +413,14 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		var stage, reason string
 		switch {
 		case j.Closed || j.UserState != model.StateNew:
-			stage, reason = StageSkipped, "ilan artık yeni değil"
+			stage, reason = StageSkipped, i18n.L("autopilot.skip.notNew")
 		case r.stale(ctx, j.ID):
-			stage, reason = StageSkipped, "puanlama için çok bekledi"
+			stage, reason = StageSkipped, i18n.L("autopilot.skip.waitedTooLong")
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
 				stage, reason = StageSkipped, firstFailure(f)
 			} else if score, ok := KeywordScore(terms, j); !ok {
-				stage, reason = StageSkipped, "anahtar kelime eşleşmesi yok"
+				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
 			} else {
 				elig = append(elig, scored{j.ID, score})
 			}
@@ -474,7 +476,7 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) er
 	var status string
 	err := r.Store.DB().QueryRowContext(ctx, `SELECT match_status FROM jobs WHERE id = ?`, id).Scan(&status)
 	if errors.Is(err, sql.ErrNoRows) {
-		return r.setStage(ctx, id, StageSkipped, "ilan silinmiş", 0)
+		return r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.skip.deleted"), 0)
 	}
 	if err != nil {
 		return err
@@ -495,7 +497,7 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) er
 	}
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT attempts FROM autopilot_jobs WHERE job_id = ?`, id).Scan(&attempts)
 	if attempts >= maxRerankAttempts {
-		return r.setStage(ctx, id, StageSkipped, "puanlama başarısız", 0)
+		return r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.skip.rerankFailed"), 0)
 	}
 	return nil
 }
@@ -560,11 +562,11 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 	if !r.notifyFailed.IsZero() && r.Now().Sub(r.notifyFailed) < 10*time.Minute {
 		return nil
 	}
-	title := fmt.Sprintf("%d yeni uygun ilan", len(good))
+	title := i18n.LN("autopilot.notify.title", len(good), len(good))
 	var lines []string
 	for i, c := range good {
 		if i == 3 {
-			lines = append(lines, fmt.Sprintf("+%d ilan daha", len(good)-3))
+			lines = append(lines, i18n.L("autopilot.notify.more", len(good)-3))
 			break
 		}
 		lines = append(lines, fmt.Sprintf("%s · %s (%d)", c.company, c.title, int(c.score+0.5)))

@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -69,7 +70,7 @@ func KeywordScore(terms map[string]bool, j model.Job) (score float64, plausible 
 // firstFailure renders the first failed hard filter for the skip reason.
 func firstFailure(r model.HardFilterResult) string {
 	if len(r.Failed) == 0 {
-		return "uygunluk filtresi"
+		return i18n.L("autopilot.skip.filter")
 	}
 	return r.Failed[0].Detail
 }

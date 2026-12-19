@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/programs"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -199,11 +199,11 @@ func (s *ProgramsService) SetWindow(ctx context.Context, id int64, year int, ope
 // Add creates a user program.
 func (s *ProgramsService) Add(ctx context.Context, in ProgramInput) (int64, error) {
 	if in.StartMonth < 0 || in.StartMonth > 12 || in.EndMonth < 0 || in.EndMonth > 12 {
-		return 0, errors.New("ay 1-12 arasında olmalı")
+		return 0, i18n.NewError("svc.monthMustBeBetween1")
 	}
 	if u := strings.TrimSpace(in.URL); u != "" {
 		if _, ok := webfetch.ValidHTTPURL(u); !ok {
-			return 0, errors.New("geçerli bir http(s) adresi gir")
+			return 0, i18n.NewError("pipeline.enterAValidHttpS")
 		}
 	}
 	p := programs.Program{
@@ -220,7 +220,7 @@ func (s *ProgramsService) Add(ctx context.Context, in ProgramInput) (int64, erro
 func (s *ProgramsService) AddFromURL(ctx context.Context, rawURL string) (int64, error) {
 	u, ok := webfetch.ValidHTTPURL(strings.TrimSpace(rawURL))
 	if !ok {
-		return 0, errors.New("geçerli bir http(s) adresi gir")
+		return 0, i18n.NewError("pipeline.enterAValidHttpS")
 	}
 	pg, err := s.fetcher.FetchPage(ctx, u)
 	if err != nil {
@@ -228,7 +228,7 @@ func (s *ProgramsService) AddFromURL(ctx context.Context, rawURL string) (int64,
 	}
 	p, ok := programs.ParseYouthall(pg.HTML, u)
 	if !ok {
-		return 0, errors.New("sayfada program bilgisi bulunamadı (Youthall yetenek programı sayfası bekleniyor)")
+		return 0, i18n.NewError("svc.noProgramInformationFoundOn")
 	}
 	return s.repo.Add(ctx, p, time.Now())
 }
@@ -249,7 +249,7 @@ func (s *ProgramsService) CheckNow(ctx context.Context, id int64) (ProgramView, 
 			continue
 		}
 		if it.Program.URL == "" {
-			return ProgramView{}, errors.New("bu programın kontrol edilecek adresi yok")
+			return ProgramView{}, i18n.NewError("svc.thisProgramHasNoAddress")
 		}
 		if err := s.checker().CheckOne(ctx, it); err != nil {
 			return ProgramView{}, err
@@ -264,7 +264,7 @@ func (s *ProgramsService) CheckNow(ctx context.Context, id int64) (ProgramView, 
 		}
 		return s.view(p, tr[id], s.person(), time.Now()), nil
 	}
-	return ProgramView{}, errors.New("önce programı takip et")
+	return ProgramView{}, i18n.NewError("svc.trackTheProgramFirst")
 }
 
 // LinkForJob returns the tracked program a posting belongs to, if any (the

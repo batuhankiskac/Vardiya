@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -202,14 +203,14 @@ func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Fla
 	for i := range fl {
 		if fl[i].Kind == FlagProper && fl[i].Severity == SevError {
 			fl[i].Severity = SevWarn
-			fl[i].Message += " Çeviri ya da başlık yazımı olabilir."
+			fl[i].Message += " " + i18n.L("apply.mayBeTranslation")
 		}
 	}
 	if n := len([]rune(r.Headline)); n > 220 {
-		fl = append(fl, Flag{FlagLength, SevError, fmt.Sprint(n), fmt.Sprintf("Başlık %d karakter: LinkedIn sınırı 220.", n)})
+		fl = append(fl, Flag{FlagLength, SevError, fmt.Sprint(n), i18n.L("apply.headlineIsCharactersLinkedinS", n)})
 	}
 	if len(r.FactIDs) == 0 && strings.TrimSpace(r.About) != "" {
-		fl = append(fl, Flag{FlagNoSource, SevWarn, "", "Metin hiçbir olguya bağlanmamış."})
+		fl = append(fl, Flag{FlagNoSource, SevWarn, "", i18n.L("apply.textNotLinked")})
 	}
 	return fl
 }
@@ -261,7 +262,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string) (Lan
 		sel.FactIDs = ids
 		bullets, err := e.generator(ctx).Rephrase(ctx, p, j, lang, sel)
 		if err != nil {
-			return LangVariant{}, fmt.Errorf("maddeler %s diline çevrilemedi: %w", LangName(lang), err)
+			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), LangName(lang), err)
 		}
 		b2.Lang, b2.Bullets = lang, bullets
 	}
@@ -298,7 +299,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string) (Lan
 // SetTemplate selects the CV template of a package.
 func (e *Engine) SetTemplate(ctx context.Context, jobID int64, tpl string) (*View, error) {
 	if tpl != typst.TemplateClassic && tpl != typst.TemplateModern {
-		return nil, fmt.Errorf("bilinmeyen şablon: %q", tpl)
+		return nil, i18n.NewError("apply.unknownTemplate", tpl)
 	}
 	p, j, a, err := e.load(ctx, jobID)
 	if err != nil {

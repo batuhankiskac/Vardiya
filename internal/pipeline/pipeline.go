@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -186,7 +187,7 @@ func (p *Pipeline) ExtractJob(ctx context.Context, queueID, jobID int64) error {
 		}()
 	}
 	if len(in.Description) < 20 {
-		return llm.Permanent(errors.New("ilan metni boş; ayrıştırılacak bir şey yok"))
+		return llm.Permanent(i18n.NewError("pipeline.thePostingTextIsEmpty"))
 	}
 	temp := 0.0
 	resp, err := p.LLM.Run(ctx, llm.Task{Class: llm.ClassBulk, Name: "extract", PromptVersion: ExtractVersion, Validate: validateExtraction},

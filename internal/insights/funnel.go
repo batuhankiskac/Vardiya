@@ -1,10 +1,10 @@
 package insights
 
 import (
-	"fmt"
 	"math"
 	"sort"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -314,10 +314,10 @@ func recommendThreshold(applied, withScore int, candidates []ThresholdCandidate)
 		}
 	}
 	if applied == 0 {
-		return nil, "Henüz başvuru verisi yok."
+		return nil, i18n.L("insights.noApplicationData")
 	}
 	if withScore < FunnelMinSample {
-		return nil, fmt.Sprintf("Eşik önerisi için en az %d puanlı başvuru gerekli (şu an %d).", FunnelMinSample, withScore)
+		return nil, i18n.L("insights.aThresholdSuggestionNeedsAt", FunnelMinSample, withScore)
 	}
 	bestIdx := -1
 	bestRate := -1.0
@@ -344,12 +344,12 @@ func recommendThreshold(applied, withScore int, candidates []ThresholdCandidate)
 				maxSample = c.Sample
 			}
 		}
-		return nil, fmt.Sprintf("Eşik önerisi için bir eşiğin üzerinde en az %d puanlı başvuru gerekli (şu an en fazla %d).", FunnelMinSample, maxSample)
+		return nil, i18n.L("insights.aThresholdSuggestionNeedsAt2", FunnelMinSample, maxSample)
 	}
 	if bestIdx < 0 {
-		return nil, "Pozitif sonuç (mülakat veya teklif) görülmeden eşik önerilemez."
+		return nil, i18n.L("insights.noPositiveOutcome")
 	}
 	best := candidates[bestIdx]
-	reason := fmt.Sprintf("%d puan ve üzeri %d başvuruda %d mülakat/teklif (%%%d) görüldü.", best.Threshold, best.Sample, best.InterviewOrOffer, int(math.Round(best.PositiveRate*100)))
+	reason := i18n.L("insights.withAScoreOfOr", best.Threshold, best.Sample, best.InterviewOrOffer, int(math.Round(best.PositiveRate*100)))
 	return new(best.Threshold), reason
 }

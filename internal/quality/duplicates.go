@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -178,8 +179,5 @@ func likelyDuplicate(a, b *prepared) bool {
 
 // DuplicateDetail is the UI explanation of a duplicate flag.
 func DuplicateDetail(others int) string {
-	if others == 1 {
-		return "Aynı ilan başka bir kaynakta da var."
-	}
-	return "Aynı ilan diğer kaynaklarda da var."
+	return i18n.LN("quality.dup", others)
 }

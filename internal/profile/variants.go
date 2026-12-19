@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // Variant storage: the default profile stays at File.Path ("main"); extra
@@ -33,7 +35,7 @@ type VariantInfo struct {
 
 func validSlugShape(slug string) error {
 	if len(slug) == 0 || len(slug) > maxVariantSlug || !variantSlugPattern.MatchString(slug) {
-		return errors.New("varyant adı 1-32 karakter olmalı; yalnızca küçük harf (a-z), rakam ve tire içerebilir")
+		return i18n.NewError("profile.variantNameMustBe1")
 	}
 	return nil
 }
@@ -45,7 +47,7 @@ func validExtraSlug(slug string) error {
 		return err
 	}
 	if slug == DefaultVariant || slug == "default" {
-		return fmt.Errorf("%q ayrılmış bir addır; başka bir ad seç", slug)
+		return i18n.NewError("profile.isAReservedNameChoose", slug)
 	}
 	return nil
 }
@@ -84,14 +86,14 @@ func (f File) readActive() (string, error) {
 		return DefaultVariant, nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("aktif profil işaretçisi okunamadı: %w", err)
+		return "", fmt.Errorf(i18n.L("profile.couldNotReadTheActive"), err)
 	}
 	slug := strings.TrimSpace(string(b))
 	if slug == "" {
 		return DefaultVariant, nil
 	}
 	if err := validActiveSlug(slug); err != nil {
-		return "", fmt.Errorf("aktif profil işaretçisi geçersiz: %w", err)
+		return "", fmt.Errorf(i18n.L("profile.theActiveProfilePointerIs"), err)
 	}
 	return slug, nil
 }
@@ -165,7 +167,7 @@ func (f File) ListVariants() ([]VariantInfo, error) {
 
 	entries, err := os.ReadDir(f.variantsDir())
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("varyantlar okunamadı: %w", err)
+		return nil, fmt.Errorf(i18n.L("profile.couldNotReadTheVariants"), err)
 	}
 	seen := map[string]bool{DefaultVariant: true}
 	var extra []VariantInfo
@@ -192,7 +194,7 @@ func (f File) ListVariants() ([]VariantInfo, error) {
 	out = append(out, extra...)
 	// The pointer may name a variant whose file is missing.
 	if active != "" && active != DefaultVariant && !seen[active] {
-		out = append(out, VariantInfo{Slug: active, Active: true, Error: "varyant dosyası bulunamadı"})
+		out = append(out, VariantInfo{Slug: active, Active: true, Error: i18n.L("profile.variantFileMissing")})
 	}
 	return out, nil
 }
@@ -215,7 +217,7 @@ func (f File) CreateVariant(slug string) error {
 	}
 	Normalize(p)
 	if issues := Validate(p); HasErrors(issues) {
-		return errors.New("profil geçersiz: hataları düzeltin")
+		return i18n.NewError("profile.theProfileIsInvalidFix")
 	}
 	text, err := Marshal(p)
 	if err != nil {
@@ -232,7 +234,7 @@ func (f File) SetActive(slug string) error {
 	}
 	if slug != DefaultVariant {
 		if _, err := os.Stat(f.variantPath(slug)); errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("varyant bulunamadı: %s", slug)
+			return i18n.NewError("profile.variantNotFound", slug)
 		} else if err != nil {
 			return err
 		}
@@ -254,12 +256,12 @@ func (f File) DeleteVariant(slug string) error {
 		return err
 	}
 	if active == slug {
-		return fmt.Errorf("aktif varyant silinemez: önce başka bir varyanta geç (%s)", slug)
+		return i18n.NewError("profile.theActiveVariantCannotBe", slug)
 	}
 	path := f.variantPath(slug)
 	if err := os.Remove(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("varyant bulunamadı: %s", slug)
+			return i18n.NewError("profile.variantNotFound", slug)
 		}
 		return err
 	}

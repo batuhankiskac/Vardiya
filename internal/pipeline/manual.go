@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
@@ -34,7 +35,7 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	var res AddResult
 	pageURL, ok := webfetch.ValidHTTPURL(rawURL)
 	if !ok {
-		return res, errors.New("geçerli bir http(s) adresi gir")
+		return res, i18n.NewError("pipeline.enterAValidHttpS")
 	}
 	raw, org, fromLD, err := fetchRawJob(ctx, f, pageURL)
 	if err != nil {
@@ -58,7 +59,7 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	n, qerr := p.EnqueueExtraction(ctx, ids, false, 10)
 	switch {
 	case qerr != nil && llm.IsPermanent(qerr):
-		res.Warning = "İlan eklendi ama ayrıştırma için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)."
+		res.Warning = i18n.L("pipeline.addedNoProvider")
 	case qerr != nil:
 		return res, qerr
 	default:
@@ -83,9 +84,9 @@ func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw 
 	pg, err := f.FetchPage(ctx, pageURL)
 	switch {
 	case errors.Is(err, webfetch.ErrDisallowed):
-		return raw, "", false, fmt.Errorf("%w; bu sayfayı elle ekleyemiyoruz", err)
+		return raw, "", false, fmt.Errorf(i18n.L("pipeline.weCannotAddThisPage"), err)
 	case errors.Is(err, webfetch.ErrGone):
-		return raw, "", false, errors.New("sayfa bulunamadı (404/410)")
+		return raw, "", false, i18n.NewError("pipeline.pageNotFound404410")
 	case err != nil:
 		return raw, "", false, err
 	}
@@ -95,7 +96,7 @@ func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw 
 	}
 	title := firstNonEmpty(meta.H1, meta.Title)
 	if title == "" || len(text) < 80 {
-		return raw, "", false, errors.New("sayfada ilan metni bulunamadı")
+		return raw, "", false, i18n.NewError("pipeline.noPostingTextFoundOn")
 	}
 	raw = sources.RawJob{SourceID: pageURL, URL: pageURL, ApplyURL: pageURL, Title: title, DescriptionHTML: webfetch.TextToHTML(text)}
 	return raw, meta.SiteName, false, nil

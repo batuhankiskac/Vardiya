@@ -2,10 +2,10 @@ package services
 
 import (
 	"context"
-	"errors"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
@@ -39,7 +39,7 @@ func (s *PipelineService) ServiceStartup(ctx context.Context, _ application.Serv
 // are already done (served from the LLM cache when nothing changed).
 func (s *PipelineService) ExtractJobs(ctx context.Context, ids []int64, force bool) (int, error) {
 	if len(ids) > maxBatch {
-		return 0, errors.New("tek seferde en fazla 2000 ilan ayrıştırılabilir")
+		return 0, i18n.NewError("svc.atMost2000JobsCan")
 	}
 	return s.pipe.EnqueueExtraction(ctx, ids, force, 5)
 }

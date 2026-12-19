@@ -20,8 +20,8 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"os"
 	"os/exec"
@@ -42,7 +42,7 @@ const Font = "Libertinus Serif"
 const InstallHint = "Typst bulunamadı. Kurulum: macOS'ta `brew install typst`, Windows'ta `winget install --id Typst.Typst`; sonra uygulamayı yeniden başlat ya da Ayarlar'dan typst dosyasının yolunu belirt."
 
 // ErrNotFound is returned (wrapped with the install hint) when no binary exists.
-var ErrNotFound = errors.New("typst bulunamadı")
+var ErrNotFound = i18n.NewError("typst.typstNotFound")
 
 // CV is the whole document handed to the template.
 type CV struct {
@@ -115,7 +115,7 @@ type Binary struct {
 func Find(custom string) (Binary, error) {
 	if custom = strings.TrimSpace(custom); custom != "" {
 		if st, err := os.Stat(custom); err != nil || st.IsDir() {
-			return Binary{}, fmt.Errorf("%w: belirtilen yol geçersiz (%s). %s", ErrNotFound, custom, InstallHint)
+			return Binary{}, fmt.Errorf(i18n.L("typst.theGivenPathIsInvalid"), ErrNotFound, custom, InstallHint)
 		}
 		return probe(custom)
 	}
@@ -163,7 +163,7 @@ func probe(path string) (Binary, error) {
 	defer cancel()
 	out, err := procutil.Quiet(exec.CommandContext(ctx, path, "--version")).Output()
 	if err != nil {
-		return Binary{}, fmt.Errorf("%s çalıştırılamadı: %v", path, err)
+		return Binary{}, i18n.NewError("typst.couldNotRun", path, err)
 	}
 	return Binary{Path: path, Version: strings.TrimSpace(string(out))}, nil
 }
@@ -295,10 +295,10 @@ func (b Binary) compileOpts(ctx context.Context, cv CV, format string, ppi int) 
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("typst derlemesi başarısız: %s", clipErr(stderr.String(), err))
+		return nil, i18n.NewError("typst.typstCompilationFailed", clipErr(stderr.String(), err))
 	}
 	if strings.Contains(stderr.String(), "unknown font family") {
-		return nil, fmt.Errorf("typst sürümünde %q yazı tipi yok; resmi typst sürümünü kur (%s)", Font, InstallHint)
+		return nil, i18n.NewError("typst.thisTypstBuildLacksThe", Font, InstallHint)
 	}
 	if format == "pdf" {
 		pdf, err := os.ReadFile(filepath.Join(dir, "out.pdf"))
@@ -318,7 +318,7 @@ func (b Binary) compileOpts(ctx context.Context, cv CV, format string, ppi int) 
 		imgs = append(imgs, b)
 	}
 	if len(imgs) == 0 {
-		return nil, errors.New("typst sayfa üretmedi")
+		return nil, i18n.NewError("typst.typstProducedNoPages")
 	}
 	return imgs, nil
 }

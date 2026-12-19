@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -107,11 +108,11 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	m.mu.Unlock()
 	cfg, err := m.store.Provider(ctx, id)
 	if err != nil {
-		return nil, Permanent(fmt.Errorf("sağlayıcı bulunamadı: %s", id))
+		return nil, Permanent(i18n.NewError("llm.err.providerNotFound", id))
 	}
 	key, kerr := m.keys.Get(id)
 	if kerr != nil && !errors.Is(kerr, ErrNoKey) {
-		return nil, fmt.Errorf("anahtar okunamadı: %w", kerr)
+		return nil, fmt.Errorf(i18n.L("llm.err.keyUnreadable"), kerr)
 	}
 	p, err := m.build(cfg, key)
 	if err != nil {
@@ -139,12 +140,12 @@ func (m *Manager) build(cfg model.ProviderConfig, key string) (Provider, error) 
 	switch Kind(cfg.Kind) {
 	case KindOpenAI:
 		if key == "" && preset.NeedsKey {
-			return nil, Permanent(fmt.Errorf("%s için API anahtarı girilmemiş", cfg.Name))
+			return nil, Permanent(i18n.NewError("llm.err.noKey", cfg.Name))
 		}
 		return NewOpenAICompat(cfg.ID, cfg.Preset, cfg.BaseURL, key, preset.StructMode)
 	case KindAnthropic:
 		if key == "" {
-			return nil, Permanent(fmt.Errorf("%s için API anahtarı girilmemiş", cfg.Name))
+			return nil, Permanent(i18n.NewError("llm.err.noKey", cfg.Name))
 		}
 		return NewAnthropic(cfg.ID, cfg.BaseURL, key), nil
 	}
@@ -155,7 +156,7 @@ func (m *Manager) build(cfg model.ProviderConfig, key string) (Provider, error) 
 		}
 		return p, nil
 	}
-	return nil, fmt.Errorf("bilinmeyen sağlayıcı türü %q", cfg.Kind)
+	return nil, i18n.NewError("llm.err.unknownKind", cfg.Kind)
 }
 
 // Route returns the provider+model configured for a class.
@@ -164,15 +165,15 @@ func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 	v, err := m.store.GetSetting(ctx, "routing."+class)
 	if err != nil {
 		if errors.Is(err, store.ErrNoSetting) {
-			return r, Permanent(fmt.Errorf("%q görevi için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)", class))
+			return r, Permanent(i18n.NewError("llm.err.noRoute", class))
 		}
 		return r, err
 	}
 	if v == "" {
-		return r, Permanent(fmt.Errorf("%q görevi için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)", class))
+		return r, Permanent(i18n.NewError("llm.err.noRoute", class))
 	}
 	if err := json.Unmarshal([]byte(v), &r); err != nil || r.ProviderID == "" {
-		return Route{}, fmt.Errorf("%q yönlendirmesi bozuk", class)
+		return Route{}, i18n.NewError("llm.err.badRoute", class)
 	}
 	return r, nil
 }

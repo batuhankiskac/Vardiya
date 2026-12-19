@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
 
@@ -37,7 +38,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 		label := it.Program.Company + " · " + it.Program.Name
 		est := ""
 		if w.Confidence != Verified {
-			est = " (tahmini)"
+			est = " " + i18n.L("programs.estimated")
 		}
 		open, cl := parseDate(w.Open, now.Location()), parseDate(w.Close, now.Location())
 		lead := it.Tracking.LeadDays
@@ -48,28 +49,28 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 			days := int(open.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 			out = append(out, tracker.Notice{
 				Key:   fmt.Sprintf("program:lead:%d:%s", it.Program.ID, w.Open),
-				Title: "Program başvurusu yaklaşıyor",
-				Body:  fmt.Sprintf("%s · %d gün sonra açılması bekleniyor%s", label, days, est),
+				Title: i18n.L("programs.leadTitle"),
+				Body:  i18n.L("programs.expectedToOpenInDays", label, days, est),
 			})
 		}
 		state := w.StateAt(now)
 		if state == StateOpen && !open.IsZero() && it.Tracking.Status != StatusOpen {
 			out = append(out, tracker.Notice{
 				Key:   fmt.Sprintf("program:open:%d:%s", it.Program.ID, w.Open),
-				Title: "Program başvuru dönemi başladı",
-				Body:  fmt.Sprintf("%s · başvuru dönemi başlamış olabilir%s, resmi sayfayı kontrol et", label, est),
+				Title: i18n.L("programs.openedTitle"),
+				Body:  i18n.L("programs.theApplicationPeriodMayHave", label, est),
 			})
 		}
 		if state == StateOpen && !cl.IsZero() && !today.After(cl) && cl.Sub(today) <= CloseWarnDays*24*time.Hour {
 			days := int(cl.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
-			when := fmt.Sprintf("%d gün içinde", days)
+			when := i18n.L("programs.withinDays", days)
 			if days == 0 {
-				when = "bugün"
+				when = i18n.L("programs.today")
 			}
 			out = append(out, tracker.Notice{
 				Key:   fmt.Sprintf("program:close:%d:%s", it.Program.ID, w.Close),
-				Title: "Program başvurusu kapanıyor",
-				Body:  fmt.Sprintf("%s · başvuru %s kapanıyor%s", label, when, est),
+				Title: i18n.L("programs.closingTitle"),
+				Body:  i18n.L("programs.applicationsClose", label, when, est),
 			})
 		}
 	}

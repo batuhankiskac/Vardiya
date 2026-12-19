@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/programs"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -150,8 +150,8 @@ func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.Calendar
 				Description: desc + conf,
 			})
 		}
-		addDay("open", w.Open, "Başvuru açılıyor: "+label, "Program başvuru penceresi açılıyor")
-		addDay("close", w.Close, "Son tarih: "+label, "Program başvuru penceresi kapanıyor")
+		addDay("open", w.Open, i18n.L("svc.programOpening", label), i18n.L("svc.programWindowOpens"))
+		addDay("close", w.Close, i18n.L("tracker.ics.deadline", label), i18n.L("svc.programWindowCloses"))
 	}
 	return events, nil
 }
@@ -162,7 +162,7 @@ func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.Calendar
 func (s *TrackerService) ExportCalendar(ctx context.Context) (model.CalendarExport, error) {
 	app := application.Get()
 	if app == nil {
-		return model.CalendarExport{}, errors.New("uygulama hazır değil")
+		return model.CalendarExport{}, i18n.NewError("svc.theAppIsNotReady")
 	}
 	now := time.Now()
 	events, err := s.calendarEvents(ctx)

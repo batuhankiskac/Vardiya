@@ -2,7 +2,7 @@ package services
 
 import (
 	"context"
-	"errors"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"os"
 	"os/exec"
@@ -164,7 +164,7 @@ func (s *ApplyService) Delete(ctx context.Context, jobID int64) error {
 func (s *ApplyService) SavePDF(ctx context.Context, jobID int64) (string, error) {
 	app := application.Get()
 	if app == nil {
-		return "", errors.New("uygulama hazır değil")
+		return "", i18n.NewError("svc.theAppIsNotReady")
 	}
 	pdf, _, a, err := s.eng.RenderPDF(ctx, jobID)
 	if err != nil {

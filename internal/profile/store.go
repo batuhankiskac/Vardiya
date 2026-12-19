@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // FileName is the profile file inside the data dir.
@@ -65,7 +67,7 @@ func (f File) Load() (*Profile, error) {
 		if slug == DefaultVariant {
 			return New(), nil
 		}
-		return nil, fmt.Errorf("aktif profil varyantı bulunamadı: %s", slug)
+		return nil, i18n.NewError("profile.activeProfileVariantNotFound", slug)
 	}
 	if err != nil {
 		return nil, err
@@ -88,7 +90,7 @@ func (f File) Save(p *Profile) ([]Issue, error) {
 	Normalize(p)
 	issues := Validate(p)
 	if HasErrors(issues) {
-		return issues, errors.New("profil geçersiz: hataları düzeltin")
+		return issues, i18n.NewError("profile.theProfileIsInvalidFix")
 	}
 	text, err := Marshal(p)
 	if err != nil {
