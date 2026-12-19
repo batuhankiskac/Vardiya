@@ -1,0 +1,100 @@
+# Fictional example profile for Vardiya (not a real person): a mid-career
+# accountant (pre-accounting -> general accounting) who wants a senior
+# specialist role. Shows a summary, accounting software as skills and bullet
+# tools, a professional licence in progress as a certificate, and a notice period.
+# Copy to <data dir>/profile.yaml or paste it into the "Ham YAML" tab of the Profile screen.
+schema_version: 1
+basics:
+  name: Murat Örnekçi
+  email: murat.ornek@example.com
+  phone: "+90 555 000 00 02"
+  city: Ankara
+  summary: >-
+    Ön muhasebe ve genel muhasebede 6 yıllık deneyim; aylık kapanış, KDV beyannameleri
+    ve e-Fatura süreçlerini yürüttü. Kıdemli muhasebe uzmanı rolü arıyor.
+  military_status: Tamamlandı
+  links:
+    - label: LinkedIn
+      url: https://www.linkedin.com/in/example-murat
+education:
+  - id: edu.ornek
+    school: Örnek Üniversitesi
+    degree: Lisans
+    field: İşletme
+    field_en: Business Administration
+    start: "2011-09"
+    end: "2015-06"
+experience:
+  - id: exp.ornekgida
+    company: Örnek Gıda A.Ş.
+    role: Muhasebe Uzmanı
+    role_en: Accounting Specialist
+    type: full_time
+    location: Ankara
+    start: "2021-04"
+    bullets:
+      - id: exp.ornekgida.b1
+        text: 3 şirketin aylık kapanışını ve mizan kontrollerini yaptı.
+        tech: [Logo Tiger, Excel]
+      - id: exp.ornekgida.b2
+        text: KDV ve muhtasar beyannamelerini mali müşavirle birlikte hazırladı.
+      - id: exp.ornekgida.b3
+        text: e-Fatura ve e-Arşiv geçişinde fatura şablonlarını ve cari hesap eşleşmelerini düzenledi.
+        tech: [e-Fatura, e-Arşiv, Logo Tiger]
+  - id: exp.ornekmusavirlik
+    company: Örnek Mali Müşavirlik
+    role: Ön Muhasebe Elemanı
+    role_en: Bookkeeping Clerk
+    type: full_time
+    location: Ankara
+    start: "2018-09"
+    end: "2021-03"
+    bullets:
+      - id: exp.ornekmusavirlik.b1
+        text: 40'tan fazla müşterinin alış-satış faturalarını ve banka hareketlerini işledi.
+        tech: [Luca, Excel]
+      - id: exp.ornekmusavirlik.b2
+        text: Bordro hesaplamalarında ve SGK bildirgelerinin hazırlanmasında destek verdi.
+        tech: [SGK]
+  - id: exp.ornekmagaza
+    company: Örnek Mağazacılık
+    role: Kasa Sorumlusu
+    type: part_time
+    location: Ankara
+    start: "2016-06"
+    end: "2018-08"
+    bullets:
+      - id: exp.ornekmagaza.b1
+        text: Gün sonu kasa sayımını ve banka yatırma işlemlerini yaptı.
+skills:
+  - name: Muhasebe
+    items:
+      - {id: skill.genel, name: Genel muhasebe, name_en: General accounting, level: advanced}
+      - {id: skill.on, name: Ön muhasebe, name_en: Bookkeeping, level: advanced}
+      - {id: skill.vergi, name: Vergi beyannameleri, name_en: Tax returns, level: intermediate}
+      - {id: skill.bordro, name: Bordro, name_en: Payroll, level: intermediate}
+  - name: Programlar
+    items:
+      - {id: skill.logo, name: Logo Tiger, level: advanced, aliases: [Logo]}
+      - {id: skill.luca, name: Luca, level: intermediate}
+      - {id: skill.excel, name: Excel, level: advanced, aliases: [Microsoft Excel]}
+languages:
+  - {id: lang.turkce, language: Türkçe, level: native}
+  - {id: lang.ingilizce, language: İngilizce, level: B1}
+certifications:
+  - {id: cert.smmm, name: SMMM Staj Başlama Sınavı, issuer: TÜRMOB, date: "2022-10"}
+  - {id: cert.excel, name: İleri Excel, issuer: Örnek Halk Eğitim Merkezi, date: "2020-03"}
+licences:
+  - {id: lic.surucu, name: Sürücü belgesi, name_en: Driving licence, class: B, date: "2013-08"}
+preferences:
+  career_stage: experienced
+  seniority_levels: [mid, senior]
+  target_roles: [Kıdemli muhasebe uzmanı, Genel muhasebe uzmanı]
+  role_categories: [finance-accounting]
+  employment_types: [full_time]
+  cities: [Ankara]
+  remote_ok: false
+  salary_expectation: Görüşmede konuşmak isterim
+  notice_period: 4 hafta
+  willing_to_travel: true
+  application_languages: [tr, en]

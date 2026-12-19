@@ -16,6 +16,7 @@ export type {
     LabelEdit,
     LabelProposal,
     Language,
+    Licence,
     Link,
     Preferences,
     Profile,

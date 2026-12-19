@@ -1,0 +1,87 @@
+# Fictional example profile for Vardiya (not a real person): an experienced
+# nurse looking for a new hospital position. Shows licences, a summary,
+# shift-work preferences and non-software skills.
+# Copy to <data dir>/profile.yaml or paste it into the "Ham YAML" tab of the Profile screen.
+schema_version: 1
+basics:
+  name: Elif Örnekoğlu
+  email: elif.ornek@example.com
+  phone: "+90 555 000 00 01"
+  city: İzmir
+  country: TR
+  summary: >-
+    Dahiliye ve yoğun bakım servislerinde 8 yıllık deneyimi olan hemşire.
+    Vardiyalı çalışmaya ve ekip içinde yeni hemşirelere oryantasyon vermeye alışkın.
+education:
+  - id: edu.ege
+    school: Örnek Sağlık Bilimleri Üniversitesi
+    degree: Lisans
+    field: Hemşirelik
+    field_en: Nursing
+    start: "2012-09"
+    end: "2016-06"
+experience:
+  - id: exp.ornekhastane
+    company: Örnek Şehir Hastanesi
+    role: Yoğun Bakım Hemşiresi
+    role_en: Intensive Care Nurse
+    type: full_time
+    location: İzmir
+    start: "2019-03"
+    bullets:
+      - id: exp.ornekhastane.b1
+        text: 12 yataklı dahiliye yoğun bakım ünitesinde vardiya başına 3 hastanın bakımını üstlendi.
+        tech: [HBYS]
+      - id: exp.ornekhastane.b2
+        text: Ventilatördeki hastaların takibini ve ilaç uygulamalarını hekim istemine göre yaptı.
+        tech: [Mekanik ventilatör]
+      - id: exp.ornekhastane.b3
+        text: Servise yeni katılan 6 hemşireye birim oryantasyonu verdi.
+  - id: exp.ornektip
+    company: Örnek Tıp Merkezi
+    role: Servis Hemşiresi
+    role_en: Ward Nurse
+    type: full_time
+    location: Manisa
+    start: "2016-08"
+    end: "2019-02"
+    bullets:
+      - id: exp.ornektip.b1
+        text: 30 yataklı dahiliye servisinde hasta kabulü, taburculuk eğitimi ve hemşirelik kayıtlarını yürüttü.
+      - id: exp.ornektip.b2
+        text: Enfeksiyon kontrol komitesinin el hijyeni gözlemlerine katıldı.
+skills:
+  - name: Mesleki beceriler
+    items:
+      - {id: skill.hasta, name: Hasta bakımı, name_en: Patient care, level: advanced}
+      - {id: skill.yogun, name: Yoğun bakım hemşireliği, name_en: Intensive care nursing, level: advanced}
+      - {id: skill.ilac, name: İlaç uygulama, name_en: Medication administration, level: advanced}
+      - {id: skill.enfeksiyon, name: Enfeksiyon kontrolü, name_en: Infection control, level: intermediate}
+  - name: Programlar
+    items:
+      - {id: skill.hbys, name: HBYS, level: advanced, aliases: [Hastane Bilgi Yönetim Sistemi]}
+      - {id: skill.office, name: Microsoft Office, level: intermediate}
+languages:
+  - {id: lang.turkce, language: Türkçe, level: native}
+  - {id: lang.ingilizce, language: İngilizce, level: B1}
+certifications:
+  - {id: cert.ileri, name: İleri Yaşam Desteği (ACLS), issuer: Örnek Sağlık Eğitim Derneği, date: "2023-05"}
+  - {id: cert.yogun, name: Yoğun Bakım Hemşireliği Sertifikası, issuer: Sağlık Bakanlığı, date: "2019-11"}
+licences:
+  - {id: lic.hemsirelik, name: Hemşirelik diploması tescili, name_en: Registered nurse licence, issuer: Sağlık Bakanlığı, date: "2016-07"}
+  - {id: lic.surucu, name: Sürücü belgesi, name_en: Driving licence, class: B, date: "2014"}
+preferences:
+  career_stage: experienced
+  seniority_levels: [mid, senior]
+  target_roles: [Yoğun bakım hemşiresi, Sorumlu hemşire]
+  role_categories: [healthcare]
+  employment_types: [full_time]
+  cities: [İzmir, Manisa]
+  earliest_start: "2027-02"
+  notice_period: 1 ay
+  shift_work_ok: true
+  application_languages: [tr]
+answer_bank:
+  - id: ans.1
+    question: Gece vardiyasında çalışabilir misiniz?
+    answer: Evet, gece ve hafta sonu vardiyalarında çalışabilirim.

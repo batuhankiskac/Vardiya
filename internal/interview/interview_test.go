@@ -191,7 +191,7 @@ func TestOutlineWithoutFactsIsDropped(t *testing.T) {
 	}
 }
 
-const wantDefaultPrepEN = "No profile fact supports this question. I am not inventing an answer outline: prepare a relevant project, course or experience first, then add it to your profile."
+const wantDefaultPrepEN = defaultPrepEN
 
 func TestUngroundedPrepareFallbackFollowsLanguage(t *testing.T) {
 	ctx := context.Background()

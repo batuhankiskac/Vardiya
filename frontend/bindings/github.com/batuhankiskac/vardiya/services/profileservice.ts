@@ -63,6 +63,22 @@ export function Example(): $CancellablePromise<$models.ProfileDoc> {
 }
 
 /**
+ * ExampleNamed returns one fictional example profile by name (not saved);
+ * "" or "student" is the same as Example.
+ */
+export function ExampleNamed(name: string): $CancellablePromise<$models.ProfileDoc> {
+    return $Call.ByID(663402496, name);
+}
+
+/**
+ * ExampleNames lists the fictional example profiles ("student", "accountant",
+ * "nurse" ...) the UI can offer next to Example.
+ */
+export function ExampleNames(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(1049287733);
+}
+
+/**
  * Get returns the stored profile (empty when none exists yet).
  */
 export function Get(): $CancellablePromise<$models.ProfileDoc> {

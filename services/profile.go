@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 
@@ -204,6 +205,26 @@ func (s *ProfileService) Render(_ context.Context, p profile.Profile) (string, e
 // look at the format or try matching.
 func (s *ProfileService) Example(_ context.Context) (ProfileDoc, error) {
 	p, err := profile.Parse(docs.ExampleProfile)
+	if err != nil {
+		return ProfileDoc{}, err
+	}
+	return doc(p, false), nil
+}
+
+// ExampleNames lists the fictional example profiles ("student", "accountant",
+// "nurse" ...) the UI can offer next to Example.
+func (s *ProfileService) ExampleNames(_ context.Context) []string {
+	return docs.ExampleNames()
+}
+
+// ExampleNamed returns one fictional example profile by name (not saved);
+// "" or "student" is the same as Example.
+func (s *ProfileService) ExampleNamed(_ context.Context, name string) (ProfileDoc, error) {
+	text, ok := docs.Example(name)
+	if !ok {
+		return ProfileDoc{}, fmt.Errorf("örnek profil bulunamadı: %q", name)
+	}
+	p, err := profile.Parse(text)
 	if err != nil {
 		return ProfileDoc{}, err
 	}

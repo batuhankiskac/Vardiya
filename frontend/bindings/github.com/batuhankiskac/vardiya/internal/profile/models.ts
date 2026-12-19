@@ -18,6 +18,24 @@ export interface Basics {
     "email": string;
     "phone": string;
     "city": string;
+
+    /**
+     * Country is the ISO-3166 alpha-2 home country (default "TR" when empty).
+     * Matching uses it to tell "remote, but only for another country" apart.
+     */
+    "country": string;
+
+    /**
+     * Summary is an optional 2-3 sentence profile paragraph for the CV top.
+     * It is user-written text and a citable fact ("basics.summary").
+     */
+    "summary": string;
+
+    /**
+     * MilitaryStatus is free text common in Turkish applications
+     * ("tamamlandı", "muaf", "tecilli"); empty means not stated.
+     */
+    "militaryStatus": string;
     "links": Link[] | null;
 }
 
@@ -122,7 +140,7 @@ export interface Experience {
     "roleTr"?: string;
 
     /**
-     * internship | part_time | full_time | freelance | volunteer
+     * internship | part_time | full_time | freelance | volunteer | apprenticeship | seasonal | self_employed
      */
     "type": string;
     "location": string;
@@ -139,7 +157,7 @@ export interface ImportChange {
     "key": string;
 
     /**
-     * basics | education | experience | projects | skills | languages | certifications | bullet
+     * basics | education | experience | projects | skills | languages | certifications | licences | bullet
      */
     "section": string;
     "op": string;
@@ -237,6 +255,36 @@ export interface Language {
 }
 
 /**
+ * Licence is a professional or driving licence.
+ */
+export interface Licence {
+    "id": string;
+
+    /**
+     * "Sürücü belgesi", "Hemşirelik diploması"
+     */
+    "name": string;
+    "nameEn"?: string;
+    "nameTr"?: string;
+
+    /**
+     * "B", "C", "SRC-2"
+     */
+    "class": string;
+    "issuer": string;
+
+    /**
+     * issued, YYYY or YYYY-MM
+     */
+    "date": string;
+
+    /**
+     * YYYY or YYYY-MM, empty = no expiry
+     */
+    "expires": string;
+}
+
+/**
  * Link is a labelled URL (GitHub, LinkedIn, portfolio).
  */
 export interface Link {
@@ -248,6 +296,16 @@ export interface Link {
  * Preferences drive the hard filters and the application defaults.
  */
 export interface Preferences {
+    /**
+     * CareerStage: student | new_grad | experienced | career_change ("" = derive).
+     */
+    "careerStage": string;
+
+    /**
+     * SeniorityLevels the user wants to see; empty = derived from CareerStage
+     * (see WantedSeniority).
+     */
+    "seniorityLevels": string[] | null;
     "targetRoles": string[] | null;
 
     /**
@@ -278,6 +336,19 @@ export interface Preferences {
      * tr | en
      */
     "applicationLanguages": string[] | null;
+
+    /**
+     * Free-text application facts for form answers (never invented):
+     */
+    "salaryExpectation": string;
+
+    /**
+     * "2 hafta", "hemen"
+     */
+    "noticePeriod": string;
+    "willingToRelocate": boolean;
+    "willingToTravel": boolean;
+    "shiftWorkOk": boolean;
 }
 
 /**
@@ -293,6 +364,13 @@ export interface Profile {
     "skills": SkillGroup[] | null;
     "languages": Language[] | null;
     "certifications": Certification[] | null;
+
+    /**
+     * Licences are professional or driving licences (ehliyet, hemşirelik
+     * lisansı, SMMM, SRC, forklift ...). Unlike certifications they are often
+     * hard requirements in postings, so matching treats them as such.
+     */
+    "licences": Licence[] | null;
     "preferences": Preferences;
     "answerBank": Answer[] | null;
 }

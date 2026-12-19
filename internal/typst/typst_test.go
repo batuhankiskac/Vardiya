@@ -91,3 +91,47 @@ func TestFitShrinksLongCV(t *testing.T) {
 		t.Fatalf("overflow should end at the smallest size with pages>1: pages=%d size=%v", res.Pages, res.FontSize)
 	}
 }
+
+// TestRenderSummaryAndLicences renders an experienced-profile CV: summary
+// paragraph under the header and a licences section, still one page.
+func TestRenderSummaryAndLicences(t *testing.T) {
+	bin, err := Find("")
+	if err != nil {
+		t.Skip("typst not installed")
+	}
+	for _, lang := range []string{"tr", "en"} {
+		h := HeadingsFor(lang)
+		cv := fixture(lang)
+		cv.Summary = "Dahiliye ve yoğun bakım servislerinde sekiz yıllık deneyimi olan hemşire; vardiyalı çalışmaya alışkın."
+		exp, edu := cv.Sections[1], cv.Sections[0]
+		cv.Sections = []Section{exp, edu,
+			{Heading: h.Licences, Entries: []Entry{{Title: "Sürücü belgesi (B)", Dates: "05/2014"}, {Title: "Hemşirelik diploması tescili", Subtitle: "Sağlık Bakanlığı", Dates: "07/2016"}}},
+			cv.Sections[3], cv.Sections[4]}
+		res, err := bin.Render(context.Background(), cv, pdftext.Pages)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Pages != 1 {
+			t.Fatalf("%s: pages=%d", lang, res.Pages)
+		}
+		text, _, err := pdftext.Extract(context.Background(), res.PDF)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"sekiz yıllık deneyimi", h.Licences, "Sürücü belgesi (B)", "Hemşirelik diploması tescili"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: extracted text lacks %q\n%s", lang, want, text)
+			}
+		}
+		// The summary sits above the first section heading.
+		if strings.Index(text, "sekiz yıllık") > strings.Index(text, h.Experience) {
+			t.Errorf("%s: summary must come before the first section", lang)
+		}
+	}
+}
+
+func TestHeadingsHaveLicences(t *testing.T) {
+	if HeadingsFor("tr").Licences != "Ehliyet ve Lisanslar" || HeadingsFor("en").Licences != "Licences" {
+		t.Fatal("licence headings")
+	}
+}

@@ -68,6 +68,27 @@ var builtinGroups = [][]string{
 	{"Redis", "Redis Cache"},
 	{"Terraform", "Infrastructure as Code", "IaC"},
 	{"Agile", "Scrum", "Agile/Scrum", "Çevik"},
+	// General professional groups (any field, TR/EN spellings).
+	{"SAP", "SAP ERP", "SAP S/4HANA", "SAP FI", "SAP MM", "SAP SD"},
+	{"Logo", "Logo Tiger", "Logo Go", "Logo Yazılım"},
+	{"ERP", "ERP Sistemleri", "Enterprise Resource Planning", "Kurumsal Kaynak Planlama"},
+	{"CRM", "Customer Relationship Management", "Müşteri İlişkileri Yönetimi"},
+	{"Microsoft Office", "MS Office", "Office 365", "Microsoft 365", "Office Programları"},
+	{"İSG", "OHS", "İş Sağlığı ve Güvenliği", "Occupational Health and Safety", "İş Güvenliği"},
+	{"Hasta Bakımı", "Patient Care", "Hasta bakım"},
+	{"İlk Yardım", "First Aid", "İlkyardım"},
+	{"Müşteri İlişkileri", "Customer Relations", "Customer Relationship"},
+	{"Müşteri Hizmetleri", "Customer Service", "Müşteri Hizmeti"},
+	{"Ön Muhasebe", "Bookkeeping", "Pre-accounting"},
+	{"Genel Muhasebe", "General Accounting", "Muhasebe", "Accounting"},
+	{"Bordro", "Payroll", "Bordrolama"},
+	{"Stok Yönetimi", "Inventory Management", "Stock Management", "Stok Takibi"},
+	{"Satış", "Sales", "Satış Becerisi"},
+	{"B Sınıfı Ehliyet", "B Sınıfı Sürücü Belgesi", "B Ehliyet", "Ehliyet B", "Driving Licence B", "Class B Driving Licence", "Driver's License"},
+	{"Forklift", "Forklift Operatörlüğü", "Forklift Ehliyeti", "Forklift Operation"},
+	{"HACCP", "Gıda Güvenliği", "Food Safety"},
+	{"AutoCAD", "Auto CAD"},
+	{"Sınıf Yönetimi", "Classroom Management"},
 }
 
 // Canon is one normalized skill occurrence.
@@ -273,6 +294,16 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 			}
 		}
 	}
+	for _, l := range p.Licences {
+		add(l.Name, l.ID)
+		if l.NameEN != "" {
+			add(l.NameEN, l.ID)
+		}
+		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) {
+			// "Sürücü belgesi" class "B" proves "B sınıfı ehliyet".
+			add(l.Class+" sınıfı ehliyet", l.ID)
+		}
+	}
 	for _, e := range p.Experience {
 		for _, b := range e.Bullets {
 			for _, t := range b.Tech {
@@ -291,6 +322,17 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 		}
 	}
 	return out
+}
+
+// isDrivingName reports whether a licence name is a driving licence.
+func isDrivingName(name string) bool {
+	f := textnorm.Fold(name)
+	for _, k := range []string{"ehliyet", "surucu", "driving", "driver"} {
+		if strings.Contains(f, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // ProfileGroups lists the user's own alias groups (skill name first, then its
