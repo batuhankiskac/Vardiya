@@ -179,3 +179,52 @@ func TestCloseOldStaleJobsGuardCheckIsAtomic(t *testing.T) {
 		t.Error("untouched old stale job was not closed")
 	}
 }
+
+func TestPlacesLevelsHideSeniorFilter(t *testing.T) {
+	s := openTest(t)
+	mk := func(city, title string, et model.EmploymentType, rem model.Remote, sen string) int64 {
+		j := job("Acme", title, city, et, rem, title)
+		j.Seniority = sen
+		ids, _, err := s.UpsertJobs(ctx, "2026-12-01T00:00:00Z", []model.Job{j})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids[0]
+	}
+	ist := mk("İstanbul", "Intern A", model.EmploymentInternship, model.RemoteOnsite, "intern")
+	ber := mk("Berlin", "Intern B", model.EmploymentInternship, model.RemoteOnsite, "")
+	rem := mk("", "Remote Grad", model.EmploymentNewGrad, model.RemoteRemote, "junior")
+	sen := mk("İstanbul", "Senior Dev", model.EmploymentFullTime, model.RemoteOnsite, "senior")
+	ids := func(f model.JobFilter) map[int64]bool {
+		r, err := s.ListJobs(ctx, f, model.Page{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[int64]bool{}
+		for _, it := range r.Items {
+			m[it.ID] = true
+		}
+		return m
+	}
+	got := ids(model.JobFilter{Places: []string{"İstanbul", "remote"}})
+	if !got[ist] || !got[rem] || !got[sen] || got[ber] {
+		t.Fatalf("places = %v", got)
+	}
+	asc := mk("Istanbul", "Intern C", model.EmploymentInternship, model.RemoteOnsite, "")
+	got = ids(model.JobFilter{Places: []string{"İstanbul"}})
+	if !got[ist] || !got[asc] || got[ber] {
+		t.Fatalf("folded place = %v", got)
+	}
+	got = ids(model.JobFilter{Places: []string{"İstanbul"}, HideSenior: true})
+	if !got[ist] || got[sen] {
+		t.Fatalf("hide senior = %v", got)
+	}
+	got = ids(model.JobFilter{Levels: []string{"junior"}})
+	if len(got) != 2 || !got[rem] || !got[ist] {
+		t.Fatalf("junior level = %v", got)
+	}
+	got = ids(model.JobFilter{Levels: []string{"new_grad"}, Places: []string{"remote"}})
+	if len(got) != 1 || !got[rem] {
+		t.Fatalf("levels+places = %v", got)
+	}
+}

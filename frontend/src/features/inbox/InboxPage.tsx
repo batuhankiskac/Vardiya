@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX, SlidersHorizontal } from "lucide-react";
-import { JobService, SavedSearchService, SourceService, model } from "../../lib/api";
+import { JobService, ProfileService, SavedSearchService, SourceService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { EmptyState } from "../../components/EmptyState";
 import { Input } from "../../components/ui/input";
@@ -21,6 +21,63 @@ import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
 
 const FILTERS_KEY = "vardiya.inbox-filters";
+const FIT_KEY = "vardiya.inbox-fit";
+
+/** The remembered "Bana uygun" choice; on unless the user switched to "Tümü". */
+function readFitPref(): boolean {
+  try {
+    return localStorage.getItem(FIT_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The "Bana uygun" preset: the profile's preferences mapped onto the existing
+ * filter fields, mirroring the hard filters of internal/match ("unknown never
+ * excludes": unknown type and role stay in). Without a profile only senior
+ * postings are dropped.
+ */
+function fitFields(prefs: { employmentTypes?: string[] | null; roleCategories?: string[] | null; cities?: string[] | null; remoteOk?: boolean } | null): Partial<model.JobFilter> {
+  const types = prefs?.employmentTypes ?? [];
+  const roles = prefs?.roleCategories ?? [];
+  const places = [...(prefs?.cities ?? []), ...(prefs?.remoteOk ? ["remote"] : [])];
+  return {
+    types: types.length ? ([...types, "unknown"] as model.EmploymentType[]) : [],
+    roleCategories: roles.length ? [...roles, "other", ""] : [],
+    places,
+    hideSenior: !types.includes("full_time"),
+  };
+}
+
+const fitKeys = ["types", "roleCategories", "places", "hideSenior"] as const;
+
+/** Quick chips: kıdem (OR-group in `levels`) and konum (OR-group in `places`). */
+const levelChips = [
+  { value: "internship", label: "Staj" },
+  { value: "new_grad", label: "Yeni mezun" },
+  { value: "junior", label: "Junior" },
+];
+const placeChips = [
+  { value: "İstanbul", label: "İstanbul" },
+  { value: "remote", label: "Uzaktan" },
+];
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "h-6 cursor-default rounded-sm border px-2 text-[12px] font-semibold transition-colors duration-100",
+        on ? "border-lacivert bg-accent-soft text-lacivert" : "border-grid-strong/70 text-ink hover:bg-hover",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
@@ -47,7 +104,14 @@ interface Props {
 }
 
 export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, viewRequest, activeView, focusJob, onViewSaved, onPrepare, refreshKey }: Props) {
-  const [filter, setFilter] = useState<model.JobFilter>(defaultFilter);
+  const [fit, setFit] = useState(readFitPref);
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
+  const prefsRef = useRef<Parameters<typeof fitFields>[0]>(null);
+  // Until the profile is read the preset only hides senior postings; the rest is applied once it loads.
+  const [filter, setFilter] = useState<model.JobFilter>(() => (readFitPref() ? ({ ...defaultFilter(), hideSenior: true } as model.JobFilter) : defaultFilter()));
+  // What "no filters" means right now: the fit preset when "Bana uygun" is on.
+  const baseline = useCallback((): model.JobFilter => (fitRef.current ? ({ ...defaultFilter(), ...fitFields(prefsRef.current) } as model.JobFilter) : defaultFilter()), []);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
@@ -76,6 +140,44 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // Selection requested by the palette; honoured until the list contains it.
   const wanted = useRef<{ id: number; until: number } | null>(null);
 
+  // Read the profile preferences once; apply the preset if the filter still is the untouched startup one.
+  useEffect(() => {
+    let alive = true;
+    ProfileService.Get()
+      .then((p) => {
+        if (!alive) return;
+        prefsRef.current = p?.profile?.preferences ?? null;
+        if (!fitRef.current) return;
+        setFilter((f) => (sameFilter(f, { ...defaultFilter(), hideSenior: true } as model.JobFilter) ? baseline() : f));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [baseline]);
+
+  const setFitMode = (on: boolean) => {
+    try {
+      localStorage.setItem(FIT_KEY, on ? "1" : "0");
+    } catch {
+      /* storage may be unavailable */
+    }
+    fitRef.current = on;
+    setFit(on);
+    setFilter((f) => {
+      const next = { ...f } as Record<string, unknown>;
+      const src = (on ? baseline() : defaultFilter()) as unknown as Record<string, unknown>;
+      for (const k of fitKeys) next[k] = src[k];
+      return next as unknown as model.JobFilter;
+    });
+  };
+
+  const toggleIn = (key: "levels" | "places", value: string) =>
+    setFilter((f) => {
+      const cur = (f[key] ?? []) as string[];
+      return { ...f, [key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] } as model.JobFilter;
+    });
+
   useCommand("focus-search", () => {
     searchRef.current?.focus();
     searchRef.current?.select();
@@ -85,10 +187,13 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // Open a saved view (or reset to the default filter).
   useEffect(() => {
     if (!viewRequest) return;
-    const f = normalizeFilter(viewRequest.filter);
+    let f = normalizeFilter(viewRequest.filter);
+    // "Gelen Kutusu" itself (no saved view) opens in the remembered mode.
+    if (viewRequest.id === null && sameFilter(f, defaultFilter())) f = baseline();
+    else setFit(false);
     setQuery(f.query);
     setFilter(f);
-  }, [viewRequest]);
+  }, [viewRequest, baseline]);
 
   // Jump to a job picked in the palette: narrow the list to it so it is loaded.
   useEffect(() => {
@@ -276,10 +381,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   const resetFilters = () => {
     setQuery("");
-    setFilter(defaultFilter());
+    setFilter(baseline());
   };
 
-  const noFilters = sameFilter(filter, defaultFilter());
+  const noFilters = sameFilter(filter, baseline());
   const viewDrifted = activeView !== null && !sameFilter(filter, activeView.filter);
 
   const updateView = () => {
@@ -321,6 +426,39 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setSaveOpen(true)} title="Bu filtreyi görünüm olarak kaydet" aria-label="Görünümü kaydet">
               <Bookmark size={14} />
             </Button>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 bg-paper px-3 pb-1.5">
+          <div role="group" aria-label="Liste kapsamı" className="flex shrink-0 overflow-hidden rounded-sm border border-grid-strong/70">
+            {[
+              { on: true, label: "Bana uygun", title: "Profil tercihlerine göre süz: staj / yeni mezun, şehirlerin ve uzaktan, kıdemliler gizli" },
+              { on: false, label: "Tümü", title: "Tercihlere bakmadan tüm ilanlar" },
+            ].map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                aria-pressed={fit === o.on}
+                title={o.title}
+                onClick={() => fit !== o.on && setFitMode(o.on)}
+                className={cn("h-6 cursor-default px-2.5 text-[12px] font-semibold", fit === o.on ? "bg-lacivert text-accent-fg" : "text-muted hover:bg-hover hover:text-ink")}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Kıdem">
+            {levelChips.map((c) => (
+              <Chip key={c.value} on={(filter.levels ?? []).includes(c.value)} onClick={() => toggleIn("levels", c.value)}>
+                {c.label}
+              </Chip>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Konum">
+            {placeChips.map((c) => (
+              <Chip key={c.value} on={(filter.places ?? []).includes(c.value)} onClick={() => toggleIn("places", c.value)}>
+                {c.label}
+              </Chip>
+            ))}
           </div>
         </div>
         <div className="flex h-9 shrink-0 items-center gap-2 bg-paper px-3 text-[12px] text-muted">

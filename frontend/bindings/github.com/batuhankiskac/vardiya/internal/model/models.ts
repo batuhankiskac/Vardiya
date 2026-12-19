@@ -532,6 +532,25 @@ export interface JobFilter {
      * HideStale drops jobs flagged "stale" by internal/quality.
      */
     "hideStale": boolean;
+
+    /**
+     * Levels is an OR-group of quick "kıdem" chips: "internship" and "new_grad"
+     * match the employment type, "junior" matches the extracted seniority.
+     * Empty = no restriction. ANDed with Types and the other facets.
+     */
+    "levels": string[] | null;
+
+    /**
+     * Places is an OR-group of locations: a city name (matched on city or
+     * location text, Turkish-fold tolerant) or the token "remote" (remote
+     * postings open to Turkey). Empty = no restriction.
+     */
+    "places": string[] | null;
+
+    /**
+     * HideSenior drops postings whose extracted seniority is senior or above.
+     */
+    "hideSenior": boolean;
 }
 
 /**

@@ -42,6 +42,27 @@ func FTSQuery(q string) string {
 	return strings.Join(parts, " ")
 }
 
+// PlaceRemote is the JobFilter.Places token for remote postings.
+const PlaceRemote = "remote"
+
+// globalRemoteSQL extends the remote clause with location texts that name a
+// region wider than one foreign country.
+const globalRemoteSQL = " OR j.location_text LIKE '%worldwide%' OR j.location_text LIKE '%anywhere%' OR j.location_text LIKE '%global%'" +
+	" OR j.location_text LIKE '%emea%' OR j.location_text LIKE '%europe%' OR j.location_text LIKE '%turkey%'" +
+	" OR j.location_text LIKE '%türkiye%' OR j.location_text LIKE '%turkiye%' OR j.location_text LIKE '%istanbul%' OR j.location_text LIKE '%İstanbul%'"
+
+func uniqueStrings(vals ...string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, v := range vals {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
 func inClause(col string, vals []string, where *[]string, args *[]any) {
 	if len(vals) == 0 {
 		return
@@ -105,6 +126,42 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	}
 	if f.HideClosed {
 		where = append(where, "j.closed = 0")
+	}
+	if len(f.Levels) > 0 {
+		var ors []string
+		for _, l := range f.Levels {
+			switch l {
+			case "internship", "new_grad":
+				ors = append(ors, "j.employment_type = ?")
+				args = append(args, l)
+			case "junior":
+				ors = append(ors, "j.seniority IN ('junior','intern')")
+			}
+		}
+		if len(ors) > 0 {
+			where = append(where, "("+strings.Join(ors, " OR ")+")")
+		}
+	}
+	if len(f.Places) > 0 {
+		var ors []string
+		for _, p := range f.Places {
+			if p == PlaceRemote {
+				// Remote postings open to Turkey: no country, Turkey, or a
+				// location text naming a wide region (see match.remoteRestrictedAbroad).
+				ors = append(ors, "(j.remote = 'remote' AND (j.country IN ('','TR')"+globalRemoteSQL+"))")
+				continue
+			}
+			// LIKE is case-insensitive for ASCII only, so try the written form
+			// and its folded form ("İstanbul" and "Istanbul").
+			for _, v := range uniqueStrings(p, textnorm.Fold(p)) {
+				ors = append(ors, "j.city LIKE ?", "j.location_text LIKE ?")
+				args = append(args, "%"+v+"%", "%"+v+"%")
+			}
+		}
+		where = append(where, "("+strings.Join(ors, " OR ")+")")
+	}
+	if f.HideSenior {
+		where = append(where, "j.seniority NOT IN ('senior','lead','manager','director','staff','principal')")
 	}
 	if f.MinScore > 0 {
 		where = append(where, "j.match_status = 'ranked' AND j.match_score >= ?")
