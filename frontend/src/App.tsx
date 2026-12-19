@@ -44,6 +44,8 @@ import { TodayPage } from "./features/today/TodayPage";
 import { InboxPage } from "./features/inbox/InboxPage";
 import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
+import { UpdateBanner } from "./features/settings/UpdateBanner";
+import { useRemindOpen } from "./features/settings/useRemindOpen";
 import { ProfilePage } from "./features/profile/ProfilePage";
 import { InsightsPage } from "./features/insights/InsightsPage";
 import { ApplicationsPage } from "./features/applications/ApplicationsPage";
@@ -170,6 +172,11 @@ export default function App() {
       setFocusJob({ id: j.id, title: j.title, userState: j.userState });
     },
     [go],
+  );
+
+  // A clicked reminder notification opens its job (Go emits "remind:open").
+  useRemindOpen(
+    useCallback((r) => openJob({ id: r.jobId, title: r.title, userState: r.state } as model.JobSummary), [openJob]),
   );
 
   const cycleTheme = useCallback(() => {
@@ -334,6 +341,7 @@ export default function App() {
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col">
+        <UpdateBanner />
         {/* All screens stay mounted so the inbox keeps filters and scroll. */}
         <div className={cn("min-h-0 flex-1", screen === "today" ? "flex" : "hidden")}>
           <TodayPage

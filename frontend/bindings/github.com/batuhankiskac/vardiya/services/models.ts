@@ -15,6 +15,9 @@ import * as llm$0 from "../internal/llm/models.js";
 import * as match$0 from "../internal/match/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as model$0 from "../internal/model/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as profile$0 from "../internal/profile/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -215,6 +218,18 @@ export interface PendingResult {
 }
 
 /**
+ * PermissionInfo is the notification permission as Settings shows it.
+ */
+export interface PermissionInfo {
+    /**
+     * Supported is false when native notifications cannot start (macOS outside an .app bundle).
+     */
+    "supported": boolean;
+    "granted": boolean;
+    "message": string;
+}
+
+/**
  * ProfileDoc is the profile as the editor shows it.
  */
 export interface ProfileDoc {
@@ -315,6 +330,15 @@ export interface ProviderView {
      */
     "installed": boolean;
     "notice": string;
+}
+
+/**
+ * RemindOpen is the payload of EventRemindOpen.
+ */
+export interface RemindOpen {
+    "jobId": number;
+    "title": string;
+    "state": model$0.UserState;
 }
 
 /**

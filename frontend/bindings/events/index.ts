@@ -28,3 +28,13 @@ export const MatchProgress = "match:progress";
  */
 export const PipelineProgress = "pipeline:progress";
 
+/**
+ * Name of the custom event "remind:open".
+ */
+export const RemindOpen = "remind:open";
+
+/**
+ * Name of the custom event "update:available".
+ */
+export const UpdateAvailable = "update:available";
+

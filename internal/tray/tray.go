@@ -8,8 +8,10 @@ package tray
 
 import (
 	_ "embed"
+	"fmt"
 	"log/slog"
 	"runtime"
+	"sync"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -27,8 +29,10 @@ type Options struct {
 	BackgroundEnabled func() bool
 }
 
-// Setup creates the tray icon with its menu and installs the close hook.
-func Setup(app *application.App, o Options) {
+// Setup creates the tray icon with its menu and installs the close hook. The
+// returned function updates the "Bugün: N hatırlatma" menu entry; it is safe
+// to call from any goroutine.
+func Setup(app *application.App, o Options) (setToday func(n int)) {
 	t := app.SystemTray.New()
 	if runtime.GOOS == "darwin" {
 		t.SetTemplateIcon(icon)
@@ -49,6 +53,8 @@ func Setup(app *application.App, o Options) {
 			slog.Warn("tray fetch all", "err", err)
 		}
 	})
+	today := menu.Add("Bugün: 0 hatırlatma")
+	today.OnClick(func(*application.Context) { show() })
 	menu.AddSeparator()
 	menu.Add("Çıkış").OnClick(func(*application.Context) { app.Quit() })
 	t.SetMenu(menu)
@@ -60,4 +66,12 @@ func Setup(app *application.App, o Options) {
 			e.Cancel()
 		}
 	})
+
+	var mu sync.Mutex
+	return func(n int) {
+		mu.Lock()
+		defer mu.Unlock()
+		today.SetLabel(fmt.Sprintf("Bugün: %d hatırlatma", n))
+		menu.Update()
+	}
 }

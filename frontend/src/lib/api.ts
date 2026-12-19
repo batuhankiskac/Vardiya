@@ -12,11 +12,13 @@ export {
   PipelineService,
   ProfileService,
   QualityService,
+  RemindService,
   SavedSearchService,
   SettingsService,
   SourceService,
   SystemService,
   TodayService,
+  UpdateService,
 } from "../../bindings/github.com/batuhankiskac/vardiya/services";
 export type {
   ApplyStatus,
@@ -47,6 +49,9 @@ export * as apply from "../../bindings/github.com/batuhankiskac/vardiya/internal
 export * as insights from "../../bindings/github.com/batuhankiskac/vardiya/internal/insights/models";
 export * as interview from "../../bindings/github.com/batuhankiskac/vardiya/internal/interview/models";
 export * as matchModels from "../../bindings/github.com/batuhankiskac/vardiya/internal/match/models";
-export { ApplyProgress, CollectProgress, MatchProgress, PipelineProgress } from "../../bindings/events";
+export { ApplyProgress, CollectProgress, MatchProgress, PipelineProgress, RemindOpen, UpdateAvailable } from "../../bindings/events";
 export * as emailimport from "../../bindings/github.com/batuhankiskac/vardiya/internal/emailimport/models";
 export type { DuplicateInfo, DuplicateRow } from "../../bindings/github.com/batuhankiskac/vardiya/internal/store/models";
+export * as remind from "../../bindings/github.com/batuhankiskac/vardiya/internal/remind/models";
+export * as update from "../../bindings/github.com/batuhankiskac/vardiya/internal/update/models";
+export type { RemindOpen as RemindOpenData, PermissionInfo } from "../../bindings/github.com/batuhankiskac/vardiya/services";

@@ -13,12 +13,14 @@ import * as PipelineService from "./pipelineservice.js";
 import * as ProfileService from "./profileservice.js";
 import * as ProgramsService from "./programsservice.js";
 import * as QualityService from "./qualityservice.js";
+import * as RemindService from "./remindservice.js";
 import * as SavedSearchService from "./savedsearchservice.js";
 import * as SettingsService from "./settingsservice.js";
 import * as SourceService from "./sourceservice.js";
 import * as SystemService from "./systemservice.js";
 import * as TodayService from "./todayservice.js";
 import * as TrackerService from "./trackerservice.js";
+import * as UpdateService from "./updateservice.js";
 export {
     AppService,
     ApplyService,
@@ -32,12 +34,14 @@ export {
     ProfileService,
     ProgramsService,
     QualityService,
+    RemindService,
     SavedSearchService,
     SettingsService,
     SourceService,
     SystemService,
     TodayService,
-    TrackerService
+    TrackerService,
+    UpdateService
 };
 
 export type {
@@ -57,11 +61,13 @@ export type {
     MatchStatus,
     OnboardingState,
     PendingResult,
+    PermissionInfo,
     ProfileDoc,
     ProgramInput,
     ProgramLink,
     ProgramView,
     ProviderView,
+    RemindOpen,
     SaveResult,
     SettingsSnapshot,
     StrengthenProposal,

@@ -32,6 +32,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 	"github.com/batuhankiskac/vardiya/internal/tray"
+	"github.com/batuhankiskac/vardiya/internal/update"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 	"github.com/batuhankiskac/vardiya/internal/winstate"
 	"github.com/batuhankiskac/vardiya/internal/youthall"
@@ -50,6 +51,8 @@ func init() {
 	application.RegisterEvent[model.PipelineProgress](services.EventPipelineProgress)
 	application.RegisterEvent[model.MatchProgress](services.EventMatchProgress)
 	application.RegisterEvent[services.ApplyProgress](services.EventApplyProgress)
+	application.RegisterEvent[services.RemindOpen](services.EventRemindOpen)
+	application.RegisterEvent[update.Result](services.EventUpdateAvailable)
 }
 
 // dataDir returns os.UserConfigDir()/Vardiya, creating it. All local data
@@ -215,10 +218,12 @@ func main() {
 	var notifier *notifications.NotificationService
 	if notificationsSupported() {
 		notifier = notifications.New()
-		trackerSvc.Send = func(n tracker.Notice) error {
+		// trackerSvc.Send stays nil on purpose: deadline, next-step and follow-up
+		// reminders are owned by remindSvc (quiet hours, switches, lead times);
+		// the old hourly tracker loop would notify twice. Programs keep the plain sender.
+		programsSvc.Send = func(n tracker.Notice) error {
 			return notifier.SendNotification(notifications.NotificationOptions{ID: n.Key, Title: n.Title, Body: n.Body})
 		}
-		programsSvc.Send = trackerSvc.Send
 		sourceSvc.Notify = func(key, title, body string) error {
 			return notifier.SendNotification(notifications.NotificationOptions{ID: key, Title: title, Body: body})
 		}
@@ -228,7 +233,15 @@ func main() {
 		}
 	}
 
+	remindSvc := services.NewRemindService(st)
+	if notifier != nil {
+		remindSvc.Notifier = notifier
+	}
+	updateSvc := services.NewUpdateService(st, Version)
+
 	svcs := []application.Service{
+		application.NewService(remindSvc),
+		application.NewService(updateSvc),
 		application.NewService(jobSvc),
 		application.NewService(sourceSvc),
 		application.NewService(services.NewSettingsService(st, llmMgr)),
@@ -284,7 +297,19 @@ func main() {
 		win.Maximise()
 	}
 
-	tray.Setup(app, tray.Options{
+	remindSvc.Show = func() {
+		win.Show()
+		win.Restore()
+		win.Focus()
+	}
+	remindSvc.Emit = func(o services.RemindOpen) { app.Event.Emit(services.EventRemindOpen, o) }
+	updateSvc.Emit = func(r update.Result) { app.Event.Emit(services.EventUpdateAvailable, r) }
+	updateSvc.OpenURL = func(u string) error { return app.Browser.OpenURL(u) }
+	if notifier != nil {
+		notifier.OnNotificationResponse(remindSvc.HandleResponse)
+	}
+
+	remindSvc.OnToday = tray.Setup(app, tray.Options{
 		Window:            win,
 		FetchAll:          sourceSvc.FetchAll,
 		BackgroundEnabled: func() bool { return trackerSvc.BackgroundEnabled(context.Background()) },

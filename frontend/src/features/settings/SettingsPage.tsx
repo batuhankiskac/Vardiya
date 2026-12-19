@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { BackgroundSetting } from "../tracker/BackgroundSetting";
 import { AutoExtractSetting } from "./AutoExtractSetting";
 import { Plus } from "lucide-react";
 import { SettingsService, llm, model, type ProviderView, type SettingsSnapshot } from "../../lib/api";
@@ -15,6 +14,8 @@ import { ProviderForm } from "./ProviderForm";
 import { TypstSection } from "./TypstSection";
 import { DataSection } from "./DataSection";
 import { AutopilotSection } from "./AutopilotSection";
+import { RemindersSection } from "./RemindersSection";
+import { UpdateSection } from "./UpdateSection";
 
 const customPreset: llm.Preset = {
   id: "",
@@ -160,8 +161,15 @@ export function SettingsPage() {
           </Section>
 
           <Section title="Uygulama">
-            <BackgroundSetting />
             <AutoExtractSetting />
+          </Section>
+
+          <Section title="Hatırlatmalar" hint="Mülakat, son başvuru ve takip hatırlatmaları masaüstü bildirimi olarak gelir. Uygulama açıkken (ya da tepside çalışırken) işler.">
+            <RemindersSection />
+          </Section>
+
+          <Section title="Güncellemeler">
+            <UpdateSection />
           </Section>
 
           <Section title="Otomatik pilot" hint="Yeni ilanları günlük bütçe içinde eleyip puanlar ve uygun olanları bildirir.">
