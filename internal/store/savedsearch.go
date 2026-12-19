@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 )
 
 // ErrSavedSearchName is returned for an empty saved-search name.
@@ -41,7 +42,55 @@ func normalizeFilter(f model.JobFilter) model.JobFilter {
 	if f.RoleCategories == nil {
 		f.RoleCategories = []string{}
 	}
+	// Views saved before v0.8 may name the legacy "business" category.
+	f.RoleCategories = roles.ExpandLegacy(f.RoleCategories)
+	if f.Seniority == nil {
+		f.Seniority = []string{}
+	}
 	return f
+}
+
+// migrateLegacySavedSearches rewrites stored filters that still name the
+// legacy "business" role category (v0.8: expanded to the six office
+// categories, roles.LegacyBusinessExpansion). Idempotent and cheap: only rows
+// whose JSON mentions "business" are touched. Runs from Open after the SQL
+// migrations, because the expansion lives in Go (internal/roles).
+func (s *Store) migrateLegacySavedSearches(ctx context.Context) error {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, filter FROM saved_searches WHERE filter LIKE '%"business"%'`)
+	if err != nil {
+		return err
+	}
+	type row struct {
+		id  int64
+		raw string
+	}
+	var todo []row
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.raw); err != nil {
+			rows.Close()
+			return err
+		}
+		todo = append(todo, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, r := range todo {
+		var f model.JobFilter
+		if json.Unmarshal([]byte(r.raw), &f) != nil {
+			continue // corrupt rows are shown as "match all" by savedSearches
+		}
+		b, err := json.Marshal(normalizeFilter(f))
+		if err != nil {
+			return err
+		}
+		if _, err := s.db.ExecContext(ctx, `UPDATE saved_searches SET filter = ? WHERE id = ?`, string(b), r.id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // CreateSavedSearch stores a filter under a name. The view starts as "viewed

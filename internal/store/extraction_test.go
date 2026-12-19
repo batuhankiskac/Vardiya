@@ -88,9 +88,13 @@ func TestRoleFilterAndBackfill(t *testing.T) {
 	if _, _, err := s.UpsertJobs(ctx, "2026-12-16T10:00:00Z", []model.Job{a, b, c}); err != nil {
 		t.Fatal(err)
 	}
+	// c (unclassified) and b (legacy "business") are re-guessed.
 	n, err := s.BackfillRoleCategory(ctx)
-	if err != nil || n != 1 {
+	if err != nil || n != 2 {
 		t.Fatalf("backfill = %d %v", n, err)
+	}
+	if j, _ := s.GetJob(ctx, 2); j.RoleCategory != "sales-marketing" {
+		t.Errorf("legacy business job = %q", j.RoleCategory)
 	}
 	if n, _ := s.BackfillRoleCategory(ctx); n != 0 {
 		t.Errorf("backfill is not idempotent: %d", n)

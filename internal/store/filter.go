@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -45,11 +46,31 @@ func FTSQuery(q string) string {
 // PlaceRemote is the JobFilter.Places token for remote postings.
 const PlaceRemote = "remote"
 
-// globalRemoteSQL extends the remote clause with location texts that name a
-// region wider than one foreign country.
-const globalRemoteSQL = " OR j.location_text LIKE '%worldwide%' OR j.location_text LIKE '%anywhere%' OR j.location_text LIKE '%global%'" +
-	" OR j.location_text LIKE '%emea%' OR j.location_text LIKE '%europe%' OR j.location_text LIKE '%turkey%'" +
-	" OR j.location_text LIKE '%türkiye%' OR j.location_text LIKE '%turkiye%' OR j.location_text LIKE '%istanbul%' OR j.location_text LIKE '%İstanbul%'"
+// remoteOpenSQL is the clause for "remote postings open to the home
+// country": no country, the home country, or a location text naming a region
+// wider than one foreign country (model.RemoteOpenTerms). It mirrors
+// match.remoteRestrictedAbroad.
+func remoteOpenSQL(home string, args *[]any) string {
+	home = model.HomeCountryOr(home)
+	ors := []string{"j.country IN ('', ?)"}
+	*args = append(*args, home)
+	for _, t := range model.RemoteOpenTerms(home) {
+		ors = append(ors, "j.location_text LIKE ?")
+		*args = append(*args, "%"+t+"%")
+	}
+	// LIKE folds ASCII case only; add the Turkish written forms for TR.
+	if home == "TR" {
+		for _, t := range []string{"türkiye", "İstanbul"} {
+			ors = append(ors, "j.location_text LIKE ?")
+			*args = append(*args, "%"+t+"%")
+		}
+	}
+	return "(j.remote = 'remote' AND (" + strings.Join(ors, " OR ") + "))"
+}
+
+// seniorityLevels are the job seniority values the Levels chips and the
+// Seniority filter accept (profile.SeniorityLevels).
+var seniorityLevels = map[string]bool{"intern": true, "junior": true, "mid": true, "senior": true, "lead": true, "manager": true, "director": true}
 
 func uniqueStrings(vals ...string) []string {
 	seen := map[string]bool{}
@@ -114,7 +135,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		}
 	}
 	if skip != dimRoles {
-		inClause("j.role_category", f.RoleCategories, &where, &args)
+		inClause("j.role_category", roles.ExpandLegacy(f.RoleCategories), &where, &args)
 	}
 	// Rows the user merged into another job are shown through that job.
 	where = append(where, "j.id NOT IN (SELECT job_id FROM job_merges)")
@@ -136,6 +157,11 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 				args = append(args, l)
 			case "junior":
 				ors = append(ors, "j.seniority IN ('junior','intern')")
+			default:
+				if seniorityLevels[l] {
+					ors = append(ors, "j.seniority = ?")
+					args = append(args, l)
+				}
 			}
 		}
 		if len(ors) > 0 {
@@ -146,9 +172,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		var ors []string
 		for _, p := range f.Places {
 			if p == PlaceRemote {
-				// Remote postings open to Turkey: no country, Turkey, or a
-				// location text naming a wide region (see match.remoteRestrictedAbroad).
-				ors = append(ors, "(j.remote = 'remote' AND (j.country IN ('','TR')"+globalRemoteSQL+"))")
+				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
 				continue
 			}
 			// LIKE is case-insensitive for ASCII only, so try the written form
@@ -162,6 +186,16 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	}
 	if f.HideSenior {
 		where = append(where, "j.seniority NOT IN ('senior','lead','manager','director','staff','principal')")
+	}
+	if len(f.Seniority) > 0 {
+		ph := []string{"''"}
+		for _, l := range f.Seniority {
+			if seniorityLevels[l] {
+				ph = append(ph, "?")
+				args = append(args, l)
+			}
+		}
+		where = append(where, "j.seniority IN ("+strings.Join(ph, ",")+")")
 	}
 	if f.MinScore > 0 {
 		where = append(where, "j.match_status = 'ranked' AND j.match_score >= ?")
