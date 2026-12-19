@@ -1,5 +1,5 @@
 // Package profile is the master profile: everything the user is willing to
-// say about himself, stored as YAML in the app data dir (profile.yaml).
+// say about themselves, stored as YAML in the app data dir (profile.yaml).
 //
 // Invariants:
 //   - Every fact (item, bullet, skill, language ...) has a stable ID such as
@@ -27,8 +27,12 @@ type Profile struct {
 	Skills         []SkillGroup    `yaml:"skills,omitempty" json:"skills"`
 	Languages      []Language      `yaml:"languages,omitempty" json:"languages"`
 	Certifications []Certification `yaml:"certifications,omitempty" json:"certifications"`
-	Preferences    Preferences     `yaml:"preferences" json:"preferences"`
-	Answers        []Answer        `yaml:"answer_bank,omitempty" json:"answerBank"`
+	// Licences are professional or driving licences (ehliyet, hemşirelik
+	// lisansı, SMMM, SRC, forklift ...). Unlike certifications they are often
+	// hard requirements in postings, so matching treats them as such.
+	Licences    []Licence   `yaml:"licences,omitempty" json:"licences"`
+	Preferences Preferences `yaml:"preferences" json:"preferences"`
+	Answers     []Answer    `yaml:"answer_bank,omitempty" json:"answerBank"`
 }
 
 // Basics are contact details. They never reach a matching prompt.
@@ -37,7 +41,27 @@ type Basics struct {
 	Email string `yaml:"email,omitempty" json:"email"`
 	Phone string `yaml:"phone,omitempty" json:"phone"`
 	City  string `yaml:"city,omitempty" json:"city"`
-	Links []Link `yaml:"links,omitempty" json:"links"`
+	// Country is the ISO-3166 alpha-2 home country (default "TR" when empty).
+	// Matching uses it to tell "remote, but only for another country" apart.
+	Country string `yaml:"country,omitempty" json:"country"`
+	// Summary is an optional 2-3 sentence profile paragraph for the CV top.
+	// It is user-written text and a citable fact ("basics.summary").
+	Summary string `yaml:"summary,omitempty" json:"summary"`
+	// MilitaryStatus is free text common in Turkish applications
+	// ("tamamlandı", "muaf", "tecilli"); empty means not stated.
+	MilitaryStatus string `yaml:"military_status,omitempty" json:"militaryStatus"`
+	Links          []Link `yaml:"links,omitempty" json:"links"`
+}
+
+// Licence is a professional or driving licence.
+type Licence struct {
+	ID      string `yaml:"id,omitempty" json:"id"`
+	Name    string `yaml:"name" json:"name"` // "Sürücü belgesi", "Hemşirelik diploması"
+	NameEN  string `yaml:"name_en,omitempty" json:"nameEn,omitempty"`
+	Class   string `yaml:"class,omitempty" json:"class"` // "B", "C", "SRC-2"
+	Issuer  string `yaml:"issuer,omitempty" json:"issuer"`
+	Date    string `yaml:"date,omitempty" json:"date"`       // issued, YYYY or YYYY-MM
+	Expires string `yaml:"expires,omitempty" json:"expires"` // YYYY or YYYY-MM, empty = no expiry
 }
 
 // Link is a labelled URL (GitHub, LinkedIn, portfolio).
@@ -113,7 +137,7 @@ type Experience struct {
 	Role      string   `yaml:"role" json:"role"`
 	RoleEN    string   `yaml:"role_en,omitempty" json:"roleEn,omitempty"`
 	RoleTR    string   `yaml:"role_tr,omitempty" json:"roleTr,omitempty"`
-	Type      string   `yaml:"type,omitempty" json:"type"` // internship | part_time | full_time | freelance | volunteer
+	Type      string   `yaml:"type,omitempty" json:"type"` // internship | part_time | full_time | freelance | volunteer | apprenticeship | seasonal | self_employed
 	Location  string   `yaml:"location,omitempty" json:"location"`
 	Start     string   `yaml:"start,omitempty" json:"start"`
 	End       string   `yaml:"end,omitempty" json:"end"`
@@ -170,8 +194,26 @@ type Certification struct {
 	URL    string `yaml:"url,omitempty" json:"url"`
 }
 
+// Career stages (Preferences.CareerStage). Empty means "derive": a profile
+// with an education entry still in progress counts as a student.
+const (
+	StageStudent      = "student"
+	StageNewGrad      = "new_grad"
+	StageExperienced  = "experienced"
+	StageCareerChange = "career_change"
+)
+
+// Seniority levels (Preferences.SeniorityLevels), same slugs as the job
+// model's seniority field.
+var SeniorityLevels = []string{"intern", "junior", "mid", "senior", "lead", "manager", "director"}
+
 // Preferences drive the hard filters and the application defaults.
 type Preferences struct {
+	// CareerStage: student | new_grad | experienced | career_change ("" = derive).
+	CareerStage string `yaml:"career_stage,omitempty" json:"careerStage"`
+	// SeniorityLevels the user wants to see; empty = derived from CareerStage
+	// (see WantedSeniority).
+	SeniorityLevels []string `yaml:"seniority_levels,omitempty" json:"seniorityLevels"`
 	TargetRoles     []string `yaml:"target_roles,omitempty" json:"targetRoles"`
 	RoleCategories  []string `yaml:"role_categories,omitempty" json:"roleCategories"`   // see internal/roles
 	EmploymentTypes []string `yaml:"employment_types,omitempty" json:"employmentTypes"` // internship | new_grad | full_time | part_time | contract
@@ -184,6 +226,12 @@ type Preferences struct {
 	// MandatoryInternship: the school requires an internship (zorunlu staj).
 	MandatoryInternship  bool     `yaml:"mandatory_internship,omitempty" json:"mandatoryInternship"`
 	ApplicationLanguages []string `yaml:"application_languages,omitempty" json:"applicationLanguages"` // tr | en
+	// Free-text application facts for form answers (never invented):
+	SalaryExpectation string `yaml:"salary_expectation,omitempty" json:"salaryExpectation"`
+	NoticePeriod      string `yaml:"notice_period,omitempty" json:"noticePeriod"` // "2 hafta", "hemen"
+	WillingToRelocate bool   `yaml:"willing_to_relocate,omitempty" json:"willingToRelocate"`
+	WillingToTravel   bool   `yaml:"willing_to_travel,omitempty" json:"willingToTravel"`
+	ShiftWorkOK       bool   `yaml:"shift_work_ok,omitempty" json:"shiftWorkOk"`
 }
 
 // Answer is one answer-bank entry: a recurring question and the user's answer.

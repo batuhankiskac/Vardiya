@@ -60,6 +60,9 @@ func Normalize(p *Profile) {
 	for _, e := range p.Certifications {
 		collect(e.ID)
 	}
+	for _, e := range p.Licences {
+		collect(e.ID)
+	}
 	for _, e := range p.Answers {
 		collect(e.ID)
 	}
@@ -167,11 +170,30 @@ func Normalize(p *Profile) {
 	}
 	p.Certifications = certs
 
+	lics := []Licence{}
+	for _, e := range p.Licences {
+		e.Name, e.Class, e.Issuer = strings.TrimSpace(e.Name), strings.TrimSpace(e.Class), strings.TrimSpace(e.Issuer)
+		e.Date, e.Expires = strings.TrimSpace(e.Date), strings.TrimSpace(e.Expires)
+		if e.Name == "" {
+			continue
+		}
+		if e.ID == "" {
+			e.ID = newID("lic", e.Name+" "+e.Class)
+		}
+		lics = append(lics, e)
+	}
+	p.Licences = lics
+
 	pr := &p.Preferences
 	pr.TargetRoles, pr.RoleCategories = cleanStrings(pr.TargetRoles), cleanStrings(pr.RoleCategories)
 	pr.EmploymentTypes, pr.Cities = cleanStrings(pr.EmploymentTypes), cleanStrings(pr.Cities)
 	pr.ApplicationLanguages = cleanStrings(pr.ApplicationLanguages)
 	pr.EarliestStart = strings.TrimSpace(pr.EarliestStart)
+	pr.CareerStage = strings.TrimSpace(pr.CareerStage)
+	pr.SeniorityLevels = cleanStrings(pr.SeniorityLevels)
+	pr.SalaryExpectation, pr.NoticePeriod = strings.TrimSpace(pr.SalaryExpectation), strings.TrimSpace(pr.NoticePeriod)
+	p.Basics.Country = strings.ToUpper(strings.TrimSpace(p.Basics.Country))
+	p.Basics.Summary = strings.TrimSpace(p.Basics.Summary)
 
 	ans := []Answer{}
 	n := 0

@@ -12,21 +12,46 @@ import (
 // Role categories. "other" means "looked at the title, nothing matched or it
 // is something else"; "" (empty) means "not classified yet".
 const (
-	Software     = "software"
-	Data         = "data"
-	DevOps       = "devops-cloud"
-	Security     = "security"
-	Hardware     = "hardware-embedded"
-	Product      = "product-design"
-	Business     = "business"
+	Software = "software"
+	Data     = "data"
+	DevOps   = "devops-cloud"
+	Security = "security"
+	Hardware = "hardware-embedded"
+	Product  = "product-design"
+	// Business is the legacy catch-all for every non-technical role (before
+	// v0.8). It is no longer assigned; stored values are migrated to the
+	// profession-neutral categories below (see store migration).
+	Business = "business"
+
+	// Profession-neutral categories (v0.8): any job seeker, not only tech.
+	Engineering   = "engineering"          // non-software engineering: civil, mechanical, industrial, chemical...
+	Healthcare    = "healthcare"           // nursing, medicine, pharmacy, care, lab
+	Education     = "education"            // teaching, training, academia
+	Finance       = "finance-accounting"   // accounting, finance, banking, audit, insurance
+	SalesMarket   = "sales-marketing"      // sales, marketing, communications, content
+	HRAdmin       = "hr-admin"             // HR, office, administration, assistants
+	CustomerSvc   = "customer-service"     // call centre, support, front desk
+	Legal         = "legal"                // law, compliance
+	Operations    = "operations-logistics" // operations, supply chain, logistics, purchasing, warehouse
+	Manufacturing = "manufacturing-trades" // production, technicians, trades, maintenance, drivers
+	Hospitality   = "hospitality-retail"   // retail stores, hotels, food & beverage, tourism
+	Media         = "media-creative"       // journalism, media, arts (design stays in product-design)
+	Public        = "public-social"        // public sector, NGOs, social work
+
 	Other        = "other"
 	Unclassified = ""
 )
 
-// All lists the valid categories (also the LLM schema enum).
-var All = []string{Software, Data, DevOps, Security, Hardware, Product, Business, Other}
+// All lists the valid categories (also the LLM schema enum). Business is not
+// in it: it is legacy and only read during migration.
+var All = []string{
+	Software, Data, DevOps, Security, Hardware, Product,
+	Engineering, Healthcare, Education, Finance, SalesMarket, HRAdmin, CustomerSvc,
+	Legal, Operations, Manufacturing, Hospitality, Media, Public, Other,
+}
 
-// Technical are the categories behind the "Sadece yazılım/teknik" toggle.
+// Technical are the categories of the "Teknoloji" group (UI grouping and the
+// optional tech source pack).
 var Technical = []string{Software, Data, DevOps, Security, Hardware}
 
 // Valid reports whether c is one of All.
