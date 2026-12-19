@@ -144,6 +144,15 @@ func main() {
 
 	// Master profile (YAML in the data dir) and matching.
 	profFile := profile.File{Path: filepath.Join(dir, profile.FileName)}
+	// Installs from before the English UI have no ui.language yet; the
+	// frontend would pick English from an English OS locale and surprise a
+	// user who has been using the app in Turkish. An existing profile marks
+	// such an install, so pin it to Turkish (the user can still switch).
+	if v, _ := st.GetSetting(context.Background(), i18n.SettingKey); v == "" {
+		if _, err := os.Stat(profFile.Path); err == nil {
+			_ = st.SetSetting(context.Background(), i18n.SettingKey, i18n.TR)
+		}
+	}
 	engine := match.NewEngine(st, llmMgr, profFile.Load)
 	engine.Embedder = func(ctx context.Context, cfg match.EmbeddingConfig) (match.Embedder, error) {
 		return match.ResolveEmbedder(ctx, cfg, llmMgr.Provider)
