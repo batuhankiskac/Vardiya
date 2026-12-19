@@ -82,6 +82,7 @@ export function SourcesPage({ progress }: Props) {
   const packOf = (r: model.SourceStatus) => ((r as unknown as { pack?: string }).pack || (r.company as unknown as { pack?: string }).pack || "").toString();
   const packs: Record<string, { title: string; hint: string }> = {
     tech: { title: "Teknoloji paketi", hint: "Yazılım, veri ve BT alanına özel kaynaklar; teknoloji dışı bir alan arıyorsan kapatabilirsin" },
+    public: { title: "Kamu paketi", hint: "Kamu kurumlarının personel alım ilanları (Kariyer Kapısı); her meslek için" },
   };
   const packGroups: typeof groups = [];
   for (const r of rows) {
