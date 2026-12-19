@@ -372,6 +372,7 @@ export default function App() {
             onOpenProfile={() => go("profile")}
             onOpenSettings={() => go("settings")}
             onChanged={() => setInboxRefresh((v) => v + 1)}
+            onOpenInbox={() => { go("inbox"); setActiveViewId(null); }}
           />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "tracker" ? "flex" : "hidden")}>
@@ -383,6 +384,7 @@ export default function App() {
         <div className={cn("min-h-0 flex-1", screen === "insights" ? "flex" : "hidden")}>
           <InsightsPage
             active={screen === "insights"}
+            onOpenInbox={() => { go("inbox"); setActiveViewId(null); }}
             onOpenJob={(id, title) => {
               go("inbox");
               setActiveViewId(null);
