@@ -147,7 +147,8 @@ func (m *Manager) build(cfg model.ProviderConfig, key string) (Provider, error) 
 			return nil, Permanent(fmt.Errorf("%s için API anahtarı girilmemiş", cfg.Name))
 		}
 		return NewAnthropic(cfg.ID, cfg.BaseURL, key), nil
-	case KindCLIClaude, KindCLIVibe, KindCLIOpenCode:
+	}
+	if Kind(cfg.Kind).IsCLI() {
 		p, err := NewCLI(cfg.ID, Kind(cfg.Kind), cfg.CLIPath)
 		if err != nil {
 			return nil, Permanent(err)

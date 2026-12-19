@@ -7,8 +7,9 @@
 //   - API keys come from the OS keychain (KeyStore) and are never logged,
 //     stored in SQLite or sent to the frontend.
 //   - CLI adapters only spawn the user's installed binary; they never read
-//     its credentials and never pass ANTHROPIC_API_KEY to `claude` (that
-//     would silently switch from the user's subscription to API billing).
+//     its credentials and strip provider API-key variables (ANTHROPIC_API_KEY
+//     for `claude`, OPENAI_API_KEY for `codex`, ...) that would silently
+//     switch the CLI from the user's subscription to API billing.
 //   - Adapters return raw model text; Manager owns JSON extraction, schema
 //     validation and the single repair retry.
 package llm
@@ -29,11 +30,19 @@ const (
 	KindCLIClaude   Kind = "cli_claude"
 	KindCLIVibe     Kind = "cli_vibe"
 	KindCLIOpenCode Kind = "cli_opencode"
+	KindCLICodex    Kind = "cli_codex"   // OpenAI Codex CLI (ChatGPT plan)
+	KindCLIGemini   Kind = "cli_gemini"  // Google Gemini CLI
+	KindCLIAgy      Kind = "cli_agy"     // Google Antigravity CLI
+	KindCLICopilot  Kind = "cli_copilot" // GitHub Copilot CLI
+	KindCLIQwen     Kind = "cli_qwen"    // Qwen Code
+	KindCLIGrok     Kind = "cli_grok"    // xAI Grok Build CLI
 )
 
 // IsCLI reports whether the kind spawns a local process (subscription based).
+// Every CLI kind has an entry in cliKinds (cli.go).
 func (k Kind) IsCLI() bool {
-	return k == KindCLIClaude || k == KindCLIVibe || k == KindCLIOpenCode
+	_, ok := cliKinds[k]
+	return ok
 }
 
 // Task classes used by routing (see Manager.Route).

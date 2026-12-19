@@ -1,0 +1,91 @@
+package llm
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// openCodeGoUsageURL is the documented OpenCode Go usage endpoint
+// (opencode.ai/docs/go). A var so tests can point it at a fake server.
+var openCodeGoUsageURL = "https://opencode.ai/inference/go/v1/usage"
+
+// OpenCodeGoUsage fetches the plan's remaining-quota meters with the user's
+// Go key and formats them as a short Turkish line, e.g.
+// "Kota kullanımı: 5 saat %12 · hafta %40 · ay %20". Percentages are used
+// shares; "(sınırda)" marks a rate-limited meter.
+func OpenCodeGoUsage(ctx context.Context, hc *http.Client, key string) (string, error) {
+	if hc == nil {
+		hc = &http.Client{Timeout: 10 * time.Second}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, openCodeGoUsageURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("User-Agent", UserAgent)
+	res, err := hc.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
+	if res.StatusCode != http.StatusOK {
+		return "", &APIError{Status: res.StatusCode, Message: clip(strings.TrimSpace(string(body)), 200)}
+	}
+	type meter struct {
+		Status  string `json:"status"`
+		Percent *int   `json:"percent"`
+	}
+	var doc struct {
+		Usage struct {
+			Rolling meter `json:"rolling"`
+			Weekly  meter `json:"weekly"`
+			Monthly meter `json:"monthly"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return "", fmt.Errorf("usage: bad JSON: %w", err)
+	}
+	var parts []string
+	for _, m := range []struct {
+		label string
+		m     meter
+	}{{"5 saat", doc.Usage.Rolling}, {"hafta", doc.Usage.Weekly}, {"ay", doc.Usage.Monthly}} {
+		if m.m.Percent == nil {
+			continue
+		}
+		p := fmt.Sprintf("%s %%%d", m.label, *m.m.Percent)
+		if m.m.Status == "rate-limited" {
+			p += " (sınırda)"
+		}
+		parts = append(parts, p)
+	}
+	if len(parts) == 0 {
+		return "", nil
+	}
+	return "Kota kullanımı: " + strings.Join(parts, " · "), nil
+}
+
+// QuotaInfo returns a short quota line for providers whose plan exposes one
+// (currently OpenCode Go); "" when not applicable or on any error, because
+// it is only extra information next to a connection test.
+func (m *Manager) QuotaInfo(ctx context.Context, providerID string) string {
+	cfg, err := m.store.Provider(ctx, providerID)
+	if err != nil || cfg.Preset != "opencode_go" {
+		return ""
+	}
+	key, err := m.keys.Get(providerID)
+	if err != nil || key == "" {
+		return ""
+	}
+	s, err := OpenCodeGoUsage(ctx, nil, key)
+	if err != nil {
+		return ""
+	}
+	return s
+}

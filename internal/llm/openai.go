@@ -2,6 +2,8 @@ package llm
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,7 +48,9 @@ func NewOpenAICompat(id, preset, baseURL, apiKey, structMode string) (*OpenAICom
 		structMode = StructSchema
 	}
 	a := &OpenAICompat{PID: id, Preset: preset, BaseURL: baseURL, APIKey: apiKey, StructMode: structMode}
-	opts := []option.RequestOption{option.WithBaseURL(baseURL), option.WithMaxRetries(0)}
+	// Gateways such as OpenCode Go and Kimi Code ask clients to identify
+	// themselves instead of sending a generic SDK User-Agent.
+	opts := []option.RequestOption{option.WithBaseURL(baseURL), option.WithMaxRetries(0), option.WithHeader("User-Agent", UserAgent)}
 	if apiKey != "" {
 		opts = append(opts, option.WithAPIKey(apiKey))
 	} else {
@@ -64,7 +68,9 @@ func (a *OpenAICompat) ID() string         { return a.PID }
 func (a *OpenAICompat) Kind() Kind         { return KindOpenAI }
 func (a *OpenAICompat) NativeSchema() bool { return a.StructMode == StructSchema }
 
-var reNoTemperature = regexp.MustCompile(`^(o\d|gpt-5)`)
+// reNoTemperature matches OpenAI reasoning models that reject temperature
+// (o-series, gpt-5 and later); omitting it is harmless for the others.
+var reNoTemperature = regexp.MustCompile(`^(o\d|gpt-([5-9]|\d\d))`)
 
 func (a *OpenAICompat) Complete(ctx context.Context, r Request) (Response, error) {
 	resp, err := a.complete(ctx, r, a.StructMode)
@@ -136,6 +142,11 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string) (Re
 	if a.HTTPClient != nil {
 		opts = append(opts, option.WithHTTPClient(a.HTTPClient))
 	}
+	if strings.HasPrefix(a.Preset, "opencode_") {
+		// OpenCode asks for a stable id per conversation; every call here is
+		// its own one-shot conversation.
+		opts = append(opts, option.WithHeader("x-opencode-session", newSessionID()))
+	}
 	res, err := a.client.Chat.Completions.New(ctx, p, opts...)
 	if err != nil {
 		return Response{}, wrapSDKError(err)
@@ -179,6 +190,15 @@ func (a *OpenAICompat) Embed(ctx context.Context, model string, in []string) ([]
 		out[i] = v
 	}
 	return out, nil
+}
+
+// UserAgent identifies Vardiya to OpenAI-compatible endpoints.
+const UserAgent = "Vardiya (desktop job-search app)"
+
+func newSessionID() string {
+	var b [12]byte
+	_, _ = rand.Read(b[:])
+	return "vardiya-" + hex.EncodeToString(b[:])
 }
 
 // wrapSDKError converts SDK errors into APIError (status + Retry-After) and

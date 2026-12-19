@@ -58,9 +58,13 @@ go test ./...
 The AI features (posting extraction, match scoring, CV/letter drafting, CV import) are optional. Vardiya has no server and no
 account; you connect whatever you already have:
 
-- **Your own subscription** through a CLI you have installed (Claude Code, Mistral Vibe, opencode), or
-- **Your own API key**: OpenAI-compatible endpoints (OpenAI, Mistral, OpenRouter, NVIDIA NIM, Gemini, DeepSeek, Groq, Ollama, LM Studio)
-  or the Anthropic API.
+- **Your own subscription** through a CLI you have installed (Claude Code, OpenAI Codex / ChatGPT, Antigravity, Gemini CLI,
+  GitHub Copilot CLI, Qwen Code, Grok Build, Mistral Vibe, opencode). Vardiya only starts the CLI; it never touches its login.
+- **A plan key**: OpenCode Go, Kimi Code, Z.ai GLM Coding Plan (gray area: these plans target coding tools; the app says so).
+- **Your own API key**: OpenAI, Anthropic, Gemini, Mistral, DeepSeek, xAI, OpenRouter, Vercel AI Gateway, Groq, Cerebras,
+  Together, Fireworks, SambaNova, NVIDIA NIM, Hugging Face, Nebius, Novita, OpenCode Zen, Moonshot, Z.ai, Alibaba Model
+  Studio, MiniMax, Cohere, Azure OpenAI or any other OpenAI-compatible address.
+- **A local model**: Ollama, LM Studio.
 
 Without any provider the app still collects, searches and filters postings.
 

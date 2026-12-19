@@ -472,7 +472,7 @@ type FetchProgress struct {
 type ProviderConfig struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`
-	Kind           string `json:"kind"`   // openai | anthropic | cli_claude | cli_vibe | cli_opencode
+	Kind           string `json:"kind"`   // openai | anthropic | cli_* (see llm.Kind)
 	Preset         string `json:"preset"` // preset id used to prefill the form ("" = custom)
 	BaseURL        string `json:"baseUrl"`
 	Model          string `json:"model"` // default model of the provider
