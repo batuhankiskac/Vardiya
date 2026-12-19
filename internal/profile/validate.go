@@ -5,6 +5,8 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/roles"
 )
@@ -28,8 +30,18 @@ var (
 	cefr        = map[string]bool{"A1": true, "A2": true, "B1": true, "B2": true, "C1": true, "C2": true, "native": true}
 	skillLevels = map[string]bool{"": true, "beginner": true, "intermediate": true, "advanced": true}
 	empTypes    = map[string]bool{"internship": true, "new_grad": true, "full_time": true, "part_time": true, "contract": true}
-	expTypes    = map[string]bool{"": true, "internship": true, "part_time": true, "full_time": true, "freelance": true, "volunteer": true}
+	expTypes    = map[string]bool{"": true, "internship": true, "part_time": true, "full_time": true, "freelance": true, "volunteer": true,
+		"apprenticeship": true, "seasonal": true, "self_employed": true}
+	careerStages = map[string]bool{"": true, StageStudent: true, StageNewGrad: true, StageExperienced: true, StageCareerChange: true}
+	// monthPattern is YYYY or YYYY-MM (licence dates carry no day).
+	monthPattern = regexp.MustCompile(`^\d{4}(-(0[1-9]|1[0-2]))?$`)
 )
+
+// ExperienceTypes lists the valid Experience.Type values ("" = not stated).
+var ExperienceTypes = []string{"full_time", "part_time", "internship", "apprenticeship", "seasonal", "freelance", "self_employed", "volunteer"}
+
+// CareerStages lists the valid Preferences.CareerStage values ("" = derive).
+var CareerStages = []string{StageStudent, StageNewGrad, StageExperienced, StageCareerChange}
 
 // HasErrors reports whether any issue is an error.
 func HasErrors(issues []Issue) bool {
@@ -114,7 +126,7 @@ func Validate(p *Profile) []Issue {
 			add(SevError, path+".company", "kurum adı boş")
 		}
 		if !expTypes[e.Type] {
-			add(SevError, path+".type", "tür internship, part_time, full_time, freelance veya volunteer olmalı: %q", e.Type)
+			add(SevError, path+".type", "tür şunlardan biri olmalı: %s; verilen: %q", strings.Join(ExperienceTypes, ", "), e.Type)
 		}
 		date(path+".start", e.Start)
 		date(path+".end", e.End)
@@ -158,6 +170,21 @@ func Validate(p *Profile) []Issue {
 		id(path+".id", e.ID)
 		date(path+".date", e.Date)
 	}
+	for i, e := range p.Licences {
+		path := fmt.Sprintf("licences[%d]", i)
+		id(path+".id", e.ID)
+		if e.Name == "" {
+			add(SevError, path+".name", "ehliyet/lisans adı boş")
+		}
+		for _, f := range []struct{ key, v string }{{".date", e.Date}, {".expires", e.Expires}} {
+			if f.v != "" && !monthPattern.MatchString(f.v) {
+				add(SevError, path+f.key, "tarih YYYY veya YYYY-AA biçiminde olmalı: %q", f.v)
+			}
+		}
+		if e.Date != "" && e.Expires != "" && monthPattern.MatchString(e.Date) && monthPattern.MatchString(e.Expires) && e.Expires < e.Date {
+			add(SevError, path+".expires", "geçerlilik bitişi veriliş tarihinden önce")
+		}
+	}
 	for i, e := range p.Answers {
 		path := fmt.Sprintf("answer_bank[%d]", i)
 		id(path+".id", e.ID)
@@ -167,6 +194,14 @@ func Validate(p *Profile) []Issue {
 	}
 
 	pr := p.Preferences
+	if !careerStages[pr.CareerStage] {
+		add(SevError, "preferences.career_stage", "kariyer aşaması şunlardan biri olmalı: %s; verilen: %q", strings.Join(CareerStages, ", "), pr.CareerStage)
+	}
+	for _, l := range pr.SeniorityLevels {
+		if !slices.Contains(SeniorityLevels, l) {
+			add(SevError, "preferences.seniority_levels", "bilinmeyen kıdem düzeyi: %q (geçerli: %s)", l, strings.Join(SeniorityLevels, ", "))
+		}
+	}
 	for _, r := range pr.RoleCategories {
 		if !roles.Valid(r) {
 			add(SevError, "preferences.role_categories", "bilinmeyen rol kategorisi: %q", r)

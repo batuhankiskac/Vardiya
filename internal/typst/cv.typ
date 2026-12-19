@@ -73,6 +73,12 @@
   ]
 ]
 
+// Optional profile paragraph (older data.json files have no "summary" key).
+#let summary = d.at("summary", default: none)
+#if summary != none and summary != "" [
+  #block(above: pick(0.6em, 0.8em, 1.0em), below: 0pt)[#summary]
+]
+
 #for sec in d.sections [
   #heading(level: 1)[#sec.heading]
   #for e in arr(sec.entries) [

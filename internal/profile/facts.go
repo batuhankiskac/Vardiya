@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +17,7 @@ import (
 // Fact is one citable statement with its stable ID.
 type Fact struct {
 	ID   string `json:"id"`
-	Kind string `json:"kind"` // education | experience | project | skill | language | certification
+	Kind string `json:"kind"` // summary | education | experience | project | skill | language | certification | licence
 	Text string `json:"text"`
 }
 
@@ -23,6 +25,9 @@ type Fact struct {
 // too (so "studies Computer Engineering" can be cited without a bullet).
 func Facts(p *Profile) []Fact {
 	var out []Fact
+	if t := strings.TrimSpace(p.Basics.Summary); t != "" {
+		out = append(out, Fact{SummaryFactID, "summary", strings.Join(strings.Fields(t), " ")})
+	}
 	for _, e := range p.Education {
 		out = append(out, Fact{e.ID, "education", educationText(e)})
 	}
@@ -60,7 +65,32 @@ func Facts(p *Profile) []Fact {
 	for _, c := range p.Certifications {
 		out = append(out, Fact{c.ID, "certification", join(", ", c.Name, c.Issuer, c.Date)})
 	}
+	for _, l := range p.Licences {
+		out = append(out, Fact{l.ID, "licence", LicenceText(l)})
+	}
 	return out
+}
+
+// SummaryFactID is the fact ID of basics.summary (the user's own profile
+// paragraph). It is not stored in the YAML: the summary has no ID field.
+const SummaryFactID = "basics.summary"
+
+// LicenceText is the citable text of a licence: "Sürücü belgesi, sınıf B,
+// Emniyet Genel Müdürlüğü, 2019, geçerlilik 2029".
+func LicenceText(l Licence) string {
+	name := l.Name
+	if l.NameEN != "" && l.NameEN != l.Name {
+		name += " / " + l.NameEN
+	}
+	class := ""
+	if l.Class != "" {
+		class = "sınıf/class " + l.Class
+	}
+	exp := ""
+	if l.Expires != "" {
+		exp = "geçerlilik/valid until " + l.Expires
+	}
+	return join(", ", name, class, l.Issuer, l.Date, exp)
 }
 
 // FactIDs returns the set of valid fact IDs.
@@ -115,6 +145,12 @@ func typeLabel(t string) string {
 		return "gönüllü"
 	case "freelance":
 		return "serbest"
+	case "apprenticeship":
+		return "çıraklık"
+	case "seasonal":
+		return "sezonluk"
+	case "self_employed":
+		return "serbest meslek"
 	}
 	return ""
 }
@@ -147,32 +183,69 @@ func join(sep string, parts ...string) string {
 }
 
 // PromptText renders the profile for an LLM: one "[id] text" line per fact,
-// plus the derived situation (class year, graduation) and preferences that
-// bear on fit. Contact details and the answer bank are left out.
+// plus the derived situation (career stage, total experience, current role;
+// class year and graduation only for students) and the preferences that bear
+// on fit. Contact details and the answer bank are left out.
 func PromptText(p *Profile, now time.Time) string {
 	var sb strings.Builder
-	if cy, ok := ClassYearAt(p, now); ok {
-		fmt.Fprintf(&sb, "Situation: currently a student, class year %d", cy)
-		if gy, ok := GraduationYear(p); ok {
-			fmt.Fprintf(&sb, ", expected graduation %d", gy)
+	stage := p.Stage(now)
+	student := p.StudentMode(now)
+	if stage != "" {
+		sb.WriteString("Career stage: " + stageText(stage) + "\n")
+	}
+	if student {
+		if cy, ok := ClassYearAt(p, now); ok {
+			fmt.Fprintf(&sb, "Situation: currently a student, class year %d", cy)
+			if gy, ok := GraduationYear(p); ok {
+				fmt.Fprintf(&sb, ", expected graduation %d", gy)
+			}
+			sb.WriteString("\n")
+		} else if gy, ok := GraduationYear(p); ok {
+			fmt.Fprintf(&sb, "Situation: graduated %d\n", gy)
 		}
-		sb.WriteString("\n")
-	} else if gy, ok := GraduationYear(p); ok {
-		fmt.Fprintf(&sb, "Situation: graduated %d\n", gy)
+	} else if gy, ok := GraduationYear(p); ok && gy <= now.Year() {
+		fmt.Fprintf(&sb, "Highest/latest education completed %d\n", gy)
+	}
+	if line := experienceLine(p, now); line != "" {
+		sb.WriteString(line + "\n")
 	}
 	pr := p.Preferences
 	if len(pr.TargetRoles) > 0 {
 		sb.WriteString("Target roles: " + strings.Join(pr.TargetRoles, ", ") + "\n")
 	}
+	if len(pr.SeniorityLevels) > 0 {
+		sb.WriteString("Wanted seniority: " + strings.Join(pr.SeniorityLevels, ", ") + "\n")
+	}
 	if pr.EarliestStart != "" {
 		sb.WriteString("Earliest start: " + pr.EarliestStart + "\n")
 	}
-	if pr.MandatoryInternship {
+	if student && pr.MandatoryInternship {
 		sb.WriteString("Needs a mandatory internship for the degree\n")
 	}
+	var willing []string
+	if pr.WillingToRelocate {
+		willing = append(willing, "relocate")
+	}
+	if pr.WillingToTravel {
+		willing = append(willing, "travel for work")
+	}
+	if pr.ShiftWorkOK {
+		willing = append(willing, "work shifts")
+	}
+	if len(willing) > 0 {
+		sb.WriteString("Willing to: " + strings.Join(willing, ", ") + "\n")
+	}
 	sections := []struct{ kind, title string }{
-		{"education", "EDUCATION"}, {"experience", "EXPERIENCE"}, {"project", "PROJECTS"},
-		{"skill", "SKILLS"}, {"language", "LANGUAGES"}, {"certification", "CERTIFICATIONS"},
+		{"summary", "SUMMARY (candidate's own words)"},
+		{"experience", "EXPERIENCE"}, {"education", "EDUCATION"}, {"licence", "LICENCES"},
+		{"certification", "CERTIFICATIONS"}, {"skill", "SKILLS"}, {"language", "LANGUAGES"}, {"project", "PROJECTS"},
+	}
+	if student {
+		sections = []struct{ kind, title string }{
+			{"summary", "SUMMARY (candidate's own words)"},
+			{"education", "EDUCATION"}, {"experience", "EXPERIENCE"}, {"project", "PROJECTS"},
+			{"skill", "SKILLS"}, {"language", "LANGUAGES"}, {"certification", "CERTIFICATIONS"}, {"licence", "LICENCES"},
+		}
 	}
 	facts := Facts(p)
 	gone := SupersededBy(p)
@@ -192,6 +265,119 @@ func PromptText(p *Profile, now time.Time) string {
 	return strings.TrimSpace(sb.String())
 }
 
+// stageText is the English description of a career stage for prompts.
+func stageText(stage string) string {
+	switch stage {
+	case StageStudent:
+		return "student"
+	case StageNewGrad:
+		return "new graduate / early career"
+	case StageExperienced:
+		return "experienced professional"
+	case StageCareerChange:
+		return "career changer (moving into a new field; earlier experience is from another field)"
+	}
+	return stage
+}
+
+// paidTypes are the experience types that count as work experience for the
+// total-years line (volunteering and internships do not).
+var paidTypes = map[string]bool{"": true, "full_time": true, "part_time": true, "freelance": true, "self_employed": true, "seasonal": true, "apprenticeship": true}
+
+// ExperienceYears is the total length of paid work experience in years,
+// rounded to halves, with overlapping periods counted once. Entries without
+// a parseable start are skipped; an empty end means "until now".
+func ExperienceYears(p *Profile, now time.Time) float64 {
+	type iv struct{ a, b time.Time }
+	var ivs []iv
+	for _, e := range p.Experience {
+		if !paidTypes[e.Type] {
+			continue
+		}
+		s, ok := parseDate(e.Start)
+		if !ok {
+			continue
+		}
+		end := now
+		if e.End != "" {
+			t, ok := parseDate(e.End)
+			if !ok {
+				continue
+			}
+			// A month-precision end date means "through that month".
+			end = t.AddDate(0, 1, 0)
+			if len(e.End) == 4 {
+				end = t.AddDate(1, 0, 0)
+			}
+		}
+		if end.After(now) {
+			end = now
+		}
+		if end.After(s) {
+			ivs = append(ivs, iv{s, end})
+		}
+	}
+	sort.Slice(ivs, func(i, j int) bool { return ivs[i].a.Before(ivs[j].a) })
+	var total time.Duration
+	var cur iv
+	for i, v := range ivs {
+		if i == 0 {
+			cur = v
+			continue
+		}
+		if !v.a.After(cur.b) {
+			if v.b.After(cur.b) {
+				cur.b = v.b
+			}
+			continue
+		}
+		total += cur.b.Sub(cur.a)
+		cur = v
+	}
+	if len(ivs) > 0 {
+		total += cur.b.Sub(cur.a)
+	}
+	years := total.Hours() / 24 / 365.25
+	return math.Round(years*2) / 2
+}
+
+// latestExperience is the ongoing (or most recently ended) experience entry.
+func latestExperience(p *Profile) (Experience, bool) {
+	var best Experience
+	found := false
+	key := func(e Experience) string {
+		if e.End == "" {
+			return "9999"
+		}
+		return e.End
+	}
+	for _, e := range p.Experience {
+		if e.Type == "volunteer" {
+			continue
+		}
+		if !found || key(e) > key(best) || (key(e) == key(best) && e.Start > best.Start) {
+			best, found = e, true
+		}
+	}
+	return best, found
+}
+
+// experienceLine is "Total experience ≈ 6.5 years; current role: X at Y".
+func experienceLine(p *Profile, now time.Time) string {
+	var parts []string
+	if y := ExperienceYears(p, now); y > 0 {
+		parts = append(parts, "Total work experience ≈ "+strconv.FormatFloat(y, 'f', -1, 64)+" years")
+	}
+	if e, ok := latestExperience(p); ok && (e.Role != "" || e.Company != "") {
+		label := "last role"
+		if e.End == "" {
+			label = "current role"
+		}
+		parts = append(parts, label+": "+join(" at ", e.Role, e.Company))
+	}
+	return strings.Join(parts, "; ")
+}
+
 // SearchText is the text the keyword and embedding prefilters compare with
 // job postings: target roles and skills weigh most, bullets add context.
 func SearchText(p *Profile) string {
@@ -203,6 +389,12 @@ func SearchText(p *Profile) string {
 		for _, s := range g.Items {
 			sb.WriteString(s.Name + " " + strings.Join(s.Aliases, " ") + ". ")
 		}
+	}
+	for _, l := range p.Licences {
+		sb.WriteString(join(" ", l.Name, l.NameEN, l.Class) + ". ")
+	}
+	if p.Basics.Summary != "" {
+		sb.WriteString(p.Basics.Summary + " ")
 	}
 	for _, e := range p.Education {
 		sb.WriteString(e.Field + " " + e.Degree + ". ")
@@ -223,13 +415,20 @@ func SearchText(p *Profile) string {
 }
 
 // SkillTerms lists skill names and aliases (the high-signal query terms of
-// the keyword prefilter), plus technologies named in bullets and projects.
+// the keyword prefilter), plus licence names and the tools/technologies named
+// in bullets and projects.
 func SkillTerms(p *Profile) []string {
 	var out []string
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
 			out = append(out, s.Name)
 			out = append(out, s.Aliases...)
+		}
+	}
+	for _, l := range p.Licences {
+		out = append(out, l.Name)
+		if l.NameEN != "" {
+			out = append(out, l.NameEN)
 		}
 	}
 	for _, e := range p.Projects {

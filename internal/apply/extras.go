@@ -31,6 +31,9 @@ func PlainTextCV(cv typst.CV) string {
 	if len(contact) > 0 {
 		sb.WriteString(strings.Join(contact, " | ") + "\n")
 	}
+	if cv.Summary != "" {
+		sb.WriteString("\n" + cv.Summary + "\n")
+	}
 	for _, s := range cv.Sections {
 		sb.WriteString("\n" + upperLang(s.Heading, cv.Lang) + "\n")
 		for _, e := range s.Entries {
@@ -82,7 +85,7 @@ func (e *Engine) PlainText(ctx context.Context, jobID int64) (string, error) {
 // ---- LinkedIn --------------------------------------------------------
 
 // LinkedInVersion is part of the LLM cache key.
-const LinkedInVersion = "apply-linkedin-v1"
+const LinkedInVersion = "apply-linkedin-v2"
 
 // Limits of the LinkedIn profile fields we suggest for.
 const (
@@ -105,13 +108,13 @@ var linkedinSchema = json.RawMessage(`{
  "properties":{"headline":{"type":"string"},"about":{"type":"string"},"fact_ids":{"type":"array","items":{"type":"string"}}}}`)
 
 func linkedinSystem() string {
-	return fmt.Sprintf(`You write a LinkedIn headline and "About" section for a student or early-career candidate. Reply with JSON only: {"headline": "...", "about": "...", "fact_ids": [...]}.
+	return fmt.Sprintf(`You write a LinkedIn headline and "About" section for a job seeker of any profession and career stage (see CANDIDATE STAGE). Reply with JSON only: {"headline": "...", "about": "...", "fact_ids": [...]}.
 
 Rules:
 - Write in the requested LANGUAGE.
 - headline: at most %d characters; role or focus plus 2-3 concrete skills or areas, separated by " | ". No emojis, no "aspiring", no slogans.
-- about: 70-%d words, first person, three short paragraphs at most: who the candidate is and what they study or build; two or three concrete things from the facts; what kind of work they look for (use TARGET ROLES if given). Plain and specific.
-- Use ONLY the FACTS given. Cite the ids of the facts you use in fact_ids. Do not state any number, technology, employer, project, result, title or date that is not in those facts. Do not claim skill levels beyond what the facts say.
+- about: 70-%d words, first person, three short paragraphs at most: who the candidate is (current or last role, or studies for a student); two or three concrete things from the facts; what kind of work they look for (use TARGET ROLES if given). Plain and specific.
+- Use ONLY the FACTS given. Cite the ids of the facts you use in fact_ids. Do not state any number, tool, system, equipment, software, method, licence, employer, project, result, title or date that is not in those facts. Do not claim skill levels or seniority beyond what the facts say.
 - FORBIDDEN phrases (and anything like them): %s.`, MaxHeadlineChars, MaxAboutWords, strings.Join(BannedPhrases, "; "))
 }
 
@@ -127,8 +130,8 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 		allowed = append(allowed, id)
 		fmt.Fprintf(&sb, "[%s] %s\n", id, text)
 	}
-	for _, e := range p.Education {
-		add(e.ID, texts[e.ID])
+	for _, id := range letterFactIDs(p) {
+		add(id, texts[id])
 	}
 	seenItem := map[string]bool{}
 	for _, b := range bullets {
@@ -143,8 +146,9 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 			add(s.ID, texts[s.ID])
 		}
 	}
-	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nTARGET ROLES: %s\n\nFACTS\n%s",
-		LangName(lang), p.Basics.Name, firstNonEmpty(strings.Join(p.Preferences.TargetRoles, ", "), "(none)"), sb.String())
+	stage := strings.ReplaceAll(firstNonEmpty(p.Stage(g.now()), "not stated"), "_", " ")
+	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nCANDIDATE STAGE: %s\nTARGET ROLES: %s\n\nFACTS\n%s",
+		LangName(lang), p.Basics.Name, stage, firstNonEmpty(strings.Join(p.Preferences.TargetRoles, ", "), "(none)"), sb.String())
 	task := llm.Task{Class: llm.ClassQuality, Name: "apply_linkedin", PromptVersion: LinkedInVersion, Validate: func(raw json.RawMessage) error {
 		var r struct{ Headline, About string }
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -186,11 +190,7 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 // cited ones count as source; anything else in the profile is a mix-up).
 func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Flag {
 	lx := NewLexicon(p)
-	var edu []string
-	for _, e := range p.Education {
-		edu = append(edu, e.ID)
-	}
-	cited := append(append([]string{}, r.FactIDs...), edu...)
+	cited := append(append([]string{}, r.FactIDs...), letterFactIDs(p)...)
 	if len(allowed) == 0 {
 		cited = append(cited, r.FactIDs...)
 	}

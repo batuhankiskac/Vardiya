@@ -32,6 +32,23 @@ var termPairs = [][2]string{
 	{"security", "guvenlik"}, {"network", "ag"}, {"networks", "ag"}, {"artificial", "yapay"}, {"intelligence", "zeka"},
 	{"learning", "ogrenme"}, {"machine", "makine"}, {"bachelor", "lisans"}, {"master", "yuksek"}, {"degree", "derece"},
 	{"high", "lise"}, {"school", "okul"}, {"faculty", "fakulte"}, {"department", "bolum"}, {"engineering", "muhendisligi"},
+	// general professions and workplaces (any field, not only software)
+	{"nurse", "hemsire"}, {"nursing", "hemsirelik"}, {"hospital", "hastane"}, {"clinic", "klinik"}, {"patient", "hasta"},
+	{"care", "bakim"}, {"intensive", "yogun"}, {"emergency", "acil"}, {"surgery", "cerrahi"}, {"pharmacy", "eczane"},
+	{"pharmacist", "eczaci"}, {"doctor", "doktor"}, {"physician", "hekim"}, {"health", "saglik"}, {"healthcare", "saglik"},
+	{"accounting", "muhasebe"}, {"accountant", "muhasebeci"}, {"finance", "finans"}, {"financial", "mali"}, {"audit", "denetim"},
+	{"auditor", "denetci"}, {"tax", "vergi"}, {"payroll", "bordro"}, {"bank", "banka"}, {"banking", "bankacilik"},
+	{"teacher", "ogretmen"}, {"teaching", "ogretmenlik"}, {"student", "ogrenci"}, {"students", "ogrenci"}, {"classroom", "sinif"},
+	{"sales", "satis"}, {"marketing", "pazarlama"}, {"customer", "musteri"}, {"service", "hizmet"}, {"services", "hizmet"},
+	{"store", "magaza"}, {"branch", "sube"}, {"cashier", "kasiyer"}, {"representative", "temsilci"}, {"consultant", "danisman"},
+	{"warehouse", "depo"}, {"logistics", "lojistik"}, {"operations", "operasyon"}, {"operator", "operator"}, {"driver", "surucu"},
+	{"production", "uretim"}, {"quality", "kalite"}, {"maintenance", "bakim"}, {"technician", "teknisyen"}, {"supervisor", "sorumlu"},
+	{"chief", "sef"}, {"lawyer", "avukat"}, {"legal", "hukuk"}, {"law", "hukuk"}, {"court", "mahkeme"}, {"office", "ofis"},
+	{"secretary", "sekreter"}, {"administrative", "idari"}, {"human", "insan"}, {"resources", "kaynaklari"}, {"recruitment", "ise alim"},
+	{"cook", "asci"}, {"chef", "sef"}, {"kitchen", "mutfak"}, {"hotel", "otel"}, {"reception", "resepsiyon"}, {"tourism", "turizm"},
+	{"municipality", "belediye"}, {"ministry", "bakanlik"}, {"public", "kamu"}, {"social", "sosyal"}, {"worker", "calisan"},
+	{"apprentice", "cirak"}, {"apprenticeship", "ciraklik"}, {"seasonal", "sezonluk"}, {"self", "serbest"}, {"licence", "ehliyet"},
+	{"license", "ehliyet"}, {"licence", "lisans"}, {"certificate", "sertifika"}, {"safety", "guvenlik"}, {"occupational", "is"},
 }
 
 // genericCVWords are capitalised words that only name a section or degree and
@@ -42,6 +59,8 @@ var genericCVWords = map[string]bool{
 	"egitim": true, "deneyim": true, "projeler": true, "beceriler": true, "diller": true, "ozet": true, "sertifikalar": true,
 	"referanslar": true, "ilgi": true, "oduller": true, "master": true, "msc": true, "bsc": true, "phd": true, "science": true,
 	"sciences": true, "arts": true, "fakultesi": true, "fakulte": true, "bolumu": true, "bolum": true,
+	"licences": true, "licenses": true, "ehliyet": true, "lisanslar": true, "apprenticeship": true, "seasonal": true,
+	"self-employed": true, "ciraklik": true, "sezonluk": true, "serbest": true, "meslek": true,
 }
 
 var termCounterparts = func() map[string][]string {

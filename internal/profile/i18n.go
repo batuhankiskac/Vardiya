@@ -5,7 +5,7 @@ import (
 )
 
 // Bilingual labels: school, field, degree, role, company, project name,
-// skill names and certification names may carry an optional "<x>_en" and
+// skill names, certification and licence names may carry an optional "<x>_en" and
 // "<x>_tr" variant next to the base value (the language the user typed it
 // in). Only labels are translated, never facts: bullets stay as written and
 // are reworded per application by internal/apply.
@@ -99,6 +99,10 @@ func slots(p *Profile) []labelSlot {
 	for i := range p.Certifications {
 		e := &p.Certifications[i]
 		add(idx("certifications", i, "name"), "Sertifika", e.ID, &e.Name, &e.NameEN, &e.NameTR)
+	}
+	for i := range p.Licences {
+		e := &p.Licences[i]
+		add(idx("licences", i, "name"), "Ehliyet/lisans", e.ID, &e.Name, &e.NameEN, &e.NameTR)
 	}
 	return out
 }

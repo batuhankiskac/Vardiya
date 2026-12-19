@@ -91,6 +91,9 @@ func skillNames(p *profile.Profile) []string {
 			out = append(out, s.Aliases...)
 		}
 	}
+	for _, l := range p.Licences {
+		out = append(out, l.Name, l.NameEN, l.NameTR)
+	}
 	return out
 }
 
@@ -101,6 +104,9 @@ func CVText(cv typst.CV) string {
 	sb.WriteString(cv.Name + "\n")
 	for _, c := range cv.Contact {
 		sb.WriteString(c.Text + "\n")
+	}
+	if cv.Summary != "" {
+		sb.WriteString(cv.Summary + "\n")
 	}
 	for _, s := range cv.Sections {
 		sb.WriteString(s.Heading + "\n")

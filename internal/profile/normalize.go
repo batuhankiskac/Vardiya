@@ -173,6 +173,7 @@ func Normalize(p *Profile) {
 	lics := []Licence{}
 	for _, e := range p.Licences {
 		e.Name, e.Class, e.Issuer = strings.TrimSpace(e.Name), strings.TrimSpace(e.Class), strings.TrimSpace(e.Issuer)
+		e.ID = strings.TrimSpace(e.ID)
 		e.Date, e.Expires = strings.TrimSpace(e.Date), strings.TrimSpace(e.Expires)
 		if e.Name == "" {
 			continue
@@ -185,13 +186,14 @@ func Normalize(p *Profile) {
 	p.Licences = lics
 
 	pr := &p.Preferences
-	pr.TargetRoles, pr.RoleCategories = cleanStrings(pr.TargetRoles), cleanStrings(pr.RoleCategories)
+	pr.TargetRoles, pr.RoleCategories = cleanStrings(pr.TargetRoles), cleanStrings(expandLegacyCategories(pr.RoleCategories))
 	pr.EmploymentTypes, pr.Cities = cleanStrings(pr.EmploymentTypes), cleanStrings(pr.Cities)
 	pr.ApplicationLanguages = cleanStrings(pr.ApplicationLanguages)
 	pr.EarliestStart = strings.TrimSpace(pr.EarliestStart)
 	pr.CareerStage = strings.TrimSpace(pr.CareerStage)
 	pr.SeniorityLevels = cleanStrings(pr.SeniorityLevels)
 	pr.SalaryExpectation, pr.NoticePeriod = strings.TrimSpace(pr.SalaryExpectation), strings.TrimSpace(pr.NoticePeriod)
+	p.Basics.MilitaryStatus = strings.TrimSpace(p.Basics.MilitaryStatus)
 	p.Basics.Country = strings.ToUpper(strings.TrimSpace(p.Basics.Country))
 	p.Basics.Summary = strings.TrimSpace(p.Basics.Summary)
 
@@ -216,6 +218,29 @@ func Normalize(p *Profile) {
 	}
 	p.Answers = ans
 	trimLabels(p)
+}
+
+// legacyBusiness is the pre-v0.8 catch-all role category that v0.8 split
+// into the profession-neutral categories below (see docs/GENERALIZE.md).
+// Kept local so the profile package does not depend on a roles migration
+// helper; the slugs must stay in sync with internal/roles.All.
+const legacyBusiness = "business"
+
+var businessSplit = []string{"finance-accounting", "sales-marketing", "hr-admin", "operations-logistics", "customer-service", "legal"}
+
+// expandLegacyCategories replaces the legacy "business" category with its
+// v0.8 successors, keeping order and leaving every other slug untouched.
+// Duplicates are removed later by cleanStrings.
+func expandLegacyCategories(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, c := range in {
+		if strings.EqualFold(strings.TrimSpace(c), legacyBusiness) {
+			out = append(out, businessSplit...)
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // normBullets cleans a bullet list and gives new bullets "<item>.b<N>" with

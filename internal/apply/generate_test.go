@@ -152,6 +152,7 @@ func TestAnswersUseBankFirst(t *testing.T) {
 	p.Answers = append(p.Answers, profileAnswer("ans.1", "Neden bu şirketi seçtin?", "Ürünlerinizi kullanıyorum."), profileAnswer("ans.2", "Maaş beklentiniz nedir?", "Asgari ücret"))
 	p.Preferences.EarliestStart = "2026-06"
 	p.Preferences.InternshipMonthsMin, p.Preferences.InternshipMonthsMax = 2, 3
+	p.Preferences.CareerStage = profile.StageStudent // internship length is a student-only sentence
 	f := &fakeRunner{answers: map[string]string{"apply_answers": `{"answers":[{"key":"why_role","text":"I extended a Go REST service, which fits this role.","fact_ids":["exp.atolye.b1"]},{"key":"relevant_experience","text":"","fact_ids":[]}]}`}}
 	g := &Generator{LLM: f}
 	bullets := []Bullet{{FactID: "exp.atolye.b1", Text: "Added pagination to a Go REST service."}}

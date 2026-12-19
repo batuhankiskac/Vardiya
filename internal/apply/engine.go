@@ -401,7 +401,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	}
 	if ans, err := g.Answers(ctx, p, j, lang, bullets, sel); err != nil {
 		warns = append(warns, "Form cevapları oluşturulamadı: "+err.Error())
-		a.Answers = e.fallbackAnswers(p, lang)
+		a.Answers = e.fallbackAnswers(p, j, lang)
 	} else {
 		a.Answers = ans
 	}
@@ -422,21 +422,8 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 
 // fallbackAnswers lists the questions without generated text (bank and
 // profile answers only), used when the model call failed.
-func (e *Engine) fallbackAnswers(p *profile.Profile, lang string) []AnswerItem {
-	var out []AnswerItem
-	used := map[string]bool{}
-	for _, q := range questions {
-		it := AnswerItem{Key: q.Key, Question: q.text(lang), Source: SourceEmpty, FactIDs: []string{}}
-		if a, ok := matchBank(p, q, used); ok {
-			used[a.ID] = true
-			it.Text, it.Source, it.BankID = a.Answer, SourceBank, a.ID
-		} else if q.Key == QAvailability {
-			if t := availabilityAnswer(p, lang); t != "" {
-				it.Text, it.Source = t, SourceProfile
-			}
-		}
-		out = append(out, it)
-	}
+func (e *Engine) fallbackAnswers(p *profile.Profile, j model.Job, lang string) []AnswerItem {
+	out, _ := baseAnswers(p, j, lang, e.now())
 	return out
 }
 

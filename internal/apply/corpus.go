@@ -33,7 +33,7 @@ func basicsTexts(p *profile.Profile) []string {
 		out = append(out, l.Label, l.URL)
 	}
 	pr := p.Preferences
-	out = append(out, pr.EarliestStart)
+	out = append(out, pr.EarliestStart, pr.NoticePeriod, pr.SalaryExpectation, b.MilitaryStatus)
 	out = append(out, pr.TargetRoles...)
 	return out
 }
@@ -77,14 +77,11 @@ func jobTexts(j model.Job) []string {
 }
 
 // letterCorpus grounds a cover letter or form answer: the cited facts, the
-// education facts and contact details (a letter may say where the person
-// studies and when he can start), and the posting for employer names.
+// summary, education and licence facts and contact details (a letter may say
+// where the person studied, which licence they hold and when they can
+// start), and the posting for employer names.
 func letterCorpus(p *profile.Profile, factIDs []string, j model.Job) Corpus {
-	var edu []string
-	for _, e := range p.Education {
-		edu = append(edu, e.ID)
-	}
-	c := corpusFor(p, append(append([]string{}, factIDs...), edu...), basicsTexts(p))
+	c := corpusFor(p, append(append([]string{}, factIDs...), letterFactIDs(p)...), basicsTexts(p))
 	c.Job = jobTexts(j)
 	c.JobCounts = true
 	return c

@@ -492,6 +492,9 @@ func detectTech(lx *Lexicon, text string) []techHit {
 		if len([]rune(t)) <= 2 && !ambiguousTech[t] {
 			continue // "ts", "js", "ml" aliases are too short to trust as detections
 		}
+		if lx.quiet[t] {
+			continue // ordinary professional phrase: synonym matching only
+		}
 		for _, sp := range termSpans(string(masked), t) {
 			if ambiguousTech[t] && !originalCapitalised(text, folded, sp[0]) {
 				continue

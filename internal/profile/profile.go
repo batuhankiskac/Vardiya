@@ -58,6 +58,7 @@ type Licence struct {
 	ID      string `yaml:"id,omitempty" json:"id"`
 	Name    string `yaml:"name" json:"name"` // "Sürücü belgesi", "Hemşirelik diploması"
 	NameEN  string `yaml:"name_en,omitempty" json:"nameEn,omitempty"`
+	NameTR  string `yaml:"name_tr,omitempty" json:"nameTr,omitempty"`
 	Class   string `yaml:"class,omitempty" json:"class"` // "B", "C", "SRC-2"
 	Issuer  string `yaml:"issuer,omitempty" json:"issuer"`
 	Date    string `yaml:"date,omitempty" json:"date"`       // issued, YYYY or YYYY-MM

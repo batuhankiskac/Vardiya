@@ -52,6 +52,9 @@ type CV struct {
 	FontSize float64   `json:"fontSize"`
 	Name     string    `json:"name"`
 	Contact  []Contact `json:"contact"`
+	// Summary is an optional short profile paragraph printed under the
+	// contact line without a heading (the user's own basics.summary).
+	Summary  string    `json:"summary"`
 	Sections []Section `json:"sections"`
 }
 
@@ -88,15 +91,17 @@ type Line struct {
 // Headings are the standard section titles per language. They are standard
 // on purpose (ATS parsers look for them).
 type Headings struct {
-	Education, Experience, Projects, Skills, Languages, Certifications string
+	Education, Experience, Projects, Skills, Languages, Certifications, Licences string
 }
 
 // HeadingsFor returns the headings of a language ("tr" or anything else = English).
 func HeadingsFor(lang string) Headings {
 	if lang == "tr" {
-		return Headings{"Eğitim", "Deneyim", "Projeler", "Beceriler", "Diller", "Sertifikalar"}
+		return Headings{Education: "Eğitim", Experience: "Deneyim", Projects: "Projeler", Skills: "Beceriler",
+			Languages: "Diller", Certifications: "Sertifikalar", Licences: "Ehliyet ve Lisanslar"}
 	}
-	return Headings{"Education", "Experience", "Projects", "Skills", "Languages", "Certifications"}
+	return Headings{Education: "Education", Experience: "Experience", Projects: "Projects", Skills: "Skills",
+		Languages: "Languages", Certifications: "Certifications", Licences: "Licences"}
 }
 
 // Binary is a located typst executable.

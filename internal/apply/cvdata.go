@@ -4,21 +4,41 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/typst"
 )
 
-// BuildCV turns the profile plus the package's bullets into the template
+// BuildCV is BuildCVAt with the current time.
+func BuildCV(p *profile.Profile, app Application) typst.CV {
+	return BuildCVAt(p, app, time.Now())
+}
+
+// maxSummaryRunes caps the summary paragraph so it cannot push the CV over
+// one page on its own.
+const maxSummaryRunes = 600
+
+// BuildCVAt turns the profile plus the package's bullets into the template
 // data. Profile order is kept for experience (chronology); projects follow
 // the order of their first selected bullet (relevance); skills the model
 // emphasised come first inside their group. Dates are formatted here so the
 // template stays dumb.
-func BuildCV(p *profile.Profile, app Application) typst.CV {
+//
+// Section order depends on the career stage at now (see profile.StudentMode):
+//   - student / new grad: Education, Experience, Projects, Skills, Languages,
+//     Certifications, Licences (the education is the strongest signal);
+//   - everyone else: optional summary paragraph, Experience, Education,
+//     Licences, Certifications, Skills, Languages, Projects (only if any).
+func BuildCVAt(p *profile.Profile, app Application, now time.Time) typst.CV {
 	lang := app.Lang
 	h := typst.HeadingsFor(lang)
 	cv := typst.CV{Lang: lang, Template: typst.NormTemplate(app.Template), Name: p.Basics.Name, Contact: contactLine(p), Sections: []typst.Section{}}
+	student := p.StudentMode(now)
+	if !student {
+		cv.Summary = clip(strings.Join(strings.Fields(p.Basics.Summary), " "), maxSummaryRunes)
+	}
 
 	// Bullets by item, in package order.
 	idx, _ := FactIndex(p)
@@ -50,27 +70,25 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 		}
 	}
 
-	if len(p.Education) > 0 {
-		sec := typst.Section{Heading: h.Education}
-		for _, e := range p.Education {
-			field := profile.Pick(lang, e.Field, e.FieldEN, e.FieldTR)
-			degree := profile.Pick(lang, e.Degree, e.DegreeEN, e.DegreeTR)
-			sub := joinNonEmpty(", ", field, degreeLabelFor(degree, e.Degree, degree != e.Degree, lang))
-			meta := ""
-			if e.GPA > 0 {
-				scale := e.GPAScale
-				if scale == 0 {
-					scale = 4
-				}
-				label := "GNO"
-				if lang != "tr" {
-					label = "GPA"
-				}
-				meta = fmt.Sprintf("%s %s/%s", label, strconv.FormatFloat(e.GPA, 'f', -1, 64), strconv.FormatFloat(scale, 'f', -1, 64))
+	var edu typst.Section
+	edu.Heading = h.Education
+	for _, e := range p.Education {
+		field := profile.Pick(lang, e.Field, e.FieldEN, e.FieldTR)
+		degree := profile.Pick(lang, e.Degree, e.DegreeEN, e.DegreeTR)
+		sub := joinNonEmpty(", ", field, degreeLabelFor(degree, e.Degree, degree != e.Degree, lang))
+		meta := ""
+		if e.GPA > 0 {
+			scale := e.GPAScale
+			if scale == 0 {
+				scale = 4
 			}
-			sec.Entries = append(sec.Entries, typst.Entry{Title: profile.Pick(lang, e.School, e.SchoolEN, e.SchoolTR), Subtitle: sub, Dates: dateSpan(e.Start, e.End, lang), Meta: meta})
+			label := "GNO"
+			if lang != "tr" {
+				label = "GPA"
+			}
+			meta = fmt.Sprintf("%s %s/%s", label, strconv.FormatFloat(e.GPA, 'f', -1, 64), strconv.FormatFloat(scale, 'f', -1, 64))
 		}
-		cv.Sections = append(cv.Sections, sec)
+		edu.Entries = append(edu.Entries, typst.Entry{Title: profile.Pick(lang, e.School, e.SchoolEN, e.SchoolTR), Subtitle: sub, Dates: dateSpan(e.Start, e.End, lang), Meta: meta})
 	}
 
 	var exp typst.Section
@@ -81,9 +99,6 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 		}
 		exp.Entries = append(exp.Entries, typst.Entry{Title: profile.Pick(lang, e.Role, e.RoleEN, e.RoleTR), Subtitle: profile.Pick(lang, e.Company, e.CompanyEN, e.CompanyTR), Dates: dateSpan(e.Start, e.End, lang),
 			Meta: joinNonEmpty(" · ", e.Location, experienceType(e.Type, lang)), Bullets: byItem[e.ID]})
-	}
-	if len(exp.Entries) > 0 {
-		cv.Sections = append(cv.Sections, exp)
 	}
 
 	type ranked struct {
@@ -103,20 +118,19 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 			projs[j], projs[j-1] = projs[j-1], projs[j]
 		}
 	}
-	if len(projs) > 0 {
-		sec := typst.Section{Heading: h.Projects}
-		for _, r := range projs {
-			sec.Entries = append(sec.Entries, r.entry)
-		}
-		cv.Sections = append(cv.Sections, sec)
+	var prj typst.Section
+	prj.Heading = h.Projects
+	for _, r := range projs {
+		prj.Entries = append(prj.Entries, r.entry)
 	}
 
+	var skills typst.Section
+	skills.Heading = h.Skills
 	if p.SkillCount() > 0 {
 		emph := map[string]int{}
 		for i, id := range app.Selection.Skills {
 			emph[id] = i
 		}
-		sec := typst.Section{Heading: h.Skills}
 		for _, g := range p.Skills {
 			var first, rest []string
 			for _, s := range g.Items {
@@ -131,20 +145,19 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 			sortByRank(first, g, emph, lang)
 			names := append(first, rest...)
 			if len(names) > 0 {
-				sec.Lines = append(sec.Lines, typst.Line{Label: skillGroupLabelFor(g, lang), Text: strings.Join(names, ", ")})
+				skills.Lines = append(skills.Lines, typst.Line{Label: skillGroupLabelFor(g, lang), Text: strings.Join(names, ", ")})
 			}
-		}
-		if len(sec.Lines) > 0 {
-			cv.Sections = append(cv.Sections, sec)
 		}
 	}
 
+	var langs typst.Section
+	langs.Heading = h.Languages
 	if len(p.Languages) > 0 {
 		var parts []string
 		for _, l := range p.Languages {
 			parts = append(parts, languageLine(l, lang))
 		}
-		cv.Sections = append(cv.Sections, typst.Section{Heading: h.Languages, Lines: []typst.Line{{Text: strings.Join(parts, ", ")}}})
+		langs.Lines = []typst.Line{{Text: strings.Join(parts, ", ")}}
 	}
 
 	var certs typst.Section
@@ -158,10 +171,51 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 			certs.Entries = append(certs.Entries, typst.Entry{Title: profile.Pick(lang, c.Name, c.NameEN, c.NameTR), Subtitle: c.Issuer, Dates: c.Date})
 		}
 	}
-	if len(certs.Entries) > 0 {
-		cv.Sections = append(cv.Sections, certs)
+
+	// Licences are always printed: postings often require them outright
+	// (driving class, nursing licence, SMMM), so dropping one costs more
+	// than the line it takes.
+	var lics typst.Section
+	lics.Heading = h.Licences
+	for _, l := range p.Licences {
+		lics.Entries = append(lics.Entries, typst.Entry{Title: licenceTitle(l, lang), Subtitle: l.Issuer, Dates: licenceDates(l, lang)})
+	}
+
+	order := []typst.Section{exp, edu, lics, certs, skills, langs, prj}
+	if student {
+		order = []typst.Section{edu, exp, prj, skills, langs, certs, lics}
+	}
+	for _, sec := range order {
+		if len(sec.Entries) > 0 || len(sec.Lines) > 0 || sec.Text != "" {
+			cv.Sections = append(cv.Sections, sec)
+		}
 	}
 	return cv
+}
+
+// licenceTitle is "Sürücü belgesi (B)" / "Driving licence (Class B)".
+func licenceTitle(l profile.Licence, lang string) string {
+	name := profile.Pick(lang, l.Name, l.NameEN, l.NameTR)
+	if l.Class == "" {
+		return name
+	}
+	if lang == "tr" {
+		return name + " (" + l.Class + ")"
+	}
+	return name + " (Class " + l.Class + ")"
+}
+
+// licenceDates is the issue date, plus the expiry when there is one.
+func licenceDates(l profile.Licence, lang string) string {
+	d := fmtDate(l.Date)
+	if l.Expires == "" {
+		return d
+	}
+	until := "valid until " + fmtDate(l.Expires)
+	if lang == "tr" {
+		until = fmtDate(l.Expires) + " tarihine kadar geçerli"
+	}
+	return joinNonEmpty(" · ", d, until)
 }
 
 func sortByRank(names []string, g profile.SkillGroup, rank map[string]int, lang string) {
@@ -274,8 +328,10 @@ func experienceType(t, lang string) string {
 	if t == "" {
 		return ""
 	}
-	tr := map[string]string{"internship": "Staj", "part_time": "Yarı zamanlı", "full_time": "Tam zamanlı", "freelance": "Serbest", "volunteer": "Gönüllü"}
-	en := map[string]string{"internship": "Internship", "part_time": "Part-time", "full_time": "Full-time", "freelance": "Freelance", "volunteer": "Volunteer"}
+	tr := map[string]string{"internship": "Staj", "part_time": "Yarı zamanlı", "full_time": "Tam zamanlı", "freelance": "Serbest", "volunteer": "Gönüllü",
+		"apprenticeship": "Çıraklık", "seasonal": "Sezonluk", "self_employed": "Serbest meslek"}
+	en := map[string]string{"internship": "Internship", "part_time": "Part-time", "full_time": "Full-time", "freelance": "Freelance", "volunteer": "Volunteer",
+		"apprenticeship": "Apprenticeship", "seasonal": "Seasonal", "self_employed": "Self-employed"}
 	if lang == "tr" {
 		return tr[t]
 	}
@@ -299,6 +355,14 @@ func skillGroupLabel(name, lang string) string {
 		return "Other"
 	case "araclar ve alanlar":
 		return "Tools & Areas"
+	case "yetkinlikler", "mesleki yetkinlikler", "mesleki beceriler":
+		return "Professional Skills"
+	case "programlar", "yazilimlar", "bilgisayar becerileri":
+		return "Software"
+	case "ekipmanlar", "cihazlar":
+		return "Equipment"
+	case "kisisel beceriler", "sosyal beceriler":
+		return "Soft Skills"
 	}
 	return name
 }
