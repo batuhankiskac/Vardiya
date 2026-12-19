@@ -110,7 +110,25 @@ func (s *ProgramsService) checker() *programs.Checker {
 	}
 }
 
+// ProgramsEnabled reports whether the Programlar screen applies: talent
+// programs are for students and new graduates (profile.StudentMode). The UI
+// hides the nav item when false; stored programs are kept. An unreadable
+// profile counts as enabled.
+func (s *ProgramsService) ProgramsEnabled() bool {
+	if s.profile == nil {
+		return true
+	}
+	pr, err := s.profile()
+	if err != nil {
+		return true
+	}
+	return pr.StudentMode(time.Now())
+}
+
 func (s *ProgramsService) tick(ctx context.Context) {
+	if !s.ProgramsEnabled() {
+		return // reminders and page checks are student-only
+	}
 	c := s.checker()
 	if _, err := c.SendReminders(ctx); err != nil {
 		slog.Warn("program reminders", "err", err)

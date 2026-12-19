@@ -14,6 +14,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/youthall"
 )
@@ -40,6 +41,11 @@ type SourceService struct {
 
 	ytRunning atomic.Bool
 
+	// Profile loads the user profile (set by main; nil in tests). It drives
+	// profile-derived platform queries, the tech pack defaults and the
+	// student-only Youthall pass.
+	Profile func() (*profile.Profile, error)
+
 	// refresh overrides the fetch-all + Youthall pass in tests.
 	refresh func(context.Context) error
 
@@ -51,7 +57,11 @@ type SourceService struct {
 
 // NewSourceService binds the service to a store and collector.
 func NewSourceService(st *store.Store, c *collect.Collector, yt *youthall.Crawler) *SourceService {
-	return &SourceService{store: st, collector: c, youthall: yt, ctx: context.Background()}
+	s := &SourceService{store: st, collector: c, youthall: yt, ctx: context.Background()}
+	if c != nil {
+		c.Adjust = s.adjustCompany
+	}
+	return s
 }
 
 func (s *SourceService) runScheduledRefresh(ctx context.Context) error {
@@ -61,7 +71,7 @@ func (s *SourceService) runScheduledRefresh(ctx context.Context) error {
 	return scheduleRefresh(ctx, refreshHooks{
 		fetchAll:      func(context.Context) error { return s.FetchAll() },
 		waitIdle:      s.waitIdle,
-		fetchYouthall: s.FetchYouthall,
+		fetchYouthall: s.scheduledYouthall,
 	})
 }
 
@@ -71,6 +81,10 @@ func (s *SourceService) ServiceStartup(ctx context.Context, _ application.Servic
 	s.mu.Lock()
 	s.ctx = ctx
 	s.mu.Unlock()
+	s.initPackSeeding(ctx)
+	if err := s.ApplyPackDefaults(ctx); err != nil {
+		slog.Warn("pack defaults", "err", err)
+	}
 	s.startScheduler(ctx)
 	if st, err := s.store.Stats(ctx); err == nil && st.Jobs == 0 {
 		go func() { _ = s.runScheduledRefresh(ctx) }()
@@ -85,8 +99,28 @@ func (s *SourceService) lifetime() context.Context {
 }
 
 // ListSources returns every curated company with job counts and fetch health.
+// Company.Pack ("tech" = Teknoloji paketi) is filled from companies.yaml so
+// the UI can group those sources.
 func (s *SourceService) ListSources(ctx context.Context) ([]model.SourceStatus, error) {
-	return s.store.SourceStatuses(ctx)
+	list, err := s.store.SourceStatuses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	packs := packBySlug()
+	for i := range list {
+		list[i].Company.Pack = packs[list[i].Company.Slug]
+	}
+	return list, nil
+}
+
+// scheduledYouthall is the post-fetch Youthall pass of scheduled refreshes:
+// Youthall lists student and early-career postings only, so it is skipped
+// for other career stages. A manual FetchYouthall always works.
+func (s *SourceService) scheduledYouthall() error {
+	if !studentMode(s.loadProfile()) {
+		return nil
+	}
+	return s.FetchYouthall()
 }
 
 // Progress returns the state of the current or last fetch run.
@@ -222,6 +256,9 @@ var ErrFetchRunning = errors.New("bir çekme işlemi zaten sürüyor")
 
 // FetchAll starts fetching every company in the background.
 func (s *SourceService) FetchAll() error {
+	if err := s.ApplyPackDefaults(context.Background()); err != nil {
+		slog.Warn("pack defaults", "err", err)
+	}
 	return s.start(func(ctx context.Context) error {
 		_, err := s.collector.FetchAll(ctx)
 		if err == nil {

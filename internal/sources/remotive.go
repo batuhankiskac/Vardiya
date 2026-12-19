@@ -10,7 +10,7 @@ import (
 )
 
 // Remotive reads GET {BaseURL}/api/remote-jobs?category=<slug>, one request
-// per category in Company.Queries (default software-dev and data).
+// per category in Company.Queries (default: no category = all categories).
 //
 // Terms (shown in the API response itself): link back to the Remotive URL and
 // name Remotive as the source; the data is delayed by 24 h; at most about
@@ -42,9 +42,13 @@ type remotiveResponse struct {
 func (r *Remotive) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
 	var res Result
 	seen := map[int64]bool{}
-	for _, cat := range queriesOr(req.Company, "software-dev", "data") {
+	for _, cat := range queriesOr(req.Company, "") {
 		var body remotiveResponse
-		u := r.BaseURL + "/api/remote-jobs?category=" + url.QueryEscape(cat)
+		// An empty category means every category (verified live).
+		u := r.BaseURL + "/api/remote-jobs"
+		if cat != "" {
+			u += "?category=" + url.QueryEscape(cat)
+		}
 		if _, _, _, err := getJSON(ctx, c, "GET", u, nil, nil, &body); err != nil {
 			return Result{}, err
 		}

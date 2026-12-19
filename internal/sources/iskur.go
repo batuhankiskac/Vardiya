@@ -42,7 +42,9 @@ const (
 	iskurDetailPath = "/Istihdam/AcikIsIlanDetay.aspx"
 )
 
-var iskurDefaultQueries = []string{"yazılım", "bilişim", "stajyer"}
+// iskurDefaultQueries is one empty search text: all open postings, newest
+// order of the portal, for every profession. QueriesFromProfile narrows it.
+var iskurDefaultQueries = []string{""}
 
 var (
 	reISKURDetail = regexp.MustCompile(`/Istihdam/AcikIsIlanDetay\.aspx\?uiID=[^'")\s]+`)
@@ -69,10 +71,7 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 	seen := map[string]bool{}
 	var fresh []int
 	for _, q := range queriesOr(req.Company, iskurDefaultQueries...) {
-		q = strings.TrimSpace(q)
-		if q == "" {
-			continue
-		}
+		q = strings.TrimSpace(q) // empty = the portal's unfiltered listing
 		vals := cloneFormValues(baseForm)
 		vals.Set("ctl04$ctlArananMetin2", q)
 		vals.Set("__EVENTTARGET", "ctl04$ctlAcikIsPageCommand$CommandItem_Search")

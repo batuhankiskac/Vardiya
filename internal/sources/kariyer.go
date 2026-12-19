@@ -31,6 +31,11 @@ type Kariyer struct {
 	DetailLimit int
 }
 
+// kariyerDefaultQueries is one empty keyword: the newest postings of every
+// profession (verified live: the gateway returns the unfiltered list).
+// QueriesFromProfile derives narrower phrases from the user's profile.
+var kariyerDefaultQueries = []string{""}
+
 func (k *Kariyer) ATS() model.ATS { return model.ATSKariyer }
 
 type kariyerSearch struct {
@@ -77,7 +82,7 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 	var res Result
 	seen := map[int64]bool{}
 	var fresh []int // indexes into res.Jobs worth a detail request
-	for _, q := range queriesOr(req.Company, "stajyer yazılım", "yazılım stajı", "junior yazılım", "yeni mezun yazılım") {
+	for _, q := range queriesOr(req.Company, kariyerDefaultQueries...) {
 		body, _ := json.Marshal(map[string]any{
 			"currentPage": 1, "size": max(k.PageSize, 1),
 			"sortType": "SortByDate", "sortDirection": "Descending", "keyword": q,

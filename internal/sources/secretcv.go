@@ -3,6 +3,7 @@ package sources
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"regexp"
 	"strings"
@@ -31,11 +32,9 @@ type SecretCV struct {
 
 func (s *SecretCV) ATS() model.ATS { return model.ATSSecretCV }
 
-var secretCVDefaultQueries = []string{
-	"is-ilanlari/staj-is-ilanlari",
-	"is-ilanlari/yeni-mezun-is-ilanlari",
-	"is-ilanlari/istanbul-is-ilanlari",
-}
+// secretCVDefaultQueries is the site's general listing (every profession and
+// city). City pages are derived from the profile by SecretCVPathsFromCities.
+var secretCVDefaultQueries = []string{"is-ilanlari"}
 
 // secretCVListPath validates a configured category path. Only clean
 // /is-ilanlari paths are accepted: no query strings, no percent escapes and
@@ -330,12 +329,18 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	var res Result
 	seen := map[string]bool{}
 	var fresh []int
-	for _, q := range queriesOr(req.Company, secretCVDefaultQueries...) {
+	queries := queriesOr(req.Company, secretCVDefaultQueries...)
+	for _, q := range queries {
 		path, ok := secretCVListPath(q)
 		if !ok {
 			continue
 		}
 		body, err := getBytes(ctx, c, base+"/"+path, "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5")
+		if errors.Is(err, ErrBoardNotFound) && len(queries) > 1 {
+			// A profile-derived city page may not exist on the site: skip it
+			// instead of failing the whole source.
+			continue
+		}
 		if err != nil {
 			return Result{}, err
 		}

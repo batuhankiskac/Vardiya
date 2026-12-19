@@ -143,6 +143,13 @@ export interface Company {
     "queries": string[] | null;
 
     /**
+     * Pack groups tech-only aggregators ("tech" = the Teknoloji paketi, see
+     * PackTech). It is read from companies.yaml (not stored in the database)
+     * and exposed by SourceService.ListSources so the UI can group sources.
+     */
+    "pack": string;
+
+    /**
      * UserAdded marks entries created on the Sources screen ("Şirket ekle");
      * they are not part of companies.yaml and survive SyncCompanies.
      */
