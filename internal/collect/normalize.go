@@ -107,9 +107,13 @@ var (
 	// Turkish words are matched as stems (staj\w*) because suffixes attach to
 	// them: "Stajyeri", "Stajı", "Stajyerleri".
 	reInternship = regexp.MustCompile(`\b(intern|interns|internship|internships|staj\w*|praktikum|werkstudent|working student|co-op|apprentice|apprenticeship|summer analyst)\b`)
-	reNewGrad    = regexp.MustCompile(`\b(new grad|new graduate|new graduates|recent graduate|graduate program|graduate programme|graduate scheme|graduate engineer|graduate software|yeni mezun\w*|junior|jr|entry level|entry-level|early career|early careers|associate engineer|associate software|management trainee|trainee|trainee program|mt program|yetenek programi|kariyer programi|genc yetenek)\b`)
-	rePartTime   = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
-	reContract   = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
+	// reNewGrad is only for explicit graduate / early-career programmes.
+	// "Junior", "Jr", "Associate" or "entry level" are seniority words
+	// (ClassifySeniority → "junior"), not an employment type: a junior
+	// accountant job is a regular full-time job open to anyone.
+	reNewGrad  = regexp.MustCompile(`\b(new grad|new graduate|new graduates|recent graduate|graduate program|graduate programme|graduate scheme|graduate engineer|graduate software|yeni mezun\w*|early career|early careers|early-career|management trainee|trainee|trainee program|mt program|yetenek programi|kariyer programi|genc yetenek)\b`)
+	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
+	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
 )
 
 // ClassifyEmployment decides the employment type. Title keywords win for the
@@ -139,14 +143,17 @@ var reSeniority = []struct {
 	re    *regexp.Regexp
 	value string
 }{
-	{regexp.MustCompile(`\b(principal|distinguished|fellow)\b`), "principal"},
-	{regexp.MustCompile(`\b(staff)\b`), "staff"},
-	{regexp.MustCompile(`\b(director|head of|vp|vice president|chief|direktor)\b`), "director"},
-	{regexp.MustCompile(`\b(manager|mudur|yonetici)\b`), "manager"},
-	{regexp.MustCompile(`\b(lead|tech lead|team lead|takim lideri)\b`), "lead"},
-	{regexp.MustCompile(`\b(senior|sr|kidemli|iii|iv)\b`), "senior"},
+	// Assistant titles name the boss's level, not the job's: no guess.
+	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant)\b`), ""},
+	// Values are the closed set intern|junior|mid|senior|lead|manager|director
+	// (pipeline.SeniorityLevels, profile.SeniorityLevels). Staff/principal
+	// individual contributors count as senior.
+	{regexp.MustCompile(`\b(director|direktor\w*|head of|vp|vice president|chief|genel mudur\w*|cxo|ceo|cfo|cto|coo)\b`), "director"},
+	{regexp.MustCompile(`\b(manager|mudur\w*|yonetici|yoneticisi|sef|sefi|supervisor|amir\w*)\b`), "manager"},
+	{regexp.MustCompile(`\b(lead|tech lead|team lead|takim lideri|ekip lideri|ustabasi)\b`), "lead"},
+	{regexp.MustCompile(`\b(principal|distinguished|fellow|staff|senior|sr|kidemli|iii|iv)\b`), "senior"},
 	{regexp.MustCompile(`\b(mid|mid-level|intermediate|ii)\b`), "mid"},
-	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|i)\b`), "junior"},
+	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|associate|uzman yardimcisi|i)\b`), "junior"},
 }
 
 // ClassifySeniority guesses seniority from the title; internships and new
@@ -161,7 +168,7 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 	t := textnorm.Fold(title)
 	for _, s := range reSeniority {
 		if s.re.MatchString(t) {
-			return s.value
+			return s.value // "" for the no-guess patterns
 		}
 	}
 	return ""

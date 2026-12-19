@@ -23,7 +23,10 @@ func TestClassifyEmployment(t *testing.T) {
 		{"Internal Tools Engineer", model.EmploymentFullTime, model.EmploymentFullTime},
 		{"International Sales Manager", "", model.EmploymentUnknown},
 		{"Software Engineer (New Grad)", model.EmploymentFullTime, model.EmploymentNewGrad},
-		{"Junior Backend Developer", "", model.EmploymentNewGrad},
+		{"Junior Backend Developer", "", model.EmploymentUnknown},
+		{"Junior Accountant", model.EmploymentFullTime, model.EmploymentFullTime},
+		{"Entry Level Sales Associate", "", model.EmploymentUnknown},
+		{"Management Trainee Programı", "", model.EmploymentNewGrad},
 		{"Yeni Mezun Yazılım Mühendisi", "", model.EmploymentNewGrad},
 		{"Graduate Program - Data", "", model.EmploymentNewGrad},
 		{"Senior Backend Engineer", model.EmploymentFullTime, model.EmploymentFullTime},
@@ -34,6 +37,34 @@ func TestClassifyEmployment(t *testing.T) {
 	for _, c := range cases {
 		if got := ClassifyEmployment(c.title, c.hint); got != c.want {
 			t.Errorf("%q (hint %q) = %q, want %q", c.title, c.hint, got, c.want)
+		}
+	}
+}
+
+func TestClassifySeniority(t *testing.T) {
+	cases := []struct {
+		title string
+		et    model.EmploymentType
+		want  string
+	}{
+		{"Junior Backend Developer", model.EmploymentUnknown, "junior"},
+		{"Muhasebe Uzman Yardımcısı", model.EmploymentFullTime, "junior"},
+		{"Satış Müdürü", model.EmploymentFullTime, "manager"},
+		{"Üretim Şefi", model.EmploymentFullTime, "manager"},
+		{"Yönetici Asistanı", model.EmploymentFullTime, ""},
+		{"Executive Assistant", model.EmploymentFullTime, ""},
+		{"Head of Finance", model.EmploymentFullTime, "director"},
+		{"Staff Engineer", model.EmploymentFullTime, "senior"},
+		{"Principal Engineer", model.EmploymentFullTime, "senior"},
+		{"Takım Lideri", model.EmploymentFullTime, "lead"},
+		{"Kıdemli Hemşire", model.EmploymentFullTime, "senior"},
+		{"Hemşire", model.EmploymentFullTime, ""},
+		{"Pazarlama Stajyeri", model.EmploymentInternship, "intern"},
+		{"Yeni Mezun Satış Temsilcisi", model.EmploymentNewGrad, "junior"},
+	}
+	for _, c := range cases {
+		if got := ClassifySeniority(c.title, c.et); got != c.want {
+			t.Errorf("ClassifySeniority(%q) = %q, want %q", c.title, got, c.want)
 		}
 	}
 }
