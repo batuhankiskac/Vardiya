@@ -7,6 +7,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -122,9 +123,11 @@ func SelectJobs(rows []store.InsightRow, scope string, prefs *profile.Preference
 }
 
 // matchesPrefs applies role category, employment type and location. Unknown
-// values never exclude (same rule as the hard filters).
+// values never exclude (same rule as the hard filters): an empty or "other"
+// role category passes. Profiles saved before v0.8 may list the legacy
+// "business" category; roles.ExpandLegacy maps it to the office categories.
 func matchesPrefs(r store.InsightRow, p profile.Preferences) bool {
-	if len(p.RoleCategories) > 0 && r.RoleCategory != "" && !contains(p.RoleCategories, r.RoleCategory) {
+	if want := roles.ExpandLegacy(p.RoleCategories); len(want) > 0 && r.RoleCategory != "" && r.RoleCategory != roles.Other && !contains(want, r.RoleCategory) {
 		return false
 	}
 	if len(p.EmploymentTypes) > 0 && r.EmploymentType != "" && r.EmploymentType != string(model.EmploymentUnknown) && !contains(p.EmploymentTypes, r.EmploymentType) {
