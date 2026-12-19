@@ -67,7 +67,7 @@ func isTechProfile(categories []string) bool {
 	return false
 }
 
-// packBySlug maps curated slugs to their pack ("tech"); empty for most.
+// packBySlug maps curated slugs to their pack ("tech", "public"); empty for most.
 func packBySlug() map[string]string {
 	out := map[string]string{}
 	list, err := data.Companies()
@@ -117,7 +117,9 @@ func (s *SourceService) ApplyPackDefaults(ctx context.Context) error {
 		return err
 	}
 	for _, st := range list {
-		if packs[st.Company.Slug] == "" {
+		// Only the Teknoloji paketi follows role categories; other packs
+		// (kamu) are grouping only and serve every profession.
+		if packs[st.Company.Slug] != model.PackTech {
 			continue
 		}
 		if m, _ := s.store.GetSetting(ctx, settingPackManualPrefix+st.Company.Slug); m == "1" {

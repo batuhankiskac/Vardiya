@@ -69,6 +69,7 @@ func TestApplyPackDefaults(t *testing.T) {
 		{Slug: "hackernews", Name: "HN", ATS: model.ATSHackerNews, Board: "feed"},
 		{Slug: "remoteok", Name: "RemoteOK", ATS: model.ATSRemoteOK, Board: "feed"},
 		{Slug: "iskur", Name: "İŞKUR", ATS: model.ATSISKUR, Board: "feed"},
+		{Slug: "kariyerkapisi", Name: "Kariyer Kapısı", ATS: model.ATSKariyerKapisi, Board: "feed"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +102,8 @@ func TestApplyPackDefaults(t *testing.T) {
 	// a manual toggle is respected.
 	_ = st.SetSetting(ctx, settingPackAuto, "1")
 	_ = s.ApplyPackDefaults(ctx)
-	if d := disabled(); !d["hackernews"] || !d["remoteok"] || d["iskur"] {
+	// The kamu pack ("public") is grouping only: it stays on for everyone.
+	if d := disabled(); !d["hackernews"] || !d["remoteok"] || d["iskur"] || d["kariyerkapisi"] {
 		t.Fatalf("non-tech: %v", d)
 	}
 	if err := s.SetSourceEnabled(ctx, "remoteok", true); err != nil {

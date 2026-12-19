@@ -1,0 +1,91 @@
+{
+ "ilanCountForKurum": [
+  {
+   "krM_ID": 3,
+   "adi": "ADALET BAKANLIĞI",
+   "ilanCount": 2
+  },
+  {
+   "krM_ID": 198,
+   "adi": "AĞRI İBRAHİM ÇEÇEN ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+   "ilanCount": 1
+  }
+ ],
+ "ilanTuru": [
+  {
+   "ilT_ID": 14,
+   "ilanTuruAdi": "A Grubu Memur (Kariyer Meslek)"
+  },
+  {
+   "ilT_ID": 15,
+   "ilanTuruAdi": "B Grubu Memur"
+  },
+  {
+   "ilT_ID": 3,
+   "ilanTuruAdi": "Sözleşmeli Personel İlanları"
+  }
+ ],
+ "sehirList": [
+  {
+   "id": 975,
+   "il_Adi": " BAKANLIK MERKEZ TEŞKİLATI"
+  },
+  {
+   "id": 974,
+   "il_Adi": " TÜRKİYE GENELİ"
+  }
+ ],
+ "searchIlan": [
+  {
+   "guid": "43ffacf3-c573-4469-8108-08b63a69ae6d",
+   "kurumAdi": "TARIM VE ORMAN BAKANLIĞI",
+   "birimAdi": "PERSONEL GENEL MÜDÜRLÜĞÜ",
+   "ilanBaslik": "TARIM VE ORMAN BAKANLIĞI - 128 SÖZLEŞMELİ PERSONEL ALIM İLANI",
+   "ilanTipi": 1,
+   "ilanTuru": "Sözleşmeli Personel İlanları",
+   "sonDurumu": "Aktif",
+   "basTarih": "2026-12-14T00:01:00",
+   "bitTarih": "2026-12-20T23:59:00",
+   "onay": 1,
+   "onayAciklama": null,
+   "onayDate": "2026-12-11T15:41:16.77",
+   "logo_Path": "b9638ed1-17b7-4508-9f6e-34a7bda0bab2.png",
+   "basvuruLinki": "",
+   "closestIlanStartDate": "2026-12-21T00:00:00"
+  },
+  {
+   "guid": "f175acc7-8a3a-4916-8ecf-d26c5189ebe1",
+   "kurumAdi": "SELÇUK ÜNİVERSİTESİ REKTÖRLÜĞÜ",
+   "birimAdi": "PERSONEL DAİRE BAŞKANLIĞI",
+   "ilanBaslik": "SELÇUK ÜNİVERSİTESİ REKTÖRLÜĞÜ - SELÇUK ÜNİVERSİTESİ REKTÖRLÜĞÜ SÖZLEŞMELİ (4/B) PERSONEL ALIM İLANI",
+   "ilanTipi": 1,
+   "ilanTuru": "Sözleşmeli Personel İlanları",
+   "sonDurumu": "Aktif",
+   "basTarih": "2026-12-04T09:00:00",
+   "bitTarih": "2026-12-21T13:00:00",
+   "onay": 1,
+   "onayAciklama": "Düzeltme",
+   "onayDate": "2026-12-03T10:29:41.91",
+   "logo_Path": "173d4f3f-b98f-4604-85e1-65338cd6252a.png",
+   "basvuruLinki": "",
+   "closestIlanStartDate": "2026-12-21T00:00:00"
+  },
+  {
+   "guid": "05df4018-1e84-446c-a0b1-df574f8647f1",
+   "kurumAdi": "ELEKTRİK ÜRETİM ANONİM ŞİRKETİ GENEL MÜDÜRLÜĞÜ",
+   "birimAdi": "İNSAN KAYNAKLARI DAİRE BAŞKANLIĞI",
+   "ilanBaslik": "ELEKTRİK ÜRETİM ANONİM ŞİRKETİ GENEL MÜDÜRLÜĞÜ - ELEKTRİK ÜRETİM ANONİM ŞİRKETİ GENEL MÜDÜRLÜĞÜ - SÖZLEŞMELİ PERSONEL ALIMI",
+   "ilanTipi": 2,
+   "ilanTuru": "Merkezi Yerleştirme (ÖSYM)",
+   "sonDurumu": "Aktif",
+   "basTarih": "2026-12-17T17:10:00",
+   "bitTarih": "2026-12-24T23:00:00",
+   "onay": 1,
+   "onayAciklama": null,
+   "onayDate": "2026-12-17T16:38:11.74",
+   "logo_Path": "6ecbf1b9-d371-49f7-87d8-504ec201eb49.png",
+   "basvuruLinki": "https://ais.osym.gov.tr",
+   "closestIlanStartDate": "2026-12-21T00:00:00"
+  }
+ ]
+}

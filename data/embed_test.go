@@ -48,6 +48,9 @@ func TestEmbeddedTurkishPlatformsAndWorkable(t *testing.T) {
 			t.Errorf("%s: want empty queries/keywords and no pack, got %+v", slug, c)
 		}
 	}
+	if c := bySlug["kariyerkapisi"]; c.ATS != model.ATSKariyerKapisi || c.ATS.Kind() != model.KindPlatform || c.Pack != model.PackPublic || len(c.Keywords) != 0 || len(c.Queries) != 0 {
+		t.Errorf("kariyerkapisi: want a general platform in the public pack, got %+v", c)
+	}
 	for _, slug := range []string{"vertigogames", "rapsodo", "oredata", "complead", "hyperlab"} {
 		c, ok := bySlug[slug]
 		if !ok || c.ATS != model.ATSWorkable || c.Board == "" || c.Note == "" {
@@ -77,7 +80,7 @@ func TestEmbeddedPacksAndGeneralDefaults(t *testing.T) {
 		}
 	}
 	for _, c := range list {
-		if c.Pack != "" && c.Pack != model.PackTech {
+		if c.Pack != "" && c.Pack != model.PackTech && c.Pack != model.PackPublic {
 			t.Errorf("%s: unknown pack %q", c.Slug, c.Pack)
 		}
 	}

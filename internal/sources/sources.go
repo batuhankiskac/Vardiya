@@ -200,6 +200,7 @@ func DefaultRegistry() Registry {
 		&Kariyer{BaseURL: "https://candidatewebapigw.kariyer.net", SiteURL: "https://www.kariyer.net", PageSize: 25, DetailLimit: 20},
 		&SecretCV{BaseURL: "https://www.secretcv.com", SiteURL: "https://www.secretcv.com", DetailLimit: 10},
 		&ISKUR{BaseURL: "https://esube.iskur.gov.tr", SiteURL: "https://esube.iskur.gov.tr", DetailLimit: 10},
+		&KariyerKapisi{APIURL: "https://api.kariyerkapisi.gov.tr/api", SiteURL: "https://kariyerkapisi.gov.tr", DetailLimit: 15},
 	} {
 		r[s.ATS()] = s
 	}
