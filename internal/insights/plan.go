@@ -290,7 +290,7 @@ func (e *Engine) GeneratePlan(ctx context.Context, skill string, demand int, exa
 	} else {
 		sb.WriteString("(no profile yet: assume a beginner in this skill; infer the field from the skill and the example posting titles)")
 	}
-	task := llm.Task{Class: llm.ClassQuality, Name: "insights_plan", PromptVersion: PlanVersion, Validate: validatePlan}
+	task := llm.Task{Class: llm.ClassQuality, Name: "insights_plan", PromptVersion: PlanVersion, Validate: validatePlan, Fresh: force}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: planSystem, User: sb.String(), Schema: planSchema, SchemaName: "learning_plan", MaxTokens: 3000})
 	if err != nil {
 		return nil, err

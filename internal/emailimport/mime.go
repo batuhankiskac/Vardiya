@@ -144,10 +144,16 @@ func ParseMessage(raw []byte) (Message, error) {
 	if err != nil || !hasMailHeaders(msg.Header) {
 		return pastedBody(raw), nil
 	}
-	if f, err := mail.ParseAddress(decodeHeader(msg.Header.Get("From"))); err == nil {
+	// Parsed before decoding: a decoded name may contain a comma.
+	from := msg.Header.Get("From")
+	f, err := (&mail.AddressParser{WordDecoder: wordDecoder}).Parse(from)
+	if err != nil {
+		f, err = mail.ParseAddress(decodeHeader(from))
+	}
+	if err == nil {
 		m.From, m.FromName = strings.ToLower(f.Address), f.Name
 	} else {
-		m.From = strings.ToLower(extractAddr(msg.Header.Get("From")))
+		m.From = strings.ToLower(extractAddr(from))
 	}
 	m.Subject = decodeHeader(msg.Header.Get("Subject"))
 	m.MessageID = strings.TrimSpace(msg.Header.Get("Message-Id"))

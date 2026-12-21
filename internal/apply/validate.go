@@ -2,6 +2,7 @@ package apply
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -53,6 +54,10 @@ type Corpus struct {
 	Job     []string
 	// JobCounts says whether Job grounds proper nouns and numbers (letters, answers).
 	JobCounts bool
+	// Contact holds the e-mail, phone and links: grounding for names, never for
+	// quantities. ContactIsSource says the text may name them freely (letters).
+	Contact         []string
+	ContactIsSource bool
 }
 
 type hay struct {
@@ -63,15 +68,15 @@ type hay struct {
 	months map[int]bool
 }
 
-func newHay(parts []string) *hay {
-	h := &hay{orig: strings.Join(parts, "\n")}
+func newHay(parts []string, contact ...string) *hay {
+	h := &hay{orig: strings.Join(append(append([]string{}, parts...), contact...), "\n")}
 	h.folded = textnorm.Fold(h.orig)
 	h.words = map[string]bool{}
 	for _, w := range tokenize(h.orig) {
 		h.words[stem(textnorm.Fold(w.text))] = true
 	}
 	h.nums = map[string]bool{}
-	for _, n := range numbersIn(h.orig) {
+	for _, n := range numbersIn(strings.Join(parts, "\n")) {
 		h.nums[n.norm] = true
 	}
 	h.months = map[int]bool{}
@@ -83,7 +88,10 @@ func newHay(parts []string) *hay {
 
 // Check validates one generated text against the corpus. Pure function: no I/O.
 func Check(lx *Lexicon, text string, c Corpus) []Flag {
-	src, prof, job := newHay(c.Source), newHay(c.Profile), newHay(c.Job)
+	src, prof, job := newHay(c.Source), newHay(c.Profile, c.Contact...), newHay(c.Job)
+	if c.ContactIsSource {
+		src = newHay(c.Source, c.Contact...)
+	}
 	var flags []Flag
 	seen := map[string]bool{}
 	add := func(f Flag) {
@@ -95,7 +103,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	}
 
 	// Numbers, percentages, years.
-	for _, n := range numbersIn(text) {
+	for _, n := range numbersIn(withoutContact(text, c.Contact)) {
 		switch {
 		case src.nums[n.norm]:
 		case prof.nums[n.norm]:
@@ -241,7 +249,7 @@ type number struct {
 
 var numberWords = map[string]string{
 	"two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
-	"eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "hundred": "100", "thousand": "1000", "million": "1000000",
+	"eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "hundred": "100", "thousand": "1000", "million": "1000000", "milyon": "1000000",
 	"iki": "2", "dort": "4", "bes": "5", "sekiz": "8", "dokuz": "9", "yirmi": "20", "otuz": "30", "kirk": "40", "elli": "50",
 }
 
@@ -249,6 +257,9 @@ var numberWords = map[string]string{
 // letters ("C++98", "HTTP/1.1", "3D", "S3") are part of a name, not a claim.
 func numbersIn(s string) []number {
 	var out []number
+	// Month and day digits of a date are not quantities ("2025-07" grounds the
+	// year, not a count of 7); months are checked by monthsIn.
+	s = numericDate.ReplaceAllString(monthYear.ReplaceAllString(s, "$1"), "$1")
 	rs := []rune(s)
 	for i := 0; i < len(rs); {
 		if !unicode.IsDigit(rs[i]) {
@@ -264,7 +275,20 @@ func numbersIn(s string) []number {
 			rs[i-1] == '+' && i > 1 && (rs[i-2] == '+' || unicode.IsLetter(rs[i-2])))
 		mult := 1.0
 		suffix := ""
-		if j < len(rs) {
+		pre := i - 1 // Turkish writes the sign first: "%40"
+		if pre > 0 && rs[pre] == ' ' {
+			pre--
+		}
+		if pre >= 0 && rs[pre] == '%' && (pre == 0 || !unicode.IsDigit(rs[pre-1])) {
+			suffix = "%"
+		} else if m, end := magnitudeAt(rs, j); end > 0 {
+			// "1,5 milyon" and "1.5 million" are one number.
+			mult, suffix = m, " "+strings.TrimSpace(string(rs[j:end]))
+			for k := j; k < end; k++ {
+				rs[k] = ' ' // consumed: not a number word of its own
+			}
+			j = end
+		} else if j < len(rs) {
 			switch rs[j] {
 			case '%':
 				suffix = "%"
@@ -301,12 +325,74 @@ func numbersIn(s string) []number {
 		}
 		i = j
 	}
-	for _, w := range tokenize(s) {
+	for _, w := range tokenize(string(rs)) {
 		if v, ok := numberWords[textnorm.Fold(w.text)]; ok {
 			out = append(out, number{raw: w.text, norm: v})
 		}
 	}
 	return out
+}
+
+var (
+	monthYear   = regexp.MustCompile(`\b(?:\d{1,2}[./-])?(?:0?[1-9]|1[0-2])[./-]((?:19|20)\d\d)\b`)
+	numericDate = regexp.MustCompile(`\b((?:19|20)\d\d)-(?:0[1-9]|1[0-2])(?:-\d\d)?\b`)
+	phoneLike   = regexp.MustCompile(`\+?\d[\d ()./-]{7,}\d`)
+)
+
+// magnitudes are the scale words that multiply the digits before them.
+var magnitudes = map[string]float64{
+	"thousand": 1e3, "bin": 1e3, "million": 1e6, "milyon": 1e6, "billion": 1e9, "milyar": 1e9,
+}
+
+// magnitudeAt reads a scale word right after the digits that end at j and
+// returns its factor and end index (0 when there is none). Turkish case
+// endings are accepted on the longer words ("milyonluk").
+func magnitudeAt(rs []rune, j int) (float64, int) {
+	i := j
+	for i < len(rs) && rs[i] == ' ' {
+		i++
+	}
+	end := i
+	for end < len(rs) && unicode.IsLetter(rs[end]) {
+		end++
+	}
+	w := textnorm.Fold(string(rs[i:end]))
+	for m, f := range magnitudes {
+		if w == m || len(m) > 5 && strings.HasPrefix(w, m) {
+			return f, end
+		}
+	}
+	return 0, 0
+}
+
+// withoutContact blanks the candidate's own contact details in text, so quoting
+// a phone number is not read as a claim.
+func withoutContact(text string, contact []string) string {
+	digits := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if r >= '0' && r <= '9' {
+				return r
+			}
+			return -1
+		}, s)
+	}
+	tail := func(s string) string { return s[max(0, len(s)-10):] }
+	for _, c := range contact {
+		c = strings.TrimSpace(c)
+		if c == "" {
+			continue
+		}
+		text = strings.ReplaceAll(text, c, " ")
+		if d := digits(c); len(d) >= 9 {
+			text = phoneLike.ReplaceAllStringFunc(text, func(m string) string {
+				if tail(digits(m)) == tail(d) {
+					return " "
+				}
+				return m
+			})
+		}
+	}
+	return text
 }
 
 // isOrdinalSuffix accepts "1st", "2nd", "3rd", "4th" and Turkish "3'ü"-style

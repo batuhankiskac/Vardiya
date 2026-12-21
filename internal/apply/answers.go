@@ -362,7 +362,7 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 		want = append(want, fmt.Sprintf("- %s: %s", q.Key, q.EN))
 	}
 	user := fmt.Sprintf("LANGUAGE: %s\nREQUESTED KEYS\n%s\n\nJOB\n%s\n\nFACTS\n%s", LangName(lang), strings.Join(want, "\n"), jobPrompt(j, 3000), facts)
-	task := llm.Task{Class: llm.ClassQuality, Name: "apply_answers", PromptVersion: AnswersVersion}
+	task := llm.Task{Class: llm.ClassQuality, Name: "apply_answers", PromptVersion: AnswersVersion, Fresh: g.Fresh}
 	resp, err := g.LLM.Run(ctx, task, llm.Request{System: fmt.Sprintf(answersSystem, strings.Join(BannedPhrases, "; ")), User: user, Schema: answersSchema, SchemaName: "form_answers", MaxTokens: 1500, Temperature: temp(0.4)})
 	if err != nil {
 		return nil, err

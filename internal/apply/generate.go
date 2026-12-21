@@ -47,6 +47,8 @@ type Generator struct {
 	Now func() time.Time
 	// Entailment turns the optional faithfulness check (bulk route) on.
 	Entailment bool
+	// Fresh asks the model again instead of replaying a cached answer.
+	Fresh bool
 }
 
 func (g *Generator) now() time.Time {
@@ -265,7 +267,7 @@ func (g *Generator) Select(ctx context.Context, p *profile.Profile, j model.Job)
 	_, order := FactIndex(p)
 	user := "JOB\n" + jobPrompt(j, maxJobChars) + "\n\nCANDIDATE PROFILE\n" + profile.PromptText(p, g.now())
 	var kept Selection
-	task := llm.Task{Class: llm.ClassQuality, Name: "apply_select", PromptVersion: SelectVersion, Validate: func(raw json.RawMessage) error {
+	task := llm.Task{Class: llm.ClassQuality, Name: "apply_select", PromptVersion: SelectVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r selectResult
 		if err := json.Unmarshal(raw, &r); err != nil {
 			return err
@@ -354,7 +356,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 	rewritten := map[string]string{}
 	if len(ids) > 0 {
 		user := fmt.Sprintf("LANGUAGE: %s\n\nJOB\n%s\n\nFACTS\n%s", LangName(lang), jobPrompt(j, 2500), sb.String())
-		task := llm.Task{Class: llm.ClassQuality, Name: "apply_rephrase", PromptVersion: RephraseVersion, Validate: func(raw json.RawMessage) error {
+		task := llm.Task{Class: llm.ClassQuality, Name: "apply_rephrase", PromptVersion: RephraseVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 			var r rephraseResult
 			if err := json.Unmarshal(raw, &r); err != nil {
 				return err
@@ -577,7 +579,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 	}
 	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nCANDIDATE STAGE: %s\nAVAILABILITY (state only this): %s\nMOTIVATION NOTE (user's own words): %s\n\nJOB\n%s\n\nFACTS\n%s",
 		LangName(lang), p.Basics.Name, stageLine(p, j, g.now()), firstNonEmpty(availabilityLine(p, j, g.now()), "not stated: do not state any date"), firstNonEmpty(note, "(none)"), jobPrompt(j, 3000), facts)
-	task := llm.Task{Class: llm.ClassQuality, Name: "apply_letter", PromptVersion: LetterVersion, Validate: func(raw json.RawMessage) error {
+	task := llm.Task{Class: llm.ClassQuality, Name: "apply_letter", PromptVersion: LetterVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r struct {
 			Text string `json:"text"`
 		}

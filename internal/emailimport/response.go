@@ -81,10 +81,13 @@ var (
 	)
 
 	// Suppressors for signals that describe a change to an existing process
-	// rather than a new outcome. "Cancellation" is handled globally above.
+	// rather than a new outcome. "Cancellation" is handled globally above. The
+	// bare noun "update" is not one: "Update on your application" is a common
+	// subject of real outcomes.
 	updateWords = []string{
-		"reschedul", "postpone", "ertele", "guncelle", "updated", "update", "changed", "degisiklik",
+		"reschedul", "postpone", "ertele", "guncellen", "updated", "changed", "degisiklik",
 	}
+	ownApplication = phrases("basvurunuz", "your application")
 
 	rejectStrong = phrases(
 		"not moving forward", "not be moving forward", "not going to move forward",
@@ -191,7 +194,40 @@ func hasWord(words []string, stems ...string) bool {
 	return false
 }
 
+var (
+	// reQuoteStart matches the line that introduces a quoted earlier message.
+	reQuoteStart = regexp.MustCompile(`(?im)^[ \t>]*(?:on\s[^\n]{4,200}(?:\n[^\n]{0,120})?\swrote:|[^\n]{4,200}\s(?:tarihinde|saatinde)\s(?:[^\n]{0,200}\n?){0,2}yazd[ıi]:|-{2,}\s*(?:original message|orijinal ileti|özgün ileti|[iİ]letilen ileti)\s*-{2,})`)
+	reQuotedLine = regexp.MustCompile(`(?m)^[ \t]*>.*$`)
+	reBlockquote = regexp.MustCompile(`(?is)<blockquote\b.*</blockquote>`)
+)
+
+// ownText drops the quoted earlier message from a reply: what the candidate
+// wrote is not the employer's answer. A message that is nothing but a quote is
+// kept as it is.
+func ownText(s string) string {
+	out := s
+	if loc := reQuoteStart.FindStringIndex(out); loc != nil {
+		out = out[:loc[0]]
+	}
+	out = reQuotedLine.ReplaceAllString(out, "")
+	if strings.TrimSpace(out) == "" {
+		return s
+	}
+	return out
+}
+
 func messageBody(m Message) string {
+	if h := reBlockquote.ReplaceAllString(m.HTML, " "); h != m.HTML {
+		cut := m
+		cut.HTML = h
+		if t := rawBody(cut); strings.TrimSpace(t) != "" {
+			return ownText(t)
+		}
+	}
+	return ownText(rawBody(m))
+}
+
+func rawBody(m Message) string {
 	if strings.TrimSpace(m.Text) != "" {
 		return m.Text
 	}
@@ -212,7 +248,7 @@ func messageBody(m Message) string {
 
 func looksLikeDigest(m Message) bool {
 	subj := normWords(m.Subject)
-	if has(subj, digestSubjects) {
+	if has(subj, digestSubjects) && !has(subj, ownApplication) {
 		return true
 	}
 	// A digest carries several job links; a response e-mail may include one
@@ -234,7 +270,7 @@ func ClassifyResponse(m Message) (Response, bool) {
 	}
 	body := messageBody(m)
 	full := m.Subject + "\n" + body
-	norm := normWords(full)
+	norm, negated := signalText(m.Subject + "\n\n" + body)
 	words := strings.Fields(norm)
 
 	if looksPromotional(norm) {
@@ -253,7 +289,7 @@ func ClassifyResponse(m Message) (Response, bool) {
 	}
 
 	update := hasWord(words, updateWords...)
-	strongReject := has(norm, rejectStrong)
+	strongReject := negated || has(norm, rejectStrong)
 	// Soft rejection words ("unfortunately", "maalesef") must not turn a
 	// reschedule/update notice into a rejection.
 	softReject := has(norm, rejectSoft) && hasWord(words, rejectContextWords...) && !update
@@ -282,6 +318,58 @@ func ClassifyResponse(m Message) (Response, bool) {
 		return mk(ResponseReceived)
 	}
 	return Response{}, false
+}
+
+var (
+	reSentenceEnd = regexp.MustCompile(`[.!?]+(?:\s+|$)|\n[ \t\r]*\n`)
+
+	fraudWords       = []string{"scam", "fraud", "phishing", "dolandiric", "beware"}
+	fraudPhrases     = phrases("never ask", "never request", "never charge", "asla ucret", "asla para")
+	conditionPhrases = phrases("halinde", "durumunda", "takdirde")
+	selectedWords    = []string{"shortlist", "select", "successful", "suitab", "qualif", "match", "uygun", "secil"}
+	settingsWords    = []string{"preference", "notification", "subscription", "tercih", "bildirim", "abonelik", "unsubscrib"}
+
+	// A negated offer or invitation is a rejection.
+	reNegated = regexp.MustCompile(` (?:not|unable|cannot|(?:can|won|couldn|wouldn) t)(?: \S+){0,3} (?:(?:extend|extending|make|making)(?: \S+){0,4} offer|(?:invite|inviting|invited)(?: \S+){0,4} interview)` +
+		`| teklif\S*(?: \S+){0,2} (?:sun|yap|ver)(?:amiyoruz|emiyoruz|amayacagiz|emeyecegiz|amadik|emedik)` +
+		`| davet ed(?:emiyoruz|emeyecegiz|emedik|ilmediniz|ilmeyeceksiniz)`)
+)
+
+// signalText normalizes a message sentence by sentence and leaves out
+// boilerplate that mentions an outcome without reporting one: fraud warnings,
+// "only shortlisted candidates ...", "if you need to cancel or reschedule ...",
+// notification settings. negated reports a declined offer or invitation.
+func signalText(s string) (norm string, negated bool) {
+	var sb strings.Builder
+	sb.WriteByte(' ')
+	for _, sent := range reSentenceEnd.Split(s, -1) {
+		n := normWords(sent)
+		w := strings.Fields(n)
+		if len(w) == 0 || isBoilerplate(n, w) {
+			continue
+		}
+		negated = negated || reNegated.MatchString(n)
+		sb.WriteString(n[1:])
+	}
+	return sb.String(), negated
+}
+
+func isBoilerplate(norm string, words []string) bool {
+	if hasWord(words, fraudWords...) || has(norm, fraudPhrases) {
+		return true
+	}
+	cond := has(norm, conditionPhrases)
+	for _, w := range words {
+		cond = cond || w == "if" || w == "should" || strings.HasSuffix(w, "seniz") || strings.HasSuffix(w, "saniz")
+	}
+	if cond && (hasWord(words, cancelWords...) || hasWord(words, updateWords...)) {
+		return true
+	}
+	only := hasWord(words, "only", "sadece", "yalnizca") || has(norm, phrases("uygun gorulen aday", "uygun bulunan aday"))
+	if (cond || only) && hasWord(words, selectedWords...) && (hasWord(words, interviewWords...) || hasWord(words, inviteWords...) || hasWord(words, "offer", "teklif", "contact", "iletisim")) {
+		return true
+	}
+	return hasWord(words, settingsWords...) && (hasWord(words, "update", "change", "manage", "cancel", "guncelle", "degisti", "iptal", "unsubscrib"))
 }
 
 func wordHasAny(t string, stems ...string) bool {
@@ -606,19 +694,20 @@ func titleHint(subject, body string) string {
 	return ""
 }
 
+var (
+	reTitleSep  = regexp.MustCompile(`(?i) (?:at|with|[iİ]çin|icin|\||—|-) `)
+	reTitleTail = regexp.MustCompile(`(?i) (?:position|role|opening|pozisyonu|rolü|[iİ]çin|icin)$`)
+)
+
 func cleanTitle(s string) string {
 	s = clean(s)
 	s = strings.Trim(s, " \t\r\n-|·:.,;()[]\"'")
-	for _, sep := range []string{" at ", " with ", " için ", " icin ", " | ", " — ", " - "} {
-		if i := strings.Index(strings.ToLower(s), sep); i > 0 {
-			s = strings.TrimSpace(s[:i])
-		}
+	// Matched on s itself: lower-casing can change the byte length ("İ", "Ⱥ").
+	if loc := reTitleSep.FindStringIndex(s); loc != nil && loc[0] > 0 {
+		s = strings.TrimSpace(s[:loc[0]])
 	}
-	for _, suffix := range []string{" position", " role", " opening", " pozisyonu", " rolü", " için", " icin"} {
-		low := strings.ToLower(s)
-		if strings.HasSuffix(low, suffix) {
-			s = strings.TrimSpace(s[:len(s)-len(suffix)])
-		}
+	for loc := reTitleTail.FindStringIndex(s); loc != nil; loc = reTitleTail.FindStringIndex(s) {
+		s = strings.TrimSpace(s[:loc[0]])
 	}
 	if r := []rune(s); len(r) > 80 {
 		s = strings.TrimSpace(string(r[:80]))

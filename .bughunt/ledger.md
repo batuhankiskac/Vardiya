@@ -52,6 +52,24 @@
 | PL-3 | internal/pipeline/extract.go BuildPatch | CONTRACT | "unknown" was stored as a city | fixed | TestBughuntPL3 |
 | R1-a | services/settings.go DeleteProvider | ERR | Fails where no keychain exists (Linux without Secret Service) | rejected | Linux is not a supported platform; missing keys are already tolerated |
 | R1-b | main.go restoreWindow/trackWindow | STATE | Empty screen list, or saving after the window closed | rejected | Fit returns posOK=false; a zero size is refused |
+| EM-1 | internal/emailimport/response.go | ERR | A declined offer or invitation ("not extend you a job offer") was classified as an offer or interview and moved the job | fixed | TestBughuntEM1, EM2, EMOutcomes |
+| EM-2/3 | internal/emailimport/response.go | ERR | Boilerplate ("only shortlisted candidates", fraud warnings) was read as an interview or offer | fixed | TestBughuntEM2, EM3 |
+| EM-4 | internal/emailimport/response.go messageBody | ERR | The candidate's own quoted text was classified as the employer's answer | fixed | TestBughuntEM4, EM4HTML |
+| EM-5/6 | internal/emailimport/response.go | ERR | "cancel or reschedule" and "update your preferences" footers hid real outcomes for good | fixed | TestBughuntEM5, EM6 |
+| EM-7 | internal/emailimport/response.go looksLikeDigest | ERR | "... iş ilanı başvurunuz hakkında" was skipped as a job digest | fixed | TestBughuntEM7 |
+| EM-8 | internal/emailimport/mime.go | BND | An encoded sender name containing a comma was lost | fixed | TestBughuntEM8 |
+| EM-9 | internal/emailimport/response.go cleanTitle | BND | A byte offset from the lower-cased copy cut the title in the wrong place, or panicked and crashed the app on every start | fixed | TestBughuntEM9* |
+| EM-10 | services/email.go matchResponseTarget | SEC | A reply from another tenant of a shared ATS domain changed the wrong company's job | fixed | TestBughuntEM10 |
+| AP-2 | internal/apply/validate.go numbersIn | BND | "%40" was read as 40: true percentages rejected, invented ones accepted | fixed | TestBughuntAP2, APNumbers |
+| AP-3 | internal/apply/validate.go numbersIn | BND | Month and day digits of dates grounded invented counts | fixed | TestBughuntAP3 |
+| AP-4 | internal/apply/corpus.go | BND | Phone and link digits grounded invented quantities in letters | fixed | TestBughuntAP4, AP4Phone |
+| AP-5/8 | internal/apply/engine.go Regenerate, Generate; extras.go SetTemplate | STATE | Saved a snapshot taken before the model call: edits and status lost, deleted packages came back | fixed | TestBughuntAP5, AP5Status, AP8 |
+| AP-6 | internal/apply/engine.go WriteFiles | STATE | An old cover letter or answers file stayed in the folder after the section was cleared | fixed | TestBughuntAP6 |
+| AP-7 | internal/apply/validate.go | BND | "1.5 million" did not match "1,5 milyon" | fixed | TestBughuntAP7 |
+| IV-1/IN-1 | internal/interview Generate, internal/insights GeneratePlan, internal/apply Regenerate | STATE | "Regenerate" replayed the cached reply while deleting answers or progress | fixed | TestBughuntIV1, IN1; llm.Task.Fresh |
+| IV-2 | internal/interview/interview.go | CONC | An answer saved during regeneration landed on a different question | fixed | TestBughuntIV2; question IDs carry the revision |
+| IV-3 | internal/interview/interview.go numbersIn | BND | "12000" and "12.000" were different numbers | fixed | TestBughuntIV3 |
+| R2-a | internal/typst, services/apply.go, IMAP UID handling, MIME limits | SEC | Markup injection, path traversal, UID and size handling | rejected | Read only, no defect found |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -70,6 +88,9 @@
 | Write sonrası ayrı, atomik olmayan read-back | 1 (SaveApplication) | — |
 | Batch worker treats a per-item permanent error as fatal for the batch | 1 (match drain); pipeline handles items separately | llm.PermanentItem |
 | Substring check against a folded quote without empty/word-boundary guard | 2 (pipeline evidence, salary); profile/importcv already pads | — |
+| Load, slow model call, save the old snapshot | 3 (Regenerate, Generate, SetTemplate) | — |
+| Byte offset of a case-folded copy used on the original string | 1 (cleanTitle); other prefix checks use ASCII needles | — |
+| Forced regeneration served from the LLM cache | 3 (interview, plan, apply); match re-score is deterministic and keeps the cache | llm.Task.Fresh |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -85,6 +106,7 @@
 | round | units | findings | confirmed | rejected | critical/high | approx cost |
 |---|---|---|---|---|---|---|
 | 1 | fix diff bf17a4f..dbd3d7a, pipeline, main.go, match drain | 12 | 10 fixed | 2 | 1 (MT-1) | root only |
+| 2 | interview, emailimport, apply, typst, model | 19 | 18 fixed | 1 | 8 | 3 review children |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

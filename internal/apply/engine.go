@@ -375,19 +375,15 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 		lang = DefaultLang(j)
 	}
 	g := e.generator(ctx)
+	if _, err := e.Store.GetApplication(ctx, jobID); err == nil {
+		g.Fresh = true // replacing an existing package
+	}
 	sel, bullets, warns, err := g.GenerateCV(ctx, p, j, lang, progress)
 	if err != nil {
 		return nil, err
 	}
 	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p), ProfileVariant: variant,
 		Letter: Letter{FactIDs: []string{}}, Answers: []AnswerItem{}}
-	e.mu.Lock()
-	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
-		if old, err := rowToApp(row); err == nil {
-			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
-		}
-	}
-	e.mu.Unlock()
 
 	if progress != nil {
 		progress(i18n.L("apply.progress.letter"), 4, 5)
@@ -409,6 +405,15 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// Read after the model calls: the user may have changed them meanwhile.
+	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
+		if old, err := rowToApp(row); err == nil {
+			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
+		}
+	}
+	if cur, err := e.Store.GetJob(ctx, jobID); err == nil {
+		j.UserState = cur.UserState
+	}
 	saved, err := e.save(ctx, a)
 	if err != nil {
 		return nil, err
@@ -438,6 +443,7 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	variant := e.variant()
 	a.ProfileVariant = variant
 	g := e.generator(ctx)
+	g.Fresh = true
 	var warns []string
 	switch section {
 	case "cv":
@@ -467,6 +473,21 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// The model call takes minutes. Reload, and replace only the regenerated
+	// section, so edits made meanwhile survive and a deleted package stays deleted.
+	gen := a
+	if p, j, a, err = e.load(ctx, jobID); err != nil {
+		return nil, err
+	}
+	a.ProfileVariant = variant
+	switch section {
+	case "cv":
+		a.Selection, a.Bullets, a.ProfileVersion = gen.Selection, gen.Bullets, gen.ProfileVersion
+	case "letter":
+		a.Letter = gen.Letter
+	case "answers":
+		a.Answers = gen.Answers
+	}
 	saved, err := e.save(ctx, a)
 	if err != nil {
 		return nil, err
@@ -732,8 +753,11 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 		return "", "", err
 	}
 	_ = os.WriteFile(filepath.Join(folder, "cv-metin.txt"), []byte(PlainTextCV(BuildCV(p, a))), 0o644)
-	if strings.TrimSpace(a.Letter.Text) != "" {
-		_ = os.WriteFile(filepath.Join(folder, "on-yazi.txt"), []byte(a.Letter.Text+"\n"), 0o644)
+	// An empty section removes the file of an earlier export.
+	if letter := filepath.Join(folder, "on-yazi.txt"); strings.TrimSpace(a.Letter.Text) != "" {
+		_ = os.WriteFile(letter, []byte(a.Letter.Text+"\n"), 0o644)
+	} else {
+		_ = os.Remove(letter)
 	}
 	var sb strings.Builder
 	for _, an := range a.Answers {
@@ -741,8 +765,10 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 			sb.WriteString(an.Question + "\n" + an.Text + "\n\n")
 		}
 	}
-	if sb.Len() > 0 {
-		_ = os.WriteFile(filepath.Join(folder, "form-cevaplari.txt"), []byte(sb.String()), 0o644)
+	if answers := filepath.Join(folder, "form-cevaplari.txt"); sb.Len() > 0 {
+		_ = os.WriteFile(answers, []byte(sb.String()), 0o644)
+	} else {
+		_ = os.Remove(answers)
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()

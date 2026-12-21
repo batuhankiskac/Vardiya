@@ -601,6 +601,18 @@ var jobBoardHosts = map[string]bool{
 	"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
 }
 
+// sharedATSHosts serve every customer from a subdomain (acme.bamboohr.com), so
+// the registrable domain says nothing about the company; only the exact host does.
+var sharedATSHosts = map[string]bool{
+	"bamboohr.com": true, "teamtailor.com": true, "personio.com": true, "personio.de": true,
+	"myworkdayjobs.com": true, "myworkday.com": true, "workday.com": true, "breezy.hr": true,
+	"jobvite.com": true, "icims.com": true, "successfactors.com": true, "successfactors.eu": true,
+	"oraclecloud.com": true, "taleo.net": true, "applytojob.com": true, "jazz.co": true,
+	"pinpointhq.com": true, "freshteam.com": true, "zohorecruit.com": true, "zohorecruit.eu": true,
+	"comeet.co": true, "comeet.com": true, "eightfold.ai": true, "avature.net": true, "join.com": true,
+	"jobs.cz": true, "hrpeak.com": true, "rippling.com": true, "hibob.com": true, "factorialhr.com": true,
+}
+
 func hostUnder(host string, domains map[string]bool) bool {
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
 	for d := range domains {
@@ -729,7 +741,7 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 				if h == "" || hostUnder(h, jobBoardHosts) {
 					continue
 				}
-				if senderHost == h || senderBase == registrable(h) {
+				if senderHost == h || senderBase == registrable(h) && !hostUnder(h, sharedATSHosts) {
 					hit = true
 					break
 				}

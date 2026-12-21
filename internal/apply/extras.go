@@ -195,7 +195,9 @@ func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Fla
 	if len(allowed) == 0 {
 		cited = append(cited, r.FactIDs...)
 	}
-	fl := Check(lx, r.Headline+"\n"+r.About, corpusFor(p, cited, basicsTexts(p)))
+	c := corpusFor(p, cited, basicsTexts(p))
+	c.ContactIsSource = true
+	fl := Check(lx, r.Headline+"\n"+r.About, c)
 	// The facts are Turkish and the text may be English (or the reverse):
 	// capitalised words such as "Student" or a translated field name look like
 	// invented names to the code check, so those drop to warnings. Numbers,
@@ -301,13 +303,13 @@ func (e *Engine) SetTemplate(ctx context.Context, jobID int64, tpl string) (*Vie
 	if tpl != typst.TemplateClassic && tpl != typst.TemplateModern {
 		return nil, i18n.NewError("apply.unknownTemplate", tpl)
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	p, j, a, err := e.load(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}
 	a.Template = tpl
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	saved, err := e.save(ctx, a)
 	if err != nil {
 		return nil, err

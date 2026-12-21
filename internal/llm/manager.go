@@ -32,6 +32,9 @@ type Task struct {
 	// beyond the schema). A failure triggers the single repair retry.
 	Validate func(json.RawMessage) error
 	NoCache  bool
+	// Fresh skips a cached answer but still stores the new one: the user asked
+	// for a new result ("regenerate"), not for the same reply again.
+	Fresh bool
 	// Attempts overrides Manager.MaxAttempts for this task (0 = default).
 	Attempts int
 }
@@ -224,7 +227,7 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 	}
 
 	key := CacheKey(t.Name, t.PromptVersion, providerID, req.Model, cacheInput(req))
-	if !t.NoCache {
+	if !t.NoCache && !t.Fresh {
 		if body, ok, err := m.store.CacheGet(ctx, key); err == nil && ok {
 			var cached Response
 			if json.Unmarshal([]byte(body), &cached) == nil {

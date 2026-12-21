@@ -143,6 +143,9 @@ type doc struct {
 	Ask         []string   `json:"ask,omitempty"`
 	Language    string     `json:"language,omitempty"`
 	GeneratedBy string     `json:"generatedBy"`
+	// Rev counts regenerations; it is part of the question IDs, so an answer
+	// meant for an old question can never land on a new one.
+	Rev int `json:"rev,omitempty"`
 }
 
 // Engine generates and stores interview preps.
@@ -179,7 +182,8 @@ func (e *Engine) loadProfile() (*profile.Profile, error) {
 // ---- facts -----------------------------------------------------------
 
 var bulletSuffix = regexp.MustCompile(`\.b\d+$`)
-var numberRe = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
+var numberRe = regexp.MustCompile(`[1-9]\d{0,2}(?:[.,]\d{3})+\b|\d+(?:[.,]\d+)?`)
+var groupedRe = regexp.MustCompile(`^[1-9]\d{0,2}(?:[.,]\d{3})+$`)
 
 // factIndex maps fact IDs to text.
 func factIndex(p *profile.Profile) map[string]string {
@@ -205,6 +209,10 @@ func corpusOf(idx map[string]string, ids []string) string {
 func numbersIn(s string) map[string]bool {
 	out := map[string]bool{}
 	for _, n := range numberRe.FindAllString(s, -1) {
+		if groupedRe.MatchString(n) { // "12.000" and "12,000" are 12000
+			out[strings.NewReplacer(".", "", ",", "").Replace(n)] = true
+			continue
+		}
 		out[strings.ReplaceAll(n, ",", ".")] = true
 	}
 	return out
@@ -398,6 +406,13 @@ func dedupe(in []string) []string {
 	return out
 }
 
+func questionID(rev, n int) string {
+	if rev == 0 {
+		return fmt.Sprintf("q%d", n)
+	}
+	return fmt.Sprintf("r%dq%d", rev, n)
+}
+
 func defaultPrepare(lang string) string {
 	if lang == "en" {
 		return defaultPrepEN
@@ -407,11 +422,11 @@ func defaultPrepare(lang string) string {
 
 // build turns validated model output into questions. Questions without facts
 // lose any outline the model wrote anyway.
-func build(r rawQuestions, lang string) []Question {
+func build(r rawQuestions, lang string, rev int) []Question {
 	out := make([]Question, 0, len(r.Questions))
 	for i, q := range r.Questions {
 		ids := dedupe(q.FactIDs)
-		qq := Question{ID: fmt.Sprintf("q%d", i+1), Kind: q.Kind, Text: strings.TrimSpace(q.Text), Why: q.whyText(),
+		qq := Question{ID: questionID(rev, i+1), Kind: q.Kind, Text: strings.TrimSpace(q.Text), Why: q.whyText(),
 			Skill: strings.TrimSpace(q.Skill), FactIDs: ids, Grounded: len(ids) > 0}
 		if qq.Grounded {
 			st := q.star()
@@ -610,7 +625,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	user := "JOB\n" + jobText + "\n\n" + company + "\nOutput language: " + langName(lang) + " (" + lang + ")\n\nCANDIDATE PROFILE\n" +
 		profile.PromptText(prof, e.now())
 	check := validator(idx, allowedAsk)
-	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check}
+	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check, Fresh: force}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: questionsSystem, User: user, Schema: questionsSchema, SchemaName: "interview_prep", MaxTokens: 5500})
 	if err != nil {
 		return nil, err
@@ -623,7 +638,13 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	if err := check(resp.JSON); err != nil {
 		return nil, err
 	}
-	d := doc{Questions: build(raw, lang), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
+	rev := 0
+	if row, err := e.Store.GetPrep(ctx, jobID); err == nil {
+		var old doc
+		_ = json.Unmarshal([]byte(row.Data), &old)
+		rev = old.Rev + 1
+	}
+	d := doc{Rev: rev, Questions: build(raw, lang, rev), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
 	if err := e.save(ctx, jobID, d, profile.MatchVersion(prof)); err != nil {
 		return nil, err
 	}
