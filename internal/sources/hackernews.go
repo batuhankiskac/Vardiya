@@ -145,7 +145,7 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 		PostedAt:        timeFrom(cm.CreatedAt),
 	}
 	switch {
-	case reHNRemote.MatchString(foldedLine):
+	case reHNRemote.MatchString(textnorm.StripNotRemote(foldedLine)):
 		rj.RemoteHint = model.RemoteRemote
 	case reHNHybrid.MatchString(foldedLine):
 		rj.RemoteHint = model.RemoteHybrid

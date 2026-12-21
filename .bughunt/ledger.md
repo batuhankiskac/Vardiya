@@ -82,6 +82,19 @@
 | FE-13 | frontend profile/fields.tsx NumberInput | BND | 3.05 could not be typed: it became 35 | fixed | Browser check |
 | FE-14 | frontend settings/ProviderForm.tsx | STATE | The connection test result of a new provider was never shown | fixed | Browser check |
 | R3-a | frontend rendering of job and email text | SEC | XSS through descriptionHtml, links, email fields | rejected | HTML is sanitized in Go; everything else is rendered as text |
+| CO-1 | internal/store/jobs.go ApplyFetch | STATE | Refreshing a company's board closed the Youthall jobs of the same employer | fixed | TestBughuntCO1 |
+| CO-2 | internal/youthall/youthall.go | ERR | A maintenance page served with 200 in place of the sitemap closed every Youthall job for good | fixed | TestBughuntCO2 |
+| CO-3 | internal/sources/feed.go keywordRegexp | BND | Keywords "c++", "c#" and ".net" matched nothing | fixed | TestBughuntCO3 |
+| CO-4 | internal/collect/normalize.go CanonicalKey | BND | "C++ Developer" and "C# Developer" were merged into one job | fixed | TestBughuntCO4, CO4LegacyKey (old rows keep state), CO4Keys |
+| CO-5/SR-2 | internal/collect/normalize.go ClassifyRemote, internal/sources/hackernews.go | BND | "Distributed Systems", "Remote Sensing" and "no remote" counted as remote work | fixed | TestBughuntCO5, CO5Remote, SR2 |
+| CO-6 | internal/store/companies.go | STATE | A changed keyword or country filter had no effect while the board answered 304 | fixed | TestBughuntCO6 |
+| SR-1 | internal/sources/kariyer.go | STATE | Postings over the detail cap were stored without a description and never completed | fixed | TestBughuntSR1 |
+| SA-1 | internal/salary/salary.go Parse | BND | The first number of the text (years of experience, age, hours) was read as pay | fixed | TestBughuntSA1, SAKept |
+| SA-2 | internal/salary/salary.go periodOf | BND | "yıllık izin" or "günlük yemek" turned monthly pay into yearly or daily | fixed | TestBughuntSA2 |
+| MT-3 | internal/match/filters.go classNumRe | BND | "3. ve 4. sınıf" was read as 4th year only and filtered 3rd-year students out | fixed | TestBughuntMT3 |
+| MT-4 | internal/match/filters.go checkGraduation | BND | "2027 ve sonrası" rejected 2028 graduates | fixed | TestBughuntMT4, MT4Bounds |
+| MT-5 | internal/match/filters.go checkDeadline, internal/collect/normalize.go | BND | A date-only deadline expired at the start of its day | fixed | TestBughuntMT5 |
+| AU-1 | internal/autopilot/autopilot.go afterRerank | ERR | A rejected API key made autopilot drop jobs for good that were never judged | fixed | TestBughuntAU1 |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -105,6 +118,8 @@
 | Forced regeneration served from the LLM cache | 3 (interview, plan, apply); match re-score is deterministic and keeps the cache | llm.Task.Fresh |
 | Component defined inside a render function | 1 (FieldsEditor) | `rg '^\s+const [A-Z]\w+ = \('` in tsx |
 | Panel with per-job state reused for the next job | 6 panels, now keyed by job id | — |
+| \\b next to a keyword that starts or ends with punctuation | 1 (keywordRegexp); the other patterns are fixed word lists | — |
+| Date without a time stored as midnight UTC and compared with now | 1 at the source (collect.Normalize), plus old rows in checkDeadline | — |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -122,6 +137,7 @@
 | 1 | fix diff bf17a4f..dbd3d7a, pipeline, main.go, match drain | 12 | 10 fixed | 2 | 1 (MT-1) | root only |
 | 2 | interview, emailimport, apply, typst, model | 19 | 18 fixed | 1 | 8 | 3 review children |
 | 3 | frontend | 14 | 13 fixed | 1 | 3 | 2 review children |
+| 4 | collect, sources, youthall, match, salary, autopilot | 13 | 13 fixed | 0 | 3 | 2 review children |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

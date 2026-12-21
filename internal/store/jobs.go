@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -45,7 +46,9 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 	// Deactivate every posting of the company first; the upserts below
 	// reactivate exactly the ones present in this listing. This does not
 	// depend on clock resolution (two fetches in the same second still work).
-	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE company_slug = ?`, companySlug); err != nil {
+	// Youthall stores the same employer slug and closes its own postings, so
+	// they are not this board's to judge.
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE company_slug = ? AND source <> 'youthall'`, companySlug); err != nil {
 		return res, err
 	}
 
@@ -144,6 +147,15 @@ func encodeFieldSrc(m map[string]string) string {
 
 func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id int64, inserted bool, err error) {
 	err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ?`, j.CanonicalKey).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) && strings.ContainsAny(j.CanonicalKey, "+#") {
+		// Rows from before "+" and "#" were part of the key: take over the one
+		// with this very title, so its state and notes stay with the job.
+		old := strings.NewReplacer("+", "", "#", "").Replace(j.CanonicalKey)
+		err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ? AND title = ?`, old, j.Title).Scan(&id)
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `UPDATE jobs SET canonical_key = ? WHERE id = ?`, j.CanonicalKey, id)
+		}
+	}
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		r, err := tx.ExecContext(ctx, `INSERT INTO jobs(canonical_key, source, source_id, url, apply_url, title, company,

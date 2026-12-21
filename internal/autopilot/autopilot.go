@@ -487,8 +487,8 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) er
 	case model.MatchFilteredOut:
 		return r.setStage(ctx, id, StageSkipped, "uygunluk filtresi", 0)
 	}
-	if res.Ranked == 0 && res.Failed == 0 {
-		return nil // nothing was attempted (no provider, cancelled): try again later
+	if res.Aborted || res.Ranked == 0 && res.Failed == 0 {
+		return nil // the job was not judged (no provider, rejected key, cancelled): try again later
 	}
 	var attempts int
 	_, err = r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET attempts = attempts + 1 WHERE job_id = ?`, id)

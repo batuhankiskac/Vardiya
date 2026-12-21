@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"time"
+	"unicode"
 
 	"github.com/microcosm-cc/bluemonday"
 
@@ -37,7 +39,7 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 		DescriptionHTML: descHTML,
 		DescriptionText: descText,
 		PostedAt:        r.PostedAt,
-		DeadlineAt:      r.DeadlineAt,
+		DeadlineAt:      endOfDay(r.DeadlineAt),
 		SalaryText:      textnorm.Collapse(r.SalaryText),
 	}
 	j.EmploymentType = ClassifyEmployment(title, r.EmploymentHint)
@@ -58,6 +60,16 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	}
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
 	return j
+}
+
+// endOfDay moves a deadline that is a bare date (00:00 UTC) to the last second
+// of that day, the form extraction and the user interface store too.
+func endOfDay(ts string) string {
+	t := model.ParseTime(ts)
+	if t.IsZero() || !t.Equal(t.Truncate(24*time.Hour)) {
+		return ts
+	}
+	return model.FormatTime(t.Add(24*time.Hour - time.Second))
 }
 
 // structuredSources marks fields that carry a value taken from JSON-LD.
@@ -96,8 +108,44 @@ func structuredSources(j model.Job, r sources.RawJob) map[string]string {
 
 // CanonicalKey is normalized(company) | normalized(title) | normalized(city).
 // Two postings with the same key are the same job (dedup merges them).
+// "+" and "#" at the end of a word stay in the title, so "C++ Developer",
+// "C# Developer" and "C Developer" are three jobs. Rows stored before that rule
+// are found by store.upsertJob through the key without these signs.
 func CanonicalKey(companySlug, title, city string) string {
-	return textnorm.Key(companySlug) + "|" + textnorm.Key(title) + "|" + textnorm.Key(city)
+	return textnorm.Key(companySlug) + "|" + titleKey(title) + "|" + textnorm.Key(city)
+}
+
+// titleKey is textnorm.Key that keeps a "+" or "#" run closing a word; in
+// "R+D" the sign separates two words as before.
+func titleKey(title string) string {
+	rs := []rune(textnorm.Fold(title))
+	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	sign := func(r rune) bool { return r == '+' || r == '#' }
+	var b strings.Builder
+	space := false
+	for i := 0; i < len(rs); i++ {
+		switch {
+		case word(rs[i]):
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space = false
+			b.WriteRune(rs[i])
+		case sign(rs[i]) && i > 0 && word(rs[i-1]):
+			end := i
+			for end < len(rs) && sign(rs[end]) {
+				end++
+			}
+			if end == len(rs) || !word(rs[end]) {
+				b.WriteString(string(rs[i:end]))
+			}
+			space = true
+			i = end - 1
+		default:
+			space = true
+		}
+	}
+	return b.String()
 }
 
 // Title keyword patterns, matched against textnorm.Fold(title). Word
@@ -175,8 +223,11 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 }
 
 var (
-	reRemote = regexp.MustCompile(`\b(remote|uzaktan|anywhere|work from home|wfh|distributed|fully remote)\b`)
-	reHybrid = regexp.MustCompile(`\b(hybrid|hibrit)\b`)
+	reRemote = regexp.MustCompile(`\b(remote|uzaktan|anywhere|work from home|wfh|fully remote)\b`)
+	// "Distributed" is a work mode only as a location; in a title it is a field
+	// ("Distributed Systems").
+	reDistributed = regexp.MustCompile(`\bdistributed\b`)
+	reHybrid      = regexp.MustCompile(`\b(hybrid|hibrit)\b`)
 )
 
 // ClassifyRemote prefers an explicit hint, then keywords in location/title.
@@ -186,19 +237,24 @@ var (
 func ClassifyRemote(title, location string, hint model.Remote) model.Remote {
 	if hint != "" && hint != model.RemoteUnknown {
 		// Boards sometimes say onsite while the location says "Remote".
-		if hint == model.RemoteOnsite && reRemote.MatchString(textnorm.Fold(location)) {
+		if hint == model.RemoteOnsite && remoteLocation(location) {
 			return model.RemoteRemote
 		}
 		return hint
 	}
-	s := textnorm.Fold(location + " " + title)
+	s := textnorm.StripNotRemote(textnorm.Fold(location + " " + title))
 	switch {
 	case reHybrid.MatchString(s):
 		return model.RemoteHybrid
-	case reRemote.MatchString(s):
+	case reRemote.MatchString(s), remoteLocation(location):
 		return model.RemoteRemote
 	}
 	return model.RemoteUnknown
+}
+
+func remoteLocation(location string) bool {
+	l := textnorm.StripNotRemote(textnorm.Fold(location))
+	return reRemote.MatchString(l) || reDistributed.MatchString(l)
 }
 
 type cityInfo struct {

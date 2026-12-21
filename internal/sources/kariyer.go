@@ -103,9 +103,13 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 			res.Jobs = append(res.Jobs, rj)
 		}
 	}
+	// Postings beyond the cap are left out of this run: once stored they count
+	// as known and would never get a description.
+	later := map[int]bool{}
 	for n, i := range fresh {
 		if n >= k.DetailLimit {
-			break
+			later[i] = true
+			continue
 		}
 		var d kariyerDetail
 		u := k.BaseURL + "/job?jobId=" + url.QueryEscape(res.Jobs[i].SourceID)
@@ -115,6 +119,15 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 		}
 		res.Jobs[i].DescriptionHTML = d.Data.General.QualificationsHTML
 		res.Jobs[i].DeadlineAt = parseTurkishDate(d.Data.General.ClosingDate)
+	}
+	if len(later) > 0 {
+		kept := res.Jobs[:0]
+		for i, rj := range res.Jobs {
+			if !later[i] {
+				kept = append(kept, rj)
+			}
+		}
+		res.Jobs = kept
 	}
 	return res, nil
 }

@@ -199,6 +199,9 @@ type Result struct {
 	Skipped     int    `json:"skipped"` // fresh results left alone
 	Method      string `json:"method"`
 	Warning     string `json:"warning"`
+	// Aborted: a provider error stopped the rerank, so jobs without a score were
+	// not judged.
+	Aborted bool `json:"-"`
 }
 
 // Progress returns the latest progress snapshot.
@@ -619,6 +622,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 	case fatal != nil:
 		// A permanent error (no provider, bad key) fails every remaining item too.
 		res.Warning = fatal.Error()
+		res.Aborted = true
 		e.keepPrefiltered(bg, pv, res)
 		_ = e.Store.DeleteUnfinished(bg, store.KindRerank)
 	case ctx.Err() != nil:

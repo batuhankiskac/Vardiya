@@ -31,9 +31,9 @@ func (s *Store) SyncCompanies(ctx context.Context, list []model.Company) error {
 				name = excluded.name, ats = excluded.ats, board = excluded.board,
 				region = excluded.region, country = excluded.country, note = excluded.note,
 				website = excluded.website, countries = excluded.countries, enabled = 1,
-				-- A changed board invalidates cached HTTP validators.
-				etag = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats THEN companies.etag ELSE '' END,
-				last_modified = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats THEN companies.last_modified ELSE '' END`,
+				-- A changed board or country filter invalidates cached HTTP validators.
+				etag = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats AND companies.countries = excluded.countries THEN companies.etag ELSE '' END,
+				last_modified = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats AND companies.countries = excluded.countries THEN companies.last_modified ELSE '' END`,
 			c.Slug, c.Name, string(c.ATS), c.Board, c.Region, c.Country, c.Note, c.Website, strings.Join(c.Countries, ","),
 			joinLines(c.Keywords), joinLines(c.Queries))
 		if err != nil {
@@ -176,9 +176,11 @@ func (s *Store) SetCompanyDisabled(ctx context.Context, slug string, disabled bo
 	return nil
 }
 
-// SetCompanyConfig stores the user's keyword filter and sub-queries.
+// SetCompanyConfig stores the user's keyword filter and sub-queries. The HTTP
+// validators are dropped: a 304 would keep the postings the old filter chose.
 func (s *Store) SetCompanyConfig(ctx context.Context, slug string, keywords, queries []string) error {
-	r, err := s.db.ExecContext(ctx, `UPDATE companies SET keywords = ?, queries = ? WHERE slug = ? AND enabled = 1`,
+	r, err := s.db.ExecContext(ctx, `UPDATE companies SET keywords = ?, queries = ?, etag = '', last_modified = ''
+		WHERE slug = ? AND enabled = 1`,
 		joinLines(keywords), joinLines(queries), slug)
 	if err != nil {
 		return err

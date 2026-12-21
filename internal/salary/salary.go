@@ -101,6 +101,12 @@ var (
 	reYear  = regexp.MustCompile(`yillik|/\s*(yr|year|yil)\b|per year|annual|annum|yearly|yilda|\bp\.?a\.?\b`)
 	reMonth = regexp.MustCompile(`aylik|/\s*(mo|month|ay)\b|per month|monthly|a month`)
 
+	// reOtherPeriod: yearly or daily things that are not the pay period.
+	reOtherPeriod = regexp.MustCompile(`(yillik|yilda|gunluk|aylik)\s+(ucretli\s+)?(\d+\s+)?(izin|izni|ikramiye|prim|bonus|yemek|yol|ticket|servis|harcirah)|(annual|yearly|daily|monthly)\s+(paid\s+)?(performance\s+)?(leave|bonus|meal|lunch|holiday|vacation)`)
+
+	reCurAfter  = regexp.MustCompile(`^\s*(net|netto|brut|gross)?\s*(₺|\$|€|£|(tl|try|lira|turk lirasi|eur|euro|usd|dolar|dollars?|gbp|sterlin|pounds?)\b)`)
+	reCurBefore = regexp.MustCompile(`(₺|\$|€|£|\b(tl|try|eur|euro|usd|gbp))\s*$`)
+
 	reAsgari  = regexp.MustCompile(`asgari`)
 	reKat     = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(?:kat\w*|x\b)`)
 	reCapPre  = regexp.MustCompile(`(up to|en fazla|maksimum|max\.?|maximum)\W{0,3}$`)
@@ -141,14 +147,17 @@ func Parse(text string) (Result, bool) {
 	if len(toks) == 0 {
 		return Result{}, false
 	}
-	first := toks[0]
+	at := payToken(f, toks, hasCur)
+	first := toks[at]
 	if reCapPre.MatchString(f[:first.start]) || reCapPost.MatchString(f[first.end:]) {
 		return Result{}, false // only an upper bound: not a usable figure
 	}
 
 	lo, hi := first.value, first.value
-	if len(toks) > 1 && isRangeJoin(f[first.end:toks[1].start]) {
-		second := toks[1]
+	end := first.end
+	if at+1 < len(toks) && isRangeJoin(f[first.end:toks[at+1].start]) {
+		second := toks[at+1]
+		end = second.end
 		// "45-60 bin": the first figure shares the second's multiplier.
 		if first.mult == 1 && second.mult > 1 && first.raw < second.raw {
 			lo = first.raw * second.mult
@@ -171,7 +180,7 @@ func Parse(text string) (Result, bool) {
 		cur = TRY
 	}
 
-	period := periodOf(f)
+	period := periodOf(f, first.start, end)
 	if period == "" {
 		period = guessPeriod(cur, (lo+hi)/2)
 	}
@@ -203,18 +212,44 @@ func currency(f string) (string, bool) {
 	return best, best != ""
 }
 
-func periodOf(f string) string {
-	switch {
-	case reHour.MatchString(f):
-		return Hour
-	case reDay.MatchString(f):
-		return Day
-	case reYear.MatchString(f):
-		return Year
-	case reMonth.MatchString(f):
-		return Month
+// periodOf returns the period word nearest to the amount at f[start:end]:
+// "Aylık 45.000 TL, yıllık 2 ikramiye" is monthly pay.
+func periodOf(f string, start, end int) string {
+	f = reOtherPeriod.ReplaceAllStringFunc(f, func(s string) string { return strings.Repeat(" ", len(s)) })
+	best, dist := "", len(f)+1
+	for _, p := range []struct {
+		re     *regexp.Regexp
+		period string
+	}{{reHour, Hour}, {reDay, Day}, {reYear, Year}, {reMonth, Month}} {
+		for _, loc := range p.re.FindAllStringIndex(f, -1) {
+			d := max(start-loc[1], loc[0]-end, 0)
+			if d < dist {
+				best, dist = p.period, d
+			}
+		}
 	}
-	return ""
+	return best
+}
+
+// payToken picks the number that is the pay: the first one written next to a
+// currency, else (no currency) the first that is large enough. Other numbers
+// are years of experience, ages, hours or dates.
+func payToken(f string, toks []numTok, hasCur bool) int {
+	at := 0
+	for i, t := range toks {
+		pay := t.suffix == "bin" || t.value >= 3000 && !(t.raw >= 1990 && t.raw < 2100)
+		if hasCur {
+			pay = reCurAfter.MatchString(f[t.end:]) || reCurBefore.MatchString(f[:t.start])
+		}
+		if pay {
+			at = i
+			break
+		}
+	}
+	if at > 0 && isRangeJoin(f[toks[at-1].end:toks[at].start]) {
+		at--
+	}
+	return at
 }
 
 // guessPeriod covers statements without a period word. Turkish pay is

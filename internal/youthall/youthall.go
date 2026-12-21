@@ -72,11 +72,17 @@ type sitemapEntry struct {
 
 func parseSitemap(b []byte) ([]sitemapEntry, error) {
 	var d struct {
+		XMLName  xml.Name
 		URLs     []sitemapEntry `xml:"url"`
 		Sitemaps []sitemapEntry `xml:"sitemap"`
 	}
 	if err := xml.Unmarshal(b, &d); err != nil {
 		return nil, err
+	}
+	// A maintenance or login page served with status 200 can be well-formed XML
+	// too; reading it as an empty sitemap would close every stored job.
+	if d.XMLName.Local != "urlset" && d.XMLName.Local != "sitemapindex" {
+		return nil, fmt.Errorf("unexpected root element <%s>", d.XMLName.Local)
 	}
 	return append(d.URLs, d.Sitemaps...), nil
 }
@@ -156,13 +162,16 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		todo = todo[:max]
 	}
 
-	// Pages that vanished from a complete sitemap are closed.
+	// Pages that vanished from a complete sitemap are closed. A sitemap without
+	// a single entry is taken for a fault, not for the end of all postings.
+	listed := map[string]bool{KindJob: len(jobsMap) > 0, KindProgram: len(progMap) > 0}
 	for u, st := range known {
-		if !current[u] && st.Status == "ok" && st.JobID != 0 {
+		if !current[u] && listed[st.Kind] && st.Status == "ok" && st.JobID != 0 {
 			if err := c.Store.CloseJobByURL(ctx, Source, u); err != nil {
 				return res, err
 			}
 			st.Status = "gone"
+			st.Lastmod = "" // fetched again if the page comes back, even unchanged
 			_ = c.Store.SaveURLState(ctx, st, "")
 			res.Closed++
 		}

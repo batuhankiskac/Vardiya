@@ -4,6 +4,7 @@
 package textnorm
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -43,6 +44,12 @@ func Key(s string) string {
 	}
 	return b.String()
 }
+
+var reNotRemote = regexp.MustCompile(`\b(?:no|not|non)[ -]remote\b|\bremote\s*:\s*no\b|\bnot (?:a )?remote\b|\bremote sensing\b|\buzaktan algilama\w*`)
+
+// StripNotRemote removes phrases of folded text that contain a remote-work
+// word but do not offer remote work ("no remote", "Remote Sensing").
+func StripNotRemote(folded string) string { return reNotRemote.ReplaceAllString(folded, " ") }
 
 // Collapse trims s and collapses every whitespace run into one space.
 func Collapse(s string) string {

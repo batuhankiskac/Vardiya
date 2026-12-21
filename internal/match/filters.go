@@ -13,6 +13,7 @@
 package match
 
 import (
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -217,11 +218,14 @@ func remoteRestrictedAbroad(j model.Job, home string) bool {
 }
 
 var (
-	classNumRe   = regexp.MustCompile(`((?:\d\s*(?:-|/|,|&|ve|veya|ya da)?\s*)+)\.?\s*sinif(\s*(?:ve|ya da)\s*(?:uzeri|ustu|ustu|sonrasi))?`)
-	digitRe      = regexp.MustCompile(`\d`)
-	yearRe       = regexp.MustCompile(`\b(20\d\d)\b`)
-	postgradReq  = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
-	finalYearReq = regexp.MustCompile(`son sinif|final year|final-year`)
+	classNumRe  = regexp.MustCompile(`((?:\d\s*\.?\s*(?:-|/|,|&|ve|veya|ya da)?\s*)+)\.?\s*sinif(\s*(?:ve|ya da)\s*(?:uzeri|ustu|ustu|sonrasi))?`)
+	digitRe     = regexp.MustCompile(`\d`)
+	yearRe      = regexp.MustCompile(`\b(20\d\d)\b`)
+	postgradReq = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
+	// "2027 ve sonrası" and "en geç 2027" name one end of the window only.
+	gradOpenEnd   = regexp.MustCompile(`sonra(si)?\b|uzeri|itibaren|or later|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
+	gradOpenStart = regexp.MustCompile(`once(si)?\b|en gec|kadar\b|or earlier|\bbefore\b|\bby\b|no later than`)
+	finalYearReq  = regexp.MustCompile(`son sinif|final year|final-year`)
 )
 
 // ParseClassYears extracts the eligible class years from a requirement such
@@ -329,6 +333,13 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 	lo, hi := ys[0], ys[0]
 	for _, y := range ys {
 		lo, hi = min(lo, y), max(hi, y)
+	}
+	f := textnorm.Fold(req)
+	if gradOpenEnd.MatchString(f) {
+		hi = math.MaxInt
+	}
+	if gradOpenStart.MatchString(f) {
+		lo = 0
 	}
 	gy, ok := profile.GraduationYear(p)
 	if !ok {
@@ -449,6 +460,9 @@ func checkDeadline(j model.Job, now time.Time) (verdict, string) {
 	t := model.ParseTime(j.DeadlineAt)
 	if t.IsZero() {
 		return unknown, i18n.L("match.filter.deadlineUnparsed")
+	}
+	if t.Equal(t.Truncate(24 * time.Hour)) {
+		t = t.Add(24*time.Hour - time.Second) // a date without a time is open for the whole day
 	}
 	if t.Before(now) {
 		return fail, i18n.L("match.filter.deadlinePassed", t.Format("02.01.2006"))

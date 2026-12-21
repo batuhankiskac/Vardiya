@@ -55,6 +55,10 @@ var falseFriends = map[string]bool{
 
 var kwCache sync.Map // folded keyword -> *regexp.Regexp (nil = empty keyword)
 
+func isWordByte(b byte) bool {
+	return b == '_' || '0' <= b && b <= '9' || 'a' <= b && b <= 'z'
+}
+
 func keywordRegexp(k string) *regexp.Regexp {
 	f := textnorm.Fold(strings.TrimSpace(k))
 	if f == "" {
@@ -63,10 +67,17 @@ func keywordRegexp(k string) *regexp.Regexp {
 	if v, ok := kwCache.Load(f); ok {
 		return v.(*regexp.Regexp)
 	}
-	pat := `\b` + regexp.QuoteMeta(f)
-	if len([]rune(f)) <= 3 {
+	// \b only works next to a word character: "c++", "c#" and ".net" start or
+	// end with something else.
+	pat := regexp.QuoteMeta(f)
+	if isWordByte(f[0]) {
+		pat = `\b` + pat
+	}
+	switch {
+	case !isWordByte(f[len(f)-1]):
+	case len([]rune(f)) <= 3:
 		pat += `\b`
-	} else {
+	default:
 		pat += `\w*` // word-start match; the whole word is checked against falseFriends
 	}
 	re := regexp.MustCompile(pat)
