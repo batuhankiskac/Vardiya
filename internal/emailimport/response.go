@@ -509,11 +509,12 @@ func declines(w []string) bool {
 					return true
 				}
 			case "offer", "offering":
-				if j+1 < len(w) && w[j+1] == "you" && hasWord(w[j+2:min(len(w), j+8)], "position", "role", "job", "employment", "contract", "internship", "place") {
+				if j+1 < len(w) && w[j+1] == "you" && !near(j+2, "interview") &&
+					!hasWord(w[j+2:min(len(w), j+8)], "parking", "relocation", "visa", "sponsorship", "support", "accommodation", "housing", "transport", "reimbursement") {
 					return true
 				}
 			case "selected", "shortlisted", "chosen":
-				if (w[j-1] == "been" || j == i+1) && !hasWord(w[:i], "candidates", "applicants", "those", "who") {
+				if (w[j-1] == "been" || j == i+1) && !aboutOthers(w[max(0, i-4):i]) {
 					return true
 				}
 			case "invite", "inviting", "invited":
@@ -524,6 +525,21 @@ func declines(w []string) bool {
 		}
 	}
 	return false
+}
+
+// aboutOthers: the words before a negation make other candidates its subject
+// ("candidates who have not been selected"), not the reader.
+func aboutOthers(w []string) bool {
+	others := false
+	for _, t := range w {
+		switch t {
+		case "candidates", "applicants", "those", "who":
+			others = true
+		case "you", "your", "application":
+			others = false
+		}
+	}
+	return others
 }
 
 func wordHasAny(t string, stems ...string) bool {

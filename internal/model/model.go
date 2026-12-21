@@ -195,15 +195,18 @@ type Company struct {
 
 // Job is the normalized posting as stored and shown in the detail pane.
 type Job struct {
-	ID              int64          `json:"id"`
-	CanonicalKey    string         `json:"canonicalKey"`
-	Source          ATS            `json:"source"`
-	SourceID        string         `json:"sourceId"`
-	URL             string         `json:"url"`
-	ApplyURL        string         `json:"applyUrl"`
-	Title           string         `json:"title"`
-	Company         string         `json:"company"`
-	CompanySlug     string         `json:"companySlug"`
+	ID           int64  `json:"id"`
+	CanonicalKey string `json:"canonicalKey"`
+	Source       ATS    `json:"source"`
+	SourceID     string `json:"sourceId"`
+	URL          string `json:"url"`
+	ApplyURL     string `json:"applyUrl"`
+	Title        string `json:"title"`
+	Company      string `json:"company"`
+	CompanySlug  string `json:"companySlug"`
+	// EmployerSlug keys the watchlist, card and notes of the employer. It differs
+	// from CompanySlug for jobs of a platform or feed. Set by GetJob.
+	EmployerSlug    string         `json:"employerSlug"`
 	Department      string         `json:"department"`
 	LocationText    string         `json:"locationText"`
 	City            string         `json:"city"`

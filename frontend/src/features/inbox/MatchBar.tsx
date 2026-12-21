@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
-import { MatchService, model, type MatchStatus } from "../../lib/api";
+import { MatchService, model, type MatchStatus, type profile } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { errText } from "../../lib/errors";
@@ -11,6 +11,9 @@ interface Props {
   filter: model.JobFilter;
   setFilter: (f: model.JobFilter) => void;
   progress: model.MatchProgress;
+  /** The inbox is on screen; the profile and threshold may have changed meanwhile. */
+  active: boolean;
+  profile: profile.Profile | null;
   selectedId: number | null;
   onOpenProfile: () => void;
   /** Called after a run was started or finished so the list refetches. */
@@ -22,7 +25,7 @@ interface Props {
  * job (with a confirmation that states what is sent to the provider), the
  * "Sadece bana uygun" quick filter, progress, and the stale-profile banner.
  */
-export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfile, onChanged }: Props) {
+export function MatchBar({ filter, setFilter, progress, active, profile, selectedId, onOpenProfile, onChanged }: Props) {
   const t = useT();
   const [status, setStatus] = useState<MatchStatus | null>(null);
   const [confirm, setConfirm] = useState<number | null>(null);
@@ -30,11 +33,13 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
   const [busy, setBusy] = useState(false);
   // The confirmed count belongs to the filter it was asked for.
   useEffect(() => setConfirm(null), [filter]);
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
 
   // Refresh the counts when a run ends or the profile might have changed.
   useEffect(() => {
     if (!progress.active) MatchService.Status().then(setStatus).catch(() => {});
-  }, [progress.active, progress.summary]);
+  }, [progress.active, progress.summary, active, profile]);
 
   const report = (text: string) => {
     setMsg(text);
@@ -44,7 +49,11 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
   const ask = () => {
     setBusy(true);
     MatchService.CountFiltered(filter)
-      .then((n) => (n === 0 ? report(t("inbox.match.noJobs")) : setConfirm(n)))
+      .then((n) => {
+        if (filterRef.current !== filter) return; // counted for an older filter
+        if (n === 0) report(t("inbox.match.noJobs"));
+        else setConfirm(n);
+      })
       .catch((e) => report(errText(e)))
       .finally(() => setBusy(false));
   };

@@ -235,10 +235,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     setFilter(f);
   }, [viewRequest, baseline]);
 
-  // Jump to a job picked in the palette: narrow the list to it so it is loaded.
-  useEffect(() => {
-    if (!focusJob) return;
-    wanted.current = { id: focusJob.id, until: Date.now() + 4000 };
+  // Narrow the list to one job so that it is loaded, and select it.
+  const showJob = useCallback((id: number, title: string) => {
+    wanted.current = { id, until: Date.now() + 4000 };
     // Override every filter that could hide the job: closed, stale, hidden, any user
     // state and suspicious-flagged postings. Callers (Insights, Today, palette)
     // may not know the job's current state, so all states are listed explicitly.
@@ -247,13 +246,18 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
       hideClosed: false,
       hideSuspicious: false,
       hideStale: false,
-      query: focusJob.title,
+      query: title,
       states: Object.values(model.UserState).filter((v) => v !== ""),
     };
-    setQuery(focusJob.title);
+    setQuery(title);
     setFilter(f as model.JobFilter);
-    setSelectedId(focusJob.id);
-  }, [focusJob]);
+    setSelectedId(id);
+  }, []);
+
+  // Jump to a job picked in the palette.
+  useEffect(() => {
+    if (focusJob) showJob(focusJob.id, focusJob.title);
+  }, [focusJob, showJob]);
 
   // Debounce free text into the filter.
   useEffect(() => {
@@ -414,7 +418,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         case "o":
         case "Enter":
           // Enter on a focused button or link presses that control.
-          if (e.key === "Enter" && (e.target as HTMLElement).closest?.("button, a, [role=button]")) break;
+          if (e.key === "Enter" && (e.target as HTMLElement).closest?.("button, a, summary, [role=button]")) break;
           if (selected) JobService.GetJob(selected.id).then((j) => openExternal(j.url));
           break;
       }
@@ -534,11 +538,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
               reload();
               setDetailVersion((v) => v + 1);
             }}
-            onAdded={(id) => {
-              setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
-              setQuery("");
-              wanted.current = { id, until: Date.now() + 4000 }; // not in the list until the refetch
-              setSelectedId(id);
+            onAdded={(id, title) => {
+              showJob(id, title);
               reload();
             }}
           />
@@ -546,6 +547,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             filter={filter}
             setFilter={setFilter}
             progress={matching}
+            active={active}
+            profile={userProfile}
             selectedId={selectedId}
             onOpenProfile={onOpenProfile}
             onChanged={() => {

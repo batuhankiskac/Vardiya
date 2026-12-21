@@ -45,7 +45,7 @@ func (s *Store) InsightRows(ctx context.Context, companySlug string) ([]InsightR
 		FROM jobs j WHERE j.id NOT IN (SELECT job_id FROM job_merges)`
 	var args []any
 	if companySlug != "" {
-		q += ` AND j.company_slug = ?`
+		q += ` AND ` + employerExpr + ` = ?`
 		args = append(args, companySlug)
 	}
 	q += ` ORDER BY j.first_seen_at DESC, j.id DESC`
@@ -219,9 +219,9 @@ type CompanyTransitionRow struct {
 // job_state_history to_state. Jobs without history still carry their current
 // state.
 func (s *Store) CompanyReachedStates(ctx context.Context, slug string) (map[int64][]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_state FROM jobs j WHERE j.company_slug = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_state FROM jobs j WHERE `+employerExpr+` = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		UNION ALL
-		SELECT h.job_id, h.to_state FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE j.company_slug = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
+		SELECT h.job_id, h.to_state FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE `+employerExpr+` = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY 1, 2`, slug, slug)
 	if err != nil {
 		return nil, err
@@ -261,7 +261,7 @@ func (s *Store) CompanyTransitions(ctx context.Context, slug string, limit int) 
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT h.job_id, j.title, h.from_state, h.to_state, h.at
 		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
-		WHERE j.company_slug = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
+		WHERE `+employerExpr+` = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY h.at DESC, h.id DESC LIMIT ?`, slug, limit)
 	if err != nil {
 		return nil, err

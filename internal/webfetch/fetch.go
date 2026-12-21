@@ -13,8 +13,12 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+
+	"golang.org/x/net/html/charset"
+	"golang.org/x/text/encoding/charmap"
 )
 
 // Doer is the HTTP client abstraction (same shape as sources.Doer).
@@ -138,19 +142,44 @@ func (f *Fetcher) Allowed(ctx context.Context, rawURL string) (bool, error) {
 }
 
 func (f *Fetcher) get(ctx context.Context, rawURL string) ([]byte, int, error) {
+	b, status, _, err := f.getTyped(ctx, rawURL)
+	return b, status, err
+}
+
+func (f *Fetcher) getTyped(ctx context.Context, rawURL string) (body []byte, status int, contentType string, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5")
 	req.Header.Set("Accept-Language", "tr,en;q=0.8")
 	resp, err := f.Client.Do(req)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(io.LimitReader(resp.Body, maxPage))
-	return b, resp.StatusCode, err
+	return b, resp.StatusCode, resp.Header.Get("Content-Type"), err
+}
+
+// toUTF8 decodes a page by its declared charset. An undeclared one that is not
+// UTF-8 is taken as windows-1254, the usual one of older Turkish sites.
+func toUTF8(b []byte, contentType string) string {
+	if utf8.Valid(b) {
+		return string(b)
+	}
+	enc, name, certain := charset.DetermineEncoding(b, contentType)
+	if name == "utf-8" {
+		return strings.ToValidUTF8(string(b), "\ufffd")
+	}
+	if !certain {
+		enc = charmap.Windows1254
+	}
+	out, err := enc.NewDecoder().Bytes(b)
+	if err != nil {
+		return strings.ToValidUTF8(string(b), "\ufffd")
+	}
+	return string(out)
 }
 
 // FetchPage downloads an HTML page after the robots.txt check. 404/410
@@ -165,11 +194,11 @@ func (f *Fetcher) FetchPage(ctx context.Context, rawURL string) (Page, error) {
 }
 
 func (f *Fetcher) fetchNoRobots(ctx context.Context, rawURL string) (Page, error) {
-	b, status, err := f.get(ctx, rawURL)
+	b, status, ctype, err := f.getTyped(ctx, rawURL)
 	if err != nil {
 		return Page{}, err
 	}
-	pg := Page{URL: rawURL, Status: status, HTML: string(b)}
+	pg := Page{URL: rawURL, Status: status, HTML: toUTF8(b, ctype)}
 	switch {
 	case status == http.StatusNotFound || status == http.StatusGone:
 		return pg, ErrGone

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, AlertCircle, Plus } from "lucide-react";
+import { confirmAction } from "../../lib/confirm";
 import { SourceService, model, type YouthallInfo } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
@@ -63,8 +64,8 @@ export function SourcesPage({ progress }: Props) {
       .then(load)
       .catch((e) => setError(String(e)));
 
-  const remove = (r: model.SourceStatus) => {
-    if (!window.confirm(t("sources.page.confirmRemove", { name: r.company.name }))) return;
+  const remove = async (r: model.SourceStatus) => {
+    if (!(await confirmAction(t("sources.page.confirmRemove", { name: r.company.name }), t("common.delete")))) return;
     SourceService.RemoveCompany(r.company.slug)
       .then(load)
       .catch((e) => setError(String(e)));

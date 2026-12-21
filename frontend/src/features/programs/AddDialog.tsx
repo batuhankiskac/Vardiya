@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
@@ -9,7 +9,7 @@ import { useT } from "../../i18n";
 import { ProgramsService, ProgramType, monthLongName, programTypes, typeLabel } from "./api";
 
 /** "Program ekle": from a Youthall page URL or by hand. */
-export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (id: number) => void }) {
+export function AddDialog({ open, onClose, onAdded, onLate }: { open: boolean; onClose: () => void; onAdded: (id: number) => void; /** Added after the dialog was cancelled: refresh the list only. */ onLate: () => void }) {
   const t = useT();
   const typeOptions = programTypes.map((value) => ({ value, label: typeLabel(value) }));
   const monthOptions = [{ value: "0", label: t("programs.add.monthUnknown") }, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: monthLongName(i) }))];
@@ -22,28 +22,36 @@ export function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const seq = useRef(0); // ignores the result of a cancelled request
+  const close = () => {
+    seq.current++;
+    setBusy(false);
+    onClose();
+  };
   const done = (id: number) => {
     onAdded(id);
     setUrl("");
     setCompany("");
     setName("");
     setLink("");
-    onClose();
+    close();
   };
   const run = (fn: () => Promise<number>) => {
+    const my = ++seq.current;
     setBusy(true);
     setError("");
     fn()
       .then((id) => {
         toast(t("programs.add.added"), "success");
-        done(id);
+        if (my === seq.current) done(id);
+        else onLate();
       })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .catch((e) => my === seq.current && setError(errText(e)))
+      .finally(() => my === seq.current && setBusy(false));
   };
 
   return (
-    <Dialog open={open} title={t("programs.add.title")} onClose={onClose}>
+    <Dialog open={open} title={t("programs.add.title")} onClose={close}>
       <div className="space-y-4 text-[13px]">
         <div className="space-y-1.5">
           <label className="text-[12px] text-muted">{t("programs.add.urlLabel")}</label>

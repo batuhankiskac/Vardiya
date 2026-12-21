@@ -80,7 +80,8 @@ var (
 	reHNHybrid   = regexp.MustCompile(`\bhybrid\b`)
 	reHNNoIntern = regexp.MustCompile(`\b(no|not|cannot|can't|don't|aren't|unable)\b([^.!?;|,]{0,40}?)\b(interns?|internships?)\b( welcome)?`)
 	// reHNOther: the negation before it is about something else.
-	reHNOther    = regexp.MustCompile(`\b(but|remote|wait|only|just|need(ed)?|requires?|degree)\b|:| [-–—] `)
+	reHNOther    = regexp.MustCompile(`\b(but|remote|wait|only|just|needed|requires?|degree)\b`)
+	reHNPart     = regexp.MustCompile(`:| [-–—] `)
 	reHNIntern   = regexp.MustCompile(`\b(intern|interns|internship|internships|summer analyst|co-op)\b`)
 	reHNTags     = regexp.MustCompile(`(?s)<[^>]*>`)
 	reHNParaSplt = regexp.MustCompile(`(?i)<p>`)
@@ -90,6 +91,10 @@ var (
 // dropNoInterns removes "we do not hire interns" from folded text.
 func dropNoInterns(s string) string {
 	return reHNNoIntern.ReplaceAllStringFunc(s, func(m string) string {
+		if cut := reHNPart.FindAllStringIndex(m, -1); cut != nil {
+			i := cut[len(cut)-1][1] // "no recruiters - no interns"
+			return m[:i] + dropNoInterns(m[i:])
+		}
 		if reHNOther.MatchString(m) || strings.HasSuffix(m, " welcome") {
 			return m
 		}

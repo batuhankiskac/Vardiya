@@ -35,6 +35,7 @@ import { useBackgroundToasts } from "./lib/useBackgroundToasts";
 import { emitCommand, useCommand, type CommandName } from "./lib/commands";
 import { currentTheme, setTheme, themeLabels, type Theme } from "./lib/theme";
 import { Toaster, toast } from "./lib/toast";
+import { ConfirmHost } from "./lib/confirm";
 import { errText } from "./lib/errors";
 import { StatusBar } from "./components/StatusBar";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
@@ -443,6 +444,7 @@ export default function App() {
           if (landToday) go("today");
         }}
       />
+      <ConfirmHost />
       <Toaster />
     </div>
   );

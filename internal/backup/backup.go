@@ -450,6 +450,11 @@ func ApplyPending(dataDir string) (string, error) {
 		return "reset", os.Remove(flag)
 	}
 
+	if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) && isRegular(dbPath+".moved") {
+		if err := os.Rename(dbPath+".moved", dbPath); err != nil { // stopped inside movable
+			return "", err
+		}
+	}
 	pending := filepath.Join(dataDir, pendingDir)
 	_ = os.RemoveAll(pending + partSuffix) // left by an interrupted import
 	if _, err := os.Stat(filepath.Join(pending, dbName)); err != nil {
@@ -458,6 +463,13 @@ func ApplyPending(dataDir string) (string, error) {
 	// A damaged copy (power loss) must not replace the live database.
 	if err := checkDB(filepath.Join(pending, dbName)); err != nil {
 		return "", errors.Join(err, os.RemoveAll(pending))
+	}
+	// A locked database (Windows: another program has it open) must be noticed
+	// before anything else is replaced.
+	if _, err := os.Stat(dbPath); err == nil {
+		if err := movable(dbPath); err != nil {
+			return "", err
+		}
 	}
 	// The database moves last: while it is staged, a restore that failed half
 	// way (a file open in another program) is finished at the next launch. So
@@ -506,6 +518,24 @@ func ApplyPending(dataDir string) (string, error) {
 		return "", err
 	}
 	return "restore", os.RemoveAll(pending)
+}
+
+// movable checks that the live database file can be replaced.
+func movable(p string) error {
+	if !isRegular(p) {
+		return fmt.Errorf("%s is not a file", p)
+	}
+	f, err := os.OpenFile(p, os.O_RDWR, 0)
+	if err != nil {
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(p, p+".moved"); err != nil {
+		return err
+	}
+	return os.Rename(p+".moved", p)
 }
 
 // removeVariants clears the active pointer and named variant directory.

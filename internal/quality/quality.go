@@ -109,7 +109,7 @@ var suspiciousRules = []rule{
 // posting says that there is none. Each pattern is tied to the fee itself.
 var (
 	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)`)
-	feeDenied   = regexp.MustCompile(`\b((talep|kabul) (edilmez|edilmemekte\w*|edilmeyecek\w*|etmez|etmeyiz|etmiyoruz|etmemekte\w*)|istenmez|istenmemekte\w*|istemez|istemeyiz|istemiyoruz|alinmaz|alinmamakta\w*|almiyoruz|almayiz|yoktur|yok|gerekmez|gerekmemekte\w*|(is|are) (not|never) (required|charged|asked|needed|requested))\b`)
+	feeDenied   = regexp.MustCompile(`\b((talep|kabul) (edilmez|edilmemekte\w*|edilmeyecek\w*|etmez|etmeyiz|etmiyoruz|etmemekte\w*)|istenmez|istenmemekte\w*|istemez|istemeyiz|istemiyoruz|alinmaz|alinmamakta\w*|almiyoruz|almayiz|yoktur|yok|gerekmez|gerekmemekte\w*|(gerekli|zorunlu)\w* degil\w*|(is|are) (not|never) (required|charged|asked|needed|requested))\b`)
 	feeNegated  = regexp.MustCompile(`\b(never|not|no|without|don't|won't|doesn't)\b[^,;]{0,45}$`)
 )
 
@@ -118,7 +118,7 @@ var (
 	feeRefused = regexp.MustCompile(`\b(never|not|don't|won't|doesn't)( ever)? (ask|charge|request|demand|collect)\b`)
 	feeBut     = regexp.MustCompile(`\b(but|only|just|except)\b`)
 	// feeVerb: the clause has said what happens with the fee.
-	feeVerb = regexp.MustCompile(`\b(alinir|alinacak\w*|alinmaktadir|gerekli\w*|gerekir|gerekmektedir|odenir|odenecek\w*|talep edilir|istenir|zorunlu\w*|required)\b`)
+	feeVerb = regexp.MustCompile(`\b(alinir|alinacak\w*|alinmaktadir|gerekli\w*|gerekir|gerekmektedir|odenecek\w*|talep edilir|istenir|zorunlu\w*|required)\b`)
 	// feeToThem: the company is who gets the money.
 	feeToThem = regexp.MustCompile(`hesab(i|ina|imiza)\b|\b(odenmeli|odemeli|odemeniz|odenmesi)`)
 	// feeList starts the next item of a list of fees, or its verb.

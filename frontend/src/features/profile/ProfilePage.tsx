@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, FileUp, Languages, Loader2, Plus, RotateCcw, Save, Trash2, Wand2 } from "lucide-react";
+import { confirmAction } from "../../lib/confirm";
 import { ProfileService, profile, type ProfileDoc, type SaveResult, type YAMLCheck } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -173,9 +174,9 @@ export function ProfilePage() {
     }
   };
 
-  const switchVariant = (slug: string) => {
+  const switchVariant = async (slug: string) => {
     if (!slug || slug === activeSlug || variantBusy) return;
-    if (dirty && !window.confirm(t("profile.page.confirmSwitch"))) return;
+    if (dirty && !(await confirmAction(t("profile.page.confirmSwitch"), t("common.continue")))) return;
     setVariantBusy(true);
     setMsg("");
     ProfileService.SetActiveVariant(slug)
@@ -214,9 +215,9 @@ export function ProfilePage() {
       .finally(() => setVariantBusy(false));
   };
 
-  const removeVariant = (slug: string) => {
+  const removeVariant = async (slug: string) => {
     if (!slug || slug === "main" || variantBusy) return;
-    if (!window.confirm(t("profile.page.confirmDelete", { slug }))) return;
+    if (!(await confirmAction(t("profile.page.confirmDelete", { slug }), t("common.delete")))) return;
     setVariantBusy(true);
     setMsg("");
     setVariantError("");
@@ -246,8 +247,8 @@ export function ProfilePage() {
 
   const revert = () => ProfileService.Get().then(adopt).then(() => setMsg(loadError ? "" : t("profile.page.reverted")));
 
-  const loadExample = () => {
-    if (dirty && !window.confirm(t("profile.page.confirmExample"))) return;
+  const loadExample = async () => {
+    if (dirty && !(await confirmAction(t("profile.page.confirmExample"), t("common.continue")))) return;
     ProfileService.Example()
       .then((d) => {
         setDraft(clone(d.profile!));

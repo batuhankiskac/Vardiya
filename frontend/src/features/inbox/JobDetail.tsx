@@ -268,7 +268,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
     };
   }, [jobId, version, local]);
 
-  const watchSlug = job?.companySlug ?? "";
+  const watchSlug = job?.employerSlug ?? "";
   const watched = watchState.slug === watchSlug && watchState.watched;
   const watchLoading = !!watchSlug && (watchState.slug !== watchSlug || watchLoadingSlug === watchSlug);
   const watchBusy = watchBusySlug === watchSlug;
@@ -321,8 +321,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   }, [jobId]);
 
   const toggleWatch = () => {
-    if (!job || !job.companySlug || watchBusy || watchLoading) return;
-    const slug = job.companySlug;
+    if (!job || !job.employerSlug || watchBusy || watchLoading) return;
+    const slug = job.employerSlug;
     const name = job.company || slug;
     const next = !watched;
     const seq = ++watchSeq.current;
@@ -396,7 +396,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               <span className="font-semibold">{job.company}</span>
               {job.department && <span className="text-muted">{job.department}</span>}
-              {job.companySlug && (
+              {job.employerSlug && (
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                   <Button
                     size="sm"

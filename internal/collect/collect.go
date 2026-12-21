@@ -224,9 +224,20 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	started := c.now()
 	startedAt := model.FormatTime(started)
 	rec := store.FetchRecord{StartedAt: startedAt}
+	cfg := co // before Adjust
+	if cur, err := c.store.Company(ctx, co.Slug); err == nil {
+		cfg = cur
+	}
 	defer func() {
 		rec.DurationMs = c.now().Sub(started).Milliseconds()
 		rec.Err = err
+		if err != nil && ctx.Err() != nil {
+			return // stopped by the user or by quitting: not the source's fault
+		}
+		if now, cerr := c.store.Company(context.WithoutCancel(ctx), co.Slug); cerr == nil &&
+			(!slices.Equal(now.Keywords, cfg.Keywords) || !slices.Equal(now.Queries, cfg.Queries)) {
+			rec.ETag, rec.LastModified = "", "" // fetched with the old filter: a 304 must not hide the rest
+		}
 		// Health bookkeeping must not be lost because the run was cancelled.
 		_ = c.store.RecordFetch(context.WithoutCancel(ctx), co.Slug, rec)
 	}()

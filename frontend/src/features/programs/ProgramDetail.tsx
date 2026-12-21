@@ -6,13 +6,14 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
+import { formatDate } from "../../lib/format";
 import { dragStyle, isMac, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
 import { openExternal } from "../inbox/JobDetail";
 import { useT } from "../../i18n";
 import { DateSelect } from "../tracker/DateFields";
 import { ProgramsService, typeLabel, type ProgramView } from "./api";
-import { dayLabel } from "./dates";
+
 import { EligibilityBadge, StatusBadge, windowText } from "./ListView";
 
 /** Side panel: facts, window, tracking controls and the "Has it opened?" check. */
@@ -145,7 +146,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
                     <RefreshCw size={13} className={busy ? "animate-spin" : ""} /> {t("programs.detail.checkNow")}
                   </Button>
                 </div>
-                {it.tracking.checkedAt && <p className="text-[12px] text-muted">{t("programs.detail.lastCheck", { date: dayLabel(it.tracking.checkedAt.slice(0, 10), true) })}</p>}
+                {it.tracking.checkedAt && <p className="text-[12px] text-muted">{t("programs.detail.lastCheck", { date: formatDate(it.tracking.checkedAt) })}</p>}
                 {it.tracking.status === "open" && it.tracking.applyUrl && (
                   <Button size="sm" variant="primary" onClick={() => openExternal(it.tracking.applyUrl)}>
                     <ExternalLink size={12} /> {t("programs.detail.apply")}

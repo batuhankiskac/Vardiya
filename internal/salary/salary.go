@@ -114,7 +114,7 @@ var (
 	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*(₺|\$|€|£)?\s*\d+[.,]?\d{3}`)
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign-?\s?on|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
-	reSignOnNext = regexp.MustCompile(`^\D{0,8}sign-?\s?on(\s+(bonus|ikramiye)\w*)?\W*\d`)
+	reSignOnNext = regexp.MustCompile(`^\D{0,8}sign-?\s?on(\s+(bonus|ikramiye)\w*)?[\s:=~₺$€£]*\d`)
 	reIncluded   = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
 	// reDirect: only a currency or net/gross stands between amount and word.
 	reDirect = regexp.MustCompile(`^\s*((₺|\$|€|£|tl|try|lira|eur|euro|usd|gbp|net|brut|gross)\s*)*$`)

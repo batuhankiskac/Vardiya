@@ -440,7 +440,7 @@ func (s *Store) UpsertJobs(ctx context.Context, seenAt string, jobs []model.Job)
 	listed := listedKeys(jobs)
 	for i := range jobs {
 		j := &jobs[i]
-		if err := followRetitle(ctx, tx, j, listed); err != nil {
+		if err := followRetitle(ctx, tx, j, listed, seenAt); err != nil {
 			return nil, 0, err
 		}
 		id, ins, err := upsertJob(ctx, tx, j, seenAt)

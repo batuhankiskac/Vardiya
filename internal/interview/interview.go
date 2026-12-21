@@ -533,7 +533,7 @@ func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, err
 	if job.CompanySlug != "" {
 		if cs, err := e.Store.Companies(ctx); err == nil {
 			for _, co := range cs {
-				if co.Slug == job.CompanySlug {
+				if co.Slug == job.EmployerSlug {
 					if strings.TrimSpace(co.Name) != "" {
 						name = co.Name
 					}
@@ -542,7 +542,7 @@ func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, err
 				}
 			}
 		}
-		n, err := e.Store.CompanyNotes(ctx, job.CompanySlug)
+		n, err := e.Store.CompanyNotes(ctx, job.EmployerSlug)
 		if err != nil {
 			return "", err
 		}

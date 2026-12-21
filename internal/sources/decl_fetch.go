@@ -15,6 +15,8 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
+
+	"golang.org/x/net/html/charset"
 )
 
 // Declarative is the adapter of one YAML-defined source. One instance exists
@@ -362,8 +364,10 @@ type rssItem struct{ n *xmlNode }
 
 // rssItems parses RSS 2.0 (<item>) and Atom (<entry>) into items.
 func rssItems(body []byte) ([]declItem, error) {
+	body = bytes.TrimPrefix(body, []byte("\xef\xbb\xbf"))
 	dec := xml.NewDecoder(bytes.NewReader(body))
 	dec.Strict = false
+	dec.CharsetReader = charset.NewReaderLabel
 	if t := bytes.TrimSpace(body); len(t) == 0 || t[0] != '<' {
 		return nil, i18n.Errorf("sources.decl.notXml")
 	}

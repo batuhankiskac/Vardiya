@@ -227,7 +227,7 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 	for _, j := range individual {
 		name := watchedJobName(j)
 		key := watchNotifyKey(j.ID)
-		if err := s.Notify(key, "Yeni ilan: "+name, watchedJobBody(j, name)); err != nil {
+		if err := s.Notify(key, i18n.L("svc.watchNewJob", name), watchedJobBody(j, name)); err != nil {
 			slog.Warn("watchlist notification failed", "job", j.ID, "err", err)
 			failed = true
 			continue

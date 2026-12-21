@@ -222,6 +222,36 @@
 | FE-43 | PackageScreen | STATE | Missed sibling of FE-34: a running rewrite was lost on leaving the screen, and old text could be saved over it | fixed | reading; FE-34 harness cases still pass |
 | FE-44 | StrengthenDialog | STATE | Regression of FE-36: kept answers could be applied to another profile variant or to deleted bullets | fixed | reading |
 | FE-45 | InterviewDialog | BND | Regression of FE-36: an answer over 4000 characters stayed 'unsaved' forever | fixed | reading |
+| FE-46 | SourcesPage, ProfilePage, InterviewDialog | CONTRACT | window.confirm has no handler in the macOS webview and answers no: removing a company, deleting a variant, regenerating or deleting interview prep did nothing | fixed | scratch browser harness, case V1; Wails 3.1.0 source; not run on a Mac |
+| FE-47 | ExtractBar, MatchBar | STATE | Remaining race of FE-5: the paid-run confirmation could show the count of another filter | fixed | scratch browser harness, case U7 |
+| FE-48 | MatchBar | STATE | Matching stayed disabled after the profile was created, until a restart | fixed | scratch browser harness, case U2 |
+| FE-49 | CompanyDialog | STATE | Missed sibling of FE-36: typed company notes lost on Escape | fixed | scratch browser harness, case U3 |
+| FE-50 | InboxPage | STATE | A job added by URL that a filter hides was replaced on screen by another job | fixed | scratch browser harness, case U4 |
+| FE-51 | EmailImportDialog, programs AddDialog | STATE | Missed siblings of FE-29: a cancelled request filled or closed the reopened dialog | fixed | scratch browser harness, case U5, U6 |
+| FE-52 | useJobs | STATE | The list stopped at 200 rows when a refresh discarded the next page | fixed | scratch browser harness, case U12 |
+| FE-53 | TableView, TodayPage, ProgramDetail, InboxPage | BND | Turkish names sorted after Z; raw source ids; last check on the UTC day; Enter on a summary opened the posting | fixed | scratch browser harness, case U8-U11 |
+| SV-13 | watchlist, company card, notes, interview | CONTRACT | Following or taking notes on an employer from a platform posting applied to every employer of that platform (migration 1231) | fixed | zz_bughunt_r10b_test.go, zz_bughunt_r10d_test.go |
+| IM-1 | profile importcv.go | STATE | After a promotion a re-imported CV put bullets into the wrong job or skipped the new one | fixed | zz_bughunt_r10b_test.go |
+| IM-2 | profile importcv.go | BND | A bullet saying 5 was accepted for a CV that says 15 | fixed | zz_bughunt_r10b_test.go |
+| SR-13 | greenhouse, ashby, workable, recruitee, smartrecruiters | ERR | A 200 answer without a list of postings closed every job of the board (class of CO-2) | fixed | zz_bughunt_r10b_test.go |
+| SR-14 | smartrecruiters.go | ERR | An empty page before the total was accepted; one posting taken down failed the whole board | fixed | zz_bughunt_r10b_test.go |
+| SR-15 | decl_fetch.go rssItems | BND | Feeds with a byte order mark or a Turkish charset could not be read | fixed | zz_bughunt_r10d_test.go |
+| WF-9 | webfetch FetchPage | BND | Pages that are not UTF-8 were stored with unreadable Turkish letters | fixed | zz_bughunt_r10d_test.go |
+| ST-15 | store MarkNotified | STATE | Follow-up and program reminders were sent again after 60 days | fixed | zz_bughunt_r10b_test.go |
+| YH-1 | youthall.go | STATE | After one failed refresh a removed Youthall posting was never closed | fixed | zz_bughunt_r10b_test.go |
+| ST-16 | store upsertJob | STATE | A feed copy replaced the text and links of the employer's own posting | fixed | zz_bughunt_r10b_test.go |
+| CO-7 | collect normalize.go | BND | Postings of different employers on ISKUR with the same title became one job | fixed | zz_bughunt_r10b_test.go |
+| CO-8 | collect collect.go | CONC | A filter changed during a fetch was ignored until the board changed; quitting marked sources as failing | fixed | zz_bughunt_r10b_test.go |
+| CO-9 | collect normalize.go | BND | Table cells glued together; 'Contract Manager' stored as contract work; city and country from different places; Turkish city names without their dotted I | fixed | zz_bughunt_r10b_test.go |
+| SV-14 | services, variants.go | CONTRACT | Turkish texts in the English UI | fixed | zz_bughunt_r10b_test.go |
+| ST-17 | store followRetitle | STATE | Regressions of ST-10: a retitled posting kept the analysis, score and city of the old one; not followed after a repost | fixed | zz_bughunt_r10a_test.go |
+| BR-3 | backup ApplyPending | ERR | Regression of BR-2: with a locked database, profile and packages were replaced first | fixed | zz_bughunt_r10a_test.go |
+| EM-26 | emailimport response.go | BND | Regression of EM-24: common rejections missed, one read as an interview | fixed | zz_bughunt_r10a_test.go |
+| SA-7 | salary.go | BND | Regression of SA-6: a sign-on bonus before the salary was read as the salary | fixed | zz_bughunt_r10a_test.go |
+| SR-16 | hackernews.go | BND | Regression of SR-12: 'We don't need interns' marked as internship | fixed | zz_bughunt_r10a_test.go |
+| QU-6 | quality.go | BND | Regression of QU-5: 'fee not required' flagged | fixed | zz_bughunt_r10a_test.go |
+| AU-9 | autopilot rerank | STATE | Regression of AU-7: a posting whose scoring always times out was retried without limit | fixed | zz_bughunt_r10a_test.go |
+| PG-6 | programs Reminders | STATE | Regression of PG-5: a program that opened early was announced twice | fixed | zz_bughunt_r10a_test.go |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -261,6 +291,9 @@
 | Test wraps an error by hand that production never wraps | 1 | use the real adapter with httptest; llm.FaultOf |
 | Files staged under the name that means ready | 1 | unpack to .part, rename last |
 | Narrow wording fix tested only in the direction of the report | 6 | each wording change needs both a positive and a negative table |
+| Browser dialog functions that the webview does not implement | 6 | lib/confirm.tsx; no window.confirm, alert or prompt in frontend/src |
+| Source slug used as the employer | 6 | store.employerExpr |
+| Missing list read as an empty list | 5 | errNoList |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -284,6 +317,7 @@
 | 7 | round 6 diff, autopilot, remind, services, sources and settings screens, onboarding | 30 | 30 | 0 | 5 high | 3 reviewers |
 | 8 | round 7 diff, apply, profile, store, email, quality, salary, services, frontend | 29 | 29 | 0 | 0 critical, 4 high | 3 reviewers |
 | 9 | round 8 diff, migrations, backup, end-to-end flows, llm, insights, interview, programs, sources, fuzzing (11 targets), -race | 27 | 27 | 0 | 0 critical, 6 high | 3 reviewers |
+| 10 | round 9 diff, tracker, remind, collect, ATS adapters, youthall, cv import, less-read screens, charset, long fuzz runs | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

@@ -166,14 +166,16 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 	// a single entry is taken for a fault, not for the end of all postings.
 	listed := map[string]bool{KindJob: len(jobsMap) > 0, KindProgram: len(progMap) > 0}
 	for u, st := range known {
-		if !current[u] && listed[st.Kind] && st.Status == "ok" && st.JobID != 0 {
+		if !current[u] && listed[st.Kind] && st.Status != "gone" {
 			if err := c.Store.CloseJobByURL(ctx, Source, u); err != nil {
 				return res, err
 			}
 			st.Status = "gone"
 			st.Lastmod = "" // fetched again if the page comes back, even unchanged
 			_ = c.Store.SaveURLState(ctx, st, "")
-			res.Closed++
+			if st.JobID != 0 {
+				res.Closed++
+			}
 		}
 	}
 
@@ -181,7 +183,7 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
 		}
-		newJob, err := c.fetchOne(ctx, t)
+		newJob, err := c.fetchOne(ctx, t, known[t.url].JobID)
 		res.Fetched++
 		switch {
 		case err == nil:
@@ -250,8 +252,9 @@ func rebase(loc, base string) string {
 	return loc
 }
 
-func (c *Crawler) fetchOne(ctx context.Context, t target) (newJob bool, err error) {
-	st := store.URLState{URL: t.url, Source: Source, Kind: t.kind, Lastmod: t.lastmod, FetchedAt: model.FormatTime(c.now())}
+// fetchOne stores one page; jobID is the job it had so far (0 for a new page).
+func (c *Crawler) fetchOne(ctx context.Context, t target, jobID int64) (newJob bool, err error) {
+	st := store.URLState{URL: t.url, Source: Source, Kind: t.kind, Lastmod: t.lastmod, JobID: jobID, FetchedAt: model.FormatTime(c.now())}
 	pg, err := c.Fetcher.FetchPage(ctx, t.url)
 	if errors.Is(err, webfetch.ErrGone) {
 		if cerr := c.Store.CloseJobByURL(ctx, Source, t.url); cerr != nil {

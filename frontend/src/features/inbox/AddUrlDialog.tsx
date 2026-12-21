@@ -10,7 +10,7 @@ import { useT } from "../../i18n";
 interface Props {
   open: boolean;
   onClose: () => void;
-  onAdded: (jobId: number) => void;
+  onAdded: (jobId: number, title: string) => void;
   /** A page finished loading after the dialog was cancelled: refresh the list only. */
   onLate: () => void;
 }
@@ -43,7 +43,7 @@ export function AddUrlDialog({ open, onClose, onAdded, onLate }: Props) {
       .then((r) => {
         if (my !== run.current) return onLate();
         setResult(r);
-        onAdded(r.jobId);
+        onAdded(r.jobId, r.title);
       })
       .catch((e) => my === run.current && setError(errText(e)))
       .finally(() => my === run.current && setBusy(false));

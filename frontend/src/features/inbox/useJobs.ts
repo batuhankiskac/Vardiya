@@ -35,6 +35,8 @@ export function useJobs(filter: model.JobFilter): JobsState {
   const loadingMore = useRef(false);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  // Changes loadMore when a page was thrown away, so that the list asks again.
+  const [discarded, setDiscarded] = useState(0);
   const loadedFilter = useRef<model.JobFilter | null>(null);
 
   const reload = useCallback(() => {
@@ -81,8 +83,10 @@ export function useJobs(filter: model.JobFilter): JobsState {
       .catch((e) => my === seq.current && setError(String(e)))
       .finally(() => {
         loadingMore.current = false;
+        if (my !== seq.current) setDiscarded((n) => n + 1);
       });
-  }, [filter, total]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, total, discarded]);
 
   const patch = useCallback((id: number, change: Partial<model.JobSummary> | null) => {
     setItems((prev) =>

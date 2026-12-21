@@ -19,7 +19,8 @@ type Tracked struct {
 	Tracking Tracking
 }
 
-// openedSince reports whether a live check saw this season open. A page that
+// openedSince reports whether a live check saw this season open (an estimated
+// date can be months off, so callers leave a wide margin). A page that
 // only drops its button keeps the "open" status of the season before.
 func openedSince(t Tracking, from time.Time) bool {
 	if t.Status != StatusOpen {
@@ -65,7 +66,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 			})
 		}
 		state := w.StateAt(now)
-		if state == StateOpen && !open.IsZero() && !openedSince(it.Tracking, open.AddDate(0, 0, -lead)) {
+		if state == StateOpen && !open.IsZero() && !openedSince(it.Tracking, open.AddDate(0, -6, 0)) {
 			out = append(out, tracker.Notice{
 				Key:   fmt.Sprintf("program:open:%d:%s", it.Program.ID, w.Open),
 				Title: i18n.L("programs.openedTitle"),

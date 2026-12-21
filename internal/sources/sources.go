@@ -114,6 +114,10 @@ type HTTPError struct {
 
 func (e *HTTPError) Error() string { return fmt.Sprintf("HTTP %d from %s", e.Status, e.URL) }
 
+// errNoList: a 200 answer without the list of postings (an error object, a new
+// format). Taken for an empty board, it would close every job.
+var errNoList = errors.New("unexpected answer: no list of postings")
+
 // getJSON performs a GET (or POST when body != nil) and decodes JSON into out.
 // It honours validators in req when conditional is true. A 304 returns
 // notModified=true and leaves out untouched.

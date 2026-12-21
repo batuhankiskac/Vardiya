@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from "react";
 import { AlertCircle, Loader2, MessageSquareText, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { confirmAction } from "../../lib/confirm";
 import { InsightsService, interview } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -260,8 +261,8 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
   }, [open, jobId, language]);
 
   const generate = useCallback(
-    (force: boolean) => {
-      if (force && !window.confirm(t("insights.interview.confirmRegenerate"))) return;
+    async (force: boolean) => {
+      if (force && !(await confirmAction(t("insights.interview.confirmRegenerate"), t("common.continue")))) return;
       setBusy(true);
       setError("");
       InsightsService.GenerateInterview(jobId, force, lang)
@@ -275,8 +276,8 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
     [jobId, lang, t],
   );
 
-  const remove = useCallback(() => {
-    if (!window.confirm(t("insights.interview.confirmDelete"))) return;
+  const remove = useCallback(async () => {
+    if (!(await confirmAction(t("insights.interview.confirmDelete"), t("common.delete")))) return;
     setBusy(true);
     setError("");
     InsightsService.DeleteInterview(jobId)

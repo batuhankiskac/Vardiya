@@ -7,6 +7,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -339,8 +340,17 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		var existing *Experience
 		for i := range cur.Experience {
-			if sameName(cur.Experience[i].Company, ex.Company) && sameName(cur.Experience[i].Role, ex.Role) {
-				existing = &cur.Experience[i]
+			x := &cur.Experience[i]
+			if !sameName(x.Company, ex.Company) {
+				continue
+			}
+			if textnorm.Key(x.Role) == textnorm.Key(ex.Role) {
+				existing = x
+				break
+			}
+			// "Senior Accountant" after "Accountant" is a promotion, not the same job.
+			if existing == nil && sameName(x.Role, ex.Role) && ex.Start != "" && x.Start == ex.Start {
+				existing = x
 			}
 		}
 		bl, dropped := verifiedBullets(e.Bullets, hay, cvText)
@@ -366,7 +376,11 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		pr := Project{Name: strings.TrimSpace(e.Name), URL: urlInCV(str(e.URL), cvText), Start: date(e.Start), End: endDate(e.Start, e.End), Tech: techInCV(e.Tech, hay)}
 		var existing *Project
 		for i := range cur.Projects {
-			if sameName(cur.Projects[i].Name, pr.Name) {
+			if textnorm.Key(cur.Projects[i].Name) == textnorm.Key(pr.Name) {
+				existing = &cur.Projects[i]
+				break
+			}
+			if existing == nil && sameName(cur.Projects[i].Name, pr.Name) {
 				existing = &cur.Projects[i]
 			}
 		}
@@ -581,7 +595,7 @@ func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, dropped int) 
 		}
 		bad := false
 		for _, d := range digitsRe.FindAllString(b.Text, -1) {
-			if !strings.Contains(b.Quote, d) {
+			if !slices.Contains(digitsRe.FindAllString(b.Quote, -1), d) {
 				bad = true
 			}
 		}

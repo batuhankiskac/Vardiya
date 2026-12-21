@@ -58,7 +58,7 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 		if j.CompanySlug != companySlug {
 			return res, fmt.Errorf("job %q belongs to %q, not %q", j.Title, j.CompanySlug, companySlug)
 		}
-		if err := followRetitle(ctx, tx, j, listed); err != nil {
+		if err := followRetitle(ctx, tx, j, listed, seenAt); err != nil {
 			return res, err
 		}
 		id, inserted, err := upsertJob(ctx, tx, j, seenAt)
@@ -116,26 +116,72 @@ func listedKeys(jobs []model.Job) map[string]bool {
 
 // followRetitle keeps a job when the employer edits the title or city of its
 // posting: the canonical key is new, but the posting (source, board, id) is
-// the only one of a known job that is not listed under its own key any more.
-// That job takes over the new key, with its state, notes and package.
-func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[string]bool) error {
+// the only live one of a known job that is not listed under its own key any
+// more. That job takes over the new key, with its state, notes and package.
+func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[string]bool, seenAt string) error {
 	if j.SourceID == "" || len(j.Postings) > 1 {
 		return nil
 	}
 	var id int64
-	var key string
-	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key FROM job_sources s JOIN jobs j ON j.id = s.job_id
+	var key, state, fieldSrc string
+	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key, j.user_state, j.field_src FROM job_sources s JOIN jobs j ON j.id = s.job_id
 		WHERE s.source = ? AND s.company_slug = ? AND s.source_id = ?
-		AND NOT EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.rowid <> s.rowid)
+		AND NOT EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.rowid <> s.rowid
+			AND (o.active = 1 OR o.last_seen_at >= s.last_seen_at))
 		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?)`,
-		string(j.Source), j.CompanySlug, j.SourceID, j.CanonicalKey).Scan(&id, &key)
+		string(j.Source), j.CompanySlug, j.SourceID, j.CanonicalKey).Scan(&id, &key, &state, &fieldSrc)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && listed[key] {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE jobs SET canonical_key = ? WHERE id = ?`, j.CanonicalKey, id)
+	if _, err = tx.ExecContext(ctx, `UPDATE jobs SET canonical_key = ? WHERE id = ?`, j.CanonicalKey, id); err != nil {
+		return err
+	}
+	was, is := strings.Split(key, "|"), strings.Split(j.CanonicalKey, "|")
+	if len(was) < 3 || len(is) < 3 || was[1] == is[1] && was[2] == is[2] {
+		return nil // only the form of the key changed
+	}
+	// What was read from the old posting must not outrank the new one. A job the
+	// user works with keeps its analysis; only a new place replaces the old.
+	fresh := state == string(model.StateNew)
+	src := parseFieldSrc(fieldSrc)
+	unset := func(field, empty string) error {
+		if src[field] == SrcUser || src[field] == SrcJSONLD {
+			return nil
+		}
+		delete(src, field)
+		_, err := tx.ExecContext(ctx, `UPDATE jobs SET `+field+` = ? WHERE id = ?`, empty, id)
+		return err
+	}
+	fields := map[string]string{}
+	if was[2] != is[2] {
+		fields["city"], fields["country"] = "", ""
+	}
+	if fresh {
+		fields["employment_type"], fields["remote"] = string(model.EmploymentUnknown), string(model.RemoteUnknown)
+		fields["seniority"], fields["role_category"] = "", ""
+	}
+	for f, empty := range fields {
+		if err := unset(f, empty); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET field_src = ? WHERE id = ?`, encodeFieldSrc(src), id); err != nil {
+		return err
+	}
+	if !fresh {
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET extraction_status = '', extraction_error = '', summary = '', evidence = '',
+		skills_required = NULL, skills_nice = NULL, requirements = NULL, extracted_at = NULL,
+		match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0, match_profile = '', match_hash = '', matched_at = ''
+		WHERE id = ?`, id); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE autopilot_jobs SET stage = 'new', reason = '', pre = 0, attempts = 0, notified_at = '',
+		discovered_at = ?, updated_at = ? WHERE job_id = ?`, seenAt, seenAt, id)
 	return err
 }
 
@@ -258,6 +304,11 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		return 0, false, err
 	}
 	src := parseFieldSrc(cur.src)
+	if j.Source.IsFeed() {
+		if err := keepEmployerPosting(ctx, tx, id, j); err != nil {
+			return 0, false, err
+		}
+	}
 	if j.DescriptionHTML == "" && j.DescriptionText == "" && (cur.descHTML != "" || cur.descText != "") {
 		j.DescriptionHTML, j.DescriptionText = cur.descHTML, cur.descText
 		if cur.language != "" {
@@ -331,6 +382,54 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	return id, false, err
 }
 
+// keepEmployerPosting puts the text and links of the employer's own posting,
+// while that is online, over those of a feed copy. The copy still fills gaps.
+func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
+	rows, err := tx.QueryContext(ctx, `SELECT source FROM job_sources WHERE job_id = ? AND active = 1`, id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	own := false
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return err
+		}
+		own = own || !model.ATS(s).IsFeed()
+	}
+	if err := rows.Err(); err != nil || !own {
+		return err
+	}
+	rows.Close()
+	var c model.Job
+	var source string
+	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, url, apply_url, title, company, department, location_text, city, country,
+		description_html, description_text, salary_text, deadline_at, posted_at FROM jobs WHERE id = ?`, id).Scan(
+		&source, &c.SourceID, &c.URL, &c.ApplyURL, &c.Title, &c.Company, &c.Department, &c.LocationText, &c.City, &c.Country,
+		&c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt); err != nil {
+		return err
+	}
+	if model.ATS(source).IsFeed() {
+		return nil // stored by an older version: the board's next fetch restores it
+	}
+	if len(j.Postings) == 0 {
+		j.Postings = []model.Posting{{Source: j.Source, SourceID: j.SourceID, URL: j.URL, ApplyURL: j.ApplyURL}}
+	}
+	j.Source, j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company = model.ATS(source), c.SourceID, c.URL, c.ApplyURL, c.Title, c.Company
+	for _, f := range []struct {
+		to   *string
+		from string
+	}{{&j.Department, c.Department}, {&j.LocationText, c.LocationText}, {&j.City, c.City}, {&j.Country, c.Country},
+		{&j.DescriptionHTML, c.DescriptionHTML}, {&j.DescriptionText, c.DescriptionText}, {&j.SalaryText, c.SalaryText},
+		{&j.DeadlineAt, c.DeadlineAt}, {&j.PostedAt, c.PostedAt}} {
+		if f.from != "" {
+			*f.to = f.from
+		}
+	}
+	return nil
+}
+
 func indexJob(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM jobs_fts WHERE rowid = ?`, id); err != nil {
 		return err
@@ -364,7 +463,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		salary_min, salary_max, salary_currency, salary_period, salary_net,
 		role_category, summary, COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''),
 		evidence, COALESCE(extracted_at,''), extraction_status, extraction_error, field_src,
-		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`
+		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`, `+employerExpr+`
 		FROM jobs j WHERE id = ?`, id).Scan(
 		&j.ID, &j.CanonicalKey, &src, &j.SourceID, &j.URL, &j.ApplyURL, &j.Title, &j.Company,
 		&j.CompanySlug, &j.Department, &j.LocationText, &j.City, &j.Country, &remote, &et, &j.Seniority,
@@ -373,7 +472,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		&sMin, &sMax, &j.SalaryCurrency, &j.SalaryPeriod, &sNet,
 		&j.RoleCategory, &j.Summary, &skillsReq, &skillsNice, &reqs,
 		&evidence, &j.ExtractedAt, &j.ExtractionStatus, &j.ExtractionError, &fieldSrc,
-		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale)
+		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale, &j.EmployerSlug)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, ErrNotFound
 	}

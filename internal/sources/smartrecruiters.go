@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -83,6 +84,9 @@ func (s *SmartRecruiters) Fetch(ctx context.Context, c Doer, req Request) (Resul
 			if _, _, _, err := getJSON(ctx, c, "GET", u, nil, nil, &list); err != nil {
 				return Result{}, err
 			}
+			if list.Content == nil || len(list.Content) == 0 && offset < list.TotalFound {
+				return Result{}, errNoList // an incomplete listing would close the rest
+			}
 			if list.TotalFound > maxN {
 				return Result{}, fmt.Errorf("smartrecruiters board %q has %d postings (cap %d); narrow it with countries", req.Company.Board, list.TotalFound, maxN)
 			}
@@ -93,7 +97,9 @@ func (s *SmartRecruiters) Fetch(ctx context.Context, c Doer, req Request) (Resul
 				seen[p.ID] = true
 				var d srDetail
 				du := fmt.Sprintf("%s/v1/companies/%s/postings/%s", s.BaseURL, board, url.PathEscape(p.ID))
-				if _, _, _, err := getJSON(ctx, c, "GET", du, nil, nil, &d); err != nil {
+				if _, _, _, err := getJSON(ctx, c, "GET", du, nil, nil, &d); errors.Is(err, ErrBoardNotFound) {
+					continue // taken down since the listing
+				} else if err != nil {
 					return Result{}, err
 				}
 				var desc strings.Builder

@@ -24,6 +24,7 @@ import (
 
 	"modernc.org/sqlite"
 
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -41,7 +42,15 @@ type Store struct {
 func init() {
 	// vardiya_fold(text) is textnorm.Fold, because LIKE only folds ASCII case.
 	// vardiya_key(text) is textnorm.Key: folded words separated by one space.
-	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key} {
+	// vardiya_employer(company) is EmployerSlug, vardiya_feed(ats) is '1' for a
+	// source with postings of many employers under one company slug.
+	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key,
+		"vardiya_employer": employerSlug, "vardiya_feed": func(ats string) string {
+			if manyEmployers(model.ATS(ats)) {
+				return "1"
+			}
+			return "0"
+		}} {
 		sqlite.MustRegisterDeterministicScalarFunction(name, 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
 			switch v := args[0].(type) {
 			case string:

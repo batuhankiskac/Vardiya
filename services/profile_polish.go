@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 
 	"github.com/batuhankiskac/vardiya/internal/apply"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -119,7 +118,7 @@ func (s *ProfileService) StrengthenApply(ctx context.Context, accepted []profile
 		return SaveResult{}, err
 	}
 	if len(ids) == 0 {
-		return SaveResult{}, errors.New("eklenecek madde yok")
+		return SaveResult{}, i18n.NewError("svc.nothingToAdd")
 	}
 	return s.save(ctx, cur), nil
 }

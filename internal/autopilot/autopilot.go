@@ -68,6 +68,10 @@ type Runner struct {
 	// wait until pausedUntil and then ask with one posting; the pause doubles.
 	pausedUntil time.Time
 	failures    int
+	// ranked counts scored jobs, triedAt holds that count before a job's first
+	// call that failed at the provider: see afterRerank.
+	ranked  int
+	triedAt map[int64]int
 }
 
 // Pauses after a provider failure.
@@ -541,6 +545,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		return nil
 	}
 	bg := context.WithoutCancel(ctx)
+	r.ranked += mres.Ranked
 	for _, id := range batch {
 		if err := r.afterRerank(bg, id, mres); err != nil {
 			return err
@@ -576,7 +581,20 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) er
 	case model.MatchFilteredOut:
 		return r.setStage(ctx, id, StageSkipped, "uygunluk filtresi", 0)
 	}
-	if res.Aborted || res.Unjudged > 0 || res.Ranked == 0 && res.Failed == 0 {
+	if !res.Aborted && res.Unjudged > 0 && res.Failed == 1 {
+		// A call that fails while others work is the posting's fault after all.
+		first, tried := r.triedAt[id]
+		if !tried {
+			if r.triedAt == nil {
+				r.triedAt = map[int64]int{}
+			}
+			r.triedAt[id] = r.ranked - res.Ranked
+			return nil
+		}
+		if r.ranked == first {
+			return nil
+		}
+	} else if res.Aborted || res.Unjudged > 0 || res.Ranked == 0 && res.Failed == 0 {
 		return nil // the job was not judged (no provider, rejected key, cancelled): try again later
 	}
 	var attempts int

@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -64,7 +63,7 @@ var reBoard = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$`)
 func userCompany(name string, ats model.ATS, board, region string) (model.Company, error) {
 	name, board, region = strings.TrimSpace(name), strings.TrimSpace(board), strings.ToLower(strings.TrimSpace(region))
 	if !userATS[ats] {
-		return model.Company{}, fmt.Errorf("desteklenmeyen ATS: %q", ats)
+		return model.Company{}, i18n.NewError("svc.unsupportedATS", ats)
 	}
 	if !reBoard.MatchString(board) {
 		return model.Company{}, i18n.NewError("svc.boardNameSlugMayContain")
@@ -101,14 +100,14 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	var dup int
 	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE user_added = 1 AND ats = ? AND board = ? AND region = ?`,
 		string(co.ATS), co.Board, co.Region).Scan(&dup); err == nil && dup > 0 {
-		return "", errors.New("bu pano zaten ekli")
+		return "", i18n.NewError("svc.boardExists")
 	}
 	if have, err := s.store.Company(ctx, co.Slug); err == nil && have.ATS != co.ATS {
 		co.Slug += "-" + string(co.ATS) // the same board name on another platform
 	}
 	if err := s.store.AddUserCompany(ctx, co); err != nil {
 		if errors.Is(err, store.ErrBadSource) {
-			return "", errors.New("bu pano zaten ekli")
+			return "", i18n.NewError("svc.boardExists")
 		}
 		return "", err
 	}

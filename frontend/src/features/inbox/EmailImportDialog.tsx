@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileUp, Loader2, Mail } from "lucide-react";
 import { EmailService, emailimport, type EmailAddSummary, type EmailPreview } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -43,6 +43,8 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   const [preview, setPreview] = useState<EmailPreview | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<EmailAddSummary | null>(null);
+  const [text, setText] = useState(""); // pasted mail; survives a look at the other tab
+  const run = useRef(0); // ignores the result of a cancelled request
 
   const reset = useCallback(() => {
     setPreview(null);
@@ -52,6 +54,9 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   }, []);
 
   const close = () => {
+    run.current++;
+    setBusy("");
+    setText("");
     reset();
     onClose();
   };
@@ -64,26 +69,28 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   };
 
   const read = (job: Promise<EmailPreview>) => {
+    const my = ++run.current;
     setBusy("read");
     setError("");
-    job.then(show)
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(""));
+    job.then((p) => my === run.current && show(p))
+      .catch((e) => my === run.current && setError(errText(e)))
+      .finally(() => my === run.current && setBusy(""));
   };
 
   const add = () => {
     if (!preview) return;
     const items = (preview.candidates ?? []).filter((c) => picked.has(c.key));
     if (items.length === 0) return;
+    const my = ++run.current;
     setBusy("add");
     setError("");
     EmailService.AddCandidates(items)
       .then((r) => {
-        setResult(r);
         if (r.created > 0) onAdded();
+        if (my === run.current) setResult(r);
       })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(""));
+      .catch((e) => my === run.current && setError(errText(e)))
+      .finally(() => my === run.current && setBusy(""));
   };
 
   const candidates = preview?.candidates ?? [];
@@ -105,7 +112,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
           />
 
           {tab === "file" ? (
-            <FileTab busy={busy === "read"} onRead={read} onError={setError} />
+            <FileTab text={text} setText={setText} busy={busy === "read"} onRead={read} onError={setError} />
           ) : (
             <ImapTab busy={busy === "read"} onRead={read} onError={setError} />
           )}
@@ -192,9 +199,8 @@ function CandidateRow({ c, checked, onChange }: { c: emailimport.Candidate; chec
   );
 }
 
-function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise<EmailPreview>) => void; onError: (m: string) => void }) {
+function FileTab({ text, setText, busy, onRead, onError }: { text: string; setText: (s: string) => void; busy: boolean; onRead: (p: Promise<EmailPreview>) => void; onError: (m: string) => void }) {
   const t = useT();
-  const [text, setText] = useState("");
   const [over, setOver] = useState(false);
   const [tooBig, setTooBig] = useState<string[]>([]); // files left out of the last drop
 
