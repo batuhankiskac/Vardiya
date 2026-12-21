@@ -51,6 +51,9 @@ func (h *Himalayas) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 			if _, _, _, err := getJSON(ctx, c, "GET", u, nil, nil, &body); err != nil {
 				return Result{}, err
 			}
+			if body.Jobs == nil {
+				return Result{}, errNoList
+			}
 			for _, j := range body.Jobs {
 				if j.GUID == "" || seen[j.GUID] {
 					continue

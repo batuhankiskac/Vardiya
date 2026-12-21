@@ -404,8 +404,8 @@ export interface Job {
     "companySlug": string;
 
     /**
-     * EmployerSlug keys the watchlist, card and notes of the employer. It differs
-     * from CompanySlug for jobs of a platform or feed. Set by GetJob.
+     * EmployerSlug keys the watchlist, card and notes of the employer: its name,
+     * wherever the job was found. Set by GetJob.
      */
     "employerSlug": string;
     "department": string;

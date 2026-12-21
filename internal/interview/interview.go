@@ -533,7 +533,7 @@ func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, err
 	if job.CompanySlug != "" {
 		if cs, err := e.Store.Companies(ctx); err == nil {
 			for _, co := range cs {
-				if co.Slug == job.EmployerSlug {
+				if !co.ATS.IsFeed() && (co.Slug == job.CompanySlug || store.EmployerSlug(co.Name) == job.EmployerSlug) {
 					if strings.TrimSpace(co.Name) != "" {
 						name = co.Name
 					}

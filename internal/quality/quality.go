@@ -119,6 +119,9 @@ var (
 	feeBut     = regexp.MustCompile(`\b(but|only|just|except)\b`)
 	// feeVerb: the clause has said what happens with the fee.
 	feeVerb = regexp.MustCompile(`\b(alinir|alinacak\w*|alinmaktadir|gerekli\w*|gerekir|gerekmektedir|odenecek\w*|talep edilir|istenir|zorunlu\w*|required)\b`)
+	// feePaid ends the clause before another fee, unless the company is who pays.
+	feePaid = regexp.MustCompile(`\bodenir\b`)
+	feeNext = regexp.MustCompile(`^,\s*(\S+\s+){0,3}(ucret|bedel|masraf|depozito|teminat)`)
 	// feeToThem: the company is who gets the money.
 	feeToThem = regexp.MustCompile(`hesab(i|ina|imiza)\b|\b(odenmeli|odemeli|odemeniz|odenmesi)`)
 	// feeList starts the next item of a list of fees, or its verb.
@@ -139,7 +142,8 @@ func asks(re *regexp.Regexp, text string) bool {
 			end += i
 			// "kayıt ücreti, eğitim ücreti talep edilmez" is one clause; "kayıt
 			// ücreti 500 TL, eğitim ücreti yok" is not.
-			if !feeList.MatchString(text[end:]) || strings.ContainsAny(text[loc[0]:end], "0123456789") || feeVerb.MatchString(text[loc[0]:end]) {
+			if !feeList.MatchString(text[end:]) || strings.ContainsAny(text[loc[0]:end], "0123456789") || feeVerb.MatchString(text[loc[0]:end]) ||
+				feePaid.MatchString(text[loc[0]:end]) && feeNext.MatchString(text[end:]) && !feeEmployer.MatchString(text[loc[0]:end]) {
 				break
 			}
 			end++

@@ -148,8 +148,8 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 			title = others[0]
 		}
 	}
-	if len(title) > 160 {
-		title = strings.TrimSpace(title[:160]) + "…"
+	if r := []rune(title); len(r) > 160 {
+		title = strings.TrimSpace(string(r[:160])) + "…"
 	}
 	plain := strings.Join(strings.Fields(html.UnescapeString(reHNTags.ReplaceAllString(cm.Text, " "))), " ")
 	rj := RawJob{

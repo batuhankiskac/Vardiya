@@ -579,7 +579,7 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) er
 	case model.MatchRanked:
 		return r.setStage(ctx, id, StageRanked, "", r.preOf(ctx, id))
 	case model.MatchFilteredOut:
-		return r.setStage(ctx, id, StageSkipped, "uygunluk filtresi", 0)
+		return r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.reason.filter"), 0)
 	}
 	if !res.Aborted && res.Unjudged > 0 && res.Failed == 1 {
 		// A call that fails while others work is the posting's fault after all.

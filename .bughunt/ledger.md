@@ -252,6 +252,32 @@
 | QU-6 | quality.go | BND | Regression of QU-5: 'fee not required' flagged | fixed | zz_bughunt_r10a_test.go |
 | AU-9 | autopilot rerank | STATE | Regression of AU-7: a posting whose scoring always times out was retried without limit | fixed | zz_bughunt_r10a_test.go |
 | PG-6 | programs Reminders | STATE | Regression of PG-5: a program that opened early was announced twice | fixed | zz_bughunt_r10a_test.go |
+| FE-54 | InboxPage | STATE | The inbox kept the old state of a job changed on the tracker; pressing s then removed the applied mark | fixed | scratch browser harness, case A4 |
+| FE-55 | InboxPage, App | STATE | After a jump to one job the wide filter stayed while "Fits me" looked on (partly a regression of FE-50) | fixed | scratch browser harness, case A11, A13 |
+| FE-56 | PackageScreen | STATE | "Create package" stayed disabled after the profile was filled in; the stale notice did not appear | fixed | scratch browser harness, case A2 |
+| FE-57 | EmailImportDialog | STATE | Regression of FE-51: jobs of a mailbox check were lost when the dialog was closed during it | fixed | scratch browser harness, case A7 |
+| FE-58 | ExportTab | CONC | A running paid suggestion could be started twice | fixed | scratch browser harness, case A3 |
+| FE-59 | SettingsPage, AutopilotSection | STATE | Usage and cost stood still from app start | fixed | scratch browser harness, case A1 |
+| FE-60 | App, ProfilePage | STATE | The wizard dropped unsaved profile edits; a CV proposal of one variant was applied to another; match settings were lost on a section change; deleting the active variant always failed | fixed | scratch browser harness, case A5, A6, A8, A10 |
+| FE-61 | Onboarding | STATE | Preferences picked in the wizard were lost on Back | fixed | scratch browser harness, case A9 |
+| MN-2 | main.go | CONC | On Windows a second start while the app sat in the tray ran a second copy: double fetches, spending and reminders | fixed | zz_bughunt_r11d_test.go; two real processes on Linux with the lock switched on; not run on Windows |
+| ST-18 | store UpsertJobs, ApplyFetch | STATE | A job stayed open for ever when its posting was renamed to another known job, or when a second board that listed it dropped it | fixed | zz_bughunt_r11d_test.go |
+| SV-15 | watchlist, notes, company filter | CONTRACT | SV-13 was incomplete: jobs added by link or e-mail and boards whose slug differs from the name were other employers; the company filter showed a platform as one employer (migration 1232) | fixed | zz_bughunt_r11a_test.go, zz_bughunt_r11d_test.go |
+| CO-10 | collect normalize.go | STATE | Regression of CO-7: on an existing database the applied state moved to another employer's ISKUR posting | fixed | zz_bughunt_r11d_test.go |
+| CO-11 | collect collect.go | CONC | CO-8 was incomplete: a filter changed while the source waited in the queue was lost | fixed | zz_bughunt_r11a_test.go |
+| CO-12 | collect normalize.go | BND | Regression of CO-9: "Engineer, Contract" stored as full time | fixed | zz_bughunt_r11a_test.go |
+| ST-19 | store followRetitle | STATE | A retitled posting kept the old extracted deadline; regression of ST-17: C++ postings lost their analysis | fixed | zz_bughunt_r11a_test.go |
+| EM-27 | emailimport response.go | BND | Regressions of EM-26: an acknowledgement and an offer without a company car were read as rejections | fixed | zz_bughunt_r11a_test.go |
+| QU-7 | quality.go | BND | Regression of QU-6: a fee was not flagged when the company pays something else | fixed | zz_bughunt_r11a_test.go |
+| IM-3 | profile importcv.go | BND | The same role in two years was one job; a job with a less precise date was added twice (regression of IM-1) | fixed | zz_bughunt_r11a_test.go |
+| WF-10 | webfetch toUTF8 | BND | Regression of WF-9: one broken byte garbled a whole UTF-8 page | fixed | zz_bughunt_r11a_test.go |
+| SA-8 | salary.go | BND | "Sign-on bonus: 5,000. Salary: 90,000" read as 5,000 | fixed | zz_bughunt_r11a_test.go |
+| LM-5 | llm FaultOf | ERR | An empty balance or bad key answered with HTTP 400 was blamed on the postings: the autopilot dropped all of them for good | fixed | zz_bughunt_r11b_test.go |
+| AP-15 | apply SaveCV | STATE | One CV edit after a variant switch deleted the other bullets of the package | fixed | zz_bughunt_r11b_test.go |
+| AP-16 | apply validate.go, engine.go, cvdata.go | BND | "team of three" flagged as invented for a Turkish profile; a translated skill reported missing; raw certification dates | fixed | zz_bughunt_r11b_test.go |
+| PF-3 | profile facts.go, stage.go | BND | A graduate with a class year stayed a student for ever; a student without a start date was described as graduated | fixed | zz_bughunt_r11b_test.go |
+| SR-17 | kariyer, remotive, himalayas, arbeitnow, hackernews | ERR | A 200 answer without a list counted as a good empty fetch (class of SR-13); titles cut inside a letter | fixed | zz_bughunt_r11b_test.go |
+| SV-16 | apply, services, autopilot, profile | CONTRACT | More Turkish texts in the English UI | fixed | zz_bughunt_r11b_test.go |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -294,6 +320,8 @@
 | Browser dialog functions that the webview does not implement | 6 | lib/confirm.tsx; no window.confirm, alert or prompt in frontend/src |
 | Source slug used as the employer | 6 | store.employerExpr |
 | Missing list read as an empty list | 5 | errNoList |
+| Mounted screens that never look again when they are shown | 4 | active prop; reload on return |
+| Company slug used as the employer (continued) | 4 | store.EmployerSlug (name) |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -318,6 +346,7 @@
 | 8 | round 7 diff, apply, profile, store, email, quality, salary, services, frontend | 29 | 29 | 0 | 0 critical, 4 high | 3 reviewers |
 | 9 | round 8 diff, migrations, backup, end-to-end flows, llm, insights, interview, programs, sources, fuzzing (11 targets), -race | 27 | 27 | 0 | 0 critical, 6 high | 3 reviewers |
 | 10 | round 9 diff, tracker, remind, collect, ATS adapters, youthall, cv import, less-read screens, charset, long fuzz runs | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers |
+| 11 | round 10 diff, main.go, random store sequences, end-to-end journeys, llm, apply, profile, settings, wizard; full -race | 26 | 26 | 0 | 0 critical, 3 high | 2 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

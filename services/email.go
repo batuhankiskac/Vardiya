@@ -215,7 +215,7 @@ type EmailAddSummary struct {
 func (s *EmailService) AddCandidates(ctx context.Context, items []emailimport.Candidate) (EmailAddSummary, error) {
 	sum := EmailAddSummary{Items: []EmailAddItem{}}
 	if len(items) > maxAddBatch {
-		return sum, fmt.Errorf("tek seferde en fazla %d ilan eklenebilir", maxAddBatch)
+		return sum, i18n.NewError("svc.tooManyAdded", maxAddBatch)
 	}
 	for _, c := range items {
 		if err := ctx.Err(); err != nil {

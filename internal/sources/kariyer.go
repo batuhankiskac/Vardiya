@@ -91,6 +91,9 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 		if _, _, _, err := getJSON(ctx, c, "POST", k.BaseURL+"/search", bytes.NewReader(body), nil, &out); err != nil {
 			return Result{}, err
 		}
+		if out.Data.Jobs.Items == nil {
+			return Result{}, errNoList
+		}
 		for _, it := range out.Data.Jobs.Items {
 			if it.ID == 0 || seen[it.ID] || strings.TrimSpace(it.Title) == "" {
 				continue

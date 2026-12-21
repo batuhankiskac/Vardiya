@@ -153,7 +153,13 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		inClause("j.country", f.Countries, &where, &args)
 	}
 	if skip != dimCompanies {
-		inClause("j.company_slug", f.Companies, &where, &args)
+		// Saved views from before EmployerSlug hold company slugs.
+		var by []string
+		inClause(employerExpr, f.Companies, &by, &args)
+		inClause("j.company_slug", f.Companies, &by, &args)
+		if len(by) > 0 {
+			where = append(where, "("+strings.Join(by, " OR ")+")")
+		}
 	}
 	if skip != dimSources {
 		inClause("j.source", toStrings(f.Sources), &where, &args)
@@ -353,8 +359,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	if out.Facets.Countries, err = facet(dimCountries, "j.country", "j.country"); err != nil {
 		return out, err
 	}
-	// MAX(company) picks a display name for the slug group.
-	if out.Facets.Companies, err = facet(dimCompanies, "j.company_slug", "MAX(j.company)"); err != nil {
+	// MAX(company) picks a display name for the employer.
+	if out.Facets.Companies, err = facet(dimCompanies, employerExpr, "MAX(j.company)"); err != nil {
 		return out, err
 	}
 	if out.Facets.Sources, err = facet(dimSources, "j.source", "j.source"); err != nil {

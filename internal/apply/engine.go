@@ -200,7 +200,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	skillName := map[string]string{}
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
-			skillName[s.ID] = s.Name
+			skillName[s.ID] = profile.Pick(a.Lang, s.Name, s.NameEN, s.NameTR)
 		}
 	}
 	for _, id := range a.Selection.Skills {
@@ -504,6 +504,13 @@ type BulletEdit struct {
 	Text   string `json:"text"`
 }
 
+func firstNonBlank(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
 // SaveCV stores the edited bullet list: order, removals, additions from the
 // master and rewritten text. Unknown fact IDs are ignored.
 func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*View, error) {
@@ -522,7 +529,13 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 	seen := map[string]bool{}
 	for _, ed := range edits {
 		f, ok := idx[ed.FactID]
-		if !ok || f.IsItem || seen[ed.FactID] {
+		if o, kept := old[ed.FactID]; !ok && kept {
+			// The active variant lacks the fact, but the package has it.
+			f = FactInfo{ID: o.FactID, Text: firstNonBlank(o.Generated, o.Text)}
+		} else if !ok || f.IsItem {
+			continue
+		}
+		if seen[ed.FactID] {
 			continue
 		}
 		seen[ed.FactID] = true
@@ -549,7 +562,8 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 		ids = append(ids, b.FactID)
 	}
 	for _, id := range a.Selection.FactIDs {
-		if f, ok := idx[id]; (ok && f.IsItem) || strings.HasPrefix(id, "cert.") {
+		_, bullet := old[id]
+		if f, ok := idx[id]; ok && f.IsItem || !ok && !bullet || strings.HasPrefix(id, "cert.") {
 			ids = append(ids, id)
 		}
 	}
@@ -800,7 +814,7 @@ func (e *Engine) CheckATS(ctx context.Context, jobID int64) (ATSReport, error) {
 	skillName := map[string]string{}
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
-			skillName[s.ID] = s.Name
+			skillName[s.ID] = profile.Pick(a.Lang, s.Name, s.NameEN, s.NameTR)
 		}
 	}
 	for _, id := range a.Selection.Skills {

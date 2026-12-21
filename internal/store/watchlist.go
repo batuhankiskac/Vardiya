@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,15 +18,15 @@ var ErrBadWatchlist = errors.New("invalid watchlist entry")
 // the employer's (Youthall stores the employer's).
 func manyEmployers(a model.ATS) bool { return a.IsFeed() && a != model.ATSYouthall }
 
-// employerSlug names the employer of a job from such a source.
-func employerSlug(company string) string {
-	return strings.ReplaceAll(textnorm.Key(company), " ", "-")
+// EmployerSlug is the key of an employer in the watchlist, the notes and the
+// company filter: its name without spaces and punctuation. A job's company slug
+// differs by where the job was found ("dreamgames", "kariyer", "manual-acme").
+func EmployerSlug(company string) string {
+	return strings.ReplaceAll(textnorm.Key(company), " ", "")
 }
 
-// employerExpr is the slug of the employer of job j: what the watchlist, the
-// company card and the company notes are keyed by.
-const employerExpr = `CASE WHEN j.company <> '' AND vardiya_feed(COALESCE((SELECT ec.ats FROM companies ec WHERE ec.slug = j.company_slug), j.source))
-	THEN vardiya_employer(j.company) ELSE j.company_slug END`
+// employerExpr is EmployerSlug for job j.
+const employerExpr = `COALESCE(NULLIF(vardiya_employer(j.company), ''), j.company_slug)`
 
 func cleanWatchSlug(slug string) (string, error) {
 	slug = strings.TrimSpace(slug)
@@ -43,12 +44,13 @@ func (s *Store) AddWatchedCompany(ctx context.Context, slug, name string) error 
 		return err
 	}
 	name = strings.TrimSpace(name)
-	ats := model.ATS(slug)
-	if co, err := s.Company(ctx, slug); err == nil {
-		ats = co.ATS
-	}
-	if name != "" && manyEmployers(ats) {
-		slug = employerSlug(name)
+	// Given the company slug of a job, the entry is about that job's employer.
+	var k string
+	switch err := s.db.QueryRowContext(ctx, `SELECT `+employerExpr+` FROM jobs j WHERE j.company_slug = ? AND j.company = ? LIMIT 1`, slug, name).Scan(&k); {
+	case err == nil:
+		slug = k
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
 	}
 	_, err = s.db.ExecContext(ctx, `
 		INSERT INTO watched_companies(company_slug, company_name) VALUES (?, ?)

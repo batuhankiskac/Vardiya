@@ -53,6 +53,7 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 	}
 
 	listed := listedKeys(jobs)
+	var left []int64
 	for i := range jobs {
 		j := &jobs[i]
 		if j.CompanySlug != companySlug {
@@ -74,35 +75,72 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 		if len(postings) == 0 {
 			postings = []model.Posting{{Source: j.Source, SourceID: j.SourceID, URL: j.URL, ApplyURL: j.ApplyURL}}
 		}
-		for _, p := range postings {
-			_, err := tx.ExecContext(ctx, `
-				INSERT INTO job_sources(source, company_slug, source_id, job_id, url, apply_url, first_seen_at, last_seen_at, active)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-				ON CONFLICT(source, company_slug, source_id) DO UPDATE SET
-					job_id = excluded.job_id, url = excluded.url, apply_url = excluded.apply_url,
-					last_seen_at = excluded.last_seen_at, active = 1`,
-				string(p.Source), companySlug, p.SourceID, id, p.URL, p.ApplyURL, seenAt, seenAt)
-			if err != nil {
-				return res, fmt.Errorf("posting %s/%s: %w", p.Source, p.SourceID, err)
-			}
+		old, err := savePostings(ctx, tx, companySlug, id, postings, seenAt)
+		if err != nil {
+			return res, err
 		}
+		left = append(left, old...)
 		if err := indexJob(ctx, tx, id, j); err != nil {
 			return res, fmt.Errorf("index: %w", err)
 		}
 	}
 
+	// A job seen on several boards carries the slug of only one of them.
+	const ofBoard = `(SELECT job_id FROM job_sources WHERE company_slug = ?)`
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1
-		WHERE company_slug = ? AND closed = 0
-		`+noActivePosting, companySlug)
+		WHERE closed = 0 AND (company_slug = ? OR id IN `+ofBoard+`)
+		`+noActivePosting, companySlug, companySlug)
 	if err != nil {
 		return res, err
 	}
-	if err := followMerged(ctx, tx, `c.company_slug = ?`, companySlug); err != nil {
+	if err := followMerged(ctx, tx, `(c.company_slug = ? OR c.id IN `+ofBoard+`)`, companySlug, companySlug); err != nil {
+		return res, err
+	}
+	if err := closeLeft(ctx, tx, left); err != nil {
 		return res, err
 	}
 	n, _ := r.RowsAffected()
 	res.Closed = int(n)
 	return res, tx.Commit()
+}
+
+// savePostings stores the postings of job id. A posting renamed to another
+// known job leaves its old one: those jobs are returned for closeLeft.
+func savePostings(ctx context.Context, tx *sql.Tx, slug string, id int64, postings []model.Posting, seenAt string) (left []int64, err error) {
+	for _, p := range postings {
+		var old int64
+		err := tx.QueryRowContext(ctx, `SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ? AND source_id = ?`,
+			string(p.Source), slug, p.SourceID).Scan(&old)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if err == nil && old != id {
+			left = append(left, old)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO job_sources(source, company_slug, source_id, job_id, url, apply_url, first_seen_at, last_seen_at, active)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+			ON CONFLICT(source, company_slug, source_id) DO UPDATE SET
+				job_id = excluded.job_id, url = excluded.url, apply_url = excluded.apply_url,
+				last_seen_at = excluded.last_seen_at, active = 1`,
+			string(p.Source), slug, p.SourceID, id, p.URL, p.ApplyURL, seenAt, seenAt); err != nil {
+			return nil, fmt.Errorf("posting %s/%s: %w", p.Source, p.SourceID, err)
+		}
+	}
+	return left, nil
+}
+
+// closeLeft closes the jobs whose last online posting now belongs to another job.
+func closeLeft(ctx context.Context, tx *sql.Tx, ids []int64) error {
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE id = ? `+noActivePosting, id); err != nil {
+			return err
+		}
+		if err := followMerged(ctx, tx, `c.id = ?`, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // listedKeys is the set of canonical keys in one listing.
@@ -123,13 +161,13 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 		return nil
 	}
 	var id int64
-	var key, state, fieldSrc string
-	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key, j.user_state, j.field_src FROM job_sources s JOIN jobs j ON j.id = s.job_id
+	var key, title, state, fieldSrc string
+	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key, j.title, j.user_state, j.field_src FROM job_sources s JOIN jobs j ON j.id = s.job_id
 		WHERE s.source = ? AND s.company_slug = ? AND s.source_id = ?
 		AND NOT EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.rowid <> s.rowid
 			AND (o.active = 1 OR o.last_seen_at >= s.last_seen_at))
 		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?)`,
-		string(j.Source), j.CompanySlug, j.SourceID, j.CanonicalKey).Scan(&id, &key, &state, &fieldSrc)
+		string(j.Source), j.CompanySlug, j.SourceID, j.CanonicalKey).Scan(&id, &key, &title, &state, &fieldSrc)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && listed[key] {
 		return nil
 	}
@@ -140,11 +178,11 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 		return err
 	}
 	was, is := strings.Split(key, "|"), strings.Split(j.CanonicalKey, "|")
-	if len(was) < 3 || len(is) < 3 || was[1] == is[1] && was[2] == is[2] {
+	if len(was) < 3 || len(is) < 3 || was[2] == is[2] && (was[1] == is[1] || title == j.Title) {
 		return nil // only the form of the key changed
 	}
 	// What was read from the old posting must not outrank the new one. A job the
-	// user works with keeps its analysis; only a new place replaces the old.
+	// user works with keeps its analysis; only a new place and the deadline are replaced.
 	fresh := state == string(model.StateNew)
 	src := parseFieldSrc(fieldSrc)
 	unset := func(field, empty string) error {
@@ -152,16 +190,20 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 			return nil
 		}
 		delete(src, field)
+		if field == "deadline" {
+			field = "deadline_at"
+		}
 		_, err := tx.ExecContext(ctx, `UPDATE jobs SET `+field+` = ? WHERE id = ?`, empty, id)
 		return err
 	}
-	fields := map[string]string{}
+	fields := map[string]string{"deadline": ""}
 	if was[2] != is[2] {
 		fields["city"], fields["country"] = "", ""
 	}
 	if fresh {
 		fields["employment_type"], fields["remote"] = string(model.EmploymentUnknown), string(model.RemoteUnknown)
 		fields["seniority"], fields["role_category"] = "", ""
+		fields["posted_at"], fields["language"] = "", ""
 	}
 	for f, empty := range fields {
 		if err := unset(f, empty); err != nil {

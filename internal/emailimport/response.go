@@ -510,11 +510,11 @@ func declines(w []string) bool {
 				}
 			case "offer", "offering":
 				if j+1 < len(w) && w[j+1] == "you" && !near(j+2, "interview") &&
-					!hasWord(w[j+2:min(len(w), j+8)], "parking", "relocation", "visa", "sponsorship", "support", "accommodation", "housing", "transport", "reimbursement") {
+					hasWord(w[j+2:min(len(w), j+8)], "position", "role", "job", "employment", "contract", "internship", "traineeship", "place", "spot", "opportunity", "offer") {
 					return true
 				}
 			case "selected", "shortlisted", "chosen":
-				if (w[j-1] == "been" || j == i+1) && !aboutOthers(w[max(0, i-4):i]) {
+				if (w[j-1] == "been" || j == i+1) && !aboutOthers(w[:i]) {
 					return true
 				}
 			case "invite", "inviting", "invited":

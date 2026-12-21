@@ -226,7 +226,7 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	rec := store.FetchRecord{StartedAt: startedAt}
 	cfg := co // before Adjust
 	if cur, err := c.store.Company(ctx, co.Slug); err == nil {
-		cfg = cur
+		co, cfg = cur, cur // the run may have waited while the user changed the filter
 	}
 	defer func() {
 		rec.DurationMs = c.now().Sub(started).Milliseconds()

@@ -20,17 +20,17 @@ export function ExportTab({ jobId, view }: Props) {
   const [plain, setPlain] = useState("");
   const [li, setLi] = useState<apply.LinkedInResult | null>(null);
   const [variant, setVariant] = useState<apply.LangVariant | null>(null);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<string[]>([]); // running actions
   const [error, setError] = useState("");
   const other = view.lang === "tr" ? "en" : "tr";
   const otherName = other === "tr" ? t("applications.lang.tr") : t("applications.lang.en");
 
   const run = <T,>(key: string, p: Promise<T>, set: (v: T) => void) => {
-    setBusy(key);
+    setBusy((b) => [...b, key]);
     setError("");
     p.then(set)
       .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(""));
+      .finally(() => setBusy((b) => b.filter((k) => k !== key)));
   };
 
   return (
@@ -43,8 +43,8 @@ export function ExportTab({ jobId, view }: Props) {
             <FileText size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.plainTitle")}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy === "plain"} onClick={() => run("plain", ApplyService.PlainTextCV(jobId), setPlain)}>
-              {busy === "plain" && <Loader2 size={12} className="animate-spin" />}
+            <Button size="sm" variant="outline" disabled={busy.includes("plain")} onClick={() => run("plain", ApplyService.PlainTextCV(jobId), setPlain)}>
+              {busy.includes("plain") && <Loader2 size={12} className="animate-spin" />}
               {plain ? t("applications.export.refresh") : t("applications.export.create")}
             </Button>
             <CopyButton text={plain} />
@@ -58,8 +58,8 @@ export function ExportTab({ jobId, view }: Props) {
             <UserRound size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.linkedinTitle")}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy === "li"} onClick={() => run("li", ApplyService.LinkedIn(jobId), setLi)}>
-              {busy === "li" && <Loader2 size={12} className="animate-spin" />}
+            <Button size="sm" variant="outline" disabled={busy.includes("li")} onClick={() => run("li", ApplyService.LinkedIn(jobId), setLi)}>
+              {busy.includes("li") && <Loader2 size={12} className="animate-spin" />}
               {li ? t("applications.letter.rewrite") : t("applications.export.suggest")}
             </Button>
           </div>
@@ -89,8 +89,8 @@ export function ExportTab({ jobId, view }: Props) {
             <Languages size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.langTitle", { lang: otherName })}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy === "lang"} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other), setVariant)}>
-              {busy === "lang" && <Loader2 size={12} className="animate-spin" />}
+            <Button size="sm" variant="outline" disabled={busy.includes("lang")} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other), setVariant)}>
+              {busy.includes("lang") && <Loader2 size={12} className="animate-spin" />}
               {variant ? t("applications.export.regen") : t("applications.export.createLang", { lang: otherName })}
             </Button>
           </div>

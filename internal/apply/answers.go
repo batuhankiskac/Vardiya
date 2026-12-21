@@ -229,7 +229,7 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 		}
 		used[a.ID] = true
 		item.Text, item.Source, item.BankID = a.Answer, SourceBank, a.ID
-		item.Note = "Cevap bankandan (" + a.Question + ")."
+		item.Note = i18n.L("apply.note.fromBank", a.Question)
 		return true
 	}
 	for _, q := range questions {

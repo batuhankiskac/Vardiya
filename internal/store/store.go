@@ -45,7 +45,7 @@ func init() {
 	// vardiya_employer(company) is EmployerSlug, vardiya_feed(ats) is '1' for a
 	// source with postings of many employers under one company slug.
 	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key,
-		"vardiya_employer": employerSlug, "vardiya_feed": func(ats string) string {
+		"vardiya_employer": EmployerSlug, "vardiya_feed": func(ats string) string {
 			if manyEmployers(model.ATS(ats)) {
 				return "1"
 			}

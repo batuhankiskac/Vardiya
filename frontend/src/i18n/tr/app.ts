@@ -12,6 +12,7 @@ export default {
     settings: "Ayarlar",
   },
   navLabel: "Ekranlar",
+  confirmWizard: "Profilinde kaydedilmemiş değişiklikler var. Kurulum sihirbazı bunları siler. Devam edilsin mi?",
   themeToast: "Tema: {theme}",
   fetchStarted: "İlanlar çekiliyor…",
   palette: {

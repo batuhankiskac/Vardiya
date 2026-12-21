@@ -15,10 +15,7 @@ func (p *Profile) Stage(now time.Time) string {
 		return p.Preferences.CareerStage
 	}
 	for _, e := range p.Education {
-		if e.Start == "" {
-			continue
-		}
-		if end, ok := studyEnd(e.End); e.End == "" || ok && !end.Before(now.AddDate(0, 0, -1)) {
+		if studying(e, now) {
 			return StageStudent
 		}
 	}

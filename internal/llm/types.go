@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"time"
 )
 
@@ -183,6 +184,8 @@ const (
 	FaultRejected              // the provider refuses every call: key, balance, no provider
 )
 
+var reAccount = regexp.MustCompile(`(?i)credit balance|billing|api[ _-]?key|insufficient (balance|credit|quota|funds)|quota`)
+
 // FaultOf classifies an error returned by Manager.Run.
 func FaultOf(err error) Fault {
 	if err == nil || IsItemError(err) {
@@ -192,6 +195,10 @@ func FaultOf(err error) Fault {
 	if errors.As(err, &api) {
 		switch api.Status {
 		case 400, 413, 422:
+			// An empty balance (Anthropic) or a bad key (Gemini) comes as 400 too.
+			if reAccount.MatchString(api.Message) {
+				return FaultRejected
+			}
 			return FaultItem
 		case 401, 402, 403:
 			return FaultRejected

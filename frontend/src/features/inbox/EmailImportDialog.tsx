@@ -44,6 +44,9 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<EmailAddSummary | null>(null);
   const [text, setText] = useState(""); // pasted mail; survives a look at the other tab
+  // A mailbox check that ended after the dialog was closed: the mailbox position
+  // has moved on, so this is the only time these jobs are offered.
+  const [late, setLate] = useState<EmailPreview | null>(null);
   const run = useRef(0); // ignores the result of a cancelled request
 
   const reset = useCallback(() => {
@@ -66,6 +69,18 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
     setPreview(p);
     setPicked(new Set((p.candidates ?? []).filter((c) => !c.exists).map((c) => c.key)));
     setError("");
+  };
+
+  useEffect(() => {
+    if (!open || !late || preview || result || busy) return;
+    show(late);
+    setLate(null);
+  }, [open, late, preview, result, busy]);
+
+  const readMailbox = (job: Promise<EmailPreview>) => {
+    const my = run.current + 1; // read's number for this check
+    read(job);
+    job.then((p) => my !== run.current && (p.candidates ?? []).length > 0 && setLate((l) => (l ? ({ ...p, messages: l.messages + p.messages, candidates: [...(l.candidates ?? []), ...(p.candidates ?? [])] } as EmailPreview) : p))).catch(() => {});
   };
 
   const read = (job: Promise<EmailPreview>) => {
@@ -114,7 +129,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
           {tab === "file" ? (
             <FileTab text={text} setText={setText} busy={busy === "read"} onRead={read} onError={setError} />
           ) : (
-            <ImapTab busy={busy === "read"} onRead={read} onError={setError} />
+            <ImapTab busy={busy === "read"} onRead={readMailbox} onError={setError} />
           )}
 
           {error && <div className="selectable text-[13px] text-risk">{error}</div>}

@@ -4,6 +4,16 @@ package i18n
 // belong to a larger area.
 func init() {
 	register(map[string]string{
+		"typst.installHint":        "Typst bulunamadı. Kurulum: macOS'ta `brew install typst`, Windows'ta `winget install --id Typst.Typst`; sonra uygulamayı yeniden başlat ya da Ayarlar'dan typst dosyasının yolunu belirt.",
+		"apply.flag.notInFact":     "%q profilde var ama bu olguda yok.",
+		"apply.flag.unknownName":   "%q profilde ve ilanda yok: uydurma ad/kurum olabilir.",
+		"apply.flag.inflated":      "%q gibi bir seviye/liderlik ifadesi kaynakta yok.",
+		"apply.note.fromBank":      "Cevap bankandan (%s).",
+		"svc.tooManyAdded":         "tek seferde en fazla %d ilan eklenebilir",
+		"svc.emptyList":            "listede ilan yok",
+		"svc.savePDF":              "CV'yi PDF olarak kaydet",
+		"autopilot.reason.filter":  "uygunluk filtresi",
+		"profile.unknownRole":      "bilinmeyen rol kategorisi: %q",
 		"svc.watchNewJob":          "Yeni ilan: %s",
 		"svc.saveCalendar":         "Takvimi kaydet",
 		"svc.unsupportedATS":       "desteklenmeyen ATS: %q",
@@ -25,6 +35,16 @@ func init() {
 		"quality.sus.getRich":      "aşırı kazanç / şüpheli iş vaadi",
 		"quality.sus.personalMail": "başvuru yalnızca kişisel e-postaya yönlendiriyor (%s)",
 	}, map[string]string{
+		"typst.installHint":        "Typst was not found. Install it with `brew install typst` on macOS or `winget install --id Typst.Typst` on Windows, then restart the app or set the path of the typst file in Settings.",
+		"apply.flag.notInFact":     "%q is in the profile but not in this fact.",
+		"apply.flag.unknownName":   "%q is not in the profile or the posting: it may be an invented name.",
+		"apply.flag.inflated":      "The source does not state a level or leadership such as %q.",
+		"apply.note.fromBank":      "From your answer bank (%s).",
+		"svc.tooManyAdded":         "at most %d jobs can be added at once",
+		"svc.emptyList":            "the list has no jobs",
+		"svc.savePDF":              "Save the CV as PDF",
+		"autopilot.reason.filter":  "eligibility filter",
+		"profile.unknownRole":      "unknown role category: %q",
 		"svc.watchNewJob":          "New posting: %s",
 		"svc.saveCalendar":         "Save the calendar",
 		"svc.unsupportedATS":       "unsupported ATS: %q",

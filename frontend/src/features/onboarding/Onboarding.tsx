@@ -74,12 +74,15 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   const [firstActive, setFirstActive] = useState(false);
   const beforeNext = useRef<BeforeNext | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // Preferences picked but not saved yet: going back a step keeps them.
+  const prefsDraft = useRef<Partial<profile.Preferences>>({});
 
   useEffect(() => {
     if (open) {
       setStep(0);
       setChanged(false);
       setAutoStart(false);
+      prefsDraft.current = {};
     }
   }, [open]);
 
@@ -149,7 +152,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
               }}
             />
           )}
-          {step === 2 && <PrefsStep setBeforeNext={(f) => (beforeNext.current = f)} onSaved={profileSaved} />}
+          {step === 2 && <PrefsStep draft={prefsDraft} setBeforeNext={(f) => (beforeNext.current = f)} onSaved={profileSaved} />}
           {step === 3 && <FirstJobsStep fetch={fetch} autoStart={autoStart} onStarted={() => setAutoStart(false)} onActive={setFirstActive} />}
         </div>
         <div className="mt-4 flex shrink-0 items-center justify-between border-t border-grid pt-3">
@@ -619,7 +622,7 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }
  * "Ne arıyorsun?": prefilled from the saved profile (career stage, recent
  * roles, city) where the user has not chosen yet; saved on "Devam".
  */
-function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
+function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partial<profile.Preferences> }; setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
   const t = useT();
   const [prefs, setPrefs] = useState<profile.Preferences | null>(null);
   // Keys, translated at render so a language switch updates the note.
@@ -646,11 +649,11 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
             filled.push("onboarding.prefs.filledCity");
           }
         }
-        setPrefs(p);
+        setPrefs({ ...p, ...draft.current });
         setPrefilled(filled);
       })
       .catch((e) => setMsg(errText(e)));
-  }, []);
+  }, [draft]);
 
   // Save on "Devam" so nobody has to find a separate save button.
   const latest = useRef(prefs);
@@ -669,6 +672,7 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
           setMsg(res.error || t("onboarding.saveFailed"));
           return false;
         }
+        draft.current = {};
         onSaved();
         return true;
       } catch (e) {
@@ -677,16 +681,20 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
       }
     });
     return () => setBeforeNext(null);
-  }, [setBeforeNext, onSaved]);
+  }, [setBeforeNext, onSaved, draft]);
 
   if (!prefs) return <div className="text-[13px] text-muted">{msg || t("common.loading")}</div>;
+  const edit = (patch: Partial<profile.Preferences>) => {
+    draft.current = { ...draft.current, ...patch };
+    setPrefs({ ...prefs, ...patch });
+  };
   const stage = (prefs.careerStage || "") as Stage | "";
   const studentLike = stage === "student" || stage === "new_grad";
   const toggle = (key: "seniorityLevels" | "employmentTypes", v: string, on: boolean) => {
     const cur = prefs[key] ?? [];
-    setPrefs({ ...prefs, [key]: on ? [...cur, v] : cur.filter((x) => x !== v) });
+    edit({ [key]: on ? [...cur, v] : cur.filter((x) => x !== v) });
   };
-  const pickStage = (st: Stage) => setPrefs({ ...prefs, careerStage: st, seniorityLevels: defaultSeniority(st) });
+  const pickStage = (st: Stage) => edit({ careerStage: st, seniorityLevels: defaultSeniority(st) });
 
   const types = typeOrder.filter((ty) => studentLike || (ty !== "internship" && ty !== "new_grad") || (prefs.employmentTypes ?? []).includes(ty));
 
@@ -716,16 +724,16 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
         </div>
       </Card>
       <Card title={t("onboarding.prefs.roles")}>
-        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => setPrefs({ ...prefs, targetRoles: v })} placeholder={t("onboarding.prefs.rolesPlaceholder")} />
+        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => edit({ targetRoles: v })} placeholder={t("onboarding.prefs.rolesPlaceholder")} />
       </Card>
       <Card title={t("onboarding.prefs.cities")}>
-        <TagsInput value={prefs.cities ?? []} onChange={(v) => setPrefs({ ...prefs, cities: v })} placeholder={t("onboarding.prefs.citiesPlaceholder")} />
+        <TagsInput value={prefs.cities ?? []} onChange={(v) => edit({ cities: v })} placeholder={t("onboarding.prefs.citiesPlaceholder")} />
         <div className="mt-2">
-          <Checkbox checked={prefs.remoteOk} onChange={(on) => setPrefs({ ...prefs, remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
+          <Checkbox checked={prefs.remoteOk} onChange={(on) => edit({ remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
         </div>
       </Card>
       <Card title={t("onboarding.prefs.fields")}>
-        <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => setPrefs({ ...prefs, roleCategories: v })} />
+        <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => edit({ roleCategories: v })} />
       </Card>
       <div className="grid grid-cols-2 gap-3">
         <Card title={t("onboarding.prefs.seniority")}>

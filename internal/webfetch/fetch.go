@@ -172,6 +172,9 @@ func toUTF8(b []byte, contentType string) string {
 	if name == "utf-8" {
 		return strings.ToValidUTF8(string(b), "\ufffd")
 	}
+	if !certain && mostlyUTF8(b) {
+		return strings.ToValidUTF8(string(b), "\ufffd")
+	}
 	if !certain {
 		enc = charmap.Windows1254
 	}
@@ -180,6 +183,22 @@ func toUTF8(b []byte, contentType string) string {
 		return strings.ToValidUTF8(string(b), "\ufffd")
 	}
 	return string(out)
+}
+
+// mostlyUTF8: more letters are encoded as UTF-8 than bytes are broken.
+func mostlyUTF8(b []byte) bool {
+	good, bad := 0, 0
+	for len(b) > 0 {
+		r, n := utf8.DecodeRune(b)
+		switch {
+		case r == utf8.RuneError && n == 1:
+			bad++
+		case n > 1:
+			good++
+		}
+		b = b[n:]
+	}
+	return good > bad
 }
 
 // FetchPage downloads an HTML page after the robots.txt check. 404/410

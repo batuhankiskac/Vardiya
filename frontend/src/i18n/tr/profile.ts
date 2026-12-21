@@ -256,7 +256,7 @@ export default {
     newVariantTitle: "Aktif profilin kopyasıyla yeni bir varyant oluştur",
     newVariant: "Yeni varyant",
     cantDeleteMain: "Ana profil silinemez",
-    deleteActiveHint: "Aktif varyantı silmek için önce başka bir varyanta geç",
+    deleteActiveHint: "Bu varyantı sil ve ana profile dön",
     loadExample: "Örnek profili yükle",
     importTitle: "CV metnini yapıştırıp olguları çıkar",
     translateTitle: "Okul, rol, proje, beceri adlarının EN/TR karşılığı",

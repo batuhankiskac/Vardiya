@@ -115,7 +115,9 @@ var (
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign-?\s?on|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
 	reSignOnNext = regexp.MustCompile(`^\D{0,8}sign-?\s?on(\s+(bonus|ikramiye)\w*)?[\s:=~₺$€£]*\d`)
-	reIncluded   = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
+	// reSignOnBefore: the label stands before its amount.
+	reSignOnBefore = regexp.MustCompile(`sign-?\s?on(\s+(bonus|ikramiye)\w*)?\s*[:=]\s*[₺$€£]?\s*$`)
+	reIncluded     = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
 	// reDirect: only a currency or net/gross stands between amount and word.
 	reDirect = regexp.MustCompile(`^\s*((₺|\$|€|£|tl|try|lira|eur|euro|usd|gbp|net|brut|gross)\s*)*$`)
 
@@ -284,6 +286,9 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 		m := reAllowance.FindStringIndex(f[t.end:])
 		if m != nil && reSignOnNext.MatchString(f[t.end:]) {
 			m = nil // "60.000 € sign-on bonus 5.000 €": the bonus is the next amount
+		}
+		if reSignOnBefore.MatchString(f[:t.start]) {
+			continue // "Sign-on bonus: $5,000. Salary: $90,000"
 		}
 		switch {
 		case m == nil:

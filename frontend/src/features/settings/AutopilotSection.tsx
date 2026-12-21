@@ -26,7 +26,7 @@ function Num({ label, hint, value, min, max, onChange }: { label: string; hint: 
 }
 
 /** Settings → Otomatik pilot: on/off, daily call caps, notification toggle and today's usage. */
-export function AutopilotSection() {
+export function AutopilotSection({ active }: { active: boolean }) {
   const t = useT();
   const [s, setS] = useState<autopilot.Settings | null>(null);
   const [saved, setSaved] = useState<autopilot.Settings | null>(null);
@@ -43,6 +43,9 @@ export function AutopilotSection() {
       .catch((e) => setMsg(errText(e)));
   }, []);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (active) AutopilotService.Status().then(setStatus).catch(() => {});
+  }, [active]);
 
   if (!s || !saved) return <div className="text-[12px] text-subtle">{msg || t("common.loading")}</div>;
   const dirty = JSON.stringify({ ...s, enabledAt: "" }) !== JSON.stringify({ ...saved, enabledAt: "" });

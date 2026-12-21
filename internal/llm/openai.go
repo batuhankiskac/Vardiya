@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -207,6 +208,11 @@ func wrapSDKError(err error) error {
 	var oe *openai.Error
 	if errors.As(err, &oe) {
 		ae := &APIError{Status: oe.StatusCode, Message: oe.Message}
+		if ae.Message == "" && oe.Response != nil && oe.Response.Body != nil {
+			// Gemini wraps the error in an array, which the SDK does not read.
+			raw, _ := io.ReadAll(io.LimitReader(oe.Response.Body, 500))
+			ae.Message = strings.Join(strings.Fields(string(raw)), " ")
+		}
 		if oe.Response != nil {
 			ae.RetryAfter = parseRetryAfter(oe.Response.Header)
 		}

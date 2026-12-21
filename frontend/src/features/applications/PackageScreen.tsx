@@ -30,6 +30,8 @@ const statusKey = { draft: "applications.list.statusDraft", ready: "applications
 
 interface Props {
   jobId: number;
+  /** The applications screen is the one shown. */
+  active: boolean;
   onBack: () => void;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
@@ -53,7 +55,7 @@ function useApplyProgress(jobId: number): ApplyProgressData | null {
 /** Generations and rewrites in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
 const generating = new Map<number, { promise: Promise<apply.View | null>; part: Section | "all" }>();
 
-export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
+export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
   const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
   const [view, setView] = useState<apply.View | null | undefined>(undefined);
@@ -111,6 +113,17 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   const adopt = useCallback((v: apply.View | null) => {
     if (v) setView(v);
   }, []);
+
+  // The profile and the settings may have changed while another screen was open.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      ApplyService.Status().then(setStatus).catch(() => {});
+      const idle = () => !generating.has(jobId) && ![pendingCv, pendingLetter, pendingAnswers].some((p) => p.current);
+      if (idle()) ApplyService.Get(jobId).then((v) => idle() && adopt(v)).catch(() => {});
+    }
+    wasActive.current = active;
+  }, [active, jobId, adopt]);
   const replace = useCallback((v: apply.View | null, section?: Section) => {
     if (v) {
       setView(v);

@@ -258,7 +258,7 @@ export default {
     newVariantTitle: "Create a new variant from a copy of the active profile",
     newVariant: "New variant",
     cantDeleteMain: "The main profile cannot be deleted",
-    deleteActiveHint: "To delete the active variant, switch to another one first",
+    deleteActiveHint: "Delete this variant and go back to the main profile",
     loadExample: "Load example profile",
     importTitle: "Paste CV text and extract the facts",
     translateTitle: "EN/TR versions of school, role, project and skill names",

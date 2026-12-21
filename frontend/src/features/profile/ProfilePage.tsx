@@ -59,6 +59,10 @@ const emptyProfile = (): profile.Profile => ({
   answerBank: [],
 });
 
+let unsaved = false;
+/** Whether the profile screen holds edits that were not saved. */
+export const hasUnsavedProfile = () => unsaved;
+
 export function ProfilePage() {
   const t = useT();
   const locale = useLocale();
@@ -82,6 +86,9 @@ export function ProfilePage() {
   const [variantError, setVariantError] = useState("");
   const [variantBusy, setVariantBusy] = useState(false);
   const checkSeq = useRef(0);
+  // The matching form keeps typed values while another section is open.
+  const matchingSeen = useRef(false);
+  if (tab === "matching") matchingSeen.current = true;
 
   const adopt = useCallback((doc: ProfileDoc) => {
     checkSeq.current++; // invalidate pending YAML validations of the previous variant
@@ -124,6 +131,12 @@ export function ProfilePage() {
   // YAML text that does not parse is not in the draft: it is unsaved work of its own.
   const yamlBroken = !loadError && tab === "yaml" && !!yamlCheck && !yamlCheck.profile;
   const dirty = draft != null && (yamlBroken || JSON.stringify(draft) !== savedJson);
+  useEffect(() => {
+    unsaved = dirty;
+    return () => {
+      unsaved = false;
+    };
+  }, [dirty]);
   const hasErrors = issues.some((i) => i.severity === "error");
 
   const activeSlug = variants.find((v) => v.active)?.slug ?? "";
@@ -221,7 +234,10 @@ export function ProfilePage() {
     setVariantBusy(true);
     setMsg("");
     setVariantError("");
-    ProfileService.DeleteVariant(slug)
+    // The active profile cannot be deleted: go back to the main one first.
+    const ready = slug === activeSlug ? ProfileService.SetActiveVariant("main").then(adopt) : Promise.resolve();
+    ready
+      .then(() => ProfileService.DeleteVariant(slug))
       .then(() => {
         setMsg(t("profile.page.variantDeleted", { slug }));
         return loadVariants();
@@ -302,7 +318,7 @@ export function ProfilePage() {
       case "answers":
         return <AnswersSection p={draft} set={set} />;
       case "matching":
-        return <MatchSettings />;
+        return null; // stays mounted below
       case "yaml":
         return (
           <div className="space-y-2">
@@ -355,7 +371,7 @@ export function ProfilePage() {
           <Button
             size="sm"
             variant="ghost"
-            disabled={!activeSlug || activeSlug === "main" || variantBusy}
+            disabled={!activeSlug || activeSlug === "main" || dirty || variantBusy}
             onClick={() => removeVariant(activeSlug)}
             title={activeSlug === "main" ? t("profile.page.cantDeleteMain") : t("profile.page.deleteActiveHint")}
           >
@@ -427,6 +443,11 @@ export function ProfilePage() {
               </details>
             )}
             {body}
+            {matchingSeen.current && (
+              <div hidden={tab !== "matching"}>
+                <MatchSettings />
+              </div>
+            )}
           </div>
         </ScrollArea>
       </div>
@@ -448,6 +469,7 @@ export function ProfilePage() {
         }}
       />
       <ImportDialog
+        key={`import-${activeSlug}`}
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onApplied={(res) => {

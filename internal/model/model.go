@@ -204,8 +204,8 @@ type Job struct {
 	Title        string `json:"title"`
 	Company      string `json:"company"`
 	CompanySlug  string `json:"companySlug"`
-	// EmployerSlug keys the watchlist, card and notes of the employer. It differs
-	// from CompanySlug for jobs of a platform or feed. Set by GetJob.
+	// EmployerSlug keys the watchlist, card and notes of the employer: its name,
+	// wherever the job was found. Set by GetJob.
 	EmployerSlug    string         `json:"employerSlug"`
 	Department      string         `json:"department"`
 	LocationText    string         `json:"locationText"`

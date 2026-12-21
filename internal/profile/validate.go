@@ -205,7 +205,7 @@ func Validate(p *Profile) []Issue {
 	}
 	for _, r := range pr.RoleCategories {
 		if !roles.Valid(r) {
-			add(SevError, "preferences.role_categories", "bilinmeyen rol kategorisi: %q", r)
+			add(SevError, "preferences.role_categories", i18n.L("profile.unknownRole", r))
 		}
 	}
 	for _, t := range pr.EmploymentTypes {

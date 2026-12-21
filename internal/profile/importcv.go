@@ -344,12 +344,21 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			if !sameName(x.Company, ex.Company) {
 				continue
 			}
+			known := ex.Start != "" && x.Start != ""
+			same := known && (strings.HasPrefix(x.Start, ex.Start) || strings.HasPrefix(ex.Start, x.Start))
 			if textnorm.Key(x.Role) == textnorm.Key(ex.Role) {
-				existing = x
-				break
+				if same {
+					existing = x
+					break
+				}
+				// The same role in another year ("Summer Intern") is another job.
+				if !known || x.Start[:min(4, len(x.Start))] == ex.Start[:min(4, len(ex.Start))] {
+					existing = x
+				}
+				continue
 			}
 			// "Senior Accountant" after "Accountant" is a promotion, not the same job.
-			if existing == nil && sameName(x.Role, ex.Role) && ex.Start != "" && x.Start == ex.Start {
+			if existing == nil && same && sameName(x.Role, ex.Role) {
 				existing = x
 			}
 		}

@@ -1,7 +1,6 @@
 package apply
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -79,6 +78,13 @@ func newHay(parts []string, contact ...string) *hay {
 	for _, n := range numbersIn(strings.Join(parts, "\n")) {
 		h.nums[n.norm] = true
 	}
+	// Only as grounding, never as a claim: "yedi" is also "ate", and "uç" (tip)
+	// folds like "üç".
+	for _, w := range tokenize(h.orig) {
+		if v, ok := map[string]string{"üç": "3", "altı": "6", "yedi": "7"}[strings.ToLowerSpecial(unicode.TurkishCase, w.text)]; ok {
+			h.nums[v] = true
+		}
+	}
 	h.months = map[int]bool{}
 	for m := range monthsIn(h.orig) {
 		h.months[m] = true
@@ -137,7 +143,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		switch {
 		case hasTechGroup(lx, src, g):
 		case hasTechGroup(lx, prof, g):
-			add(Flag{FlagTech, SevWarn, t.display, fmt.Sprintf("%q profilde var ama bu olguda yok.", t.display)})
+			add(Flag{FlagTech, SevWarn, t.display, i18n.L("apply.flag.notInFact", t.display)})
 		case c.JobCounts && hasTechGroup(lx, job, g):
 			add(Flag{FlagTech, SevWarn, t.display, i18n.L("apply.isNotInYourProfile", t.display)})
 		default:
@@ -168,7 +174,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		case translatedIn(prof, st):
 			add(Flag{FlagProper, SevWarn, w.text, i18n.L("apply.isNotInTheSource2", w.text)})
 		default:
-			add(Flag{FlagProper, SevError, w.text, fmt.Sprintf("%q profilde ve ilanda yok: uydurma ad/kurum olabilir.", w.text)})
+			add(Flag{FlagProper, SevError, w.text, i18n.L("apply.flag.unknownName", w.text)})
 		}
 	}
 
@@ -177,7 +183,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	for _, w := range inflationWords {
 		if strings.Contains(folded, " "+w+" ") || strings.Contains(folded, " "+w) && len(w) >= 6 {
 			if len(termSpans(src.folded, w)) == 0 && len(termSpans(prof.folded, w)) == 0 {
-				add(Flag{FlagInflation, SevWarn, w, fmt.Sprintf("%q gibi bir seviye/liderlik ifadesi kaynakta yok.", w)})
+				add(Flag{FlagInflation, SevWarn, w, i18n.L("apply.flag.inflated", w)})
 			}
 		}
 	}

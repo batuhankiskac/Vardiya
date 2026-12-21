@@ -104,7 +104,7 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
   );
 }
 
-export function SettingsPage() {
+export function SettingsPage({ active }: { active: boolean }) {
   const t = useT();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [usage, setUsage] = useState<model.UsageSummary[]>([]);
@@ -125,6 +125,10 @@ export function SettingsPage() {
       .catch(() => {});
   }, []);
   useEffect(load, [load]);
+  // Usage grows while the app works.
+  useEffect(() => {
+    if (active) SettingsService.Usage().then((u) => setUsage(u ?? [])).catch(() => {});
+  }, [active]);
 
   const providers = snap.providers ?? [];
   const presets = snap.presets ?? [];
@@ -181,7 +185,7 @@ export function SettingsPage() {
           </Section>
 
           <Section title={t("settings.autopilot.title")} hint={t("settings.autopilot.hint")}>
-            <AutopilotSection />
+            <AutopilotSection active={active} />
           </Section>
 
           <Section title={t("settings.providers.title")}>

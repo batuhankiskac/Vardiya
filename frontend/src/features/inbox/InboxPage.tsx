@@ -140,6 +140,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // What "no filters" means right now: the fit preset when "Bana uygun" is on.
   const baseline = useCallback((): model.JobFilter => (fitRef.current ? ({ ...defaultFilter(), ...fitFields(prefsRef.current) } as model.JobFilter) : defaultFilter()), []);
   const [query, setQuery] = useState("");
+  // The filter a jump to one job replaced; back in place when the user searches or resets.
+  const [beforeJump, setBeforeJump] = useState<model.JobFilter | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -202,19 +204,37 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     }
     fitRef.current = on;
     setFit(on);
+    if (beforeJump) setQuery(beforeJump.query);
+    setBeforeJump(null);
     setFilter((f) => {
-      const next = { ...f } as Record<string, unknown>;
+      const next = { ...(beforeJump ?? f) } as Record<string, unknown>;
       const src = (on ? baseline() : defaultFilter()) as unknown as Record<string, unknown>;
       for (const k of fitKeys) next[k] = src[k];
       return next as unknown as model.JobFilter;
     });
   };
 
-  const toggleIn = (key: "levels" | "places", value: string) =>
+  // Changing a filter after a jump keeps the jump's wide filter: it is no longer the preset.
+  const keepJump = () => {
+    if (!beforeJump) return;
+    setBeforeJump(null);
+    fitRef.current = false;
+    setFit(false);
+  };
+
+  const search = (q: string) => {
+    if (beforeJump) setFilter({ ...beforeJump, query: q } as model.JobFilter);
+    setBeforeJump(null);
+    setQuery(q);
+  };
+
+  const toggleIn = (key: "levels" | "places", value: string) => {
+    keepJump();
     setFilter((f) => {
       const cur = (f[key] ?? []) as string[];
       return { ...f, [key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] } as model.JobFilter;
     });
+  };
 
   useCommand("focus-search", () => {
     searchRef.current?.focus();
@@ -231,10 +251,13 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     fitRef.current = on;
     setFit(on);
     if (on) f = baseline();
+    setBeforeJump(null);
     setQuery(f.query);
     setFilter(f);
   }, [viewRequest, baseline]);
 
+  const current = useRef(filter);
+  current.current = filter;
   // Narrow the list to one job so that it is loaded, and select it.
   const showJob = useCallback((id: number, title: string) => {
     wanted.current = { id, until: Date.now() + 4000 };
@@ -249,6 +272,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
       query: title,
       states: Object.values(model.UserState).filter((v) => v !== ""),
     };
+    setBeforeJump((b) => b ?? current.current);
     setQuery(title);
     setFilter(f as model.JobFilter);
     setSelectedId(id);
@@ -258,6 +282,15 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   useEffect(() => {
     if (focusJob) showJob(focusJob.id, focusJob.title);
   }, [focusJob, showJob]);
+  // "Inbox" in the navigation ends the jump.
+  const restore = useRef(() => {});
+  restore.current = () => {
+    if (!beforeJump) return;
+    setQuery(beforeJump.query);
+    setFilter(beforeJump);
+    setBeforeJump(null);
+  };
+  useCommand("inbox-home", () => restore.current());
 
   // Debounce free text into the filter.
   useEffect(() => {
@@ -276,6 +309,15 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     reload();
     setDetailVersion((v) => v + 1);
   }, [refreshKey, reload]);
+
+  // The tracker, Today and email replies change jobs too: look again on return.
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  useEffect(() => {
+    if (!active) return;
+    reloadRef.current();
+    setDetailVersion((v) => v + 1);
+  }, [active]);
 
   // Refresh when a fetch run finishes, and every few companies while it runs
   // so new postings show up without waiting for the whole run.
@@ -428,6 +470,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   }, [active, move, selected, setState]);
 
   const resetFilters = () => {
+    setBeforeJump(null);
     setQuery("");
     setFilter(baseline());
   };
@@ -447,7 +490,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   return (
     <div className="flex min-w-0 flex-1">
-      {filtersOpen && <FilterPanel filter={filter} facets={jobs.facets} onChange={setFilter} onReset={resetFilters} />}
+      {filtersOpen && <FilterPanel filter={filter} facets={jobs.facets} onChange={(f) => { keepJump(); setFilter(f); }} onReset={resetFilters} />}
       <div className="flex w-[clamp(320px,32vw,420px)] shrink-0 flex-col border-r border-grid">
         <div className={cn("flex shrink-0 items-center gap-2 bg-paper px-3", headerClass)} style={dragStyle}>
           <div className="relative flex-1" style={noDragStyle}>
@@ -455,7 +498,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             <Input
               ref={searchRef}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => search(e.target.value)}
               placeholder={t("inbox.page.searchPlaceholder")}
               className="pr-7 pl-7"
               spellCheck={false}
@@ -485,10 +528,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
               <button
                 key={o.label}
                 type="button"
-                aria-pressed={fit === o.on}
+                aria-pressed={!beforeJump && fit === o.on}
                 title={o.title}
-                onClick={() => fit !== o.on && setFitMode(o.on)}
-                className={cn("h-6 cursor-default px-2.5 text-[12px] font-semibold", fit === o.on ? "bg-lacivert text-accent-fg" : "text-muted hover:bg-hover hover:text-ink")}
+                onClick={() => (beforeJump || fit !== o.on) && setFitMode(o.on)}
+                className={cn("h-6 cursor-default px-2.5 text-[12px] font-semibold", !beforeJump && fit === o.on ? "bg-lacivert text-accent-fg" : "text-muted hover:bg-hover hover:text-ink")}
               >
                 {o.label}
               </button>

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -77,11 +78,42 @@ func notificationsSupported() bool {
 	return err == nil && strings.Contains(exe, ".app/Contents/MacOS/")
 }
 
+// singleInstance keeps one copy of the app running on Windows. macOS does this
+// itself, and on Linux Wails would end the app when there is no session bus.
+func singleInstance(goos string, show func()) *application.SingleInstanceOptions {
+	if goos != "windows" {
+		return nil
+	}
+	return &application.SingleInstanceOptions{
+		UniqueID:               "io.github.batuhankiskac.vardiya",
+		OnSecondInstanceLaunch: func(application.SecondInstanceData) { show() },
+	}
+}
+
 func main() {
 	dir, err := dataDir()
 	if err != nil {
 		log.Fatalf("data dir: %v", err)
 	}
+	// Created before the data folder is touched: on Windows a second start ends
+	// here and brings the first window (maybe hidden in the tray) to the front,
+	// instead of a second app fetching, spending and reminding next to it.
+	var showWindow atomic.Pointer[func()]
+	app := application.New(application.Options{
+		Name:        "Vardiya",
+		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+		SingleInstance: singleInstance(runtime.GOOS, func() {
+			if show := showWindow.Load(); show != nil {
+				(*show)()
+			}
+		}),
+	})
 	// A restore or reset staged by Settings → Veri is applied before the
 	// database is opened (the open file cannot be swapped in place).
 	pendingKind, err := backup.ApplyPending(dir)
@@ -125,9 +157,6 @@ func main() {
 		log.Printf("parsed salary of %d jobs", n)
 	}
 
-	// The collector emits progress through the app, which does not exist yet;
-	// the closure reads app at emit time (only after Run starts).
-	var app *application.App
 	registry := sources.DefaultRegistry()
 	declared.Register(registry)
 	collector := collect.New(st, registry, collect.Options{
@@ -315,17 +344,9 @@ func main() {
 		svcs = append(svcs, application.NewService(notifier))
 	}
 
-	app = application.New(application.Options{
-		Name:        "Vardiya",
-		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
-		Services:    svcs,
-		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
-		},
-		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
-		},
-	})
+	for _, svc := range svcs {
+		app.RegisterService(svc)
+	}
 
 	winOpts := application.WebviewWindowOptions{
 		Title:     "Vardiya",
@@ -352,6 +373,7 @@ func main() {
 		win.Restore()
 		win.Focus()
 	}
+	showWindow.Store(&remindSvc.Show)
 	remindSvc.Emit = func(o services.RemindOpen) { app.Event.Emit(services.EventRemindOpen, o) }
 	updateSvc.Emit = func(r update.Result) { app.Event.Emit(services.EventUpdateAvailable, r) }
 	updateSvc.OpenURL = func(u string) error { return app.Browser.OpenURL(u) }
