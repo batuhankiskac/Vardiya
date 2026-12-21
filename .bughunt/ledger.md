@@ -40,6 +40,18 @@
 | AP-1 | internal/apply/ats.go:53 | ERR | `pages, _ := pdftext.Pages(pdf)` hatayı yutuyor → pages=0, `pages<=1` check'i yanlış geçiyor | fixed | TestBughuntAP1 PASS — pdftotext/poppler bozuk xref'i onarınca Extract başarılı ama Pages hata veriyor; CheckPDF artık hatayı propagate ediyor (fail closed) |
 | TY-1 | internal/typst/typst.go | ERR | count() Pages hatasını 0 sayfa sayıyor iddiası | rejected | fix2-ty1: count() yalnız typst'in kendi compile output'unu görüyor (tüm caller'lar böyle); hata branch'i üretimde ulaşılmaz; empirik probe (minimal/fixture/600-bullet CV) doğru sayım + nil error |
 | WF-5 | internal/collect/collect.go:101-105 + main.go | SEC | Collector'un HTTP client'ı redirect hedeflerini re-validate etmiyordu | fixed | TestBughuntWF5 PASS (negatif: 302→loopback reddedilir; pozitif: public redirect takip edilir) — additive `ClientHook` Options alanı + main.go'da `webfetch.New(d)` wiring'i (import cycle nedeniyle composition root'ta; davranış farkı yalnız redirect hop'ları). Not: cmd/fetchcheck dev tool'u hâlâ unwired (flagged, kapsam dışı) |
+| WF-6 | internal/webfetch/fetch.go checkRedirect | STATE | Regression of WF-1: a redirecting robots.txt was checked against robots.txt again (recursion, or `Disallow: /` applied to robots.txt itself), so whole sites were refused | fixed | TestBughuntWF6 |
+| WF-7 | internal/webfetch/fetch.go publicHost | SEC | WF-2 missed IPv6 literals with a zone and 100.64.0.0/10 | fixed | TestBughuntWF7 |
+| WF-8 | internal/webfetch/robots.go | BND | A UTF-8 BOM hid the first User-agent group, so Disallow was ignored | fixed | TestBughuntWF8 |
+| PT-6 | internal/pdftext/pdftext.go viaGo | BND | Regression of PT-4: words placed by separate TJ operators were glued together | fixed | TestBughuntPT6 |
+| SV-6 | services/email.go SaveIMAP | ERR | A failed save rolled the settings back but had already reset the mailbox position | fixed | TestBughuntSV6 |
+| MT-1 | internal/match/engine.go drain | ERR | One empty posting or one invalid LLM answer was treated as fatal and deleted the whole remaining rerank queue | fixed | TestBughuntMT1; llm.PermanentItem |
+| MT-2 | internal/match/engine.go drain | STATE | Without a usable provider the best candidates lost their prefilter result | fixed | TestBughuntMT2 |
+| PL-1 | internal/pipeline/extract.go BuildPatch | BND | A punctuation-only quote folded to "" and verified any value | fixed | TestBughuntPL1 |
+| PL-2 | internal/pipeline/extract.go BuildPatch | BND | "5.000 TL" was accepted from a posting that says "35.000 TL" | fixed | TestBughuntPL2 |
+| PL-3 | internal/pipeline/extract.go BuildPatch | CONTRACT | "unknown" was stored as a city | fixed | TestBughuntPL3 |
+| R1-a | services/settings.go DeleteProvider | ERR | Fails where no keychain exists (Linux without Secret Service) | rejected | Linux is not a supported platform; missing keys are already tolerated |
+| R1-b | main.go restoreWindow/trackWindow | STATE | Empty screen list, or saving after the window closed | rejected | Fit returns posOK=false; a zero size is refused |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -56,6 +68,8 @@
 |Outcome UPDATE'inde RowsAffected kontrolsüz sessiz no-op | 1 (CompleteItem/FailItem); şirket/tracking update'leri zaten pattern'i kullanıyor | — |
 | Mantıksal olarak ilişkili okumaları ayrı non-transactional query'lerle yapmak (torn read) | 6 (GetJob, GetTracking, SourceRun, UnscoredIDs, ListJobs, savedSearches) | — |
 | Write sonrası ayrı, atomik olmayan read-back | 1 (SaveApplication) | — |
+| Batch worker treats a per-item permanent error as fatal for the batch | 1 (match drain); pipeline handles items separately | llm.PermanentItem |
+| Substring check against a folded quote without empty/word-boundary guard | 2 (pipeline evidence, salary); profile/importcv already pads | — |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -66,6 +80,11 @@
 | 3 (mini-tur: cross-package notlar) | collect, update, apply, typst | 4 | 1 fixed (AP-1) | 3 (WF-3 mekanizma yanlış, WF-4 check-only+pinning, TY-1 unreachable) | - | 4 confirm+fix child; WF-5 açık soru çıktı |
 | 4 (WF-5) | collect + main.go | 1 | 1 fixed | 0 | - | 1 confirm+fix child + root gate |
 | Stop rule | Yield düştü. Broad hunting durduruldu; kalan hedefler (pipeline, interview, emailimport, main, model) ancak gerçek sinyalle (CI hatası, runtime error, kullanıcı raporu) ele alınacak. Açık bulgu kalmadı; residual riskler aşağıda. | | | | | |
+
+### Second hunt (2026-12-21, from dbd3d7a)
+| round | units | findings | confirmed | rejected | critical/high | approx cost |
+|---|---|---|---|---|---|---|
+| 1 | fix diff bf17a4f..dbd3d7a, pipeline, main.go, match drain | 12 | 10 fixed | 2 | 1 (MT-1) | root only |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

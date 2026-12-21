@@ -280,7 +280,7 @@ func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request)
 	}
 	raw, verr2 := m.check(resp2.Text, req.Schema, t)
 	if verr2 != nil {
-		return resp2, Permanent(fmt.Errorf("invalid structured output after repair: %w", verr2))
+		return resp2, PermanentItem(fmt.Errorf("invalid structured output after repair: %w", verr2))
 	}
 	resp2.JSON = raw
 	resp2.Usage.In += resp.Usage.In

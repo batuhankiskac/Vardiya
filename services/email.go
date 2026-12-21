@@ -302,14 +302,6 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 		return err
 	}
 	prev, _ := s.loadIMAP(ctx)
-	if prev.Host != cfg.Host || prev.Username != cfg.Username || prev.Folder != cfg.Folder {
-		if err := s.store.SetSetting(ctx, settingIMAPState, "{}"); err != nil {
-			return err
-		}
-		if err := s.store.SetSetting(ctx, settingIMAPResponseState, "{}"); err != nil {
-			return err
-		}
-	}
 	b, _ := json.Marshal(cfg)
 	if err := s.store.SetSetting(ctx, settingIMAPConfig, string(b)); err != nil {
 		return err
@@ -330,6 +322,15 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 			return errors.Join(kerr, rbErr)
 		}
 		return kerr
+	}
+	// Last, so a failed save keeps the mailbox position too.
+	if prev.Host != cfg.Host || prev.Username != cfg.Username || prev.Folder != cfg.Folder {
+		if err := s.store.SetSetting(ctx, settingIMAPState, "{}"); err != nil {
+			return err
+		}
+		if err := s.store.SetSetting(ctx, settingIMAPResponseState, "{}"); err != nil {
+			return err
+		}
 	}
 	return nil
 }

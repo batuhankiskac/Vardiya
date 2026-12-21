@@ -157,9 +157,11 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		phantom := phantomGlyphs(p)
 		var prevY float64
 		first := true
+		runEnd := math.NaN() // x where the last TJ array ended
 		for _, t := range p.Content().Text {
 			if ph, ok := phantom[t.Font]; ok && t.S == ph {
 				// The reader's phantom glyph; see phantomGlyphs.
+				runEnd = t.X
 				continue
 			}
 			tol := t.FontSize * 0.4
@@ -168,9 +170,13 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 			}
 			if !first && math.Abs(t.Y-prevY) > tol {
 				sb.WriteString("\n")
+			} else if math.Abs(t.X-runEnd) > t.FontSize*0.2 && strings.TrimSpace(t.S) != "" {
+				// A separately placed word: files that position every word
+				// themselves contain no space glyphs.
+				sb.WriteString(" ")
 			}
 			sb.WriteString(t.S)
-			prevY, first = t.Y, false
+			prevY, first, runEnd = t.Y, false, math.NaN()
 		}
 		sb.WriteString("\n")
 	}

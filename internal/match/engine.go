@@ -586,7 +586,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 				mu.Lock()
 				if err != nil {
 					res.Failed++
-					if llm.IsPermanent(err) && fatal == nil {
+					if llm.IsPermanent(err) && !llm.IsItemError(err) && fatal == nil {
 						fatal = err
 					}
 				} else {
@@ -619,6 +619,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 	case fatal != nil:
 		// A permanent error (no provider, bad key) fails every remaining item too.
 		res.Warning = fatal.Error()
+		e.keepPrefiltered(bg, pv, res)
 		_ = e.Store.DeleteUnfinished(bg, store.KindRerank)
 	case ctx.Err() != nil:
 		e.mu.Lock()
@@ -632,6 +633,28 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 		}
 	}
 	e.publish(func(p *model.MatchProgress) { p.Current = "" })
+}
+
+// keepPrefiltered stores the local prefilter result of every rerank item still
+// pending after a fatal error, so those jobs do not stay unscored just because
+// no provider could answer.
+func (e *Engine) keepPrefiltered(ctx context.Context, pv string, res *Result) {
+	for {
+		it, ok, err := e.Store.ClaimNextKind(ctx, e.Now(), store.KindRerank)
+		if err != nil || !ok {
+			return
+		}
+		var pl rerankPayload
+		if json.Unmarshal([]byte(it.Payload), &pl) != nil || pl.Profile != pv {
+			continue
+		}
+		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: pl.Pre, Profile: pv, At: pl.At,
+			Reasons: model.MatchReasons{Filter: pl.Filter, Method: pl.Method, Prefilter: pl.Pre}}
+		if err := e.Store.SaveMatch(ctx, pl.JobID, rec); err == nil {
+			res.Prefiltered++
+			e.publish(func(p *model.MatchProgress) { p.Done++ })
+		}
+	}
 }
 
 // Resume continues rerank items an earlier process left in the queue. It
@@ -701,7 +724,7 @@ func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, r
 func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool, scoring ScoringConfig) (store.MatchRecord, error) {
 	j := c.row.Job
 	if len(strings.TrimSpace(j.DescriptionText)) < 20 {
-		return store.MatchRecord{}, llm.Permanent(i18n.NewError("match.err.emptyJob", j.Title))
+		return store.MatchRecord{}, llm.PermanentItem(i18n.NewError("match.err.emptyJob", j.Title))
 	}
 	temp := 0.0
 	user := "CANDIDATE PROFILE\n" + profText + "\n\nJOB POSTING\n" + jobPromptText(j)
@@ -712,7 +735,7 @@ func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, 
 	}
 	var r rubricResult
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
-		return store.MatchRecord{}, llm.Permanent(fmt.Errorf("decode rubric: %w", err))
+		return store.MatchRecord{}, llm.PermanentItem(fmt.Errorf("decode rubric: %w", err))
 	}
 	rows := buildRows(r, valid)
 	if len(rows) == 0 {

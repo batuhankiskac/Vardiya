@@ -157,6 +157,23 @@ func IsPermanent(err error) bool {
 // Permanent wraps err so Manager does not retry it.
 func Permanent(err error) error { return &permanentError{err: err} }
 
+type itemError struct{ err error }
+
+func (e *itemError) Error() string { return e.err.Error() }
+func (e *itemError) Unwrap() error { return e.err }
+
+// PermanentItem is Permanent for a problem of this one request (an empty
+// posting, an answer that stays invalid after repair). Batch runs skip the
+// item and go on; a plain Permanent error (no provider, bad key) would fail
+// every other item too.
+func PermanentItem(err error) error { return Permanent(&itemError{err: err}) }
+
+// IsItemError reports whether err was created by PermanentItem.
+func IsItemError(err error) bool {
+	var i *itemError
+	return errors.As(err, &i)
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

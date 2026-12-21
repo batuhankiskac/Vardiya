@@ -59,13 +59,10 @@ type redirectPolicySetter interface {
 	SetRedirectPolicy(func(req *http.Request, via []*http.Request) error)
 }
 
-// redirectDepthKey counts how many robots re-checks are nested inside redirect
-// handling, so a robots.txt that itself redirects cannot recurse without bound.
-type redirectDepthKey struct{}
-
-// maxRedirectDepth bounds nested redirect handling (page -> redirect ->
-// robots.txt fetch -> redirect -> robots.txt fetch -> ...).
-const maxRedirectDepth = 5
+// robotsFetchKey marks the context of a robots.txt download. Its redirect hops
+// are checked for a public target only: robots.txt is always fetchable (RFC
+// 9309), and asking robots.txt about robots.txt would recurse.
+type robotsFetchKey struct{}
 
 // checkRedirect re-validates every redirect hop: the target must be a public
 // http(s) URL (no loopback/private/link-local host — SSRF) and the target
@@ -76,16 +73,14 @@ func (f *Fetcher) checkRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return errors.New("webfetch: stopped after 10 redirects")
 	}
-	depth, _ := req.Context().Value(redirectDepthKey{}).(int)
-	if depth >= maxRedirectDepth {
-		return errors.New("webfetch: too many nested redirects while re-checking robots.txt")
-	}
 	target := req.URL.String()
 	if _, ok := ValidHTTPURL(target); !ok {
 		return fmt.Errorf("webfetch: redirect to %q refused: not a public http(s) URL", target)
 	}
-	ctx := context.WithValue(req.Context(), redirectDepthKey{}, depth+1)
-	ok, err := f.Allowed(ctx, target)
+	if req.Context().Value(robotsFetchKey{}) != nil {
+		return nil
+	}
+	ok, err := f.Allowed(req.Context(), target)
 	if err != nil {
 		return fmt.Errorf("webfetch: redirect to %q: %w", target, err)
 	}
@@ -114,7 +109,7 @@ func (f *Fetcher) Allowed(ctx context.Context, rawURL string) (bool, error) {
 	rules, ok := f.robots[u.Scheme+"://"+u.Host]
 	f.mu.Unlock()
 	if !ok {
-		body, status, err := f.get(ctx, u.Scheme+"://"+u.Host+"/robots.txt")
+		body, status, err := f.get(context.WithValue(ctx, robotsFetchKey{}, true), u.Scheme+"://"+u.Host+"/robots.txt")
 		if err != nil {
 			return false, fmt.Errorf(i18n.L("webfetch.couldNotReadRobotsTxt"), err)
 		}
@@ -226,7 +221,13 @@ func publicHost(host string) bool {
 	if host == "" {
 		return false
 	}
+	if i := strings.IndexByte(host, '%'); i >= 0 { // IPv6 zone: net.ParseIP rejects it
+		host = host[:i]
+	}
 	if ip := net.ParseIP(host); ip != nil {
+		if v4 := ip.To4(); v4 != nil && v4[0] == 100 && v4[1]&0xc0 == 64 {
+			return false // shared address space (RFC 6598, 100.64.0.0/10)
+		}
 		return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsUnspecified()
 	}
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
