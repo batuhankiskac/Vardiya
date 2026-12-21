@@ -11,7 +11,10 @@ interface Props {
   provider: ProviderView | null;
   preset: llm.Preset | null;
   notice: string;
-  onSaved: (id: string) => void;
+  /** test is set when the save was part of a connection test. */
+  onSaved: (id: string, test?: ProviderTest) => void;
+  /** Result of a test that was started before this form was mounted for the saved provider. */
+  initialTest?: ProviderTest;
   onDeleted: () => void;
   onCancel: () => void;
 }
@@ -26,8 +29,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
+export type ProviderTest = { ok: boolean; message: string; ms: number };
+
 /** Add / edit form of one provider. API keys go straight to the OS keychain. */
-export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel }: Props) {
+export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel, initialTest }: Props) {
   const t = useT();
   const isNew = provider === null;
   const kind = provider?.kind ?? preset?.kind ?? "openai";
@@ -42,7 +47,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [test, setTest] = useState<{ ok: boolean; message: string; ms: number } | null>(null);
+  const [test, setTest] = useState<ProviderTest | null>(initialTest ?? null);
 
   const save = async (): Promise<string | null> => {
     setError("");
@@ -78,9 +83,15 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
     setTest(null);
     const id = await save();
     if (id) {
-      const r = await SettingsService.TestProvider(id, modelName);
-      setTest({ ok: r.ok, message: r.message, ms: r.latencyMs });
-      onSaved(id);
+      let result: ProviderTest;
+      try {
+        const r = await SettingsService.TestProvider(id, modelName);
+        result = { ok: r.ok, message: r.message, ms: r.latencyMs };
+      } catch (e) {
+        result = { ok: false, message: errText(e), ms: 0 };
+      }
+      setTest(result);
+      onSaved(id, result);
     }
     setBusy("");
   };

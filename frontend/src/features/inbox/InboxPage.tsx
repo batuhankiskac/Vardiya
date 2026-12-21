@@ -363,6 +363,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // An open dialog covers the list: its keys must not hide, save or open the job below.
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (isTyping(e)) {
         if (e.key === "Escape" || (e.key === "Enter" && e.target === searchRef.current)) {
           (e.target as HTMLElement).blur();
@@ -520,6 +522,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             onAdded={(id) => {
               setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
               setQuery("");
+              wanted.current = { id, until: Date.now() + 4000 }; // not in the list until the refetch
               setSelectedId(id);
               reload();
             }}

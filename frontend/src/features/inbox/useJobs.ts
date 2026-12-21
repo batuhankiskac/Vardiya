@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { JobService, model } from "../../lib/api";
 
 const PAGE = 200;
+/** The store returns at most this many rows per call. */
+const MAX_PAGE = 500;
 
 const emptyFacets: model.Facets = { types: [], remote: [], cities: [], countries: [], companies: [], sources: [], states: [], roles: [] };
 
@@ -18,8 +20,9 @@ export interface JobsState {
 }
 
 /**
- * Paged job list for a filter. Page 0 is (re)loaded whenever the filter
- * changes; loadMore appends the next page. Responses from an older filter
+ * Paged job list for a filter. A new filter loads page 0; reload refetches as
+ * many rows as were loaded, so the list does not shrink under the selection;
+ * loadMore appends the next page. Responses from an older filter
  * are discarded via a request sequence number.
  */
 export function useJobs(filter: model.JobFilter): JobsState {
@@ -32,14 +35,26 @@ export function useJobs(filter: model.JobFilter): JobsState {
   const loadingMore = useRef(false);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const loadedFilter = useRef<model.JobFilter | null>(null);
 
   const reload = useCallback(() => {
     const my = ++seq.current;
     setLoading(true);
-    JobService.ListJobs(filter, { offset: 0, limit: PAGE })
+    const want = loadedFilter.current === filter ? Math.max(PAGE, itemsRef.current.length) : PAGE;
+    const fetchAll = async () => {
+      const res = await JobService.ListJobs(filter, { offset: 0, limit: Math.min(want, MAX_PAGE) });
+      const rows = new Map((res.items ?? []).map((j) => [j.id, j]));
+      for (let off = MAX_PAGE; off < want && off < res.total && my === seq.current; off += MAX_PAGE) {
+        const next = await JobService.ListJobs(filter, { offset: off, limit: Math.min(want - off, MAX_PAGE) });
+        for (const j of next.items ?? []) rows.set(j.id, j);
+      }
+      return { ...res, items: [...rows.values()] };
+    };
+    fetchAll()
       .then((res) => {
         if (my !== seq.current) return;
-        setItems(res.items ?? []);
+        loadedFilter.current = filter;
+        setItems(res.items);
         setTotal(res.total);
         setFacets(res.facets);
         setError("");
@@ -51,7 +66,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
   useEffect(reload, [reload]);
 
   const loadMore = useCallback(() => {
-    if (loadingMore.current || itemsRef.current.length >= total) return;
+    if (loadingMore.current || loadedFilter.current !== filter || itemsRef.current.length >= total) return;
     loadingMore.current = true;
     const my = seq.current;
     JobService.ListJobs(filter, { offset: itemsRef.current.length, limit: PAGE })
@@ -63,6 +78,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
         });
         setTotal(res.total);
       })
+      .catch((e) => my === seq.current && setError(String(e)))
       .finally(() => {
         loadingMore.current = false;
       });

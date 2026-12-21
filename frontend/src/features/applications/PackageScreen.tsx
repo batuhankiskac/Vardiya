@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Building2, Check, ExternalLink, FolderOpen, Loader2, MessageSquareText, Send, Sparkles, Download, Undo2 } from "lucide-react";
 import { Events } from "@wailsio/runtime";
 import { ApplyProgress, ApplyService, JobService, SystemService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
@@ -21,6 +21,7 @@ import { CompanyDialog } from "../insights/CompanyDialog";
 import { ExportTab } from "./ExportTab";
 import { variantLabel } from "./shared";
 
+type Section = "cv" | "letter" | "answers";
 type Tab = "cv" | "letter" | "answers" | "keywords" | "ats" | "export";
 
 const open = (url: string) => url && SystemService.OpenURL(url).catch((e) => console.error(e));
@@ -55,7 +56,12 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   const [view, setView] = useState<apply.View | null | undefined>(undefined);
   const [status, setStatus] = useState<ApplyStatus | null>(null);
   const [tab, setTab] = useState<Tab>("cv");
-  const [epoch, setEpoch] = useState(0);
+  // Bumped per section when it is regenerated, which remounts only that tab: the
+  // others keep text typed in the meantime.
+  const [epochs, setEpochs] = useState({ cv: 0, letter: 0, answers: 0 });
+  const pendingCv = useRef<(() => void) | null>(null);
+  const pendingLetter = useRef<(() => void) | null>(null);
+  const pendingAnswers = useRef<(() => void) | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
@@ -63,6 +69,17 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   const [note, setNote] = useState("");
   const [dialog, setDialog] = useState<"interview" | "company" | null>(null);
   const progress = useApplyProgress(jobId);
+
+  // Leaving the screen (or switching jobs) within the autosave delay must not drop the last edit.
+  useEffect(
+    () => () => {
+      for (const p of [pendingCv, pendingLetter, pendingAnswers]) {
+        p.current?.();
+        p.current = null;
+      }
+    },
+    [jobId],
+  );
 
   useEffect(() => {
     setView(undefined);
@@ -85,29 +102,29 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   const adopt = useCallback((v: apply.View | null) => {
     if (v) setView(v);
   }, []);
-  const replace = useCallback((v: apply.View | null) => {
+  const replace = useCallback((v: apply.View | null, section?: Section) => {
     if (v) {
       setView(v);
-      setEpoch((e) => e + 1);
+      setEpochs((e) => (section ? { ...e, [section]: e[section] + 1 } : { cv: e.cv + 1, letter: e.letter + 1, answers: e.answers + 1 }));
       setMsg((v.warnings ?? []).join(" "));
     }
   }, []);
 
-  const run = (p: Promise<apply.View | null>, replaceAll: boolean) => {
+  const run = (p: Promise<apply.View | null>, regenerated?: Section | "all") => {
     setBusy(true);
     setError("");
     setMsg("");
     p.then((v) => {
-      replaceAll ? replace(v) : adopt(v);
+      regenerated ? replace(v, regenerated === "all" ? undefined : regenerated) : adopt(v);
       onChanged();
     })
       .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
   };
 
-  const generate = () => run(ApplyService.Generate(jobId, lang, note), true);
+  const generate = () => run(ApplyService.Generate(jobId, lang, note), "all");
 
-  const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s), false);
+  const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
 
   const savePDF = () => {
     setBusy(true);
@@ -159,8 +176,8 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
               <Building2 size={12} />
               {t("applications.pkg.company")}
             </Button>
-            <InterviewDialog jobId={jobId} title={title} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
-            <CompanyDialog jobId={jobId} open={dialog === "company"} onClose={() => setDialog(null)} />
+            <InterviewDialog key={`interview-${jobId}`} jobId={jobId} title={title} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
+            <CompanyDialog key={`company-${jobId}`} jobId={jobId} open={dialog === "company"} onClose={() => setDialog(null)} />
           </>
         )}
         {view && j?.url && (
@@ -329,13 +346,13 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
       )}
       <div className="flex min-h-0 flex-1">
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
-          <CvTab key={"cv" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "cv", ""), true)} />
+          <CvTab key={"cv" + epochs.cv} pending={pendingCv} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
-          <LetterTab key={"l" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => run(ApplyService.Regenerate(jobId, "letter", n), true)} />
+          <LetterTab key={"l" + epochs.letter} pending={pendingLetter} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => run(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
-          <AnswersTab key={"a" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "answers", ""), true)} />
+          <AnswersTab key={"a" + epochs.answers} pending={pendingAnswers} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />

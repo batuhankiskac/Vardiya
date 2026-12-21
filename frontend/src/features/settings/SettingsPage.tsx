@@ -10,7 +10,7 @@ import { Select } from "../../components/ui/select";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
-import { ProviderForm } from "./ProviderForm";
+import { ProviderForm, type ProviderTest } from "./ProviderForm";
 import { TypstSection } from "./TypstSection";
 import { DataSection } from "./DataSection";
 import { AutopilotSection } from "./AutopilotSection";
@@ -109,6 +109,7 @@ export function SettingsPage() {
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [usage, setUsage] = useState<model.UsageSummary[]>([]);
   const [editing, setEditing] = useState<string | null>(null); // provider id, or "new:<preset>"
+  const [firstTest, setFirstTest] = useState<{ id: string; result: ProviderTest } | null>(null);
   const [pickPreset, setPickPreset] = useState("");
   const [error, setError] = useState("");
 
@@ -216,6 +217,7 @@ export function SettingsPage() {
                 <ProviderForm
                   key={editingProvider.id}
                   provider={editingProvider}
+                  initialTest={firstTest?.id === editingProvider.id ? firstTest.result : undefined}
                   preset={null}
                   notice={snap.subscriptionNotice}
                   onSaved={() => load()}
@@ -234,7 +236,8 @@ export function SettingsPage() {
                   provider={null}
                   preset={newPreset}
                   notice={snap.subscriptionNotice}
-                  onSaved={(id) => {
+                  onSaved={(id, result) => {
+                    setFirstTest(result ? { id, result } : null);
                     setEditing(id);
                     load();
                   }}

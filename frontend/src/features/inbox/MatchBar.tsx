@@ -28,6 +28,8 @@ export function MatchBar({ filter, setFilter, progress, selectedId, onOpenProfil
   const [confirm, setConfirm] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  // The confirmed count belongs to the filter it was asked for.
+  useEffect(() => setConfirm(null), [filter]);
 
   // Refresh the counts when a run ends or the profile might have changed.
   useEffect(() => {

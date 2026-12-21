@@ -305,10 +305,11 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
             provider={null}
             preset={addPreset}
             notice={snap.subscriptionNotice}
-            onSaved={async (id) => {
+            onSaved={async (id, test) => {
               const s = await load();
               const p = s.providers?.find((x) => x.id === id);
               if (p) await route(p.id, p.model).catch((e) => setNote(errText(e)));
+              if (p && test) setNote(t(test.ok ? "onboarding.provider.ready" : "onboarding.provider.testFailed", { name: p.name, message: test.message }));
               setAdding("");
             }}
             onDeleted={() => setAdding("")}
@@ -426,6 +427,11 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
   const loadExample = async () => {
     setMsg("");
     try {
+      // The example is saved over the profile, so it is only for people who have none.
+      if ((await ProfileService.Get()).exists) {
+        setMsg(t("onboarding.cv.profileExists"));
+        return;
+      }
       const ex = await ProfileService.Example();
       const res = await ProfileService.Save(ex.profile!);
       setMsg(res.ok ? t("onboarding.cv.exampleSaved") : res.error || t("onboarding.saveFailed"));

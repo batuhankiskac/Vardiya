@@ -529,7 +529,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
             {hidden && <Badge tone="neutral">{t("inbox.detail.hiddenBadge")}</Badge>}
           </div>
 
-          <QualityPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+          <QualityPanel key={`quality-${job.id}`} job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
 
           {/* One primary action (lacivert); the rest step back. Shortcuts s / h / o are handled by the inbox page. */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -575,11 +575,11 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
 
           <section className="mt-6 border-t border-grid pt-4">
             <h3 className="mb-2 text-[15px] font-bold">{t("inbox.detail.tracking")}</h3>
-            <TrackingBox jobId={job.id} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+            <TrackingBox key={job.id} jobId={job.id} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           </section>
 
-          <MatchPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
-          <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
+          <MatchPanel key={`match-${job.id}`} job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+          <ExtractionPanel key={`extract-${job.id}`} job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
 
           <h3 className="mt-6 border-t border-grid pt-4 pb-2 text-[15px] font-bold">{t("inbox.detail.descriptionTitle")}</h3>
 
@@ -614,8 +614,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           )}
         </div>
       </ScrollArea>
-      <InterviewDialog jobId={job.id} title={`${job.company}: ${job.title}`} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} />
-      <CompanyDialog jobId={job.id} open={dialog === "company"} onClose={() => setDialog(null)} />
+      <InterviewDialog key={`interview-${job.id}`} jobId={job.id} title={`${job.company}: ${job.title}`} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} />
+      <CompanyDialog key={`company-${job.id}`} jobId={job.id} open={dialog === "company"} onClose={() => setDialog(null)} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { ArrowDown, ArrowUp, Loader2, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -18,6 +18,8 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: () => void;
   busy: boolean;
+  /** See LetterTab. */
+  pending: MutableRefObject<(() => void) | null>;
 }
 
 type Draft = Array<{ factId: string; text: string }>;
@@ -37,7 +39,7 @@ function Diff({ master, text }: { master: string; text: string }) {
   );
 }
 
-export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => toDraft(view));
   const [images, setImages] = useState<string[]>([]);
@@ -70,7 +72,10 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
   // Save edits (debounced), then re-render the preview from the saved state.
   useEffect(() => {
     const json = JSON.stringify(draft);
+    pending.current = null;
     if (json === baseline.current) return;
+    const flush = () => void ApplyService.SaveCV(jobId, draft as apply.BulletEdit[]).catch((e) => console.error(e));
+    pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++saveSeq.current;
       setSaving(true);
@@ -78,6 +83,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .then((v) => {
           if (my !== saveSeq.current || !v) return;
           baseline.current = json;
+          if (pending.current === flush) pending.current = null;
           setError("");
           onView(v);
           refreshPreview();
@@ -86,7 +92,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .finally(() => my === saveSeq.current && setSaving(false));
     }, 700);
     return () => clearTimeout(timer);
-  }, [draft, jobId, onView, refreshPreview]);
+  }, [draft, jobId, onView, refreshPreview, pending]);
 
   // First render of the preview (the parent remounts this tab, via key, after a regeneration).
   useEffect(() => {

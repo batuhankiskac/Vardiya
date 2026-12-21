@@ -70,6 +70,18 @@
 | IV-2 | internal/interview/interview.go | CONC | An answer saved during regeneration landed on a different question | fixed | TestBughuntIV2; question IDs carry the revision |
 | IV-3 | internal/interview/interview.go numbersIn | BND | "12000" and "12.000" were different numbers | fixed | TestBughuntIV3 |
 | R2-a | internal/typst, services/apply.go, IMAP UID handling, MIME limits | SEC | Markup injection, path traversal, UID and size handling | rejected | Read only, no defect found |
+| FE-2 | frontend inbox/FieldsEditor.tsx Row | STATE | A component defined in render remounted every input on a refresh: focus and typed text lost | fixed | Browser check (no frontend test runner in the repo) |
+| FE-3 | frontend applications/LetterTab, CvTab, AnswersTab | STATE | The last edit was dropped on Back within the 0.7-0.8 s autosave delay, and by a regeneration of another section | fixed | Browser check |
+| FE-4 | frontend inbox/useJobs.ts reload | STATE | A refresh kept only the first 200 rows and moved the selection to another job | fixed | Browser check: row 652 stays selected |
+| FE-5 | frontend inbox/ExtractBar, MatchBar | STATE | A confirmed count from one filter started the paid run on another filter | fixed | Browser check |
+| FE-6 | frontend inbox/InboxPage.tsx keydown | STATE | Inbox shortcuts hid or saved the job under an open dialog | fixed | Browser check |
+| FE-7 | frontend inbox/InboxPage.tsx onAdded | STATE | A job added by URL lost its selection before the refetch | fixed | Read only |
+| FE-8/10/11 | frontend JobDetail, TrackerPage, PackageScreen | CONC | A late reply of job A was shown on, or saved to, job B (tracking notes, interview questions, panel errors) | fixed | Browser check of TrackingBox and InterviewDialog; keyed by job id |
+| FE-9 | frontend onboarding/Onboarding.tsx loadExample | STATE | "Load example" replaced an existing real profile without asking | fixed | Browser check |
+| FE-12 | frontend tracker/TrackingBox.tsx | CONC | Text typed while a save was in flight was overwritten by the reload | fixed | Browser check |
+| FE-13 | frontend profile/fields.tsx NumberInput | BND | 3.05 could not be typed: it became 35 | fixed | Browser check |
+| FE-14 | frontend settings/ProviderForm.tsx | STATE | The connection test result of a new provider was never shown | fixed | Browser check |
+| R3-a | frontend rendering of job and email text | SEC | XSS through descriptionHtml, links, email fields | rejected | HTML is sanitized in Go; everything else is rendered as text |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -91,6 +103,8 @@
 | Load, slow model call, save the old snapshot | 3 (Regenerate, Generate, SetTemplate) | — |
 | Byte offset of a case-folded copy used on the original string | 1 (cleanTitle); other prefix checks use ASCII needles | — |
 | Forced regeneration served from the LLM cache | 3 (interview, plan, apply); match re-score is deterministic and keeps the cache | llm.Task.Fresh |
+| Component defined inside a render function | 1 (FieldsEditor) | `rg '^\s+const [A-Z]\w+ = \('` in tsx |
+| Panel with per-job state reused for the next job | 6 panels, now keyed by job id | — |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -107,6 +121,7 @@
 |---|---|---|---|---|---|---|
 | 1 | fix diff bf17a4f..dbd3d7a, pipeline, main.go, match drain | 12 | 10 fixed | 2 | 1 (MT-1) | root only |
 | 2 | interview, emailimport, apply, typst, model | 19 | 18 fixed | 1 | 8 | 3 review children |
+| 3 | frontend | 14 | 13 fixed | 1 | 3 | 2 review children |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

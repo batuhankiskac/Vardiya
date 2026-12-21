@@ -28,6 +28,8 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   const [busy, setBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  // The confirmed count belongs to the filter it was asked for.
+  useEffect(() => setConfirm(null), [filter]);
 
   const report = (text: string) => {
     setMsg(text);

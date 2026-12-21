@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -35,34 +35,44 @@ export function TrackingBox({ jobId, full, onChanged }: Props) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  const load = () =>
-    TrackerService.GetTracking(jobId)
+  // Edit counter and the count the server has: a reload never replaces unsaved text.
+  const rev = useRef(0);
+  const savedRev = useRef(0);
+
+  const load = () => {
+    const at = rev.current;
+    return TrackerService.GetTracking(jobId)
       .then((tr) => {
         setInfo(tr);
+        setError("");
+        if (at !== rev.current || rev.current !== savedRev.current) return;
         setNotes(tr.notes);
         setAction(tr.nextAction);
         setActionAt(toLocalInput(tr.nextActionAt));
         setContact(tr.contact);
         setDeadline(toLocalInput(tr.deadlineAt));
         setDirty(false);
-        setError("");
       })
       .catch((e) => setError(errText(e)));
+  };
 
   useEffect(() => {
     setInfo(null);
+    savedRev.current = rev.current;
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
+    rev.current++;
     setDirty(true);
     setSaved(false);
   };
 
   const save = () => {
     if (!dirty) return;
+    const at = rev.current;
     TrackerService.SaveTracking(jobId, {
       notes,
       nextAction: action,
@@ -71,8 +81,11 @@ export function TrackingBox({ jobId, full, onChanged }: Props) {
       deadlineAt: fromLocalInput(deadline),
     })
       .then(() => {
-        setDirty(false);
-        setSaved(true);
+        savedRev.current = at;
+        if (at === rev.current) {
+          setDirty(false);
+          setSaved(true);
+        }
         onChanged?.();
         return load();
       })
