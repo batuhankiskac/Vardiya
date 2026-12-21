@@ -263,6 +263,13 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	if n > 0 {
 		return i18n.NewError("store.thisJobHasAnApplication")
 	}
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM jobs WHERE id = ? AND TRIM(COALESCE(notes, '')) <> '')
+		+ (SELECT COUNT(*) FROM job_tracking WHERE job_id = ? AND next_action || next_action_at || contact || deadline_at <> '')`, dupID, dupID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return i18n.NewError("store.thisJobIsTrackedIt", state)
+	}
 	// The target may itself be merged away: follow it to the kept row.
 	var target int64
 	if err := tx.QueryRowContext(ctx, `SELECT into_id FROM job_merges WHERE job_id = ?`, intoID).Scan(&target); err == nil {
@@ -278,6 +285,18 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
 		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at`, dupID, intoID, now); err != nil {
 		return err
+	}
+	// A star on the duplicate moves to the job that stays visible.
+	if model.UserState(state) == model.StateSaved {
+		r, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = 'saved' WHERE id = ? AND user_state = 'new'`, intoID)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n > 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, 'new', 'saved', ?)`, intoID, now); err != nil {
+				return err
+			}
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
 		return err

@@ -104,6 +104,38 @@
 | DX-1 | internal/doctext/doctext.go decodeText | BND | A Windows-1254 text CV lost every Turkish letter | fixed | TestBughuntDX1, DX1Damaged |
 | DX-2 | internal/doctext/doctext.go Docx | BND | Name and contact line in the Word page header were dropped | fixed | TestBughuntDX2 |
 | PG-1 | internal/programs/detect.go | CONTRACT | A closed program was reported as open because of the "Başvur" button in the site header | fixed | TestBughuntPG1 |
+| TR-1 | collect, pipeline, tracker | BND | Date-only deadlines were stored as 23:59:59 UTC, the next day in Turkey (side effect of MT-5) | fixed | TestBughuntR6cDateOnlyDeadlineDay; model.EndOfDay, migration 1221 |
+| QU-1 | quality/duplicates.go | CONTRACT | C++ and C# postings flagged as duplicates | fixed | TestBughuntR6cCppCsharpDuplicate; textnorm.SignedKey |
+| QU-2 | quality/quality.go | CONTRACT | Tuition benefits and fraud warnings flagged as suspicious | fixed | TestBughuntR6cTuitionBenefitSuspicious |
+| ST-1 | store/filter.go | BND | City filter without Turkish letters matched nothing | fixed | TestBughuntR6cPlaceAsciiCity |
+| ST-2 | store/filter.go | BND | Search for C++ or C# became the prefix c* | fixed | TestBughuntR6cSearchCpp |
+| ST-3 | store insights, funnel, watchlist, salary | STATE | Merged duplicates still counted outside the inbox | fixed | TestBughuntR6cMergedStillCounted |
+| ST-4 | store/quality.go MergeJobs | STATE | Merging away a job with notes or a next action hid them; the saved state was lost | fixed | TestBughuntR6cMergeHidesNotes |
+| IN-2 | insights/skills.go clean | BND | Suffix cut by bytes broke upper-case Turkish skills | fixed | TestBughuntR6cUpperTurkishSuffix |
+| SR-3 | sources/kariyerkapisi.go | STATE | The second fetch overwrote the call text with the summary | fixed | TestBughuntR6bKKSecondRunKeepsCallText |
+| SR-4 | kariyer, secretcv, iskur, kariyerkapisi | ERR | A posting whose detail request failed never got a description | fixed | TestBughuntR6bFailedDetailIsRetried (Kariyer.net; the others by the same code); Request.Thin |
+| SR-5 | sources/lever.go | CONTRACT | per-year-salary read as monthly pay | fixed | TestBughuntR6bLeverSalaryInterval |
+| SR-6 | sources/decl_fetch.go | STATE | Paging stopped when two queries shared a page | fixed | TestBughuntR6bDeclOverlappingQueryPaging |
+| SR-7 | sources/hackernews.go | CONTRACT | 'not hiring interns' marked as an internship | fixed | TestBughuntR6bHNNoInterns |
+| SR-8 | sources/feed.go | BND | Salary rounded to whole thousands | fixed | TestBughuntR6bSalaryTextRounding |
+| PG-2 | programs/estimate.go | BND | An open-only window vanished after one day; a window known only for next year was not shown | fixed | TestBughuntR6bOpenOnlyWindowStaysOpen, TestBughuntR6bOnlyNextYearKnown |
+| PG-3 | programs/check.go | ERR | A failed 'applications open' notice was never retried | fixed | TestBughuntR6bFailedOpenNoticeIsRetried |
+| EM-11 | emailimport/response.go | CONTRACT | 'couldn't be happier to extend an offer' read as a rejection (regression of round 2) | fixed | TestBughuntR6ANegatedIdiom |
+| EM-12 | emailimport/response.go | CONTRACT | Invitations with a time question, and mail about a Fraud Analyst job, dropped as boilerplate (regression) | fixed | TestBughuntR6AConditionalInvite, TestBughuntR6AFraudAnalyst |
+| EM-13 | emailimport/mime.go | BND | Quoted encoded sender name not decoded (regression) | fixed | TestBughuntR6AQuotedEncodedName |
+| MT-6 | match/engine.go | STATE | A provider error during a forced re-score erased existing scores (regression of round 1) | fixed | TestBughuntR6AForceKeepsScores |
+| MT-7 | match/filters.go | BND | A graduation window with both ends in words let everyone pass (regression) | fixed | TestBughuntR6AGradWindow |
+| SA-3 | salary/salary.go | CONTRACT | Payment rhythm or an allowance taken for the salary (regression of round 4) | fixed | TestBughuntR6APeriod, TestBughuntR6AMealAllowance |
+| AP-9 | apply/validate.go | CONTRACT | '10 binden fazla' and the own link without scheme flagged as invented numbers (regression) | fixed | TestBughuntR6ABinSuffix, TestBughuntR6ALinkWithoutScheme |
+| FE-15 | TrackingBox.tsx | STATE | A stale tracking box overwrote newer notes, contact and deadline | fixed | browser check: only edited fields are written |
+| FE-16 | InboxPage.tsx | STATE | 'Fits me' used the profile read at mount | fixed | browser check |
+| FE-17 | ProgramDetail.tsx | BND | Program dates stored under the current year | fixed | browser check |
+| FE-18 | TranslateDialog.tsx | CONC | Language changed while proposing: labels saved into the wrong language | fixed | browser check |
+| FE-19 | ProfilePage.tsx | STATE | YAML that does not parse was discarded on a tab change | fixed | browser check |
+| FE-20 | PlansTab.tsx | CONC | A slower older plan replaced the newer one | fixed | browser check |
+| FE-21 | ProgramDetail.tsx | STATE | Track erased unsaved dates | fixed | browser check |
+| FE-22 | DateFields.tsx | STATE | Clearing one part of a date kept the old value | fixed | browser check |
+| R6-a | ProfilePage.tsx afterSave | CONC | Text typed while Save runs is overwritten | rejected | only with an artificial 400 ms save; the real one is a local file write |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -131,6 +163,9 @@
 | Date without a time stored as midnight UTC and compared with now | 1 at the source (collect.Normalize), plus old rows in checkDeadline | — |
 | "+" and "#" dropped by textnorm.Key where they tell names apart | 2 (CanonicalKey, skillKey) | — |
 | One bad imported value makes Save reject everything | 4 (link, project link, GPA, period) plus email | — |
+| Name folding drops + and # | 4 | use textnorm.SignedKey for titles and skills |
+| A whole record saved from a stale form | 1 | write only the edited fields |
+| SQLite LIKE on Turkish text | 1 | compare with vardiya_fold on both sides |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -150,6 +185,7 @@
 | 3 | frontend | 14 | 13 fixed | 1 | 3 | 2 review children |
 | 4 | collect, sources, youthall, match, salary, autopilot | 13 | 13 fixed | 0 | 3 | 2 review children |
 | 5 | backup, llm CLI, profile import, doctext, programs | 11 | 11 fixed | 0 | 2 | 1 review child |
+| 6 | own fix diff, sources, programs, tracker, quality, insights, store, frontend | 32 | 31 fixed | 1 | 0 critical, 8 high | 4 reviewers |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

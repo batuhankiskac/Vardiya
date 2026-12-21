@@ -255,7 +255,7 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 	}
 	if d := deref(e.Deadline); d != "" {
 		if t, err := time.ParseInLocation("2006-01-02", d, trTZ); err == nil && t.Year() >= now.Year()-1 && t.Year() <= now.Year()+2 && need("deadline") {
-			p.DeadlineAt = model.FormatTime(t.Add(24*time.Hour - time.Second))
+			p.DeadlineAt = model.FormatTime(model.EndOfDay(t))
 		}
 	}
 	if e.Language == "tr" || e.Language == "en" {

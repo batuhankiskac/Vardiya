@@ -50,7 +50,7 @@ func sameCompany(a, b []string) bool {
 
 func tokenSet(s string) map[string]bool {
 	m := map[string]bool{}
-	for _, w := range strings.Fields(textnorm.Key(s)) {
+	for _, w := range strings.Fields(textnorm.SignedKey(s)) {
 		m[w] = true
 	}
 	return m

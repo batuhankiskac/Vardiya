@@ -45,6 +45,39 @@ func Key(s string) string {
 	return b.String()
 }
 
+// SignedKey is Key that keeps a "+" or "#" run closing a word; in
+// "R+D" the sign separates two words. "C", "C++" and "C#" stay apart.
+func SignedKey(s string) string {
+	rs := []rune(Fold(s))
+	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	sign := func(r rune) bool { return r == '+' || r == '#' }
+	var b strings.Builder
+	space := false
+	for i := 0; i < len(rs); i++ {
+		switch {
+		case word(rs[i]):
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space = false
+			b.WriteRune(rs[i])
+		case sign(rs[i]) && i > 0 && word(rs[i-1]):
+			end := i
+			for end < len(rs) && sign(rs[end]) {
+				end++
+			}
+			if end == len(rs) || !word(rs[end]) {
+				b.WriteString(string(rs[i:end]))
+			}
+			space = true
+			i = end - 1
+		default:
+			space = true
+		}
+	}
+	return b.String()
+}
+
 var reNotRemote = regexp.MustCompile(`\b(?:no|not|non)[ -]remote\b|\bremote\s*:\s*no\b|\bnot (?:a )?remote\b|\bremote sensing\b|\buzaktan algilama\w*`)
 
 // StripNotRemote removes phrases of folded text that contain a remote-work

@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 
 	"github.com/microcosm-cc/bluemonday"
 
@@ -69,7 +68,7 @@ func endOfDay(ts string) string {
 	if t.IsZero() || !t.Equal(t.Truncate(24*time.Hour)) {
 		return ts
 	}
-	return model.FormatTime(t.Add(24*time.Hour - time.Second))
+	return model.FormatTime(model.EndOfDay(t))
 }
 
 // structuredSources marks fields that carry a value taken from JSON-LD.
@@ -112,40 +111,7 @@ func structuredSources(j model.Job, r sources.RawJob) map[string]string {
 // "C# Developer" and "C Developer" are three jobs. Rows stored before that rule
 // are found by store.upsertJob through the key without these signs.
 func CanonicalKey(companySlug, title, city string) string {
-	return textnorm.Key(companySlug) + "|" + titleKey(title) + "|" + textnorm.Key(city)
-}
-
-// titleKey is textnorm.Key that keeps a "+" or "#" run closing a word; in
-// "R+D" the sign separates two words as before.
-func titleKey(title string) string {
-	rs := []rune(textnorm.Fold(title))
-	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
-	sign := func(r rune) bool { return r == '+' || r == '#' }
-	var b strings.Builder
-	space := false
-	for i := 0; i < len(rs); i++ {
-		switch {
-		case word(rs[i]):
-			if space && b.Len() > 0 {
-				b.WriteByte(' ')
-			}
-			space = false
-			b.WriteRune(rs[i])
-		case sign(rs[i]) && i > 0 && word(rs[i-1]):
-			end := i
-			for end < len(rs) && sign(rs[end]) {
-				end++
-			}
-			if end == len(rs) || !word(rs[end]) {
-				b.WriteString(string(rs[i:end]))
-			}
-			space = true
-			i = end - 1
-		default:
-			space = true
-		}
-	}
-	return b.String()
+	return textnorm.Key(companySlug) + "|" + textnorm.SignedKey(title) + "|" + textnorm.Key(city)
 }
 
 // Title keyword patterns, matched against textnorm.Fold(title). Word

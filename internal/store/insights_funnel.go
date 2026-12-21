@@ -31,7 +31,7 @@ func (s *Store) FunnelJobs(ctx context.Context) ([]FunnelJob, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.role_category, j.user_state,
 		CASE WHEN j.match_status = 'ranked' THEN j.match_score ELSE NULL END,
 		COALESCE((SELECT GROUP_CONCAT(DISTINCT h.to_state) FROM job_state_history h WHERE h.job_id = j.id), '')
-		FROM jobs j ORDER BY j.id`)
+		FROM jobs j WHERE j.id NOT IN (SELECT job_id FROM job_merges) ORDER BY j.id`)
 	if err != nil {
 		return nil, err
 	}

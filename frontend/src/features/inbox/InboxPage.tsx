@@ -183,6 +183,17 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     };
   }, [baseline]);
 
+  // Onboarding and the profile screen change the profile while the inbox stays mounted.
+  useEffect(() => {
+    if (!userProfile) return;
+    const old = baseline();
+    prefsRef.current = userProfile;
+    if (!fitRef.current) return;
+    const next = baseline();
+    const startup = { ...defaultFilter(), hideSenior: true } as model.JobFilter;
+    setFilter((f) => (sameFilter(f, old) || sameFilter(f, startup) ? next : f));
+  }, [userProfile, baseline]);
+
   const setFitMode = (on: boolean) => {
     try {
       localStorage.setItem(FIT_KEY, on ? "1" : "0");

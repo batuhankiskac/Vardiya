@@ -247,6 +247,13 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		if req.Known, err = c.store.KnownSourceIDs(ctx, co.ATS, co.Slug); err != nil {
 			return 0, 0, err
 		}
+		minLen := 1
+		if co.ATS == model.ATSKariyerKapisi {
+			minLen = 400 // its postings always have a short summary
+		}
+		if req.Thin, err = c.store.ThinSourceIDs(ctx, co.ATS, co.Slug, minLen); err != nil {
+			return 0, 0, err
+		}
 	}
 	res, err := src.Fetch(ctx, c.client, req)
 	if err != nil {

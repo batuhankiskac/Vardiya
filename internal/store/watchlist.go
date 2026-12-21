@@ -52,7 +52,7 @@ func (s *Store) RemoveWatchedCompany(ctx context.Context, slug string) error {
 func (s *Store) ListWatchedCompanies(ctx context.Context) ([]model.WatchedCompany, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT w.company_slug, w.company_name, w.created_at,
-			(SELECT COUNT(*) FROM jobs j WHERE j.company_slug = w.company_slug AND j.closed = 0)
+			(SELECT COUNT(*) FROM jobs j WHERE j.company_slug = w.company_slug AND j.closed = 0 AND j.id NOT IN (SELECT job_id FROM job_merges))
 		FROM watched_companies w
 		ORDER BY CASE WHEN w.company_name <> '' THEN w.company_name ELSE w.company_slug END COLLATE NOCASE, w.company_slug`)
 	if err != nil {
@@ -90,7 +90,7 @@ func (s *Store) NewWatchedJobs(ctx context.Context, since string) ([]model.Watch
 			COALESCE(NULLIF(w.company_name, ''), j.company)
 		FROM jobs j
 		JOIN watched_companies w ON w.company_slug = j.company_slug
-		WHERE j.closed = 0 AND j.first_seen_at >= ?
+		WHERE j.closed = 0 AND j.first_seen_at >= ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY j.first_seen_at, j.id`, since)
 	if err != nil {
 		return nil, err

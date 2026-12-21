@@ -120,7 +120,7 @@ export function TrackerPage({ active }: { active: boolean }) {
                 <ExternalLink size={12} />
                 {t("tracker.openJob")}
               </Button>
-              <TrackingBox key={job.id} jobId={job.id} full onChanged={reload} />
+              <TrackingBox key={job.id} jobId={job.id} state={job.state} full onChanged={reload} />
             </div>
           </ScrollArea>
         </aside>

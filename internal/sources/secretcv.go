@@ -328,7 +328,7 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	}
 	var res Result
 	seen := map[string]bool{}
-	var fresh []int
+	var fresh, retry []int
 	queries := queriesOr(req.Company, secretCVDefaultQueries...)
 	for _, q := range queries {
 		path, ok := secretCVListPath(q)
@@ -367,11 +367,13 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 					continue
 				}
 				fresh = append(fresh, len(res.Jobs))
+			} else if matches && req.Thin[rj.SourceID] {
+				retry = append(retry, len(res.Jobs))
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
 	}
-	for n, i := range fresh {
+	for n, i := range withRetries(fresh, retry, limit) {
 		if n >= limit {
 			break
 		}

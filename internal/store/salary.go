@@ -95,7 +95,7 @@ type SalaryRow struct {
 // SalaryRows loads every job that has a parsed salary, keyed by job id.
 func (s *Store) SalaryRows(ctx context.Context) (map[int64]SalaryRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, title, company, city, role_category, remote, salary_min, COALESCE(salary_max, salary_min),
-		salary_currency, salary_period, salary_net, salary_text FROM jobs WHERE salary_min IS NOT NULL`)
+		salary_currency, salary_period, salary_net, salary_text FROM jobs WHERE salary_min IS NOT NULL AND id NOT IN (SELECT job_id FROM job_merges)`)
 	if err != nil {
 		return nil, err
 	}

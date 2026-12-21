@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
@@ -124,7 +125,7 @@ func timeFromEpoch(sec int64) string {
 // salaryText renders a salary range, or "" when the feed has none.
 func salaryText(min, max float64, currency string) string {
 	f := func(v float64) string {
-		if v >= 1000 {
+		if v >= 1000 && math.Mod(v, 1000) == 0 {
 			return fmt.Sprintf("%.0fk", v/1000)
 		}
 		return fmt.Sprintf("%.0f", v)

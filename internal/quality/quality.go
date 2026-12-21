@@ -105,6 +105,25 @@ var suspiciousRules = []rule{
 	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk \d+ ?(tl|dolar|usd).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit|network marketing|multi.?level marketing|\bmlm\b|earn \$?\d+.{0,25}(per|a|each) (day|hour|week).{0,30}(home|online)|work from home and earn|get rich|no experience (needed|required).{0,40}(earn|\$))\b`), "quality.sus.getRich"},
 }
 
+// benignFee matches a sentence that says the employer pays, or that no money is
+// asked for: benefits and fraud warnings, not a request.
+var benignFee = regexp.MustCompile(`(sirket|firma|tarafimiz|isveren|kurum|biz)\w*.{0,40}(karsila|oden)\w*|(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|(talep|kabul) (edilme|etme)\w*|iste(n)?me(z|mekte|yiz)\w*|alin?ma(z|mak)\w*|\b(never|not|don't|won't|doesn't) (ever )?(ask|charge|require|request|collect|demand)\b|\bno (registration|training|application|processing|admin) fees?\b`)
+
+// asks reports whether a sentence of text matches re without being benign.
+func asks(re *regexp.Regexp, text string) bool {
+	for _, loc := range re.FindAllStringIndex(text, -1) {
+		start := strings.LastIndexAny(text[:loc[0]], ".!?\n") + 1
+		end := len(text)
+		if i := strings.IndexAny(text[loc[1]:], ".!?\n"); i >= 0 {
+			end = loc[1] + i
+		}
+		if !benignFee.MatchString(text[start:end]) {
+			return true
+		}
+	}
+	return false
+}
+
 var freeMail = regexp.MustCompile(`[a-z0-9._%+\-]+@(gmail|googlemail|hotmail|outlook|live|yahoo|yandex|icloud|me|proton|protonmail|mynet|ymail|msn)\.[a-z.]{2,}`)
 
 func suspicious(j Job) (Flag, bool) {
@@ -114,7 +133,7 @@ func suspicious(j Job) (Flag, bool) {
 	}
 	text := textnorm.Fold(j.Title + "\n" + j.Description)
 	for _, r := range suspiciousRules {
-		if r.re.MatchString(text) {
+		if asks(r.re, text) {
 			reasons = append(reasons, i18n.L(r.reason))
 		}
 	}

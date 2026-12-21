@@ -14,6 +14,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -21,7 +22,9 @@ import (
 	"strconv"
 	"strings"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 //go:embed migrations/*.sql
@@ -30,6 +33,19 @@ var migrationFS embed.FS
 // Store wraps the database handle.
 type Store struct {
 	db *sql.DB
+}
+
+func init() {
+	// vardiya_fold(text) is textnorm.Fold, because LIKE only folds ASCII case.
+	sqlite.MustRegisterDeterministicScalarFunction("vardiya_fold", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		switch v := args[0].(type) {
+		case string:
+			return textnorm.Fold(v), nil
+		case []byte:
+			return textnorm.Fold(string(v)), nil
+		}
+		return "", nil
+	})
 }
 
 // Open opens (creating if needed) the database at path and migrates it.

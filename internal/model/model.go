@@ -633,3 +633,14 @@ type ApplicationSummary struct {
 	DeadlineAt     string `json:"deadlineAt"`
 	UserState      string `json:"userState"`
 }
+
+// EndOfDay is the stored form of a deadline that names only a date: 23:59:59
+// Turkish time (UTC+3) of t's calendar day. The hand editor writes the same
+// value; 23:59:59 UTC would already be the next day in Turkey.
+func EndOfDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 20, 59, 59, 0, time.UTC)
+}
+
+// IsEndOfDay reports whether t is a date-only deadline made by EndOfDay.
+func IsEndOfDay(t time.Time) bool { return !t.IsZero() && t.Equal(EndOfDay(t.UTC())) }

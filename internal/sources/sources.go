@@ -42,6 +42,19 @@ type Request struct {
 	// that need one extra request per posting (Kariyer.net detail) can skip
 	// postings they have seen. May be nil.
 	Known map[string]bool
+	// Thin holds the known ids stored without a real description, because
+	// their detail request failed. They are asked again after the new
+	// postings, within the same per-run cap. May be nil.
+	Thin map[string]bool
+}
+
+// withRetries fills the detail slots that new postings leave free with
+// postings whose earlier detail request failed.
+func withRetries(fresh, retry []int, limit int) []int {
+	if n := limit - len(fresh); n > 0 {
+		fresh = append(fresh, retry[:min(n, len(retry))]...)
+	}
+	return fresh
 }
 
 // Result is the output of one fetch.

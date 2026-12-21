@@ -43,6 +43,20 @@ func FTSQuery(q string) string {
 	return strings.Join(parts, " ")
 }
 
+// splitSigned takes the words that end in "+" or "#" ("C++", "C#") out of a
+// query. The full-text index drops these signs, so they are matched as text.
+func splitSigned(q string) (words string, signed []string) {
+	var rest []string
+	for _, w := range strings.Fields(textnorm.Fold(q)) {
+		if w = strings.Trim(w, `,;"'()`); strings.HasSuffix(w, "+") || strings.HasSuffix(w, "#") {
+			signed = append(signed, w)
+		} else {
+			rest = append(rest, w)
+		}
+	}
+	return strings.Join(rest, " "), signed
+}
+
 // PlaceRemote is the JobFilter.Places token for remote postings.
 const PlaceRemote = "remote"
 
@@ -175,12 +189,10 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
 				continue
 			}
-			// LIKE is case-insensitive for ASCII only, so try the written form
-			// and its folded form ("İstanbul" and "Istanbul").
-			for _, v := range uniqueStrings(p, textnorm.Fold(p)) {
-				ors = append(ors, "j.city LIKE ?", "j.location_text LIKE ?")
-				args = append(args, "%"+v+"%", "%"+v+"%")
-			}
+			// Folded on both sides: "Istanbul" finds "İstanbul".
+			ors = append(ors, "instr(vardiya_fold(j.city), ?) > 0", "instr(vardiya_fold(j.location_text), ?) > 0")
+			v := textnorm.Fold(strings.TrimSpace(p))
+			args = append(args, v, v)
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}
@@ -204,7 +216,12 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	if f.HideFilteredOut {
 		where = append(where, "j.match_status <> 'filtered_out'")
 	}
-	if q := FTSQuery(f.Query); q != "" {
+	words, signed := splitSigned(f.Query)
+	for _, w := range signed {
+		where = append(where, "(instr(vardiya_fold(j.title), ?) > 0 OR instr(vardiya_fold(j.description_text), ?) > 0)")
+		args = append(args, w, w)
+	}
+	if q := FTSQuery(words); q != "" {
 		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE jobs_fts MATCH ?)")
 		args = append(args, q)
 	}

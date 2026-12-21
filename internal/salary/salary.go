@@ -7,6 +7,7 @@ package salary
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -106,6 +107,12 @@ var (
 
 	reCurAfter  = regexp.MustCompile(`^\s*(net|netto|brut|gross)?\s*(₺|\$|€|£|(tl|try|lira|turk lirasi|eur|euro|usd|dolar|dollars?|gbp|sterlin|pounds?)\b)`)
 	reCurBefore = regexp.MustCompile(`(₺|\$|€|£|\b(tl|try|eur|euro|usd|gbp))\s*$`)
+
+	// rePayRhythm: how often pay is transferred, not the period of the amount.
+	rePayRhythm = regexp.MustCompile(`(paid|payable|payment)\s+(monthly|daily|yearly|annually|hourly)|(monthly|daily)\s+(payments?|instal\w*|paychecks?)|aylik\s+(olarak\s+)?(ode\w*|taksit\w*)`)
+	// reAmountNext: the word leads a further amount ("(aylık 100.000 TL)").
+	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*(₺|\$|€|£)?\s*\d+[.,]?\d{3}`)
+	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(yemek|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
 	reAsgari  = regexp.MustCompile(`asgari`)
 	reKat     = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(?:kat\w*|x\b)`)
@@ -216,17 +223,26 @@ func currency(f string) (string, bool) {
 // "Aylık 45.000 TL, yıllık 2 ikramiye" is monthly pay.
 func periodOf(f string, start, end int) string {
 	f = reOtherPeriod.ReplaceAllStringFunc(f, func(s string) string { return strings.Repeat(" ", len(s)) })
+	f = rePayRhythm.ReplaceAllStringFunc(f, func(s string) string { return strings.Repeat(" ", len(s)) })
 	best, dist := "", len(f)+1
+	other, otherDist := "", len(f)+1 // period words that lead another amount
 	for _, p := range []struct {
 		re     *regexp.Regexp
 		period string
 	}{{reHour, Hour}, {reDay, Day}, {reYear, Year}, {reMonth, Month}} {
 		for _, loc := range p.re.FindAllStringIndex(f, -1) {
 			d := max(start-loc[1], loc[0]-end, 0)
-			if d < dist {
+			if loc[0] >= end && reAmountNext.MatchString(f[loc[1]:]) {
+				if d < otherDist {
+					other, otherDist = p.period, d
+				}
+			} else if d < dist {
 				best, dist = p.period, d
 			}
 		}
+	}
+	if best == "" {
+		return other
 	}
 	return best
 }
@@ -235,13 +251,30 @@ func periodOf(f string, start, end int) string {
 // currency, else (no currency) the first that is large enough. Other numbers
 // are years of experience, ages, hours or dates.
 func payToken(f string, toks []numTok, hasCur bool) int {
-	at := 0
+	large := func(t numTok) bool {
+		return t.suffix == "bin" || t.value >= 3000 && !(t.raw >= 1990 && t.raw < 2100)
+	}
+	near := func(t numTok) bool {
+		return reCurAfter.MatchString(f[t.end:]) || reCurBefore.MatchString(f[:t.start])
+	}
+	// "Maaş: 40.000 + 3.000 TL yemek kartı": an allowance is not the pay, unless
+	// nothing else in the text can be.
+	var all, pay []int
+	hasPay := false
 	for i, t := range toks {
-		pay := t.suffix == "bin" || t.value >= 3000 && !(t.raw >= 1990 && t.raw < 2100)
-		if hasCur {
-			pay = reCurAfter.MatchString(f[t.end:]) || reCurBefore.MatchString(f[:t.start])
+		all = append(all, i)
+		if !reAllowance.MatchString(f[t.end:]) {
+			pay = append(pay, i)
+			hasPay = hasPay || large(t)
 		}
-		if pay {
+	}
+	if !hasPay {
+		pay = all
+	}
+	byCur := hasCur && slices.ContainsFunc(pay, func(i int) bool { return near(toks[i]) })
+	at := 0
+	for _, i := range pay {
+		if byCur && near(toks[i]) || !byCur && large(toks[i]) {
 			at = i
 			break
 		}

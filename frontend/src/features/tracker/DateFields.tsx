@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtDate, useT } from "../../i18n";
 
 /**
@@ -25,18 +25,30 @@ function parseDate(v: string): Parts {
 
 const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate();
 
-/** Day / month / year selects. Emits "YYYY-MM-DD" once all three are chosen, "" when all are cleared. */
+/** Day / month / year selects. Emits "YYYY-MM-DD" once all three are chosen, "" when one of them is cleared. */
 export function DateSelect({ value, onChange, label, className }: { value: string; onChange: (v: string) => void; label: string; className?: string }) {
   const t = useT();
   const [p, setP] = useState<Parts>(parseDate(value));
-  useEffect(() => setP(parseDate(value)), [value]);
+  // The value this control last sent: getting it back must not wipe a half-chosen date.
+  const sent = useRef(value);
+  useEffect(() => {
+    if (value === sent.current) return;
+    sent.current = value;
+    setP(parseDate(value));
+  }, [value]);
 
   const update = (next: Parts) => {
-    setP(next);
+    let v = "";
     if (next.y && next.m && next.d) {
       const day = Math.min(Number(next.d), daysIn(Number(next.y), Number(next.m)));
-      onChange(`${next.y}-${pad(next.m)}-${pad(day)}`);
-    } else if (!next.y && !next.m && !next.d) onChange("");
+      next = { ...next, d: String(day) };
+      v = `${next.y}-${pad(next.m)}-${pad(day)}`;
+    }
+    setP(next);
+    if (v !== value) {
+      sent.current = v;
+      onChange(v);
+    }
   };
 
   const now = new Date().getFullYear();

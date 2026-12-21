@@ -81,7 +81,7 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
           <div className="flex items-end gap-3">
             <label className="flex flex-col gap-1">
               <span className="text-[12px] text-muted">{t("profile.translate.target")}</span>
-              <select className="h-8 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] focus:border-lacivert" value={lang} onChange={(e) => setLang(e.target.value as "en" | "tr")}>
+              <select className="h-8 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] focus:border-lacivert" value={lang} disabled={busy} onChange={(e) => setLang(e.target.value as "en" | "tr")}>
                 <option value="en">{t("profile.translate.optEn")}</option>
                 <option value="tr">{t("profile.translate.optTr")}</option>
               </select>

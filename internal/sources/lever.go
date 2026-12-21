@@ -90,11 +90,23 @@ func (l *Lever) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 			PostedAt:        timeFromMillis(p.CreatedAt),
 		}
 		if s := p.SalaryRange; s != nil && (s.Min > 0 || s.Max > 0) {
-			rj.SalaryText = strings.TrimSpace(fmt.Sprintf("%.0f–%.0f %s %s", s.Min, s.Max, s.Currency, strings.ToLower(s.Interval)))
+			rj.SalaryText = strings.TrimSpace(fmt.Sprintf("%.0f–%.0f %s %s", s.Min, s.Max, s.Currency, leverInterval(s.Interval)))
 		}
 		res.Jobs = append(res.Jobs, rj)
 	}
 	return res, nil
+}
+
+// leverInterval turns "per-year-salary" or "per-hour-wage" into "per year" and
+// "per hour", the form salary.Parse reads.
+func leverInterval(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	for _, u := range []string{"year", "month", "week", "day", "hour"} {
+		if strings.Contains(s, u) {
+			return "per " + u
+		}
+	}
+	return s
 }
 
 // remoteFromLabel maps board workplace labels ("onsite", "OnSite", "Remote",

@@ -329,8 +329,12 @@ var (
 	selectedWords    = []string{"shortlist", "select", "successful", "suitab", "qualif", "match", "uygun", "secil"}
 	settingsWords    = []string{"preference", "notification", "subscription", "tercih", "bildirim", "abonelik", "unsubscrib"}
 
+	// "Fraud Analyst" is a job title, not a warning.
+	reFraudJob     = regexp.MustCompile(`\b(?:fraud|dolandiric\S*)(?: \S+){0,2} (?:analy\S*|analist\S*|specialist|uzman\S*|engineer\S*|manager|investigat\S*|muhendis\S*|yonetici\S*)`)
+	reDirectInvite = regexp.MustCompile(` (?:(?:like|pleased|happy|delighted|glad|excited) to invite you|davet etmek ist\S*|davet ediyoruz)`)
+
 	// A negated offer or invitation is a rejection.
-	reNegated = regexp.MustCompile(` (?:not|unable|cannot|(?:can|won|couldn|wouldn) t)(?: \S+){0,3} (?:(?:extend|extending|make|making)(?: \S+){0,4} offer|(?:invite|inviting|invited)(?: \S+){0,4} interview)` +
+	reNegated = regexp.MustCompile(` (?:not|unable|cannot|(?:can|won|couldn|wouldn) t)(?: (?:able|be|been|to|going|in|a|position|currently|yet|now|longer|selected|chosen)){0,5} (?:(?:extend|extending|make|making)(?: \S+){0,4} offer|(?:invite|inviting|invited)(?: \S+){0,4} interview)` +
 		`| teklif\S*(?: \S+){0,2} (?:sun|yap|ver)(?:amiyoruz|emiyoruz|amayacagiz|emeyecegiz|amadik|emedik)` +
 		`| davet ed(?:emiyoruz|emeyecegiz|emedik|ilmediniz|ilmeyeceksiniz)`)
 )
@@ -354,16 +358,30 @@ func signalText(s string) (norm string, negated bool) {
 	return sb.String(), negated
 }
 
-func isBoilerplate(norm string, words []string) bool {
-	if hasWord(words, fraudWords...) || has(norm, fraudPhrases) {
+func isConditional(norm string) bool {
+	if has(norm, conditionPhrases) {
 		return true
 	}
-	cond := has(norm, conditionPhrases)
-	for _, w := range words {
-		cond = cond || w == "if" || w == "should" || strings.HasSuffix(w, "seniz") || strings.HasSuffix(w, "saniz")
+	for _, w := range strings.Fields(norm) {
+		if w == "if" || w == "should" || strings.HasSuffix(w, "seniz") || strings.HasSuffix(w, "saniz") {
+			return true
+		}
 	}
+	return false
+}
+
+func isBoilerplate(norm string, words []string) bool {
+	if hasWord(strings.Fields(reFraudJob.ReplaceAllString(norm, " ")), fraudWords...) || has(norm, fraudPhrases) {
+		return true
+	}
+	cond := isConditional(norm)
 	if cond && (hasWord(words, cancelWords...) || hasWord(words, updateWords...)) {
 		return true
+	}
+	// "We would like to invite you ..., let us know if Tuesday is suitable":
+	// the condition is about the time, not about being selected.
+	if loc := reDirectInvite.FindStringIndex(norm); loc != nil && !isConditional(norm[:loc[0]]+" ") {
+		return false
 	}
 	only := hasWord(words, "only", "sadece", "yalnizca") || has(norm, phrases("uygun gorulen aday", "uygun bulunan aday"))
 	if (cond || only) && hasWord(words, selectedWords...) && (hasWord(words, interviewWords...) || hasWord(words, inviteWords...) || hasWord(words, "offer", "teklif", "contact", "iletisim")) {

@@ -223,7 +223,7 @@ var (
 	yearRe      = regexp.MustCompile(`\b(20\d\d)\b`)
 	postgradReq = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
 	// "2027 ve sonrası" and "en geç 2027" name one end of the window only.
-	gradOpenEnd   = regexp.MustCompile(`sonra(si)?\b|uzeri|itibaren|or later|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
+	gradOpenEnd   = regexp.MustCompile(`sonra(si(nda|ndan)?)?\b|uzeri|itibaren|(or|and) (later|after)\b|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
 	gradOpenStart = regexp.MustCompile(`once(si)?\b|en gec|kadar\b|or earlier|\bbefore\b|\bby\b|no later than`)
 	finalYearReq  = regexp.MustCompile(`son sinif|final year|final-year`)
 )
@@ -335,11 +335,15 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 		lo, hi = min(lo, y), max(hi, y)
 	}
 	f := textnorm.Fold(req)
-	if gradOpenEnd.MatchString(f) {
-		hi = math.MaxInt
-	}
-	if gradOpenStart.MatchString(f) {
-		lo = 0
+	openEnd, openStart := gradOpenEnd.MatchString(f), gradOpenStart.MatchString(f)
+	// "after December 2025 and by June 2027" names both ends.
+	if both := openEnd && openStart && lo < hi; !both {
+		if openEnd {
+			hi = math.MaxInt
+		}
+		if openStart {
+			lo = 0
+		}
 	}
 	gy, ok := profile.GraduationYear(p)
 	if !ok {
@@ -462,7 +466,7 @@ func checkDeadline(j model.Job, now time.Time) (verdict, string) {
 		return unknown, i18n.L("match.filter.deadlineUnparsed")
 	}
 	if t.Equal(t.Truncate(24 * time.Hour)) {
-		t = t.Add(24*time.Hour - time.Second) // a date without a time is open for the whole day
+		t = model.EndOfDay(t) // a date without a time is open for the whole day
 	}
 	if t.Before(now) {
 		return fail, i18n.L("match.filter.deadlinePassed", t.Format("02.01.2006"))

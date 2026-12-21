@@ -387,7 +387,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	haveSkill := map[string]bool{}
 	for _, g := range cur.Skills {
 		for _, s := range g.Items {
-			haveSkill[skillKey(s.Name)] = true
+			haveSkill[textnorm.SignedKey(s.Name)] = true
 		}
 	}
 	for _, s := range res.Skills {
@@ -398,7 +398,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			}
 			continue
 		}
-		k := skillKey(name)
+		k := textnorm.SignedKey(name)
 		group := strings.TrimSpace(deref(s.Group))
 		if group == "" {
 			group = "Beceriler"
@@ -506,17 +506,6 @@ func bulletLines(bs []Bullet) []string {
 		out = append(out, "• "+b.Text)
 	}
 	return out
-}
-
-// skillKey is textnorm.Key plus the "+" and "#" signs it drops, so C, C++ and
-// C# are three skills.
-func skillKey(name string) string {
-	return textnorm.Key(name) + strings.Map(func(r rune) rune {
-		if r == '+' || r == '#' {
-			return r
-		}
-		return -1
-	}, name)
 }
 
 // urlInCV returns the link as an http(s) URL when the CV contains it, else "".

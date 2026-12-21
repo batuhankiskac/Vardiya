@@ -601,7 +601,9 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					// Keep the prefilter result for a failed rerank.
 					fail := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: pl.At,
 						Reasons: model.MatchReasons{Filter: c.filter, Method: c.method, Prefilter: c.pre}}
-					_ = e.Store.SaveMatch(bg, c.row.Job.ID, fail)
+					if !hasRank(c.row, pv) {
+						_ = e.Store.SaveMatch(bg, c.row.Job.ID, fail)
+					}
 				} else {
 					_ = e.Store.CompleteItem(bg, it.ID)
 				}
@@ -639,6 +641,12 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 	e.publish(func(p *model.MatchProgress) { p.Current = "" })
 }
 
+// hasRank reports whether the job already has an LLM score for profile version
+// pv. A failed re-score must not replace it with the weaker prefilter result.
+func hasRank(r store.MatchRow, pv string) bool {
+	return r.Status == string(model.MatchRanked) && r.Profile == pv
+}
+
 // keepPrefiltered stores the local prefilter result of every rerank item still
 // pending after a fatal error, so those jobs do not stay unscored just because
 // no provider could answer.
@@ -650,6 +658,10 @@ func (e *Engine) keepPrefiltered(ctx context.Context, pv string, res *Result) {
 		}
 		var pl rerankPayload
 		if json.Unmarshal([]byte(it.Payload), &pl) != nil || pl.Profile != pv {
+			continue
+		}
+		rows, err := e.Store.MatchRows(ctx, []int64{pl.JobID})
+		if err != nil || len(rows) == 0 || hasRank(rows[0], pv) {
 			continue
 		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: pl.Pre, Profile: pv, At: pl.At,

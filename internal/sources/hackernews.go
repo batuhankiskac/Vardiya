@@ -78,6 +78,7 @@ var (
 	reHNRemote   = regexp.MustCompile(`\bremote\b`)
 	reHNOnsite   = regexp.MustCompile(`\bon[- ]?site\b`)
 	reHNHybrid   = regexp.MustCompile(`\bhybrid\b`)
+	reHNNoIntern = regexp.MustCompile(`\b(no|not|cannot|can't|don't|aren't|unable)\b[^.!?;|]{0,40}\b(interns?|internships?)\b`)
 	reHNIntern   = regexp.MustCompile(`\b(intern|interns|internship|internships|summer analyst|co-op)\b`)
 	reHNTags     = regexp.MustCompile(`(?s)<[^>]*>`)
 	reHNParaSplt = regexp.MustCompile(`(?i)<p>`)
@@ -152,7 +153,7 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 	case reHNOnsite.MatchString(foldedLine):
 		rj.RemoteHint = model.RemoteOnsite
 	}
-	if reHNIntern.MatchString(textnorm.Fold(firstRunes(plain, 500))) {
+	if reHNIntern.MatchString(reHNNoIntern.ReplaceAllString(textnorm.Fold(firstRunes(plain, 500)), " ")) {
 		rj.EmploymentHint = model.EmploymentInternship
 	}
 	return rj, true

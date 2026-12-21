@@ -69,7 +69,7 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 	}
 	var res Result
 	seen := map[string]bool{}
-	var fresh []int
+	var fresh, retry []int
 	for _, q := range queriesOr(req.Company, iskurDefaultQueries...) {
 		q = strings.TrimSpace(q) // empty = the portal's unfiltered listing
 		vals := cloneFormValues(baseForm)
@@ -108,11 +108,13 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 					continue
 				}
 				fresh = append(fresh, len(res.Jobs))
+			} else if matches && req.Thin[rj.SourceID] {
+				retry = append(retry, len(res.Jobs))
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
 	}
-	for n, i := range fresh {
+	for n, i := range withRetries(fresh, retry, limit) {
 		if n >= limit {
 			break
 		}

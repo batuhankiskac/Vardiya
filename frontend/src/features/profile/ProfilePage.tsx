@@ -120,7 +120,9 @@ export function ProfilePage() {
     void loadVariants();
   }, [adopt, loadVariants]);
 
-  const dirty = draft != null && JSON.stringify(draft) !== savedJson;
+  // YAML text that does not parse is not in the draft: it is unsaved work of its own.
+  const yamlBroken = !loadError && tab === "yaml" && !!yamlCheck && !yamlCheck.profile;
+  const dirty = draft != null && (yamlBroken || JSON.stringify(draft) !== savedJson);
   const hasErrors = issues.some((i) => i.severity === "error");
 
   const activeSlug = variants.find((v) => v.active)?.slug ?? "";
@@ -382,7 +384,7 @@ export function ProfilePage() {
             <button
               key={id}
               type="button"
-              disabled={!!loadError && id !== "yaml"}
+              disabled={(!!loadError || yamlBroken) && id !== "yaml"}
               onClick={() => setTab(id)}
               aria-current={tab === id ? "page" : undefined}
               className={cn("relative h-8 px-4 text-left text-[13px] cursor-default disabled:opacity-40", tab === id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink")}

@@ -51,6 +51,7 @@ func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, e
 	seen := map[string]bool{}
 	rawItems := 0
 	for _, q := range queries {
+		page := map[string]bool{} // postings of this query, to notice repeated pages
 		for i := 0; i < max(d.Request.MaxPages, 1); i++ {
 			target := expandURL(d.Request.URL, first+i, q)
 			body, err := a.get(ctx, c, target)
@@ -65,12 +66,18 @@ func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, e
 			added := 0
 			for _, it := range items {
 				rj, ok := a.mapItem(it, target)
-				if !ok || seen[rj.SourceID] {
+				if !ok {
+					continue
+				}
+				if !page[rj.SourceID] {
+					page[rj.SourceID] = true
+					added++
+				}
+				if seen[rj.SourceID] {
 					continue
 				}
 				seen[rj.SourceID] = true
 				res.Jobs = append(res.Jobs, rj)
-				added++
 				if len(res.Jobs) >= DeclMaxItems {
 					return res, nil
 				}

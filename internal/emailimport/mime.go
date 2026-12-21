@@ -151,7 +151,7 @@ func ParseMessage(raw []byte) (Message, error) {
 		f, err = mail.ParseAddress(decodeHeader(from))
 	}
 	if err == nil {
-		m.From, m.FromName = strings.ToLower(f.Address), f.Name
+		m.From, m.FromName = strings.ToLower(f.Address), decodeHeader(f.Name) // some senders quote the encoded name
 	} else {
 		m.From = strings.ToLower(extractAddr(from))
 	}

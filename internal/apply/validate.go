@@ -344,6 +344,10 @@ var magnitudes = map[string]float64{
 	"thousand": 1e3, "bin": 1e3, "million": 1e6, "milyon": 1e6, "billion": 1e9, "milyar": 1e9,
 }
 
+// binForms are the inflected forms of "bin"; a prefix match would also take
+// "bina" and "bindi".
+var binForms = map[string]bool{"bine": true, "bini": true, "binin": true, "binde": true, "binden": true, "binlik": true, "binlerce": true}
+
 // magnitudeAt reads a scale word right after the digits that end at j and
 // returns its factor and end index (0 when there is none). Turkish case
 // endings are accepted on the longer words ("milyonluk").
@@ -358,12 +362,14 @@ func magnitudeAt(rs []rune, j int) (float64, int) {
 	}
 	w := textnorm.Fold(string(rs[i:end]))
 	for m, f := range magnitudes {
-		if w == m || len(m) > 5 && strings.HasPrefix(w, m) {
+		if w == m || m == "bin" && binForms[w] || len(m) > 5 && strings.HasPrefix(w, m) {
 			return f, end
 		}
 	}
 	return 0, 0
 }
+
+var reLinkEdge = regexp.MustCompile(`(?i)^(https?://)?(www\.)?|/+$`)
 
 // withoutContact blanks the candidate's own contact details in text, so quoting
 // a phone number is not read as a claim.
@@ -383,6 +389,10 @@ func withoutContact(text string, contact []string) string {
 			continue
 		}
 		text = strings.ReplaceAll(text, c, " ")
+		// The own link is often written without scheme, "www." or last slash.
+		if core := reLinkEdge.ReplaceAllString(c, ""); strings.Contains(core, "/") {
+			text = regexp.MustCompile(`(?i)`+regexp.QuoteMeta(core)).ReplaceAllString(text, " ")
+		}
 		if d := digits(c); len(d) >= 9 {
 			text = phoneLike.ReplaceAllStringFunc(text, func(m string) string {
 				if tail(digits(m)) == tail(d) {

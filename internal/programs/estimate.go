@@ -68,13 +68,14 @@ func (w Window) end(loc *time.Location) time.Time {
 }
 
 // NextWindow returns the window that is current or next relative to now: this
-// year's unless it already ended, then next year's. The zero Window means
+// year's unless it already closed, then next year's. A window with only an
+// open date has no known end, so it stays until the year is over. The zero Window means
 // nothing is known.
 func NextWindow(p Program, now time.Time) Window {
 	loc := now.Location()
 	today := dayStart(now)
 	w := Resolve(p, now.Year(), loc)
-	if e := w.end(loc); !e.IsZero() && e.Before(today) {
+	if c := parseDate(w.Close, loc); w.Open == "" && w.Close == "" || !c.IsZero() && c.Before(today) {
 		w = Resolve(p, now.Year()+1, loc)
 	}
 	// A window that wrapped from last year may still be running.

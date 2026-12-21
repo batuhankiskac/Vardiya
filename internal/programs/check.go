@@ -88,6 +88,12 @@ func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
 	if err := c.Repo.RecordCheck(ctx, it.Program.ID, status, applyURL, changed, now); err != nil {
 		return err
 	}
+	if !changed && status == StatusOpen && c.Notified != nil {
+		// Try again when the notice of a recent opening could not be sent;
+		// notifyOpen skips the ones that were.
+		at := model.ParseTime(it.Tracking.ChangedAt)
+		changed = !at.IsZero() && now.Sub(at) < 14*24*time.Hour
+	}
 	if changed && status == StatusOpen {
 		return c.notifyOpen(ctx, it.Program, now)
 	}

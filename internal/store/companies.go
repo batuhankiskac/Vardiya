@@ -249,6 +249,26 @@ func (s *Store) KnownSourceIDs(ctx context.Context, source model.ATS, slug strin
 	return out, rows.Err()
 }
 
+// ThinSourceIDs returns the stored source ids whose job has a description
+// shorter than minLen, so an adapter can ask for a detail that failed before.
+func (s *Store) ThinSourceIDs(ctx context.Context, source model.ATS, slug string, minLen int) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT s.source_id FROM job_sources s JOIN jobs j ON j.id = s.job_id
+		WHERE s.source = ? AND s.company_slug = ? AND length(TRIM(j.description_text)) < ?`, string(source), slug, minLen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // ExpireStale deactivates the postings of a feed source that have not been
 // seen since cutoff and closes jobs left without an active posting. Feed
 // sources never see a "complete" listing, so absence alone proves nothing;

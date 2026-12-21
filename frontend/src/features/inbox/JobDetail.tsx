@@ -575,7 +575,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
 
           <section className="mt-6 border-t border-grid pt-4">
             <h3 className="mb-2 text-[15px] font-bold">{t("inbox.detail.tracking")}</h3>
-            <TrackingBox key={job.id} jobId={job.id} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+            <TrackingBox key={job.id} jobId={job.id} state={job.userState} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           </section>
 
           <MatchPanel key={`match-${job.id}`} job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />

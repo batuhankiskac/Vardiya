@@ -81,7 +81,7 @@ var trt = time.FixedZone("TRT", 3*3600)
 func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
 	var res Result
 	seen := map[int64]bool{}
-	var fresh []int // indexes into res.Jobs worth a detail request
+	var fresh, retry []int // indexes into res.Jobs worth a detail request
 	for _, q := range queriesOr(req.Company, kariyerDefaultQueries...) {
 		body, _ := json.Marshal(map[string]any{
 			"currentPage": 1, "size": max(k.PageSize, 1),
@@ -97,8 +97,12 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 			}
 			seen[it.ID] = true
 			rj := k.raw(it)
-			if !req.Known[rj.SourceID] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department) {
-				fresh = append(fresh, len(res.Jobs))
+			if known := req.Known[rj.SourceID]; (!known || req.Thin[rj.SourceID]) && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department) {
+				if known {
+					retry = append(retry, len(res.Jobs))
+				} else {
+					fresh = append(fresh, len(res.Jobs))
+				}
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
@@ -106,7 +110,7 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 	// Postings beyond the cap are left out of this run: once stored they count
 	// as known and would never get a description.
 	later := map[int]bool{}
-	for n, i := range fresh {
+	for n, i := range withRetries(fresh, retry, k.DetailLimit) {
 		if n >= k.DetailLimit {
 			later[i] = true
 			continue
