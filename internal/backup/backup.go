@@ -334,6 +334,11 @@ func inspectReader(zr *zip.Reader) (Manifest, *zip.File, error) {
 	return m, db, nil
 }
 
+const (
+	partSuffix  = ".part"             // the import being unpacked
+	clearedMark = ".variants-cleared" // in pending: the old variants are gone
+)
+
 // StageImport validates the archive, extracts it into <dataDir>/pending and
 // checks the database copy. Nothing live is touched until ApplyPending runs
 // at the next launch.
@@ -351,13 +356,19 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 	if err := os.RemoveAll(pending); err != nil {
 		return m, err
 	}
-	if err := os.MkdirAll(pending, dirPerm); err != nil {
+	// Unpacked under another name: a crash half way must not look like a staged
+	// import, because ApplyPending would replace the live data with it.
+	part := pending + partSuffix
+	if err := os.RemoveAll(part); err != nil {
+		return m, err
+	}
+	if err := os.MkdirAll(part, dirPerm); err != nil {
 		return m, err
 	}
 	ok := false
 	defer func() {
 		if !ok {
-			os.RemoveAll(pending)
+			os.RemoveAll(part)
 		}
 	}()
 	var written int64
@@ -365,7 +376,7 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 		if f.FileInfo().IsDir() || f.Name == manifestName {
 			continue
 		}
-		dst := filepath.Join(pending, filepath.FromSlash(f.Name))
+		dst := filepath.Join(part, filepath.FromSlash(f.Name))
 		if err := os.MkdirAll(filepath.Dir(dst), dirPerm); err != nil {
 			return m, err
 		}
@@ -378,12 +389,15 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 			return m, i18n.NewError("backup.theArchiveIsTooLarge")
 		}
 	}
-	if err := checkDB(filepath.Join(pending, dbName)); err != nil {
+	if err := checkDB(filepath.Join(part, dbName)); err != nil {
 		return m, err
 	}
 	// The import replaces a reset that was asked for earlier; ApplyPending would
 	// run the reset first and throw the staged data away.
 	if err := os.Remove(filepath.Join(dataDir, resetFlag)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return m, err
+	}
+	if err := os.Rename(part, pending); err != nil {
 		return m, err
 	}
 	ok = true
@@ -437,15 +451,17 @@ func ApplyPending(dataDir string) (string, error) {
 	}
 
 	pending := filepath.Join(dataDir, pendingDir)
+	_ = os.RemoveAll(pending + partSuffix) // left by an interrupted import
 	if _, err := os.Stat(filepath.Join(pending, dbName)); err != nil {
 		return "", nil
 	}
-	if err := dropDB(); err != nil {
-		return "", err
+	// A damaged copy (power loss) must not replace the live database.
+	if err := checkDB(filepath.Join(pending, dbName)); err != nil {
+		return "", errors.Join(err, os.RemoveAll(pending))
 	}
-	if err := os.Rename(filepath.Join(pending, dbName), dbPath); err != nil {
-		return "", err
-	}
+	// The database moves last: while it is staged, a restore that failed half
+	// way (a file open in another program) is finished at the next launch. So
+	// every step before it must be safe to repeat.
 	if p := filepath.Join(pending, profileName); isRegular(p) {
 		if err := os.Rename(p, filepath.Join(dataDir, profileName)); err != nil {
 			return "", err
@@ -453,9 +469,16 @@ func ApplyPending(dataDir string) (string, error) {
 	}
 	// Replace the whole variant state, including legacy backups that have no
 	// variant entries: stale pointer/variant files from before the restore
-	// must not linger next to the restored profile.
-	if err := removeVariants(dataDir); err != nil {
-		return "", err
+	// must not linger next to the restored profile. Only once: a repeated run
+	// must not delete the variants it already moved in.
+	cleared := filepath.Join(pending, clearedMark)
+	if !isRegular(cleared) {
+		if err := removeVariants(dataDir); err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(cleared, nil, filePerm); err != nil {
+			return "", err
+		}
 	}
 	if p := filepath.Join(pending, pointerName); isRegular(p) {
 		if err := os.Rename(p, filepath.Join(dataDir, pointerName)); err != nil {
@@ -475,6 +498,12 @@ func ApplyPending(dataDir string) (string, error) {
 		if err := os.Rename(filepath.Join(pending, appsDir), live); err != nil {
 			return "", err
 		}
+	}
+	if err := dropDB(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(filepath.Join(pending, dbName), dbPath); err != nil {
+		return "", err
 	}
 	return "restore", os.RemoveAll(pending)
 }
@@ -553,6 +582,9 @@ func extract(f *zip.File, dst string) (int64, error) {
 	}
 	// The declared size can lie in a crafted archive; cap the real copy.
 	n, err := io.Copy(out, io.LimitReader(rc, maxEntryBytes+1))
+	if err == nil {
+		err = out.Sync()
+	}
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}

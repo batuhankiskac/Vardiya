@@ -80,7 +80,7 @@ var (
 	reHNHybrid   = regexp.MustCompile(`\bhybrid\b`)
 	reHNNoIntern = regexp.MustCompile(`\b(no|not|cannot|can't|don't|aren't|unable)\b([^.!?;|,]{0,40}?)\b(interns?|internships?)\b( welcome)?`)
 	// reHNOther: the negation before it is about something else.
-	reHNOther    = regexp.MustCompile(`\b(but|remote|wait|only)\b`)
+	reHNOther    = regexp.MustCompile(`\b(but|remote|wait|only|just|need(ed)?|requires?|degree)\b|:| [-–—] `)
 	reHNIntern   = regexp.MustCompile(`\b(intern|interns|internship|internships|summer analyst|co-op)\b`)
 	reHNTags     = regexp.MustCompile(`(?s)<[^>]*>`)
 	reHNParaSplt = regexp.MustCompile(`(?i)<p>`)

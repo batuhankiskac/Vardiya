@@ -50,8 +50,8 @@ function useApplyProgress(jobId: number): ApplyProgressData | null {
   return p;
 }
 
-/** Generations in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
-const generating = new Map<number, Promise<apply.View | null>>();
+/** Generations and rewrites in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
+const generating = new Map<number, { promise: Promise<apply.View | null>; part: Section | "all" }>();
 
 export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
   const t = useT();
@@ -94,7 +94,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
     setBusy(false);
     // A generation started before the screen was left is still running: show it.
     const running = generating.get(jobId);
-    if (running) run(running, "all");
+    if (running) run(running.promise, running.part);
     JobService.GetJob(jobId).then((j) => {
       setJob(j);
       setLang(j.language === "tr" ? "tr" : "en");
@@ -133,11 +133,15 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
       .finally(() => here() && setBusy(false));
   };
 
+  /** Runs a model call that must survive leaving the screen. */
+  const track = (call: Promise<apply.View | null>, part: Section | "all") => {
+    const promise = Promise.resolve(call).finally(() => generating.delete(jobId));
+    generating.set(jobId, { promise, part });
+    run(promise, part);
+  };
+
   const generate = () => {
-    if (generating.has(jobId)) return;
-    const p = Promise.resolve(ApplyService.Generate(jobId, lang, note)).finally(() => generating.delete(jobId));
-    generating.set(jobId, p);
-    run(p, "all");
+    if (!generating.has(jobId)) track(ApplyService.Generate(jobId, lang, note), "all");
   };
 
   const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
@@ -368,13 +372,13 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
       )}
       <div className="flex min-h-0 flex-1">
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
-          <CvTab key={"cv" + epochs.cv} pending={pendingCv} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
+          <CvTab key={"cv" + epochs.cv} pending={pendingCv} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
-          <LetterTab key={"l" + epochs.letter} pending={pendingLetter} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => run(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
+          <LetterTab key={"l" + epochs.letter} pending={pendingLetter} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
-          <AnswersTab key={"a" + epochs.answers} pending={pendingAnswers} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
+          <AnswersTab key={"a" + epochs.answers} pending={pendingAnswers} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />

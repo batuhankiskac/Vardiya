@@ -324,7 +324,7 @@ func (s *Store) ExtractionInputFor(ctx context.Context, id int64) (ExtractionInp
 // extraction (not done / not queued), or all matches when force is set.
 // Closed and hidden jobs are skipped unless the filter asks for them.
 func (s *Store) ExtractionTargets(ctx context.Context, f model.JobFilter, force bool, limit int) ([]int64, error) {
-	where, args := buildWhere(f, dimNone)
+	where, args := buildWhere(s.withHome(f), dimNone)
 	q := `SELECT j.id FROM jobs j WHERE ` + where
 	if !force {
 		q += ` AND j.extraction_status NOT IN ('done','queued')`

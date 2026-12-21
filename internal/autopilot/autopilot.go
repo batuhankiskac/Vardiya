@@ -64,8 +64,8 @@ type Runner struct {
 	mu           sync.Mutex
 	running      bool
 	notifyFailed time.Time
-	// While the provider refuses or cannot be reached, extraction waits until
-	// pausedUntil and then asks with one posting; the pause doubles.
+	// While the provider refuses or cannot be reached, extraction and scoring
+	// wait until pausedUntil and then ask with one posting; the pause doubles.
 	pausedUntil time.Time
 	failures    int
 }
@@ -357,6 +357,13 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 			return err
 		}
 	}
+	r.noteProvider(answered, failed)
+	return nil
+}
+
+// noteProvider ends the pause after an answer and starts a longer one after a
+// provider failure.
+func (r *Runner) noteProvider(answered, failed bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	switch {
@@ -366,18 +373,17 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		r.pausedUntil = r.Now().Add(min(minProviderPause<<min(r.failures, 10), maxProviderPause))
 		r.failures++
 	}
-	return nil
 }
 
 // providerPause returns the end of the current pause (zero = none) and
-// whether the last extraction failed because of the provider.
-func (r *Runner) providerPause() (until time.Time, failing bool) {
+// how often in a row the provider has failed.
+func (r *Runner) providerPause() (until time.Time, failures int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Now().Before(r.pausedUntil) {
 		until = r.pausedUntil
 	}
-	return until, r.failures > 0
+	return until, r.failures
 }
 
 // queued reports whether a queue entry still waits or runs (the app may have
@@ -428,12 +434,14 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 	if len(need) == 0 {
 		return nil
 	}
-	until, failing := r.providerPause()
+	until, failures := r.providerPause()
 	if !until.IsZero() {
 		return nil
 	}
-	if failing {
-		need = need[:1]
+	if failures > 0 {
+		// Another posting each time: the best one may be what makes it fail.
+		i := failures % len(need)
+		need = need[i : i+1]
 	}
 	res, err := r.budget().Reserve(ctx, ClassExtract, len(need), cfg.MaxExtractPerDay)
 	if err != nil {
@@ -499,6 +507,14 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		return nil
 	}
 	sortByPre(elig)
+	until, failures := r.providerPause()
+	if !until.IsZero() {
+		return nil
+	}
+	if failures > 0 {
+		i := failures % len(elig)
+		elig = elig[i : i+1]
+	}
 	res, err := r.budget().Reserve(ctx, ClassRerank, min(cfg.RerankTopK, len(elig)), cfg.MaxRerankPerDay)
 	if err != nil || res.Granted == 0 {
 		return err
@@ -508,7 +524,8 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		batch[i] = elig[i].id
 	}
 	mres, merr := r.Match.RunExclusive(ctx, match.RunRequest{IDs: batch, Limit: len(batch)})
-	spent := mres.Ranked + mres.Failed
+	spent := mres.Ranked + mres.Failed - mres.Unjudged // a refused call costs nothing
+	r.noteProvider(mres.Ranked > 0, mres.Aborted || mres.Unjudged > 0)
 	if errors.Is(merr, context.Canceled) {
 		// Quitting leaves the open reranks in the queue; the next start runs them.
 		for _, id := range batch {
@@ -559,7 +576,7 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) er
 	case model.MatchFilteredOut:
 		return r.setStage(ctx, id, StageSkipped, "uygunluk filtresi", 0)
 	}
-	if res.Aborted || res.Ranked == 0 && res.Failed == 0 {
+	if res.Aborted || res.Unjudged > 0 || res.Ranked == 0 && res.Failed == 0 {
 		return nil // the job was not judged (no provider, rejected key, cancelled): try again later
 	}
 	var attempts int

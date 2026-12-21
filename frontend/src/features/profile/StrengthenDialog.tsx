@@ -38,13 +38,21 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Closing by accident must not throw the answers away: go on where it was left.
-    if (!open || step !== "pick") return;
-    setError("");
+    if (!open) return;
+    if (step === "pick") setError("");
     ProfileService.WeakBullets()
       .then((w) => {
+        // Closing by accident must not throw the answers away: go on where it was
+        // left, without the bullets that were deleted or rewritten meanwhile.
+        const text = new Map((w ?? []).map((b) => [b.id, b.text]));
+        const kept = questions.filter((q) => text.has(q.id) && text.get(q.id) === byId.get(q.id)?.text);
+        const ids = new Set(kept.map((q) => q.id));
+        const props = proposals.filter((p) => ids.has(p.bulletId));
         setWeak(w ?? []);
-        setPicked(new Set());
+        setPicked((cur) => new Set([...cur].filter((id) => text.has(id))));
+        setQuestions(kept);
+        setProposals(props);
+        setStep((cur) => (cur === "ask" && kept.length === 0 ? "pick" : cur === "review" && props.length === 0 ? (kept.length ? "ask" : "pick") : cur));
       })
       .catch((e) => setError(errText(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -97,6 +105,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
         }
         onApplied(res);
         setStep("pick");
+        setPicked(new Set());
         onClose();
       })
       .catch((e) => setError(errText(e)))

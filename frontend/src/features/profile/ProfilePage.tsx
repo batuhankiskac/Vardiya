@@ -438,6 +438,7 @@ export function ProfilePage() {
         }}
       />
       <StrengthenDialog
+        key={activeSlug}
         open={strengthenOpen}
         onClose={() => setStrengthenOpen(false)}
         onApplied={(res) => {

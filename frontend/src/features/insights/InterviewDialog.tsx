@@ -181,7 +181,7 @@ function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: R
         </Button>
       )}
       <div>
-        <TextArea rows={3} value={text} placeholder={t("insights.interview.answerPlaceholder")} onChange={(e) => setText(e.target.value)} />
+        <TextArea rows={3} maxLength={4000} value={text} placeholder={t("insights.interview.answerPlaceholder")} onChange={(e) => setText(e.target.value)} />
         <div className="mt-1.5 flex items-center gap-2">
           <Button size="sm" variant="outline" disabled={!!busy || !dirty} onClick={() => run("save", InsightsService.SaveInterviewAnswer(jobId, q.id, text))}>
             {busy === "save" && <Loader2 size={12} className="animate-spin" />}

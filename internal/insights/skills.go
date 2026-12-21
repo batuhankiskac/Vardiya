@@ -11,6 +11,7 @@
 package insights
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -141,7 +142,10 @@ func (n *Normalizer) add(group []string) {
 		n.display[target] = strings.TrimSpace(group[0])
 	}
 	for _, k := range keys {
-		n.groupOf[k] = target
+		// "HTML/CSS" with both as aliases spans two groups: they stay apart.
+		if _, ok := n.groupOf[k]; !ok {
+			n.groupOf[k] = target
+		}
 	}
 }
 
@@ -201,10 +205,13 @@ func clean(raw string) string {
 // "CI/CD" stay whole).
 var hardSplit = strings.NewReplacer(";", ",", "\n", ",", "•", ",")
 
+// reBrackets is a remark in brackets, whose commas do not separate skills.
+var reBrackets = regexp.MustCompile(`\([^()]*\)|\[[^\[\]]*\]`)
+
 // Canon normalizes one raw extraction entry into zero or more skills.
 func (n *Normalizer) Canon(raw string) []Canon {
 	var out []Canon
-	for _, part := range strings.Split(hardSplit.Replace(raw), ",") {
+	for _, part := range strings.Split(hardSplit.Replace(reBrackets.ReplaceAllString(raw, " ")), ",") {
 		part = clean(part)
 		if part == "" {
 			continue

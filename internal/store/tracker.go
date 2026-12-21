@@ -152,8 +152,9 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 		COALESCE((SELECT MAX(at) FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'), ''),
 		COALESCE((SELECT MAX(at) FROM job_state_history h WHERE h.job_id = j.id), j.first_seen_at)
 		FROM jobs j LEFT JOIN job_tracking t ON t.job_id = j.id
-		WHERE j.user_state IN (`+strings.Join(in, ",")+`)
-		   OR (j.user_state = 'new' AND (COALESCE(t.deadline_at, '') <> '' OR COALESCE(t.next_action_at, '') <> ''))
+		WHERE (j.user_state IN (`+strings.Join(in, ",")+`)
+		   OR (j.user_state = 'new' AND (COALESCE(t.deadline_at, '') <> '' OR COALESCE(t.next_action_at, '') <> '')))
+		   AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY j.id`, args...)
 	if err != nil {
 		return nil, err

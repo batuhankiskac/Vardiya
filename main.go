@@ -84,10 +84,11 @@ func main() {
 	}
 	// A restore or reset staged by Settings → Veri is applied before the
 	// database is opened (the open file cannot be swapped in place).
-	if kind, err := backup.ApplyPending(dir); err != nil {
-		log.Printf("apply pending %s: %v", kind, err)
-	} else if kind != "" {
-		log.Printf("applied pending %s", kind)
+	pendingKind, err := backup.ApplyPending(dir)
+	if err != nil {
+		log.Printf("apply pending %s: %v", pendingKind, err)
+	} else if pendingKind != "" {
+		log.Printf("applied pending %s", pendingKind)
 	}
 	st, err := store.Open(filepath.Join(dir, "vardiya.db"))
 	if err != nil {
@@ -169,11 +170,7 @@ func main() {
 	// frontend would pick English from an English OS locale and surprise a
 	// user who has been using the app in Turkish. An existing profile marks
 	// such an install, so pin it to Turkish (the user can still switch).
-	if v, _ := st.GetSetting(context.Background(), i18n.SettingKey); v == "" {
-		if _, err := os.Stat(profFile.Path); err == nil {
-			_ = st.SetSetting(context.Background(), i18n.SettingKey, i18n.TR)
-		}
-	}
+	services.PinOldInstallLanguage(context.Background(), st, profFile, pendingKind == "reset")
 	// Process-wide language for Go text rendered without a request context
 	// (match reasons, autopilot notes, ...); SetUIState keeps it current.
 	i18n.SetCurrent(i18n.FromSettings(context.Background(), st))
@@ -202,6 +199,12 @@ func main() {
 	sourceSvc := services.NewSourceService(st, collector, yt)
 	sourceSvc.Declared = declared
 	sourceSvc.Profile = profFile.Load
+	st.HomeCountry = func() string {
+		if p, err := profFile.Load(); err == nil && p != nil {
+			return p.Basics.Country
+		}
+		return ""
+	}
 	jobSvc := services.NewJobService(st)
 	jobSvc.Profile = profFile.Load
 	sourceSvc.Emit = func(p model.FetchProgress) {

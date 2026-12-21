@@ -437,8 +437,12 @@ func (s *Store) UpsertJobs(ctx context.Context, seenAt string, jobs []model.Job)
 		return nil, 0, err
 	}
 	defer tx.Rollback()
+	listed := listedKeys(jobs)
 	for i := range jobs {
 		j := &jobs[i]
+		if err := followRetitle(ctx, tx, j, listed); err != nil {
+			return nil, 0, err
+		}
 		id, ins, err := upsertJob(ctx, tx, j, seenAt)
 		if err != nil {
 			return nil, 0, err
@@ -462,6 +466,9 @@ func (s *Store) UpsertJobs(ctx context.Context, seenAt string, jobs []model.Job)
 			}
 		}
 		if err := indexJob(ctx, tx, id, j); err != nil {
+			return nil, 0, err
+		}
+		if err := reopenMerged(ctx, tx, `c.id = ?`, id); err != nil {
 			return nil, 0, err
 		}
 		ids = append(ids, id)

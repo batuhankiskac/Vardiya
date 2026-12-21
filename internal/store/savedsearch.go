@@ -177,7 +177,7 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 	// Counts run after the rows are closed: the transaction holds the pool's
 	// single connection.
 	for i := range out {
-		where, wargs := buildWhere(out[i].Filter, dimNone)
+		where, wargs := buildWhere(s.withHome(out[i].Filter), dimNone)
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, wargs...).Scan(&out[i].Total); err != nil {
 			return nil, err
 		}

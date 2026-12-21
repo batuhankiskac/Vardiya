@@ -61,6 +61,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	entries map[string]*entry
+	gen     int // counts Invalidate calls
 }
 
 // NewManager builds a manager over the store and key store.
@@ -99,6 +100,7 @@ func (m *Manager) Keys() KeyStore { return m.keys }
 func (m *Manager) Invalidate(id string) {
 	m.mu.Lock()
 	delete(m.entries, id)
+	m.gen++
 	m.mu.Unlock()
 }
 
@@ -108,6 +110,7 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 		m.mu.Unlock()
 		return e, nil
 	}
+	gen := m.gen
 	m.mu.Unlock()
 	cfg, err := m.store.Provider(ctx, id)
 	if err != nil {
@@ -131,7 +134,9 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	if existing, ok := m.entries[id]; ok {
 		return existing, nil // lost a race: keep one semaphore per provider
 	}
-	m.entries[id] = e
+	if m.gen == gen { // else the config or key read above may be outdated
+		m.entries[id] = e
+	}
 	return e, nil
 }
 
@@ -395,8 +400,9 @@ func (m *Manager) TestConnection(ctx context.Context, providerID, modelOverride 
 	if err != nil {
 		return Response{}, err
 	}
-	// A test should fail fast: one attempt.
+	// A test should fail fast: one attempt. The token limit leaves room for a
+	// model that reasons before it answers.
 	return m.RunOn(ctx, providerID, Task{Name: "test", NoCache: true, Class: ClassBulk, Attempts: 1}, Request{
-		Model: firstNonEmpty(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 16, Timeout: 60 * time.Second,
+		Model: firstNonEmpty(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 1024, Timeout: 60 * time.Second,
 	})
 }

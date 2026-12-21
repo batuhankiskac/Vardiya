@@ -139,7 +139,7 @@ func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error)
 
 // JobIDs returns the ids of jobs matching f in the filter's order (max limit).
 func (s *Store) JobIDs(ctx context.Context, f model.JobFilter, limit int) ([]int64, error) {
-	where, args := buildWhere(f, dimNone)
+	where, args := buildWhere(s.withHome(f), dimNone)
 	q := `SELECT j.id FROM jobs j WHERE ` + where + ` ORDER BY ` + orderBy(f.Sort)
 	if limit > 0 {
 		q += fmt.Sprintf(` LIMIT %d`, limit)

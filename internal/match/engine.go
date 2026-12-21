@@ -202,6 +202,9 @@ type Result struct {
 	// Aborted: a provider error stopped the rerank, so jobs without a score were
 	// not judged.
 	Aborted bool `json:"-"`
+	// Unjudged counts the failed jobs that the provider, not the posting, is to
+	// blame for (part of Failed).
+	Unjudged int `json:"-"`
 }
 
 // Progress returns the latest progress snapshot.
@@ -579,6 +582,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 				c := &cand{row: rows[0], filter: pl.Filter, pre: pl.Pre, hash: pl.Hash, method: pl.Method}
 				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
 				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced, cfg.Scoring)
+				fault := llm.FaultOf(err)
 				if err == nil {
 					err = e.Store.SaveMatch(ctx, c.row.Job.ID, rec)
 				}
@@ -589,7 +593,10 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 				mu.Lock()
 				if err != nil {
 					res.Failed++
-					if llm.IsPermanent(err) && !llm.IsItemError(err) && fatal == nil {
+					if fault != llm.FaultItem {
+						res.Unjudged++
+					}
+					if fault == llm.FaultRejected && fatal == nil {
 						fatal = err
 					}
 				} else {
@@ -755,7 +762,7 @@ func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, 
 	}
 	rows := buildRows(r, valid)
 	if len(rows) == 0 {
-		return store.MatchRecord{}, i18n.NewError("match.err.noRequirements")
+		return store.MatchRecord{}, llm.PermanentItem(i18n.NewError("match.err.noRequirements"))
 	}
 	score, capped := ScoreWith(rows, scoring)
 	gaps := []string{}

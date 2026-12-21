@@ -52,10 +52,14 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 		return res, err
 	}
 
+	listed := listedKeys(jobs)
 	for i := range jobs {
 		j := &jobs[i]
 		if j.CompanySlug != companySlug {
 			return res, fmt.Errorf("job %q belongs to %q, not %q", j.Title, j.CompanySlug, companySlug)
+		}
+		if err := followRetitle(ctx, tx, j, listed); err != nil {
+			return res, err
 		}
 		id, inserted, err := upsertJob(ctx, tx, j, seenAt)
 		if err != nil {
@@ -101,6 +105,40 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 	return res, tx.Commit()
 }
 
+// listedKeys is the set of canonical keys in one listing.
+func listedKeys(jobs []model.Job) map[string]bool {
+	m := make(map[string]bool, len(jobs))
+	for i := range jobs {
+		m[jobs[i].CanonicalKey] = true
+	}
+	return m
+}
+
+// followRetitle keeps a job when the employer edits the title or city of its
+// posting: the canonical key is new, but the posting (source, board, id) is
+// the only one of a known job that is not listed under its own key any more.
+// That job takes over the new key, with its state, notes and package.
+func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[string]bool) error {
+	if j.SourceID == "" || len(j.Postings) > 1 {
+		return nil
+	}
+	var id int64
+	var key string
+	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key FROM job_sources s JOIN jobs j ON j.id = s.job_id
+		WHERE s.source = ? AND s.company_slug = ? AND s.source_id = ?
+		AND NOT EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.rowid <> s.rowid)
+		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?)`,
+		string(j.Source), j.CompanySlug, j.SourceID, j.CanonicalKey).Scan(&id, &key)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && listed[key] {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE jobs SET canonical_key = ? WHERE id = ?`, j.CanonicalKey, id)
+	return err
+}
+
 // noActivePosting: neither the job nor a copy merged into it is online.
 const noActivePosting = `AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)
 		AND NOT EXISTS (SELECT 1 FROM job_merges mm JOIN job_sources s ON s.job_id = mm.job_id WHERE mm.into_id = jobs.id AND s.active = 1)`
@@ -113,6 +151,12 @@ func followMerged(ctx context.Context, tx *sql.Tx, where string, args ...any) er
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0 AND `+kept+` `+noActivePosting, args...); err != nil {
 		return err
 	}
+	return reopenMerged(ctx, tx, where, args...)
+}
+
+// reopenMerged is followMerged without the closing half.
+func reopenMerged(ctx context.Context, tx *sql.Tx, where string, args ...any) error {
+	kept := `id IN (SELECT m.into_id FROM job_merges m JOIN jobs c ON c.id = m.job_id WHERE ` + where + `)`
 	_, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 0 WHERE closed = 1 AND `+kept+`
 		AND EXISTS (SELECT 1 FROM job_merges mm JOIN job_sources s ON s.job_id = mm.job_id WHERE mm.into_id = jobs.id AND s.active = 1)`, args...)
 	return err

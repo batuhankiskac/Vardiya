@@ -195,6 +195,33 @@
 | FE-40 | MatchSettings | BND | The number fields could not be cleared while typing | fixed | browser harness T4 |
 | FE-41 | App.tsx | STATE | Insights 'Go to inbox' kept the filter of a saved view | fixed | browser harness X1 |
 | FE-42 | YAML tab, deadline editor, mailto links, LinkedIn text | STATE | Save disabled on the YAML tab after a form edit; deadline editor uses the UTC day; mailto links do nothing; LinkedIn text lost on tab change | open | low |
+| BR-1 | backup StageImport, ApplyPending | ERR | An import interrupted while unpacking looked staged and replaced the live database with a truncated one; the app no longer started | fixed | zz_bughunt_r9b_test.go |
+| BK-R9-2 | backup ApplyPending | ERR | A restore failing after the database swap was never finished (old profile and files next to the restored database) | fixed | zz_bughunt_r9b_test.go |
+| ST-10 | store ApplyFetch, UpsertJobs | STATE | A retitled posting became a new job; the saved or applied one was closed | fixed | zz_bughunt_r9b_test.go |
+| ST-11 | store ListTracked, CompanyTransitions | STATE | Merged copies still on the tracker (and in reminders, Today, calendar) and on the company card (class of ST-3) | fixed | zz_bughunt_r9b_test.go |
+| ST-12 | store UpsertJobs, MergeJobs, UnmergeJob, QualityJobs | STATE | Missed siblings of ST-9: a job kept open by its copy was not reopened, not closed after unmerge, or flagged stale | fixed | zz_bughunt_r9a_test.go, zz_bughunt_r9b_test.go |
+| ST-13 | store filter.go | BND | The place filter matched inside words: Van listed Vancouver, Kars listed Karsiyaka | fixed | zz_bughunt_r9c_test.go |
+| ST-14 | store savedsearch, match, extraction | CONTRACT | Saved view counts and batch runs ignored the profile's home country that the list uses | fixed | zz_bughunt_r9c_test.go |
+| MN-1 | main.go | STATE | Resetting the database switched an English user to Turkish | fixed | zz_bughunt_r9b_test.go |
+| AU-7 | match rerank, autopilot | ERR | AU-1 did not cover real HTTP errors: 401, 402 and 503 dropped ready postings for good and used the daily scoring limit | fixed | zz_bughunt_r9a_test.go, zz_bughunt_r9c_test.go |
+| AU-8 | autopilot extract | STATE | Regression of AU-6: the single probe was always the same posting, so one bad posting blocked all | fixed | zz_bughunt_r9a_test.go |
+| LM-2 | llm TestConnection | CONTRACT | The connection test failed for models that reason before answering (16 tokens) | fixed | zz_bughunt_r9c_test.go (simulated reply) |
+| LM-3 | services ClearAPIKey, llm Manager.get | CONC | A cleared key could stay in use until restart | fixed | zz_bughunt_r9c_test.go |
+| LM-4 | llm ExtractJSON | BND | A JSON draft in a leading think block hid the real answer | fixed | zz_bughunt_r9c_test.go (simulated reply) |
+| PG-5 | programs Reminders, notifyOpen | STATE | The second season of a tracked program was never announced; one opening over New Year was announced twice | fixed | zz_bughunt_r9c_test.go |
+| IQ-1 | interview Engine | CONC | Generating questions for one job blocked saving answers of every other job | fixed | zz_bughunt_r9c_test.go |
+| IS-1 | insights skills.go | BND | A profile alias over two built-in groups broke both; commas in brackets split a skill | fixed | zz_bughunt_r9c_test.go |
+| SR-11 | sources secretcv.go | ERR | Every listing page answering 404 counted as a successful empty fetch | fixed | zz_bughunt_r9c_test.go |
+| EM-24 | emailimport response.go | BND | Regressions of round 8: acknowledgements with 'candidates who have not been selected', fraud notices, conditional invitations, declined perks, 'extend this offer' | fixed | zz_bughunt_r9a_test.go |
+| EM-25 | emailimport mime.go | BND | Bodies, headers and pasted files with 8-bit letters and no charset gave invalid UTF-8 (found by fuzzing) | fixed | TestBughuntR9DBodyWithoutCharset |
+| QU-5 | quality.go | BND | Regressions of round 8: a real fee hidden by the next clause; a salary account flagged | fixed | zz_bughunt_r9a_test.go |
+| SA-6 | salary.go | BND | Regression of round 8: the pay period lost when a perk word followed the amount | fixed | zz_bughunt_r9a_test.go |
+| AP-14 | apply answers.go | BND | Regression of round 8: common availability and salary wordings and licence names not recognised | fixed | zz_bughunt_r9a_test.go |
+| SR-12 | hackernews.go | BND | Regression of round 8: 'No experience needed - interns encouraged' lost the internship mark | fixed | zz_bughunt_r9a_test.go |
+| PT-8 | pdftext | BND | Regression of PT-7: '.NET' glued to the word before it | fixed | zz_bughunt_r9a_test.go |
+| FE-43 | PackageScreen | STATE | Missed sibling of FE-34: a running rewrite was lost on leaving the screen, and old text could be saved over it | fixed | reading; FE-34 harness cases still pass |
+| FE-44 | StrengthenDialog | STATE | Regression of FE-36: kept answers could be applied to another profile variant or to deleted bullets | fixed | reading |
+| FE-45 | InterviewDialog | BND | Regression of FE-36: an answer over 4000 characters stayed 'unsaved' forever | fixed | reading |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -231,6 +258,9 @@
 | Fix makes a failed item retry without a pause | 1 | back off in the runner |
 | Test hidden by an installed or missing tool | 1 | run typst tests with and without pdftotext |
 | Check that only a debounce has saved before an action reads the store | 3 | await the pending save |
+| Test wraps an error by hand that production never wraps | 1 | use the real adapter with httptest; llm.FaultOf |
+| Files staged under the name that means ready | 1 | unpack to .part, rename last |
+| Narrow wording fix tested only in the direction of the report | 6 | each wording change needs both a positive and a negative table |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -253,6 +283,7 @@
 | 6 | own fix diff, sources, programs, tracker, quality, insights, store, frontend | 32 | 31 fixed | 1 | 0 critical, 8 high | 4 reviewers |
 | 7 | round 6 diff, autopilot, remind, services, sources and settings screens, onboarding | 30 | 30 | 0 | 5 high | 3 reviewers |
 | 8 | round 7 diff, apply, profile, store, email, quality, salary, services, frontend | 29 | 29 | 0 | 0 critical, 4 high | 3 reviewers |
+| 9 | round 8 diff, migrations, backup, end-to-end flows, llm, insights, interview, programs, sources, fuzzing (11 targets), -race | 27 | 27 | 0 | 0 critical, 6 high | 3 reviewers |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

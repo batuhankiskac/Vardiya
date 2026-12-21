@@ -166,20 +166,13 @@ func providerFault(err error) int {
 	if !errors.As(err, &l) || llm.IsItemError(err) {
 		return 0
 	}
-	var api *llm.APIError
-	if errors.As(err, &api) {
-		switch api.Status {
-		case 400, 413, 422:
-			return 0
-		case 401, 403:
-			return store.ProviderRejected
-		}
+	switch llm.FaultOf(err) {
+	case llm.FaultRejected:
+		return store.ProviderRejected
+	case llm.FaultDown:
 		return store.ProviderDown
 	}
-	if llm.IsPermanent(err) {
-		return store.ProviderRejected
-	}
-	return store.ProviderDown
+	return 0
 }
 
 type extractPayload struct {

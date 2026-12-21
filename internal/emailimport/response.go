@@ -2,6 +2,7 @@ package emailimport
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -336,6 +337,11 @@ var (
 	timeWords        = []string{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "works", "slot", "pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi", "saat", "tarih", "takvim"}
 	settingsWords    = []string{"preference", "notification", "subscription", "tercih", "bildirim", "abonelik", "unsubscrib"}
 
+	reNeverAsk = regexp.MustCompile(` (?:not|never|t) (?:ask|request|charge|require|demand)| talep (?:et|edil)m| iste(?:n)?m[ei]z`)
+	// reTheirStep: the condition is something the candidate does or agrees to.
+	reTheirStep = regexp.MustCompile(` if you (?:are|re) (?:still )?(?:interested|available|happy|ok)| if you (?:accept|agree|confirm|would like|d like|wish)|` +
+		` (?:bildir|ilet|onayla|paylas|gonder|iste|dile|yanitla|cevapla|kabul et|teyit et)m[ea]niz (?:halinde|durumunda)`)
+
 	// A negated offer or invitation is a rejection.
 	reNegated = regexp.MustCompile(` teklif\S*(?: \S+){0,2} (?:sun|yap|ver)(?:amiyoruz|emiyoruz|amayacagiz|emeyecegiz|amadik|emedik)` +
 		`| davet ed(?:emiyoruz|emeyecegiz|emedik|ilmediniz|ilmeyeceksiniz)`)
@@ -373,6 +379,9 @@ func isConditional(norm string) bool {
 }
 
 func isBoilerplate(norm string, words []string) bool {
+	if hasWord(words, "fraud", "dolandiric") && hasWord(words, "ucret", "para", "money", "payment") && reNeverAsk.MatchString(norm) {
+		return true
+	}
 	if hasWord(words, fraudWords...) || has(norm, fraudPhrases) || hasWord(words, "fraud", "dolandiric") && hasWord(words, fraudContext...) {
 		return true
 	}
@@ -392,7 +401,7 @@ func isBoilerplate(norm string, words []string) bool {
 // move forward, we will contact you", "... halinde davet edeceğiz") without
 // inviting now. A condition about the time ("if Tuesday works") is no such.
 func promises(norm string, w []string) bool {
-	if has(norm, invitesNow) || hasWord(w, timeWords...) {
+	if has(norm, invitesNow) || hasWord(w, timeWords...) || reTheirStep.MatchString(norm) {
 		return false
 	}
 	if has(norm, futureStep) {
@@ -422,7 +431,7 @@ func ifSelected(w []string) bool {
 			about := func(k int) bool {
 				return at(k) == "basvurunuz" || at(k) == "basvuru" || wordHasAny(at(k), "profil", "nitelik", "ozgecmis")
 			}
-			if wordHasAny(at(i), "secil", "olumlu", "kisa") || wordHasAny(at(i), "uygun") && (wordHasAny(at(i+1), "gor", "bul") || about(i-1) || about(i-2)) {
+			if wordHasAny(at(i), "secil", "olumlu", "kisa") || wordHasAny(at(i), "uygun") && (wordHasAny(at(i+1), "gor", "bul") || about(i-1) || about(i-2) || slices.Contains(w[max(0, i-6):max(0, min(i, len(w)))], "basvurunuzun")) {
 				return true
 			}
 		}
@@ -469,7 +478,7 @@ func declines(w []string) bool {
 			}
 			switch w[j] {
 			case "it", "this", "that", "we", "i", "please", "but", "the":
-				if word == "offer" {
+				if word == "offer" && (j+1 == len(w) || !strings.HasPrefix(w[j+1], word)) {
 					return false
 				}
 			}
@@ -500,11 +509,11 @@ func declines(w []string) bool {
 					return true
 				}
 			case "offer", "offering":
-				if j+1 < len(w) && w[j+1] == "you" && !near(j+2, "interview") {
+				if j+1 < len(w) && w[j+1] == "you" && hasWord(w[j+2:min(len(w), j+8)], "position", "role", "job", "employment", "contract", "internship", "place") {
 					return true
 				}
 			case "selected", "shortlisted", "chosen":
-				if w[j-1] == "been" || j == i+1 {
+				if (w[j-1] == "been" || j == i+1) && !hasWord(w[:i], "candidates", "applicants", "those", "who") {
 					return true
 				}
 			case "invite", "inviting", "invited":

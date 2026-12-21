@@ -174,6 +174,36 @@ func IsItemError(err error) bool {
 	return errors.As(err, &i)
 }
 
+// Fault tells whose problem a failed call is.
+type Fault int
+
+const (
+	FaultItem     Fault = iota // this one request; others may work
+	FaultDown                  // the provider: outage, rate limit, network
+	FaultRejected              // the provider refuses every call: key, balance, no provider
+)
+
+// FaultOf classifies an error returned by Manager.Run.
+func FaultOf(err error) Fault {
+	if err == nil || IsItemError(err) {
+		return FaultItem
+	}
+	var api *APIError
+	if errors.As(err, &api) {
+		switch api.Status {
+		case 400, 413, 422:
+			return FaultItem
+		case 401, 402, 403:
+			return FaultRejected
+		}
+		return FaultDown
+	}
+	if IsPermanent(err) {
+		return FaultRejected
+	}
+	return FaultDown
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

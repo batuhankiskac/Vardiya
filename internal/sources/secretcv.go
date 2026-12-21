@@ -330,6 +330,7 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	seen := map[string]bool{}
 	var fresh, retry []int
 	queries := queriesOr(req.Company, secretCVDefaultQueries...)
+	read, missing := 0, error(nil)
 	for _, q := range queries {
 		path, ok := secretCVListPath(q)
 		if !ok {
@@ -339,11 +340,13 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 		if errors.Is(err, ErrBoardNotFound) && len(queries) > 1 {
 			// A profile-derived city page may not exist on the site: skip it
 			// instead of failing the whole source.
+			missing = err
 			continue
 		}
 		if err != nil {
 			return Result{}, err
 		}
+		read++
 		for _, card := range parseSecretCVList(string(body)) {
 			if seen[card.ID] {
 				continue
@@ -372,6 +375,9 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
+	}
+	if read == 0 && missing != nil {
+		return Result{}, missing // no page at all: the site changed
 	}
 	for n, i := range withRetries(fresh, retry, limit) {
 		if n >= limit {

@@ -33,19 +33,25 @@ var migrationFS embed.FS
 // Store wraps the database handle.
 type Store struct {
 	db *sql.DB
+	// HomeCountry returns the profile's country for filters that name none (set
+	// by main; nil in tests). It must not use the database.
+	HomeCountry func() string
 }
 
 func init() {
 	// vardiya_fold(text) is textnorm.Fold, because LIKE only folds ASCII case.
-	sqlite.MustRegisterDeterministicScalarFunction("vardiya_fold", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
-		switch v := args[0].(type) {
-		case string:
-			return textnorm.Fold(v), nil
-		case []byte:
-			return textnorm.Fold(string(v)), nil
-		}
-		return "", nil
-	})
+	// vardiya_key(text) is textnorm.Key: folded words separated by one space.
+	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key} {
+		sqlite.MustRegisterDeterministicScalarFunction(name, 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			switch v := args[0].(type) {
+			case string:
+				return fn(v), nil
+			case []byte:
+				return fn(string(v)), nil
+			}
+			return "", nil
+		})
+	}
 }
 
 // Open opens (creating if needed) the database at path and migrates it.

@@ -155,7 +155,16 @@ type Engine struct {
 	LLM     Runner
 	Now     func() time.Time
 
-	mu sync.Mutex // serialises read-modify-write of prep rows
+	locks sync.Map // job ID -> *sync.Mutex; serialises read-modify-write of its prep row
+}
+
+// lock locks the prep of one job (Generate holds it during the model call, which
+// must not block the other jobs) and returns the unlock function.
+func (e *Engine) lock(jobID int64) func() {
+	v, _ := e.locks.LoadOrStore(jobID, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 func (e *Engine) now() time.Time {
@@ -599,8 +608,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(jobID)()
 	if !force {
 		if p, err := e.Get(ctx, jobID); err != nil || p != nil {
 			return p, err
@@ -653,8 +661,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 
 // mutate loads the doc of a job, applies fn to the question and saves.
 func (e *Engine) mutate(ctx context.Context, jobID int64, qid string, fn func(q *Question) error) (*Prep, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(jobID)()
 	row, err := e.Store.GetPrep(ctx, jobID)
 	if err != nil {
 		return nil, err
@@ -700,8 +707,7 @@ func (e *Engine) SaveAnswer(ctx context.Context, jobID int64, qid, text string) 
 
 // Delete removes the prep of a job.
 func (e *Engine) Delete(ctx context.Context, jobID int64) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(jobID)()
 	return e.Store.DeletePrep(ctx, jobID)
 }
 

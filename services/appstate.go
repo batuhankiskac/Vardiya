@@ -99,3 +99,13 @@ func (s *AppService) SetUIState(ctx context.Context, key, value string) error {
 	}
 	return nil
 }
+
+// PinOldInstallLanguage stores Turkish as the language of an install from
+// before the English UI: a profile, but no stored language. After a database
+// reset the language is missing as well, and the frontend writes back the one
+// in use.
+func PinOldInstallLanguage(ctx context.Context, st *store.Store, f profile.File, afterReset bool) {
+	if v, _ := st.GetSetting(ctx, i18n.SettingKey); v == "" && !afterReset && f.Exists() {
+		_ = st.SetSetting(ctx, i18n.SettingKey, i18n.TR)
+	}
+}

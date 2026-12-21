@@ -75,10 +75,10 @@ func (r *Runner) Status(ctx context.Context) Status {
 		COALESCE(SUM(stage = 'ranked' AND updated_at >= ?), 0), COALESCE(SUM(stage = 'skipped' AND updated_at >= ?), 0)
 		FROM autopilot_jobs`, dayStart, dayStart).Scan(&st.Funnel.Candidate, &st.Funnel.Extracting, &st.Funnel.Ready, &st.Funnel.RankedDay, &st.Funnel.SkippedDay)
 	st.LastRun = r.lastRun(ctx)
-	_, failing := r.providerPause()
+	_, failures := r.providerPause()
 	switch {
 	case !cfg.Enabled:
-	case st.Funnel.Candidate > 0 && failing:
+	case st.Funnel.Candidate+st.Funnel.Ready > 0 && failures > 0:
 		st.Waiting = i18n.L("autopilot.waiting.provider")
 	case st.Funnel.Candidate > 0 && st.Extract.Left == 0:
 		st.Waiting = i18n.L("autopilot.waiting.extractLimit")

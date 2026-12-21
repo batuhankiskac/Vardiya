@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -160,7 +161,8 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		runEnd := math.NaN() // x where the last TJ array ended
 		width := false       // the reader knows the glyph widths of that array
 		last := ""
-		for _, t := range p.Content().Text {
+		texts := p.Content().Text
+		for i, t := range texts {
 			if ph, ok := phantom[t.Font]; ok && t.S == ph {
 				// The reader's phantom glyph; see phantomGlyphs.
 				runEnd = t.X
@@ -173,11 +175,11 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 			if !first && math.Abs(t.Y-prevY) > tol {
 				sb.WriteString("\n")
 			} else if math.Abs(t.X-runEnd) > t.FontSize*0.2 && strings.TrimSpace(t.S) != "" && strings.TrimSpace(last) != "" &&
-				(width || !strings.ContainsAny(t.S, ",.;:!?)")) {
+				(width || !strings.ContainsAny(t.S, ",.;:!?)") || i+1 < len(texts) && startsWord(texts[i+1].S)) {
 				// A separately placed word: files that position every word
 				// themselves contain no space glyphs. For multi-byte fonts the
 				// reader has no widths, so runEnd is where the array began: a
-				// comma there follows the word directly.
+				// comma there follows the word directly, but ".NET" is a word.
 				sb.WriteString(" ")
 			}
 			sb.WriteString(t.S)
@@ -193,6 +195,11 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 	}
 	return sb.String(), nil
+}
+
+func startsWord(s string) bool {
+	r, _ := utf8.DecodeRuneInString(s)
+	return unicode.IsLetter(r)
 }
 
 // phantomGlyphs maps each base-font name on the page to the phantom glyph

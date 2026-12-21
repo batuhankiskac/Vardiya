@@ -261,7 +261,7 @@ func (s *Store) CompanyTransitions(ctx context.Context, slug string, limit int) 
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT h.job_id, j.title, h.from_state, h.to_state, h.at
 		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
-		WHERE j.company_slug = ?
+		WHERE j.company_slug = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY h.at DESC, h.id DESC LIMIT ?`, slug, limit)
 	if err != nil {
 		return nil, err

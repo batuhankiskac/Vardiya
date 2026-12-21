@@ -126,6 +126,15 @@ func toStrings[T ~string](in []T) []string {
 	return out
 }
 
+// withHome fills the filter's home country from the profile, so that every
+// list and count of the same filter agrees.
+func (s *Store) withHome(f model.JobFilter) model.JobFilter {
+	if f.HomeCountry == "" && s.HomeCountry != nil {
+		f.HomeCountry = s.HomeCountry()
+	}
+	return f
+}
+
 // buildWhere renders the filter as a WHERE clause (without the keyword) over
 // the jobs table aliased as j. skip names a dimension to leave out.
 func buildWhere(f model.JobFilter, skip string) (string, []any) {
@@ -197,10 +206,10 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
 				continue
 			}
-			// Folded on both sides: "Istanbul" finds "İstanbul".
-			ors = append(ors, "instr(vardiya_fold(j.city), ?) > 0", "instr(vardiya_fold(j.location_text), ?) > 0")
-			v := textnorm.Fold(strings.TrimSpace(p))
-			args = append(args, v, v)
+			// Folded whole words, as in match.checkLocation: "Istanbul" finds
+			// "İstanbul" and "Van" does not find "Vancouver".
+			ors = append(ors, "instr(' ' || vardiya_key(j.city || ' ' || j.location_text) || ' ', ?) > 0")
+			args = append(args, " "+textnorm.Key(p)+" ")
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}
@@ -265,6 +274,7 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	if p.Offset < 0 {
 		p.Offset = 0
 	}
+	f = s.withHome(f)
 	where, args := buildWhere(f, dimNone)
 	// The total, the item page and the facets are one logical read; run them
 	// all in a single short transaction so a concurrent commit cannot tear

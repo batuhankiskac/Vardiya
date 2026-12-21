@@ -45,8 +45,12 @@ type questionDef struct {
 	not []string
 }
 
-// notPast are the words of questions about leaving or an earlier time.
-var notPast = []string{"ayril", "leave$", "leaving", "left$", "onceki", "previous", "eski$", "last$", "former", "mezun", "graduat", "degistir", "change", "did you leave"}
+// notLeft are the words of questions about leaving or an earlier job, notPast
+// also those about studies ("when can you start after graduation" is fine).
+var (
+	notLeft = []string{"ayril", "leave$", "leaving", "left$", "onceki", "previous", "eski$", "last$", "former", "degistir", "change", "did you leave"}
+	notPast = append([]string{"mezun", "graduat"}, notLeft...)
+)
 
 var questions = []questionDef{
 	{QWhyCompany, "Neden bu şirkette çalışmak istiyorsun?", "Why do you want to work at this company?",
@@ -56,10 +60,11 @@ var questions = []questionDef{
 	{QExperience, "Bu pozisyonla ilgili deneyimin nedir?", "What relevant experience do you have?",
 		[][]string{{"deneyim", "tecrube", "experience", "background", "gecmis"}}, []string{"check$"}},
 	{QAvailability, "Ne zaman başlayabilirsin?", "When can you start?",
-		[][]string{{"baslayabil", "baslama$", "baslamak", "start$", "available$", "availability", "musait", "ne zaman uygun", "notice"}},
-		append([]string{"did$", "travel", "seyahat", "relocat", "shift", "vardiya", "weekend", "hafta sonu"}, notPast...)},
+		[][]string{{"baslayabil", "baslama$", "baslamak", "start$", "available$", "availability", "musait", "ne zaman uygun", "notice",
+			"ne zaman basla", "ne zaman ise basla", "ne zamandan itibaren", "when could you join", "when can you join", "when would you join"}},
+		append([]string{"did$", "basladi", "travel", "seyahat", "relocat", "shift", "vardiya", "weekend", "hafta sonu"}, notLeft...)},
 	{QSalary, "Maaş / ücret beklentin nedir?", "What are your salary expectations?",
-		[][]string{{"maas", "salary", "ucret$", "ucreti", "ucretin", "ucretle", "compensation", "stipend", "pay expectation"}},
+		[][]string{{"maas", "salary", "ucret$", "ucreti", "ucretin", "ucretle", "compensation", "stipend", "pay expectation", "maddi beklenti"}},
 		append([]string{"current", "mevcut", "su an"}, notPast...)},
 }
 
@@ -128,7 +133,8 @@ func isDrivingLicence(l profile.Licence) bool {
 	}
 	for _, w := range strings.Fields(reNonWord.ReplaceAllString(n, " ")) {
 		switch w {
-		case "belge", "belgesi", "belgem", "lisans", "sinif", "sinifi", "licence", "license", "class":
+		case "belge", "belgesi", "belgem", "lisans", "sinif", "sinifi", "licence", "license", "class",
+			"arac", "kullanma", "otomobil", "motosiklet", "surus", "car", "motorcycle", "full", "uk":
 		default:
 			if !drivingClass(w) {
 				return false

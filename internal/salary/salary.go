@@ -114,7 +114,8 @@ var (
 	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*(₺|\$|€|£)?\s*\d+[.,]?\d{3}`)
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign-?\s?on|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
-	reIncluded = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
+	reSignOnNext = regexp.MustCompile(`^\D{0,8}sign-?\s?on(\s+(bonus|ikramiye)\w*)?\W*\d`)
+	reIncluded   = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
 	// reDirect: only a currency or net/gross stands between amount and word.
 	reDirect = regexp.MustCompile(`^\s*((₺|\$|€|£|tl|try|lira|eur|euro|usd|gbp|net|brut|gross)\s*)*$`)
 
@@ -236,7 +237,7 @@ func periodOf(f string, start, end int) string {
 
 func nearestPeriod(f string, start, end int) string {
 	for _, m := range reOtherPeriod.FindAllStringIndex(f, -1) {
-		if !reIncluded.MatchString(f[m[1]:]) { // "aylık 45.000 TL yemek dahil" is the pay
+		if !(m[0] <= start && end <= m[1]) && !reIncluded.MatchString(f[m[1]:]) { // "aylık 45.000 TL yemek dahil" is the pay
 			f = f[:m[0]] + strings.Repeat(" ", m[1]-m[0]) + f[m[1]:]
 		}
 	}
@@ -281,6 +282,9 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 	for i, t := range toks {
 		all = append(all, i)
 		m := reAllowance.FindStringIndex(f[t.end:])
+		if m != nil && reSignOnNext.MatchString(f[t.end:]) {
+			m = nil // "60.000 € sign-on bonus 5.000 €": the bonus is the next amount
+		}
 		switch {
 		case m == nil:
 			pay = append(pay, i)

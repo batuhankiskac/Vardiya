@@ -116,6 +116,9 @@ var (
 var (
 	// feeRefused: "we never ask for ..." covers the whole list after it.
 	feeRefused = regexp.MustCompile(`\b(never|not|don't|won't|doesn't)( ever)? (ask|charge|request|demand|collect)\b`)
+	feeBut     = regexp.MustCompile(`\b(but|only|just|except)\b`)
+	// feeVerb: the clause has said what happens with the fee.
+	feeVerb = regexp.MustCompile(`\b(alinir|alinacak\w*|alinmaktadir|gerekli\w*|gerekir|gerekmektedir|odenir|odenecek\w*|talep edilir|istenir|zorunlu\w*|required)\b`)
 	// feeToThem: the company is who gets the money.
 	feeToThem = regexp.MustCompile(`hesab(i|ina|imiza)\b|\b(odenmeli|odemeli|odemeniz|odenmesi)`)
 	// feeList starts the next item of a list of fees, or its verb.
@@ -136,14 +139,19 @@ func asks(re *regexp.Regexp, text string) bool {
 			end += i
 			// "kayıt ücreti, eğitim ücreti talep edilmez" is one clause; "kayıt
 			// ücreti 500 TL, eğitim ücreti yok" is not.
-			if !feeList.MatchString(text[end:]) || strings.ContainsAny(text[loc[0]:end], "0123456789") {
+			if !feeList.MatchString(text[end:]) || strings.ContainsAny(text[loc[0]:end], "0123456789") || feeVerb.MatchString(text[loc[0]:end]) {
 				break
 			}
 			end++
 		}
 		before, clause := text[start:loc[0]], text[loc[0]:end]
-		employer := !feeToThem.MatchString(before+clause) && (feeEmployer.MatchString(clause) || feeEmployer.MatchString(before+clause))
-		if !employer && !feeDenied.MatchString(clause) && !feeNegated.MatchString(before) && !feeRefused.MatchString(before) {
+		own := before[strings.LastIndexAny(before, ",;")+1:]
+		refused := false
+		if m := feeRefused.FindAllStringIndex(before, -1); m != nil {
+			refused = !feeBut.MatchString(before[m[len(m)-1][1]:])
+		}
+		employer := !feeToThem.MatchString(own+clause) && (feeEmployer.MatchString(clause) || feeEmployer.MatchString(before+clause))
+		if !employer && !feeDenied.MatchString(clause) && !feeNegated.MatchString(before) && !refused {
 			return true
 		}
 	}
