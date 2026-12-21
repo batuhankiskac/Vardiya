@@ -14,9 +14,11 @@ func (p *Profile) Stage(now time.Time) string {
 	if p.Preferences.CareerStage != "" {
 		return p.Preferences.CareerStage
 	}
-	cur := now.Format("2006-01")
 	for _, e := range p.Education {
-		if e.Start != "" && (e.End == "" || e.End >= cur) {
+		if e.Start == "" {
+			continue
+		}
+		if end, ok := studyEnd(e.End); e.End == "" || ok && !end.Before(now.AddDate(0, 0, -1)) {
 			return StageStudent
 		}
 	}

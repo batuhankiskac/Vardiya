@@ -64,7 +64,17 @@ type Runner struct {
 	mu           sync.Mutex
 	running      bool
 	notifyFailed time.Time
+	// While the provider refuses or cannot be reached, extraction waits until
+	// pausedUntil and then asks with one posting; the pause doubles.
+	pausedUntil time.Time
+	failures    int
 }
+
+// Pauses after a provider failure.
+const (
+	minProviderPause = 5 * time.Minute
+	maxProviderPause = 30 * time.Minute
+)
 
 // New builds a runner with the wall clock.
 func New(st *store.Store, prof func() (*profile.Profile, error), ex Extractor, m Matcher) *Runner {
@@ -131,6 +141,11 @@ func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
 		r.mu.Unlock()
 	}()
 
+	if trigger == "manual" {
+		r.mu.Lock()
+		r.pausedUntil = time.Time{} // the user may just have fixed the key
+		r.mu.Unlock()
+	}
 	started := r.Now()
 	err := r.run(ctx, cfg, &rep)
 	if err != nil && !errors.Is(err, context.Canceled) {
@@ -313,9 +328,11 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		items = append(items, it)
 	}
 	rows.Close()
+	failed, answered := false, false
 	for _, it := range items {
 		switch it.state {
 		case model.ExtractionDone:
+			answered = true
 			err = r.setStage(ctx, it.id, StageReady, "", r.preOf(ctx, it.id))
 		case model.ExtractionFailed:
 			code := r.Store.ExtractionProviderFailed(ctx, it.id)
@@ -323,8 +340,9 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
 				break
 			}
-			// The posting was not judged: ask again. A refused key cost nothing.
-			if t := model.ParseTime(it.updated); code == store.ProviderRejected && !t.IsZero() {
+			// The posting was not judged: give the call back and ask again later.
+			failed = true
+			if t := model.ParseTime(it.updated); !t.IsZero() {
 				_ = r.budget().Release(ctx, Reservation{Class: ClassExtract, Day: DayKey(t.In(r.Now().Location())), Granted: 1}, 1)
 			}
 			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id))
@@ -339,7 +357,27 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 			return err
 		}
 	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch {
+	case answered:
+		r.failures, r.pausedUntil = 0, time.Time{}
+	case failed:
+		r.pausedUntil = r.Now().Add(min(minProviderPause<<min(r.failures, 10), maxProviderPause))
+		r.failures++
+	}
 	return nil
+}
+
+// providerPause returns the end of the current pause (zero = none) and
+// whether the last extraction failed because of the provider.
+func (r *Runner) providerPause() (until time.Time, failing bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Now().Before(r.pausedUntil) {
+		until = r.pausedUntil
+	}
+	return until, r.failures > 0
 }
 
 // queued reports whether a queue entry still waits or runs (the app may have
@@ -389,6 +427,13 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 	}
 	if len(need) == 0 {
 		return nil
+	}
+	until, failing := r.providerPause()
+	if !until.IsZero() {
+		return nil
+	}
+	if failing {
+		need = need[:1]
 	}
 	res, err := r.budget().Reserve(ctx, ClassExtract, len(need), cfg.MaxExtractPerDay)
 	if err != nil {

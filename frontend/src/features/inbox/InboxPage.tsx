@@ -356,7 +356,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           jobs.patch(id, stays ? { userState: state } : null);
           setDetailVersion((v) => v + 1);
         })
-        .catch((e) => console.error(e));
+        .catch((e) => toast(errText(e), "error"));
     },
     [filter.states, jobs],
   );

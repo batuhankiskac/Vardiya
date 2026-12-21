@@ -250,6 +250,18 @@ func waitDone(ctx context.Context, done <-chan struct{}) error {
 	}
 }
 
+// finishFetched ends a run without scoring: with msg, or with the error when
+// no source could be reached.
+func (s *OnboardingService) finishFetched(msg string) {
+	if s.deps.fetchError != nil {
+		if e := s.deps.fetchError(); e != "" {
+			s.finish("error", "", e)
+			return
+		}
+	}
+	s.finish("done", msg, "")
+}
+
 func (s *OnboardingService) run(ctx context.Context, topN int) {
 	if err := s.fetchPhase(ctx); err != nil {
 		if errors.Is(err, context.Canceled) {
@@ -260,13 +272,7 @@ func (s *OnboardingService) run(ctx context.Context, topN int) {
 		slog.Warn("onboarding fetch", "err", err)
 	}
 	if topN <= 0 {
-		if s.deps.fetchError != nil {
-			if msg := s.deps.fetchError(); msg != "" {
-				s.finish("error", "", msg)
-				return
-			}
-		}
-		s.finish("done", i18n.L("svc.jobsFetched"), "")
+		s.finishFetched(i18n.L("svc.jobsFetched"))
 		return
 	}
 	s.set(func(st *FirstJobsStatus) { st.Phase, st.WaitingFetch = "score", false })
@@ -276,7 +282,7 @@ func (s *OnboardingService) run(ctx context.Context, topN int) {
 		s.finish("cancelled", i18n.L("svc.stopped"), "")
 		return
 	case errors.Is(err, ErrNoUnscored):
-		s.finish("done", i18n.L("svc.noUnscoredFound"), "")
+		s.finishFetched(i18n.L("svc.noUnscoredFound"))
 		return
 	case err != nil:
 		s.finish("error", "", err.Error())

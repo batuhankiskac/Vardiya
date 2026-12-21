@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -37,21 +38,29 @@ type questionDef struct {
 	TR  string
 	EN  string
 	// match: a bank question matches when it contains at least one keyword of
-	// every group (folded).
+	// every group (folded). A keyword matches the start of a word; "us$" only
+	// the whole word.
 	match [][]string
+	// not: words of a different question that shares the keywords.
+	not []string
 }
+
+// notPast are the words of questions about leaving or an earlier time.
+var notPast = []string{"ayril", "leave$", "leaving", "left$", "onceki", "previous", "eski$", "last$", "former", "mezun", "graduat", "degistir", "change", "did you leave"}
 
 var questions = []questionDef{
 	{QWhyCompany, "Neden bu şirkette çalışmak istiyorsun?", "Why do you want to work at this company?",
-		[][]string{{"neden", "why", "niye"}, {"sirket", "company", "firma", "kurum", "bizi", "us", "organization"}}},
+		[][]string{{"neden", "why", "niye", "nicin"}, {"sirket", "company", "firma", "kurum", "bizi", "us$", "organization", "organisation"}}, notPast},
 	{QWhyRole, "Neden bu pozisyon?", "Why this role?",
-		[][]string{{"neden", "why", "niye"}, {"pozisyon", "role", "position", "job", "staj", "internship"}}},
+		[][]string{{"neden", "why", "niye", "nicin"}, {"pozisyon", "role$", "position", "job$", "staj", "internship"}}, notPast},
 	{QExperience, "Bu pozisyonla ilgili deneyimin nedir?", "What relevant experience do you have?",
-		[][]string{{"deneyim", "tecrube", "experience", "background", "gecmis"}}},
+		[][]string{{"deneyim", "tecrube", "experience", "background", "gecmis"}}, []string{"check$"}},
 	{QAvailability, "Ne zaman başlayabilirsin?", "When can you start?",
-		[][]string{{"ne zaman", "when", "available", "availability", "baslayabil", "start", "musait", "notice", "uygun"}}},
+		[][]string{{"baslayabil", "baslama$", "baslamak", "start$", "available$", "availability", "musait", "ne zaman uygun", "notice"}},
+		append([]string{"did$", "travel", "seyahat", "relocat", "shift", "vardiya", "weekend", "hafta sonu"}, notPast...)},
 	{QSalary, "Maaş / ücret beklentin nedir?", "What are your salary expectations?",
-		[][]string{{"maas", "salary", "ucret", "compensation", "beklenti", "expectation", "stipend"}}},
+		[][]string{{"maas", "salary", "ucret$", "ucreti", "ucretin", "ucretle", "compensation", "stipend", "pay expectation"}},
+		append([]string{"current", "mevcut", "su an"}, notPast...)},
 }
 
 // profileQuestions are the optional, profile-only questions. topic lists
@@ -61,18 +70,36 @@ var profileQuestions = []struct {
 	topic []string
 }{
 	{questionDef{QNoticePeriod, "İhbar süren ne kadar?", "What is your notice period?",
-		[][]string{{"ihbar", "notice"}}}, []string{"ihbar", "notice period"}},
+		[][]string{{"ihbar", "notice"}}, nil}, []string{"ihbar", "notice period"}},
 	{questionDef{QDrivingLicence, "Sürücü belgen (ehliyetin) var mı?", "Do you have a driving licence?",
-		[][]string{{"ehliyet", "surucu belge", "driving", "driver's licen", "drivers licen"}}},
+		[][]string{{"ehliyet", "surucu belge", "driving", "driver s licen", "drivers licen", "driver licen"}}, nil},
 		[]string{"ehliyet", "surucu belge", "driving licen", "driver's licen", "drivers licen", "driving license"}},
 	{questionDef{QMilitary, "Askerlik durumun nedir?", "What is your military service status?",
-		[][]string{{"askerlik", "military"}}}, []string{"askerlik", "military service"}},
+		[][]string{{"askerlik", "military"}}, nil}, []string{"askerlik", "military service"}},
 	{questionDef{QRelocation, "Şehir değiştirmeye (taşınmaya) açık mısın?", "Are you willing to relocate?",
-		[][]string{{"tasin", "relocat", "sehir degis"}}}, []string{"relocat", "tasinmaya", "sehir disi", "yer degistir"}},
+		[][]string{{"tasin", "relocat", "sehir degis"}}, nil}, []string{"relocat", "tasinmaya", "sehir disi", "yer degistir"}},
 	{questionDef{QTravel, "İş için seyahat edebilir misin?", "Are you willing to travel for work?",
-		[][]string{{"seyahat", "travel"}}}, []string{"seyahat", "travel"}},
+		[][]string{{"seyahat", "travel"}}, nil}, []string{"seyahat", "travel"}},
 	{questionDef{QShiftWork, "Vardiyalı çalışabilir misin?", "Can you work shifts?",
-		[][]string{{"vardiya", "shift", "nobet", "gece"}}}, []string{"vardiya", "shift", "nobet", "gece calis", "night shift", "hafta sonu"}},
+		[][]string{{"vardiya", "shift", "nobet", "gece$", "geceleri"}}, nil}, []string{"vardiya", "shift", "nobet", "gece calis", "night shift", "hafta sonu"}},
+}
+
+// reNonWord is everything between two words of a folded question.
+var reNonWord = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+
+// hasKeyword reports whether one of the keywords starts a word of fq; a
+// trailing "$" asks for the whole word.
+func hasKeyword(fq string, keys []string) bool {
+	padded := " " + strings.TrimSpace(reNonWord.ReplaceAllString(fq, " ")) + " "
+	for _, k := range keys {
+		if w, whole := strings.CutSuffix(k, "$"); whole {
+			k = w + " "
+		}
+		if strings.Contains(padded, " "+k) {
+			return true
+		}
+	}
+	return false
 }
 
 // postingText is the folded posting text the topic checks look at.
@@ -89,16 +116,30 @@ func isInternshipJob(j model.Job) bool {
 	return strings.Contains(t, "intern") || strings.Contains(t, "staj")
 }
 
-// isDrivingLicence reports whether a licence is a driving licence (by name
-// or by a driving class such as B, C, D, E, CE, A2).
+// isDrivingLicence reports whether a licence is a driving licence: by its
+// name, or by a driving class (B, CE, A2 ...) when the name says nothing.
+// Other certificates have classes A, B and C too.
 func isDrivingLicence(l profile.Licence) bool {
-	n := textnorm.Fold(l.Name + " " + l.NameEN)
+	n := textnorm.Fold(l.Name + " " + l.NameEN + " " + l.NameTR)
 	for _, k := range []string{"ehliyet", "surucu", "driving", "driver"} {
 		if strings.Contains(n, k) {
 			return true
 		}
 	}
-	switch strings.ToUpper(strings.TrimSpace(l.Class)) {
+	for _, w := range strings.Fields(reNonWord.ReplaceAllString(n, " ")) {
+		switch w {
+		case "belge", "belgesi", "belgem", "lisans", "sinif", "sinifi", "licence", "license", "class":
+		default:
+			if !drivingClass(w) {
+				return false
+			}
+		}
+	}
+	return drivingClass(l.Class)
+}
+
+func drivingClass(s string) bool {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
 	case "A", "A1", "A2", "B", "B1", "BE", "C", "C1", "C1E", "CE", "D", "D1", "D1E", "DE", "F", "G", "M":
 		return true
 	}
@@ -252,19 +293,9 @@ func matchBank(p *profile.Profile, q questionDef, used map[string]bool) (profile
 			continue
 		}
 		fq := textnorm.Fold(a.Question)
-		ok := true
+		ok := !hasKeyword(fq, q.not)
 		for _, group := range q.match {
-			hit := false
-			for _, k := range group {
-				if strings.Contains(fq, k) {
-					hit = true
-					break
-				}
-			}
-			if !hit {
-				ok = false
-				break
-			}
+			ok = ok && hasKeyword(fq, group)
 		}
 		if ok {
 			return a, true
@@ -358,8 +389,10 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 		valid[id] = true
 	}
 	var want []string
+	asked := map[string]bool{}
 	for _, q := range gen {
 		want = append(want, fmt.Sprintf("- %s: %s", q.Key, q.EN))
+		asked[q.Key] = true
 	}
 	user := fmt.Sprintf("LANGUAGE: %s\nREQUESTED KEYS\n%s\n\nJOB\n%s\n\nFACTS\n%s", LangName(lang), strings.Join(want, "\n"), jobPrompt(j, 3000), facts)
 	task := llm.Task{Class: llm.ClassQuality, Name: "apply_answers", PromptVersion: AnswersVersion, Fresh: g.Fresh}
@@ -378,6 +411,9 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 		return nil, err
 	}
 	for _, a := range r.Answers {
+		if !asked[a.Key] {
+			continue // the profile-only questions are never the model's to answer
+		}
 		for i := range out {
 			if out[i].Key != a.Key || out[i].Source != SourceEmpty {
 				continue

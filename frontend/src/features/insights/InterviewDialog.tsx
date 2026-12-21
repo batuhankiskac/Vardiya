@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { AlertCircle, Loader2, MessageSquareText, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { InsightsService, interview } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -135,14 +135,24 @@ function Outline({ q, facts }: { q: interview.Question; facts: Record<string, st
   );
 }
 
-function QuestionCard({ jobId, q, facts, practice, onPrep }: { jobId: number; q: interview.Question; facts: Record<string, string | undefined>; practice: boolean; onPrep: (p: interview.Prep) => void }) {
+function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: Record<string, string>; jobId: number; q: interview.Question; facts: Record<string, string | undefined>; practice: boolean; onPrep: (p: interview.Prep) => void }) {
   const t = useT();
-  const [text, setText] = useState(q.answer);
+  const [text, setText] = useState(drafts[q.id] ?? q.answer);
   const [showOutline, setShowOutline] = useState(!practice);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   useEffect(() => setShowOutline(!practice), [practice]);
-  useEffect(() => setText(q.answer), [q.answer]);
+  // Text typed while the answer was being saved stays.
+  const saved = useRef(q.answer);
+  useEffect(() => {
+    const before = saved.current;
+    saved.current = q.answer;
+    setText((cur) => (cur === before || cur.trim() === q.answer ? q.answer : cur));
+  }, [q.answer]);
+  useEffect(() => {
+    if (text.trim() === q.answer) delete drafts[q.id];
+    else drafts[q.id] = text;
+  }, [text, q.id, q.answer, drafts]);
   const dirty = text.trim() !== q.answer;
   const fb = q.feedback;
 
@@ -230,6 +240,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [practice, setPractice] = useState(false);
+  const drafts = useRef<Record<string, string>>({}); // unsaved answers by question, kept while the dialog is closed
   const [lang, setLang] = useState<Lang>(language === "tr" ? "tr" : "en");
 
   useEffect(() => {
@@ -254,7 +265,10 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
       setBusy(true);
       setError("");
       InsightsService.GenerateInterview(jobId, force, lang)
-        .then((p) => setPrep(p))
+        .then((p) => {
+          drafts.current = {}; // they belong to the replaced questions
+          setPrep(p);
+        })
         .catch((e) => setError(errText(e)))
         .finally(() => setBusy(false));
     },
@@ -266,7 +280,10 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
     setBusy(true);
     setError("");
     InsightsService.DeleteInterview(jobId)
-      .then(() => setPrep(null))
+      .then(() => {
+        drafts.current = {};
+        setPrep(null);
+      })
       .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
   }, [jobId, t]);
@@ -340,7 +357,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
             <p className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-[12px] text-warning">{prep.disclaimer}</p>
             <ul className={cn("space-y-3", busy && "opacity-60")}>
               {questions.map((q) => (
-                <QuestionCard key={q.id} jobId={jobId} q={q} facts={prep.facts ?? {}} practice={practice} onPrep={setPrep} />
+                <QuestionCard key={q.id} jobId={jobId} q={q} facts={prep.facts ?? {}} practice={practice} onPrep={setPrep} drafts={drafts.current} />
               ))}
             </ul>
             <AskSection ask={ask} />

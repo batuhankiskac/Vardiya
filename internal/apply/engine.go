@@ -627,6 +627,7 @@ func (e *Engine) SetStatus(ctx context.Context, jobID int64, status string) (*Vi
 	if err != nil {
 		return nil, err
 	}
+	was := a.Status
 	a.Status = status
 	saved, err := e.save(ctx, a)
 	if err != nil {
@@ -642,7 +643,7 @@ func (e *Engine) SetStatus(ctx context.Context, jobID int64, status string) (*Vi
 			err = e.Store.SetUserState(ctx, jobID, model.StateApplied)
 			j.UserState = model.StateApplied
 		}
-	case j.UserState == model.StateApplied:
+	case was == StatusApplied && j.UserState == model.StateApplied:
 		err = e.Store.SetUserState(ctx, jobID, model.StatePreparing)
 		j.UserState = model.StatePreparing
 	}

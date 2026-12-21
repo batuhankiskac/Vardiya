@@ -131,11 +131,11 @@ export function DataSection() {
       </p>
       {error && <div className="mb-2 text-[13px] text-risk">{error}</div>}
 
-      {pending && (
+      {(pending || info?.pending) && (
         <div className="mb-3 border-l-2 border-warning bg-warning/8 px-4 py-3 text-[13px] leading-relaxed">
-          <div className="font-semibold">{pending.kind === "import" ? t("settings.data.importReady") : t("settings.data.resetReady")}</div>
+          <div className="font-semibold">{!pending ? t("settings.data.changeReady") : pending.kind === "import" ? t("settings.data.importReady") : t("settings.data.resetReady")}</div>
           <div className="mt-0.5 text-muted">
-            {tRich("settings.data.pendingHint", { path: <span className="selectable break-all">{pending.preBackup}</span> })}
+            {pending ? tRich("settings.data.pendingHint", { path: <span className="selectable break-all">{pending.preBackup}</span> }) : t("settings.data.pendingShort")}
           </div>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="primary" onClick={() => DataService.Quit()}>
@@ -146,7 +146,10 @@ export function DataSection() {
               variant="ghost"
               onClick={() =>
                 DataService.CancelPending()
-                  .then(() => setPending(null))
+                  .then(() => {
+                    setPending(null);
+                    load();
+                  })
                   .catch((e) => setError(errText(e)))
               }
             >
@@ -226,6 +229,7 @@ export function DataSection() {
               <li>{t("settings.data.sizeLine", { size: mb(preview.bytes) })}</li>
             </ul>
             <p className="mt-3 text-[12px] text-muted">{t("settings.data.restoreNote")}</p>
+            {error && <p className="mt-2 text-risk">{error}</p>}
             <div className="mt-3 flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setPreview(null)}>
                 {t("common.cancel")}
@@ -262,6 +266,7 @@ export function DataSection() {
               onChange={(e) => setResetText(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && resetText === resetWord && doReset()}
             />
+            {error && <p className="mt-2 text-risk">{error}</p>}
             <div className="mt-3 flex justify-end gap-2">
               <Button variant="ghost" onClick={closeReset}>
                 {t("common.cancel")}

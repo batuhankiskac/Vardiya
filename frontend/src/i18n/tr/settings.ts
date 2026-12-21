@@ -157,6 +157,8 @@ export default {
     autoWeekly: "Otomatik yedek haftalık olarak ayarlandı.",
     importReady: "Yedek içe aktarılmaya hazır.",
     resetReady: "Veritabanı sıfırlanmaya hazır.",
+    changeReady: "İçe aktarma ya da sıfırlama hazır.",
+    pendingShort: "Değişiklik uygulamayı kapatıp yeniden açtığında uygulanır.",
     pendingHint: "Değişiklik uygulamayı kapatıp yeniden açtığında uygulanır. Önceki verinin otomatik yedeği: {path}",
     quitNow: "Uygulamayı şimdi kapat",
     export: "Dışa aktar",

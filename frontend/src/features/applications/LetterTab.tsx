@@ -18,7 +18,7 @@ interface Props {
   onRegenerate: (note: string) => void;
   busy: boolean;
   /** Holds the save of an edit that is still waiting for the debounce; the parent runs it when the screen closes. */
-  pending: MutableRefObject<(() => void) | null>;
+  pending: MutableRefObject<(() => Promise<unknown>) | null>;
 }
 
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
@@ -36,7 +36,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy, pending }: 
   useEffect(() => {
     pending.current = null;
     if (text === baseline.current) return;
-    const flush = () => void ApplyService.SaveLetter(jobId, text).catch((e) => console.error(e));
+    const flush = () => ApplyService.SaveLetter(jobId, text);
     pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++seq.current;

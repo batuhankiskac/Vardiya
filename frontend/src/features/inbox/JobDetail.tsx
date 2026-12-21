@@ -243,6 +243,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   // Inline "Score" next to the empty match bar (same call as the Fit section).
   const [scoring, setScoring] = useState(false);
   const [scoreError, setScoreError] = useState("");
+  const shownJob = useRef(jobId);
+  shownJob.current = jobId;
 
   useEffect(() => {
     if (jobId == null) {
@@ -256,7 +258,11 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
         setJob(j);
         setError("");
       })
-      .catch((e) => alive && setError(String(e)));
+      .catch((e) => {
+        if (!alive) return;
+        setError(errText(e));
+        setJob((cur) => (cur && cur.id !== jobId ? null : cur)); // never leave another job on screen
+      });
     return () => {
       alive = false;
     };
@@ -299,16 +305,20 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
 
   const scoreJob = () => {
     if (!job || scoring) return;
+    const here = () => shownJob.current === job.id;
     setScoring(true);
     setScoreError("");
     MatchService.Start([job.id], true, true)
       .then(onMatched)
-      .catch((e) => setScoreError(errText(e)))
-      .finally(() => setScoring(false));
+      .catch((e) => here() && setScoreError(errText(e)))
+      .finally(() => here() && setScoring(false));
   };
 
-  // A different job starts without the previous job's scoring error.
-  useEffect(() => setScoreError(""), [jobId]);
+  // A different job starts without the previous job's scoring state.
+  useEffect(() => {
+    setScoreError("");
+    setScoring(false);
+  }, [jobId]);
 
   const toggleWatch = () => {
     if (!job || !job.companySlug || watchBusy || watchLoading) return;

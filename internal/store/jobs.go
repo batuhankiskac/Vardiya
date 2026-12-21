@@ -89,13 +89,33 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1
 		WHERE company_slug = ? AND closed = 0
-		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, companySlug)
+		`+noActivePosting, companySlug)
 	if err != nil {
+		return res, err
+	}
+	if err := followMerged(ctx, tx, `c.company_slug = ?`, companySlug); err != nil {
 		return res, err
 	}
 	n, _ := r.RowsAffected()
 	res.Closed = int(n)
 	return res, tx.Commit()
+}
+
+// noActivePosting: neither the job nor a copy merged into it is online.
+const noActivePosting = `AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)
+		AND NOT EXISTS (SELECT 1 FROM job_merges mm JOIN job_sources s ON s.job_id = mm.job_id WHERE mm.into_id = jobs.id AND s.active = 1)`
+
+// followMerged closes or reopens the jobs that copies matching where (a
+// condition on the copy c) were merged into. The kept job stands for them and
+// may belong to another company board.
+func followMerged(ctx context.Context, tx *sql.Tx, where string, args ...any) error {
+	kept := `id IN (SELECT m.into_id FROM job_merges m JOIN jobs c ON c.id = m.job_id WHERE ` + where + `)`
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0 AND `+kept+` `+noActivePosting, args...); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 0 WHERE closed = 1 AND `+kept+`
+		AND EXISTS (SELECT 1 FROM job_merges mm JOIN job_sources s ON s.job_id = mm.job_id WHERE mm.into_id = jobs.id AND s.active = 1)`, args...)
+	return err
 }
 
 // TouchCompany handles a "304 Not Modified" board: everything that was open

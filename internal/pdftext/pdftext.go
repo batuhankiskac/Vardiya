@@ -158,6 +158,8 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		var prevY float64
 		first := true
 		runEnd := math.NaN() // x where the last TJ array ended
+		width := false       // the reader knows the glyph widths of that array
+		last := ""
 		for _, t := range p.Content().Text {
 			if ph, ok := phantom[t.Font]; ok && t.S == ph {
 				// The reader's phantom glyph; see phantomGlyphs.
@@ -170,13 +172,20 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 			}
 			if !first && math.Abs(t.Y-prevY) > tol {
 				sb.WriteString("\n")
-			} else if math.Abs(t.X-runEnd) > t.FontSize*0.2 && strings.TrimSpace(t.S) != "" {
+			} else if math.Abs(t.X-runEnd) > t.FontSize*0.2 && strings.TrimSpace(t.S) != "" && strings.TrimSpace(last) != "" &&
+				(width || !strings.ContainsAny(t.S, ",.;:!?)")) {
 				// A separately placed word: files that position every word
-				// themselves contain no space glyphs.
+				// themselves contain no space glyphs. For multi-byte fonts the
+				// reader has no widths, so runEnd is where the array began: a
+				// comma there follows the word directly.
 				sb.WriteString(" ")
 			}
 			sb.WriteString(t.S)
-			prevY, first, runEnd = t.Y, false, math.NaN()
+			if !math.IsNaN(runEnd) {
+				width = false // a new array starts
+			}
+			width = width || t.W > 0
+			prevY, first, runEnd, last = t.Y, false, math.NaN(), t.S
 		}
 		sb.WriteString("\n")
 	}

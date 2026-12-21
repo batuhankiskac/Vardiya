@@ -103,7 +103,7 @@ var (
 	reMonth = regexp.MustCompile(`aylik|/\s*(mo|month|ay)\b|per month|monthly|a month`)
 
 	// reOtherPeriod: yearly or daily things that are not the pay period.
-	reOtherPeriod = regexp.MustCompile(`(yillik|yilda|gunluk|aylik)\s+(ucretli\s+)?(\d+\s+)?(izin|izni|ikramiye|prim|bonus|yemek|yol|ticket|servis|harcirah)|(annual|yearly|daily|monthly)\s+(paid\s+)?(performance\s+)?(leave|bonus|meal|lunch|holiday|vacation)`)
+	reOtherPeriod = regexp.MustCompile(`(yillik|yilda|gunluk|aylik)\s+(ucretli\s+)?(\d[\d.,]*\s*(tl|₺|try|lira|eur|euro|€|usd|\$)?\s*)?(izin|izni|ikramiye|prim|bonus|yemek|yol|ticket|servis|harcirah)|(annual|yearly|daily|monthly)\s+(paid\s+)?(performance\s+)?(leave|bonus|meal|lunch|holiday|vacation)`)
 
 	reCurAfter  = regexp.MustCompile(`^\s*(net|netto|brut|gross)?\s*(₺|\$|€|£|(tl|try|lira|turk lirasi|eur|euro|usd|dolar|dollars?|gbp|sterlin|pounds?)\b)`)
 	reCurBefore = regexp.MustCompile(`(₺|\$|€|£|\b(tl|try|eur|euro|usd|gbp))\s*$`)
@@ -112,7 +112,7 @@ var (
 	rePayRhythm = regexp.MustCompile(`(paid|payable|payment)\s+(monthly|daily|yearly|annually|hourly)|(monthly|daily)\s+(payments?|instal\w*|paychecks?)|aylik\s+(olarak\s+)?(ode\w*|taksit\w*)`)
 	// reAmountNext: the word leads a further amount ("(aylık 100.000 TL)").
 	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*(₺|\$|€|£)?\s*\d+[.,]?\d{3}`)
-	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(yemek|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
+	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign-?\s?on|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
 	reIncluded = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
 	// reDirect: only a currency or net/gross stands between amount and word.
@@ -235,7 +235,11 @@ func periodOf(f string, start, end int) string {
 }
 
 func nearestPeriod(f string, start, end int) string {
-	f = reOtherPeriod.ReplaceAllStringFunc(f, func(s string) string { return strings.Repeat(" ", len(s)) })
+	for _, m := range reOtherPeriod.FindAllStringIndex(f, -1) {
+		if !reIncluded.MatchString(f[m[1]:]) { // "aylık 45.000 TL yemek dahil" is the pay
+			f = f[:m[0]] + strings.Repeat(" ", m[1]-m[0]) + f[m[1]:]
+		}
+	}
 	best, dist := "", len(f)+1
 	other, otherDist := "", len(f)+1 // period words that lead another amount
 	for _, p := range []struct {
@@ -259,13 +263,6 @@ func nearestPeriod(f string, start, end int) string {
 	return best
 }
 
-// isAllowance reports whether the text after a number names a perk
-// ("3.000 TL yemek kartı"). "45.000 TL yemek dahil" is the pay itself.
-func isAllowance(after string) bool {
-	m := reAllowance.FindStringIndex(after)
-	return m != nil && !reIncluded.MatchString(after[m[1]:])
-}
-
 // payToken picks the number that is the pay: the first one written next to a
 // currency, else (no currency) the first that is large enough. Other numbers
 // are years of experience, ages, hours or dates.
@@ -278,17 +275,26 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 	}
 	// "Maaş: 40.000 + 3.000 TL yemek kartı": an allowance is not the pay, unless
 	// nothing else in the text can be.
-	var all, pay []int
-	hasPay := false
+	// A perk with "included" ("45.000 TL yemek dahil") comes second.
+	var all, pay, incl []int
+	hasPay, hasIncl := false, false
 	for i, t := range toks {
 		all = append(all, i)
-		if !isAllowance(f[t.end:]) {
+		m := reAllowance.FindStringIndex(f[t.end:])
+		switch {
+		case m == nil:
 			pay = append(pay, i)
 			hasPay = hasPay || large(t)
+		case reIncluded.MatchString(f[t.end+m[1]:]):
+			incl = append(incl, i)
+			hasIncl = hasIncl || large(t)
 		}
 	}
 	if !hasPay {
 		pay = all
+		if hasIncl {
+			pay = incl
+		}
 	}
 	byCur := hasCur && slices.ContainsFunc(pay, func(i int) bool { return near(toks[i]) })
 	at := 0

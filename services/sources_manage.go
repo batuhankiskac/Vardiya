@@ -98,6 +98,11 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	if err != nil {
 		return "", err
 	}
+	var dup int
+	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE user_added = 1 AND ats = ? AND board = ? AND region = ?`,
+		string(co.ATS), co.Board, co.Region).Scan(&dup); err == nil && dup > 0 {
+		return "", errors.New("bu pano zaten ekli")
+	}
 	if have, err := s.store.Company(ctx, co.Slug); err == nil && have.ATS != co.ATS {
 		co.Slug += "-" + string(co.ATS) // the same board name on another platform
 	}

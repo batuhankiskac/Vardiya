@@ -238,6 +238,7 @@ export default {
     broken: "(bozuk)",
     missing: "(eksik)",
     saved: "Kaydedildi. Eşleşme sonuçları gerekirse eski sayılır: Gelen Kutusu'ndan yeniden eşleştir.",
+    confirmExample: "Kaydedilmemiş değişiklikler var. Örneği yüklersen yazdıkların kaybolur. Devam edilsin mi?",
     confirmSwitch: "Kaydedilmemiş değişiklikler var. Varyantı değiştirirsen bunlar kaybolur. Devam edilsin mi?",
     activeProfile: "Aktif profil: {name}",
     variantCreated: "\"{slug}\" varyantı oluşturuldu ve aktif edildi.",

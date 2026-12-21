@@ -166,6 +166,35 @@
 | FE-30 | QualityPanel.tsx | STATE | Hiding a duplicate copy changed nothing on screen | fixed | browser check |
 | FE-31 | SettingsPage, TypstSection, dialog, InboxPage, DateFields | STATE | Small ones: a provider test closed another form, a checkbox wiped the typed path, Escape closed two layers, Enter on a chip opened the job page, clearing the day lost the time | fixed | browser check |
 | FE-32 | AddCompanyDialog.tsx | CONTRACT | A company added during a fetch is fetched only in the next one; the message disappears at once | open (low) | browser check |
+| AU-6 | internal/autopilot | STATE | Regression of AU-2: a refused key or an outage was asked again every 30 s and used up the daily limit | fixed | zz_bughunt_r8a_test.go |
+| PT-7 | internal/pdftext viaGo | BND | Regression of PT-6: a space before commas and a double space before dates in PDFs without glyph widths (every Typst CV, only where pdftotext is absent) | fixed | TestBughuntPT7, TestRenderAndExtract with typst and no pdftotext |
+| EM-20 | response.go declines | BND | 'won't be able to offer you' and 'not been selected for an interview' read as offer or interview | fixed | zz_bughunt_r8a_test.go |
+| EM-21 | response.go | BND | An invitation with 'if you cannot make it, we can offer another slot' read as a rejection | fixed | zz_bughunt_r8a_test.go |
+| EM-22 | response.go | BND | Acknowledgements announcing a possible interview read as an invitation, and conditional invitations dropped | fixed | zz_bughunt_r8a_test.go |
+| EM-23 | response.go fraudContext | BND | Replies about payment fraud jobs dropped as fraud notices | fixed | zz_bughunt_r8a_test.go |
+| QU-4 | quality.go asks | BND | Fraud notices listing several fees were flagged; a fee paid to the company account was not | fixed | zz_bughunt_r8a_test.go |
+| SA-5 | salary.go | BND | Perk amounts taken as the salary, and a perk's period applied to the salary | fixed | zz_bughunt_r8a_test.go |
+| SV-10 | services/onboarding.go | ERR | All sources failing ended the wizard as done when scoring was on | fixed | zz_bughunt_r8a_test.go |
+| SV-11 | services/email.go CheckIMAP | CONC | The position of the old mailbox was saved for a newly saved one (class of the CheckResponses guard) | fixed | zz_bughunt_r8a_test.go |
+| SV-12 | services/sources_manage.go AddCompany | CONTRACT | The same board could be added twice under two names | fixed | zz_bughunt_r8a_test.go |
+| SR-10 | hackernews.go | BND | 'not able to hire interns' marked a senior job as an internship | fixed | zz_bughunt_r8a_test.go |
+| AP-10 | apply/answers.go | BND | Answer bank matched keywords inside other words and offered past-tense or negated answers | fixed | zz_bughunt_r8b_test.go |
+| AP-11 | apply/answers.go | CONTRACT | The model could fill answers that were not asked of it | fixed | zz_bughunt_r8b_test.go |
+| AP-12 | apply/engine.go SetStatus | STATE | Moving a package back demoted a job that was not marked by the package | fixed | zz_bughunt_r8b_test.go |
+| ST-9 | store ApplyFetch, ExpireStale, CloseJobByURL | STATE | A kept job was closed while a merged copy was still open | fixed | zz_bughunt_r8b_test.go |
+| PF-1 | profile/facts.go | BND | A graduation year without a month ended the studies on 1 January | fixed | zz_bughunt_r8b_test.go |
+| AP-13 | apply MatchVersion | STATE | Editing the summary or home country does not mark packages stale | open | a fix re-scores everything once; product decision |
+| PF-2 | profile normBullets | STATE | The ID of a deleted last bullet is used again | open | needs a new field in the profile file; product decision |
+| FE-33 | PackageScreen | STATE | Save PDF or Show folder right after typing used the text before the edit | fixed | browser harness R1 |
+| FE-34 | PackageScreen | STATE | Leaving the screen while generating lost the progress and allowed a second paid run | fixed | browser harness R2, S5 |
+| FE-35 | InboxPage | ERR | A failed state change was only written to the console | fixed | browser harness X2 |
+| FE-36 | InterviewDialog, StrengthenDialog | STATE | Typed answers were lost on Escape or while another answer was being saved | fixed | browser harness U1, U2, T5 |
+| FE-37 | ProfilePage | STATE | Load example replaced unsaved edits without asking | fixed | browser harness T2 |
+| FE-38 | JobDetail | STATE | A job that failed to load showed the previous job; scoring errors appeared on another job | fixed | browser harness S1, S2 |
+| FE-39 | DataSection | ERR | Restore errors were hidden behind the dialog; a staged import or reset was not shown after returning | fixed | browser harness W1, W3 |
+| FE-40 | MatchSettings | BND | The number fields could not be cleared while typing | fixed | browser harness T4 |
+| FE-41 | App.tsx | STATE | Insights 'Go to inbox' kept the filter of a saved view | fixed | browser harness X1 |
+| FE-42 | YAML tab, deadline editor, mailto links, LinkedIn text | STATE | Save disabled on the YAML tab after a form edit; deadline editor uses the UTC day; mailto links do nothing; LinkedIn text lost on tab change | open | low |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -199,6 +228,9 @@
 | Aggregate query without the job_merges filter | 6 | rg 'FROM jobs' and check for job_merges |
 | Late async result applied after cancel or a new query | 4 | run/seq ref checked before every setState |
 | Go nil slice sent as null behind a TypeScript cast | 1 | no casts on binding results; tsc then reports the null |
+| Fix makes a failed item retry without a pause | 1 | back off in the runner |
+| Test hidden by an installed or missing tool | 1 | run typst tests with and without pdftotext |
+| Check that only a debounce has saved before an action reads the store | 3 | await the pending save |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -220,6 +252,7 @@
 | 5 | backup, llm CLI, profile import, doctext, programs | 11 | 11 fixed | 0 | 2 | 1 review child |
 | 6 | own fix diff, sources, programs, tracker, quality, insights, store, frontend | 32 | 31 fixed | 1 | 0 critical, 8 high | 4 reviewers |
 | 7 | round 6 diff, autopilot, remind, services, sources and settings screens, onboarding | 30 | 30 | 0 | 5 high | 3 reviewers |
+| 8 | round 7 diff, apply, profile, store, email, quality, salary, services, frontend | 29 | 29 | 0 | 0 critical, 4 high | 3 reviewers |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

@@ -285,8 +285,11 @@ func (s *Store) ExpireStale(ctx context.Context, source model.ATS, slug, cutoff 
 	}
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0
 		AND id IN (SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ?)
-		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, string(source), slug)
+		`+noActivePosting, string(source), slug)
 	if err != nil {
+		return 0, err
+	}
+	if err := followMerged(ctx, tx, `c.id IN (SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ?)`, string(source), slug); err != nil {
 		return 0, err
 	}
 	n, _ := r.RowsAffected()

@@ -482,7 +482,10 @@ func (s *Store) CloseJobByURL(ctx context.Context, source, url string) error {
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0
 		AND id IN (SELECT job_id FROM job_sources WHERE source = ? AND url = ?)
-		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, source, url); err != nil {
+		`+noActivePosting, source, url); err != nil {
+		return err
+	}
+	if err := followMerged(ctx, tx, `c.id IN (SELECT job_id FROM job_sources WHERE source = ? AND url = ?)`, source, url); err != nil {
 		return err
 	}
 	return tx.Commit()

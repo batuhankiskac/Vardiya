@@ -240,6 +240,7 @@ export default {
     broken: "(broken)",
     missing: "(missing)",
     saved: "Saved. Match results may be out of date: re-match from the Inbox if needed.",
+    confirmExample: "You have unsaved changes. If you load the example, what you typed will be lost. Continue?",
     confirmSwitch: "You have unsaved changes. If you switch variant they will be lost. Continue?",
     activeProfile: "Active profile: {name}",
     variantCreated: "Variant \"{slug}\" was created and made active.",

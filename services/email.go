@@ -281,6 +281,13 @@ func (s *EmailService) loadIMAP(ctx context.Context) (cfg emailimport.IMAPConfig
 	return cfg, st
 }
 
+// sameMailbox reports whether cfg is still the saved mailbox. When another one
+// was saved during a check, the position reached is not valid for it.
+func (s *EmailService) sameMailbox(ctx context.Context, cfg emailimport.IMAPConfig) bool {
+	now, _ := s.loadIMAP(ctx)
+	return now.Host == cfg.Host && now.Username == cfg.Username && now.Folder == cfg.Folder
+}
+
 // GetIMAP returns the saved IMAP configuration.
 func (s *EmailService) GetIMAP(ctx context.Context) (IMAPSettings, error) {
 	cfg, _ := s.loadIMAP(ctx)
@@ -376,6 +383,9 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 		return pv, err
 	}
 	pv.Messages, pv.Skipped, pv.More = len(res.Messages), res.Skipped, res.More
+	if !s.sameMailbox(ctx, cfg) {
+		return pv, nil
+	}
 	b, _ := json.Marshal(res.State)
 	if err := s.store.SetSetting(ctx, settingIMAPState, string(b)); err != nil {
 		return pv, err
@@ -545,8 +555,8 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		}
 	}
 
-	if now, _ := s.loadIMAP(ctx); now.Host != cfg.Host || now.Username != cfg.Username || now.Folder != cfg.Folder {
-		return sum, nil // another mailbox was saved meanwhile: this position is not its
+	if !s.sameMailbox(ctx, cfg) {
+		return sum, nil
 	}
 	b, _ := json.Marshal(res.State)
 	if err := s.store.SetSetting(ctx, settingIMAPResponseState, string(b)); err != nil {

@@ -16,7 +16,7 @@ interface Props {
   onRegenerate: () => void;
   busy: boolean;
   /** See LetterTab. */
-  pending: MutableRefObject<(() => void) | null>;
+  pending: MutableRefObject<(() => Promise<unknown>) | null>;
 }
 
 const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
@@ -40,7 +40,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy, pending }:
     pending.current = null;
     if (json === baseline.current) return;
     const edits = Object.entries(texts).map(([key, text]) => ({ key, text }));
-    const flush = () => void ApplyService.SaveAnswers(jobId, edits).catch((e) => console.error(e));
+    const flush = () => ApplyService.SaveAnswers(jobId, edits);
     pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++seq.current;

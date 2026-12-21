@@ -19,7 +19,7 @@ interface Props {
   onRegenerate: () => void;
   busy: boolean;
   /** See LetterTab. */
-  pending: MutableRefObject<(() => void) | null>;
+  pending: MutableRefObject<(() => Promise<unknown>) | null>;
 }
 
 type Draft = Array<{ factId: string; text: string }>;
@@ -74,7 +74,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Prop
     const json = JSON.stringify(draft);
     pending.current = null;
     if (json === baseline.current) return;
-    const flush = () => void ApplyService.SaveCV(jobId, draft as apply.BulletEdit[]).catch((e) => console.error(e));
+    const flush = () => ApplyService.SaveCV(jobId, draft as apply.BulletEdit[]);
     pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++saveSeq.current;

@@ -246,13 +246,15 @@ export function ProfilePage() {
 
   const revert = () => ProfileService.Get().then(adopt).then(() => setMsg(loadError ? "" : t("profile.page.reverted")));
 
-  const loadExample = () =>
+  const loadExample = () => {
+    if (dirty && !window.confirm(t("profile.page.confirmExample"))) return;
     ProfileService.Example()
       .then((d) => {
         setDraft(clone(d.profile!));
         setMsg(t("profile.page.exampleLoaded"));
       })
       .catch((e) => setMsg(errText(e)));
+  };
 
   // YAML tab: render the draft on entry, then validate edits and, when they
   // parse, mirror them into the draft (form and YAML stay one document).

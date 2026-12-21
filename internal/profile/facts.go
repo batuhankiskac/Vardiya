@@ -467,6 +467,20 @@ func parseDate(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+// studyEnd is the day an education entry is over. A month counts to its last
+// day; a bare year ends with the summer, before the next academic year.
+func studyEnd(s string) (time.Time, bool) {
+	t, ok := parseDate(s)
+	switch {
+	case !ok:
+	case len(s) == 4:
+		t = t.AddDate(0, 8, 0)
+	case len(s) == 7:
+		t = t.AddDate(0, 1, 0)
+	}
+	return t, ok
+}
+
 // currentEducation is the ongoing (or latest ending) education entry.
 func currentEducation(p *Profile, now time.Time) (Education, bool) {
 	var best Education
@@ -497,7 +511,7 @@ func ClassYearAt(p *Profile, now time.Time) (int, bool) {
 		return 0, false
 	}
 	if e.End != "" {
-		if end, ok := parseDate(e.End); ok && end.Before(now.AddDate(0, 0, -1)) && e.ClassYear == 0 {
+		if end, ok := studyEnd(e.End); ok && end.Before(now.AddDate(0, 0, -1)) && e.ClassYear == 0 {
 			return 0, false // already graduated
 		}
 	}

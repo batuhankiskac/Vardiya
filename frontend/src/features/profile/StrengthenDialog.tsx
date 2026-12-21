@@ -38,8 +38,8 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open) return;
-    setStep("pick");
+    // Closing by accident must not throw the answers away: go on where it was left.
+    if (!open || step !== "pick") return;
     setError("");
     ProfileService.WeakBullets()
       .then((w) => {
@@ -47,6 +47,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
         setPicked(new Set());
       })
       .catch((e) => setError(errText(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const byId = useMemo(() => new Map(weak.map((w) => [w.id, w])), [weak]);
@@ -95,6 +96,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           return;
         }
         onApplied(res);
+        setStep("pick");
         onClose();
       })
       .catch((e) => setError(errText(e)))

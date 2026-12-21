@@ -50,6 +50,9 @@ function useApplyProgress(jobId: number): ApplyProgressData | null {
   return p;
 }
 
+/** Generations in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
+const generating = new Map<number, Promise<apply.View | null>>();
+
 export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
   const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
@@ -59,10 +62,12 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   // Bumped per section when it is regenerated, which remounts only that tab: the
   // others keep text typed in the meantime.
   const [epochs, setEpochs] = useState({ cv: 0, letter: 0, answers: 0 });
-  const pendingCv = useRef<(() => void) | null>(null);
-  const pendingLetter = useRef<(() => void) | null>(null);
-  const pendingAnswers = useRef<(() => void) | null>(null);
+  const pendingCv = useRef<(() => Promise<unknown>) | null>(null);
+  const pendingLetter = useRef<(() => Promise<unknown>) | null>(null);
+  const pendingAnswers = useRef<(() => Promise<unknown>) | null>(null);
   const [busy, setBusy] = useState(false);
+  const shown = useRef(jobId);
+  shown.current = jobId;
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [lang, setLang] = useState("");
@@ -74,7 +79,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   useEffect(
     () => () => {
       for (const p of [pendingCv, pendingLetter, pendingAnswers]) {
-        p.current?.();
+        p.current?.().catch((e) => console.error(e));
         p.current = null;
       }
     },
@@ -86,6 +91,10 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
     setJob(null);
     setError("");
     setMsg("");
+    setBusy(false);
+    // A generation started before the screen was left is still running: show it.
+    const running = generating.get(jobId);
+    if (running) run(running, "all");
     JobService.GetJob(jobId).then((j) => {
       setJob(j);
       setLang(j.language === "tr" ? "tr" : "en");
@@ -111,25 +120,38 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   }, []);
 
   const run = (p: Promise<apply.View | null>, regenerated?: Section | "all") => {
+    const here = () => shown.current === jobId; // the screen may show another job by then
     setBusy(true);
     setError("");
     setMsg("");
     p.then((v) => {
+      if (!here()) return;
       regenerated ? replace(v, regenerated === "all" ? undefined : regenerated) : adopt(v);
       onChanged();
     })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .catch((e) => here() && setError(errText(e)))
+      .finally(() => here() && setBusy(false));
   };
 
-  const generate = () => run(ApplyService.Generate(jobId, lang, note), "all");
+  const generate = () => {
+    if (generating.has(jobId)) return;
+    const p = Promise.resolve(ApplyService.Generate(jobId, lang, note)).finally(() => generating.delete(jobId));
+    generating.set(jobId, p);
+    run(p, "all");
+  };
 
   const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
+
+  /** Stores edits that still wait for the autosave; Go renders from the stored package. */
+  const flush = async () => {
+    for (const p of [pendingCv, pendingLetter, pendingAnswers]) await p.current?.();
+  };
 
   const savePDF = () => {
     setBusy(true);
     setError("");
-    ApplyService.SavePDF(jobId)
+    flush()
+      .then(() => ApplyService.SavePDF(jobId))
       .then((path) => {
         if (path) setMsg(t("applications.pkg.pdfSaved", { path }));
         onChanged();
@@ -138,7 +160,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
       .finally(() => setBusy(false));
   };
 
-  const reveal = () => ApplyService.RevealFolder(jobId).catch((e) => setError(errText(e)));
+  const reveal = () => flush().then(() => ApplyService.RevealFolder(jobId)).catch((e) => setError(errText(e)));
 
   const title = job ? `${job.company}: ${job.title}` : t("applications.pkg.title");
   const j = view?.job ?? (job ? { url: job.url, applyUrl: job.applyUrl } : null);
