@@ -151,7 +151,13 @@ func (s *Store) closeOldStaleJobs(ctx context.Context, now time.Time, between fu
 
 // JobFlags returns the stored flags of one job.
 func (s *Store) JobFlags(ctx context.Context, id int64) ([]model.JobFlag, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT code, detail, ref FROM job_flags WHERE job_id = ? ORDER BY code`, id)
+	return queryJobFlags(ctx, s.db, id)
+}
+
+// queryJobFlags is JobFlags on an arbitrary querier, so callers that hold a
+// transaction can read the flags inside it.
+func queryJobFlags(ctx context.Context, q querier, id int64) ([]model.JobFlag, error) {
+	rows, err := q.QueryContext(ctx, `SELECT code, detail, ref FROM job_flags WHERE job_id = ? ORDER BY code`, id)
 	if err != nil {
 		return nil, err
 	}

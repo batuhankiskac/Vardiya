@@ -148,5 +148,13 @@ func NewPoliteClient(minInterval time.Duration, perHost map[string]time.Duration
 	}
 }
 
+// SetRedirectPolicy installs p as the underlying http.Client's CheckRedirect
+// hook, so a consumer (webfetch.Fetcher) can re-validate every redirect hop
+// (target URL safety + robots.txt) instead of blindly following redirects.
+// It must be called before the client serves requests.
+func (c *politeClient) SetRedirectPolicy(p func(req *http.Request, via []*http.Request) error) {
+	c.http.CheckRedirect = p
+}
+
 // PoliteClient is the exported name of the rate-limited client.
 type PoliteClient = politeClient

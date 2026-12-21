@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -313,11 +314,22 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 	if err := s.store.SetSetting(ctx, settingIMAPConfig, string(b)); err != nil {
 		return err
 	}
+	// The keychain write spans a trust boundary and comes last; when it
+	// fails, roll the config row back so a save the UI was told failed
+	// leaves no partial state behind (same class as SaveProvider).
+	var kerr error
 	switch {
 	case clearPassword:
-		return s.keys.Delete(keyIMAPPassword)
+		kerr = s.keys.Delete(keyIMAPPassword)
 	case password != "":
-		return s.keys.Set(keyIMAPPassword, password)
+		kerr = s.keys.Set(keyIMAPPassword, password)
+	}
+	if kerr != nil {
+		prevB, _ := json.Marshal(prev)
+		if rbErr := s.store.SetSetting(ctx, settingIMAPConfig, string(prevB)); rbErr != nil {
+			return errors.Join(kerr, rbErr)
+		}
+		return kerr
 	}
 	return nil
 }

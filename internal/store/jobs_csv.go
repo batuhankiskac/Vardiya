@@ -28,27 +28,63 @@ func csvSafe(v string) string {
 	return v
 }
 
+// csvBatchSize bounds how many export rows are held in memory at once.
+const csvBatchSize = 500
+
 // JobsCSV writes every job as UTF-8 CSV with an Excel-friendly BOM, a header
 // row and encoding/csv quoting. Untrusted string cells are formula-safe.
 // Rows are ordered by id so exports are deterministic.
+//
+// The pool has a single connection (SetMaxOpenConns(1)), so the export reads
+// one batch of rows into memory, closes the rows and only then writes the
+// batch out: a slow consumer must never hold the database hostage mid-export.
 func (s *Store) JobsCSV(ctx context.Context, w io.Writer) (int, error) {
 	if _, err := io.WriteString(w, "\ufeff"); err != nil {
 		return 0, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, title, company, company_slug, source, url, apply_url,
-		city, country, remote, employment_type, seniority, role_category, language,
-		posted_at, deadline_at, first_seen_at, last_seen_at, closed, user_state,
-		COALESCE(match_score, 0), match_status, notes
-		FROM jobs ORDER BY id`)
-	if err != nil {
-		return 0, err
-	}
-	defer rows.Close()
 	cw := csv.NewWriter(w)
 	if err := cw.Write(jobCSVHeader); err != nil {
 		return 0, err
 	}
 	n := 0
+	var after int64
+	for {
+		recs, lastID, err := s.jobsCSVBatch(ctx, after)
+		if err != nil {
+			return n, err
+		}
+		if len(recs) == 0 {
+			break
+		}
+		for _, rec := range recs {
+			if err := cw.Write(rec); err != nil {
+				return n, err
+			}
+			n++
+		}
+		after = lastID
+		cw.Flush()
+		if err := cw.Error(); err != nil {
+			return n, err
+		}
+	}
+	cw.Flush()
+	return n, cw.Error()
+}
+
+// jobsCSVBatch reads up to csvBatchSize job rows with id > after, ordered by
+// id, into memory and closes the rows before returning, so the caller writes
+// them out without holding the pool's single connection.
+func (s *Store) jobsCSVBatch(ctx context.Context, after int64) (recs [][]string, lastID int64, err error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, title, company, company_slug, source, url, apply_url,
+		city, country, remote, employment_type, seniority, role_category, language,
+		posted_at, deadline_at, first_seen_at, last_seen_at, closed, user_state,
+		COALESCE(match_score, 0), match_status, notes
+		FROM jobs WHERE id > ? ORDER BY id LIMIT ?`, after, csvBatchSize)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
 	for rows.Next() {
 		var id int64
 		var title, company, slug, source, url, applyURL, city, country, remote, employmentType string
@@ -60,23 +96,19 @@ func (s *Store) JobsCSV(ctx context.Context, w io.Writer) (int, error) {
 			&city, &country, &remote, &employmentType, &seniority, &roleCategory, &language,
 			&postedAt, &deadlineAt, &firstSeenAt, &lastSeenAt, &closed, &state,
 			&matchScore, &matchStatus, &notes); err != nil {
-			return n, err
+			return nil, 0, err
 		}
-		rec := []string{
+		recs = append(recs, []string{
 			strconv.FormatInt(id, 10), csvSafe(title), csvSafe(company), csvSafe(slug), csvSafe(source), csvSafe(url), csvSafe(applyURL),
 			csvSafe(city), csvSafe(country), csvSafe(remote), csvSafe(employmentType), csvSafe(seniority),
 			csvSafe(roleCategory), csvSafe(language), csvSafe(postedAt), csvSafe(deadlineAt), csvSafe(firstSeenAt),
 			csvSafe(lastSeenAt), strconv.FormatBool(closed == 1), csvSafe(state),
 			strconv.FormatFloat(matchScore, 'f', -1, 64), csvSafe(matchStatus), csvSafe(notes),
-		}
-		if err := cw.Write(rec); err != nil {
-			return n, err
-		}
-		n++
+		})
+		lastID = id
 	}
 	if err := rows.Err(); err != nil {
-		return n, err
+		return nil, 0, err
 	}
-	cw.Flush()
-	return n, cw.Error()
+	return recs, lastID, nil
 }

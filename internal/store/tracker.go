@@ -49,7 +49,13 @@ func (s *Store) setStateTx(ctx context.Context, id int64, state model.UserState,
 
 // StateHistory returns a job's state changes, oldest first.
 func (s *Store) StateHistory(ctx context.Context, id int64) ([]model.StateChange, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT from_state, to_state, at FROM job_state_history WHERE job_id = ? ORDER BY id`, id)
+	return queryStateHistory(ctx, s.db, id)
+}
+
+// queryStateHistory is StateHistory on an arbitrary querier, so callers that
+// hold a transaction can read the history inside it.
+func queryStateHistory(ctx context.Context, q querier, id int64) ([]model.StateChange, error) {
+	rows, err := q.QueryContext(ctx, `SELECT from_state, to_state, at FROM job_state_history WHERE job_id = ? ORDER BY id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +74,15 @@ func (s *Store) StateHistory(ctx context.Context, id int64) ([]model.StateChange
 // GetTracking returns the tracking data of one job (zero values when none saved).
 func (s *Store) GetTracking(ctx context.Context, id int64) (model.TrackingInfo, error) {
 	t := model.TrackingInfo{JobID: id}
-	err := s.db.QueryRowContext(ctx, `SELECT j.user_state, j.notes, j.deadline_at,
+	// The tracking row and the state history must come from one snapshot, so
+	// both reads run in a single short transaction. Nothing else may touch the
+	// database while it is open: the pool has only one connection.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return t, err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowContext(ctx, `SELECT j.user_state, j.notes, j.deadline_at,
 		COALESCE(t.next_action, ''), COALESCE(t.next_action_at, ''), COALESCE(t.contact, ''), COALESCE(t.deadline_at, '')
 		FROM jobs j LEFT JOIN job_tracking t ON t.job_id = j.id WHERE j.id = ?`, id).Scan(
 		&t.State, &t.Notes, &t.ExtractedDeadline, &t.NextAction, &t.NextActionAt, &t.Contact, &t.DeadlineAt)
@@ -78,12 +92,19 @@ func (s *Store) GetTracking(ctx context.Context, id int64) (model.TrackingInfo, 
 	if err != nil {
 		return t, err
 	}
+	hist, err := queryStateHistory(ctx, tx, id)
+	if err != nil {
+		return t, err
+	}
+	if err := tx.Commit(); err != nil {
+		return t, err
+	}
 	t.EffectiveDeadline = t.DeadlineAt
 	if t.EffectiveDeadline == "" {
 		t.EffectiveDeadline = t.ExtractedDeadline
 	}
-	t.History, err = s.StateHistory(ctx, id)
-	return t, err
+	t.History = hist
+	return t, nil
 }
 
 // SaveTracking stores notes (jobs.notes) and the tracking row. Time fields must

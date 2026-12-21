@@ -135,6 +135,16 @@ func main() {
 				app.Event.Emit(services.EventCollectProgress, p)
 			}
 		},
+		// WF-5: the collector's own client (built inside collect.New) gets the
+		// same per-hop redirect policy as pageClient below. webfetch.New
+		// installs a CheckRedirect that re-validates every redirect hop
+		// (public http(s) URL + the target host's robots.txt) on clients that
+		// accept a redirect policy (collect.PoliteClient does). Only redirect
+		// hops change: original-URL fetches keep their current behavior (no
+		// robots check, same limiter and User-Agent); the Fetcher returned by
+		// webfetch.New is not used for fetching, only its redirect hook stays
+		// installed on the client.
+		ClientHook: func(d sources.Doer) { _ = webfetch.New(d) },
 	})
 
 	// One polite HTTP client for page fetching (Youthall, "URL ile ekle"):

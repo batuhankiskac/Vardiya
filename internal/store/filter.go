@@ -241,10 +241,19 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		p.Offset = 0
 	}
 	where, args := buildWhere(f, dimNone)
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, args...).Scan(&out.Total); err != nil {
+	// The total, the item page and the facets are one logical read; run them
+	// all in a single short transaction so a concurrent commit cannot tear
+	// them apart. Nothing else may touch the database while it is open: the
+	// pool has only one connection.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return out, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
+	defer tx.Rollback()
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, args...).Scan(&out.Total); err != nil {
+		return out, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
 		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state,
 		j.role_category, j.extraction_status, j.deadline_at,
 		j.match_status, COALESCE(j.match_score, 0), j.match_pre, `+staleExpr+`,
@@ -282,7 +291,7 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	facet := func(dim, col, labelCol string) ([]model.FacetCount, error) {
 		w, a := buildWhere(f, dim)
 		q := `SELECT ` + col + `, ` + labelCol + `, COUNT(*) FROM jobs j WHERE ` + w + ` AND ` + col + ` <> '' GROUP BY ` + col + ` ORDER BY COUNT(*) DESC, ` + labelCol + ` COLLATE NOCASE`
-		rows, err := s.db.QueryContext(ctx, q, a...)
+		rows, err := tx.QueryContext(ctx, q, a...)
 		if err != nil {
 			return nil, err
 		}
@@ -320,6 +329,9 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		return out, err
 	}
 	if out.Facets.Roles, err = facet(dimRoles, "j.role_category", "j.role_category"); err != nil {
+		return out, err
+	}
+	if err := tx.Commit(); err != nil {
 		return out, err
 	}
 	return out, nil

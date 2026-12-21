@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -40,9 +41,58 @@ type Fetcher struct {
 	robots map[string]*robotsRules // host -> rules
 }
 
-// New returns a Fetcher over client.
+// New returns a Fetcher over client. If client lets a consumer install a
+// redirect policy (collect.PoliteClient does), the Fetcher installs one that
+// re-validates every redirect hop; clients without the hook (plain
+// *http.Client) keep their own redirect behavior.
 func New(client Doer) *Fetcher {
-	return &Fetcher{Client: client, Agent: "vardiya", robots: map[string]*robotsRules{}}
+	f := &Fetcher{Client: client, Agent: "vardiya", robots: map[string]*robotsRules{}}
+	if s, ok := client.(redirectPolicySetter); ok {
+		s.SetRedirectPolicy(f.checkRedirect)
+	}
+	return f
+}
+
+// redirectPolicySetter is implemented by HTTP clients that let the Fetcher
+// install a per-hop redirect policy (collect.PoliteClient does).
+type redirectPolicySetter interface {
+	SetRedirectPolicy(func(req *http.Request, via []*http.Request) error)
+}
+
+// redirectDepthKey counts how many robots re-checks are nested inside redirect
+// handling, so a robots.txt that itself redirects cannot recurse without bound.
+type redirectDepthKey struct{}
+
+// maxRedirectDepth bounds nested redirect handling (page -> redirect ->
+// robots.txt fetch -> redirect -> robots.txt fetch -> ...).
+const maxRedirectDepth = 5
+
+// checkRedirect re-validates every redirect hop: the target must be a public
+// http(s) URL (no loopback/private/link-local host — SSRF) and the target
+// host's robots.txt must allow the fetch. Without this, a page whose robots.txt
+// allows fetching could 302 the client to an internal host and its content
+// would end up in the DB and the LLM.
+func (f *Fetcher) checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("webfetch: stopped after 10 redirects")
+	}
+	depth, _ := req.Context().Value(redirectDepthKey{}).(int)
+	if depth >= maxRedirectDepth {
+		return errors.New("webfetch: too many nested redirects while re-checking robots.txt")
+	}
+	target := req.URL.String()
+	if _, ok := ValidHTTPURL(target); !ok {
+		return fmt.Errorf("webfetch: redirect to %q refused: not a public http(s) URL", target)
+	}
+	ctx := context.WithValue(req.Context(), redirectDepthKey{}, depth+1)
+	ok, err := f.Allowed(ctx, target)
+	if err != nil {
+		return fmt.Errorf("webfetch: redirect to %q: %w", target, err)
+	}
+	if !ok {
+		return ErrDisallowed
+	}
+	return nil
 }
 
 // Page is a downloaded HTML page.
@@ -151,12 +201,52 @@ func (f *Fetcher) FetchSitemap(ctx context.Context, rawURL string) ([]byte, erro
 	return b, nil
 }
 
-// ValidHTTPURL reports whether s is an absolute http(s) URL, returning it cleaned.
+// ValidHTTPURL reports whether s is an absolute http(s) URL on a public host,
+// returning it cleaned. Loopback, private (RFC1918/RFC4193), link-local and
+// unspecified addresses and localhost-style hostnames are refused: fetching
+// them would be SSRF into the user's machine or cloud metadata endpoints.
 func ValidHTTPURL(s string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(s))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", false
 	}
+	if !publicHost(u.Hostname()) {
+		return "", false
+	}
 	u.Fragment = ""
 	return u.String(), true
+}
+
+// publicHost reports whether host is a publicly routable target. Literal IPs
+// are checked with net.ParseIP; well-known local hostnames (localhost and its
+// subdomains, with or without a trailing dot) are refused by name. Hostnames
+// are NOT resolved here: a public name that resolves to a private address
+// (DNS rebinding) is a residual risk noted for the transport layer.
+func publicHost(host string) bool {
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsUnspecified()
+	}
+	h := strings.ToLower(strings.TrimSuffix(host, "."))
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return false
+	}
+	// All-numeric hosts that are not valid dotted-quads (e.g. the decimal
+	// form 2130706433 of 127.0.0.1, or shorthand 127.1) must not slip past
+	// as "hostnames"; some resolvers still interpret them as addresses.
+	if isNumericHost(h) {
+		return false
+	}
+	return true
+}
+
+func isNumericHost(h string) bool {
+	for _, r := range h {
+		if (r < '0' || r > '9') && r != '.' {
+			return false
+		}
+	}
+	return len(h) > 0
 }

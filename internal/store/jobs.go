@@ -273,7 +273,15 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	var stale int
 	var sMin, sMax sql.NullFloat64
 	var sNet sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, url, apply_url, title, company,
+	// The job row, its postings and its flags must come from one snapshot, so
+	// all three reads run in a single short transaction. Nothing else may touch
+	// the database while it is open: the pool has only one connection.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return j, err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, url, apply_url, title, company,
 		company_slug, department, location_text, city, country, remote, employment_type, seniority,
 		description_html, description_text, posted_at, deadline_at, salary_text, language,
 		first_seen_at, last_seen_at, closed, user_state, notes,
@@ -296,6 +304,38 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	if err != nil {
 		return j, err
 	}
+	rows, err := tx.QueryContext(ctx, `SELECT source, source_id, url, apply_url, active FROM job_sources
+		WHERE job_id = ? OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?)
+		ORDER BY active DESC, first_seen_at`, id, id)
+	if err != nil {
+		return j, err
+	}
+	j.Postings = []model.Posting{}
+	for rows.Next() {
+		var p model.Posting
+		var ps string
+		var active int
+		if err := rows.Scan(&ps, &p.SourceID, &p.URL, &p.ApplyURL, &active); err != nil {
+			rows.Close()
+			return j, err
+		}
+		p.Source, p.Active = model.ATS(ps), active == 1
+		j.Postings = append(j.Postings, p)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return j, err
+	}
+	rows.Close() // the transaction must be free for the flags query
+	flags, err := queryJobFlags(ctx, tx, id)
+	if err != nil {
+		return j, err
+	}
+	if err := tx.Commit(); err != nil {
+		return j, err
+	}
+	// Everything below only decodes what the transaction read; no database
+	// calls happen after the commit.
 	j.SkillsRequired = decodeList(skillsReq)
 	j.SkillsNice = decodeList(skillsNice)
 	j.Requirements = decodeRequirements(reqs)
@@ -320,30 +360,8 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		}
 	}
 	j.Source, j.Remote, j.EmploymentType, j.UserState, j.Closed = model.ATS(src), model.Remote(remote), model.EmploymentType(et), model.UserState(state), closed == 1
-	rows, err := s.db.QueryContext(ctx, `SELECT source, source_id, url, apply_url, active FROM job_sources
-		WHERE job_id = ? OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?)
-		ORDER BY active DESC, first_seen_at`, id, id)
-	if err != nil {
-		return j, err
-	}
-	defer rows.Close()
-	j.Postings = []model.Posting{}
-	for rows.Next() {
-		var p model.Posting
-		var ps string
-		var active int
-		if err := rows.Scan(&ps, &p.SourceID, &p.URL, &p.ApplyURL, &active); err != nil {
-			return j, err
-		}
-		p.Source, p.Active = model.ATS(ps), active == 1
-		j.Postings = append(j.Postings, p)
-	}
-	if err := rows.Err(); err != nil {
-		return j, err
-	}
-	rows.Close() // the single connection must be free for the next query
-	j.Flags, err = s.JobFlags(ctx, id)
-	return j, err
+	j.Flags = flags
+	return j, nil
 }
 
 // SetUserState updates the user's triage state of a job and records the

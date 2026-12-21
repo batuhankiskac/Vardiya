@@ -45,8 +45,16 @@ type Options struct {
 	HostInterval map[string]time.Duration // per-host overrides
 	Timeout      time.Duration            // per HTTP request (default 30s)
 	Client       sources.Doer             // override the HTTP client (tests)
-	Emit         func(model.FetchProgress)
-	Now          func() time.Time
+	// ClientHook, if non-nil, is called with the default HTTP client right
+	// after New builds it (only when Client is nil) and before any fetch.
+	// The composition root uses it to attach cross-cutting behavior to the
+	// collector's own client: main.go installs webfetch's per-hop redirect
+	// policy (every redirect hop re-validated as a public URL plus the target
+	// host's robots.txt) this way, because the default client is built here
+	// and would otherwise never pass through webfetch.New.
+	ClientHook func(sources.Doer)
+	Emit       func(model.FetchProgress)
+	Now        func() time.Time
 }
 
 // AdjustFunc may rewrite a company right before it is fetched (the services
@@ -98,11 +106,15 @@ func New(st *store.Store, reg sources.Registry, o Options) *Collector {
 	}
 	client := o.Client
 	if client == nil {
-		client = &politeClient{
+		pc := &politeClient{
 			http:      &http.Client{Timeout: o.Timeout},
 			limiter:   NewHostLimiter(o.MinInterval, o.HostInterval),
 			userAgent: UserAgent,
 		}
+		if o.ClientHook != nil {
+			o.ClientHook(pc)
+		}
+		client = pc
 	}
 	return &Collector{store: st, sources: reg, client: client, workers: o.Workers, emit: o.Emit, now: o.Now}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -147,12 +148,32 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 		}
 		cfg.ID = newID(prefix)
 	}
+	// Remember the previous row so a keychain failure below can be compensated:
+	// a save the UI was told failed must leave no partial state behind.
+	prev, prevErr := s.store.Provider(ctx, cfg.ID)
+	if prevErr != nil && !errors.Is(prevErr, store.ErrNotFound) {
+		return cfg, prevErr
+	}
 	if err := s.store.SaveProvider(ctx, cfg); err != nil {
 		return cfg, err
 	}
 	if k := strings.TrimSpace(apiKey); k != "" {
 		if err := s.llm.Keys().Set(cfg.ID, k); err != nil {
-			return cfg, fmt.Errorf(i18n.L("svc.couldNotWriteTheKey"), err)
+			keyErr := fmt.Errorf(i18n.L("svc.couldNotWriteTheKey"), err)
+			// Roll back the committed row (restore the previous config, or drop
+			// the newly inserted one) and forget any cached provider built from
+			// it, so the DB and the manager never disagree with the UI.
+			var rbErr error
+			if errors.Is(prevErr, store.ErrNotFound) {
+				rbErr = s.store.DeleteProvider(ctx, cfg.ID)
+			} else {
+				rbErr = s.store.SaveProvider(ctx, prev)
+			}
+			s.llm.Invalidate(cfg.ID)
+			if rbErr != nil {
+				return cfg, errors.Join(keyErr, rbErr)
+			}
+			return cfg, keyErr
 		}
 	}
 	s.llm.Invalidate(cfg.ID)
@@ -167,18 +188,29 @@ func (s *SettingsService) ClearAPIKey(ctx context.Context, id string) error {
 
 // DeleteProvider removes a provider, its key and any routing pointing to it.
 func (s *SettingsService) DeleteProvider(ctx context.Context, id string) error {
+	// Remove the secret first: when the keychain refuses, nothing has been
+	// committed yet and the UI can retry the whole delete. Reporting success
+	// while the API key is still stored would strand the secret with no
+	// provider left to clear it from.
+	if err := s.llm.Keys().Delete(id); err != nil {
+		return err
+	}
 	if err := s.store.DeleteProvider(ctx, id); err != nil {
 		return err
 	}
-	_ = s.llm.Keys().Delete(id)
 	s.llm.Invalidate(id)
+	var errs []error
 	for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
 		if r, err := s.llm.Route(ctx, class); err == nil && r.ProviderID == id {
-			_ = s.store.SetSetting(ctx, "routing."+class, "")
+			if err := s.store.SetSetting(ctx, "routing."+class, ""); err != nil {
+				errs = append(errs, err)
+			}
 		}
 	}
-	_ = s.store.SetSetting(ctx, "cli.dismissed."+id, "1")
-	return nil
+	if err := s.store.SetSetting(ctx, "cli.dismissed."+id, "1"); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // TestResult is the outcome of "Bağlantıyı test et".

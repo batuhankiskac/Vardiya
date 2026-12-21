@@ -133,13 +133,22 @@ func (s *Store) ListSavedSearches(ctx context.Context) ([]model.SavedSearch, err
 }
 
 func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedSearch, error) {
+	// The searches and their counts are one logical read; run everything in a
+	// single short transaction so a concurrent commit cannot tear them apart.
+	// Nothing else may touch the database while it is open: the pool has only
+	// one connection.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
 	q := `SELECT id, name, filter, created_at, last_viewed_at FROM saved_searches`
 	var args []any
 	if onlyID != 0 {
 		q += ` WHERE id = ?`
 		args = append(args, onlyID)
 	}
-	rows, err := s.db.QueryContext(ctx, q+` ORDER BY sort, id`, args...)
+	rows, err := tx.QueryContext(ctx, q+` ORDER BY sort, id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -162,16 +171,20 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// Counts run after the rows are closed: the pool has a single connection.
+	// Counts run after the rows are closed: the transaction holds the pool's
+	// single connection.
 	for i := range out {
 		where, wargs := buildWhere(out[i].Filter, dimNone)
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, wargs...).Scan(&out[i].Total); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, wargs...).Scan(&out[i].Total); err != nil {
 			return nil, err
 		}
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where+` AND j.first_seen_at > ?`,
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where+` AND j.first_seen_at > ?`,
 			append(wargs, out[i].LastViewedAt)...).Scan(&out[i].New); err != nil {
 			return nil, err
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }

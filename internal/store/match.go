@@ -215,10 +215,17 @@ func decodeVec(b []byte) []float32 {
 // limit so callers can bound the work they do per id.
 func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
 	const where = `closed = 0 AND user_state = 'new' AND match_status = ''`
-	if err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+where).Scan(&total); err != nil {
+	// The total and the id page are one logical read; run both in a single
+	// short transaction so a concurrent commit cannot tear them.
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM jobs WHERE `+where+` ORDER BY first_seen_at DESC, id DESC LIMIT ?`, limit)
+	defer tx.Rollback()
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+where).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM jobs WHERE `+where+` ORDER BY first_seen_at DESC, id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -230,5 +237,12 @@ func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total 
 		}
 		ids = append(ids, id)
 	}
-	return ids, total, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	rows.Close()
+	if err = tx.Commit(); err != nil {
+		return nil, 0, err
+	}
+	return ids, total, nil
 }

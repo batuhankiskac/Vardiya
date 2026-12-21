@@ -9,11 +9,18 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
+// applicationColumns is the column list every application read-back uses.
+const applicationColumns = `id, job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at`
+
+// scanApplicationRow scans one application row into r.
+func scanApplicationRow(row *sql.Row, r *model.ApplicationRow) error {
+	return row.Scan(&r.ID, &r.JobID, &r.Status, &r.Lang, &r.Selection, &r.Bullets, &r.Letter, &r.Answers, &r.Template, &r.ProfileVersion, &r.ProfileVariant, &r.PDFPath, &r.CreatedAt, &r.UpdatedAt)
+}
+
 // GetApplication returns the application of a job, or ErrNotFound.
 func (s *Store) GetApplication(ctx context.Context, jobID int64) (model.ApplicationRow, error) {
 	var r model.ApplicationRow
-	err := s.db.QueryRowContext(ctx, `SELECT id, job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at
-		FROM applications WHERE job_id = ?`, jobID).Scan(&r.ID, &r.JobID, &r.Status, &r.Lang, &r.Selection, &r.Bullets, &r.Letter, &r.Answers, &r.Template, &r.ProfileVersion, &r.ProfileVariant, &r.PDFPath, &r.CreatedAt, &r.UpdatedAt)
+	err := scanApplicationRow(s.db.QueryRowContext(ctx, `SELECT `+applicationColumns+` FROM applications WHERE job_id = ?`, jobID), &r)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
 	}
@@ -21,7 +28,10 @@ func (s *Store) GetApplication(ctx context.Context, jobID int64) (model.Applicat
 }
 
 // SaveApplication inserts or replaces the application of r.JobID and returns
-// its row (with ID and timestamps filled in).
+// its row (with ID and timestamps filled in). The upsert and the read-back run
+// in one short transaction, so a concurrent delete cannot make a committed
+// save look failed or hand back another writer's row. Nothing else may touch
+// the database while the transaction is open: the pool has one connection.
 func (s *Store) SaveApplication(ctx context.Context, r model.ApplicationRow) (model.ApplicationRow, error) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	r.UpdatedAt = now
@@ -34,16 +44,27 @@ func (s *Store) SaveApplication(ctx context.Context, r model.ApplicationRow) (mo
 	if r.Template == "" {
 		r.Template = "classic"
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO applications(job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return r, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO applications(job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(job_id) DO UPDATE SET status=excluded.status, lang=excluded.lang, selection=excluded.selection, bullets=excluded.bullets,
 			letter=excluded.letter, answers=excluded.answers, template=excluded.template, profile_version=excluded.profile_version,
 			profile_variant=excluded.profile_variant, pdf_path=excluded.pdf_path, updated_at=excluded.updated_at`,
-		r.JobID, r.Status, r.Lang, r.Selection, r.Bullets, r.Letter, r.Answers, r.Template, r.ProfileVersion, r.ProfileVariant, r.PDFPath, r.CreatedAt, r.UpdatedAt)
+		r.JobID, r.Status, r.Lang, r.Selection, r.Bullets, r.Letter, r.Answers, r.Template, r.ProfileVersion, r.ProfileVariant, r.PDFPath, r.CreatedAt, r.UpdatedAt); err != nil {
+		return r, err
+	}
+	err = scanApplicationRow(tx.QueryRowContext(ctx, `SELECT `+applicationColumns+` FROM applications WHERE job_id = ?`, r.JobID), &r)
+	if errors.Is(err, sql.ErrNoRows) {
+		return r, ErrNotFound
+	}
 	if err != nil {
 		return r, err
 	}
-	return s.GetApplication(ctx, r.JobID)
+	return r, tx.Commit()
 }
 
 // DeleteApplication removes the application of a job.

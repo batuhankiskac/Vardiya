@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"os"
 	"sort"
 	"strings"
@@ -102,15 +103,33 @@ func (s *ProfileService) Variants(_ context.Context) ([]profile.VariantInfo, err
 func (s *ProfileService) CreateVariant(ctx context.Context, slug string) (ProfileDoc, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	prev := s.file.ActiveName()
 	if err := s.file.CreateVariant(slug); err != nil {
 		return ProfileDoc{}, err
 	}
+	// Once the variant file exists, any later failure must take it back off
+	// disk: the UI reported an error and a retry with the same slug must not
+	// hit "bu adda bir varyant zaten var".
+	cleanup := func(cause error) error {
+		errs := []error{cause}
+		if s.file.ActiveName() == slug {
+			// The pointer already moved: put the previous variant back first,
+			// otherwise DeleteVariant refuses to remove the active one.
+			if err := s.file.SetActive(prev); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		if err := s.file.DeleteVariant(slug); err != nil {
+			errs = append(errs, err)
+		}
+		return errors.Join(errs...)
+	}
 	if err := s.file.SetActive(slug); err != nil {
-		return ProfileDoc{}, err
+		return ProfileDoc{}, cleanup(err)
 	}
 	p, err := s.file.Load()
 	if err != nil {
-		return ProfileDoc{}, err
+		return ProfileDoc{}, cleanup(err)
 	}
 	if s.store != nil {
 		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(p))

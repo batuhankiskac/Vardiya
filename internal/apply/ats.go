@@ -50,7 +50,14 @@ func CheckPDF(ctx context.Context, pdf []byte, cv typst.CV, keySkills []string) 
 	if err != nil {
 		return ATSReport{}, fmt.Errorf(i18n.L("apply.couldNotExtractTextFrom"), err)
 	}
-	pages, _ := pdftext.Pages(pdf)
+	pages, err := pdftext.Pages(pdf)
+	if err != nil {
+		// Fail closed: an unreadable page tree must not leave pages at 0,
+		// which would satisfy the one-page check in ATSFromText. (On the
+		// go-pdf extraction path Extract fails on the same files first, but
+		// pdftotext can read files the strict go-pdf reader rejects.)
+		return ATSReport{}, fmt.Errorf("apply: cannot read PDF page count: %w", err)
+	}
 	return ATSFromText(text, method, pages, cv, keySkills), nil
 }
 

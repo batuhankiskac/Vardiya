@@ -62,6 +62,13 @@ func (s *Store) Close() error { return s.db.Close() }
 // DB exposes the handle for tests and one-off tools.
 func (s *Store) DB() *sql.DB { return s.db }
 
+// querier is the common query surface of *sql.DB and *sql.Tx, so read helpers
+// can run either on the pool or inside a transaction.
+type querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 type migration struct {
 	version int
 	name    string

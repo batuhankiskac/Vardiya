@@ -231,24 +231,40 @@ func (s *Store) claim(ctx context.Context, now time.Time, kind, except string) (
 	return it, true, tx.Commit()
 }
 
-// CompleteItem marks an item done.
+// CompleteItem marks an item done. It returns ErrNotFound when no row was
+// updated (the item was deleted or purged): a worker that finishes after its
+// run was cancelled must not silently succeed.
 func (s *Store) CompleteItem(ctx context.Context, id int64) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='done', last_error='', updated_at=? WHERE id = ?`,
+	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='done', last_error='', updated_at=? WHERE id = ?`,
 		model.FormatTime(time.Now()), id)
-	return err
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // FailItem records an error. When retryAt is non-zero and attempts remain the
 // item goes back to pending (retried at retryAt); otherwise it is failed.
-// It returns whether the item is final (failed).
+// It returns whether the item is final (failed). Like CompleteItem it returns
+// ErrNotFound when no row was updated, so a worker reporting into a cancelled
+// run is told its item is gone instead of silently succeeding.
 func (s *Store) FailItem(ctx context.Context, it QueueItem, errMsg string, retryAt time.Time) (final bool, err error) {
 	state, next := QueueFailed, ""
 	if !retryAt.IsZero() && it.Attempts < it.MaxAttempts {
 		state, next = QueuePending, model.FormatTime(retryAt)
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE job_queue SET state=?, last_error=?, next_run_at=?, updated_at=? WHERE id = ?`,
+	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state=?, last_error=?, next_run_at=?, updated_at=? WHERE id = ?`,
 		state, errMsg, next, model.FormatTime(time.Now()), it.ID)
-	return state == QueueFailed, err
+	if err != nil {
+		return false, err
+	}
+	if n, _ := r.RowsAffected(); n == 0 {
+		return false, ErrNotFound
+	}
+	return state == QueueFailed, nil
 }
 
 // ResetRunning moves items left in "running" by a previous process back to
@@ -392,13 +408,24 @@ type SourceRunInfo struct {
 // SourceRun returns run info plus job counts for a source id.
 func (s *Store) SourceRun(ctx context.Context, source string) (SourceRunInfo, error) {
 	var r SourceRunInfo
-	err := s.db.QueryRowContext(ctx, `SELECT last_run_at, last_error, last_fetched, last_new FROM source_runs WHERE source = ?`, source).
+	// The run row and the job counts are one logical read; run both in a
+	// single short transaction so a concurrent commit cannot tear them (the
+	// pool has only one connection — nothing else may run while it is open).
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return r, err
+	}
+	defer tx.Rollback()
+	err = tx.QueryRowContext(ctx, `SELECT last_run_at, last_error, last_fetched, last_new FROM source_runs WHERE source = ?`, source).
 		Scan(&r.LastRunAt, &r.LastError, &r.LastFetched, &r.LastNew)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return r, err
 	}
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(closed = 0),0) FROM jobs WHERE source = ?`, source).Scan(&r.Jobs, &r.Open)
-	return r, err
+	err = tx.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(closed = 0),0) FROM jobs WHERE source = ?`, source).Scan(&r.Jobs, &r.Open)
+	if err != nil {
+		return r, err
+	}
+	return r, tx.Commit()
 }
 
 // UpsertJobs stores jobs without closing anything (incremental sources:
