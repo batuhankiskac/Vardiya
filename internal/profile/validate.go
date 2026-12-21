@@ -66,7 +66,7 @@ func Validate(p *Profile) []Issue {
 		}
 	}
 	span := func(path, start, end string) {
-		if start != "" && end != "" && datePattern.MatchString(start) && datePattern.MatchString(end) && end < start {
+		if start != "" && end != "" && datePattern.MatchString(start) && datePattern.MatchString(end) && endsBefore(start, end) {
 			add(SevError, path+".end", "profile.val.theEndDateIsBefore")
 		}
 	}
@@ -241,4 +241,11 @@ func bullets(out *[]Issue, path string, bs []Bullet, ids map[string]string) {
 			ids[b.ID] = bp
 		}
 	}
+}
+
+// endsBefore compares two dates of possibly different precision on what both
+// state: "2022" does not end before "2022-05".
+func endsBefore(start, end string) bool {
+	n := min(len(start), len(end))
+	return end[:n] < start[:n]
 }

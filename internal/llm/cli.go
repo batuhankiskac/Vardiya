@@ -541,8 +541,8 @@ func (c *CLI) runOpenCode(ctx context.Context, r Request, dir string) (Response,
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}
-	args = append(args, prompt)
-	so, se, err := c.run(ctx, dir, "", args...)
+	// stdin, like the other CLIs: long prompts exceed the command line limit.
+	so, se, err := c.run(ctx, dir, prompt, args...)
 	if err != nil && len(bytes.TrimSpace(so)) == 0 {
 		return Response{}, fmt.Errorf("opencode: %w: %s", err, tail(se, 300))
 	}

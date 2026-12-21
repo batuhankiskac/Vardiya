@@ -57,11 +57,11 @@ func DetectOpen(doc, pageURL string, now time.Time) Detection {
 		}
 	}
 	link, closedText := scanPage(doc, pageURL)
+	if closedText { // before the link: a site header keeps its "Başvur" button
+		return Detection{Status: StatusClosed, Signal: "başvuru kapalı ifadesi"}
+	}
 	if link != "" {
 		return Detection{Status: StatusOpen, ApplyURL: link, Signal: "Başvur bağlantısı"}
-	}
-	if closedText {
-		return Detection{Status: StatusClosed, Signal: "başvuru kapalı ifadesi"}
 	}
 	for _, b := range webfetch.LDBlocks(doc) {
 		if offers, ok := b["offers"].([]any); ok {

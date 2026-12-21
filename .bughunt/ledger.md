@@ -95,6 +95,15 @@
 | MT-4 | internal/match/filters.go checkGraduation | BND | "2027 ve sonrası" rejected 2028 graduates | fixed | TestBughuntMT4, MT4Bounds |
 | MT-5 | internal/match/filters.go checkDeadline, internal/collect/normalize.go | BND | A date-only deadline expired at the start of its day | fixed | TestBughuntMT5 |
 | AU-1 | internal/autopilot/autopilot.go afterRerank | ERR | A rejected API key made autopilot drop jobs for good that were never judged | fixed | TestBughuntAU1 |
+| BK-1 | internal/backup/backup.go StageImport | STATE | Import after a pending reset: the next start ran the reset and discarded the import | fixed | TestBughuntBK1 |
+| BK-2 | internal/backup/backup.go Export | BND | A file name with ":" or a backslash made the app refuse its own backup | fixed | TestBughuntBK2; the character is replaced in the archive |
+| LM-1 | internal/llm/cli.go runOpenCode | BND | The prompt was a command line argument: long prompts failed to start | fixed | TestBughuntLM1; the prompt goes to stdin. Not run against a real OpenCode |
+| PR-1/2/5 | internal/profile/importcv.go, validate.go | BND | One link without a scheme, a 100-point GPA or a "2022-05 to 2022" period blocked saving the whole CV import | fixed | TestBughuntPR1, PR2, PR2Scales, PR5 |
+| PR-3 | internal/profile/importcv.go | BND | C, C++ and C# were duplicates of one skill | fixed | TestBughuntPR3 |
+| PR-4 | internal/profile/importcv.go | CONTRACT | A project link that is not in the CV was imported | fixed | TestBughuntPR4 |
+| DX-1 | internal/doctext/doctext.go decodeText | BND | A Windows-1254 text CV lost every Turkish letter | fixed | TestBughuntDX1, DX1Damaged |
+| DX-2 | internal/doctext/doctext.go Docx | BND | Name and contact line in the Word page header were dropped | fixed | TestBughuntDX2 |
+| PG-1 | internal/programs/detect.go | CONTRACT | A closed program was reported as open because of the "Başvur" button in the site header | fixed | TestBughuntPG1 |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -120,6 +129,8 @@
 | Panel with per-job state reused for the next job | 6 panels, now keyed by job id | — |
 | \\b next to a keyword that starts or ends with punctuation | 1 (keywordRegexp); the other patterns are fixed word lists | — |
 | Date without a time stored as midnight UTC and compared with now | 1 at the source (collect.Normalize), plus old rows in checkDeadline | — |
+| "+" and "#" dropped by textnorm.Key where they tell names apart | 2 (CanonicalKey, skillKey) | — |
+| One bad imported value makes Save reject everything | 4 (link, project link, GPA, period) plus email | — |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -138,6 +149,7 @@
 | 2 | interview, emailimport, apply, typst, model | 19 | 18 fixed | 1 | 8 | 3 review children |
 | 3 | frontend | 14 | 13 fixed | 1 | 3 | 2 review children |
 | 4 | collect, sources, youthall, match, salary, autopilot | 13 | 13 fixed | 0 | 3 | 2 review children |
+| 5 | backup, llm CLI, profile import, doctext, programs | 11 | 11 fixed | 0 | 2 | 1 review child |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

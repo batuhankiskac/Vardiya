@@ -141,6 +141,7 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 	}
 	root := filepath.Join(dataDir, appsDir)
 	if st, err := os.Stat(root); err == nil && st.IsDir() {
+		used := map[string]bool{}
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -153,7 +154,14 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 				return err
 			}
 			m.Applications++
-			return addFile(zw, filepath.ToSlash(rel), p)
+			// safeName refuses these characters on import, and Windows cannot
+			// store them: a backup must stay readable by the app itself.
+			name := strings.NewReplacer(":", "_", `\`, "_").Replace(filepath.ToSlash(rel))
+			for used[name] {
+				name = path.Join(path.Dir(name), "_"+path.Base(name))
+			}
+			used[name] = true
+			return addFile(zw, name, p)
 		})
 		if err != nil {
 			return fail(err)
@@ -371,6 +379,11 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 		}
 	}
 	if err := checkDB(filepath.Join(pending, dbName)); err != nil {
+		return m, err
+	}
+	// The import replaces a reset that was asked for earlier; ApplyPending would
+	// run the reset first and throw the staged data away.
+	if err := os.Remove(filepath.Join(dataDir, resetFlag)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return m, err
 	}
 	ok = true
