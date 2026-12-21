@@ -154,20 +154,29 @@ func listedKeys(jobs []model.Job) map[string]bool {
 
 // followRetitle keeps a job when the employer edits the title or city of its
 // posting: the canonical key is new, but the posting (source, board, id) is
-// the only live one of a known job that is not listed under its own key any
+// the only live one (or, for an opening published more than once, one of the
+// only live ones) of a known job that is not listed under its own key any
 // more. That job takes over the new key, with its state, notes and package.
 func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[string]bool, seenAt string) error {
-	if j.SourceID == "" || len(j.Postings) > 1 {
+	if j.SourceID == "" {
 		return nil
+	}
+	own := []string{j.SourceID}
+	for _, p := range j.Postings {
+		if p.Source == j.Source && p.SourceID != "" {
+			own = append(own, p.SourceID)
+		}
 	}
 	var id int64
 	var key, title, state, fieldSrc string
 	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key, j.title, j.user_state, j.field_src FROM job_sources s JOIN jobs j ON j.id = s.job_id
-		WHERE s.source = ? AND s.company_slug = ? AND s.source_id = ?
+		WHERE s.source = ?1 AND s.company_slug = ?2 AND s.source_id IN (SELECT value FROM json_each(?3))
 		AND NOT EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.rowid <> s.rowid
+			AND NOT (o.source = ?1 AND o.company_slug = ?2 AND o.source_id IN (SELECT value FROM json_each(?3)))
 			AND (o.active = 1 OR o.last_seen_at >= s.last_seen_at))
-		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?)`,
-		string(j.Source), j.CompanySlug, j.SourceID, j.CanonicalKey).Scan(&id, &key, &title, &state, &fieldSrc)
+		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?4)
+		ORDER BY j.user_state = 'new', j.id LIMIT 1`,
+		string(j.Source), j.CompanySlug, mustJSON(own), j.CanonicalKey).Scan(&id, &key, &title, &state, &fieldSrc)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && listed[key] {
 		return nil
 	}
@@ -196,14 +205,20 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 		_, err := tx.ExecContext(ctx, `UPDATE jobs SET `+field+` = ? WHERE id = ?`, empty, id)
 		return err
 	}
-	fields := map[string]string{"deadline": ""}
+	fields := map[string]string{}
+	read := []string{"deadline"} // cleared only when the text was where they came from
 	if was[2] != is[2] {
 		fields["city"], fields["country"] = "", ""
 	}
 	if fresh {
 		fields["employment_type"], fields["remote"] = string(model.EmploymentUnknown), string(model.RemoteUnknown)
 		fields["seniority"], fields["role_category"] = "", ""
-		fields["posted_at"], fields["language"] = "", ""
+		read = append(read, "posted_at", "language")
+	}
+	for _, f := range read {
+		if src[f] == SrcLLM {
+			fields[f] = ""
+		}
 	}
 	for f, empty := range fields {
 		if err := unset(f, empty); err != nil {
@@ -216,10 +231,27 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 	if !fresh {
 		return nil
 	}
+	// What the user corrected by hand stays.
+	var reqs string
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(requirements, '') FROM jobs WHERE id = ?`, id).Scan(&reqs); err != nil {
+		return err
+	}
+	old, kept := decodeRequirements(reqs), decodeRequirements("")
+	var keep any // NULL
+	for f, set := range map[string]func(){
+		"class_years":       func() { kept.ClassYears = old.ClassYears },
+		"graduation_window": func() { kept.GraduationWindow = old.GraduationWindow },
+		"gpa_min":           func() { kept.GPAMin = old.GPAMin },
+	} {
+		if src[f] == SrcUser {
+			set()
+			keep = mustJSON(kept)
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET extraction_status = '', extraction_error = '', summary = '', evidence = '',
-		skills_required = NULL, skills_nice = NULL, requirements = NULL, extracted_at = NULL,
+		skills_required = NULL, skills_nice = NULL, requirements = ?, extracted_at = NULL,
 		match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0, match_profile = '', match_hash = '', matched_at = ''
-		WHERE id = ?`, id); err != nil {
+		WHERE id = ?`, keep, id); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE autopilot_jobs SET stage = 'new', reason = '', pre = 0, attempts = 0, notified_at = '',
@@ -261,7 +293,8 @@ func (s *Store) TouchCompany(ctx context.Context, companySlug, seenAt string) er
 	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET last_seen_at = ? WHERE company_slug = ? AND active = 1`, seenAt, companySlug); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET last_seen_at = ? WHERE company_slug = ? AND closed = 0`, seenAt, companySlug); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET last_seen_at = ? WHERE closed = 0
+		AND (company_slug = ? OR id IN (SELECT job_id FROM job_sources WHERE company_slug = ? AND active = 1))`, seenAt, companySlug, companySlug); err != nil {
 		return err
 	}
 	return tx.Commit()

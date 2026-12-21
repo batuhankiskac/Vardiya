@@ -95,7 +95,7 @@ var (
 		"decided not to move forward", "move forward with other candidates",
 		"move forward with other applicants", "not selected", "not chosen",
 		"not shortlisted", "application unsuccessful", "application was unsuccessful",
-		"unsuccessful application", "unable to offer", "cannot offer", "not able to offer",
+		"unsuccessful application", "unable to offer you an interview", "cannot offer you an interview", "not able to offer you an interview",
 		"basvurunuz olumsuz", "basvurunuzun olumsuz", "olumsuz sonucland",
 		"basvurunuzu degerlendiremedik", "basvurunuz degerlendirilemedi",
 		"sureciniz sonlandir", "surec sonlandirildi", "basvurunuz sonlandir",
@@ -509,8 +509,7 @@ func declines(w []string) bool {
 					return true
 				}
 			case "offer", "offering":
-				if j+1 < len(w) && w[j+1] == "you" && !near(j+2, "interview") &&
-					hasWord(w[j+2:min(len(w), j+8)], "position", "role", "job", "employment", "contract", "internship", "traineeship", "place", "spot", "opportunity", "offer") {
+				if offersJob(w[j+1:]) {
 					return true
 				}
 			case "selected", "shortlisted", "chosen":
@@ -525,6 +524,23 @@ func declines(w []string) bool {
 		}
 	}
 	return false
+}
+
+// offersJob reports whether the words after "offer" name the job itself: "you
+// the Data Analyst position", not "you relocation support for this role".
+func offersJob(w []string) bool {
+	if len(w) > 0 && w[0] == "you" {
+		w = w[1:]
+	}
+	w = w[:min(len(w), 12)]
+	for i, t := range w {
+		if i > 0 && w[0] != "the" && w[0] != "this" && (t == "for" || t == "in" || t == "with") {
+			w = w[:i]
+			break
+		}
+	}
+	return !hasWord(w, "interview", "parking", "car", "visa", "sponsorship", "relocation", "accommodation", "housing") &&
+		hasWord(w, "position", "role", "job", "employment", "contract", "internship", "traineeship", "place", "spot", "seat", "opportunity", "offer")
 }
 
 // aboutOthers: the words before a negation make other candidates its subject

@@ -134,7 +134,7 @@ var (
 	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
 	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
 	// reContractSure: "contract" alone may be the field of work ("Contract Manager").
-	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis))\b|[-–—,(|] ?(\d+[ -]?(day|week|month|year)s?[ -])?contract ?([-–—,)|]|$)`)
+	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|[-–—,(|[/:] ?(\d+[ -]?(day|week|month|year)s?[ -])?contract ?([-–—,)|\]]|$)|^contract ?[-–—:|/]`)
 )
 
 // ClassifyEmployment decides the employment type. Title keywords win for the

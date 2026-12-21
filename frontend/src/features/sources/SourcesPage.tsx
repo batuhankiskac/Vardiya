@@ -18,9 +18,11 @@ import { cn } from "../../lib/cn";
 
 interface Props {
   progress: model.FetchProgress;
+  /** On screen: the inbox and settings may have changed what is shown here. */
+  active: boolean;
 }
 
-export function SourcesPage({ progress }: Props) {
+export function SourcesPage({ progress, active }: Props) {
   const t = useT();
   const [rows, setRows] = useState<model.SourceStatus[]>([]);
   const [error, setError] = useState("");
@@ -39,7 +41,7 @@ export function SourcesPage({ progress }: Props) {
   }, []);
 
   // Reload on mount and after every company finishes (progress.done moves).
-  useEffect(load, [load, progress.done, progress.running]);
+  useEffect(load, [load, progress.done, progress.running, active]);
 
   useEffect(() => {
     SourceService.YouthallStatus()
@@ -187,7 +189,7 @@ export function SourcesPage({ progress }: Props) {
       <Separator />
 
       <ScrollArea className="flex-1">
-        <Watchlist refreshKey={`${progress.done}:${progress.running}`} />
+        <Watchlist refreshKey={`${progress.done}:${progress.running}:${active}`} />
         {groups
           .filter((g) => g.rows.length > 0)
           .map((g) => (

@@ -328,11 +328,19 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_merges WHERE job_id = ?`, id); err != nil {
 		return err
 	}
-	// The copy may have been the only posting that kept the other job open.
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE id = ? AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id) `+noActivePosting, kept); err != nil {
+	// The copy may have been the only posting that kept the other job open, and
+	// its own posting may be gone since.
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE id IN (?, ?) AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id) `+noActivePosting, kept, id); err != nil {
 		return err
 	}
 	return tx.Commit()
+}
+
+// KeptJob returns the job that stands for id: the one it was merged into, or
+// id itself.
+func (s *Store) KeptJob(ctx context.Context, id int64) (int64, error) {
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT into_id FROM job_merges WHERE job_id = ?), ?)`, id, id).Scan(&id)
+	return id, err
 }
 
 // JobIDBySource finds the job a posting (source + source id) belongs to.

@@ -60,7 +60,7 @@ function scoringFromText(txt: ScoringText): { ok: true; value: Scoring } | { ok:
 }
 
 /** Matching knobs: threshold, rerank budget, provider class, embeddings and score calibration. */
-export function MatchSettings() {
+export function MatchSettings({ active }: { active: boolean }) {
   const t = useT();
   const [s, setS] = useState<Settings | null>(null);
   const [limits, setLimits] = useState({ threshold: "", topN: "" }); // as typed, read on save
@@ -88,11 +88,16 @@ export function MatchSettings() {
         setScoringText(scoringToText(v.scoring ?? defaultScoring));
       })
       .catch((e) => setMsg(errText(e)));
+  }, []);
+
+  // Stays mounted: providers and tracked answers may have changed meanwhile.
+  useEffect(() => {
+    if (!active) return;
     SettingsService.Snapshot()
       .then((snap) => setProviders((snap.providers ?? []).filter((p) => p.kind === "openai")))
       .catch(() => {});
     refreshFunnel();
-  }, []);
+  }, [active]);
 
   if (!s || !scoringText) return <div className="text-[12px] text-muted">{msg || t("common.loading")}</div>;
 

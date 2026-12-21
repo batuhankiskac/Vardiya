@@ -153,10 +153,10 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		inClause("j.country", f.Countries, &where, &args)
 	}
 	if skip != dimCompanies {
-		// Saved views from before EmployerSlug hold company slugs.
+		// A saved view from before EmployerSlug may hold the slug of a platform.
 		var by []string
 		inClause(employerExpr, f.Companies, &by, &args)
-		inClause("j.company_slug", f.Companies, &by, &args)
+		inClause("vardiya_feed(j.source) = '1' AND j.company_slug", f.Companies, &by, &args)
 		if len(by) > 0 {
 			where = append(where, "("+strings.Join(by, " OR ")+")")
 		}

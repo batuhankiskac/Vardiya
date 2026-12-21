@@ -45,8 +45,8 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 	if id, found, err := p.Store.JobIDBySource(ctx, source, link.URL); err != nil {
 		return res, err
 	} else if found {
-		res.JobID = id
-		return res, nil
+		res.JobID, err = p.Store.KeptJob(ctx, id)
+		return res, err
 	}
 
 	title := strings.TrimSpace(c.Title)
@@ -89,7 +89,10 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 	if err != nil {
 		return res, err
 	}
-	res.JobID, res.Title, res.Company, res.Created = ids[0], job.Title, job.Company, inserted > 0
+	res.Title, res.Company, res.Created = job.Title, job.Company, inserted > 0
+	if res.JobID, err = p.Store.KeptJob(ctx, ids[0]); err != nil {
+		return res, err
+	}
 
 	if res.Fetched {
 		// Only pages with real text are worth an LLM call.

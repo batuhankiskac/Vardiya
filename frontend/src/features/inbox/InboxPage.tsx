@@ -166,8 +166,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
       }
       return !o;
     });
-  // Selection requested by the palette; honoured until the list contains it.
-  const wanted = useRef<{ id: number; until: number } | null>(null);
+  // The job of the last jump: it stays open even when the list does not reach it.
+  const jumped = useRef<number | null>(null);
+  const jumping = useRef(false); // the jump is not rendered yet
 
   // Read the profile preferences once; apply the preset if the filter still is the untouched startup one.
   useEffect(() => {
@@ -260,7 +261,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   current.current = filter;
   // Narrow the list to one job so that it is loaded, and select it.
   const showJob = useCallback((id: number, title: string) => {
-    wanted.current = { id, until: Date.now() + 4000 };
+    jumped.current = id;
+    jumping.current = true;
     // Override every filter that could hide the job: closed, stale, hidden, any user
     // state and suspicious-flagged postings. Callers (Insights, Today, palette)
     // may not know the job's current state, so all states are listed explicitly.
@@ -279,9 +281,20 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   }, []);
 
   // Jump to a job picked in the palette.
+  const hadView = useRef(false);
   useEffect(() => {
-    if (focusJob) showJob(focusJob.id, focusJob.title);
-  }, [focusJob, showJob]);
+    if (!focusJob) return;
+    showJob(focusJob.id, focusJob.title);
+    if (!hadView.current) return;
+    // The jump closed a saved view: the way back leads to the plain inbox.
+    const on = readFitPref();
+    fitRef.current = on;
+    setFit(on);
+    setBeforeJump(on ? baseline() : defaultFilter());
+  }, [focusJob, showJob, baseline]);
+  useEffect(() => {
+    hadView.current = activeView !== null;
+  }, [activeView]);
   // "Inbox" in the navigation ends the jump.
   const restore = useRef(() => {});
   restore.current = () => {
@@ -366,16 +379,11 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // place of a job that left the list (hidden / filtered out).
   const lastIndex = useRef(0);
   useEffect(() => {
-    const want = wanted.current;
-    if (want) {
-      if (items.some((j) => j.id === want.id)) {
-        wanted.current = null;
-        setSelectedId(want.id);
-        return;
-      }
-      if (Date.now() < want.until) return; // the narrowed list is still loading
-      wanted.current = null;
+    if (jumping.current) {
+      if (selectedId !== jumped.current) return setSelectedId(jumped.current);
+      jumping.current = false;
     }
+    if (beforeJump && selectedId === jumped.current && !items.some((j) => j.id === selectedId)) return;
     if (items.length === 0) {
       setSelectedId(null);
       return;
@@ -387,7 +395,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     }
     const next = items[Math.min(lastIndex.current, items.length - 1)];
     setSelectedId(next.id);
-  }, [items, selectedId]);
+  }, [items, selectedId, beforeJump]);
 
   const selectedIndex = useMemo(() => items.findIndex((j) => j.id === selectedId), [items, selectedId]);
   const selected = selectedIndex >= 0 ? items[selectedIndex] : null;
@@ -565,7 +573,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           <Select
             className="w-[150px]"
             value={filter.sort || "newest"}
-            onValueChange={(v) => setFilter({ ...filter, sort: v } as model.JobFilter)}
+            onValueChange={(v) => {
+              keepJump();
+              setFilter({ ...filter, sort: v } as model.JobFilter);
+            }}
             options={[
               { value: "newest", label: t("inbox.page.sortNewest") },
               { value: "first_seen", label: t("inbox.page.sortFirstSeen") },
@@ -588,7 +599,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           />
           <MatchBar
             filter={filter}
-            setFilter={setFilter}
+            setFilter={(f) => {
+              keepJump();
+              setFilter(f);
+            }}
             progress={matching}
             active={active}
             profile={userProfile}
@@ -645,7 +659,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           toast(t("inbox.page.viewSaved", { name: v.name }), "success");
         }}
       />
-      <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
+      <JobDetail active={active} jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
     </div>
   );
 }

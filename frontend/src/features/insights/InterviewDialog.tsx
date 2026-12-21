@@ -234,6 +234,14 @@ interface Props {
   language?: string;
 }
 
+// Unsaved answers by question, kept while the dialog is closed or another job is open.
+const draftsByJob = new Map<number, { current: Record<string, string> }>();
+function draftsOf(jobId: number) {
+  let d = draftsByJob.get(jobId);
+  if (!d) draftsByJob.set(jobId, (d = { current: {} }));
+  return d;
+}
+
 /** Interview prep of one job: questions, grounded outlines, practice. */
 export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, language }: Props) {
   const t = useT();
@@ -241,7 +249,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [practice, setPractice] = useState(false);
-  const drafts = useRef<Record<string, string>>({}); // unsaved answers by question, kept while the dialog is closed
+  const drafts = draftsOf(jobId);
   const [lang, setLang] = useState<Lang>(language === "tr" ? "tr" : "en");
 
   useEffect(() => {
@@ -273,7 +281,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
         .catch((e) => setError(errText(e)))
         .finally(() => setBusy(false));
     },
-    [jobId, lang, t],
+    [jobId, lang, t, drafts],
   );
 
   const remove = useCallback(async () => {
@@ -287,7 +295,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
       })
       .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
-  }, [jobId, t]);
+  }, [jobId, t, drafts]);
 
   const questions = prep?.questions ?? [];
   const answered = questions.filter((q) => q.answer).length;

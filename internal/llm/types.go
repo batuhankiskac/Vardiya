@@ -196,7 +196,7 @@ func FaultOf(err error) Fault {
 		switch api.Status {
 		case 400, 413, 422:
 			// An empty balance (Anthropic) or a bad key (Gemini) comes as 400 too.
-			if reAccount.MatchString(api.Message) {
+			if api.Status == 400 && reAccount.MatchString(api.Message) {
 				return FaultRejected
 			}
 			return FaultItem

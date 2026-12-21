@@ -54,7 +54,10 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	if err != nil {
 		return res, err
 	}
-	res.JobID, res.Title, res.Company, res.Created = ids[0], job.Title, job.Company, inserted > 0
+	res.Title, res.Company, res.Created = job.Title, job.Company, inserted > 0
+	if res.JobID, err = p.Store.KeptJob(ctx, ids[0]); err != nil {
+		return res, err
+	}
 
 	n, qerr := p.EnqueueExtraction(ctx, ids, false, 10)
 	switch {

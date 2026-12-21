@@ -24,6 +24,8 @@ import { formatSalary } from "../../lib/salary";
 import { fmtDecimal, useT } from "../../i18n";
 
 interface Props {
+  /** The inbox is on screen; followed companies and programmes may have changed meanwhile. */
+  active: boolean;
   jobId: number | null;
   /** Bumped by the parent after a state change so the detail refetches. */
   version: number;
@@ -227,7 +229,7 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
   );
 }
 
-export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: Props) {
+export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMatched }: Props) {
   const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -301,7 +303,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
     return () => {
       watchSeq.current++;
     };
-  }, [watchSlug, job?.id, watchReload]);
+  }, [watchSlug, job?.id, watchReload, active]);
 
   const scoreJob = () => {
     if (!job || scoring) return;
@@ -533,7 +535,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           </dl>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5 empty:hidden">
-            <ProgramBadge company={job.company} title={job.title} />
+            <ProgramBadge refreshKey={active} company={job.company} title={job.title} />
             {job.closed && <Badge tone="danger">{t("inbox.detail.closed")}</Badge>}
             {saved && <Badge tone="accent">{t("common.saved")}</Badge>}
             {hidden && <Badge tone="neutral">{t("inbox.detail.hiddenBadge")}</Badge>}

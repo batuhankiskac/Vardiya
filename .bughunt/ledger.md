@@ -278,6 +278,37 @@
 | PF-3 | profile facts.go, stage.go | BND | A graduate with a class year stayed a student for ever; a student without a start date was described as graduated | fixed | zz_bughunt_r11b_test.go |
 | SR-17 | kariyer, remotive, himalayas, arbeitnow, hackernews | ERR | A 200 answer without a list counted as a good empty fetch (class of SR-13); titles cut inside a letter | fixed | zz_bughunt_r11b_test.go |
 | SV-16 | apply, services, autopilot, profile | CONTRACT | More Turkish texts in the English UI | fixed | zz_bughunt_r11b_test.go |
+| SR-18 | smartrecruiters | ERR | Regression of SR-14: when every detail page answered 404 the board counted as empty and its jobs closed | fixed | zz_bughunt_r12d_test.go |
+| LM-6 | llm FaultOf | ERR | Regression of LM-5: any 413/422 naming billing or quota counted as a refused account and stopped the whole run | fixed | zz_bughunt_r12a_test.go |
+| ST-20 | store followRetitle | STATE | Regression of ST-19: a retitle cleared the deadline the source had stated | fixed | zz_bughunt_r12a_test.go |
+| SV-17 | migration 1232 | STATE | Regression of SV-15: notes of one employer were lost or duplicated when its slugs were joined | fixed | zz_bughunt_r12a_test.go |
+| SV-18 | store ListJobs company filter | CONTRACT | Regression of SV-15: the filter also matched another employer's slug | fixed | zz_bughunt_r12a_test.go |
+| AP-17 | apply SaveCV | STATE | Regression of AP-15: the edited mark of a bullet was lost on the second save under another variant | fixed | zz_bughunt_r12a_test.go |
+| EM-28 | emailimport response.go | BND | EM-27 was incomplete: offers that decline one perk read as rejections | fixed | zz_bughunt_r12a_test.go |
+| SA-9 | salary.go | BND | SA-8 was incomplete: sign-on bonus with "of", "up to", a range or no separator read as the pay | fixed | zz_bughunt_r12a_test.go |
+| PF-4 | profile facts.go | BND | PF-3 was incomplete: undated education entries and class years | fixed | zz_bughunt_r12a_test.go |
+| CO-13 | collect normalize.go | BND | CO-12 was incomplete: other contract forms in titles | fixed | zz_bughunt_r12a_test.go |
+| QU-8 | quality.go | BND | Regression of QU-7: a fee was missed when a later clause names the company | fixed | zz_bughunt_r12a_test.go |
+| WF-11 | webfetch jsonld.go | BND | JSON numbers lost their trailing zeros: pay of 45000 became 45, ids 1200 and 12 became one | fixed | zz_bughunt_r12b_test.go |
+| WF-12 | webfetch jsonld.go | BND | baseSalary with one amount was lost; YEAR was read as monthly pay | fixed | zz_bughunt_r12b_test.go |
+| WF-13 | webfetch LDTime | BND | Dates without seconds, with +0300 or with a space were dropped, and with them the deadline | fixed | zz_bughunt_r12b_test.go |
+| PL-4 | pipeline manual.go, emailadd.go | STATE | Adding a link again whose job was merged away opened the hidden copy; work on it showed up nowhere | fixed | zz_bughunt_r12b_test.go |
+| ST-21 | store followRetitle | STATE | An opening published twice lost its job, state and notes when it was renamed | fixed | zz_bughunt_r12b_test.go |
+| ST-22 | store followRetitle | STATE | A rename deleted requirement fields the user had corrected and blocked them for later extractions | fixed | zz_bughunt_r12b_test.go |
+| ST-23 | store TouchCompany | STATE | A job first seen on a feed was flagged stale while its own board answered 304 | fixed | zz_bughunt_r12b_test.go |
+| ST-24 | store UnmergeJob | STATE | Undoing a merge could bring back a job no board lists as open | fixed | zz_bughunt_r12b_test.go |
+| SA-10 | salary.go | BND | Weekly pay was read as monthly pay | fixed | zz_bughunt_r12b_test.go, zz_bughunt_r12d_test.go |
+| SA-11 | salary.go | BND | "52 500 EUR" with a space was read as a range from 52 to 500 | fixed | zz_bughunt_r12b_test.go, zz_bughunt_r12d_test.go |
+| IM-4 | profile importcv.go | BND | Licence dates the wrong way round blocked the whole CV import | fixed | zz_bughunt_r12b_test.go |
+| FE-62 | InboxPage | STATE | A jump out of a saved view put the view's filter into the plain inbox | fixed | scratch browser harness, case B1, C1 |
+| FE-63 | InboxPage | STATE | The sort and score boxes did not end a jump: the old filter came back over them | fixed | scratch browser harness, case B2 |
+| FE-64 | MatchSettings | STATE | The provider list was stale after a change in Settings | fixed | scratch browser harness, case B4 |
+| FE-65 | InboxPage | STATE | A job opened from another screen was replaced by the first of the list when it is not among the first 200, or when the list was still loading | fixed | scratch browser harness, case B5, D4 |
+| FE-66 | SourcesPage, JobDetail | STATE | Watchlist, Follow button and programme badge were stale after a change elsewhere | fixed | scratch browser harness, case B3 |
+| FE-67 | TrackerPage | ERR | The error of a failed move vanished at once | fixed | scratch browser harness, case B6 |
+| FE-68 | InterviewDialog | STATE | Practice answers were lost when another job was opened | fixed | scratch browser harness, case B7 |
+| FE-69 | ProfilePage | STATE | "Load example" on the YAML tab did not show the example | fixed | scratch browser harness, case B9, D2 |
+| FE-70 | TrackingBox | CONTRACT | In the side panel the date fields lay over the contact field and squeezed the next step to a few letters | fixed | real app in server mode, screenshot |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -322,6 +353,7 @@
 | Missing list read as an empty list | 5 | errNoList |
 | Mounted screens that never look again when they are shown | 4 | active prop; reload on return |
 | Company slug used as the employer (continued) | 4 | store.EmployerSlug (name) |
+| A fix for one wording breaks its neighbours | 6 | positive and negative table per rule |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -347,6 +379,7 @@
 | 9 | round 8 diff, migrations, backup, end-to-end flows, llm, insights, interview, programs, sources, fuzzing (11 targets), -race | 27 | 27 | 0 | 0 critical, 6 high | 3 reviewers |
 | 10 | round 9 diff, tracker, remind, collect, ATS adapters, youthall, cv import, less-read screens, charset, long fuzz runs | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers |
 | 11 | round 10 diff, main.go, random store sequences, end-to-end journeys, llm, apply, profile, settings, wizard; full -race | 26 | 26 | 0 | 0 critical, 3 high | 2 reviewers + main |
+| 12 | round 11 diff, random store/apply/profile/reminder models, fuzzing, real app in server mode | 31 | 31 | 0 | 0 critical, 2 high | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

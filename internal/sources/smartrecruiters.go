@@ -140,5 +140,8 @@ func (s *SmartRecruiters) Fetch(ctx context.Context, c Doer, req Request) (Resul
 			}
 		}
 	}
+	if len(res.Jobs) == 0 && len(seen) > 1 {
+		return Result{}, ErrBoardNotFound // no detail page answers: an empty result would close the board
+	}
 	return res, nil
 }

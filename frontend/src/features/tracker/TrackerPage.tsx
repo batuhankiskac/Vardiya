@@ -36,7 +36,7 @@ export function TrackerPage({ active }: { active: boolean }) {
   const [calendarMsg, setCalendarMsg] = useState("");
 
   const reload = useCallback(() => {
-    Promise.all([TrackerService.ListTracked(), TrackerService.Deadlines(), TrackerService.WeeklySummary()])
+    return Promise.all([TrackerService.ListTracked(), TrackerService.Deadlines(), TrackerService.WeeklySummary()])
       .then(([j, d, w]) => {
         setJobs(j ?? []);
         setDeadlines(d);
@@ -48,7 +48,7 @@ export function TrackerPage({ active }: { active: boolean }) {
 
   // The screen stays mounted; refresh whenever it becomes visible again.
   useEffect(() => {
-    if (active) reload();
+    if (active) void reload();
   }, [active, reload]);
 
   const exportCalendar = () => {
@@ -66,9 +66,7 @@ export function TrackerPage({ active }: { active: boolean }) {
   const move = (id: number, state: string) => {
     // Optimistic: the card jumps at once, reload reconciles (or reverts on error).
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, state: state as TrackedJob["state"] } : j)));
-    JobService.SetUserState(id, state as never)
-      .catch((e) => setError(errText(e)))
-      .finally(reload);
+    JobService.SetUserState(id, state as never).then(reload, (e) => reload().then(() => setError(errText(e))));
   };
 
   const job = jobs.find((j) => j.id === selected) ?? null;

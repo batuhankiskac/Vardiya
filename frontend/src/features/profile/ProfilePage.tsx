@@ -63,7 +63,7 @@ let unsaved = false;
 /** Whether the profile screen holds edits that were not saved. */
 export const hasUnsavedProfile = () => unsaved;
 
-export function ProfilePage() {
+export function ProfilePage({ active }: { active: boolean }) {
   const t = useT();
   const locale = useLocale();
   const [draft, setDraft] = useState<profile.Profile | null>(null);
@@ -268,6 +268,11 @@ export function ProfilePage() {
     ProfileService.Example()
       .then((d) => {
         setDraft(clone(d.profile!));
+        if (tab === "yaml") {
+          checkSeq.current++;
+          setYamlText(d.yaml);
+          setYamlCheck(null);
+        }
         setMsg(t("profile.page.exampleLoaded"));
       })
       .catch((e) => setMsg(errText(e)));
@@ -445,7 +450,7 @@ export function ProfilePage() {
             {body}
             {matchingSeen.current && (
               <div hidden={tab !== "matching"}>
-                <MatchSettings />
+                <MatchSettings active={active && tab === "matching"} />
               </div>
             )}
           </div>

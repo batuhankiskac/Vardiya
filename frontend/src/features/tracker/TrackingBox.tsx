@@ -135,8 +135,8 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
         <span className={label}>{t("tracker.box.state")}</span>
         <Select value={info.state} options={stateOptions} onValueChange={setState} />
       </div>
-      <div className="grid grid-cols-[1fr_auto] gap-2">
-        <div>
+      <div className="flex flex-wrap gap-2">
+        <div className="min-w-44 flex-1">
           <span className={label}>{t("tracker.box.nextAction")}</span>
           <Input value={action} placeholder={t("tracker.box.nextActionPlaceholder")} onChange={(e) => edit("nextAction", setAction)(e.target.value)} />
         </div>
@@ -146,7 +146,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
         </div>
       </div>
       {full && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-wrap gap-2">
           <div>
             <span className={label}>
               {t("tracker.box.deadline")}
@@ -154,7 +154,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
             </span>
             <DateTimeSelect value={deadline} onChange={edit("deadlineAt", setDeadline)} label={t("tracker.box.deadline")} />
           </div>
-          <div>
+          <div className="min-w-44 flex-1">
             <span className={label}>{t("tracker.box.contact")}</span>
             <Input value={contact} placeholder={t("tracker.box.contactPlaceholder")} onChange={(e) => edit("contact", setContact)(e.target.value)} />
           </div>

@@ -488,7 +488,7 @@ func studyEnd(s string) (time.Time, bool) {
 // studying reports whether e is unfinished at now.
 func studying(e Education, now time.Time) bool {
 	if e.End == "" {
-		return e.Start != ""
+		return e.Start != "" || e.ClassYear > 0
 	}
 	end, ok := studyEnd(e.End)
 	return ok && !end.Before(now.AddDate(0, 0, -1))
@@ -500,7 +500,10 @@ func currentEducation(p *Profile, now time.Time) (Education, bool) {
 	var bestKey time.Time
 	found := false
 	for _, e := range p.Education {
-		key := now.AddDate(100, 0, 0) // ongoing sorts last
+		var key time.Time // no dates at all: sorts first
+		if studying(e, now) {
+			key = now.AddDate(100, 0, 0) // ongoing sorts last
+		}
 		if e.End != "" {
 			t, ok := parseDate(e.End)
 			if !ok {

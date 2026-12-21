@@ -479,6 +479,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		li := Licence{Name: strings.TrimSpace(l.Name), Issuer: str(l.Issuer), Date: month(l.Date), Expires: month(l.Expires)}
+		if li.Date != "" && li.Expires < li.Date {
+			li.Expires = ""
+		}
 		// The class must literally appear in the quote ("B sınıfı", "Class C").
 		if cl := str(l.Class); cl != "" && strings.Contains(" "+textnorm.Key(l.Quote)+" ", " "+textnorm.Key(cl)+" ") {
 			li.Class = cl

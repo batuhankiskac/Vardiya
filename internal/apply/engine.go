@@ -553,6 +553,9 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 			baseline = f.Text
 		}
 		b.Edited = text != baseline
+		if !ok && b.Generated == "" { // the profile text to compare with is not here
+			b.Edited = old[ed.FactID].Edited || text != old[ed.FactID].Text
+		}
 		next = append(next, b)
 	}
 	a.Bullets = next
