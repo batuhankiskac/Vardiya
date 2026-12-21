@@ -114,6 +114,10 @@ var (
 	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*(₺|\$|€|£)?\s*\d+[.,]?\d{3}`)
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(yemek|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
+	reIncluded = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
+	// reDirect: only a currency or net/gross stands between amount and word.
+	reDirect = regexp.MustCompile(`^\s*((₺|\$|€|£|tl|try|lira|eur|euro|usd|gbp|net|brut|gross)\s*)*$`)
+
 	reAsgari  = regexp.MustCompile(`asgari`)
 	reKat     = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(?:kat\w*|x\b)`)
 	reCapPre  = regexp.MustCompile(`(up to|en fazla|maksimum|max\.?|maximum)\W{0,3}$`)
@@ -188,6 +192,10 @@ func Parse(text string) (Result, bool) {
 	}
 
 	period := periodOf(f, first.start, end)
+	if period == "" && (cur == TRY || (lo+hi)/2 < 15000) {
+		// "€400 paid monthly": the rhythm is all there is.
+		period = nearestPeriod(f, first.start, end)
+	}
 	if period == "" {
 		period = guessPeriod(cur, (lo+hi)/2)
 	}
@@ -222,8 +230,12 @@ func currency(f string) (string, bool) {
 // periodOf returns the period word nearest to the amount at f[start:end]:
 // "Aylık 45.000 TL, yıllık 2 ikramiye" is monthly pay.
 func periodOf(f string, start, end int) string {
-	f = reOtherPeriod.ReplaceAllStringFunc(f, func(s string) string { return strings.Repeat(" ", len(s)) })
 	f = rePayRhythm.ReplaceAllStringFunc(f, func(s string) string { return strings.Repeat(" ", len(s)) })
+	return nearestPeriod(f, start, end)
+}
+
+func nearestPeriod(f string, start, end int) string {
+	f = reOtherPeriod.ReplaceAllStringFunc(f, func(s string) string { return strings.Repeat(" ", len(s)) })
 	best, dist := "", len(f)+1
 	other, otherDist := "", len(f)+1 // period words that lead another amount
 	for _, p := range []struct {
@@ -232,7 +244,7 @@ func periodOf(f string, start, end int) string {
 	}{{reHour, Hour}, {reDay, Day}, {reYear, Year}, {reMonth, Month}} {
 		for _, loc := range p.re.FindAllStringIndex(f, -1) {
 			d := max(start-loc[1], loc[0]-end, 0)
-			if loc[0] >= end && reAmountNext.MatchString(f[loc[1]:]) {
+			if loc[0] >= end && !reDirect.MatchString(f[end:loc[0]]) && reAmountNext.MatchString(f[loc[1]:]) {
 				if d < otherDist {
 					other, otherDist = p.period, d
 				}
@@ -245,6 +257,13 @@ func periodOf(f string, start, end int) string {
 		return other
 	}
 	return best
+}
+
+// isAllowance reports whether the text after a number names a perk
+// ("3.000 TL yemek kartı"). "45.000 TL yemek dahil" is the pay itself.
+func isAllowance(after string) bool {
+	m := reAllowance.FindStringIndex(after)
+	return m != nil && !reIncluded.MatchString(after[m[1]:])
 }
 
 // payToken picks the number that is the pay: the first one written next to a
@@ -263,7 +282,7 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 	hasPay := false
 	for i, t := range toks {
 		all = append(all, i)
-		if !reAllowance.MatchString(f[t.end:]) {
+		if !isAllowance(f[t.end:]) {
 			pay = append(pay, i)
 			hasPay = hasPay || large(t)
 		}

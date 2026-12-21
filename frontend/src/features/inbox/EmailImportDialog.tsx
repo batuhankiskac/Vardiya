@@ -196,11 +196,18 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
   const t = useT();
   const [text, setText] = useState("");
   const [over, setOver] = useState(false);
+  const [tooBig, setTooBig] = useState<string[]>([]); // files left out of the last drop
+
+  const read = (p: Promise<EmailPreview>) => {
+    setTooBig([]);
+    onRead(p);
+  };
 
   const readFiles = async (files: File[]) => {
     const ok = files.filter((f) => f.size <= MAX_FILE);
     if (ok.length === 0) return onError(t("inbox.email.tooBig"));
-    onRead(Promise.all(ok.map(fileToBase64)).then((b) => EmailService.ParseFiles(b)));
+    read(Promise.all(ok.map(fileToBase64)).then((b) => EmailService.ParseFiles(b)));
+    setTooBig(files.filter((f) => f.size > MAX_FILE).map((f) => f.name));
   };
 
   return (
@@ -223,11 +230,16 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
       >
         <Mail size={18} className="text-subtle" />
         <span>{t("inbox.email.drop")}</span>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => onRead(EmailService.PickFiles())}>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => read(EmailService.PickFiles())}>
           <FileUp size={12} />
           {t("inbox.email.pickFile")}
         </Button>
       </div>
+      {tooBig.length > 0 && (
+        <div className="text-[13px] text-warning">
+          {tooBig.join(", ")}: {t("inbox.email.tooBig")}
+        </div>
+      )}
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -237,7 +249,7 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] text-fg placeholder:text-subtle focus:border-lacivert"
       />
       <div className="flex justify-end">
-        <Button variant="outline" disabled={busy || !text.trim()} onClick={() => onRead(EmailService.ParseText(text))}>
+        <Button variant="outline" disabled={busy || !text.trim()} onClick={() => read(EmailService.ParseText(text))}>
           {busy && <Loader2 size={13} className="animate-spin" />}
           {t("inbox.email.read")}
         </Button>

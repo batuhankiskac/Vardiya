@@ -238,7 +238,8 @@ export function SettingsPage() {
                   notice={snap.subscriptionNotice}
                   onSaved={(id, result) => {
                     setFirstTest(result ? { id, result } : null);
-                    setEditing(id);
+                    // The user may have opened another form while the test ran.
+                    setEditing((cur) => (cur === editing ? id : cur));
                     load();
                   }}
                   onDeleted={() => setEditing(null)}

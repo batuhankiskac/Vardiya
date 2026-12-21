@@ -107,7 +107,10 @@ func (s *RemindService) tick(ctx context.Context) {
 	_, today, err := s.scheduler().Tick(ctx)
 	if err != nil {
 		slog.Warn("reminders", "err", err)
-		return
+		// The count does not depend on whether a notification could be shown.
+		if today, err = s.TodayCount(ctx); err != nil {
+			return
+		}
 	}
 	s.setToday(today)
 }

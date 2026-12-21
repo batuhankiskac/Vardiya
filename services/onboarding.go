@@ -53,6 +53,8 @@ type firstJobsDeps struct {
 	scoringActive       func() bool
 	cancelScoring       func()
 	scoringSummary      func() string
+	// fetchError is the error of a last run in which every source failed.
+	fetchError func() string
 }
 
 // OnboardingService runs the wizard's last step: the user's first ranked
@@ -85,8 +87,8 @@ func NewOnboardingService(src *SourceService, m *MatchService) *OnboardingServic
 				slog.Warn("pack defaults", "err", err)
 			}
 			return src.startCancellable(ctx, func(rctx context.Context) error {
-				_, err := src.collector.FetchAll(rctx)
-				if err == nil {
+				p, err := src.collector.FetchAll(rctx)
+				if err == nil && !allFailed(p) {
 					_ = src.store.SetSetting(context.WithoutCancel(rctx), settingLastFullFetch, model.FormatTime(time.Now()))
 				}
 				return err
@@ -117,6 +119,12 @@ func NewOnboardingService(src *SourceService, m *MatchService) *OnboardingServic
 				_, err := src.collector.FetchCompanies(rctx, added...)
 				return err
 			})
+		},
+		fetchError: func() string {
+			if p := src.collector.Progress(); allFailed(p) {
+				return p.LastError
+			}
+			return ""
 		},
 		startScoring:   m.StartUnscoredTop,
 		scoringActive:  m.engine.Active,
@@ -252,6 +260,12 @@ func (s *OnboardingService) run(ctx context.Context, topN int) {
 		slog.Warn("onboarding fetch", "err", err)
 	}
 	if topN <= 0 {
+		if s.deps.fetchError != nil {
+			if msg := s.deps.fetchError(); msg != "" {
+				s.finish("error", "", msg)
+				return
+			}
+		}
 		s.finish("done", i18n.L("svc.jobsFetched"), "")
 		return
 	}

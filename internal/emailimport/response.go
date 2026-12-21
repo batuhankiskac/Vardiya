@@ -137,6 +137,8 @@ var (
 		"invite you to interview", "invited to an interview", "invited for an interview",
 		"invited to interview", "schedule an interview", "scheduling an interview",
 		"interview request", "call you for an interview",
+		"been selected for an interview", "been selected for interview", "are selected for an interview",
+		"been shortlisted for an interview", "been shortlisted for interview",
 		"offer you an interview", "offer an interview", "offer you the interview",
 		"mulakat daveti", "mulakata davet", "mulakat icin davet",
 		"mulakat planla", "mulakat programi", "mulakat ayarla", "mulakat duzenle",
@@ -323,19 +325,16 @@ func ClassifyResponse(m Message) (Response, bool) {
 var (
 	reSentenceEnd = regexp.MustCompile(`[.!?]+(?:\s+|$)|\n[ \t\r]*\n`)
 
-	fraudWords       = []string{"scam", "fraud", "phishing", "dolandiric", "beware"}
+	fraudWords = []string{"scam", "phishing", "beware"}
+	// "Fraud" alone may be the job ("Fraud Analyst"); with one of these it is a warning.
+	fraudContext     = []string{"alert", "aware", "warning", "attempt", "fake", "impersonat", "never", "asla", "adimiza", "adina", "sahte", "dikkat", "uyari", "ucret", "para", "money", "payment"}
 	fraudPhrases     = phrases("never ask", "never request", "never charge", "asla ucret", "asla para")
 	conditionPhrases = phrases("halinde", "durumunda", "takdirde")
 	selectedWords    = []string{"shortlist", "select", "successful", "suitab", "qualif", "match", "uygun", "secil"}
 	settingsWords    = []string{"preference", "notification", "subscription", "tercih", "bildirim", "abonelik", "unsubscrib"}
 
-	// "Fraud Analyst" is a job title, not a warning.
-	reFraudJob     = regexp.MustCompile(`\b(?:fraud|dolandiric\S*)(?: \S+){0,2} (?:analy\S*|analist\S*|specialist|uzman\S*|engineer\S*|manager|investigat\S*|muhendis\S*|yonetici\S*)`)
-	reDirectInvite = regexp.MustCompile(` (?:(?:like|pleased|happy|delighted|glad|excited) to invite you|davet etmek ist\S*|davet ediyoruz)`)
-
 	// A negated offer or invitation is a rejection.
-	reNegated = regexp.MustCompile(` (?:not|unable|cannot|(?:can|won|couldn|wouldn) t)(?: (?:able|be|been|to|going|in|a|position|currently|yet|now|longer|selected|chosen)){0,5} (?:(?:extend|extending|make|making)(?: \S+){0,4} offer|(?:invite|inviting|invited)(?: \S+){0,4} interview)` +
-		`| teklif\S*(?: \S+){0,2} (?:sun|yap|ver)(?:amiyoruz|emiyoruz|amayacagiz|emeyecegiz|amadik|emedik)` +
+	reNegated = regexp.MustCompile(` teklif\S*(?: \S+){0,2} (?:sun|yap|ver)(?:amiyoruz|emiyoruz|amayacagiz|emeyecegiz|amadik|emedik)` +
 		`| davet ed(?:emiyoruz|emeyecegiz|emedik|ilmediniz|ilmeyeceksiniz)`)
 )
 
@@ -352,7 +351,7 @@ func signalText(s string) (norm string, negated bool) {
 		if len(w) == 0 || isBoilerplate(n, w) {
 			continue
 		}
-		negated = negated || reNegated.MatchString(n)
+		negated = negated || reNegated.MatchString(n) || declines(w)
 		sb.WriteString(n[1:])
 	}
 	return sb.String(), negated
@@ -371,23 +370,107 @@ func isConditional(norm string) bool {
 }
 
 func isBoilerplate(norm string, words []string) bool {
-	if hasWord(strings.Fields(reFraudJob.ReplaceAllString(norm, " ")), fraudWords...) || has(norm, fraudPhrases) {
+	if hasWord(words, fraudWords...) || has(norm, fraudPhrases) || hasWord(words, "fraud", "dolandiric") && hasWord(words, fraudContext...) {
 		return true
 	}
 	cond := isConditional(norm)
 	if cond && (hasWord(words, cancelWords...) || hasWord(words, updateWords...)) {
 		return true
 	}
-	// "We would like to invite you ..., let us know if Tuesday is suitable":
-	// the condition is about the time, not about being selected.
-	if loc := reDirectInvite.FindStringIndex(norm); loc != nil && !isConditional(norm[:loc[0]]+" ") {
-		return false
-	}
 	only := hasWord(words, "only", "sadece", "yalnizca") || has(norm, phrases("uygun gorulen aday", "uygun bulunan aday"))
-	if (cond || only) && hasWord(words, selectedWords...) && (hasWord(words, interviewWords...) || hasWord(words, inviteWords...) || hasWord(words, "offer", "teklif", "contact", "iletisim")) {
+	only = only && hasWord(words, selectedWords...) && !has(norm, phrases("have been selected", "have been shortlisted"))
+	if (only || ifSelected(words)) && (hasWord(words, interviewWords...) || hasWord(words, inviteWords...) || hasWord(words, "offer", "teklif", "contact", "iletisim")) {
 		return true
 	}
 	return hasWord(words, settingsWords...) && (hasWord(words, "update", "change", "manage", "cancel", "guncelle", "degisti", "iptal", "unsubscrib"))
+}
+
+// ifSelected reports a condition about being chosen: "if your profile matches",
+// "uygun görülürseniz". "If Tuesday is suitable" is about the time.
+func ifSelected(w []string) bool {
+	at := func(i int) string {
+		if i >= 0 && i < len(w) {
+			return w[i]
+		}
+		return ""
+	}
+	chosen := func(from, to int) bool { // Turkish
+		aboutYou := false
+		for i := max(0, from-3); i <= to; i++ {
+			aboutYou = aboutYou || wordHasAny(at(i), "profil", "basvuru", "nitelik", "ozgecmis")
+			if i < from {
+				continue
+			}
+			if wordHasAny(at(i), "secil", "olumlu", "kisa") || wordHasAny(at(i), "uygun") && (wordHasAny(at(i+1), "gor", "bul") || aboutYou) {
+				return true
+			}
+		}
+		return false
+	}
+	for i, t := range w {
+		switch {
+		case t == "if" || t == "should":
+			switch at(i + 1) {
+			case "you", "your", "there", "we", "it", "its", "candidates", "selected", "shortlisted", "successful":
+				for j := i + 1; j <= i+8; j++ {
+					if wordHasAny(at(j), "shortlist", "select", "successful", "suitab", "qualif", "match") {
+						return true
+					}
+				}
+			}
+		case strings.HasSuffix(t, "seniz") || strings.HasSuffix(t, "saniz") || strings.HasSuffix(t, "lurse") || strings.HasSuffix(t, "lirse") || strings.HasSuffix(t, "nursa"):
+			if chosen(i-2, i) {
+				return true
+			}
+		case t == "halinde" || t == "durumunda" || t == "takdirde":
+			if chosen(i-4, i) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// declines reports a negated offer or invitation: "we are not able at this
+// time to extend you an offer". Idioms ("couldn't be happier to", "can't wait
+// to") and a new clause end the search.
+func declines(w []string) bool {
+	near := func(from int, word string) bool {
+		for j := from; j < len(w) && j <= from+5; j++ {
+			if strings.HasPrefix(w[j], word) {
+				return true
+			}
+		}
+		return false
+	}
+	for i, t := range w {
+		neg := t == "not" || t == "unable" || t == "cannot"
+		if t == "t" && i > 0 {
+			switch w[i-1] {
+			case "can", "won", "couldn", "wouldn", "aren", "don":
+				neg = true
+			}
+		}
+		if !neg {
+			continue
+		}
+	scan:
+		for j := i + 1; j < len(w) && j <= i+8; j++ {
+			switch w[j] {
+			case "but", "and", "we", "only", "wait", "more", "happier", "prouder", "hesitate", "reply", "forget", "worry":
+				break scan
+			case "extend", "extending", "make", "making":
+				if near(j+1, "offer") {
+					return true
+				}
+			case "invite", "inviting", "invited":
+				if near(j+1, "interview") {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func wordHasAny(t string, stems ...string) bool {

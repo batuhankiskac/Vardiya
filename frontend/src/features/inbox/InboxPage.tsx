@@ -227,8 +227,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!viewRequest) return;
     let f = normalizeFilter(viewRequest.filter);
     // "Gelen Kutusu" itself (no saved view) opens in the remembered mode.
-    if (viewRequest.id === null && sameFilter(f, defaultFilter())) f = baseline();
-    else setFit(false);
+    const on = viewRequest.id === null && sameFilter(f, defaultFilter()) && readFitPref();
+    fitRef.current = on;
+    setFit(on);
+    if (on) f = baseline();
     setQuery(f.query);
     setFilter(f);
   }, [viewRequest, baseline]);
@@ -411,6 +413,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           break;
         case "o":
         case "Enter":
+          // Enter on a focused button or link presses that control.
+          if (e.key === "Enter" && (e.target as HTMLElement).closest?.("button, a, [role=button]")) break;
           if (selected) JobService.GetJob(selected.id).then((j) => openExternal(j.url));
           break;
       }

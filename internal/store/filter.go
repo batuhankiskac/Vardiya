@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"strings"
+	"unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -46,13 +47,20 @@ func FTSQuery(q string) string {
 // splitSigned takes the words that end in "+" or "#" ("C++", "C#") out of a
 // query. The full-text index drops these signs, so they are matched as text.
 func splitSigned(q string) (words string, signed []string) {
-	var rest []string
-	for _, w := range strings.Fields(textnorm.Fold(q)) {
+	var rest, signs []string
+	for _, w := range strings.FieldsFunc(textnorm.Fold(q), func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("/,;|", r) }) {
+		if !strings.ContainsFunc(w, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+			signs = append(signs, w)
+			continue
+		}
 		if w = strings.Trim(w, `,;"'()`); strings.HasSuffix(w, "+") || strings.HasSuffix(w, "#") {
 			signed = append(signed, w)
 		} else {
 			rest = append(rest, w)
 		}
+	}
+	if len(rest)+len(signed) == 0 {
+		signed = signs // nothing but signs: match them, not everything
 	}
 	return strings.Join(rest, " "), signed
 }
@@ -218,8 +226,8 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	}
 	words, signed := splitSigned(f.Query)
 	for _, w := range signed {
-		where = append(where, "(instr(vardiya_fold(j.title), ?) > 0 OR instr(vardiya_fold(j.description_text), ?) > 0)")
-		args = append(args, w, w)
+		where = append(where, "(instr(vardiya_fold(j.title), ?) > 0 OR instr(vardiya_fold(j.company), ?) > 0 OR instr(vardiya_fold(j.description_text), ?) > 0)")
+		args = append(args, w, w, w)
 	}
 	if q := FTSQuery(words); q != "" {
 		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE jobs_fts MATCH ?)")

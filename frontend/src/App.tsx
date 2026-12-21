@@ -303,7 +303,9 @@ export default function App() {
                     activeId={screen === "inbox" ? activeViewId : null}
                     onOpen={openView}
                     onDeleted={(deleted) => {
-                      if (deleted === activeViewId) setActiveViewId(null);
+                      if (deleted !== activeViewId) return;
+                      setActiveViewId(null);
+                      setViewRequest({ filter: defaultFilter(), id: null });
                     }}
                   />
                 )}

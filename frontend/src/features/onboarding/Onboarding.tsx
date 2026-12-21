@@ -142,6 +142,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
             <CvStep
               onProviderChanged={() => setChanged(true)}
               onProfileSaved={profileSaved}
+              setBeforeNext={(f) => (beforeNext.current = f)}
               onAccepted={() => {
                 profileSaved();
                 goStep(2);
@@ -213,7 +214,7 @@ function Welcome() {
 }
 
 /** Provider setup: subscription CLIs first, else an API key form. Routes both bulk and quality tasks to the choice. */
-function ProviderSetup({ onChanged }: { onChanged: () => void }) {
+function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
   const t = useT();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [adding, setAdding] = useState("");
@@ -240,7 +241,6 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
   const route = async (id: string, modelName: string) => {
     await SettingsService.SetRoute("bulk", id, modelName);
     await SettingsService.SetRoute("quality", id, modelName);
-    onChanged();
     await load();
   };
 
@@ -257,8 +257,10 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
       }
       if (!p) throw new Error(t("onboarding.provider.addFailed"));
       await route(p.id, p.model);
-      const r = await SettingsService.TestProvider(p.id, p.model);
+      // The panel closes only after a good test, so that a failure stays readable.
+      const r = await SettingsService.TestProvider(p.id, p.model).catch((e) => ({ ok: false, message: errText(e) }));
       setNote(r.ok ? t("onboarding.provider.ready", { name: p.name, message: r.message }) : t("onboarding.provider.testFailed", { name: p.name, message: r.message }));
+      onChanged(r.ok);
     } catch (e) {
       setNote(errText(e));
     } finally {
@@ -308,9 +310,16 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
             onSaved={async (id, test) => {
               const s = await load();
               const p = s.providers?.find((x) => x.id === id);
-              if (p) await route(p.id, p.model).catch((e) => setNote(errText(e)));
-              if (p && test) setNote(t(test.ok ? "onboarding.provider.ready" : "onboarding.provider.testFailed", { name: p.name, message: test.message }));
               setAdding("");
+              if (!p) return;
+              try {
+                await route(p.id, p.model);
+              } catch (e) {
+                setNote(errText(e));
+                return;
+              }
+              if (test) setNote(t(test.ok ? "onboarding.provider.ready" : "onboarding.provider.testFailed", { name: p.name, message: test.message }));
+              onChanged(test?.ok ?? true);
             }}
             onDeleted={() => setAdding("")}
             onCancel={() => setAdding("")}
@@ -340,7 +349,7 @@ const MAX_CV_BYTES = 15 * 1024 * 1024;
  * quality provider proposes profile facts with verbatim quotes, and one click
  * accepts them. Without a provider the step first offers a compact setup.
  */
-function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void }) {
+function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }: { setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void }) {
   const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
@@ -453,6 +462,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
         </p>
         <ImportReview
           proposal={prop}
+          setApply={setBeforeNext}
           listClassName="space-y-4 pr-1"
           backLabel={t("onboarding.cv.pickAnother")}
           applyLabel={(n) => t("onboarding.cv.accept", { n })}
@@ -483,9 +493,9 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
             </p>
           )}
           <ProviderSetup
-            onChanged={() => {
+            onChanged={(ok) => {
               onProviderChanged();
-              setShowSetup(false);
+              setShowSetup(!ok);
               refresh();
             }}
           />

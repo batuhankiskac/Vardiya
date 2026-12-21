@@ -142,12 +142,44 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 		if final && it.Kind == KindExtract {
 			var pl extractPayload
 			if json.Unmarshal([]byte(it.Payload), &pl) == nil {
-				_ = p.Store.SetExtractionStatus(bg, pl.JobID, model.ExtractionFailed, err.Error())
+				if code := providerFault(err); code != 0 {
+					_ = p.Store.SetExtractionProviderFailed(bg, pl.JobID, err.Error(), code)
+				} else {
+					_ = p.Store.SetExtractionStatus(bg, pl.JobID, model.ExtractionFailed, err.Error())
+				}
 			}
 		}
 	}
 	p.publish(ctx)
 	p.kick()
+}
+
+// llmError marks an error returned by the provider call of ExtractJob.
+type llmError struct{ error }
+
+func (e llmError) Unwrap() error { return e.error }
+
+// providerFault tells a provider problem (0 = none) from a problem of the
+// posting, such as an answer that stays invalid.
+func providerFault(err error) int {
+	var l llmError
+	if !errors.As(err, &l) || llm.IsItemError(err) {
+		return 0
+	}
+	var api *llm.APIError
+	if errors.As(err, &api) {
+		switch api.Status {
+		case 400, 413, 422:
+			return 0
+		case 401, 403:
+			return store.ProviderRejected
+		}
+		return store.ProviderDown
+	}
+	if llm.IsPermanent(err) {
+		return store.ProviderRejected
+	}
+	return store.ProviderDown
 }
 
 type extractPayload struct {
@@ -193,7 +225,7 @@ func (p *Pipeline) ExtractJob(ctx context.Context, queueID, jobID int64) error {
 	resp, err := p.LLM.Run(ctx, llm.Task{Class: llm.ClassBulk, Name: "extract", PromptVersion: ExtractVersion, Validate: validateExtraction},
 		llm.Request{System: systemPrompt, User: BuildPrompt(in), Schema: extractionSchema, SchemaName: "job_extraction", MaxTokens: 1800, Temperature: &temp})
 	if err != nil {
-		return err
+		return llmError{err}
 	}
 	var e Extraction
 	if err := json.Unmarshal(resp.JSON, &e); err != nil {

@@ -214,7 +214,7 @@ func decodeVec(b []byte) []float32 {
 // (match_status is empty), newest first. total is the full count; ids is capped at
 // limit so callers can bound the work they do per id.
 func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
-	const where = `closed = 0 AND user_state = 'new' AND match_status = ''`
+	const where = `closed = 0 AND user_state = 'new' AND match_status = '' AND id NOT IN (SELECT job_id FROM job_merges)`
 	// The total and the id page are one logical read; run both in a single
 	// short transaction so a concurrent commit cannot tear them.
 	tx, err := s.db.BeginTx(ctx, nil)

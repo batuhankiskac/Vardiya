@@ -229,8 +229,28 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 
 // SetExtractionStatus updates the badge state ("queued", "failed", ...).
 func (s *Store) SetExtractionStatus(ctx context.Context, id int64, status, errMsg string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = ? WHERE id = ?`, status, errMsg, id)
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = ?, extraction_provider_failed = 0 WHERE id = ?`, status, errMsg, id)
 	return err
+}
+
+// Values of jobs.extraction_provider_failed.
+const (
+	ProviderRejected = 1 // no provider or key, or the key was refused: nothing was spent
+	ProviderDown     = 2
+)
+
+// SetExtractionProviderFailed marks a failed extraction as the provider's
+// fault, so the autopilot asks again later.
+func (s *Store) SetExtractionProviderFailed(ctx context.Context, id int64, errMsg string, code int) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = 'failed', extraction_error = ?, extraction_provider_failed = ? WHERE id = ?`, errMsg, code, id)
+	return err
+}
+
+// ExtractionProviderFailed returns the mark set by SetExtractionProviderFailed.
+func (s *Store) ExtractionProviderFailed(ctx context.Context, id int64) int {
+	var code int
+	_ = s.db.QueryRowContext(ctx, `SELECT extraction_provider_failed FROM jobs WHERE id = ? AND extraction_status = 'failed'`, id).Scan(&code)
+	return code
 }
 
 // SetUserField records a user edit of a decidable field, locking it against
@@ -379,7 +399,7 @@ func (s *Store) BackfillRoleCategory(ctx context.Context) (int, error) {
 // toggle uses it after a collection run.
 func (s *Store) ExtractionTargetsSince(ctx context.Context, since string, limit int) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id FROM jobs WHERE closed = 0 AND user_state <> 'hidden'
-		AND extraction_status = '' AND first_seen_at >= ? ORDER BY first_seen_at DESC, id DESC LIMIT ?`, since, limit)
+		AND extraction_status = '' AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY first_seen_at DESC, id DESC LIMIT ?`, since, limit)
 	if err != nil {
 		return nil, err
 	}

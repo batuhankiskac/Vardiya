@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { PipelineService, type AddResult } from "../../lib/api";
 import { Button } from "../../components/ui/button";
@@ -11,17 +11,23 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onAdded: (jobId: number) => void;
+  /** A page finished loading after the dialog was cancelled: refresh the list only. */
+  onLate: () => void;
 }
 
 /** "URL ile ekle": paste any job URL; the page is fetched and extracted. */
-export function AddUrlDialog({ open, onClose, onAdded }: Props) {
+export function AddUrlDialog({ open, onClose, onAdded, onLate }: Props) {
   const t = useT();
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<AddResult | null>(null);
 
+  const run = useRef(0); // ignores the result of a cancelled request
+
   const close = () => {
+    run.current++;
+    setBusy(false);
     setUrl("");
     setError("");
     setResult(null);
@@ -30,15 +36,17 @@ export function AddUrlDialog({ open, onClose, onAdded }: Props) {
 
   const submit = () => {
     if (!url.trim() || busy) return;
+    const my = ++run.current;
     setBusy(true);
     setError("");
     PipelineService.AddByURL(url.trim())
       .then((r) => {
+        if (my !== run.current) return onLate();
         setResult(r);
         onAdded(r.jobId);
       })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .catch((e) => my === run.current && setError(errText(e)))
+      .finally(() => my === run.current && setBusy(false));
   };
 
   return (

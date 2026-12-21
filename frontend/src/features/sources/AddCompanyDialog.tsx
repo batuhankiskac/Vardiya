@@ -44,7 +44,7 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
     setProbe(null);
     SourceService.TestCompany(ats as model.ATS, board.trim(), ats === "lever" ? region : "")
       .then((r) => {
-        setProbe(r as Probe);
+        setProbe({ ...r, sample: r.sample ?? [] });
         setTestedKey(key);
       })
       .catch((e) => setError(String(e)))

@@ -92,10 +92,14 @@ const minuteSteps = Array.from({ length: 12 }, (_, i) => pad(i * 5));
 
 /** Date selects plus a 24-hour clock. Value "YYYY-MM-DDTHH:mm" (local time), "" when the date is empty. */
 export function DateTimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const [date = "", time = "00:00"] = value.split("T");
+  const cleared = useRef("00:00"); // the time to restore when a cleared date is picked again
+  const [date = "", time = cleared.current] = value.split("T");
   const [h = "00", m = "00"] = time.split(":");
   const minutes = minuteSteps.includes(m) ? minuteSteps : [...minuteSteps, m].sort();
-  const emit = (d: string, hh: string, mm: string) => onChange(d ? `${d}T${hh}:${mm}` : "");
+  const emit = (d: string, hh: string, mm: string) => {
+    cleared.current = `${hh}:${mm}`;
+    onChange(d ? `${d}T${hh}:${mm}` : "");
+  };
   return (
     <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
       <DateSelect value={date} onChange={(d) => emit(d, h, m)} label={label} />

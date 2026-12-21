@@ -392,13 +392,13 @@ type ProbeResult struct {
 	Turkey      int      `json:"turkey"`
 	Remote      int      `json:"remote"`
 	Internships int      `json:"internships"`
-	Sample      []string `json:"sample"` // first few titles
+	Sample      []string `json:"sample"` // first few titles, never nil
 }
 
 // Probe fetches a board once through the polite client and counts what came
 // back, without touching the database or any keyword/country filter.
 func (c *Collector) Probe(ctx context.Context, co model.Company) (ProbeResult, error) {
-	var out ProbeResult
+	out := ProbeResult{Sample: []string{}}
 	src, ok := c.sources[co.ATS]
 	if !ok || co.ATS.Kind() != model.KindATS {
 		return out, fmt.Errorf("ATS %q cannot be tested here", co.ATS)

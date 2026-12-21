@@ -50,7 +50,7 @@ export function TypstSection() {
           className="mt-0.5"
           checked={st?.entailment ?? true}
           onChange={(e) => {
-            ApplyService.SetEntailment(e.target.checked).then(load).catch((er) => setMsg(errText(er)));
+            ApplyService.SetEntailment(e.target.checked).then(() => ApplyService.Status()).then(setSt).catch((er) => setMsg(errText(er)));
           }}
         />
         <span>

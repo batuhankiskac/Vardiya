@@ -69,7 +69,7 @@ func NewEmailService(st *store.Store, p *pipeline.Pipeline, f *webfetch.Fetcher,
 type EmailPreview struct {
 	Messages   int                     `json:"messages"` // e-mails read
 	Candidates []emailimport.Candidate `json:"candidates"`
-	Skipped    int                     `json:"skipped"` // e-mails over the size limit (IMAP)
+	Skipped    int                     `json:"skipped"` // e-mails over the size limit (IMAP), files that could not be read
 	More       bool                    `json:"more"`    // IMAP: more new e-mails wait, check again
 	Cancelled  bool                    `json:"cancelled"`
 }
@@ -106,15 +106,18 @@ func (s *EmailService) ParseText(ctx context.Context, text string) (EmailPreview
 func (s *EmailService) ParseFiles(ctx context.Context, filesBase64 []string) (EmailPreview, error) {
 	var all []emailimport.Message
 	var firstErr error
+	unread := 0
 	for _, b64 := range filesBase64 {
 		raw, err := base64.StdEncoding.DecodeString(b64)
 		if err != nil {
 			firstErr = i18n.NewError("svc.couldNotReadTheFile")
+			unread++
 			continue
 		}
 		msgs, err := emailimport.ParseInput(raw)
 		if err != nil {
 			firstErr = err
+			unread++
 			continue
 		}
 		all = append(all, msgs...)
@@ -125,7 +128,9 @@ func (s *EmailService) ParseFiles(ctx context.Context, filesBase64 []string) (Em
 		}
 		return EmailPreview{}, firstErr
 	}
-	return s.preview(ctx, all)
+	pv, err := s.preview(ctx, all)
+	pv.Skipped += unread
+	return pv, err
 }
 
 // PickFiles opens the system file dialog for .eml/.mbox files and parses them.
@@ -148,15 +153,18 @@ func (s *EmailService) PickFiles(ctx context.Context) (EmailPreview, error) {
 	}
 	var all []emailimport.Message
 	var firstErr error
+	unread := 0
 	for _, p := range paths {
 		raw, err := readLimited(p)
 		if err != nil {
 			firstErr = err
+			unread++
 			continue
 		}
 		msgs, err := emailimport.ParseInput(raw)
 		if err != nil {
 			firstErr = err
+			unread++
 			continue
 		}
 		all = append(all, msgs...)
@@ -164,7 +172,9 @@ func (s *EmailService) PickFiles(ctx context.Context) (EmailPreview, error) {
 	if len(all) == 0 {
 		return EmailPreview{}, firstErr
 	}
-	return s.preview(ctx, all)
+	pv, err := s.preview(ctx, all)
+	pv.Skipped += unread
+	return pv, err
 }
 
 func readLimited(path string) ([]byte, error) {
@@ -479,7 +489,7 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		}
 		sum.Detected++
 
-		target, matched, _ := matchResponseTarget(resp, m, targets)
+		target, matched, _ := matchResponseTarget(resp, m, targetsFor(m, targets))
 		rec := model.EmailResponse{
 			MessageID:  mid,
 			Kind:       string(resp.Kind),
@@ -535,6 +545,9 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		}
 	}
 
+	if now, _ := s.loadIMAP(ctx); now.Host != cfg.Host || now.Username != cfg.Username || now.Folder != cfg.Folder {
+		return sum, nil // another mailbox was saved meanwhile: this position is not its
+	}
 	b, _ := json.Marshal(res.State)
 	if err := s.store.SetSetting(ctx, settingIMAPResponseState, string(b)); err != nil {
 		return sum, err
@@ -681,6 +694,21 @@ func compactKey(s string) string {
 // applied/interview jobs. It requires a normalized company match (name, slug
 // or web/email domain) — never a fuzzy match — and returns ambiguous=true
 // when more than one job fits (including after title hints).
+// targetsFor leaves out jobs applied to after m was sent: an old rejection does
+// not answer a new application. A day of slack covers late marking.
+func targetsFor(m emailimport.Message, targets []model.ResponseTarget) []model.ResponseTarget {
+	if m.Date.IsZero() {
+		return targets
+	}
+	out := make([]model.ResponseTarget, 0, len(targets))
+	for _, t := range targets {
+		if at := model.ParseTime(t.AppliedAt); at.IsZero() || !m.Date.Before(at.Add(-24*time.Hour)) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targets []model.ResponseTarget) (model.ResponseTarget, bool, bool) {
 	hints := append([]string(nil), resp.CompanyHints...)
 	if resp.Company != "" {

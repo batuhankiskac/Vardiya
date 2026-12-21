@@ -49,7 +49,7 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 	if d.TopMatches, err = TopMatches(ctx, st, fromS, threshold, 10, false, now); err != nil {
 		return d, err
 	}
-	if err = st.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE first_seen_at >= ?`, fromS).Scan(&d.NewJobs); err != nil {
+	if err = st.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges)`, fromS).Scan(&d.NewJobs); err != nil {
 		return d, err
 	}
 	if d.Summary, err = st.WeeklySummary(ctx, fromS); err != nil {

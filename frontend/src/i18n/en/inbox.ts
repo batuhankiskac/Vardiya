@@ -205,7 +205,7 @@ export default {
     tabImap: "IMAP",
     emailsRead: { one: "{count} email read", other: "{count} emails read" },
     jobsFound: { one: "{count} job found", other: "{count} jobs found" },
-    skipped: { one: ", {count} large email skipped", other: ", {count} large emails skipped" },
+    skipped: { one: ", {count} large email or unreadable file skipped", other: ", {count} large emails or unreadable files skipped" },
     summary: "{read}, {found}{skipped}.",
     more: "There are more new emails; check again.",
     deselect: "Clear selection",

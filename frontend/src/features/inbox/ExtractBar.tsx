@@ -134,7 +134,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
         </div>
       )}
       {msg && <div className="order-2 basis-full px-1.5 text-[12px] text-muted selectable">{msg}</div>}
-      <AddUrlDialog open={addOpen} onClose={() => setAddOpen(false)} onAdded={onAdded} />
+      <AddUrlDialog open={addOpen} onClose={() => setAddOpen(false)} onAdded={onAdded} onLate={onQueued} />
       <EmailImportDialog open={emailOpen} onClose={() => setEmailOpen(false)} onAdded={onQueued} />
     </div>
   );

@@ -133,13 +133,14 @@ func leadText(d time.Duration) string {
 	}
 }
 
-// localLead is the lead time as shown in a notification title.
-func localLead(lang string, d time.Duration) string {
-	if d >= 24*time.Hour {
-		n := int(d / (24 * time.Hour))
+// timeLeft is the time really left, as shown in a notification title. A
+// reminder held back by quiet hours comes later than its nominal lead.
+func timeLeft(lang string, d time.Duration) string {
+	if d > 23*time.Hour+30*time.Minute {
+		n := int(d.Round(24*time.Hour) / (24 * time.Hour))
 		return i18n.TN(lang, "remind.lead.days", n, n)
 	}
-	n := int(d / time.Hour)
+	n := max(1, int(d.Round(time.Hour)/time.Hour))
 	return i18n.TN(lang, "remind.lead.hours", n, n)
 }
 
@@ -194,7 +195,7 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 			Key:      fmt.Sprintf("remind:%s:%d:%s:%s", kind, it.JobID, it.At, leadText(lead)),
 			Kind:     kind,
 			JobID:    it.JobID,
-			Title:    i18n.T(lang, "remind.title", name, localLead(lang, lead)),
+			Title:    i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now))),
 			Body:     i18n.T(lang, "remind.body", it.Company, it.Title, when),
 			State:    it.State,
 			JobTitle: it.Title,

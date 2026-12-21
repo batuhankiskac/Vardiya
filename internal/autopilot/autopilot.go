@@ -215,6 +215,7 @@ func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) err
 	now := model.FormatTime(r.Now())
 	res, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_jobs(job_id, stage, discovered_at, updated_at)
 		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		AND j.id NOT IN (SELECT job_id FROM job_merges)
 		AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id)
 		ORDER BY j.first_seen_at DESC, j.id DESC LIMIT ?`, StageNew, now, now, cfg.EnabledAt, maxDiscover)
 	if err != nil {
@@ -317,11 +318,20 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		case model.ExtractionDone:
 			err = r.setStage(ctx, it.id, StageReady, "", r.preOf(ctx, it.id))
 		case model.ExtractionFailed:
-			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
+			code := r.Store.ExtractionProviderFailed(ctx, it.id)
+			if code == 0 {
+				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
+				break
+			}
+			// The posting was not judged: ask again. A refused key cost nothing.
+			if t := model.ParseTime(it.updated); code == store.ProviderRejected && !t.IsZero() {
+				_ = r.budget().Release(ctx, Reservation{Class: ClassExtract, Day: DayKey(t.In(r.Now().Location())), Granted: 1}, 1)
+			}
+			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id))
 		case model.ExtractionNone:
 			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id)) // queue entry was purged: ask again
 		default:
-			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout {
+			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout && !r.queued(ctx, fmt.Sprintf("extract:%d", it.id)) {
 				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractTimeout"), 0)
 			}
 		}
@@ -330,6 +340,14 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// queued reports whether a queue entry still waits or runs (the app may have
+// been closed since it was made).
+func (r *Runner) queued(ctx context.Context, key string) bool {
+	var n int
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM job_queue WHERE key = ? AND state IN ('pending', 'running')`, key).Scan(&n)
+	return n > 0
 }
 
 func (r *Runner) preOf(ctx context.Context, id int64) float64 {
@@ -360,7 +378,7 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 			err = r.setStage(ctx, j.ID, StageReady, "", pre)
 		case j.ExtractionStatus == model.ExtractionQueued:
 			err = r.setStage(ctx, j.ID, StageExtracting, "", pre) // someone else's call, not ours to count
-		case j.ExtractionStatus == model.ExtractionFailed:
+		case j.ExtractionStatus == model.ExtractionFailed && r.Store.ExtractionProviderFailed(ctx, j.ID) == 0:
 			err = r.setStage(ctx, j.ID, StageSkipped, i18n.L("autopilot.skip.extractFailed"), pre)
 		default:
 			need = append(need, j.ID) // ids came ordered by pre desc
@@ -446,6 +464,15 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	}
 	mres, merr := r.Match.RunExclusive(ctx, match.RunRequest{IDs: batch, Limit: len(batch)})
 	spent := mres.Ranked + mres.Failed
+	if errors.Is(merr, context.Canceled) {
+		// Quitting leaves the open reranks in the queue; the next start runs them.
+		for _, id := range batch {
+			if r.queued(context.WithoutCancel(ctx), fmt.Sprintf("rerank:%d", id)) {
+				spent++
+			}
+		}
+		spent = min(spent, res.Granted)
+	}
 	_ = r.budget().Release(context.WithoutCancel(ctx), res, res.Granted-spent)
 	rep.RerankCalls += spent
 	if errors.Is(merr, match.ErrBusy) {

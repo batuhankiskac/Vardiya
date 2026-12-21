@@ -263,14 +263,17 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 // ErrFetchRunning is returned when a fetch is already in progress.
 var ErrFetchRunning = i18n.NewError("svc.aFetchIsAlreadyRunning")
 
+// allFailed reports a run in which no source answered (offline).
+func allFailed(p model.FetchProgress) bool { return p.Total > 0 && p.Failed >= p.Total }
+
 // FetchAll starts fetching every company in the background.
 func (s *SourceService) FetchAll() error {
 	if err := s.ApplyPackDefaults(context.Background()); err != nil {
 		slog.Warn("pack defaults", "err", err)
 	}
 	return s.start(func(ctx context.Context) error {
-		_, err := s.collector.FetchAll(ctx)
-		if err == nil {
+		p, err := s.collector.FetchAll(ctx)
+		if err == nil && !allFailed(p) {
 			_ = s.store.SetSetting(context.Background(), settingLastFullFetch, model.FormatTime(time.Now()))
 		}
 		return err

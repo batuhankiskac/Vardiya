@@ -136,6 +136,36 @@
 | FE-21 | ProgramDetail.tsx | STATE | Track erased unsaved dates | fixed | browser check |
 | FE-22 | DateFields.tsx | STATE | Clearing one part of a date kept the old value | fixed | browser check |
 | R6-a | ProfilePage.tsx afterSave | CONC | Text typed while Save runs is overwritten | rejected | only with an artificial 400 ms save; the real one is a local file write |
+| AU-2 | autopilot.go, pipeline.go | ERR | A rejected provider key skipped every waiting posting for good | fixed | zz_bughunt_r7b_test.go (autopilot); extraction_provider_failed, migration 1222 |
+| AU-3 | autopilot.go | STATE | Extractions still in the queue counted as timed out after a restart | fixed | zz_bughunt_r7b_test.go (autopilot) |
+| AU-4 | autopilot.go | STATE | Quitting during a rerank refunded calls that the next start repeats | fixed | TestBughuntR7BQuitRefundsResumedCalls |
+| AU-5 | today.go, digest.go, store | STATE | Merged duplicates still counted in Today, the digest, scoring and extraction (class of ST-3) | fixed | zz_bughunt_r7b_test.go |
+| EM-14 | services/email.go | STATE | An old rejection closed a newer application to the same company | fixed | zz_bughunt_r7b_test.go (services); ResponseTarget.AppliedAt |
+| EM-15 | emailimport/response.go | CONTRACT | 'not able at this time to extend you an offer' read as an offer (regression of round 6) | fixed | TestBughuntR7ANegatedOffer |
+| EM-16 | emailimport/response.go | CONTRACT | Acknowledgements with an 'if your profile matches' invitation read as an interview | fixed | TestBughuntR7AInviteThenCondition, TestBughuntR7ATimeCondition |
+| EM-17 | emailimport/response.go | CONTRACT | Mail about other fraud-related jobs dropped as a warning | fixed | TestBughuntR7AFraudJobs |
+| EM-18 | services/email.go | CONC | Position of the old mailbox saved over a mailbox chosen during the check | fixed | zz_bughunt_r7b_test.go (services) |
+| EM-19 | services/email.go | ERR | Unreadable files left out without a word (dropped and picked files) | fixed | zz_bughunt_r7b_test.go (services) |
+| SV-7 | services/sources.go, onboarding.go | ERR | A fetch in which every source failed counted as a full fetch | fixed | zz_bughunt_r7b_test.go (services) |
+| SV-8 | services/sources_manage.go | STATE | The same board name on another platform replaced the first company | fixed | zz_bughunt_r7b_test.go (services) |
+| SV-9 | services/remind.go | ERR | The tray count froze when a notification failed | fixed | read only |
+| RM-1 | remind/remind.go | BND | A held back reminder announced '1 day left' on the last day | fixed | TestBughuntR7BLastDaySaysOneDayLeft |
+| ST-7 | store/savedsearch.go | STATE | Postings of a running fetch never got the 'new' badge of a view | fixed | zz_bughunt_r7b_test.go (store); last_viewed_id |
+| ST-8 | store/filter.go | BND | C++ in a company name or next to / and , not found; a lone + hid everything | fixed | zz_bughunt_r7a_test.go (store) |
+| SA-4 | salary/salary.go | CONTRACT | Pay read with the wrong period or replaced by a bonus (regression of round 6) | fixed | TestBughuntR7A (table) |
+| QU-3 | quality/quality.go | CONTRACT | Fees that are asked for passed as harmless (regression of round 6) | fixed | TestBughuntR7AFeeIsAsked, TestBughuntR7AFeeIsNotAsked |
+| PG-4 | programs/estimate.go | BND | An open-only window from last winter hid the next one (regression of round 6) | fixed | zz_bughunt_r7a_test.go (programs) |
+| SR-9 | sources/hackernews.go | CONTRACT | 'not remote, interns welcome' lost its internship mark | fixed | zz_bughunt_r7a_test.go (sources) |
+| FE-23 | AddCompanyDialog.tsx, collect.go | BND | Testing a board without postings blanked the whole app (null list) | fixed | TestBughuntR7ProbeEmptyBoard, browser check |
+| FE-24 | Onboarding.tsx | ERR | A failed provider test was hidden and the provider looked ready | fixed | browser check |
+| FE-25 | Onboarding.tsx, ImportDialog.tsx | STATE | Continue dropped the reviewed CV proposal | fixed | browser check |
+| FE-26 | InboxPage.tsx, App.tsx | STATE | A saved view switched 'Fits me' off for the session; a deleted view kept its filter | fixed | browser check |
+| FE-27 | CommandPalette.tsx | CONC | Enter opened a job of an earlier query | fixed | browser check |
+| FE-28 | EmailImportDialog.tsx | ERR | Files over the limit left out without a word | fixed | browser check |
+| FE-29 | AddUrlDialog.tsx | CONC | A cancelled address took over the reopened dialog | fixed | browser check |
+| FE-30 | QualityPanel.tsx | STATE | Hiding a duplicate copy changed nothing on screen | fixed | browser check |
+| FE-31 | SettingsPage, TypstSection, dialog, InboxPage, DateFields | STATE | Small ones: a provider test closed another form, a checkbox wiped the typed path, Escape closed two layers, Enter on a chip opened the job page, clearing the day lost the time | fixed | browser check |
+| FE-32 | AddCompanyDialog.tsx | CONTRACT | A company added during a fetch is fetched only in the next one; the message disappears at once | open (low) | browser check |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -166,6 +196,9 @@
 | Name folding drops + and # | 4 | use textnorm.SignedKey for titles and skills |
 | A whole record saved from a stale form | 1 | write only the edited fields |
 | SQLite LIKE on Turkish text | 1 | compare with vardiya_fold on both sides |
+| Aggregate query without the job_merges filter | 6 | rg 'FROM jobs' and check for job_merges |
+| Late async result applied after cancel or a new query | 4 | run/seq ref checked before every setState |
+| Go nil slice sent as null behind a TypeScript cast | 1 | no casts on binding results; tsc then reports the null |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -186,6 +219,7 @@
 | 4 | collect, sources, youthall, match, salary, autopilot | 13 | 13 fixed | 0 | 3 | 2 review children |
 | 5 | backup, llm CLI, profile import, doctext, programs | 11 | 11 fixed | 0 | 2 | 1 review child |
 | 6 | own fix diff, sources, programs, tracker, quality, insights, store, frontend | 32 | 31 fixed | 1 | 0 critical, 8 high | 4 reviewers |
+| 7 | round 6 diff, autopilot, remind, services, sources and settings screens, onboarding | 30 | 30 | 0 | 5 high | 3 reviewers |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

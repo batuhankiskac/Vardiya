@@ -105,19 +105,24 @@ var suspiciousRules = []rule{
 	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk \d+ ?(tl|dolar|usd).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit|network marketing|multi.?level marketing|\bmlm\b|earn \$?\d+.{0,25}(per|a|each) (day|hour|week).{0,30}(home|online)|work from home and earn|get rich|no experience (needed|required).{0,40}(earn|\$))\b`), "quality.sus.getRich"},
 }
 
-// benignFee matches a sentence that says the employer pays, or that no money is
-// asked for: benefits and fraud warnings, not a request.
-var benignFee = regexp.MustCompile(`(sirket|firma|tarafimiz|isveren|kurum|biz)\w*.{0,40}(karsila|oden)\w*|(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|(talep|kabul) (edilme|etme)\w*|iste(n)?me(z|mekte|yiz)\w*|alin?ma(z|mak)\w*|\b(never|not|don't|won't|doesn't) (ever )?(ask|charge|require|request|collect|demand)\b|\bno (registration|training|application|processing|admin) fees?\b`)
+// A fee that is mentioned but not asked for: the employer pays it, or the
+// posting says that there is none. Each pattern is tied to the fee itself.
+var (
+	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)`)
+	feeDenied   = regexp.MustCompile(`\b((talep|kabul) (edilmez|edilmemekte\w*|edilmeyecek\w*|etmez|etmeyiz|etmiyoruz|etmemekte\w*)|istenmez|istenmemekte\w*|istemez|istemeyiz|istemiyoruz|alinmaz|alinmamakta\w*|almiyoruz|almayiz|yoktur|yok|gerekmez|gerekmemekte\w*|(is|are) (not|never) (required|charged|asked|needed|requested))\b`)
+	feeNegated  = regexp.MustCompile(`\b(never|not|no|without|don't|won't|doesn't)\b[^,;]{0,45}$`)
+)
 
-// asks reports whether a sentence of text matches re without being benign.
+// asks reports whether text matches re in a clause that really asks for it.
 func asks(re *regexp.Regexp, text string) bool {
 	for _, loc := range re.FindAllStringIndex(text, -1) {
 		start := strings.LastIndexAny(text[:loc[0]], ".!?\n") + 1
 		end := len(text)
-		if i := strings.IndexAny(text[loc[1]:], ".!?\n"); i >= 0 {
+		if i := strings.IndexAny(text[loc[1]:], ".!?,;\n"); i >= 0 {
 			end = loc[1] + i
 		}
-		if !benignFee.MatchString(text[start:end]) {
+		before, clause := text[start:loc[0]], text[loc[0]:end]
+		if !feeEmployer.MatchString(clause) && !feeEmployer.MatchString(before+clause) && !feeDenied.MatchString(clause) && !feeNegated.MatchString(before) {
 			return true
 		}
 	}

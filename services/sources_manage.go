@@ -98,6 +98,9 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	if err != nil {
 		return "", err
 	}
+	if have, err := s.store.Company(ctx, co.Slug); err == nil && have.ATS != co.ATS {
+		co.Slug += "-" + string(co.ATS) // the same board name on another platform
+	}
 	if err := s.store.AddUserCompany(ctx, co); err != nil {
 		if errors.Is(err, store.ErrBadSource) {
 			return "", errors.New("bu pano zaten ekli")
