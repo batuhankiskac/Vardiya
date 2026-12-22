@@ -210,8 +210,8 @@ func salaryText(m map[string]any) string {
 	}
 	amount := func(k string) string {
 		s := str(val[k])
-		if strings.Trim(s, "0.,") == "" {
-			return ""
+		if !strings.ContainsAny(s, "123456789") {
+			return "" // zero, or words ("Competitive")
 		}
 		return s
 	}

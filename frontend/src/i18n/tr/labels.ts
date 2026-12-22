@@ -177,7 +177,7 @@ export default {
     self_employed: "Kendi işim",
   },
   theme: { system: "Sistem", light: "Açık", dark: "Koyu" },
-  salaryPeriod: { month: "ay", year: "yıl", hour: "saat", day: "gün" },
+  salaryPeriod: { month: "ay", year: "yıl", hour: "saat", day: "gün", week: "hafta" },
   salaryNet: "net",
   salaryGross: "brüt",
 };

@@ -176,7 +176,7 @@ export default {
     self_employed: "Self-employed",
   },
   theme: { system: "System", light: "Light", dark: "Dark" },
-  salaryPeriod: { month: "month", year: "year", hour: "hour", day: "day" },
+  salaryPeriod: { month: "month", year: "year", hour: "hour", day: "day", week: "week" },
   salaryNet: "net",
   salaryGross: "gross",
 } satisfies Messages<typeof trLabels>;

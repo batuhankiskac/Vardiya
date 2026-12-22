@@ -175,7 +175,7 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 			AND NOT (o.source = ?1 AND o.company_slug = ?2 AND o.source_id IN (SELECT value FROM json_each(?3)))
 			AND (o.active = 1 OR o.last_seen_at >= s.last_seen_at))
 		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?4)
-		ORDER BY j.user_state = 'new', j.id LIMIT 1`,
+		ORDER BY j.user_state = 'hidden', j.user_state = 'new', j.id LIMIT 1`,
 		string(j.Source), j.CompanySlug, mustJSON(own), j.CanonicalKey).Scan(&id, &key, &title, &state, &fieldSrc)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && listed[key] {
 		return nil
@@ -230,6 +230,15 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 	}
 	if !fresh {
 		return nil
+	}
+	if src["salary_text"] == SrcLLM {
+		delete(src, "salary_text")
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = '', field_src = ? WHERE id = ?`, encodeFieldSrc(src), id); err != nil {
+			return err
+		}
+		if _, err := writeSalary(ctx, tx, id, ""); err != nil {
+			return err
+		}
 	}
 	// What the user corrected by hand stays.
 	var reqs string

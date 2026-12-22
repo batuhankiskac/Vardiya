@@ -160,7 +160,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Prop
               <div key={d.factId}>
                 {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[12px] font-semibold text-muted">{bv.item}</div>}
                 <div className={cn("rounded-sm border bg-paper p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
-                  <div className="mb-1 flex items-center gap-1.5">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
                     <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
                     {bv?.generated && !bv.edited && <Badge tone="outline">{t("applications.cv.rewritten")}</Badge>}
                     {bv?.edited && <Badge tone="neutral">{t("applications.shared.edited")}</Badge>}

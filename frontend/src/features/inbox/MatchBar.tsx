@@ -138,7 +138,7 @@ export function MatchBar({ filter, setFilter, progress, active, profile, selecte
         <Checkbox
           checked={(filter.minScore ?? 0) > 0}
           onChange={(on) => setFilter({ ...filter, minScore: on ? threshold : 0 } as model.JobFilter)}
-          label={t("inbox.match.onlyFit", { n: threshold })}
+          label={t("inbox.match.onlyFit", { n: filter.minScore || threshold })}
         />
         <Checkbox checked={!!filter.hideFilteredOut} onChange={(on) => setFilter({ ...filter, hideFilteredOut: on } as model.JobFilter)} label={t("inbox.match.hideFiltered")} />
       </div>

@@ -63,10 +63,15 @@ func init() {
 	}
 }
 
+// URIPath escapes a file path for a SQLite "file:" URI.
+func URIPath(p string) string {
+	return strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(p)
+}
+
 // Open opens (creating if needed) the database at path and migrates it.
 // Use ":memory:" for tests.
 func Open(path string) (*Store, error) {
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	dsn := "file:" + URIPath(path) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	if path != ":memory:" {
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}

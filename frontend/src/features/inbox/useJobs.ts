@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { JobService, model } from "../../lib/api";
+import { errText } from "../../lib/errors";
 
 const PAGE = 200;
 /** The store returns at most this many rows per call. */
@@ -61,7 +62,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
         setFacets(res.facets);
         setError("");
       })
-      .catch((e) => my === seq.current && setError(String(e)))
+      .catch((e) => my === seq.current && setError(errText(e)))
       .finally(() => my === seq.current && setLoading(false));
   }, [filter]);
 
@@ -80,7 +81,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
         });
         setTotal(res.total);
       })
-      .catch((e) => my === seq.current && setError(String(e)))
+      .catch((e) => my === seq.current && setError(errText(e)))
       .finally(() => {
         loadingMore.current = false;
         if (my !== seq.current) setDiscarded((n) => n + 1);

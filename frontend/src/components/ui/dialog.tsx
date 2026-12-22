@@ -22,7 +22,11 @@ export function Dialog({ open, title, onClose, children, className }: DialogProp
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="anim-fade fixed inset-0 z-50 flex items-start justify-center bg-[var(--scrim)] pt-[12vh]" onMouseDown={onClose}>
+    // Scrolls when the dialog is taller than the window; a press on the scrollbar must not close it.
+    <div
+      className="anim-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[var(--scrim)] pt-[12vh] pb-4"
+      onMouseDown={(e) => e.clientX < e.currentTarget.clientWidth && onClose()}
+    >
       <div
         role="dialog"
         aria-modal="true"

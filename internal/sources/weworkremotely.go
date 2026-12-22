@@ -22,7 +22,8 @@ type WeWorkRemotely struct {
 func (w *WeWorkRemotely) ATS() model.ATS { return model.ATSWeWorkRemotely }
 
 type wwrFeed struct {
-	Items []struct {
+	XMLName xml.Name `xml:"rss"`
+	Items   []struct {
 		Title       string `xml:"title"`
 		Region      string `xml:"region"`
 		Category    string `xml:"category"`

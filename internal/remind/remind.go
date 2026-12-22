@@ -222,7 +222,17 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 // follow-ups: the "Bugün: N hatırlatma" figure.
 func TodayCount(jobs []model.TrackedJob, now time.Time) int {
 	y, m, d := now.Date()
-	n := len(tracker.FollowUpNotices(jobs, now))
+	n := 0
+	for _, f := range tracker.FollowUpNotices(jobs, now) {
+		// "followup:<id>:<appliedAt>:<days>": due today only on the milestone's own date.
+		parts := strings.SplitN(f.Key, ":", 3)
+		i := strings.LastIndex(parts[2], ":")
+		days, _ := strconv.Atoi(parts[2][i+1:])
+		due := model.ParseTime(parts[2][:i]).Add(time.Duration(days) * 24 * time.Hour).In(now.Location())
+		if dy, dm, dd := due.Date(); dy == y && dm == m && dd == d {
+			n++
+		}
+	}
 	for _, it := range tracker.Items(jobs) {
 		at := model.ParseTime(it.At).In(now.Location())
 		if ay, am, ad := at.Date(); ay == y && am == m && ad == d {

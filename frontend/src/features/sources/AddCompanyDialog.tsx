@@ -6,6 +6,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { addableATS } from "../../lib/labels";
+import { errText } from "../../lib/errors";
 import { useT } from "../../i18n";
 
 interface Probe {
@@ -47,12 +48,13 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
         setProbe({ ...r, sample: r.sample ?? [] });
         setTestedKey(key);
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
   };
 
   const add = () => {
     setBusy(true);
+    setError("");
     SourceService.AddCompany(name.trim(), ats as model.ATS, board.trim(), ats === "lever" ? region : "")
       .then((slug) => {
         setName("");
@@ -61,7 +63,7 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
         onAdded(slug);
         onClose();
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
   };
 

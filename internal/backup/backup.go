@@ -549,7 +549,7 @@ func removeVariants(dataDir string) error {
 // checkDB opens the staged database read-only and verifies it is a Vardiya
 // database that passes SQLite's integrity check.
 func checkDB(p string) error {
-	db, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
+	db, err := sql.Open("sqlite", "file:"+store.URIPath(p)+"?mode=ro")
 	if err != nil {
 		return err
 	}
@@ -566,7 +566,7 @@ func checkDB(p string) error {
 }
 
 func snapshotInfo(ctx context.Context, p string) (schema, jobs int) {
-	db, err := sql.Open("sqlite", "file:"+p+"?mode=ro")
+	db, err := sql.Open("sqlite", "file:"+store.URIPath(p)+"?mode=ro")
 	if err != nil {
 		return 0, 0
 	}

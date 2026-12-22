@@ -224,7 +224,7 @@ type Job struct {
 	SalaryMin      *float64  `json:"salaryMin"`
 	SalaryMax      *float64  `json:"salaryMax"`
 	SalaryCurrency string    `json:"salaryCurrency"` // TRY | EUR | USD | GBP
-	SalaryPeriod   string    `json:"salaryPeriod"`   // month | year | hour | day
+	SalaryPeriod   string    `json:"salaryPeriod"`   // month | year | hour | day | week
 	SalaryNet      *bool     `json:"salaryNet"`
 	Language       string    `json:"language"` // tr | en | other
 	FirstSeenAt    string    `json:"firstSeenAt"`

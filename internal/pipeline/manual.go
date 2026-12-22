@@ -59,7 +59,7 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 		return res, err
 	}
 
-	n, qerr := p.EnqueueExtraction(ctx, ids, false, 10)
+	n, qerr := p.EnqueueExtraction(ctx, []int64{res.JobID}, false, 10)
 	switch {
 	case qerr != nil && llm.IsPermanent(qerr):
 		res.Warning = i18n.L("pipeline.addedNoProvider")

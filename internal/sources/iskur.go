@@ -80,7 +80,11 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 		if err != nil {
 			return Result{}, err
 		}
-		for _, row := range parseISKURSearch(string(body)) {
+		rows := parseISKURSearch(string(body))
+		if _, ok := parseISKURForm(string(body)); !ok && len(rows) == 0 {
+			return Result{}, errNoList
+		}
+		for _, row := range rows {
 			if seen[row.ID] {
 				continue
 			}
@@ -99,7 +103,7 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 				DeadlineAt:     parseDotDateTRT(row.Deadline),
 			}
 			known := req.Known[rj.SourceID]
-			matches := MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText)
+			matches := MatchKeywords(req.Company.Keywords, rj.Title) // as the collector does
 			if !known && matches {
 				if len(fresh) >= limit {
 					// Leave beyond-cap new postings unknown until a later run:

@@ -177,6 +177,13 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 		rep.Notes = append(rep.Notes, i18n.L("autopilot.note.fillProfile"))
 		return nil
 	}
+	// Copies the user merged since they entered the funnel: the kept posting stands for them.
+	if _, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = ?, updated_at = ?
+		WHERE stage IN ('new','candidate','extracting','ready','ranked') AND (stage <> 'ranked' OR notified_at = '')
+		AND job_id IN (SELECT job_id FROM job_merges)`,
+		StageSkipped, i18n.L("autopilot.skip.notNew"), model.FormatTime(r.Now())); err != nil {
+		return err
+	}
 	if err := r.discover(ctx, cfg, rep); err != nil {
 		return err
 	}
@@ -538,6 +545,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 			}
 		}
 		spent = min(spent, res.Granted)
+		mres.Aborted = true // the rest of the batch was not judged
 	}
 	_ = r.budget().Release(context.WithoutCancel(ctx), res, res.Granted-spent)
 	rep.RerankCalls += spent
@@ -715,6 +723,7 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT
 		(SELECT COUNT(*) FROM autopilot_jobs WHERE stage IN ('new','candidate','extracting','ready') OR (stage = 'ranked' AND notified_at = ''))
 		+ (SELECT COUNT(*) FROM jobs j WHERE ? <> '' AND j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		   AND j.id NOT IN (SELECT job_id FROM job_merges)
 		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))`, cfg.EnabledAt, cfg.EnabledAt).Scan(&n)
 	return n > 0
 }

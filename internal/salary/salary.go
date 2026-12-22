@@ -105,12 +105,12 @@ var (
 	reHour  = regexp.MustCompile(`saatlik|/\s*(hr|h|hour|saat)\b|per hour|an hour|hourly|\bph\b`)
 	reDay   = regexp.MustCompile(`gunluk|/\s*(day|gun)\b|per day|daily|yevmiye`)
 	reYear  = regexp.MustCompile(`yillik|/\s*(yr|year|yil)\b|per year|annual|annum|yearly|yilda|\bp\.?a\.?\b`)
-	reWeek  = regexp.MustCompile(`haftalik|/\s*(week|wk|hafta)\b|per week|a week|weekly`)
+	reWeek  = regexp.MustCompile(`haftalik|/\s*(week|wk|w|hafta)\b|per week|a week|weekly|\bp/?w\b`)
 	reMonth = regexp.MustCompile(`aylik|/\s*(mo|month|ay)\b|per month|monthly|a month`)
 
 	// A weekly rhythm is the pay period only next to the amount: postings also
 	// state weekly hours ("haftalık 45 saat", "40 hours per week").
-	reWeekBefore = regexp.MustCompile(`^\s*((maas|ucret|pay|salary|wage|rate|net|brut|gross|tl|try|eur|usd|gbp|₺|\$|€|£)[a-z]*[\s:=]*)*$`)
+	reWeekBefore = regexp.MustCompile(`^\s*((maas|ucret|odeme|kazanc|pay|salary|wage|rate|range|net|brut|gross|tl|try|eur|usd|gbp|₺|\$|€|£)[a-z]*[\s:=]*)*$`)
 	reHoursPer   = regexp.MustCompile(`(hours?|hrs?|h|days?|times)\s*$`)
 	reWeekHours  = regexp.MustCompile(`^\s*(\d+|hours?|saat|calisma|mesai|izin|tatil|working|off)\b`)
 
@@ -276,7 +276,7 @@ func nearestPeriod(f string, start, end int) string {
 		}
 	}
 	for _, loc := range reWeek.FindAllStringIndex(f, -1) {
-		if loc[0] >= end && reDirect.MatchString(f[end:loc[0]]) && !reWeekHours.MatchString(f[loc[1]:]) ||
+		if loc[0] >= end && reDirect.MatchString(strings.NewReplacer("(", " ", "paid", " ").Replace(f[end:loc[0]])) && !reWeekHours.MatchString(f[loc[1]:]) ||
 			loc[1] <= start && !reHoursPer.MatchString(f[:loc[0]]) && reWeekBefore.MatchString(f[loc[1]:start]) {
 			if d := max(start-loc[1], loc[0]-end); d < dist {
 				best, dist = Week, d

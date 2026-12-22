@@ -142,10 +142,10 @@ func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result,
 			// An empty description keeps the stored call text; the summary
 			// alone would overwrite it.
 			summaries[len(res.Jobs)], rj.DescriptionHTML = rj.DescriptionHTML, ""
-			if req.Thin[id] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.Department, turu) {
+			if req.Thin[id] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department, turu) {
 				retry = append(retry, len(res.Jobs))
 			}
-		} else if it.IlanTipi != kkTypeLinkOut && MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.Department, turu) {
+		} else if it.IlanTipi != kkTypeLinkOut && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department, turu) {
 			if len(fresh) >= limit {
 				// Leave beyond-cap new postings unknown until a later run:
 				// storing them without their text would make them Known and

@@ -347,7 +347,11 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 			return Result{}, err
 		}
 		read++
-		for _, card := range parseSecretCVList(string(body)) {
+		cards := parseSecretCVList(string(body))
+		if len(cards) == 0 && path == secretCVDefaultQueries[0] {
+			return Result{}, errNoList // the general listing is never empty
+		}
+		for _, card := range cards {
 			if seen[card.ID] {
 				continue
 			}
@@ -361,7 +365,7 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 				LocationText: card.Location,
 			}
 			known := req.Known[rj.SourceID]
-			matches := MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText)
+			matches := MatchKeywords(req.Company.Keywords, rj.Title) // as the collector does
 			if !known && matches {
 				if len(fresh) >= limit {
 					// Keep beyond-cap new postings out of the listing: if they

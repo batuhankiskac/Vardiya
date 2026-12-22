@@ -274,9 +274,12 @@ func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, erro
 	}
 	e.running = true
 	e.userCancelled = false
+	ctx, cancel := context.WithCancel(ctx)
+	e.cancel = cancel
 	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
 	e.mu.Unlock()
 	defer func() {
+		cancel()
 		e.mu.Lock()
 		e.running = false
 		e.mu.Unlock()
@@ -284,7 +287,9 @@ func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, erro
 	res, err := e.Execute(ctx, req)
 	e.publish(func(p *model.MatchProgress) {
 		p.Active, p.Phase, p.Current = false, "done", ""
-		if err != nil {
+		if errors.Is(err, context.Canceled) {
+			p.Summary = i18n.L("match.progress.stopped")
+		} else if err != nil {
 			p.LastError, p.Summary = err.Error(), i18n.L("match.progress.failed", err.Error())
 		} else {
 			p.Summary = res.Summary()

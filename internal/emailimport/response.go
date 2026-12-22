@@ -352,18 +352,34 @@ var (
 // "only shortlisted candidates ...", "if you need to cancel or reschedule ...",
 // notification settings. negated reports a declined offer or invitation.
 func signalText(s string) (norm string, negated bool) {
-	var sb strings.Builder
-	sb.WriteByte(' ')
+	kept := []string{" "}
+	declined := map[int]bool{}
 	for _, sent := range reSentenceEnd.Split(s, -1) {
 		n := normWords(sent)
 		w := strings.Fields(n)
 		if len(w) == 0 || isBoilerplate(n, w) {
 			continue
 		}
-		negated = negated || reNegated.MatchString(n) || declines(w)
-		sb.WriteString(n[1:])
+		no, offer := declines(w)
+		negated = negated || reNegated.MatchString(n) || no && !offer
+		if no && offer {
+			declined[len(kept)] = true
+		}
+		kept = append(kept, n[1:])
 	}
-	return sb.String(), negated
+	norm = strings.Join(kept, "")
+	if len(declined) > 0 && !negated {
+		// "We are pleased to offer you the job. We cannot offer this role
+		// remotely.": next to an offer or an invitation it is a limit.
+		var rest strings.Builder
+		for i, n := range kept {
+			if !declined[i] {
+				rest.WriteString(n)
+			}
+		}
+		negated = !offerSignal(rest.String(), " ") && !interviewSignal(rest.String())
+	}
+	return norm, negated
 }
 
 func isConditional(norm string) bool {
@@ -469,8 +485,9 @@ func ifSelected(w []string) bool {
 
 // declines reports a negated offer or invitation: "we are not able at this
 // time to extend you an offer". Idioms ("couldn't be happier to", "can't wait
-// to") and a new clause end the search.
-func declines(w []string) bool {
+// to") and a new clause end the search. offer: what is declined is named after
+// the verb "offer".
+func declines(w []string) (no, offer bool) {
 	near := func(from int, word string) bool {
 		for j := from; j < len(w) && j <= from+5; j++ {
 			if strings.HasPrefix(w[j], word) {
@@ -487,7 +504,7 @@ func declines(w []string) bool {
 	}
 	for i, t := range w {
 		if t == "if" || t == "should" {
-			return false // "if you cannot make it, we can offer another slot"
+			return false, false // "if you cannot make it, we can offer another slot"
 		}
 		neg := t == "not" || t == "unable" || t == "cannot"
 		if t == "t" && i > 0 {
@@ -506,24 +523,24 @@ func declines(w []string) bool {
 				break scan
 			case "extend", "extending", "make", "making":
 				if near(j+1, "offer") {
-					return true
+					return true, false
 				}
 			case "offer", "offering":
 				if offersJob(w[j+1:]) {
-					return true
+					return true, true
 				}
 			case "selected", "shortlisted", "chosen":
 				if (w[j-1] == "been" || j == i+1) && !aboutOthers(w[:i]) {
-					return true
+					return true, false
 				}
 			case "invite", "inviting", "invited":
 				if near(j+1, "interview") {
-					return true
+					return true, false
 				}
 			}
 		}
 	}
-	return false
+	return false, false
 }
 
 // offersJob reports whether the words after "offer" name the job itself: "you
@@ -539,8 +556,8 @@ func offersJob(w []string) bool {
 			break
 		}
 	}
-	return !hasWord(w, "interview", "parking", "car", "visa", "sponsorship", "relocation", "accommodation", "housing") &&
-		hasWord(w, "position", "role", "job", "employment", "contract", "internship", "traineeship", "place", "spot", "seat", "opportunity", "offer")
+	return !hasWord(w, "slot", "parking", "car", "visa", "sponsorship", "relocation", "accommodation", "housing") &&
+		hasWord(w, "position", "role", "job", "employment", "contract", "internship", "traineeship", "place", "spot", "seat", "opportunity", "offer", "interview", "consideration", "anything")
 }
 
 // aboutOthers: the words before a negation make other candidates its subject

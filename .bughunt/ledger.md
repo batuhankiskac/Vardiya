@@ -309,6 +309,34 @@
 | FE-68 | InterviewDialog | STATE | Practice answers were lost when another job was opened | fixed | scratch browser harness, case B7 |
 | FE-69 | ProfilePage | STATE | "Load example" on the YAML tab did not show the example | fixed | scratch browser harness, case B9, D2 |
 | FE-70 | TrackingBox | CONTRACT | In the side panel the date fields lay over the contact field and squeezed the next step to a few letters | fixed | real app in server mode, screenshot |
+| SV-19 | store ListJobs company filter | CONTRACT | Regression of SV-18: saved views holding a board slug that differs from the employer name were empty | fixed | zz_bughunt_r13a_test.go |
+| EM-29 | emailimport response.go | BND | EM-28 was incomplete: rejections worded as a declined offer or interview were missed | fixed | zz_bughunt_r13a_test.go |
+| EM-30 | emailimport response.go | BND | Regression of EM-28: an invitation naming a limit ("unable to offer other slots") read as a rejection | fixed | zz_bughunt_r13a_test.go |
+| QU-9 | quality.go | BND | Regression of QU-8: "no fee is asked" after a paid fee hid the fee | fixed | zz_bughunt_r13a_test.go |
+| WF-14 | webfetch rawjob.go | BND | Regression of WF-13: a JSON-LD deadline at midnight or 23:59 UTC landed on the wrong day | fixed | zz_bughunt_r13a_test.go |
+| SA-12 | migration 1233 | STATE | Pay stored before SA-9 to SA-11 kept its wrong figures | fixed | zz_bughunt_r13a_test.go |
+| WF-15 | webfetch jsonld.go | BND | Regression of WF-12: pay text without any digit was stored as the salary | fixed | zz_bughunt_r13a_test.go |
+| CO-14 | collect normalize.go | BND | Regression of CO-13: "Contract / Procurement" titles read as contract work | fixed | zz_bughunt_r13a_test.go |
+| SA-13 | salary.go | BND | SA-10 was incomplete: p/w, pw and "a week" read as monthly pay | fixed | zz_bughunt_r13a_test.go |
+| SA-14 | i18n labels | CONTRACT | Weekly pay had no unit label in the UI | fixed | zz_bughunt_r13a_test.go, tsc |
+| ST-25 | store followRetitle | STATE | Regression of ST-21: the rename could go to the hidden copy instead of the applied one | fixed | zz_bughunt_r13a_test.go |
+| ST-26 | store followRetitle | STATE | A rename kept the pay read from the old text | fixed | zz_bughunt_r13a_test.go |
+| PL-5 | pipeline manual.go, emailadd.go | STATE | Regression of PL-4: the extraction was queued for the merged copy, not the kept job | fixed | zz_bughunt_r13a_test.go |
+| CO-15 | collect fetchOne | ERR | A board whose postings all lost their title or link (renamed field) counted as empty: every job of the company closed, source green | fixed | zz_bughunt_r13b_test.go |
+| SR-19 | secretcv, iskur, kariyerkapisi | CONTRACT | Detail slots were given to postings whose employer or city matched the keyword; the collector dropped them on every run and real matches never arrived | fixed | zz_bughunt_r13b_test.go (SecretCV run, the other two by the same change) |
+| SR-20 | secretcv, iskur, weworkremotely, declarative rss | ERR | A maintenance page with status 200 counted as a good empty fetch | fixed | zz_bughunt_r13b_test.go |
+| SR-21 | smartrecruiters | CONC | List pages were read minutes apart: a posting taken down in between hid another one, whose job was closed | fixed | zz_bughunt_r13b_test.go |
+| MT-8 | match RunExclusive | CONC | Stop had no effect on a scoring run started by the autopilot | fixed | zz_bughunt_r13b_test.go |
+| AU-10 | autopilot | STATE | AU-5 was incomplete: copies merged while in the funnel were scored and announced | fixed | zz_bughunt_r13b_test.go |
+| RM-2 | remind TodayCount | BND | Every application without an answer counted as a reminder "today" for ever | fixed | zz_bughunt_r13b_test.go |
+| ST-27 | store Open, backup | BND | A data folder containing # or % opened another file or none | fixed | zz_bughunt_r13b_test.go |
+| FE-71 | ProgramDetail | CONTRACT | The year select of the closing date lay outside the panel | fixed | real app in server mode at 960 px, layout audit |
+| FE-72 | SourceRow | CONTRACT | Settings and "Fetch now" were off screen in narrow windows | fixed | real app in server mode at 960 px, layout audit |
+| FE-73 | CvTab | CONTRACT | Move-down and delete buttons of a bullet were cut off in narrow windows | fixed | real app in server mode at 960 px, layout audit |
+| FE-74 | profile Skills | CONTRACT | The aliases field shrank to 18 px in narrow windows | fixed | real app in server mode at 960 px, layout audit |
+| FE-75 | Dialog | CONTRACT | A dialog taller than the window could not be scrolled: Save of the source settings was out of reach at 960x600 | fixed | real app in server mode at 960 px, layout audit |
+| FE-76 | MatchBar | STATE | "Only what fits" showed the new threshold while the old one was applied | fixed | by reading |
+| FE-77 | Sources, AddCompanyDialog, useJobs | ERR | Errors were shown with a raw "Error:" prefix and an old one stayed during a retry | fixed | by reading |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -354,6 +382,8 @@
 | Mounted screens that never look again when they are shown | 4 | active prop; reload on return |
 | Company slug used as the employer (continued) | 4 | store.EmployerSlug (name) |
 | A fix for one wording breaks its neighbours | 6 | positive and negative table per rule |
+| A 200 answer of the wrong shape counted as an empty source | 6 | an empty result needs positive evidence: list, form, root element or usable items |
+| Controls out of reach in the smallest window | 5 | layout audit of every screen and dialog at 960x600 |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -380,6 +410,7 @@
 | 10 | round 9 diff, tracker, remind, collect, ATS adapters, youthall, cv import, less-read screens, charset, long fuzz runs | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers |
 | 11 | round 10 diff, main.go, random store sequences, end-to-end journeys, llm, apply, profile, settings, wizard; full -race | 26 | 26 | 0 | 0 critical, 3 high | 2 reviewers + main |
 | 12 | round 11 diff, random store/apply/profile/reminder models, fuzzing, real app in server mode | 31 | 31 | 0 | 0 critical, 2 high | 3 reviewers + main |
+| 13 | round 12 diff, mutated source fixtures, moving clock, backup/upgrade model, match and autopilot state machines, layout audit | 28 | 28 | 0 | 0 critical, 2 high | 2 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

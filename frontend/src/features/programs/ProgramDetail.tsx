@@ -78,7 +78,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
             {it.window.confidence !== "verified" && it.window.source && (
               <p className="mt-0.5 text-[12px] text-muted">{t("programs.detail.windowSource", { source: it.window.source })}</p>
             )}
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <DateSelect key={`open-${p.id}`} value={open} onChange={setOpen} label={t("programs.detail.opens")} />
               <span className="text-muted">–</span>
               <DateSelect key={`close-${p.id}`} value={close} onChange={setClose} label={t("programs.detail.deadline")} />

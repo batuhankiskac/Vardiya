@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, AlertCircle, Plus } from "lucide-react";
 import { confirmAction } from "../../lib/confirm";
 import { SourceService, model, type YouthallInfo } from "../../lib/api";
+import { errText } from "../../lib/errors";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
@@ -37,7 +38,7 @@ export function SourcesPage({ progress, active }: Props) {
         setRows(r ?? []);
         setError("");
       })
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errText(e)));
   }, []);
 
   // Reload on mount and after every company finishes (progress.done moves).
@@ -58,22 +59,22 @@ export function SourcesPage({ progress, active }: Props) {
   const changeHours = (v: string) => {
     const n = Number(v);
     setHours(n);
-    SourceService.SetAutoRefreshHours(n).catch((e) => setError(String(e)));
+    SourceService.SetAutoRefreshHours(n).catch((e) => setError(errText(e)));
   };
 
   const toggle = (slug: string, enabled: boolean) =>
     SourceService.SetSourceEnabled(slug, enabled)
       .then(load)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errText(e)));
 
   const remove = async (r: model.SourceStatus) => {
     if (!(await confirmAction(t("sources.page.confirmRemove", { name: r.company.name }), t("common.delete")))) return;
     SourceService.RemoveCompany(r.company.slug)
       .then(load)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errText(e)));
   };
 
-  const start = (fn: () => Promise<void>) => fn().catch((e) => setError(String(e)));
+  const start = (fn: () => Promise<void>) => fn().catch((e) => setError(errText(e)));
 
   const running = progress.running;
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;

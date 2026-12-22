@@ -390,6 +390,8 @@ func rssItems(body []byte) ([]declItem, error) {
 			if len(stack) > 0 {
 				p := stack[len(stack)-1]
 				p.kids = append(p.kids, n)
+			} else if strings.EqualFold(n.name, "html") {
+				return nil, i18n.Errorf("sources.decl.notXml") // an error or maintenance page
 			}
 			stack = append(stack, n)
 		case xml.CharData:

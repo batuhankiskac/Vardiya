@@ -96,7 +96,7 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 
 	if res.Fetched {
 		// Only pages with real text are worth an LLM call.
-		if _, qerr := p.EnqueueExtraction(ctx, ids, false, 10); qerr != nil && !llm.IsPermanent(qerr) {
+		if _, qerr := p.EnqueueExtraction(ctx, []int64{res.JobID}, false, 10); qerr != nil && !llm.IsPermanent(qerr) {
 			return res, qerr
 		}
 	}

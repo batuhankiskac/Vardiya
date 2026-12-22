@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -282,6 +283,10 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		return 0, 0, c.store.TouchCompany(ctx, co.Slug, startedAt)
 	}
 
+	if len(res.Jobs) > 0 && !slices.ContainsFunc(res.Jobs, func(r sources.RawJob) bool { return r.Title != "" && r.URL != "" }) {
+		// A changed format, not an empty board: going on would close every job.
+		return 0, 0, i18n.Errorf("sources.decl.noUsableItems")
+	}
 	jobs := make([]model.Job, 0, len(res.Jobs))
 	for _, r := range res.Jobs {
 		if r.Title == "" || r.URL == "" {
