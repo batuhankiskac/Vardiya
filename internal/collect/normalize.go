@@ -135,7 +135,7 @@ var (
 	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
 	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
 	// reContractSure: "contract" alone may be the field of work ("Contract Manager").
-	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract ?([-–—,:)|\]]|$)|^contractor ?[-–—:|]`)
+	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract(or)? ?([-–—,:)|\]]|$)|\b\d+[ -]?(week|month|year)s?[ -]contract\b`)
 )
 
 // ClassifyEmployment decides the employment type. Title keywords win for the
@@ -271,7 +271,7 @@ var knownCities = map[string]cityInfo{
 	"toronto": {"Toronto", "CA"}, "vancouver": {"Vancouver", "CA"}, "montreal": {"Montreal", "CA"},
 	"singapore": {"Singapore", "SG"}, "tokyo": {"Tokyo", "JP"}, "seoul": {"Seoul", "KR"}, "sydney": {"Sydney", "AU"}, "melbourne": {"Melbourne", "AU"},
 	"bangalore": {"Bangalore", "IN"}, "bengaluru": {"Bangalore", "IN"}, "hyderabad": {"Hyderabad", "IN"}, "pune": {"Pune", "IN"},
-	"sao paulo": {"São Paulo", "BR"}, "mexico city": {"Mexico City", "MX"}, "buenos aires": {"Buenos Aires", "AR"},
+	"sao paulo": {"São Paulo", "BR"}, "são paulo": {"São Paulo", "BR"}, "mexico city": {"Mexico City", "MX"}, "buenos aires": {"Buenos Aires", "AR"},
 }
 
 // countryNames maps folded country names / codes to ISO-2.
@@ -387,12 +387,16 @@ func countryAfter(location, city string) (name, country string) {
 // rePlacePrefix: words before a city that are no part of its name.
 var rePlacePrefix = regexp.MustCompile(`^(office|greater|central|downtown|remote|hybrid|onsite|near|in|city of|metro|north|south|east|west)\b`)
 
+// reWorkMode: the work mode written before or after a country.
+var reWorkMode = regexp.MustCompile(`^(fully )?(remote|hybrid|uzaktan|hibrit)( (in|within|from))?:?( the)? |,? (remote|hybrid|only|based)$`)
+
 // countryIn finds a country name in folded location text.
 func countryIn(fl string) string {
 	for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
 		return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
 	}) {
-		if cc, ok := countryNames[strings.TrimSpace(part)]; ok && len(strings.TrimSpace(part)) > 2 {
+		// "Remote - US", "US Remote", "Remote in Canada"
+		if cc, ok := countryNames[reWorkMode.ReplaceAllString(strings.TrimSpace(part), "")]; ok {
 			return cc
 		}
 	}

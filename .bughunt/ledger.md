@@ -487,6 +487,62 @@
 | CO-21 | collect normalize.go | BND | "6 month contract - Data Analyst" became full time on a board that says so (worse than main) | fixed | zz_bughunt_r18b_test.go |
 | AP-41 | apply validate.go | BND | "2024'ten" was read as the number ten; "1 yıl" was not supported by "one year" | fixed | zz_bughunt_r18b_test.go |
 | QU-15 | quality | BND | Honest postings (cashier, salary to a bank account, Bitcoin company) were flagged | fixed | zz_bughunt_r18b_test.go |
+| FS-1 | internal/profile, internal/backup | CONC | Windows: a file open for reading cannot be replaced, and one being replaced cannot be opened. A profile save or a backup that met another reader failed with a sharing violation (CI run on main) | fixed (medium) | internal/fsx waits up to 2 s for such errors; fsx_test.go, TestBughuntR15BChaos now also checks that every save succeeds |
+| BK-19 | backup.go (Export) | CONC | A letter file or profile variant removed while a backup runs made the whole backup fail | fixed (medium) | internal/backup/zz_bughunt_r19_test.go |
+| TS-1 | services/zz_bughunt_r15b_test.go | RES | "goroutines 2 -> 98" are the test servers and stores of 12 worlds, closed only at the end of the test; no app leak | rejected as an app bug; the test closes each world and asserts <= base+5 | 2 -> 3 |
+| CI-1 | .github/workflows/ci.yml | CONTRACT | linux-core failed on main since internal/e2e tests import services (Wails) without cgo | fixed (medium) | built with -tags server |
+| SEC-1 | llm cli.go runOpenCode | SEC | The adapter named no allowed tools | fixed (critical; details in the report to the owner) | internal/llm/zz_bughunt_r20_sec_test.go |
+| SEC-2 | llm cli_more.go runGrok | SEC | The adapter's tool list was incomplete | fixed (medium) | internal/llm/zz_bughunt_r20_sec_test.go |
+| SEC-3 | services/email.go | SEC | The stored mailbox password was sent to whatever server the settings name, also after a change of the server or an imported backup | fixed (medium) | password bound to its host; services/zz_bughunt_r20_sec_test.go |
+| SEC-4 | backup.go StageImport | SEC | An imported backup chose the programs the app runs and the address a stored API key is sent to | fixed (medium) | keepMachine; services/zz_bughunt_r20_sec_test.go |
+| SEC-5 | llm anthropic.go | SEC | X-Api-Key followed a redirect to another host | fixed (low) | internal/llm/zz_bughunt_r20_sec_test.go |
+| SEC-6 | webfetch fetch.go publicHost | SEC | Loopback written in full-width characters passed the address check | fixed (low) | internal/webfetch/zz_bughunt_r20_test.go |
+| SEC-7 | services/settings.go SaveProvider | SEC | A changed base URL with an empty key field keeps the old key (documented behaviour) | open question for the owner (low) | - |
+| SEC-8 | store jobs_csv.go | SEC | "; =" inside a title can start a cell where the list separator is ";"; escaping it breaks the CSV round trip | accepted (low) | - |
+| FS-2 | internal/fsx | CONC | Windows: a file being replaced is missing for a moment, and a missing profile counts as an empty one (CI run of round 19) | fixed (medium) | calls of internal/fsx take turns; TestBughuntR19ReadersAndWriter |
+| EM-70 | emailimport response.go | BND | A sentence with the decision and a later contact was dropped (side effect of round 18) | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-71 | response.go | BND | "Unfortunately we cannot schedule an interview with you" became an interview (side effect of round 18) | fixed (high) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-72 | response.go | BND | An offer or invitation with an "unfortunately" detail became a rejection | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-73 | response.go | BND | "After careful consideration, we have decided ..." was not seen as a decision | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-74 | response.go | BND | A possible rejection counted as one ("if we are not moving forward ...") | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-75 | response.go | BND | "Teklifimizi farklı bir adaya yaptık" became an offer; ordinary rejections were missed | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-76 | response.go | BND | An acknowledgement with "unfortunately we cannot answer calls about applications" became a rejection | fixed (medium) | a soft word beside an acknowledgement decides nothing; responses corpus |
+| SA-30 | salary.go isRange | BND | "$120,000 per year and $500 monthly" became the range 500-120,000 (side effect of round 18) | fixed (medium) | internal/salary TestBughuntR19BPayCorpus |
+| SA-31 | salary.go nearestPeriod | BND | The period of another statement was applied to the pay ("70.000 TL + yıllık performans primi") | fixed (medium) | internal/salary TestBughuntR19BPayCorpus |
+| SA-32 | salary.go | BND | Company money, or a perk named before the pay, was read as the pay | fixed (medium, 2 bugs) | internal/salary TestBughuntR19BPayCorpus |
+| SA-33 | salary.go currencyAt | BND | The currency came from the first amount of the text | fixed (medium) | internal/salary TestBughuntR19BPayCorpus |
+| SA-34 | salary.go | BND | "£500 a day", "Saat ücreti", "Weekly stipend" got the wrong period; "50.000 TL'ye varan" read as a figure | fixed (medium, 2 bugs) | internal/salary TestBughuntR19BPayCorpus |
+| SA-35 | salary.go | BND | "33.000 maaş" was not read; "40.000 ve 50.000 TL arası" lost an end | fixed (low, 2 bugs) | internal/salary TestBughuntR19BPayCorpus |
+| QU-20 | quality.go duty | BND | Real fees were hidden by duty words nearby (side effect of round 18) | fixed (medium) | internal/quality TestBughuntR19BFeeCorpus |
+| QU-21 | quality.go | BND | Perks, trades and ordinary duties were flagged (gift card, wire transfer regulations, para yatırma işlemleri); Piramit Otel | fixed (medium 2, low 1) | internal/quality TestBughuntR19BFeeCorpus |
+| CO-30 | collect normalize.go | BND | "Data Analyst (Contractor)" and "6-Month Contract ..." stayed full time | fixed (medium) | internal/collect/zz_bughunt_r19b_test.go |
+| CO-31 | collect normalize.go | BND | "São Paulo" got no city | fixed (low) | internal/collect/zz_bughunt_r19b_test.go |
+| MT-30 | match filters.go | CONTRACT | A city corrected to a district alone ("Kadıköy") does not match the preference İstanbul | rejected: the corrected value is taken as written | - |
+| SEC-9 | llm manager.go | SEC | A provider could be given the name under which the mailbox password is stored (gap in SEC-3) | fixed (medium) | services/zz_bughunt_r21_test.go |
+| SEC-10 | backup.go StageImport | SEC | An imported archive could contain database triggers or views, which undid the checks of SEC-4 | fixed (medium) | archives with them are refused; services/zz_bughunt_r21_test.go |
+| FE-78 | EmailImportDialog.tsx | STATE | After a change of the server the dialog still showed the password as saved (side effect of SEC-3), and an old error stayed beside "Saved" | fixed (medium) | tsc and reading only |
+| FE-79 | SettingsPage.tsx RouteRow | ERR | A model route that could not be saved showed no error | fixed (low) | tsc and reading only |
+| FE-80 | emailimport imap.go, match filters.go, sources iskur.go, kariyerkapisi.go | CONTRACT | Five texts were Turkish in the English UI | fixed (low) | i18n tests |
+| QU-22 | quality.go | PERF | The scan after a fetch or a merge took 28 s at 20,000 jobs | fixed (medium) | a rule runs only when one of its words is there; TestBughuntR19AssessIsFast, TestBughuntR19RuleWords |
+| QU-23 | duplicates.go | PERF | The duplicate search allocated 1.25 GB at 20,000 jobs | fixed (medium) | TestBughuntR19DuplicatesMemory |
+| ST-41 | store filter.go | PERF | A search for "C++" or "C#" took 10 s at 20,000 jobs and held the only connection | fixed (medium) | internal/store/zz_bughunt_r19_test.go |
+| ST-42 | store filter.go, migration 1236 | PERF | The counts beside the job list read the whole table | fixed (medium) | internal/store/zz_bughunt_r19_test.go |
+| SA-36 | salary.go Parse | PERF | The time to read a pay text grew with the square of its length | fixed (low) | only the first 2,000 bytes are read; TestBughuntR19LongText |
+| AU-14 | autopilot.go extract | PERF | An idle tick read the full texts of all candidate jobs | fixed (low) | internal/autopilot/zz_bughunt_r19_test.go |
+| SA-37 | salary.go | BND | A perk or budget was read as the pay (partly a side effect of round 20) | fixed (medium) | internal/salary/zz_bughunt_r21b_test.go, pay corpus |
+| SA-38 | salary.go | BND | A text that names only a perk gave a pay | fixed (medium) | internal/salary/zz_bughunt_r21b_test.go, pay corpus |
+| SA-39 | salary.go | BND | Amounts in currencies the app does not know became lira | fixed (medium) | internal/salary/zz_bughunt_r21b_test.go, pay corpus |
+| SA-40 | salary.go | BND | C$, A$ and NT$ were read as US dollars | fixed (medium) | internal/salary/zz_bughunt_r21b_test.go, pay corpus |
+| SA-41 | salary.go | BND | The end of a range written with US$ was lost; "brutto" was not read | fixed (low) | internal/salary/zz_bughunt_r21b_test.go, pay corpus |
+| QU-24 | quality.go | BND | Honest gift cards, bonuses and payroll duties were flagged as a fee | fixed (medium) | internal/quality/zz_bughunt_r21b_test.go |
+| QU-25 | quality.go | BND | Handling fees as the work was flagged as a fee asked of the candidate | fixed (medium) | internal/quality/zz_bughunt_r21b_test.go |
+| CO-32 | collect normalize.go countryIn | BND | "Remote (US)" and "US Remote" got no country, so the filter for foreign remote jobs let them pass | fixed (medium) | internal/collect/zz_bughunt_r21b_test.go |
+| EM-77 | response.go | BND | An acknowledgement that describes a possible later step ("shortlisted candidates will be invited") became an interview or an offer | fixed (medium) | TestBughuntR21APossibleInvitation, responses corpus |
+| EM-78 | response.go reOfferToOtherTR | BND | "Başka bir arkadaşımıza teklif yaptık" became an offer | fixed (medium) | TestBughuntR21AOfferToSomebodyElse, responses corpus |
+| EM-79 | response.go | BND | "Unfortunately" about a day or a delay became a rejection | fixed (medium) | TestBughuntR21AUnfortunateDay, responses corpus |
+| EM-80 | response.go verdict | BND | Common plain rejections ("the position has been filled", "kabul edilememiştir") and informal Turkish gave no outcome | fixed (medium; common forms) | TestBughuntR21APlainOutcomes, responses corpus |
+| EM-81 | response.go | BND | Plain invitations and offers without the usual words were missed | fixed (medium; common forms) | TestBughuntR21APlainOutcomes, responses corpus |
+| IM-5 | go-imap v2.0.0-beta.10 (dependency) | CONC | go test -race reports the library's reader and literal reader sharing a buffer when a connection dies inside a message; the mail check still returns an error (older than this hunt) | accepted (low): in the library, CI runs without -race | TestBughuntR17CConnectionLostMidFetch with -race |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -540,6 +596,12 @@
 | Turkish string literals shown in the English UI | 9 | every text shown goes through i18n.L |
 | A wording rule widened for one case catches its neighbours | 11 | every new phrase needs a table of sentences that must not match |
 | Wording rules regress without a labelled corpus | 15 | TestResponseCorpus: 344 labelled mails run on every change |
+| Replace, remove or open of a file another goroutine may hold (Windows) | 5 files | internal/fsx for files of the data folder; plain os only for temp folders and paths the user picked |
+| Agent CLI started without an explicit list of allowed tools | 2 | every run* adapter names what is allowed |
+| Secret looked up by a fixed id while its destination comes from the database | 2 | bind the secret to its host, or keep the machine's own address on import |
+| Go default sharing on Windows: a replaced file is locked or missing for a moment | 1 more | internal/fsx, also for Lstat |
+| A large alternation run over every job text | 6 rules | a cheap word check first, with a generated test that the check hides nothing |
+| A value that is protected in one place and reachable under another name | 2 | reserve the name; refuse database objects that run by themselves |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -572,6 +634,21 @@
 | 16 | round 15 diff, a whole journey through the app in both languages, fuzz and property tests of the parsers | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers + main |
 | 17 | round 16 diff, upgrade from every schema, backup, IMAP, declarative sources, profile page races; full -race | 30 | 30 | 0 | 0 critical, 5 high | 3 reviewers + main |
 | 18 | round 17 diff, branch against main on about 2,900 hand-written texts, services end to end, tray and window | 35 | 35 | 0 | 0 critical, 8 high | 3 reviewers + main |
+
+### Third hunt (2026-12-22, from 931a1bd)
+| round | units | findings | confirmed | rejected | medium or higher | approx cost |
+|---|---|---|---|---|---|---|
+| 19 | red CI of main: Windows file access, chaos test, linux-core job | 4 | 3 | 1 | 3 medium | main only |
+| 20 | round 18 diff (mails, pay, fees, titles, store), security of all input boundaries, Windows run of round 19 | 32 | 29 | 1 (2 more open or accepted) | 1 critical, 1 high, 21 medium | 3 reviewers + main |
+| 21 (last, stopped on request) | round 20 diff (mails, pay, fees, security), performance at 20,000 jobs | 25 | 24 | 0 (1 accepted) | 0 high, 19 medium | 4 reviewers + main |
+
+The third hunt was stopped by the owner after round 21, not by the stop rule: round 21 still found medium bugs. Not reviewed yet, a good start for a later hunt:
+- the whole diff of round 21, above all the mail rules (response.go), the pay, fee and country rules, the word check of the fee rules, the job list query and its index, and the import checks of backup.go
+- the two frontend fixes of round 21 were not clicked through; most frontend screens got no fresh review in this hunt
+- the CV file parsers and MIME parsing got no fresh review in this hunt
+- concurrency was only checked with -race and the chaos test; performance only on Linux with a warm cache
+- mails: on 100 new mails the rules got 68 right, 19 decisions missed, 12 read as a receipt or the reverse, 1 wrong (before its fix); still missed are free-form rejections, informal invitations and offers. "Unfortunately" is the weakest rule
+- open question for the owner: SEC-7
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

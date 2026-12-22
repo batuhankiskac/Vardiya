@@ -308,8 +308,10 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
   const save = async (): Promise<boolean> => {
     try {
       await EmailService.SaveIMAP(current(), password, false);
-      if (password) setHasPw(true);
+      onError("");
       setPassword("");
+      // The password belongs to its server: after a change of the host it is gone.
+      setHasPw((await EmailService.GetIMAP()).hasPassword);
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
       return true;

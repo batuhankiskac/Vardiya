@@ -18,6 +18,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 
 	"golang.org/x/net/html/charset"
+	"golang.org/x/net/idna"
 	"golang.org/x/text/encoding/charmap"
 )
 
@@ -268,6 +269,10 @@ func ValidHTTPURL(s string) (string, bool) {
 func publicHost(host string) bool {
 	if host == "" {
 		return false
+	}
+	// net/http maps the host like this before it dials ("１２７。0.0.1" is 127.0.0.1).
+	if a, err := idna.Lookup.ToASCII(host); err == nil {
+		host = a
 	}
 	if i := strings.IndexByte(host, '%'); i >= 0 { // IPv6 zone: net.ParseIP rejects it
 		host = host[:i]

@@ -104,6 +104,10 @@ func (m *Manager) Invalidate(id string) {
 	m.mu.Unlock()
 }
 
+// reservedKey: the key store also holds the mailbox password, and a provider of
+// an imported backup may carry its name. Windows ignores the case.
+func reservedKey(id string) bool { return strings.HasPrefix(strings.ToLower(id), "email-imap-") }
+
 func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	m.mu.Lock()
 	if e, ok := m.entries[id]; ok {
@@ -114,6 +118,9 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	m.mu.Unlock()
 	cfg, err := m.store.Provider(ctx, id)
 	if err != nil {
+		return nil, Permanent(i18n.NewError("llm.err.providerNotFound", id))
+	}
+	if reservedKey(id) {
 		return nil, Permanent(i18n.NewError("llm.err.providerNotFound", id))
 	}
 	key, kerr := m.keys.Get(id)

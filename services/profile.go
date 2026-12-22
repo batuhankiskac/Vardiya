@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
-	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/docs"
 	"github.com/batuhankiskac/vardiya/internal/doctext"
+	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -76,7 +76,7 @@ func nonNilIssues(i []profile.Issue) []profile.Issue {
 func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
 	p, err := s.file.Load()
 	if err != nil {
-		raw, rerr := os.ReadFile(s.file.ActivePath())
+		raw, rerr := fsx.ReadFile(s.file.ActivePath())
 		if rerr != nil {
 			return ProfileDoc{}, err // not a parse problem: report the original error
 		}

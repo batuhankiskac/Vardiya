@@ -875,7 +875,9 @@ func TestBughuntR15BChaos(t *testing.T) {
 				return
 			}
 			p.Basics.Phone = fmt.Sprintf("+90 555 000 %04d", r.Intn(9999))
-			w.prof.Save(bg, *p)
+			if res := w.prof.Save(bg, *p); !res.OK {
+				t.Errorf("seed %d: profile not saved: %s %v", seed, res.Error, res.Issues)
+			}
 			check("disable", w.src.SetSourceEnabled(bg, "co4", r.Intn(2) == 0))
 		})
 		time.Sleep(time.Duration(300+rnd.Intn(500)) * time.Millisecond)
@@ -922,14 +924,14 @@ func TestBughuntR15BChaos(t *testing.T) {
 		used := w.apSvc.Status(bg)
 		t.Logf("seed %d quit=%v ops=%d extract=%d match=%d ap=%+v/%+v waiting=%q", seed, quit, opsN.Load(), w.prov.count("job_extraction"), w.prov.count("job_match"), used.Extract, used.Rerank, used.Waiting)
 		w.cancel()
+		w.st.Close()
+		srv.Close()
 	}
 	if stuck > 0 {
 		t.Errorf("progress stuck on running in %d of %d runs", stuck, seeds)
 	}
 	http.DefaultClient.CloseIdleConnections()
-	for i := 0; i < 100 && runtime.NumGoroutine() > base+40; i++ {
-		time.Sleep(50 * time.Millisecond)
-	}
+	r15Wait(t, 5*time.Second, "goroutines of the closed worlds end", func() bool { return runtime.NumGoroutine() <= base+5 })
 	t.Logf("goroutines %d -> %d", base, runtime.NumGoroutine())
 }
 

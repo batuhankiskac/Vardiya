@@ -157,14 +157,14 @@ func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
 		return pass, ""
 	}
 	if j.RoleCategory == "" || j.RoleCategory == "other" {
-		return unknown, "rol kategorisi belirsiz"
+		return unknown, i18n.L("match.filter.roleUnknown")
 	}
 	for _, w := range want {
 		if w == j.RoleCategory {
 			return pass, ""
 		}
 	}
-	return fail, "rol kategorisi " + j.RoleCategory + ", tercihlerde yok"
+	return fail, i18n.L("match.filter.roleFail", j.RoleCategory)
 }
 
 func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {

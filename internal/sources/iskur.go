@@ -2,7 +2,6 @@ package sources
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,6 +12,7 @@ import (
 
 	xhtml "golang.org/x/net/html"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -65,7 +65,7 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 	}
 	baseForm, ok := parseISKURForm(string(formDoc))
 	if !ok {
-		return Result{}, errors.New("İŞKUR arama formu bulunamadı")
+		return Result{}, i18n.NewError("sources.iskur.noForm")
 	}
 	var res Result
 	seen := map[string]bool{}

@@ -3,7 +3,6 @@ package emailimport
 import (
 	"context"
 	"crypto/tls"
-	"errors"
 	"fmt"
 	"net"
 	"slices"
@@ -77,7 +76,7 @@ func (c *IMAPConfig) Validate() error {
 	}
 	switch {
 	case c.Host == "" || strings.ContainsAny(c.Host, " /\\"):
-		return errors.New("sunucu adresi gerekli")
+		return i18n.NewError("emailimport.serverIsRequired")
 	case c.Username == "":
 		return i18n.NewError("emailimport.usernameIsRequired")
 	case c.Port < 1 || c.Port > 65535:

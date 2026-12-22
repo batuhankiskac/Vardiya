@@ -53,8 +53,9 @@ stripped from the child env (`cliKinds[k].StripEnv`).
 | cli_gemini | `gemini -p "<trailer>" -o json --approval-mode plan [-m]` (prompt on stdin, -p appended) | prompt | GEMINI_API_KEY, GOOGLE_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_APPLICATION_CREDENTIALS | geminicli.com/docs/cli/headless, cli-reference |
 | cli_copilot | `copilot -s --no-ask-user [--model]` (prompt on stdin; no `--allow-*`) | prompt | none (GH tokens are the subscription) | docs.github.com … run-cli-programmatically |
 | cli_qwen | `qwen -p "<trailer>" -o json --approval-mode plan [-m]` (stdin); output parsed like Claude's array form | prompt | OPENAI_API_KEY, OPENAI_BASE_URL, OPENAI_MODEL | qwenlm.github.io/qwen-code-docs (headless, auth) |
-| cli_grok | `grok --no-auto-update --prompt-file f --output-format json --cwd <tmp> --disallowed-tools run_terminal_cmd [-m]` | prompt | XAI_API_KEY | docs.x.ai/build/cli/headless-scripting |
-| cli_vibe / cli_opencode | unchanged | prompt | – | – |
+| cli_grok | `grok --no-auto-update --prompt-file f --output-format json --cwd <tmp> --tools todo_write --disallowed-tools run_terminal_cmd --no-subagents --disable-web-search [-m]` | prompt | XAI_API_KEY | docs.x.ai/build/cli/headless-scripting |
+| cli_vibe | unchanged | prompt | – | – |
+| cli_opencode | `opencode run --format json --dir <tmp> --agent vardiya [-m]`; `OPENCODE_CONFIG_CONTENT` defines that agent with every tool denied | prompt | – | checked with 1.19.6 |
 
 Not added: **Cursor CLI** (cursor.com/docs/cli now redirects to xAI's Grok Build docs; no current
 print-mode reference to verify), **Kimi Code CLI** (`kimi -p` always runs with auto permission and

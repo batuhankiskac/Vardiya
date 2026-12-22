@@ -36,6 +36,7 @@ import (
 
 	"modernc.org/sqlite"
 
+	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -89,7 +90,7 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 	if err != nil {
 		return Manifest{}, err
 	}
-	defer os.RemoveAll(tmp)
+	defer fsx.RemoveAll(tmp)
 
 	snap := filepath.Join(tmp, dbName)
 	if _, err := db.ExecContext(ctx, "VACUUM INTO "+sqlQuote(snap)); err != nil && raw && damaged(err) {
@@ -111,7 +112,7 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 	fail := func(err error) (Manifest, error) {
 		zw.Close()
 		out.Close()
-		os.Remove(dest + ".part")
+		fsx.Remove(dest + ".part")
 		return Manifest{}, err
 	}
 
@@ -125,7 +126,7 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 		m.HasProfile = true
 	}
 	if p := filepath.Join(dataDir, pointerName); isRegular(p) {
-		if b, err := os.ReadFile(p); err == nil && len(b) <= maxPointerBytes && validPointerContent(b) {
+		if b, err := fsx.ReadFile(p); err == nil && len(b) <= maxPointerBytes && validPointerContent(b) {
 			if err := addFile(zw, pointerName, p); err != nil {
 				return fail(err)
 			}
@@ -145,7 +146,8 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 			if !safeName(entry) {
 				continue
 			}
-			if err := addFile(zw, entry, filepath.Join(variantsRoot, e.Name())); err != nil {
+			// A file can be deleted while the backup runs.
+			if err := addFile(zw, entry, filepath.Join(variantsRoot, e.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fail(err)
 			}
 		}
@@ -154,6 +156,9 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 	if st, err := os.Stat(root); err == nil && st.IsDir() {
 		used := map[string]bool{}
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil // deleted while the backup runs
+			}
 			if err != nil {
 				return err
 			}
@@ -165,7 +170,6 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 				return err
 			}
 			rel = filepath.Join(appsDir, rel)
-			m.Applications++
 			// safeName refuses these characters on import, and Windows cannot
 			// store them: a backup must stay readable by the app itself.
 			name := strings.NewReplacer(":", "_", `\`, "_").Replace(filepath.ToSlash(rel))
@@ -173,7 +177,11 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 				name = path.Join(path.Dir(name), "_"+path.Base(name))
 			}
 			used[name] = true
-			return addFile(zw, name, p)
+			if err := addFile(zw, name, p); !errors.Is(err, os.ErrNotExist) {
+				m.Applications++
+				return err
+			}
+			return nil
 		})
 		if err != nil {
 			return fail(err)
@@ -191,11 +199,11 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 		return fail(err)
 	}
 	if err := out.Close(); err != nil {
-		os.Remove(dest + ".part")
+		fsx.Remove(dest + ".part")
 		return Manifest{}, err
 	}
-	if err := os.Rename(dest+".part", dest); err != nil {
-		os.Remove(dest + ".part")
+	if err := fsx.Rename(dest+".part", dest); err != nil {
+		fsx.Remove(dest + ".part")
 		return Manifest{}, err
 	}
 	if st, err := os.Stat(dest); err == nil {
@@ -378,7 +386,7 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 	// Unpacked under another name: a crash half way must not look like a staged
 	// import, because ApplyPending would replace the live data with it.
 	part := pending + partSuffix
-	if err := os.RemoveAll(part); err != nil {
+	if err := fsx.RemoveAll(part); err != nil {
 		return m, err
 	}
 	if err := os.MkdirAll(part, dirPerm); err != nil {
@@ -387,7 +395,7 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 	ok := false
 	defer func() {
 		if !ok {
-			os.RemoveAll(part)
+			fsx.RemoveAll(part)
 		}
 	}()
 	var written int64
@@ -411,16 +419,19 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 	if err := checkDB(filepath.Join(part, dbName)); err != nil {
 		return m, err
 	}
+	if err := keepMachine(filepath.Join(part, dbName), filepath.Join(dataDir, dbName)); err != nil {
+		return m, err
+	}
 	// The import replaces a reset that was asked for earlier; ApplyPending would
 	// run the reset first and throw the staged data away.
-	if err := os.Remove(filepath.Join(dataDir, resetFlag)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := fsx.Remove(filepath.Join(dataDir, resetFlag)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return m, err
 	}
 	// Only now: a failed import leaves the one staged before it.
-	if err := os.RemoveAll(pending); err != nil {
+	if err := fsx.RemoveAll(pending); err != nil {
 		return m, err
 	}
-	if err := os.Rename(part, pending); err != nil {
+	if err := fsx.Rename(part, pending); err != nil {
 		return m, err
 	}
 	ok = true
@@ -432,16 +443,16 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 func StageReset(dataDir string) error {
 	stageMu.Lock()
 	defer stageMu.Unlock()
-	os.RemoveAll(filepath.Join(dataDir, pendingDir))
-	return os.WriteFile(filepath.Join(dataDir, resetFlag), []byte("1"), filePerm)
+	fsx.RemoveAll(filepath.Join(dataDir, pendingDir))
+	return fsx.WriteFile(filepath.Join(dataDir, resetFlag), []byte("1"), filePerm)
 }
 
 // CancelPending drops any staged restore or reset.
 func CancelPending(dataDir string) error {
 	stageMu.Lock()
 	defer stageMu.Unlock()
-	os.Remove(filepath.Join(dataDir, resetFlag))
-	return os.RemoveAll(filepath.Join(dataDir, pendingDir))
+	fsx.Remove(filepath.Join(dataDir, resetFlag))
+	return fsx.RemoveAll(filepath.Join(dataDir, pendingDir))
 }
 
 // HasPending reports whether a restore or reset waits for the next launch.
@@ -459,7 +470,7 @@ func ApplyPending(dataDir string) (string, error) {
 	dbPath := filepath.Join(dataDir, dbName)
 	dropDB := func() error {
 		for _, suffix := range []string{"", "-wal", "-shm"} {
-			if err := os.Remove(dbPath + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := fsx.Remove(dbPath + suffix); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
 		}
@@ -474,22 +485,22 @@ func ApplyPending(dataDir string) (string, error) {
 		if err := removeVariants(dataDir); err != nil {
 			return "", err
 		}
-		return "reset", os.Remove(flag)
+		return "reset", fsx.Remove(flag)
 	}
 
 	if _, err := os.Stat(dbPath); errors.Is(err, os.ErrNotExist) && isRegular(dbPath+".moved") {
-		if err := os.Rename(dbPath+".moved", dbPath); err != nil { // stopped inside movable
+		if err := fsx.Rename(dbPath+".moved", dbPath); err != nil { // stopped inside movable
 			return "", err
 		}
 	}
 	pending := filepath.Join(dataDir, pendingDir)
-	_ = os.RemoveAll(pending + partSuffix) // left by an interrupted import
+	_ = fsx.RemoveAll(pending + partSuffix) // left by an interrupted import
 	if _, err := os.Stat(filepath.Join(pending, dbName)); err != nil {
 		return "", nil
 	}
 	// A damaged copy (power loss) must not replace the live database.
 	if err := checkDB(filepath.Join(pending, dbName)); err != nil {
-		return "", errors.Join(err, os.RemoveAll(pending))
+		return "", errors.Join(err, fsx.RemoveAll(pending))
 	}
 	// A locked database (Windows: another program has it open) must be noticed
 	// before anything else is replaced.
@@ -502,7 +513,7 @@ func ApplyPending(dataDir string) (string, error) {
 	// way (a file open in another program) is finished at the next launch. So
 	// every step before it must be safe to repeat.
 	if p := filepath.Join(pending, profileName); isRegular(p) {
-		if err := os.Rename(p, filepath.Join(dataDir, profileName)); err != nil {
+		if err := fsx.Rename(p, filepath.Join(dataDir, profileName)); err != nil {
 			return "", err
 		}
 	}
@@ -515,36 +526,36 @@ func ApplyPending(dataDir string) (string, error) {
 		if err := removeVariants(dataDir); err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(cleared, nil, filePerm); err != nil {
+		if err := fsx.WriteFile(cleared, nil, filePerm); err != nil {
 			return "", err
 		}
 	}
 	if p := filepath.Join(pending, pointerName); isRegular(p) {
-		if err := os.Rename(p, filepath.Join(dataDir, pointerName)); err != nil {
+		if err := fsx.Rename(p, filepath.Join(dataDir, pointerName)); err != nil {
 			return "", err
 		}
 	}
 	if st, err := os.Stat(filepath.Join(pending, profilesDir)); err == nil && st.IsDir() {
-		if err := os.Rename(filepath.Join(pending, profilesDir), filepath.Join(dataDir, profilesDir)); err != nil {
+		if err := fsx.Rename(filepath.Join(pending, profilesDir), filepath.Join(dataDir, profilesDir)); err != nil {
 			return "", err
 		}
 	}
 	if st, err := os.Stat(filepath.Join(pending, appsDir)); err == nil && st.IsDir() {
 		live := filepath.Join(dataDir, appsDir)
-		if err := os.RemoveAll(live); err != nil {
+		if err := fsx.RemoveAll(live); err != nil {
 			return "", err
 		}
-		if err := os.Rename(filepath.Join(pending, appsDir), live); err != nil {
+		if err := fsx.Rename(filepath.Join(pending, appsDir), live); err != nil {
 			return "", err
 		}
 	}
 	if err := dropDB(); err != nil {
 		return "", err
 	}
-	if err := os.Rename(filepath.Join(pending, dbName), dbPath); err != nil {
+	if err := fsx.Rename(filepath.Join(pending, dbName), dbPath); err != nil {
 		return "", err
 	}
-	return "restore", os.RemoveAll(pending)
+	return "restore", fsx.RemoveAll(pending)
 }
 
 // movable checks that the live database file can be replaced.
@@ -559,18 +570,18 @@ func movable(p string) error {
 	if err := f.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(p, p+".moved"); err != nil {
+	if err := fsx.Rename(p, p+".moved"); err != nil {
 		return err
 	}
-	return os.Rename(p+".moved", p)
+	return fsx.Rename(p+".moved", p)
 }
 
 // removeVariants clears the active pointer and named variant directory.
 func removeVariants(dataDir string) error {
-	if err := os.Remove(filepath.Join(dataDir, pointerName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := fsx.Remove(filepath.Join(dataDir, pointerName)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return os.RemoveAll(filepath.Join(dataDir, profilesDir))
+	return fsx.RemoveAll(filepath.Join(dataDir, profilesDir))
 }
 
 // checkDB opens the staged database read-only and verifies it is a Vardiya
@@ -604,7 +615,7 @@ func snapshotInfo(ctx context.Context, p string) (schema, jobs int) {
 }
 
 func addFile(zw *zip.Writer, name, src string) error {
-	f, err := os.Open(src)
+	f, err := fsx.Open(src)
 	if err != nil {
 		return err
 	}
@@ -666,7 +677,7 @@ func damaged(err error) bool {
 }
 
 func copyFile(src, dst string) error {
-	in, err := os.Open(src)
+	in, err := fsx.Open(src)
 	if err != nil {
 		return err
 	}
@@ -679,8 +690,75 @@ func copyFile(src, dst string) error {
 	return errors.Join(err, out.Close())
 }
 
+// keepMachine keeps what belongs to this machine in an imported database: the
+// programs the app runs, and the address each stored API key is sent to. The
+// archive may come from somebody else. A program this machine has no path for
+// is detected again.
+func keepMachine(staged, live string) error {
+	open := func(p, mode string) (*sql.DB, error) {
+		return sql.Open("sqlite", "file:"+store.URIPath(p)+"?mode="+mode)
+	}
+	type provider struct{ url, cli string }
+	have, typst := map[string]provider{}, ""
+	if isRegular(live) {
+		db, err := open(live, "ro")
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		// A damaged live database is what the import repairs: go on without it.
+		if rows, err := db.Query(`SELECT id, base_url, cli_path FROM providers`); err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var id string
+				var p provider
+				if rows.Scan(&id, &p.url, &p.cli) == nil {
+					have[id] = p
+				}
+			}
+		}
+		_ = db.QueryRow(`SELECT value FROM settings WHERE key = 'typst.path'`).Scan(&typst)
+	}
+	db, err := open(staged, "rw")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var n int
+	// The app creates neither; one in the archive could undo the changes below.
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger', 'view')`).Scan(&n); err != nil {
+		return err
+	} else if n > 0 {
+		return i18n.NewError("backup.theDatabaseInTheBackup2")
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'settings'`).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := db.Exec(`UPDATE settings SET value = ? WHERE key = 'typst.path'`, typst); err != nil {
+			return err
+		}
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'providers'`).Scan(&n); err != nil || n == 0 {
+		return err // older than the providers
+	}
+	// The key store keeps the mailbox password under such a name.
+	if _, err := db.Exec(`DELETE FROM providers WHERE id LIKE 'email-imap-%'`); err != nil {
+		return err
+	}
+	if _, err := db.Exec(`UPDATE providers SET cli_path = ''`); err != nil {
+		return err
+	}
+	for id, p := range have {
+		if _, err := db.Exec(`UPDATE providers SET cli_path = ?, base_url = ? WHERE id = ?`, p.cli, p.url, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func isRegular(p string) bool {
-	st, err := os.Lstat(p)
+	st, err := fsx.Lstat(p)
 	return err == nil && st.Mode().IsRegular()
 }
 
@@ -706,7 +784,7 @@ func PruneAutoBackups(dataDir string, keep int) error {
 	}
 	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
 	for i := keep; i < len(matches); i++ {
-		if err := os.Remove(matches[i]); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := fsx.Remove(matches[i]); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}

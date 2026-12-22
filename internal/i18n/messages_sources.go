@@ -4,6 +4,8 @@ package i18n
 // shown on the Sources screen. Wrapping messages keep %w for fmt.Errorf.
 func init() {
 	tr := map[string]string{
+		"sources.iskur.noForm":           "İŞKUR arama formu bulunamadı",
+		"sources.kariyerkapisi.noList":   "Kariyer Kapısı ilan listesi bulunamadı",
 		"sources.decl.fieldMappingShape": "satır %d: alan eşlemesi bir yol ya da yol listesi olmalı",
 		"sources.decl.fileTooLarge":      "dosya %d KB'tan büyük",
 		"sources.decl.invalidYaml":       "geçersiz YAML: %w",
@@ -44,6 +46,8 @@ func init() {
 		"sources.decl.notRegularFile":    "normal bir dosya değil",
 	}
 	en := map[string]string{
+		"sources.iskur.noForm":           "the search form of the site was not found",
+		"sources.kariyerkapisi.noList":   "the posting list of the site was not found",
 		"sources.decl.fieldMappingShape": "line %d: a field mapping must be a path or a list of paths",
 		"sources.decl.fileTooLarge":      "file is larger than %d KB",
 		"sources.decl.invalidYaml":       "invalid YAML: %w",

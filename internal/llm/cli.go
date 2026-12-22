@@ -312,6 +312,9 @@ func (c *CLI) run(ctx context.Context, dir string, stdin string, args ...string)
 	cmd := procutil.Quiet(exec.CommandContext(ctx, c.Path, args...))
 	cmd.Dir = dir
 	cmd.Env = c.env()
+	if c.K == KindCLIOpenCode {
+		cmd.Env = append(cmd.Env, openCodeConfig)
+	}
 	cmd.WaitDelay = 3 * time.Second
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
@@ -532,12 +535,19 @@ func usageFromAny(v any) Usage {
 
 // --- OpenCode ---
 
+// The rules of an agent win over the general ones in OpenCode's config, so the
+// adapter brings its own agent, without tools.
+const (
+	openCodeAgent  = "vardiya"
+	openCodeConfig = `OPENCODE_CONFIG_CONTENT={"permission":{"*":"deny"},"agent":{"` + openCodeAgent + `":{"mode":"primary","permission":{"*":"deny"}}}}`
+)
+
 func (c *CLI) runOpenCode(ctx context.Context, r Request, dir string) (Response, error) {
 	prompt := r.User
 	if r.System != "" {
 		prompt = r.System + "\n\n" + r.User
 	}
-	args := []string{"run", "--format", "json", "--dir", dir}
+	args := []string{"run", "--format", "json", "--dir", dir, "--agent", openCodeAgent}
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
@@ -778,15 +779,15 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 		return "", "", err
 	}
 	pdfPath = filepath.Join(folder, PDFFileName(p.Basics.Name, a.Lang))
-	if err := os.WriteFile(pdfPath, pdf, 0o644); err != nil {
+	if err := fsx.WriteFile(pdfPath, pdf, 0o644); err != nil {
 		return "", "", err
 	}
-	_ = os.WriteFile(filepath.Join(folder, "cv-metin.txt"), []byte(PlainTextCV(BuildCV(p, a))), 0o644)
+	_ = fsx.WriteFile(filepath.Join(folder, "cv-metin.txt"), []byte(PlainTextCV(BuildCV(p, a))), 0o644)
 	// An empty section removes the file of an earlier export.
 	if letter := filepath.Join(folder, "on-yazi.txt"); strings.TrimSpace(a.Letter.Text) != "" {
-		_ = os.WriteFile(letter, []byte(a.Letter.Text+"\n"), 0o644)
+		_ = fsx.WriteFile(letter, []byte(a.Letter.Text+"\n"), 0o644)
 	} else {
-		_ = os.Remove(letter)
+		_ = fsx.Remove(letter)
 	}
 	var sb strings.Builder
 	for _, an := range a.Answers {
@@ -795,9 +796,9 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 		}
 	}
 	if answers := filepath.Join(folder, "form-cevaplari.txt"); sb.Len() > 0 {
-		_ = os.WriteFile(answers, []byte(sb.String()), 0o644)
+		_ = fsx.WriteFile(answers, []byte(sb.String()), 0o644)
 	} else {
-		_ = os.Remove(answers)
+		_ = fsx.Remove(answers)
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()

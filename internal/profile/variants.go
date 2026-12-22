@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
@@ -81,7 +82,7 @@ func (f File) variantPath(slug string) string {
 // readActive returns the active variant slug, defaulting to "main" when the
 // pointer file is missing or empty. A malformed pointer is an error.
 func (f File) readActive() (string, error) {
-	b, err := os.ReadFile(f.pointerPath())
+	b, err := fsx.ReadFile(f.pointerPath())
 	if errors.Is(err, os.ErrNotExist) {
 		return DefaultVariant, nil
 	}
@@ -124,23 +125,26 @@ func writeAtomic(path string, data []byte) error {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := fsx.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	if err := fsx.Rename(tmp, path); err != nil {
+		_ = fsx.Remove(tmp)
 		return err
 	}
 	return nil
 }
 
 func fileExists(path string) bool {
-	_, err := os.Stat(path)
+	st, err := fsx.Lstat(path)
+	if err == nil && st.Mode()&os.ModeSymlink != 0 {
+		_, err = os.Stat(path)
+	}
 	return err == nil
 }
 
 func profileFileError(path string) error {
-	b, err := os.ReadFile(path)
+	b, err := fsx.ReadFile(path)
 	if err != nil {
 		return err
 	}
@@ -259,12 +263,12 @@ func (f File) DeleteVariant(slug string) error {
 		return i18n.NewError("profile.theActiveVariantCannotBe", slug)
 	}
 	path := f.variantPath(slug)
-	if err := os.Remove(path); err != nil {
+	if err := fsx.Remove(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return i18n.NewError("profile.variantNotFound", slug)
 		}
 		return err
 	}
-	_ = os.Remove(path + ".bak")
+	_ = fsx.Remove(path + ".bak")
 	return nil
 }

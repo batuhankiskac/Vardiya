@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/url"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -86,7 +86,7 @@ func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result,
 		}
 		if page.SearchIlan == nil {
 			// A changed API shape must fail loudly, not look like "no calls".
-			return Result{}, errors.New("Kariyer Kapısı ilan listesi bulunamadı")
+			return Result{}, i18n.NewError("sources.kariyerkapisi.noList")
 		}
 		all = *page.SearchIlan
 	} else {

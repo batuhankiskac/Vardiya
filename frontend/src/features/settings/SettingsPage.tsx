@@ -71,7 +71,8 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
   const t = useT();
   const [providerId, setProviderId] = useState(value.providerId);
   const [modelName, setModelName] = useState(value.model);
-  const [saved, setSaved] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
   useEffect(() => {
     setProviderId(value.providerId);
     setModelName(value.model);
@@ -83,6 +84,7 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
       <div>
         <div className="text-[13px] font-semibold">{title}</div>
         <div className="text-[12px] text-subtle">{hint}</div>
+        {error && <div className="text-[12px] text-danger">{error}</div>}
       </div>
       <Select
         value={providerId}
@@ -96,9 +98,12 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
       <Button
         variant={dirty ? "primary" : "outline"}
         disabled={!providerId || !dirty}
-        onClick={() => onSave(providerId, modelName).then(() => setSaved(t("common.saved")), (e) => setSaved(errText(e)))}
+        onClick={() => {
+          setError("");
+          onSave(providerId, modelName).then(() => setSaved(true), (e) => setError(errText(e)));
+        }}
       >
-        {saved && !dirty ? saved : t("common.apply")}
+        {saved && !dirty ? t("common.saved") : t("common.apply")}
       </Button>
     </div>
   );

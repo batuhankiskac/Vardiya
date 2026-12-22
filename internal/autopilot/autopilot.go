@@ -414,29 +414,45 @@ func (r *Runner) preOf(ctx context.Context, id int64) float64 {
 // extract queues extraction for candidates, best keyword score first, within
 // today's extraction budget. Already extracted candidates move on for free.
 func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) error {
-	ids, err := r.idsAt(ctx, StageCandidate)
-	if err != nil || len(ids) == 0 {
-		return err
-	}
-	rows, err := r.Store.MatchRows(ctx, ids)
+	// Only the states are read: more postings can wait for the daily budget than
+	// it ever covers, and this runs every tick.
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.pre, j.closed, j.user_state, j.extraction_status, j.extraction_provider_failed
+		FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id WHERE a.stage = ? ORDER BY a.pre DESC, a.job_id`, StageCandidate)
 	if err != nil {
 		return err
 	}
+	type item struct {
+		id            int64
+		pre           float64
+		closed, fault int
+		state, status string
+	}
+	var items []item
+	for rows.Next() {
+		var it item
+		if err := rows.Scan(&it.id, &it.pre, &it.closed, &it.state, &it.status, &it.fault); err != nil {
+			rows.Close()
+			return err
+		}
+		items = append(items, it)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
 	var need []int64
-	for _, row := range rows {
-		j := row.Job
-		pre := r.preOf(ctx, j.ID)
+	for _, it := range items {
 		switch {
-		case j.Closed || j.UserState != model.StateNew:
-			err = r.setStage(ctx, j.ID, StageSkipped, i18n.L("autopilot.skip.notNew"), pre)
-		case j.ExtractionStatus == model.ExtractionDone:
-			err = r.setStage(ctx, j.ID, StageReady, "", pre)
-		case j.ExtractionStatus == model.ExtractionQueued:
-			err = r.setStage(ctx, j.ID, StageExtracting, "", pre) // someone else's call, not ours to count
-		case j.ExtractionStatus == model.ExtractionFailed && r.Store.ExtractionProviderFailed(ctx, j.ID) == 0:
-			err = r.setStage(ctx, j.ID, StageSkipped, i18n.L("autopilot.skip.extractFailed"), pre)
+		case it.closed == 1 || it.state != string(model.StateNew):
+			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.notNew"), it.pre)
+		case it.status == model.ExtractionDone:
+			err = r.setStage(ctx, it.id, StageReady, "", it.pre)
+		case it.status == model.ExtractionQueued:
+			err = r.setStage(ctx, it.id, StageExtracting, "", it.pre) // someone else's call, not ours to count
+		case it.status == model.ExtractionFailed && it.fault == 0:
+			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), it.pre)
 		default:
-			need = append(need, j.ID) // ids came ordered by pre desc
+			need = append(need, it.id) // ordered by pre desc
 		}
 		if err != nil {
 			return err
