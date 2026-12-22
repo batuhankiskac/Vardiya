@@ -268,6 +268,12 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 		sel.FactIDs = ids
 		g := e.generator(ctx)
 		g.Fresh = fresh
+		g.Edited = map[string]string{}
+		for _, b := range a.Bullets {
+			if b.Edited {
+				g.Edited[b.FactID] = b.Text
+			}
+		}
 		bullets, err := g.Rephrase(ctx, p, j, lang, sel)
 		if err != nil {
 			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), LangName(lang), err)

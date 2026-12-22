@@ -60,12 +60,22 @@ func (c *CLI) runCodex(ctx context.Context, r Request, dir string) (Response, er
 	return resp, err
 }
 
+// codexNoTools switches off what `codex exec` offers the model by default. The
+// read-only sandbox only stops writes. A name the installed version does not
+// know is an error, so list only names it has (checked with 0.140 to 0.179).
+var codexNoTools = []string{
+	"-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", "features.view_image=false",
+	"-c", "features.multi_agent=false", "-c", "features.apps=false", "-c", "features.plugins=false",
+	"-c", "web_search=disabled",
+}
+
 func (c *CLI) codexOnce(ctx context.Context, r Request, dir string, withSchema bool) (Response, error) {
 	// --ignore-user-config keeps the user's MCP servers, hooks and profile out
 	// (auth still comes from CODEX_HOME); read-only sandbox + empty cwd; the
 	// session is not persisted; "-" reads the prompt from stdin.
 	args := []string{"exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--ignore-rules",
 		"--sandbox", "read-only", "--cd", dir, "--json", "--color", "never"}
+	args = append(args, codexNoTools...)
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}
@@ -233,10 +243,23 @@ func parseAgyOutput(b []byte) (agyResult, error) {
 
 // --- Google Gemini CLI (`gemini -p`) ---
 
+// geminiTrust lets the CLI work in the empty temp dir: unattended it refuses a
+// folder it does not trust, and drops the plan mode there.
+const geminiTrust = "GEMINI_CLI_TRUST_WORKSPACE=true"
+
+// geminiPolicy denies every tool; denied tools are not offered to the model.
+const geminiPolicy = "[[rule]]\ntoolName = \"*\"\ndecision = \"deny\"\npriority = 999\n"
+
 func (c *CLI) runGemini(ctx context.Context, r Request, dir string) (Response, error) {
 	// --approval-mode plan is the read-only mode; the prompt is piped on stdin
-	// and the -p text is appended to it by the CLI.
-	args := []string{"-p", stdinTrailer, "--output-format", "json", "--approval-mode", "plan"}
+	// and the -p text is appended to it by the CLI. No extensions or MCP
+	// servers of the user ("none" matches no name). run adds geminiTrust.
+	pf := filepath.Join(dir, "policy.toml")
+	if err := os.WriteFile(pf, []byte(geminiPolicy), 0o600); err != nil {
+		return Response{}, err
+	}
+	args := []string{"-p", stdinTrailer, "--output-format", "json", "--approval-mode", "plan",
+		"--policy", pf, "--allowed-mcp-server-names", "none", "--extensions", "none"}
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}
@@ -298,10 +321,10 @@ func lastJSONObject(b []byte) []byte {
 func (c *CLI) runCopilot(ctx context.Context, r Request, dir string) (Response, error) {
 	// Piped stdin is the prompt (no -p, which would make the CLI ignore
 	// stdin); -s prints only the answer; --no-ask-user stops clarifying
-	// questions. No --allow-tool / --allow-all-tools: tool calls that need
-	// approval are denied in unattended runs. GH_TOKEN / COPILOT_GITHUB_TOKEN
+	// questions. "none" matches no tool, so the model is offered none; some
+	// tools need no approval. No --allow-tool / --allow-all-tools. GH_TOKEN / COPILOT_GITHUB_TOKEN
 	// are not stripped: they authenticate the same Copilot subscription.
-	args := []string{"-s", "--no-ask-user"}
+	args := []string{"-s", "--no-ask-user", "--available-tools", "none", "--disable-builtin-mcps"}
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}
@@ -322,8 +345,9 @@ func (c *CLI) runCopilot(ctx context.Context, r Request, dir string) (Response, 
 func (c *CLI) runQwen(ctx context.Context, r Request, dir string) (Response, error) {
 	// --approval-mode plan = read-only. JSON output is an array of messages
 	// whose last "result" record mirrors Claude Code's, so the Claude parser
-	// is reused.
-	args := []string{"-p", stdinTrailer, "--output-format", "json", "--approval-mode", "plan"}
+	// is reused. "none" matches no tool, server or extension name.
+	args := []string{"-p", stdinTrailer, "--output-format", "json", "--approval-mode", "plan",
+		"--core-tools", "none", "--allowed-mcp-server-names", "none", "--extensions", "none"}
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}

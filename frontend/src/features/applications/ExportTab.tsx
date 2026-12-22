@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileText, Languages, Loader2, UserRound } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Button } from "../../components/ui/button";
@@ -25,6 +25,22 @@ export function ExportTab({ jobId, view }: Props) {
   const other = view.lang === "tr" ? "en" : "tr";
   const otherName = other === "tr" ? t("applications.lang.tr") : t("applications.lang.en");
 
+  // The tab stays mounted while another one is open, so that a running call and
+  // its result are not lost. Texts made from an older CV go, late ones too.
+  const version = useRef(view.updatedAt);
+  useEffect(() => {
+    version.current = view.updatedAt;
+    setPlain("");
+    setVariant(null);
+  }, [view.updatedAt]);
+
+  const ifCurrent = <T,>(set: (v: T) => void) => {
+    const at = version.current;
+    return (v: T) => {
+      if (version.current === at) set(v);
+    };
+  };
+
   const run = <T,>(key: string, p: Promise<T>, set: (v: T) => void) => {
     setBusy((b) => [...b, key]);
     setError("");
@@ -43,7 +59,7 @@ export function ExportTab({ jobId, view }: Props) {
             <FileText size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.plainTitle")}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy.includes("plain")} onClick={() => run("plain", ApplyService.PlainTextCV(jobId), setPlain)}>
+            <Button size="sm" variant="outline" disabled={busy.includes("plain")} onClick={() => run("plain", ApplyService.PlainTextCV(jobId), ifCurrent(setPlain))}>
               {busy.includes("plain") && <Loader2 size={12} className="animate-spin" />}
               {plain ? t("applications.export.refresh") : t("applications.export.create")}
             </Button>
@@ -89,7 +105,7 @@ export function ExportTab({ jobId, view }: Props) {
             <Languages size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.langTitle", { lang: otherName })}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy.includes("lang")} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other, !!variant), setVariant)}>
+            <Button size="sm" variant="outline" disabled={busy.includes("lang")} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other, !!variant), ifCurrent(setVariant))}>
               {busy.includes("lang") && <Loader2 size={12} className="animate-spin" />}
               {variant ? t("applications.export.regen") : t("applications.export.createLang", { lang: otherName })}
             </Button>

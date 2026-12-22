@@ -89,12 +89,13 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
       <Select
         value={providerId}
         onValueChange={(id) => {
+          setError("");
           setProviderId(id);
           setModelName(providers.find((p) => p.id === id)?.model ?? "");
         }}
         options={[{ value: "", label: t("settings.routes.none") }, ...providers.map((p) => ({ value: p.id, label: p.name }))]}
       />
-      <Input value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder={t("settings.routes.model")} spellCheck={false} />
+      <Input value={modelName} onChange={(e) => { setError(""); setModelName(e.target.value); }} placeholder={t("settings.routes.model")} spellCheck={false} />
       <Button
         variant={dirty ? "primary" : "outline"}
         disabled={!providerId || !dirty}

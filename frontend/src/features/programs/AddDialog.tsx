@@ -26,6 +26,7 @@ export function AddDialog({ open, onClose, onAdded, onLate }: { open: boolean; o
   const close = () => {
     seq.current++;
     setBusy(false);
+    setError("");
     onClose();
   };
   const done = (id: number) => {

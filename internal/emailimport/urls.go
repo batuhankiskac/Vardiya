@@ -80,7 +80,7 @@ var (
 	reLinkedInSrch = regexp.MustCompile(`^/(?:comm/)?jobs/(?:search|collections)`)
 	reDigits5      = regexp.MustCompile(`^\d{5,}$`)
 	reJK           = regexp.MustCompile(`^[0-9a-fA-F]{8,32}$`)
-	reGlassdoor    = regexp.MustCompile(`(^|\.)glassdoor\.[a-z]{2,3}(\.[a-z]{2})?$`)
+	reGlassdoor    = regexp.MustCompile(`(^|\.)glassdoor\.(com|[a-z]{2}|com?\.[a-z]{2})$`)
 	reKariyerPath  = regexp.MustCompile(`^/is-ilani/[^/?#]+?-?(\d{5,})/?$`)
 	reYouthallPath = regexp.MustCompile(`^/(?:(?:tr|en)/)?(?:jobs|internships|job|internship|is-ilanlari|staj-ilanlari)/([^/?#]+)/?$`)
 )

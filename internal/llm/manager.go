@@ -61,12 +61,13 @@ type Manager struct {
 
 	mu      sync.Mutex
 	entries map[string]*entry
-	gen     int // counts Invalidate calls
+	gen     int                      // counts Invalidate calls
+	running map[string]chan struct{} // cache keys being asked for; closed when done
 }
 
 // NewManager builds a manager over the store and key store.
 func NewManager(st *store.Store, keys KeyStore) *Manager {
-	return &Manager{store: st, keys: keys, MaxAttempts: 3, entries: map[string]*entry{}, Sleep: sleepCtx}
+	return &Manager{store: st, keys: keys, MaxAttempts: 3, entries: map[string]*entry{}, running: map[string]chan struct{}{}, Sleep: sleepCtx}
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
@@ -240,6 +241,12 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 
 	key := CacheKey(t.Name, t.PromptVersion, providerID, req.Model, cacheInput(req))
 	if !t.NoCache && !t.Fresh {
+		// The same question twice at once is paid once: wait for the first answer.
+		done, err := m.claim(ctx, key)
+		if err != nil {
+			return Response{}, err
+		}
+		defer done()
 		if body, ok, err := m.store.CacheGet(ctx, key); err == nil && ok {
 			var cached Response
 			if json.Unmarshal([]byte(body), &cached) == nil {
@@ -261,6 +268,32 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 		}
 	}
 	return resp, nil
+}
+
+// claim waits until no other call asks for key and takes it; the returned
+// function gives it back.
+func (m *Manager) claim(ctx context.Context, key string) (func(), error) {
+	for {
+		m.mu.Lock()
+		busy, ok := m.running[key]
+		if !ok {
+			ch := make(chan struct{})
+			m.running[key] = ch
+			m.mu.Unlock()
+			return func() {
+				m.mu.Lock()
+				delete(m.running, key)
+				m.mu.Unlock()
+				close(ch)
+			}, nil
+		}
+		m.mu.Unlock()
+		select {
+		case <-busy:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 func cacheInput(r Request) []byte {

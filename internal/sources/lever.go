@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -90,7 +91,7 @@ func (l *Lever) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 			PostedAt:        timeFromMillis(p.CreatedAt),
 		}
 		if s := p.SalaryRange; s != nil && (s.Min > 0 || s.Max > 0) {
-			rj.SalaryText = strings.TrimSpace(fmt.Sprintf("%.0f–%.0f %s %s", s.Min, s.Max, s.Currency, PayInterval(s.Interval)))
+			rj.SalaryText = strings.TrimSpace(fmt.Sprintf("%s–%s %s %s", strconv.FormatFloat(s.Min, 'f', -1, 64), strconv.FormatFloat(s.Max, 'f', -1, 64), s.Currency, PayInterval(s.Interval)))
 		}
 		res.Jobs = append(res.Jobs, rj)
 	}

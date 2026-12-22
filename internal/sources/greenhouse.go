@@ -73,7 +73,7 @@ func (g *Greenhouse) Fetch(ctx context.Context, c Doer, req Request) (Result, er
 			rj.PostedAt = timeFrom(j.UpdatedAt)
 		}
 		if d, ok := j.ApplicationDeadline.(string); ok {
-			rj.DeadlineAt = timeFrom(d)
+			rj.DeadlineAt = timeFrom(wholeDay(d))
 		}
 		if len(j.Departments) > 0 {
 			rj.Department = j.Departments[0].Name
@@ -96,10 +96,14 @@ func (g *Greenhouse) Fetch(ctx context.Context, c Doer, req Request) (Result, er
 	return res, nil
 }
 
+// notIntern takes out the longer words that begin with "intern".
+var notIntern = strings.NewReplacer("international", "", "internal", "")
+
 // employmentFromLabel maps free-form board labels ("Full time", "FullTime",
 // "Intern", "Contract") to an employment type hint.
 func employmentFromLabel(s string) model.EmploymentType {
 	k := strings.ToLower(strings.NewReplacer("-", "", "_", "", " ", "").Replace(s))
+	k = notIntern.Replace(k)
 	switch {
 	case k == "":
 		return model.EmploymentUnknown

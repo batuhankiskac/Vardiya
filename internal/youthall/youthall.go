@@ -192,7 +192,7 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
 		}
-		newJob, err := c.fetchOne(ctx, t, known[t.url].JobID)
+		newJob, err := c.fetchOne(ctx, t, known[t.url])
 		res.Fetched++
 		switch {
 		case err == nil:
@@ -278,14 +278,17 @@ func rebase(loc, base string) string {
 var errNoData = errors.New("no job data on page")
 
 // fetchOne stores one page; jobID is the job it had so far (0 for a new page).
-func (c *Crawler) fetchOne(ctx context.Context, t target, jobID int64) (newJob bool, err error) {
-	st := store.URLState{URL: t.url, Source: Source, Kind: t.kind, Lastmod: t.lastmod, JobID: jobID, FetchedAt: model.FormatTime(c.now())}
+func (c *Crawler) fetchOne(ctx context.Context, t target, was store.URLState) (newJob bool, err error) {
+	st := store.URLState{URL: t.url, Source: Source, Kind: t.kind, Lastmod: t.lastmod, JobID: was.JobID, FetchedAt: model.FormatTime(c.now())}
 	pg, err := c.Fetcher.FetchPage(ctx, t.url)
 	if errors.Is(err, webfetch.ErrGone) {
 		if cerr := c.Store.CloseJobByURL(ctx, Source, t.url); cerr != nil {
 			return false, cerr
 		}
 		st.Status = "gone"
+		if was.Status != "error" || was.Lastmod != t.lastmod {
+			st.Status = "error" // asked once more: it may be a short outage
+		}
 		_ = c.Store.SaveURLState(ctx, st, "")
 		return false, err
 	}

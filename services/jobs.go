@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
@@ -40,7 +41,10 @@ func (s *JobService) ListJobs(ctx context.Context, filter model.JobFilter, page 
 
 // GetJob returns the full job, including sanitized description and postings.
 func (s *JobService) GetJob(ctx context.Context, id int64) (model.Job, error) {
-	return s.store.GetJob(ctx, id)
+	j, err := s.store.GetJob(ctx, id)
+	// Again: the row may come from an imported backup, not from collect.
+	j.DescriptionHTML = collect.SanitizeHTML(j.DescriptionHTML)
+	return j, err
 }
 
 // SetUserState sets the triage state ("new", "saved", "hidden", ...).

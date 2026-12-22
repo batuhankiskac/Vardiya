@@ -74,7 +74,10 @@ func (h *HackerNews) Fetch(ctx context.Context, c Doer, req Request) (Result, er
 }
 
 var (
-	reHNRole     = regexp.MustCompile(`\b(engineer|engineers|developer|developers|programmer|intern|internship|interns|scientist|researcher|designer|manager|architect|devops|sre|analyst|lead|director|founder|cto|swe|full[- ]?stack|front[- ]?end|back[- ]?end|staff|principal|head of|qa|sdet|administrator)\b`)
+	reHNRole = regexp.MustCompile(`\b(engineer|engineers|developer|developers|programmer|intern|internship|interns|scientist|researcher|designer|manager|architect|devops|sre|analyst|lead|director|founder|cto|swe|full[- ]?stack|front[- ]?end|back[- ]?end|staff|principal|head of|qa|sdet|administrator)\b`)
+	reHNLink = regexp.MustCompile(`\(?\s*https?://[^\s)]+\s*\)?`)
+	// reHNDays: some days at home are hybrid work, "remote" alone is an offer.
+	reHNDays     = regexp.MustCompile(`\b\d(?:\s*-\s*\d)? days?(?: (?:a|per|each) week)?(?: of)? remote\b|\bremote \d(?:\s*-\s*\d)? days?\b`)
 	reHNRemote   = regexp.MustCompile(`\bremote\b`)
 	reHNOnsite   = regexp.MustCompile(`\bon[- ]?site\b`)
 	reHNHybrid   = regexp.MustCompile(`\bhybrid\b`)
@@ -119,7 +122,10 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 	for i := range parts {
 		parts[i] = strings.TrimSpace(parts[i])
 	}
-	company := parts[0]
+	company := strings.TrimSpace(reHNLink.ReplaceAllString(parts[0], " "))
+	if company == "" {
+		company = parts[0]
+	}
 	if company == "" || len(company) > 80 {
 		return RawJob{}, false
 	}
@@ -163,9 +169,9 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 		PostedAt:        timeFrom(cm.CreatedAt),
 	}
 	switch {
-	case reHNRemote.MatchString(textnorm.StripNotRemote(foldedLine)):
+	case reHNRemote.MatchString(reHNDays.ReplaceAllString(textnorm.StripNotRemote(foldedLine), " ")):
 		rj.RemoteHint = model.RemoteRemote
-	case reHNHybrid.MatchString(foldedLine):
+	case reHNHybrid.MatchString(foldedLine) || reHNDays.MatchString(foldedLine):
 		rj.RemoteHint = model.RemoteHybrid
 	case reHNOnsite.MatchString(foldedLine):
 		rj.RemoteHint = model.RemoteOnsite

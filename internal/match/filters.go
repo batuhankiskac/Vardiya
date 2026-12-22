@@ -414,7 +414,7 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 		return unknown, i18n.L("match.filter.langUnknown")
 	}
 	if len(p.Languages) == 0 {
-		return unknown, "profilde dil bilgisi yok"
+		return unknown, i18n.L("match.filter.noLanguages")
 	}
 	have := map[string]int{}
 	for _, l := range p.Languages {

@@ -66,8 +66,10 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
     ProfileService.StrengthenQuestions([...picked])
       .then((q) => {
         const list = q ?? [];
+        // After "back" the same question keeps its answer.
+        const before = new Map(questions.flatMap((b) => (b.questions ?? []).map((q, i) => [`${b.id}\n${q}`, answers[b.id]?.[i] ?? ""] as const)));
         setQuestions(list);
-        setAnswers(Object.fromEntries(list.map((b) => [b.id, (b.questions ?? []).map(() => "")])));
+        setAnswers(Object.fromEntries(list.map((b) => [b.id, (b.questions ?? []).map((q) => before.get(`${b.id}\n${q}`) ?? "")])));
         setStep("ask");
       })
       .catch((e) => setError(errText(e)))

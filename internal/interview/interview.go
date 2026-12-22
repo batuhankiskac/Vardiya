@@ -866,6 +866,9 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 			profNums[n] = true
 		}
 	}
+	if y := profile.ExperienceYears(prof, e.now()); y > 0 { // the profile text states the computed total
+		profNums[strconv.FormatFloat(y, 'f', -1, 64)] = true
+	}
 	for n := range apply.Numbers(q.Answer, false) {
 		if profNums[n] {
 			continue

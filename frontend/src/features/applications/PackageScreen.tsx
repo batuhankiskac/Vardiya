@@ -396,11 +396,9 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />
         </div>
-        {tab === "export" && (
-          <div className="flex min-h-0 min-w-0 flex-1">
-            <ExportTab jobId={jobId} view={view} />
-          </div>
-        )}
+        <div className={cn("min-h-0 min-w-0 flex-1", tab === "export" ? "flex" : "hidden")}>
+          <ExportTab jobId={jobId} view={view} />
+        </div>
         {tab === "ats" && (
           <div className="flex min-h-0 min-w-0 flex-1">
             <AtsTab jobId={jobId} version={view.updatedAt} />

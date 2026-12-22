@@ -60,7 +60,7 @@ func LDBlocks(doc string) []map[string]any {
 			for _, a := range n.Attr {
 				if a.Key == "type" && strings.EqualFold(strings.TrimSpace(a.Val), "application/ld+json") && n.FirstChild != nil {
 					var v any
-					if json.Unmarshal([]byte(strings.TrimSpace(n.FirstChild.Data)), &v) == nil {
+					if json.Unmarshal([]byte(strings.Map(noControl, n.FirstChild.Data)), &v) == nil {
 						out = append(out, flattenLD(v)...)
 					}
 				}
@@ -72,6 +72,14 @@ func LDBlocks(doc string) []map[string]any {
 	}
 	walk(n)
 	return out
+}
+
+// noControl: JSON allows no line break inside a string, many pages have one.
+func noControl(r rune) rune {
+	if r < ' ' {
+		return ' '
+	}
+	return r
 }
 
 func flattenLD(v any) []map[string]any {
@@ -190,6 +198,11 @@ func ParseJobPostings(doc string) []JobPostingLD {
 		}
 		jp.Remote = strings.EqualFold(str(m["jobLocationType"]), "TELECOMMUTE")
 		jp.SalaryText = salaryText(m)
+		// Many sites escape the values as if they were HTML.
+		jp.Title, jp.OrgName = html.UnescapeString(jp.Title), html.UnescapeString(jp.OrgName)
+		if !strings.Contains(jp.Description, "<") && strings.Contains(jp.Description, "&lt;") {
+			jp.Description = html.UnescapeString(jp.Description)
+		}
 		if jp.Title != "" {
 			out = append(out, jp)
 		}

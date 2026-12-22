@@ -97,7 +97,7 @@ var (
 
 	// reOther: currencies we cannot place (CAD, PLN, "CA$" ...): such text is
 	// rejected rather than read as dollars.
-	reOther = regexp.MustCompile(`\b(cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp)\b|\b(ca|c|au|a|nz|mx|hk|nt|s|r)\$|\d\s*(zl|zł|kc|kč)`)
+	reOther = regexp.MustCompile(`\b(cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp)\b|\b(ca|c|au|a|nz|mx|hk|nt|s|r)\$|\d\s*(zl|zł|kc|kč)([^a-z]|$)`)
 	// reForeign, on the unfolded text: any other currency sign, or the code of
 	// any other currency beside a number ("15000 SAR"). Without it the amount
 	// would be read as lira.

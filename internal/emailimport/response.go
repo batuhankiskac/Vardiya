@@ -200,6 +200,12 @@ func hasWord(words []string, stems ...string) bool {
 var (
 	// reQuoteStart matches the line that introduces a quoted earlier message.
 	reQuoteStart = regexp.MustCompile(`(?im)^[ \t>]*(?:on\s[^\n]{4,200}(?:\n[^\n]{0,120})?\swrote:|[^\n]{4,200}\s(?:tarihinde|saatinde)\s(?:[^\n]{0,200}\n?){0,2}yazd[ıi]:|-{2,}\s*(?:original message|orijinal ileti|özgün ileti|[iİ]letilen ileti)\s*-{2,})`)
+	// reQuoteHead is the head Outlook puts above the earlier message, without any
+	// other mark. In HTML the values stand on lines of their own.
+	reQuoteHead = regexp.MustCompile(`(?im)^[ \t*]*(?:from|kimden|gönderen)[ \t*]*:(?:[^\n]*\n){1,3}?[ \t*]*(?:sent|date|gönderildi|gönderme tarihi|tarih)[ \t*]*:(?:[^\n]*\n){1,3}?[ \t*]*(?:to|cc|subject|kime|bilgi|konu)[ \t*]*:`)
+	// In a forwarded message the part below that head is the news.
+	reForwarded  = regexp.MustCompile(`(?i)^\s*(?:fwd?|wg|[iı]lt|i̇lt|yönl)\s*:`)
+	reForwardTop = regexp.MustCompile(`(?i)(?:forwarded message|[iı]letilen (?:ileti|mesaj)|yönlendirilen ileti)[\s\-:*]*$`)
 	reQuotedLine = regexp.MustCompile(`(?m)^[ \t]*>.*$`)
 	reBlockquote = regexp.MustCompile(`(?is)<blockquote\b.*</blockquote>`)
 )
@@ -207,13 +213,16 @@ var (
 // ownText drops the quoted earlier message from a reply: what the candidate
 // wrote is not the employer's answer. A message that is nothing but a quote is
 // kept as it is.
-func ownText(s string) string {
+func ownText(subject, s string) string {
 	out := s
 	if loc := reQuoteStart.FindStringIndex(out); loc != nil {
 		out = out[:loc[0]]
 	}
+	if loc := reQuoteHead.FindStringIndex(out); loc != nil && !reForwarded.MatchString(subject) && !reForwardTop.MatchString(out[:loc[0]]) {
+		out = out[:loc[0]]
+	}
 	out = reQuotedLine.ReplaceAllString(out, "")
-	if strings.TrimSpace(out) == "" {
+	if strings.Trim(out, " \t\r\n_-") == "" {
 		return s
 	}
 	return out
@@ -224,14 +233,15 @@ func messageBody(m Message) string {
 		cut := m
 		cut.HTML = h
 		if t := rawBody(cut); strings.TrimSpace(t) != "" {
-			return ownText(t)
+			return ownText(m.Subject, t)
 		}
 	}
-	return ownText(rawBody(m))
+	return ownText(m.Subject, rawBody(m))
 }
 
 func rawBody(m Message) string {
-	if strings.TrimSpace(m.Text) != "" {
+	text := strings.TrimSpace(m.Text) != ""
+	if text && (m.HTML == "" || len(strings.Fields(m.Text)) > 30) {
 		return m.Text
 	}
 	if m.HTML == "" {
@@ -246,7 +256,28 @@ func rawBody(m Message) string {
 			}
 		}
 	}
-	return strings.Join(parts, "\n")
+	html := strings.Join(parts, "\n")
+	if text && !stubOf(m.Text, html) {
+		return m.Text
+	}
+	return html
+}
+
+// stubOf reports a short text part that does not say what the HTML part says
+// ("please view this e-mail in an HTML capable client").
+func stubOf(text, html string) bool {
+	words, full := strings.Fields(normWords(text)), strings.Fields(normWords(html))
+	have := map[string]bool{}
+	for _, w := range full {
+		have[w] = true
+	}
+	same := 0
+	for _, w := range words {
+		if have[w] {
+			same++
+		}
+	}
+	return len(full) > len(words) && (len(full) >= 4*len(words) || 2*same < len(words))
 }
 
 func looksLikeDigest(m Message) bool {
@@ -473,21 +504,24 @@ const (
 
 var (
 	reTurnedDown = regexp.MustCompile(` (?:decided|decision|chosen|opted) (?:\S+ )?(?:to )?not (?:to )?(?:move|proceed|continue|progress|pursue|advance|go|take) ` +
-		`| (?:decided|chosen|chose|opted|elected|going|moving|proceeding) (?:\S+ ){0,4}(?:with|on|appoint|hire|select) (?:others|(?:an)?other \S+|someone (?:who|with|else)|(?:a|the) (?:candidate|applicant) (?:who|whose|with|that)) ` +
+		`| (?:decided|chosen|chose|opted|elected|going|moving|proceeding) (?:\S+ ){0,4}(?:with|on|appoint|hire|select) (?:others|(?:an)?other (?:\S+ )?(?:candidate|applicant|profile|person|people|finalist|developer|engineer|intern)\S*|someone (?:who|with|else)|(?:a|the) (?:candidate|applicant) (?:who|whose|with|that (?:has|had|is|was|better|more))) ` +
 		`| (?:not|t) (?:be )?taking (?:things|this|it|your \S+) (?:any )?further | not (?:be )?(?:the|a) (?:right|good|best|strong) (?:fit|match) | clos(?:e|ing) your application ` +
 		`| (?:have|are) no (?:\S+ )?(?:vacancies|openings) ` +
 		`| (?:sizinle|sizi|size|surec\S*) (?:\S+ ){0,6}(?:ilerle|ilerley|ilerlet|devam ed|devam et|dahil ed|dahil et|tasiy|firsati bul)` + negTR + ` ` +
 		`| basvurunuz\S* (?:\S+ ){0,6}(?:kabul ed|kabul edil|onaylan|degerlendir|degerlendiril)` + negTR + ` ` +
 		`| olumlu (?:bir )?(?:geri )?(?:\S+ )?(?:degerlendir|degerlendiril|sonuclan|ver|yap|devam ed|devam edil|ilerle)` + negTR + ` ` +
 		`| olumsuz (?:bir )?(?:karar (?:al|ver)\S*|donus yapmak|degerlendirildi|degerlendirilmis\S*|sonuclandi) | (?:sonucu|sonucunuz|durumu) olumsuz ` +
+		`| (?:basvurunuz|profiliniz|ozgecmisiniz)\S* (?:\S+ ){0,6}uygun (?:bulmadik|bulamadik|bulunmadi|bulunmamis\S*|gormedik|gorulmedi|gorulmemis\S*) ` +
 		`| (?:hak kazan|basarili ol|yer al)[ea]?m[ea]di(?:niz|giniz\S*) | uygun (?:\S+ )?pozisyon\S* (?:bulunma(?:maktadir|di|mis\S*)|yok) ` +
 		`| (?:basvurunuz\S*|surec\S*) (?:\S+ ){0,3}sonlandir(?:iyoruz|dik|ildi|ilmistir) ` +
 		`| (?:baska|diger|farkli|deneyimli|kidemli) (?:bir )?(?:aday|arkadas|kisi|isim)\S* (?:\S+ ){0,3}(?:karar\S*|yana|devam ediyoruz|ilerliyoruz|anlastik) | ortusen aday\S* (?:\S+ ){0,2}(?:karar\S*|devam ediyoruz|ilerliyoruz) `)
 	reJobGone = regexp.MustCompile(` ` + jobEN + ` (?:(?:of|for|as) (?:\S+ ){1,5})?(?:has|have) (?:now |already |since |been )*(?:filled|cancelled|canceled|withdrawn) ` +
 		`| (?:filled|cancelled|canceled|withdrawn) (?:the|this|our) (?:\S+ ){0,4}` + jobEN + ` ` +
 		`| ` + jobTR + `\S* (?:\S+ ){0,3}(?:doldurduk|dolduruldu|doldurulmustur|doldu|dolmustur|kapandi|kapanmistir|kapatildi|kapatilmistir|iptal ettik|iptal edildi|iptal edilmistir|durduruldu|durdurulmustur|tamamladik|tamamlamis) `)
-	// reStill: not yet, or something is missing.
-	reStill = regexp.MustCompile(` (?:henuz|yet|olmadan|eksik\S*|evrak\S*|belge\S*|documents?|missing) `)
+	// reWillThen, before a decision: "if the position is filled, we will ..."
+	reWillThen = regexp.MustCompile(` (?:if|should|once|when) .* (?:will|ll)(?: \S+)?$`)
+	// reStill: not yet, something is missing, or a question.
+	reStill = regexp.MustCompile(` (?:mi|mu|henuz|yet|olmadan|eksik\S*|evrak\S*|belge\S*|documents?|missing) `)
 
 	// reDay: "unfortunately I can't make Thursday" is about the meeting,
 	// "unfortunately this takes two weeks" about the process.
@@ -495,6 +529,8 @@ var (
 
 	// reMeet: the employer wants to meet or call the reader now.
 	reMeet = regexp.MustCompile(` (?:would like|d like|would love|d love|want|happy|pleased|delighted) to (?:invite you|schedule|arrange|set up|meet you|speak (?:to|with) you|talk (?:to|with) you|chat with you|have you in|move forward with) (?:\S+ ){0,8}?(?:interview|call|chat|conversation|round|assessment (?:centre|center)|discuss) ` +
+		`| (?:have|ve) been (?:selected|chosen|shortlisted) for (?:the )?(?:next|first|second|final) (?:round|stage|interview) ` +
+		`| please (?:choose|pick|select|book) an? (?:\S+ ){0,3}(?:time|slot) (?:\S+ ){0,4}interview | please (?:choose|pick|select|book) an? (?:\S+ )?interview (?:time|slot) ` +
 		`| like you to come in for (?:\S+ ){0,2}interview ` +
 		`| (?:sizi|sizinle) (?:\S+ ){0,8}(?:gorusme\S*|gorusmek|gorusmesi\S*|mulakat\S*|tanismak) (?:\S+ ){0,3}(?:isteriz|istiyoruz|isterim|istiyorum|bekliyoruz|bekleriz) ` +
 		`| (?:sizi|sizinle) (?:\S+ ){0,8}(?:gorusme|mulakat)\S* (?:\S+ ){0,6}davet (?:ediyoruz|ederiz|etmek ist\S*) | gorusme\S* (?:\S+ )?(?:icin )?sizi (?:\S+ ){0,3}(?:davet ediyoruz|bekliyoruz) `)
@@ -578,6 +614,10 @@ func verdict(n string) (decided, passed, open bool) {
 	}
 	for _, re := range []*regexp.Regexp{reTurnedDown, reJobGone} {
 		if loc := re.FindStringIndex(n); loc != nil && !passed && !decided && !reStill.MatchString(n) && !reMissing.MatchString(n[loc[1]-1:]) {
+			if reWillThen.MatchString(n[:loc[0]]) && !strings.HasPrefix(n[loc[0]:], " not ") {
+				open = true
+				continue
+			}
 			check(loc[0], loc[1]-1, &passed)
 		}
 	}

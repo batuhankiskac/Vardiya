@@ -18,6 +18,7 @@ import (
 	"mime/quotedprintable"
 	"net/mail"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -70,7 +71,7 @@ func decodeHeader(s string) string {
 	if err != nil {
 		return s
 	}
-	return strings.TrimSpace(d)
+	return strings.ToValidUTF8(strings.TrimSpace(d), "�")
 }
 
 // ParseInput accepts a single RFC 822 message (.eml), an mbox file, or plain
@@ -195,6 +196,8 @@ func pastedBody(raw []byte) Message {
 	return m
 }
 
+var reBoundary = regexp.MustCompile(`(?i)^\s*(multipart/[a-z.+-]+)\s*;.*?\bboundary="?([^";\s]+)`)
+
 // walkEntity decodes one MIME entity into m, recursing into multiparts and
 // forwarded messages. header gives case-insensitive header access.
 func walkEntity(m *Message, header func(string) string, body io.Reader, depth int, parts *int) {
@@ -203,7 +206,10 @@ func walkEntity(m *Message, header func(string) string, body io.Reader, depth in
 	}
 	*parts++
 	ctype, params, err := mime.ParseMediaType(header("Content-Type"))
-	if err != nil || ctype == "" {
+	if b := reBoundary.FindStringSubmatch(header("Content-Type")); err != nil && b != nil {
+		// Some senders leave a boundary with "=" or ":" in it unquoted.
+		ctype, params = b[1], map[string]string{"boundary": b[2]}
+	} else if err != nil || ctype == "" {
 		ctype, params = "text/plain", map[string]string{}
 	}
 	ctype = strings.ToLower(ctype)
@@ -242,6 +248,11 @@ func walkEntity(m *Message, header func(string) string, body io.Reader, depth in
 	}
 }
 
+var (
+	reSoftBreak = regexp.MustCompile(`=[ \t]*\r?\n`)
+	reQP        = regexp.MustCompile(`=[0-9A-Fa-f]{2}`)
+)
+
 func decodeBody(cte string, r io.Reader) []byte {
 	r = io.LimitReader(r, maxPartBytes)
 	switch strings.ToLower(strings.TrimSpace(cte)) {
@@ -258,7 +269,14 @@ func decodeBody(cte string, r io.Reader) []byte {
 		n, _ := base64.RawStdEncoding.Decode(out, clean)
 		return out[:n]
 	case "quoted-printable":
-		out, _ := io.ReadAll(quotedprintable.NewReader(r))
+		raw, _ := io.ReadAll(r)
+		out, err := io.ReadAll(quotedprintable.NewReader(bytes.NewReader(raw)))
+		if err != nil { // the reader stops at the first stray byte: do without it
+			out = reQP.ReplaceAllFunc(reSoftBreak.ReplaceAll(raw, nil), func(b []byte) []byte {
+				v, _ := strconv.ParseUint(string(b[1:]), 16, 8)
+				return []byte{byte(v)}
+			})
+		}
 		return out
 	default:
 		out, _ := io.ReadAll(r)

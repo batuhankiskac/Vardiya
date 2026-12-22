@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"os/exec"
@@ -150,9 +151,13 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 	}
 	var sb strings.Builder
+	budget := int64(maxContent) // pages can share one stream
 	for _, pv := range pages {
 		if err := ctx.Err(); err != nil {
 			return "", err
+		}
+		if !contentFits(pv.Key("Contents"), &budget) {
+			return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 		}
 		p := pdf.Page{V: pv}
 		phantom := phantomGlyphs(p)
@@ -195,6 +200,36 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 	}
 	return sb.String(), nil
+}
+
+// Bounds for the unpacked drawing operators of one page and of all pages. The
+// reader takes some hundred times their size in memory, and a small file can
+// unpack to gigabytes.
+const (
+	maxPageContent = 4 << 20
+	maxContent     = 32 << 20
+)
+
+func contentFits(c pdf.Value, budget *int64) bool {
+	left := min(int64(maxPageContent), *budget)
+	read := func(v pdf.Value) {
+		if v.Kind() != pdf.Stream || left < 0 {
+			return
+		}
+		rc := v.Reader()
+		defer rc.Close()
+		n, _ := io.Copy(io.Discard, io.LimitReader(rc, left+1))
+		left -= n
+		*budget -= n
+	}
+	if c.Kind() == pdf.Array {
+		for i := 0; i < c.Len() && left >= 0; i++ {
+			read(c.Index(i))
+		}
+	} else {
+		read(c)
+	}
+	return left >= 0
 }
 
 func startsWord(s string) bool {

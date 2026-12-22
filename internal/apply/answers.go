@@ -117,9 +117,11 @@ func isInternshipJob(j model.Job) bool {
 	if j.EmploymentType == model.EmploymentInternship {
 		return true
 	}
-	t := textnorm.Fold(j.Title)
-	return strings.Contains(t, "intern") || strings.Contains(t, "staj")
+	return reInternTitle.MatchString(textnorm.Fold(j.Title))
 }
+
+// Whole words: "International" and "Internal" are no internships.
+var reInternTitle = regexp.MustCompile(`\b(?:interns?|internships?|staj\w*)\b`)
 
 // isDrivingLicence reports whether a licence is a driving licence: by its
 // name, or by a driving class (B, CE, A2 ...) when the name says nothing.
