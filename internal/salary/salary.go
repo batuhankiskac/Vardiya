@@ -111,25 +111,28 @@ var (
 	// A weekly rhythm is the pay period only next to the amount: postings also
 	// state weekly hours ("haftalık 45 saat", "40 hours per week").
 	reWeekBefore = regexp.MustCompile(`^\s*((maas|ucret|odeme|kazanc|pay|salary|wage|rate|range|net|brut|gross|tl|try|eur|usd|gbp|₺|\$|€|£)[a-z]*[\s:=]*)*$`)
-	reHoursPer   = regexp.MustCompile(`(hours?|hrs?|h|days?|times)\s*$`)
+	reHoursPer   = regexp.MustCompile(`(hours?|hrs?|h|days?|times|saat|sa|gun)\s*$`)
 	reWeekHours  = regexp.MustCompile(`^\s*(\d+|hours?|saat|calisma|mesai|izin|tatil|working|off)\b`)
 
 	// reOtherPeriod: yearly or daily things that are not the pay period.
-	reOtherPeriod = regexp.MustCompile(`(yillik|yilda|gunluk|aylik)\s+(ucretli\s+)?(\d[\d.,]*\s*(tl|₺|try|lira|eur|euro|€|usd|\$)?\s*)?(izin|izni|ikramiye|prim|bonus|yemek|yol|ticket|servis|harcirah)|(annual|yearly|daily|monthly)\s+(paid\s+)?(performance\s+)?(leave|bonus|meal|lunch|holiday|vacation)`)
+	reOtherPeriod = regexp.MustCompile(`(yillik|yilda|gunluk|aylik)\s+(ucretli\s+)?(\d[\d.,]*\s*(tl|₺|try|lira|eur|euro|€|usd|\$|(is )?gunu?)?\s*)?(izin|izni|ikramiye|prim|bonus|yemek|yol|ticket|servis|harcirah)|(annual|yearly|daily|monthly)\s+(paid\s+)?(performance\s+)?(leave|bonus|meal|lunch|holiday|vacation)`)
 
 	reCurAfter  = regexp.MustCompile(`^\s*(net|netto|brut|gross)?\s*(₺|\$|€|£|(tl|try|lira|turk lirasi|eur|euro|usd|dolar|dollars?|gbp|sterlin|pounds?)\b)`)
+	reCurNext   = regexp.MustCompile(`^\s+[$€£]\d`) // "Band 5 £28,407"
 	reCurBefore = regexp.MustCompile(`(₺|\$|€|£|\b(tl|try|eur|euro|usd|gbp))\s*$`)
 
 	// rePayRhythm: how often pay is transferred, not the period of the amount.
 	rePayRhythm = regexp.MustCompile(`(paid|payable|payment)\s+(monthly|weekly|daily|yearly|annually|hourly)|(monthly|daily)\s+(payments?|instal\w*|paychecks?)|aylik\s+(olarak\s+)?(ode\w*|taksit\w*)`)
 	// reAmountNext: the word leads a further amount ("(aylık 100.000 TL)").
-	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*(₺|\$|€|£)?\s*\d+[.,]?\d{3}`)
+	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*((₺|\$|€|£)?\s*\d+[.,]?\d{3}|([a-z]+\s+){0,2}(₺|\$|€|£)\s*\d|\d+\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b))`)
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign-?\s?on|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
 	reSignOnNext = regexp.MustCompile(`^\D{0,8}sign-?\s?on(\s+(bonus|ikramiye)\w*)?[\s:=~₺$€£]*\d`)
 	// reSignOnBefore: the label stands before its amount.
 	reSignOnBefore = regexp.MustCompile(`sign-?\s?on(\s+(bonus|ikramiye)\w*)?\s*([:=]|of\b)?\s*(up to\s*)?[₺$€£]?\s*$`)
-	reIncluded     = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
+	// rePerkBefore: "Yemek kartı 6.000 TL, maaş 50.000 TL".
+	rePerkBefore = regexp.MustCompile(`\b(yemek|yol|ticket|servis|harcirah|multinet|sodexo|meal|lunch|transport)(\s+(karti|ucreti|parasi|yardimi|destegi|card|allowance|budget))?\s*[:=]?\s*[₺$€£]?\s*$`)
+	reIncluded   = regexp.MustCompile(`^[^,;+\d]{0,25}(dahil|haric|included|eligible)`)
 	// reDirect: only a currency or net/gross stands between amount and word.
 	reDirect = regexp.MustCompile(`^\s*((₺|\$|€|£|tl|try|lira|eur|euro|usd|gbp|net|brut|gross)\s*)*$`)
 
@@ -300,7 +303,7 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 		return t.suffix == "bin" || t.value >= 3000 && !(t.raw >= 1990 && t.raw < 2100)
 	}
 	near := func(t numTok) bool {
-		return reCurAfter.MatchString(f[t.end:]) || reCurBefore.MatchString(f[:t.start])
+		return reCurAfter.MatchString(f[t.end:]) && !reCurNext.MatchString(f[t.end:]) || reCurBefore.MatchString(f[:t.start])
 	}
 	// "Maaş: 40.000 + 3.000 TL yemek kartı": an allowance is not the pay, unless
 	// nothing else in the text can be.
@@ -321,6 +324,7 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 		}
 		other = append(other, i)
 		switch {
+		case rePerkBefore.MatchString(f[:t.start]):
 		case m == nil:
 			pay = append(pay, i)
 			hasPay = hasPay || large(t)
@@ -347,7 +351,7 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 			break
 		}
 	}
-	if at > 0 && isRangeJoin(f[toks[at-1].end:toks[at].start]) {
+	if at > 0 && isRangeJoin(f[toks[at-1].end:toks[at].start]) && strings.Trim(f[toks[at-1].end:toks[at].start], " ₺$€£") != "" { // "Band 5 £28,407"
 		at--
 	}
 	return at
@@ -404,25 +408,23 @@ func numberTokens(f string) []numTok {
 
 var rePeriods = []*regexp.Regexp{reHour, reDay, reWeek, reMonth, reYear}
 
-// joinsWithPeriods reports a range whose ends both name the period
-// ("$120,000/yr - $150,000/yr"); "$25/hour - 40 hours" is none.
+// joinsWithPeriods reports a range that names the period after its first end
+// ("$120,000/yr - $150,000/yr"); "$25/hour - 40 hours" and "$5,000/month and
+// $500 bonus" are none.
 func joinsWithPeriods(between, after string) bool {
 	s := between
 	for _, c := range rePeriods {
 		s = c.ReplaceAllString(s, "")
 	}
-	if s == between || !strings.ContainsAny(s, "-–—~") && !reTo.MatchString(s) || !isRangeJoin(s) {
-		return false
-	}
-	for _, c := range rePeriods {
-		if m := c.FindStringIndex(after); m != nil && isRangeJoin(after[:m[0]]) {
-			return true
-		}
-	}
-	return false
+	return s != between && (strings.ContainsAny(s, "-–—~") || reJoinWord.MatchString(s)) && isRangeJoin(s) &&
+		!reTimeAfter.MatchString(after) && !reAllowance.MatchString(after) && !reBonusAfter.MatchString(after)
 }
 
-var reTo = regexp.MustCompile(`\b(ile|ila|to)\b`)
+var (
+	reJoinWord   = regexp.MustCompile(`\b(ile|ila|to|and)\b`)
+	reTimeAfter  = regexp.MustCompile(`^\s*(hours?|hrs?|days?|weeks?|months?|saat|gun|hafta|ay)\b`)
+	reBonusAfter = regexp.MustCompile(`^\s*(tl|try|eur|usd|gbp|[€$£₺])?\s*(\S+ )?(bonus|prim)`)
+)
 
 var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true}
 

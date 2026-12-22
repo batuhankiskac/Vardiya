@@ -249,10 +249,10 @@ func (p *Pipeline) extractOnce(ctx context.Context, queueID, jobID int64, check 
 	return false, p.Store.ApplyExtraction(ctx, jobID, patch, model.FormatTime(p.Now()))
 }
 
-// EnqueueExtraction queues extraction for the given jobs (skipping ones
-// already queued, and ones already done unless force). It returns how many
-// were queued.
-func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, force bool, priority int) (int, error) {
+// EnqueueExtraction queues extraction for the given jobs, skipping ones
+// already queued. A finished one is read again: the cache answers unless its
+// text changed. It returns how many were queued.
+func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, priority int) (int, error) {
 	if len(ids) == 0 {
 		return 0, nil
 	}

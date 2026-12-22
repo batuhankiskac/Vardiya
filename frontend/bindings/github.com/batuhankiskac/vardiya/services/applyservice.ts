@@ -25,10 +25,11 @@ import * as $models from "./models.js";
 
 /**
  * CVInLanguage renders the CV in another language ("tr" or "en"), writes the
- * PDF into the application folder and returns its text and validator flags.
+ * PDF into the application folder and returns its text and validator
+ * flags; fresh asks for a new wording.
  */
-export function CVInLanguage(jobID: number, lang: string): $CancellablePromise<apply$0.LangVariant> {
-    return $Call.ByID(1968627406, jobID, lang);
+export function CVInLanguage(jobID: number, lang: string, fresh: boolean): $CancellablePromise<apply$0.LangVariant> {
+    return $Call.ByID(1968627406, jobID, lang, fresh);
 }
 
 /**
@@ -62,10 +63,11 @@ export function Get(jobID: number): $CancellablePromise<apply$0.View | null> {
 }
 
 /**
- * LinkedIn suggests a headline and About text grounded on the CV's facts.
+ * LinkedIn suggests a headline and About text grounded on the CV's facts;
+ * fresh asks for a new one.
  */
-export function LinkedIn(jobID: number): $CancellablePromise<apply$0.LinkedInResult> {
-    return $Call.ByID(1439559640, jobID);
+export function LinkedIn(jobID: number, fresh: boolean): $CancellablePromise<apply$0.LinkedInResult> {
+    return $Call.ByID(1439559640, jobID, fresh);
 }
 
 /**

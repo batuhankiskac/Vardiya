@@ -368,11 +368,7 @@ func main() {
 		win.Maximise()
 	}
 
-	remindSvc.Show = func() {
-		win.Show()
-		win.Restore()
-		win.Focus()
-	}
+	remindSvc.Show = func() { tray.ShowWindow(win) }
 	showWindow.Store(&remindSvc.Show)
 	remindSvc.Emit = func(o services.RemindOpen) { app.Event.Emit(services.EventRemindOpen, o) }
 	updateSvc.Emit = func(r update.Result) { app.Event.Emit(services.EventUpdateAvailable, r) }

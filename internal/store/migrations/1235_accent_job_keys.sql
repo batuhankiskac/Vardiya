@@ -6,8 +6,15 @@ DELETE FROM accent_keys WHERE key = old;
 -- The same job under both spellings: the one the user works with takes the
 -- place, and the postings, of the one never touched.
 CREATE TEMP TABLE accent_pairs AS
-SELECT min(a.id) AS keep, n.id AS gone, a.key FROM accent_keys a JOIN jobs n ON n.canonical_key = a.key
-WHERE a.user_state NOT IN ('new','hidden') AND n.user_state IN ('new','hidden') GROUP BY n.id;
+SELECT keep, gone, key FROM (
+	SELECT a.id AS keep, n.id AS gone, a.key, row_number() OVER (PARTITION BY n.id ORDER BY a.user_state = 'saved', a.id) AS nr
+	FROM accent_keys a JOIN jobs n ON n.canonical_key = a.key
+	WHERE a.user_state NOT IN ('new','hidden') AND (n.user_state IN ('new','hidden') OR n.user_state = 'saved' AND a.user_state <> 'saved')
+	AND a.id NOT IN (SELECT job_id FROM job_merges) AND n.id NOT IN (SELECT job_id FROM job_merges)
+	AND trim(n.notes) = '' AND n.id NOT IN (SELECT job_id FROM applications)
+	AND n.id NOT IN (SELECT job_id FROM job_tracking WHERE next_action || next_action_at || contact || deadline_at <> ''))
+WHERE nr = 1;
+UPDATE job_merges SET into_id = (SELECT keep FROM accent_pairs WHERE gone = into_id) WHERE into_id IN (SELECT gone FROM accent_pairs);
 UPDATE jobs SET canonical_key = canonical_key || '|' || id, closed = 1 WHERE id IN (SELECT gone FROM accent_pairs);
 UPDATE job_sources SET job_id = (SELECT keep FROM accent_pairs WHERE gone = job_id) WHERE job_id IN (SELECT gone FROM accent_pairs);
 UPDATE jobs SET closed = 0 WHERE id IN (SELECT keep FROM accent_pairs)
@@ -15,7 +22,10 @@ UPDATE jobs SET closed = 0 WHERE id IN (SELECT keep FROM accent_pairs)
 
 UPDATE OR IGNORE jobs SET canonical_key = (SELECT key FROM accent_keys k WHERE k.id = jobs.id)
 WHERE id IN (SELECT id FROM accent_keys)
-	AND (id IN (SELECT keep FROM accent_pairs) OR canonical_key NOT IN (SELECT key FROM accent_pairs));
+	AND user_state NOT IN ('new','hidden','saved') AND (id IN (SELECT keep FROM accent_pairs) OR id NOT IN (SELECT id FROM accent_keys WHERE key IN (SELECT key FROM accent_pairs)));
+UPDATE OR IGNORE jobs SET canonical_key = (SELECT key FROM accent_keys k WHERE k.id = jobs.id)
+WHERE id IN (SELECT id FROM accent_keys)
+	AND (id IN (SELECT keep FROM accent_pairs) OR id NOT IN (SELECT id FROM accent_keys WHERE key IN (SELECT key FROM accent_pairs)));
 DROP TABLE accent_pairs;
 DROP TABLE accent_keys;
 

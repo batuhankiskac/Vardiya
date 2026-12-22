@@ -228,9 +228,26 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 }
 
 // SetExtractionStatus updates the badge state ("queued", "failed", ...).
+// A job read before keeps its data, so a failure to read it again leaves it done.
 func (s *Store) SetExtractionStatus(ctx context.Context, id int64, status, errMsg string) error {
+	if status == model.ExtractionFailed {
+		if done, err := s.keepExtracted(ctx, id); done || err != nil {
+			return err
+		}
+	}
 	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = ?, extraction_provider_failed = 0 WHERE id = ?`, status, errMsg, id)
 	return err
+}
+
+// keepExtracted marks a job that has extracted data as done.
+func (s *Store) keepExtracted(ctx context.Context, id int64) (bool, error) {
+	r, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = 'done', extraction_error = '', extraction_provider_failed = 0
+		WHERE id = ? AND COALESCE(extracted_at, '') <> ''`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.RowsAffected()
+	return n > 0, err
 }
 
 // MarkExtractionQueued sets the queued status while the queue item still
@@ -250,6 +267,9 @@ const (
 // SetExtractionProviderFailed marks a failed extraction as the provider's
 // fault, so the autopilot asks again later.
 func (s *Store) SetExtractionProviderFailed(ctx context.Context, id int64, errMsg string, code int) error {
+	if done, err := s.keepExtracted(ctx, id); done || err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = 'failed', extraction_error = ?, extraction_provider_failed = ? WHERE id = ?`, errMsg, code, id)
 	return err
 }

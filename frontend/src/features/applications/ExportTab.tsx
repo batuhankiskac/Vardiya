@@ -58,7 +58,7 @@ export function ExportTab({ jobId, view }: Props) {
             <UserRound size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.linkedinTitle")}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy.includes("li")} onClick={() => run("li", ApplyService.LinkedIn(jobId), setLi)}>
+            <Button size="sm" variant="outline" disabled={busy.includes("li")} onClick={() => run("li", ApplyService.LinkedIn(jobId, !!li), setLi)}>
               {busy.includes("li") && <Loader2 size={12} className="animate-spin" />}
               {li ? t("applications.letter.rewrite") : t("applications.export.suggest")}
             </Button>
@@ -89,7 +89,7 @@ export function ExportTab({ jobId, view }: Props) {
             <Languages size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.langTitle", { lang: otherName })}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy.includes("lang")} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other), setVariant)}>
+            <Button size="sm" variant="outline" disabled={busy.includes("lang")} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other, !!variant), setVariant)}>
               {busy.includes("lang") && <Loader2 size={12} className="animate-spin" />}
               {variant ? t("applications.export.regen") : t("applications.export.createLang", { lang: otherName })}
             </Button>

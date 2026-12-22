@@ -242,6 +242,7 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 		}
 		want.AddNum(m.UID)
 	}
+	raw := map[imap.UID][]byte{}
 	for _, part := range []struct {
 		want imap.UIDSet
 		body *imap.FetchItemBodySection
@@ -258,11 +259,15 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 		if err != nil {
 			return res, fmt.Errorf(i18n.L("emailimport.couldNotFetchTheMessages"), err)
 		}
-		slices.SortFunc(msgs, func(a, b *imapclient.FetchMessageBuffer) int { return int(a.UID) - int(b.UID) })
 		for _, m := range msgs {
 			if b := m.FindBodySection(body); b != nil {
-				res.Messages = append(res.Messages, b)
+				raw[m.UID] = b
 			}
+		}
+	}
+	for _, u := range uids { // oldest first
+		if b := raw[u]; b != nil {
+			res.Messages = append(res.Messages, b)
 		}
 	}
 	res.State.LastUID = uint32(uids[len(uids)-1])

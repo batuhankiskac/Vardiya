@@ -3,6 +3,7 @@ package collect
 import (
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -134,7 +135,7 @@ var (
 	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
 	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
 	// reContractSure: "contract" alone may be the field of work ("Contract Manager").
-	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|[-–—,(|[/:] ?(\d+[ -]?(day|week|month|year)s?[ -])?contract ?([-–—,)|\]]|$)|^contract ?[-–—:|]`)
+	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract ?([-–—,:)|\]]|$)|^contractor ?[-–—:|]`)
 )
 
 // ClassifyEmployment decides the employment type. Title keywords win for the
@@ -360,17 +361,20 @@ func countryAfter(location, city string) (name, country string) {
 			continue
 		}
 		cc := countryNames[last]
-		if cc == "" || last == "georgia" || strings.Contains(place, "/") || len(cityRegexp().FindAllString(textnorm.Fold(place), 2)) > 1 {
+		if cc == "" || last == "georgia" || slices.ContainsFunc(cityRegexp().FindAllString(textnorm.Fold(place), -1), func(c string) bool { return c != city }) {
 			return "", "" // a state of the US, or several places
 		}
 		for _, p := range parts[:len(parts)-1] {
 			f := textnorm.Fold(strings.TrimSpace(p))
-			if countryNames[f] != "" || strings.Contains(f, " or ") || strings.Contains(f, " veya ") {
+			if countryNames[f] != "" && !(f == "georgia" && cc == "US") || strings.Contains(f, " or ") || strings.Contains(f, " veya ") {
 				return "", ""
 			}
 			if name == "" && strings.Contains(f, city) {
+				if strings.Contains(p, "/") {
+					return "", ""
+				}
 				name = knownCities[city].name
-				if strings.HasPrefix(f, city+" ") {
+				if strings.HasPrefix(f, city+" ") || strings.HasSuffix(f, " "+city) && !rePlacePrefix.MatchString(f) {
 					name = titleCase(strings.TrimSpace(p), cc == "TR")
 				}
 			}
@@ -379,6 +383,9 @@ func countryAfter(location, city string) (name, country string) {
 	}
 	return "", ""
 }
+
+// rePlacePrefix: words before a city that are no part of its name.
+var rePlacePrefix = regexp.MustCompile(`^(office|greater|central|downtown|remote|hybrid|onsite|near|in|city of|metro|north|south|east|west)\b`)
 
 // countryIn finds a country name in folded location text.
 func countryIn(fl string) string {

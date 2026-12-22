@@ -452,6 +452,41 @@
 | EM-47 | emailimport imap.go | BND | A reply over 3 MB (offer with a PDF) was skipped for good: its first 512 KB are read now | fixed | zz_bughunt_r17c_test.go |
 | EM-48 | emailimport imap.go | CONC | An alert arriving during a check could be passed over for good | fixed | zz_bughunt_r17c_test.go |
 | PG-15 | programs notifyOpen | CONTRACT | A second opening in the same calendar year is not announced | open (question) | once per year is documented; owner's decision |
+| MN-3 | main.go, tray | STATE | Opening the window from the tray, a reminder or a second start took it out of the maximised or full-screen state | fixed | zz_bughunt_r18m_test.go |
+| EM-49 | emailimport response.go | BND | "After careful consideration, we will offer the position to another candidate" became an offer (from EM-43) | fixed | zz_bughunt_r18a_test.go |
+| EM-50 | emailimport response.go | BND | "Diğer adayları da değerlendirdikten sonra teklifi başka bir adaya yaptık" became an offer (from EM-45) | fixed | zz_bughunt_r18a_test.go |
+| EM-51 | emailimport response.go | BND | "Tüm adaylara dönüş yapamıyoruz ... sizi arayacağız" became a rejection (from EM-44) | fixed | zz_bughunt_r18a_test.go |
+| EM-52 | emailimport imap.go | STATE | Mails over 3 MB were handled after the newer small ones (from EM-47) | fixed | zz_bughunt_r18a_test.go |
+| SA-18 | salary.go | BND | "$25/hour - $30" and "between $120,000 per year and $150,000 per year" lost the upper end (from SA-17) | fixed | zz_bughunt_r18a_test.go |
+| CO-20 | collect countryAfter | BND | "Athens, Georgia, United States" became Greece, "New London, CT" London (from CO-18) | fixed | zz_bughunt_r18a_test.go |
+| QU-14 | quality | BND | A fee was not flagged when the state pays something else in the sentence (from QU-13) | fixed | zz_bughunt_r18a_test.go |
+| AP-39 | apply Numbers | BND | "500users" and "25kişi" passed unchecked (from AP-36) | fixed | zz_bughunt_r18a_test.go |
+| ST-37 | store migration 1235 | STATE | A job with the user's notes, deadline or application was closed for its accented twin | fixed | zz_bughunt_r18a_test.go |
+| ST-38 | store migration 1235 | STATE | Copies the user had merged were ignored, so the open job disappeared | fixed | zz_bughunt_r18a_test.go |
+| ST-39 | store migration 1235 | STATE | An applied job lost its posting to a merely saved twin | fixed | zz_bughunt_r18a_test.go |
+| MT-17 | match engine | STATE | Fields corrected by hand did not reach the hard filters of a job already ranked | fixed | zz_bughunt_r18c_test.go |
+| MT-18 | match filters.go | BND | A city corrected by hand still passed through the board's location text | fixed | zz_bughunt_r18c_test.go |
+| MT-19 | match engine | STATE | A run after a profile edit deleted the scores of jobs outside the top N; SPEC keeps them as old | fixed | zz_bughunt_r18c_test.go |
+| MT-20 | match prefilter | ERR | A deleted embedding provider was replaced by keywords without a word | fixed | zz_bughunt_r18c_test.go |
+| AP-40 | apply LinkedIn, LangVariant | CONTRACT | "Rewrite" always returned the cached text | fixed | zz_bughunt_r18c_test.go |
+| PL-9 | pipeline, store | STATE | A failed second reading marked a job "failed" although its data was still there | fixed | zz_bughunt_r18c_test.go |
+| SV-24 | services update | STATE | A failed check forgot the release found before, and the banner button did nothing | fixed | zz_bughunt_r18c_test.go |
+| IN-5 | insights company card | BND | The website was missing when the board's slug differs from the employer's | fixed | zz_bughunt_r18c_test.go |
+| ST-40 | store WeeklySummary | CONTRACT | "Applied" set by mistake and undone still counts this week | open (question) | the funnel counts "ever applied"; owner's decision |
+| EM-53 | emailimport response.go | BND | Rejections that also say "only shortlisted" or "not every candidate" were dropped (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| EM-54 | emailimport response.go | BND | "Whether or not you have been selected" became a rejection (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| EM-55 | emailimport response.go | BND | Invitations that say how few were selected were dropped (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| EM-56 | emailimport response.go | BND | "Unfortunately we cannot cover travel expenses" beside an invitation became a rejection | fixed | zz_bughunt_r18b_test.go |
+| EM-57 | emailimport response.go | BND | "If you have not heard from us within three weeks ..." became a rejection | fixed | zz_bughunt_r18b_test.go |
+| EM-58 | emailimport response.go | BND | "Teklif yapamayacağımızı üzülerek bildiririz" and "seçilmediniz" became an offer or an interview | fixed | zz_bughunt_r18b_test.go |
+| EM-59 | emailimport response.go | BND | Everyday rejections ("position has been filled", "farklı adaylarla ilerleme kararı") gave no outcome | fixed | zz_bughunt_r18b_test.go |
+| EM-60 | emailimport response.go | BND | Notes on the process ("candidates who are not selected will be informed") changed the state | fixed | zz_bughunt_r18n_test.go |
+| SA-19 | salary.go | BND | "45 saat/hafta 40.000 TL" became weekly pay (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| SA-20 | salary.go | BND | Yearly pay became monthly beside a small monthly perk (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| SA-21 | salary.go | BND | "Band 5 £28,407", "yıllık 14 gün izin" and "Yemek kartı 6.000 TL, maaş 50.000 TL" were misread | fixed | zz_bughunt_r18b_test.go |
+| CO-21 | collect normalize.go | BND | "6 month contract - Data Analyst" became full time on a board that says so (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| AP-41 | apply validate.go | BND | "2024'ten" was read as the number ten; "1 yıl" was not supported by "one year" | fixed | zz_bughunt_r18b_test.go |
+| QU-15 | quality | BND | Honest postings (cashier, salary to a bank account, Bitcoin company) were flagged | fixed | zz_bughunt_r18b_test.go |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -504,6 +539,7 @@
 | Lists read jobs.deadline_at without the user's own deadline | 3 | COALESCE with job_tracking.deadline_at |
 | Turkish string literals shown in the English UI | 9 | every text shown goes through i18n.L |
 | A wording rule widened for one case catches its neighbours | 11 | every new phrase needs a table of sentences that must not match |
+| Wording rules regress without a labelled corpus | 15 | TestResponseCorpus: 344 labelled mails run on every change |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -535,6 +571,7 @@
 | 15 | round 14 diff, services running together, LLM adapters, apply and interview validators, CV import | 34 | 34 | 0 | 0 critical, 4 high | 3 reviewers + main |
 | 16 | round 15 diff, a whole journey through the app in both languages, fuzz and property tests of the parsers | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers + main |
 | 17 | round 16 diff, upgrade from every schema, backup, IMAP, declarative sources, profile page races; full -race | 30 | 30 | 0 | 0 critical, 5 high | 3 reviewers + main |
+| 18 | round 17 diff, branch against main on about 2,900 hand-written texts, services end to end, tray and window | 35 | 35 | 0 | 0 critical, 8 high | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

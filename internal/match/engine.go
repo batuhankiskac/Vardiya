@@ -368,6 +368,16 @@ func jobTokens(j model.Job) []string {
 	return t
 }
 
+// editedByUser reports a job with a field the user corrected.
+func editedByUser(j model.Job) bool {
+	for _, src := range j.FieldSrc {
+		if src == store.SrcUser {
+			return true
+		}
+	}
+	return false
+}
+
 type cand struct {
 	row    store.MatchRow
 	filter model.HardFilterResult
@@ -407,7 +417,8 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	var cands []*cand
 	for _, r := range rows {
 		hash := hashOf(pv, hashOf(jobPromptText(r.Job)), PromptVersion)
-		if !req.Force && r.Status == model.MatchRanked && r.Hash == hash && r.Profile == pv {
+		if !req.Force && r.Status == model.MatchRanked && r.Hash == hash && r.Profile == pv &&
+			(req.Selected || !editedByUser(r.Job) || HardFilters(prof, r.Job, now).Passed) { // the hash does not cover corrected fields
 			res.Skipped++
 			continue
 		}
@@ -455,6 +466,10 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 		if inTop[c.row.Job.ID] {
 			continue
 		}
+		if hasRank(c.row) { // an older score is kept, and stays marked as old
+			res.Skipped++
+			continue
+		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
 			Reasons: model.MatchReasons{Filter: c.filter, Method: res.Method, Prefilter: c.pre}}
 		if err := e.Store.SaveMatch(ctx, c.row.Job.ID, rec); err != nil {
@@ -494,6 +509,8 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 				return "embedding"
 			}
 			slog.Warn("embedding prefilter failed, using keywords", "err", err)
+			res.Warning = i18n.L("match.warn.embedFallback", err.Error())
+		} else if cfg.Embedding.Mode == "provider" {
 			res.Warning = i18n.L("match.warn.embedFallback", err.Error())
 		}
 	}

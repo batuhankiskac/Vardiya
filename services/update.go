@@ -74,7 +74,9 @@ func (s *UpdateService) run(ctx context.Context) update.Result {
 		slog.Info("update check unavailable")
 	}
 	s.mu.Lock()
-	s.last = res
+	if res.Status != update.StatusUnavailable || s.last.Status != update.StatusAvailable {
+		s.last = res // offline now: the release found before is still there
+	}
 	s.mu.Unlock()
 	return res
 }

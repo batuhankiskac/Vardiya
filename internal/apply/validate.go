@@ -402,7 +402,7 @@ func groundNumbers(s string) map[string]bool {
 		_, weak := wordNumbers(line)
 		for _, n := range weak {
 			switch strings.ToLowerSpecial(unicode.TurkishCase, n.raw) {
-			case "on bin", "üç", "altı", "yedi", "yüz", "bin":
+			case "one", "bir", "on bin", "üç", "altı", "yedi", "yüz", "bin":
 				out[n.norm] = true
 			case "on": // not the English preposition
 				if strings.ContainsAny(line, turkishLetters) {
@@ -436,7 +436,12 @@ func Numbers(s string, words bool) map[string]bool {
 		}
 		return out
 	}
-	digits, _ := digitNumbers(reKnownUnit.ReplaceAllString(s, "$1$2 $3"))
+	digits, _ := digitNumbers(reGluedUnit.ReplaceAllStringFunc(s, func(m string) string {
+		if g := reGluedUnit.FindStringSubmatch(m); !reNameSuffix.MatchString(g[3]) || reUnit.MatchString(g[3]) {
+			return g[1] + g[2] + " " + g[3]
+		}
+		return m
+	}))
 	for _, n := range digits {
 		out[strings.TrimSuffix(n.norm, "%")] = true
 	}
@@ -446,8 +451,10 @@ func Numbers(s string, words bool) map[string]bool {
 var (
 	reDigits = regexp.MustCompile(`\d+`)
 	reYear   = regexp.MustCompile(`^(?:19|20)\d\d$`)
-	// reKnownUnit: a claimed quantity; "3PL" and "2FA" are names.
-	reKnownUnit    = regexp.MustCompile(`(?i)(^|[\s(~+-])(\d[\d.,]*)(tl|try|usd|eur|gbp|kg|gr|mg|lt|ml|km|cm|mm|m2|gb|mb|tb|kb|ms|sn|dk|kw|kwh|mw|db|hz|khz|mhz|ghz|adet|bin|milyon)\b`)
+	// "3PL", "2FA", "1on1" and "2nd" are no quantities; "50TL" is one.
+	reNameSuffix   = regexp.MustCompile(`^(?:\p{Lu}{2,3}|on|st|nd|rd|th)$`)
+	reUnit         = regexp.MustCompile(`(?i)^(?:tl|try|usd|eur|gbp|kg|gr|mg|lt|ml|km|cm|mm|m2|gb|mb|tb|kb|ms|sn|dk|kw|kwh|mw|db|hz|khz|mhz|ghz|adet|bin|milyon)$`)
+	reDigitSuffix  = regexp.MustCompile(`(\d)['’]\p{L}+`) // "2024'ten"
 	reGluedUnit    = regexp.MustCompile(`(^|[\s(~+-])(\d[\d.,]*)(\p{L}{2,})`)
 	reYuzde        = regexp.MustCompile(`(?i)\by[üu]zde\s+(\d)`)
 	rePercent      = regexp.MustCompile(`(?i)(\d)\s*(?:percent|per cent)\b`)
@@ -474,7 +481,7 @@ func percentSigns(s string) string {
 // letters ("C++98", "HTTP/1.1", "3D", "S3") are part of a name, not a claim.
 func numbersIn(s string) []number {
 	out, rest := digitNumbers(s)
-	words, _ := wordNumbers(rest)
+	words, _ := wordNumbers(reDigitSuffix.ReplaceAllString(rest, "$1"))
 	return append(out, words...)
 }
 

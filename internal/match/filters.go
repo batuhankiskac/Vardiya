@@ -23,6 +23,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
+	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -181,6 +182,9 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		return pass, ""
 	}
 	hay := textnorm.Key(j.City + " " + j.LocationText)
+	if j.FieldSrc["city"] == store.SrcUser {
+		hay = textnorm.Key(j.City) // corrected
+	}
 	for _, c := range cities {
 		if k := textnorm.Key(c); k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
 			return pass, ""
