@@ -599,7 +599,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
             <div
               className="job-html selectable"
               onClick={interceptLinks}
-              // Sanitized in Go (collect.SanitizeHTML): no scripts, styles, images or event handlers.
+              // Sanitized in Go (JobService.GetJob): no scripts, styles, images or event handlers.
               dangerouslySetInnerHTML={{ __html: job.descriptionHtml }}
             />
           ) : (

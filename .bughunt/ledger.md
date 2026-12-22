@@ -550,6 +550,11 @@
 | SA-42 | salary.go reOther | BND | "2000 kcal" was read as the Czech currency, so the pay beside it was dropped | fixed (low) | internal/salary/zz_bughunt_r22_test.go |
 | SEC-11 | backup.go keepMachine | SEC | The import checks compared names with their case, SQL and the Windows key store do not | fixed (medium) | services/zz_bughunt_r22_test.go |
 | R22-a | quality.go, normalize.go countryIn, filter.go, duplicates.go, autopilot.go extract | BND | Round 21's word check, country rule, search by index, lazy shingles and candidate query: 27 fee texts, 37 pay texts and 30 places tried | rejected: no wrong result beyond SA-42 | - |
+| SEC-12 | services/jobs.go GetJob, JobDetail.tsx | SEC | The description shown as HTML was cleaned only when a job was fetched, not when it came from an imported backup (corrects R3-a) | fixed (high; details in the report to the owner) | services/zz_bughunt_r23_test.go; real app in server mode |
+| FE-81 | StrengthenDialog.tsx ask | STATE | "Back" and "to questions" again emptied every answer already typed | fixed (medium) | real app in server mode: the answer is kept |
+| FE-82 | PackageScreen.tsx, ExportTab.tsx | STATE | Leaving the export tab forgot a running LinkedIn or CV call and its result; a second paid call could be started (also closes FE-42) | fixed (low) | real app in server mode: the texts are kept, and go when the CV changes |
+| FE-83 | AddDialog.tsx, AddCompanyDialog.tsx, SettingsPage.tsx RouteRow | ERR | An old error stayed after closing the dialog or choosing another value | fixed (low) | tsc and reading |
+| R23-a | EmailImportDialog.tsx ImapTab, SettingsPage.tsx RouteRow | STATE | The two frontend fixes of round 21 (FE-78, FE-79), read again with the methods they call | rejected: correct; GetIMAP never fails | the error of a missing server seen in the real app |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -610,6 +615,7 @@
 | A large alternation run over every job text | 6 rules | a cheap word check first, with a generated test that the check hides nothing |
 | A value that is protected in one place and reachable under another name | 2 | reserve the name; refuse database objects that run by themselves |
 | SQL names compared with their case | 3 | lower() on both sides in keepMachine |
+| Content trusted because the collector cleaned it, although a backup can bring it in | 1 | clean on read, right before it is rendered |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -662,6 +668,7 @@ The third hunt was stopped by the owner after round 21, not by the stop rule: ro
 | round | units | findings | confirmed | rejected | medium or higher | approx cost |
 |---|---|---|---|---|---|---|
 | 22 | round 21 diff: mails, pay, fees, countries, search, import checks | 7 | 5 | 1 (1 more open, low) | 4 medium | main only |
+| 23 | frontend: all screens read once, real app in server mode; round 21 frontend fixes | 5 | 4 | 1 | 1 high, 1 medium | 1 reviewer + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

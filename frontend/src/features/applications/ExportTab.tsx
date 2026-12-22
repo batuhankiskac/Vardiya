@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, Languages, Loader2, UserRound } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Button } from "../../components/ui/button";
@@ -24,6 +24,13 @@ export function ExportTab({ jobId, view }: Props) {
   const [error, setError] = useState("");
   const other = view.lang === "tr" ? "en" : "tr";
   const otherName = other === "tr" ? t("applications.lang.tr") : t("applications.lang.en");
+
+  // The tab stays mounted while another one is open, so that a running call and
+  // its result are not lost. Texts made from an older CV go.
+  useEffect(() => {
+    setPlain("");
+    setVariant(null);
+  }, [view.updatedAt]);
 
   const run = <T,>(key: string, p: Promise<T>, set: (v: T) => void) => {
     setBusy((b) => [...b, key]);

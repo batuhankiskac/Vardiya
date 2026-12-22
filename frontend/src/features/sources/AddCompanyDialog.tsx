@@ -67,8 +67,13 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
       .finally(() => setBusy(false));
   };
 
+  const close = () => {
+    setError("");
+    onClose();
+  };
+
   return (
-    <Dialog open={open} title={t("sources.add.title")} onClose={onClose}>
+    <Dialog open={open} title={t("sources.add.title")} onClose={close}>
       <div className="space-y-3 text-[13px]">
         <p className="text-muted">{t("sources.add.intro")}</p>
         <div className="grid grid-cols-[110px_1fr] items-center gap-x-3 gap-y-2">
@@ -132,7 +137,7 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
         )}
         {error && <div className="text-risk selectable">{error}</div>}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close}>
             {t("common.cancel")}
           </Button>
           <Button variant="outline" disabled={busy || !board.trim()} onClick={test}>
