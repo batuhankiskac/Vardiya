@@ -21,6 +21,7 @@ import (
 const (
 	maxFetchPerCheck = 100
 	maxMessageBytes  = 3 << 20
+	largeHeadBytes   = 512 << 10 // read of a larger message
 	firstRunLookback = 30 * 24 * time.Hour
 	imapTimeout      = 45 * time.Second
 )
@@ -57,7 +58,6 @@ type IMAPState struct {
 type FetchResult struct {
 	Messages [][]byte  // raw RFC 822 messages, oldest first
 	State    IMAPState // to persist after the messages were handled
-	Skipped  int       // messages over the size limit
 	More     bool      // the per-check cap was hit: check again for the rest
 }
 
@@ -212,6 +212,11 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	}
 	uids := make([]imap.UID, 0, len(seen))
 	for u := range seen {
+		if sel.UIDNext > 0 && u >= sel.UIDNext {
+			// Arrived during the searches: one from a sender searched before may
+			// have too. The next check reads both.
+			continue
+		}
 		uids = append(uids, u)
 	}
 	slices.Sort(uids)
@@ -229,16 +234,26 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	if err != nil {
 		return res, fmt.Errorf(i18n.L("emailimport.couldNotGetTheMessage"), err)
 	}
-	var want imap.UIDSet
+	var want, large imap.UIDSet
 	for _, m := range sizes {
 		if m.RFC822Size > maxMessageBytes {
-			res.Skipped++
+			large.AddNum(m.UID)
 			continue
 		}
 		want.AddNum(m.UID)
 	}
-	if len(want) > 0 {
-		body := &imap.FetchItemBodySection{Peek: true}
+	for _, part := range []struct {
+		want imap.UIDSet
+		body *imap.FetchItemBodySection
+	}{
+		{want, &imap.FetchItemBodySection{Peek: true}},
+		// The text comes before the attachments, which are not needed.
+		{large, &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Size: largeHeadBytes}}},
+	} {
+		want, body := part.want, part.body
+		if len(want) == 0 {
+			continue
+		}
 		msgs, err := c.Fetch(want, &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{body}}).Collect()
 		if err != nil {
 			return res, fmt.Errorf(i18n.L("emailimport.couldNotFetchTheMessages"), err)

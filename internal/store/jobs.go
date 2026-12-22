@@ -345,7 +345,7 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		// Rows from before "+" and "#" were part of the key: take over the one
 		// with this very title, so its state and notes stay with the job.
 		old := strings.NewReplacer("+", "", "#", "").Replace(j.CanonicalKey)
-		err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ? AND title = ?`, old, j.Title).Scan(&id)
+		err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ? AND vardiya_fold(title) = vardiya_fold(?)`, old, j.Title).Scan(&id)
 		if err == nil {
 			_, err = tx.ExecContext(ctx, `UPDATE jobs SET canonical_key = ? WHERE id = ?`, j.CanonicalKey, id)
 		}

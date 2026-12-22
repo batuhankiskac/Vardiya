@@ -356,13 +356,26 @@ func countryAfter(location, city string) (name, country string) {
 	for _, place := range strings.FieldsFunc(strings.ReplaceAll(location, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' }) {
 		parts := strings.Split(place, ",")
 		last := textnorm.Fold(strings.TrimSpace(parts[len(parts)-1]))
-		if len(parts) < 2 || !strings.Contains(textnorm.Fold(place), city) || last == "georgia" { // also a state of the US
+		if len(parts) < 2 || !strings.Contains(textnorm.Fold(place), city) {
 			continue
 		}
-		if cc := countryNames[last]; cc != "" {
-			return titleCase(strings.TrimSpace(parts[0]), cc == "TR"), cc
+		cc := countryNames[last]
+		if cc == "" || last == "georgia" || strings.Contains(place, "/") || len(cityRegexp().FindAllString(textnorm.Fold(place), 2)) > 1 {
+			return "", "" // a state of the US, or several places
 		}
-		return "", ""
+		for _, p := range parts[:len(parts)-1] {
+			f := textnorm.Fold(strings.TrimSpace(p))
+			if countryNames[f] != "" || strings.Contains(f, " or ") || strings.Contains(f, " veya ") {
+				return "", ""
+			}
+			if name == "" && strings.Contains(f, city) {
+				name = knownCities[city].name
+				if strings.HasPrefix(f, city+" ") {
+					name = titleCase(strings.TrimSpace(p), cc == "TR")
+				}
+			}
+		}
+		return name, cc
 	}
 	return "", ""
 }

@@ -288,10 +288,6 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at`, dupID, intoID, now); err != nil {
 		return err
 	}
-	// Interview preparation goes along unless the other job has its own.
-	if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE interview_prep SET job_id = ? WHERE job_id = ?`, intoID, dupID); err != nil {
-		return err
-	}
 	// A star on the duplicate moves to the job that stays visible.
 	if model.UserState(state) == model.StateSaved {
 		r, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = 'saved' WHERE id = ? AND user_state = 'new'`, intoID)

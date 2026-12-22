@@ -422,6 +422,36 @@
 | CO-17 | collect ResolvePlace | BND | "Dublin, OH, United States" was stored as Ireland, "Porto Alegre, Brazil" as Porto | fixed | zz_bughunt_r16c_test.go |
 | SR-22 | sources decl_fetch.go | BND | "2027-01-15 10:00:00" and a "+0000" offset gave no date | fixed | zz_bughunt_r16c_test.go |
 | DX-3 | doctext docxBody | BND | Word's non-breaking hyphen was dropped ("20192023") and text boxes were read twice | fixed | zz_bughunt_r16c_test.go |
+| PF-7 | profile SetLabels, TranslateDialog | STATE | A translation proposal carried only a position: after a variant switch or a reorder it was written onto another entry | fixed | zz_bughunt_r17m_test.go |
+| SV-22 | services profile ApplyImport, ApplyLabels, StrengthenApply | CONC | Loaded and saved in two locks, so a save in between was lost | fixed | zz_bughunt_r17m_test.go |
+| EM-43 | emailimport response.go | BND | "If you do not reply, we will offer it to another candidate" marked the job rejected (from EM-38) | fixed | zz_bughunt_r17a_test.go |
+| EM-44 | emailimport response.go | BND | "Tüm başvuruları değerlendirdik, maalesef başvurunuza…" was no rejection (from EM-41) | fixed | zz_bughunt_r17a_test.go |
+| EM-45 | emailimport response.go | BND | An offer "also made to others" was read as a rejection (from EM-40) | fixed | zz_bughunt_r17a_test.go |
+| CO-18 | collect countryAfter | BND | "Istanbul, Turkey or Berlin, Germany" became Istanbul, DE (from CO-17) | fixed | zz_bughunt_r17a_test.go |
+| SA-17 | salary.go | BND | "$25/hour - 40 hours per week" became 25 to 40 (from SA-16) | fixed | zz_bughunt_r17a_test.go |
+| AP-36 | apply Numbers | BND | 3PL, 2FA and 1on1 counted as claimed numbers and rejected the interview preparation (from IV-5) | fixed | zz_bughunt_r17a_test.go |
+| AP-37 | apply sameWords | BND | An invented "head of" was not flagged any more (from AP-35) | fixed | zz_bughunt_r17a_test.go |
+| AP-38 | apply groundNumbers | BND | "On bin" in a fact did not support 10.000 (from AP-30) | fixed | zz_bughunt_r17a_test.go |
+| QU-13 | quality feeEmployer | BND | Training paid by the state was shown as suspicious (from QU-12) | fixed | zz_bughunt_r17a_test.go |
+| MT-16 | match filters.go | BND | "lisansüstü" and "not after 2027" opened the graduation window (from MT-14) | fixed | zz_bughunt_r17a_test.go |
+| ST-33 | store MergeJobs | STATE | Undoing a merge did not give back the interview preparation (from ST-30) | fixed | zz_bughunt_r17a_test.go |
+| SV-23 | services AddCompany | BND | The same board in another letter case was added again (from SV-21) | fixed | zz_bughunt_r17a_test.go |
+| ST-34 | store migrations | STATE | Jobs of employers with É, À, Ñ were closed and came back empty after the upgrade: migration 1235 renews the keys | fixed | zz_bughunt_r17b_test.go |
+| ST-35 | store upsertJob | STATE | The same for C++ and C# jobs whose titles differ in case between sources | fixed | zz_bughunt_r17b_test.go |
+| ST-36 | store migration 1234 | STATE | One of two notes of an employer stayed under a key nothing reads | fixed | zz_bughunt_r17b_test.go |
+| BK-4 | backup PreBackup | ERR | A damaged database blocked the restore and the reset that would repair it | fixed | zz_bughunt_r17b_test.go |
+| BK-5 | backup reset | CONTRACT | A reset deletes the named profile variants while the dialog says the profile stays | open (question) | documented in SPEC; owner's decision |
+| BK-6 | backup Export | CONTRACT | The user's own sources/*.yaml are not in the backup | open (question) | documented in FEATURES; owner's decision |
+| BK-7 | backup StageImport | ERR | A failed import threw away the good one staged before it | fixed | zz_bughunt_r17b_test.go |
+| BK-8 | backup Export | BND | A linked profile.yaml or applications folder was left out without a word | fixed | zz_bughunt_r17b_test.go |
+| CO-19 | collect fetchOne | ERR | A board without its id field closed all jobs but one and stayed green | fixed | zz_bughunt_r17c_test.go |
+| SR-23 | smartrecruiters.go | ERR | A page shorter than asked for skipped postings, which were closed | fixed | zz_bughunt_r17c_test.go |
+| SR-24 | sources decl_fetch.go | ERR | A 404 or null list after the last page threw away the pages read | fixed | zz_bughunt_r17c_test.go |
+| SR-25 | sources decl_fetch.go | BND | An RSS item with link and atom:link got a joined, broken address | fixed | zz_bughunt_r17c_test.go |
+| EM-46 | services SaveIMAP | STATE | Alerts of a newly added sender already in the mailbox were never read | fixed | zz_bughunt_r17c_test.go |
+| EM-47 | emailimport imap.go | BND | A reply over 3 MB (offer with a PDF) was skipped for good: its first 512 KB are read now | fixed | zz_bughunt_r17c_test.go |
+| EM-48 | emailimport imap.go | CONC | An alert arriving during a check could be passed over for good | fixed | zz_bughunt_r17c_test.go |
+| PG-15 | programs notifyOpen | CONTRACT | A second opening in the same calendar year is not announced | open (question) | once per year is documented; owner's decision |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -473,6 +503,7 @@
 | Result of a long call stored without checking that its subject is still the same | 6 | re-read title, state, merge and enabled flag right before the write |
 | Lists read jobs.deadline_at without the user's own deadline | 3 | COALESCE with job_tracking.deadline_at |
 | Turkish string literals shown in the English UI | 9 | every text shown goes through i18n.L |
+| A wording rule widened for one case catches its neighbours | 11 | every new phrase needs a table of sentences that must not match |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -503,6 +534,7 @@
 | 14 | round 13 diff, youthall, programmes, insights, keywords, services; real app: first-run wizard, learning plan, programme dates, provider errors | 21 | 21 | 0 | 0 critical, 4 high | 2 reviewers + main |
 | 15 | round 14 diff, services running together, LLM adapters, apply and interview validators, CV import | 34 | 34 | 0 | 0 critical, 4 high | 3 reviewers + main |
 | 16 | round 15 diff, a whole journey through the app in both languages, fuzz and property tests of the parsers | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers + main |
+| 17 | round 16 diff, upgrade from every schema, backup, IMAP, declarative sources, profile page races; full -race | 30 | 30 | 0 | 0 critical, 5 high | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

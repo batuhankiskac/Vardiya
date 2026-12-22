@@ -177,10 +177,13 @@ type PrepRow struct {
 	UpdatedAt      string
 }
 
-// GetPrep returns the interview prep of a job, or ErrNotFound.
+// GetPrep returns the interview prep of a job or else of a copy merged into
+// it (undoing the merge gives it back), or ErrNotFound.
 func (s *Store) GetPrep(ctx context.Context, jobID int64) (PrepRow, error) {
 	var r PrepRow
-	err := s.db.QueryRowContext(ctx, `SELECT job_id, data, profile_version, created_at, updated_at FROM interview_prep WHERE job_id = ?`, jobID).
+	err := s.db.QueryRowContext(ctx, `SELECT job_id, data, profile_version, created_at, updated_at FROM interview_prep
+		WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)
+		ORDER BY job_id <> ?1, updated_at DESC LIMIT 1`, jobID).
 		Scan(&r.JobID, &r.Data, &r.ProfileVersion, &r.CreatedAt, &r.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
@@ -197,9 +200,10 @@ func (s *Store) PutPrep(ctx context.Context, r PrepRow) error {
 	return err
 }
 
-// DeletePrep removes the prep of a job.
+// DeletePrep removes the prep that GetPrep shows.
 func (s *Store) DeletePrep(ctx context.Context, jobID int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM interview_prep WHERE job_id = ?`, jobID)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM interview_prep
+		WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)`, jobID)
 	return err
 }
 

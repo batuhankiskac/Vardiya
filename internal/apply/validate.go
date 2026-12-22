@@ -243,12 +243,16 @@ var inflationSame = [][]string{
 // source as it is ("expertise").
 func sameWords(claims, source, prefix string) bool {
 	have := strings.FieldsFunc(source, notWord)
+	found := false
 	for _, w := range strings.FieldsFunc(claims, notWord) {
-		if strings.HasPrefix(w, prefix) && !slices.Contains(have, w) {
-			return false
+		if strings.HasPrefix(w, prefix) {
+			if !slices.Contains(have, w) {
+				return false
+			}
+			found = true
 		}
 	}
-	return true
+	return found
 }
 
 func notWord(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
@@ -398,7 +402,7 @@ func groundNumbers(s string) map[string]bool {
 		_, weak := wordNumbers(line)
 		for _, n := range weak {
 			switch strings.ToLowerSpecial(unicode.TurkishCase, n.raw) {
-			case "üç", "altı", "yedi", "yüz", "bin":
+			case "on bin", "üç", "altı", "yedi", "yüz", "bin":
 				out[n.norm] = true
 			case "on": // not the English preposition
 				if strings.ContainsAny(line, turkishLetters) {
@@ -425,14 +429,14 @@ func Numbers(s string, words bool) map[string]bool {
 			}
 		}
 	}
-	s = reGluedUnit.ReplaceAllString(s, "$1$2 $3")
 	if words {
+		s = reGluedUnit.ReplaceAllString(s, "$1$2 $3")
 		for n := range groundNumbers(s) {
 			out[strings.TrimSuffix(n, "%")] = true
 		}
 		return out
 	}
-	digits, _ := digitNumbers(s)
+	digits, _ := digitNumbers(reKnownUnit.ReplaceAllString(s, "$1$2 $3"))
 	for _, n := range digits {
 		out[strings.TrimSuffix(n.norm, "%")] = true
 	}
@@ -440,8 +444,10 @@ func Numbers(s string, words bool) map[string]bool {
 }
 
 var (
-	reDigits       = regexp.MustCompile(`\d+`)
-	reYear         = regexp.MustCompile(`^(?:19|20)\d\d$`)
+	reDigits = regexp.MustCompile(`\d+`)
+	reYear   = regexp.MustCompile(`^(?:19|20)\d\d$`)
+	// reKnownUnit: a claimed quantity; "3PL" and "2FA" are names.
+	reKnownUnit    = regexp.MustCompile(`(?i)(^|[\s(~+-])(\d[\d.,]*)(tl|try|usd|eur|gbp|kg|gr|mg|lt|ml|km|cm|mm|m2|gb|mb|tb|kb|ms|sn|dk|kw|kwh|mw|db|hz|khz|mhz|ghz|adet|bin|milyon)\b`)
 	reGluedUnit    = regexp.MustCompile(`(^|[\s(~+-])(\d[\d.,]*)(\p{L}{2,})`)
 	reYuzde        = regexp.MustCompile(`(?i)\by[üu]zde\s+(\d)`)
 	rePercent      = regexp.MustCompile(`(?i)(\d)\s*(?:percent|per cent)\b`)

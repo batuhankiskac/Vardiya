@@ -81,7 +81,7 @@ func (s *SmartRecruiters) Fetch(ctx context.Context, c Doer, req Request) (Resul
 	seen := map[string]bool{}
 	for _, cc := range countries {
 		total := 0
-		for offset := 0; ; offset += 100 {
+		for offset := 0; ; {
 			u := fmt.Sprintf("%s/v1/companies/%s/postings?limit=100&offset=%d", s.BaseURL, board, offset)
 			if cc != "" {
 				u += "&country=" + url.QueryEscape(strings.ToLower(cc))
@@ -101,13 +101,17 @@ func (s *SmartRecruiters) Fetch(ctx context.Context, c Doer, req Request) (Resul
 			}
 			total = list.TotalFound
 			for _, p := range list.Content {
+				if p.ID == "" {
+					return Result{}, errNoList
+				}
 				if seen[p.ID] {
 					continue
 				}
 				seen[p.ID] = true
 				postings = append(postings, p)
 			}
-			if len(list.Content) == 0 || offset+100 >= list.TotalFound {
+			offset += len(list.Content) // a page may be shorter than asked for
+			if len(list.Content) == 0 || offset >= list.TotalFound {
 				break
 			}
 		}

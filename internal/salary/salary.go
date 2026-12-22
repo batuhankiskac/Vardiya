@@ -184,7 +184,7 @@ func Parse(text string) (Result, bool) {
 
 	lo, hi := first.value, first.value
 	end := first.end
-	if at+1 < len(toks) && isRangeJoin(f[first.end:toks[at+1].start]) {
+	if at+1 < len(toks) && (isRangeJoin(f[first.end:toks[at+1].start]) || joinsWithPeriods(f[first.end:toks[at+1].start], f[toks[at+1].end:])) {
 		second := toks[at+1]
 		end = second.end
 		// "45-60 bin": the first figure shares the second's multiplier.
@@ -402,21 +402,34 @@ func numberTokens(f string) []numTok {
 	return out
 }
 
-var reJoinWord = regexp.MustCompile(`\b(ile|ila|to|and)\b`)
+var rePeriods = []*regexp.Regexp{reHour, reDay, reWeek, reMonth, reYear}
+
+// joinsWithPeriods reports a range whose ends both name the period
+// ("$120,000/yr - $150,000/yr"); "$25/hour - 40 hours" is none.
+func joinsWithPeriods(between, after string) bool {
+	s := between
+	for _, c := range rePeriods {
+		s = c.ReplaceAllString(s, "")
+	}
+	if s == between || !strings.ContainsAny(s, "-–—~") && !reTo.MatchString(s) || !isRangeJoin(s) {
+		return false
+	}
+	for _, c := range rePeriods {
+		if m := c.FindStringIndex(after); m != nil && isRangeJoin(after[:m[0]]) {
+			return true
+		}
+	}
+	return false
+}
+
+var reTo = regexp.MustCompile(`\b(ile|ila|to)\b`)
 
 var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true}
 
 // isRangeJoin reports whether the text between two numbers only joins a
 // range ("-", "–", "ile", "to", "TL -", "€ –").
 func isRangeJoin(between string) bool {
-	s := between
-	for _, c := range []*regexp.Regexp{reHour, reDay, reWeek, reMonth, reYear} {
-		s = c.ReplaceAllString(s, "") // "$120,000/yr - $150,000/yr"
-	}
-	if s != between && !strings.ContainsAny(s, "-–—~") && !reJoinWord.MatchString(s) {
-		return false // "50.000 TL/ay 10.000 TL prim"
-	}
-	s = strings.NewReplacer("-", "", "–", "", "—", "", "~", "", "/", "").Replace(s)
+	s := strings.NewReplacer("-", "", "–", "", "—", "", "~", "", "/", "").Replace(between)
 	for _, c := range []*regexp.Regexp{reTRY, reEUR, reUSD, reGBP, reNet, reGross} {
 		s = c.ReplaceAllString(s, "")
 	}

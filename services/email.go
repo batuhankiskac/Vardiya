@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -69,7 +70,7 @@ func NewEmailService(st *store.Store, p *pipeline.Pipeline, f *webfetch.Fetcher,
 type EmailPreview struct {
 	Messages   int                     `json:"messages"` // e-mails read
 	Candidates []emailimport.Candidate `json:"candidates"`
-	Skipped    int                     `json:"skipped"` // e-mails over the size limit (IMAP), files that could not be read
+	Skipped    int                     `json:"skipped"` // files that could not be read
 	More       bool                    `json:"more"`    // IMAP: more new e-mails wait, check again
 	Cancelled  bool                    `json:"cancelled"`
 }
@@ -312,7 +313,7 @@ func (s *EmailService) GetIMAP(ctx context.Context) (IMAPSettings, error) {
 }
 
 // SaveIMAP validates and stores the configuration. password == "" keeps the
-// stored one; clearPassword removes it. Changing server, user or folder
+// stored one; clearPassword removes it. Changing server, user, folder or senders
 // resets the "last seen" position so the next check starts fresh.
 func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig, password string, clearPassword bool) error {
 	if err := cfg.Validate(); err != nil {
@@ -349,6 +350,10 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 			return err
 		}
 	}
+	if !slices.Equal(prev.Senders, cfg.Senders) {
+		// Alerts of a new sender may be waiting below the position.
+		return s.store.SetSetting(ctx, settingIMAPState, "{}")
+	}
 	return nil
 }
 
@@ -382,7 +387,7 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 	if err != nil {
 		return pv, err
 	}
-	pv.Messages, pv.Skipped, pv.More = len(res.Messages), res.Skipped, res.More
+	pv.Messages, pv.More = len(res.Messages), res.More
 	if !s.sameMailbox(ctx, cfg) {
 		return pv, nil
 	}
@@ -464,7 +469,7 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 	if err != nil {
 		return sum, err
 	}
-	sum.Skipped, sum.More = res.Skipped, res.More
+	sum.More = res.More
 
 	targets, err := s.store.ListResponseTargets(ctx)
 	if err != nil {

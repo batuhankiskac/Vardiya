@@ -352,6 +352,10 @@ var (
 	// The Turkish forms of the two.
 	reNotEveryoneTR  = regexp.MustCompile(` (?:tum|butun|her) (?:bir )?(?:aday|basvur)\S* (?:\S+ ){0,6}\S*(?:miyoruz|memekteyiz|mamaktayiz|meyecegiz|mayacagiz) `)
 	reOfferToOtherTR = regexp.MustCompile(` (?:baska|diger) (?:bir )?aday\S* (?:\S+ ){0,4}teklif\S* (?:\S+ )?` + offeredTR + ` | teklif\S* (?:\S+ ){0,3}(?:baska|diger) (?:bir )?aday\S* (?:\S+ )?` + offeredTR + ` `)
+	// reAddressedTR: the sentence is about this application.
+	reAddressedTR = regexp.MustCompile(` (?:sizinle|size|sizi|sizin|basvurunuz\S*|profiliniz\S*|ozgecmisiniz\S*) `)
+	// "Teklifimizi başka adaylara da ilettik": this applicant has it too.
+	reAlsoToOthersTR = regexp.MustCompile(` aday\S* (?:da|de) `)
 	// reGivesNow is an offer or invitation made in this sentence; reGaveBefore
 	// recalls an earlier one.
 	reGivesNow   = regexp.MustCompile(` (?:pleased|delighted|happy|excited|thrilled|glad) to (?:offer|invite|extend|make)| (?:would|d) (?:like|love) to (?:offer|invite|extend|make)| davet etmek ist| teklif\S*(?: \S+)? (?:sunmak|yapmak)`)
@@ -372,7 +376,7 @@ func notEveryone(n string) bool {
 		return false
 	}
 	if reNotEveryoneTR.MatchString(n) {
-		return !strings.Contains(n, " teklif")
+		return !strings.Contains(n, " teklif") && !reAddressedTR.MatchString(n)
 	}
 	return reNotEveryone.MatchString(n) && !strings.Contains(n, " you ") && !strings.Contains(n, " your ") &&
 		!(has(n, rejectSoft) && strings.Contains(n, " offer"))
@@ -398,12 +402,13 @@ func signalText(s string) (norm string, negated bool) {
 			no, offer = true, !strings.Contains(n, " davet ed")
 		}
 		if reMayOfferOther.MatchString(n) {
-			later = true
+			// Alone it is the decision; after a deadline or a condition it is not.
+			later = later || !isConditional(n) && !hasWord(w, "otherwise", "after", "until", "may", "might", "could")
 			positive = positive || reGivesNow.MatchString(n) && strings.Contains(n, " offer you ")
 			kept = append(kept, n[1:])
 			continue
 		}
-		if (reOfferToOther.MatchString(n) || reOfferToOtherTR.MatchString(n)) && !isConditional(n) {
+		if (reOfferToOther.MatchString(n) || reOfferToOtherTR.MatchString(n) && !reAlsoToOthersTR.MatchString(n)) && !isConditional(n) {
 			no, offer = true, false
 		}
 		if no && !offer {

@@ -164,6 +164,9 @@ func LabelVariants(p *Profile) []string {
 type LabelEdit struct {
 	Key  string `json:"key"`
 	Text string `json:"text"`
+	// Base is the text that was translated; the key is only a position and
+	// may meanwhile name another entry ("" is not checked).
+	Base string `json:"base"`
 }
 
 // SetLabels stores confirmed translations for lang. Edits whose key is
@@ -181,7 +184,7 @@ func SetLabels(p *Profile, lang string, edits []LabelEdit) int {
 	for _, e := range edits {
 		s, ok := by[e.Key]
 		text := strings.TrimSpace(e.Text)
-		if !ok || text == "" || text == *s.base {
+		if !ok || text == "" || text == *s.base || e.Base != "" && e.Base != *s.base {
 			continue
 		}
 		if lang == "en" {

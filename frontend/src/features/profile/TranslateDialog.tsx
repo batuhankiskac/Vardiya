@@ -55,7 +55,7 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
   const apply = () => {
     setBusy(true);
     setError("");
-    const edits = (props ?? []).filter((p) => picked.has(p.key)).map((p) => ({ key: p.key, text: texts[p.key] ?? p.text }));
+    const edits = (props ?? []).filter((p) => picked.has(p.key)).map((p) => ({ key: p.key, text: texts[p.key] ?? p.text, base: p.base }));
     ProfileService.ApplyLabels(lang, edits)
       .then((res) => {
         if (!res.ok) {

@@ -34,7 +34,7 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -80,6 +80,11 @@ type Manifest struct {
 
 // Export writes the archive for dataDir to dest. db is the live database.
 func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (Manifest, error) {
+	return export(ctx, db, dataDir, appVersion, dest, false)
+}
+
+// export writes the archive; with raw a damaged database is copied as it is.
+func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, raw bool) (Manifest, error) {
 	tmp, err := os.MkdirTemp(dataDir, ".export-")
 	if err != nil {
 		return Manifest{}, err
@@ -87,7 +92,12 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 	defer os.RemoveAll(tmp)
 
 	snap := filepath.Join(tmp, dbName)
-	if _, err := db.ExecContext(ctx, "VACUUM INTO "+sqlQuote(snap)); err != nil {
+	if _, err := db.ExecContext(ctx, "VACUUM INTO "+sqlQuote(snap)); err != nil && raw && damaged(err) {
+		_, _ = db.ExecContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)")
+		if err := copyFile(filepath.Join(dataDir, dbName), snap); err != nil {
+			return Manifest{}, err
+		}
+	} else if err != nil {
 		return Manifest{}, fmt.Errorf(i18n.L("backup.couldNotCopyTheDatabase"), err)
 	}
 	m := Manifest{Format: FormatVersion, App: "vardiya", AppVersion: appVersion, CreatedAt: time.Now().UTC().Format("2006-01-02T15:04:05Z")}
@@ -108,7 +118,7 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 	if err := addFile(zw, dbName, snap); err != nil {
 		return fail(err)
 	}
-	if p := filepath.Join(dataDir, profileName); isRegular(p) {
+	if p := followLink(filepath.Join(dataDir, profileName)); isRegular(p) {
 		if err := addFile(zw, profileName, p); err != nil {
 			return fail(err)
 		}
@@ -140,7 +150,7 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 			}
 		}
 	}
-	root := filepath.Join(dataDir, appsDir)
+	root := followLink(filepath.Join(dataDir, appsDir))
 	if st, err := os.Stat(root); err == nil && st.IsDir() {
 		used := map[string]bool{}
 		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -150,10 +160,11 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 			if !d.Type().IsRegular() { // skips symlinks, sockets, directories
 				return nil
 			}
-			rel, err := filepath.Rel(dataDir, p)
+			rel, err := filepath.Rel(root, p)
 			if err != nil {
 				return err
 			}
+			rel = filepath.Join(appsDir, rel)
 			m.Applications++
 			// safeName refuses these characters on import, and Windows cannot
 			// store them: a backup must stay readable by the app itself.
@@ -205,7 +216,8 @@ func PreBackup(ctx context.Context, db *sql.DB, dataDir, appVersion, reason stri
 		return "", err
 	}
 	dest := filepath.Join(dir, fmt.Sprintf("%s-%s.zip", reason, time.Now().Format("20060102-150405")))
-	if _, err := Export(ctx, db, dataDir, appVersion, dest); err != nil {
+	// A damaged database must not stand in the way of its own repair.
+	if _, err := export(ctx, db, dataDir, appVersion, dest, true); err != nil {
 		return "", err
 	}
 	return dest, nil
@@ -363,9 +375,6 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 		return m, err
 	}
 	pending := filepath.Join(dataDir, pendingDir)
-	if err := os.RemoveAll(pending); err != nil {
-		return m, err
-	}
 	// Unpacked under another name: a crash half way must not look like a staged
 	// import, because ApplyPending would replace the live data with it.
 	part := pending + partSuffix
@@ -405,6 +414,10 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 	// The import replaces a reset that was asked for earlier; ApplyPending would
 	// run the reset first and throw the staged data away.
 	if err := os.Remove(filepath.Join(dataDir, resetFlag)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return m, err
+	}
+	// Only now: a failed import leaves the one staged before it.
+	if err := os.RemoveAll(pending); err != nil {
 		return m, err
 	}
 	if err := os.Rename(part, pending); err != nil {
@@ -636,6 +649,34 @@ func extract(f *zip.File, dst string) (int64, error) {
 		err = i18n.NewError("backup.isTooLarge", f.Name)
 	}
 	return n, err
+}
+
+// followLink is the target when the user linked p to another place.
+func followLink(p string) string {
+	if t, err := filepath.EvalSymlinks(p); err == nil {
+		return t
+	}
+	return p
+}
+
+// damaged reports SQLITE_CORRUPT and SQLITE_NOTADB.
+func damaged(err error) bool {
+	var e *sqlite.Error
+	return errors.As(err, &e) && (e.Code()&0xff == 11 || e.Code()&0xff == 26)
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, in)
+	return errors.Join(err, out.Close())
 }
 
 func isRegular(p string) bool {

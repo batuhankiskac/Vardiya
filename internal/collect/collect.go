@@ -306,6 +306,10 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		// A changed format, not an empty board: going on would close every job.
 		return 0, 0, i18n.Errorf("sources.decl.noUsableItems")
 	}
+	if n := len(res.Jobs); !co.ATS.IsFeed() && n > 1 && !slices.ContainsFunc(res.Jobs, func(r sources.RawJob) bool { return r.SourceID != res.Jobs[0].SourceID }) {
+		// The id field is gone: the postings would overwrite and close each other.
+		return 0, 0, i18n.Errorf("sources.decl.noUsableItems")
+	}
 	jobs := make([]model.Job, 0, len(res.Jobs))
 	for _, r := range res.Jobs {
 		if r.Title == "" || r.URL == "" {

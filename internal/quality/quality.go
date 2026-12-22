@@ -108,7 +108,7 @@ var suspiciousRules = []rule{
 // A fee that is mentioned but not asked for: the employer pays it, or the
 // posting says that there is none. Each pattern is tied to the fee itself.
 var (
-	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
+	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta|en|an)`)
 	feeDenied   = regexp.MustCompile(`\b((talep|kabul) (edilmez|edilmemekte\w*|edilmeyecek\w*|etmez|etmeyiz|etmiyoruz|etmemekte\w*)|istenmez|istenmemekte\w*|istemez|istemeyiz|istemiyoruz|alinmaz|alinmamakta\w*|almiyoruz|almayiz|yoktur|yok|gerekmez|gerekmemekte\w*|(gerekli|zorunlu)\w* degil\w*|(is|are) (not|never) (required|charged|asked|needed|requested))\b`)
 	feeNegated  = regexp.MustCompile(`\b(never|not|no|without|don't|won't|doesn't)\b[^,;]{0,45}$`)
 )

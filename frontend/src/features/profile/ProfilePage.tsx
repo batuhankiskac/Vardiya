@@ -457,6 +457,7 @@ export function ProfilePage({ active }: { active: boolean }) {
         </ScrollArea>
       </div>
       <TranslateDialog
+        key={`translate-${activeSlug}`}
         open={translateOpen}
         onClose={() => setTranslateOpen(false)}
         onApplied={(res) => {

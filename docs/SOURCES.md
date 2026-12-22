@@ -101,7 +101,7 @@ Definitions are data, never code.
 - Caps: definition file 64 KB, 10 pages, 8 queries, 2000 postings per fetch, 8 MB per response.
 - Postings without a title or a valid http(s) URL are dropped. If a fetch finds items but none are usable, the fetch fails
   with a hint to check `fields`.
-- Any failing request fails the whole fetch (the previous postings stay; nothing is closed from a partial listing).
+- Any failing request fails the whole fetch (the previous postings stay; nothing is closed from a partial listing). Only a 404 or an empty (`null`) list after a page with postings counts as the end of the pages.
 - Declarative sources are treated like aggregators: postings are shown with a link back to the source, and a feed never
   closes postings it merely did not return.
 

@@ -101,7 +101,7 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	s.addMu.Lock()
 	defer s.addMu.Unlock()
 	var dup int
-	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE user_added = 1 AND ats = ? AND board = ? AND region = ?`,
+	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE user_added = 1 AND ats = ? AND lower(board) = lower(?) AND region = ?`,
 		string(co.ATS), co.Board, co.Region).Scan(&dup); err == nil && dup > 0 {
 		return "", i18n.NewError("svc.boardExists")
 	}

@@ -43,15 +43,15 @@ func (s *ProfileService) TranslateLabels(ctx context.Context, lang string) ([]pr
 // ApplyLabels stores the translations the user confirmed (possibly edited).
 func (s *ProfileService) ApplyLabels(ctx context.Context, lang string, edits []profile.LabelEdit) (SaveResult, error) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	cur, err := s.file.Load()
-	s.mu.Unlock()
 	if err != nil {
 		return SaveResult{}, err
 	}
 	if profile.SetLabels(cur, lang, edits) == 0 {
 		return SaveResult{}, i18n.NewError("svc.noTranslationToSave")
 	}
-	return s.save(ctx, cur), nil
+	return s.saveLocked(ctx, cur), nil
 }
 
 // WeakBullets lists the bullets the assistant can strengthen.
@@ -108,8 +108,8 @@ func (s *ProfileService) StrengthenPropose(ctx context.Context, answers []profil
 // user) as new facts with new IDs; the answers are kept as their evidence.
 func (s *ProfileService) StrengthenApply(ctx context.Context, accepted []profile.Strengthened) (SaveResult, error) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	cur, err := s.file.Load()
-	s.mu.Unlock()
 	if err != nil {
 		return SaveResult{}, err
 	}
@@ -120,5 +120,5 @@ func (s *ProfileService) StrengthenApply(ctx context.Context, accepted []profile
 	if len(ids) == 0 {
 		return SaveResult{}, i18n.NewError("svc.nothingToAdd")
 	}
-	return s.save(ctx, cur), nil
+	return s.saveLocked(ctx, cur), nil
 }

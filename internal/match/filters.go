@@ -226,9 +226,10 @@ var (
 	yearRe       = regexp.MustCompile(`\b(20\d\d)\b`)
 	postgradReq  = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
 	// "2027 ve sonrası" and "en geç 2027" name one end of the window only.
-	gradOpenEnd   = regexp.MustCompile(`en erken|ustu\b|no earlier than|not before|sonra(si(nda|ndan)?)?\b|uzeri|itibaren|(or|and) (later|after)\b|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
+	gradOpenEnd   = regexp.MustCompile(`en erken|\bustu\b|no earlier than|not before|sonra(si(nda|ndan)?)?\b|uzeri|itibaren|(or|and) (later|after)\b|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
 	gradNotBefore = regexp.MustCompile(`not before|no earlier than`)
-	gradOpenStart = regexp.MustCompile(`once(si)?\b|en gec|kadar\b|or earlier|\bbefore\b|\bby\b|no later than`)
+	gradNotAfter  = regexp.MustCompile(`not (?:after|later than)`)
+	gradOpenStart = regexp.MustCompile(`not (?:after|later than)|once(si)?\b|en gec|kadar\b|or earlier|\bbefore\b|\bby\b|no later than`)
 	finalYearReq  = regexp.MustCompile(`son sinif|final year|final-year`)
 )
 
@@ -340,7 +341,7 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 		lo, hi = min(lo, y), max(hi, y)
 	}
 	f := textnorm.Fold(req)
-	openEnd, openStart := gradOpenEnd.MatchString(f), gradOpenStart.MatchString(gradNotBefore.ReplaceAllString(f, ""))
+	openEnd, openStart := gradOpenEnd.MatchString(gradNotAfter.ReplaceAllString(f, "")), gradOpenStart.MatchString(gradNotBefore.ReplaceAllString(f, ""))
 	// "after December 2025 and by June 2027" names both ends.
 	if both := openEnd && openStart && lo < hi; !both {
 		if openEnd {
