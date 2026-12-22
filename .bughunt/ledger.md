@@ -555,6 +555,17 @@
 | FE-82 | PackageScreen.tsx, ExportTab.tsx | STATE | Leaving the export tab forgot a running LinkedIn or CV call and its result; a second paid call could be started (also closes FE-42) | fixed (low) | real app in server mode: the texts are kept, and go when the CV changes |
 | FE-83 | AddDialog.tsx, AddCompanyDialog.tsx, SettingsPage.tsx RouteRow | ERR | An old error stayed after closing the dialog or choosing another value | fixed (low) | tsc and reading |
 | R23-a | EmailImportDialog.tsx ImapTab, SettingsPage.tsx RouteRow | STATE | The two frontend fixes of round 21 (FE-78, FE-79), read again with the methods they call | rejected: correct; GetIMAP never fails | the error of a missing server seen in the real app |
+| EM-86 | emailimport response.go ownText | BND | The history Outlook puts under a reply (only a From/Sent/To head) was read as the new message, so an old invitation could move the job | fixed (high) | internal/emailimport/zz_bughunt_r24_test.go; forwarded mails and meeting times stay |
+| EM-87 | response.go rawBody | BND | "Please view this e-mail in an HTML client" hid the decision in the HTML part | fixed (medium) | internal/emailimport/zz_bughunt_r24_test.go |
+| EM-88 | mime.go walkEntity | BND | An unquoted boundary with "=" turned the raw source into the text | fixed (medium) | internal/emailimport/zz_bughunt_r24_test.go |
+| EM-89 | mime.go decodeBody | ERR | One stray byte cut the rest of a quoted-printable part without a word | fixed (low) | internal/emailimport/zz_bughunt_r24_test.go |
+| EM-90 | urls.go reGlassdoor | SEC | Look-alike domains counted as Glassdoor | fixed (low) | internal/emailimport/zz_bughunt_r24_test.go |
+| DX-3 | doctext.go Docx | BND | Page footers, where many CVs keep the contact line, were ignored | fixed (medium) | internal/doctext/zz_bughunt_r24_test.go |
+| DX-4 | doctext.go Docx | BND | A document whose main part is numbered (document2.xml) was refused | fixed (low) | internal/doctext/zz_bughunt_r24_test.go |
+| DX-5 | doctext.go docxBody | BND | Text moved with tracked changes appeared twice | fixed (low) | internal/doctext/zz_bughunt_r24_test.go |
+| DX-6 | doctext.go Docx | RES | The size limit held per page header, not for all of them | fixed (low) | internal/doctext/zz_bughunt_r24_test.go |
+| PT-7 | pdftext.go viaGoContext | RES | A few KB of PDF could unpack to a page that takes gigabytes of memory | fixed (low) | 4 MB per page, 32 MB per file; internal/pdftext/zz_bughunt_r24_test.go |
+| PR-1 | profile importcv.go ProposeFromCV | ERR | A CV is cut at 30,000 characters without telling the user | open question for the owner (low) | - |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -616,6 +627,8 @@
 | A value that is protected in one place and reachable under another name | 2 | reserve the name; refuse database objects that run by themselves |
 | SQL names compared with their case | 3 | lower() on both sides in keepMachine |
 | Content trusted because the collector cleaned it, although a backup can bring it in | 1 | clean on read, right before it is rendered |
+| A size limit per part of an archive, none for the sum | 2 | Docx headers and footers, PDF pages |
+| A decoder that stops at the first bad byte, its error ignored | 1 | decodeBody; base64 keeps what came before |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -669,6 +682,7 @@ The third hunt was stopped by the owner after round 21, not by the stop rule: ro
 |---|---|---|---|---|---|---|
 | 22 | round 21 diff: mails, pay, fees, countries, search, import checks | 7 | 5 | 1 (1 more open, low) | 4 medium | main only |
 | 23 | frontend: all screens read once, real app in server mode; round 21 frontend fixes | 5 | 4 | 1 | 1 high, 1 medium | 1 reviewer + main |
+| 24 | CV parsers (DOCX, PDF, text), MIME parsing, quoted history, links in mails | 11 | 10 | 0 (1 open question) | 1 high, 3 medium | 1 reviewer + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

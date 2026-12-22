@@ -67,8 +67,8 @@ func Extract(ctx context.Context, name string, data []byte) (text, method string
 	return "", "", ErrUnsupported
 }
 
-// Docx extracts the text of a .docx file, page headers first (CVs often keep
-// the name and contact line there): paragraphs become lines,
+// Docx extracts the text of a .docx file, page headers first and page
+// footers last (CVs often keep the name and contact line there): paragraphs become lines,
 // tabs and breaks are kept, table cells are separated by tabs.
 func Docx(data []byte) (string, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -76,44 +76,57 @@ func Docx(data []byte) (string, error) {
 		return "", i18n.NewError("doctext.couldNotOpenTheDocx")
 	}
 	var doc *zip.File
-	var headers []*zip.File
+	var headers, footers []*zip.File
 	for _, f := range zr.File {
 		if f.Name == "word/document.xml" {
 			doc = f
 		} else if ok, _ := path.Match("word/header*.xml", f.Name); ok {
 			headers = append(headers, f)
+		} else if ok, _ := path.Match("word/footer*.xml", f.Name); ok {
+			footers = append(footers, f)
+		} else if ok, _ := path.Match("word/document*.xml", f.Name); ok && doc == nil {
+			doc = f // some exports number the main part
 		}
 	}
 	if doc == nil {
 		return "", i18n.NewError("doctext.noDocumentTextFoundIn")
 	}
-	body, err := docxPart(doc)
+	body, err := docxPart(doc, maxDocXMLBytes)
 	if err != nil {
 		return "", err
 	}
-	sort.Slice(headers, func(i, j int) bool { return headers[i].Name < headers[j].Name })
-	var out strings.Builder
 	seen := map[string]bool{} // first page, odd and even headers repeat each other
-	for _, h := range headers {
-		t, err := docxPart(h)
-		if err != nil {
-			continue // the body is what matters
+	edges := func(files []*zip.File) string {
+		sort.Slice(files, func(i, j int) bool { return files[i].Name < files[j].Name })
+		var out strings.Builder
+		for _, h := range files[:min(len(files), maxDocxEdges)] {
+			t, err := docxPart(h, maxDocxEdgeBytes)
+			if err != nil {
+				continue // the body is what matters
+			}
+			if k := strings.TrimSpace(t); k != "" && !seen[k] {
+				seen[k] = true
+				out.WriteString(k + "\n")
+			}
 		}
-		if k := strings.TrimSpace(t); k != "" && !seen[k] {
-			seen[k] = true
-			out.WriteString(k + "\n")
-		}
+		return out.String()
 	}
-	return out.String() + body, nil
+	return edges(headers) + body + edges(footers), nil
 }
 
-func docxPart(f *zip.File) (string, error) {
+// Limits for the headers and for the footers of a document.
+const (
+	maxDocxEdges     = 24
+	maxDocxEdgeBytes = 2 << 20
+)
+
+func docxPart(f *zip.File, limit int64) (string, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return "", err
 	}
 	defer rc.Close()
-	return docxBody(io.LimitReader(rc, maxDocXMLBytes))
+	return docxBody(io.LimitReader(rc, limit))
 }
 
 // docxBody walks WordprocessingML tokens. Only the "w" namespace elements
@@ -144,6 +157,10 @@ func docxBody(r io.Reader) (string, error) {
 				continue
 			}
 			switch t.Name.Local {
+			case "moveFrom": // tracked: the text stands at its new place as well
+				if err := dec.Skip(); err != nil {
+					return "", i18n.NewError("doctext.couldNotReadTheDocx")
+				}
 			case "t":
 				inText = true
 			case "tab":

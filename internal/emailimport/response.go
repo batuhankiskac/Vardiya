@@ -200,6 +200,12 @@ func hasWord(words []string, stems ...string) bool {
 var (
 	// reQuoteStart matches the line that introduces a quoted earlier message.
 	reQuoteStart = regexp.MustCompile(`(?im)^[ \t>]*(?:on\s[^\n]{4,200}(?:\n[^\n]{0,120})?\swrote:|[^\n]{4,200}\s(?:tarihinde|saatinde)\s(?:[^\n]{0,200}\n?){0,2}yazd[ıi]:|-{2,}\s*(?:original message|orijinal ileti|özgün ileti|[iİ]letilen ileti)\s*-{2,})`)
+	// reQuoteHead is the head Outlook puts above the earlier message, without any
+	// other mark. In HTML the values stand on lines of their own.
+	reQuoteHead = regexp.MustCompile(`(?im)^[ \t*]*(?:from|kimden|gönderen)[ \t*]*:(?:[^\n]*\n){1,3}?[ \t*]*(?:sent|date|gönderildi|gönderme tarihi|tarih)[ \t*]*:(?:[^\n]*\n){1,3}?[ \t*]*(?:to|cc|subject|kime|bilgi|konu)[ \t*]*:`)
+	// In a forwarded message the part below that head is the news.
+	reForwarded  = regexp.MustCompile(`(?i)^\s*(?:fwd?|wg|[iı]lt|i̇lt|yönl)\s*:`)
+	reForwardTop = regexp.MustCompile(`(?i)(?:forwarded message|[iı]letilen (?:ileti|mesaj)|yönlendirilen ileti)[\s\-:*]*$`)
 	reQuotedLine = regexp.MustCompile(`(?m)^[ \t]*>.*$`)
 	reBlockquote = regexp.MustCompile(`(?is)<blockquote\b.*</blockquote>`)
 )
@@ -207,13 +213,16 @@ var (
 // ownText drops the quoted earlier message from a reply: what the candidate
 // wrote is not the employer's answer. A message that is nothing but a quote is
 // kept as it is.
-func ownText(s string) string {
+func ownText(subject, s string) string {
 	out := s
 	if loc := reQuoteStart.FindStringIndex(out); loc != nil {
 		out = out[:loc[0]]
 	}
+	if loc := reQuoteHead.FindStringIndex(out); loc != nil && !reForwarded.MatchString(subject) && !reForwardTop.MatchString(out[:loc[0]]) {
+		out = out[:loc[0]]
+	}
 	out = reQuotedLine.ReplaceAllString(out, "")
-	if strings.TrimSpace(out) == "" {
+	if strings.Trim(out, " \t\r\n_-") == "" {
 		return s
 	}
 	return out
@@ -224,14 +233,15 @@ func messageBody(m Message) string {
 		cut := m
 		cut.HTML = h
 		if t := rawBody(cut); strings.TrimSpace(t) != "" {
-			return ownText(t)
+			return ownText(m.Subject, t)
 		}
 	}
-	return ownText(rawBody(m))
+	return ownText(m.Subject, rawBody(m))
 }
 
 func rawBody(m Message) string {
-	if strings.TrimSpace(m.Text) != "" {
+	text := strings.TrimSpace(m.Text) != ""
+	if text && (m.HTML == "" || len(strings.Fields(m.Text)) > 30) {
 		return m.Text
 	}
 	if m.HTML == "" {
@@ -246,7 +256,28 @@ func rawBody(m Message) string {
 			}
 		}
 	}
-	return strings.Join(parts, "\n")
+	html := strings.Join(parts, "\n")
+	if text && !stubOf(m.Text, html) {
+		return m.Text
+	}
+	return html
+}
+
+// stubOf reports a short text part that does not say what the HTML part says
+// ("please view this e-mail in an HTML capable client").
+func stubOf(text, html string) bool {
+	words, full := strings.Fields(normWords(text)), strings.Fields(normWords(html))
+	have := map[string]bool{}
+	for _, w := range full {
+		have[w] = true
+	}
+	same := 0
+	for _, w := range words {
+		if have[w] {
+			same++
+		}
+	}
+	return len(full) > len(words) && (len(full) >= 4*len(words) || 2*same < len(words))
 }
 
 func looksLikeDigest(m Message) bool {
