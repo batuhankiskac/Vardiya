@@ -4,7 +4,7 @@ import { ProfileService, type SaveResult, profile } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
-import { tDynamic, useT } from "../../i18n";
+import { fmtNumber, tDynamic, useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { TextArea } from "./fields";
 
@@ -139,6 +139,11 @@ export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabe
         {t("profile.import.summary", { count: changes.length })}
         {proposal.dropped > 0 && ` ${t("profile.import.dropped", { count: proposal.dropped })}`} {t("profile.import.pickHint")}
       </div>
+      {proposal.readChars > 0 && (
+        <div className="rounded-sm bg-warning/10 px-2.5 py-2 text-[13px] text-warning">
+          {t("profile.import.cut", { n: fmtNumber(proposal.readChars) })}
+        </div>
+      )}
       <div className={listClassName ?? "scroll-thin max-h-[52vh] space-y-4 overflow-auto pr-1"}>
         {grouped.map(([section, list]) => (
           <section key={section}>

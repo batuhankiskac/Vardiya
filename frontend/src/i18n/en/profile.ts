@@ -23,6 +23,7 @@ export default {
     back: "Back",
     invalid: "The profile is not valid",
     summary: { one: "{count} suggestion.", other: "{count} suggestions." },
+    cut: "Your CV is very long: only its first {n} characters were read. Paste the rest and import it separately.",
     dropped: { one: "{count} entry was dropped because it could not be verified in the CV.", other: "{count} entries were dropped because they could not be verified in the CV." },
     pickHint: "Pick what to apply; ones marked \"already there\" start unticked.",
     changing: "changes",

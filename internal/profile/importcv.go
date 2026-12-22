@@ -53,6 +53,9 @@ type ImportProposal struct {
 	Changes []ImportChange `json:"changes"`
 	// Dropped counts entries removed because their quote is not in the CV.
 	Dropped int `json:"dropped"`
+	// ReadChars is set when the CV was longer than the model gets: only its
+	// first ReadChars characters were read.
+	ReadChars int `json:"readChars"`
 }
 
 var cvSchema = json.RawMessage(`{
@@ -195,7 +198,11 @@ func ProposeFromCV(ctx context.Context, r Runner, cur *Profile, cvText string) (
 	if err := json.Unmarshal(resp.JSON, &res); err != nil {
 		return ImportProposal{}, llm.Permanent(fmt.Errorf("decode cv import: %w", err))
 	}
-	return buildProposal(cur, res, cvText), nil
+	prop := buildProposal(cur, res, cvText)
+	if len([]rune(cvText)) > maxCVChars {
+		prop.ReadChars = maxCVChars
+	}
+	return prop, nil
 }
 
 func clipRunes(s string, n int) string {

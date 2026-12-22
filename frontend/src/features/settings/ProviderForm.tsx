@@ -157,7 +157,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
             </Field>
           </div>
         )}
-        {!isCli && needsKey && (
+        {!isCli && (needsKey || provider?.hasKey) && (
           <div className="col-span-2">
             <Field
               label={t("settings.provider.apiKey")}

@@ -35,7 +35,8 @@ export function DeleteProvider(id: string): $CancellablePromise<void> {
 
 /**
  * SaveProvider creates (empty ID) or updates a provider. A non-empty apiKey is
- * stored in the OS keychain; an empty one leaves the stored key untouched.
+ * stored in the OS keychain; an empty one leaves the stored key untouched, and is
+ * refused when the address now points to another server (SEC-7).
  */
 export function SaveProvider(cfg: model$0.ProviderConfig, apiKey: string): $CancellablePromise<model$0.ProviderConfig> {
     return $Call.ByID(114328733, cfg, apiKey);

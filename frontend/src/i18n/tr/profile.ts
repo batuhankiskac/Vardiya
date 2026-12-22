@@ -21,6 +21,7 @@ export default {
     back: "Geri",
     invalid: "Profil geçersiz",
     summary: { one: "{count} öneri.", other: "{count} öneri." },
+    cut: "CV'n çok uzun: yalnızca ilk {n} karakteri okundu. Kalan kısmı ayrıca yapıştırıp içe aktarabilirsin.",
     dropped: { one: "{count} kayıt CV'de doğrulanamadığı için elendi.", other: "{count} kayıt CV'de doğrulanamadığı için elendi." },
     pickHint: "Uygulanacakları seç; \"zaten var\" olanlar işaretsiz gelir.",
     changing: "değişiyor",

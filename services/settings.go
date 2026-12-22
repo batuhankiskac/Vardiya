@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"time"
 
@@ -119,7 +120,8 @@ func newID(prefix string) string {
 }
 
 // SaveProvider creates (empty ID) or updates a provider. A non-empty apiKey is
-// stored in the OS keychain; an empty one leaves the stored key untouched.
+// stored in the OS keychain; an empty one leaves the stored key untouched, and is
+// refused when the address now points to another server (SEC-7).
 func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderConfig, apiKey string) (model.ProviderConfig, error) {
 	cfg.Name = strings.TrimSpace(cfg.Name)
 	cfg.BaseURL = strings.TrimSpace(cfg.BaseURL)
@@ -154,6 +156,11 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 	if prevErr != nil && !errors.Is(prevErr, store.ErrNotFound) {
 		return cfg, prevErr
 	}
+	if prevErr == nil && !llm.Kind(cfg.Kind).IsCLI() && strings.TrimSpace(apiKey) == "" && !sameServer(prev, cfg) {
+		if _, err := s.llm.Keys().Get(cfg.ID); !errors.Is(err, llm.ErrNoKey) {
+			return cfg, i18n.NewError("svc.addressChangedEnterKey")
+		}
+	}
 	if err := s.store.SaveProvider(ctx, cfg); err != nil {
 		return cfg, err
 	}
@@ -178,6 +185,26 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 	}
 	s.llm.Invalidate(cfg.ID)
 	return cfg, nil
+}
+
+// sameServer reports whether both configs send the key to the same scheme and
+// host. An address that cannot be read only equals itself.
+func sameServer(a, b model.ProviderConfig) bool {
+	origin := func(c model.ProviderConfig) string {
+		if c.BaseURL == "" && llm.Kind(c.Kind) == llm.KindAnthropic {
+			return "https://api.anthropic.com"
+		}
+		u, err := url.Parse(c.BaseURL)
+		if err != nil || u.Host == "" {
+			return c.BaseURL
+		}
+		scheme, host := strings.ToLower(u.Scheme), strings.ToLower(u.Host)
+		if scheme == "https" {
+			host = strings.TrimSuffix(host, ":443")
+		}
+		return scheme + "://" + host
+	}
+	return origin(a) == origin(b)
 }
 
 // ClearAPIKey removes the stored key of a provider.

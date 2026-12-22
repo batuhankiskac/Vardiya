@@ -137,7 +137,7 @@ func TestCLIAgy(t *testing.T) {
 	}
 	args := readFile(t, argsFile)
 	wantArgs(t, args, "--input-format\nstream-json", "--output-format\nstream-json", "--disable-slash-commands", "--sandbox",
-		"--print-timeout\n", "--model\ngemini-helium-low", "--json-schema\n", "--print=\n")
+		"--settings\n"+agySettings+"\n", "--print-timeout\n", "--model\ngemini-helium-low", "--json-schema\n", "--print=\n")
 	denyArgs(t, args, "--dangerously-skip-permissions", "auto")
 	var ev struct {
 		Event   string `json:"event"`
