@@ -13,6 +13,7 @@
 package match
 
 import (
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
+	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -180,6 +182,9 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		return pass, ""
 	}
 	hay := textnorm.Key(j.City + " " + j.LocationText)
+	if j.FieldSrc["city"] == store.SrcUser {
+		hay = textnorm.Key(j.City) // corrected
+	}
 	for _, c := range cities {
 		if k := textnorm.Key(c); k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
 			return pass, ""
@@ -217,18 +222,27 @@ func remoteRestrictedAbroad(j model.Job, home string) bool {
 }
 
 var (
-	classNumRe   = regexp.MustCompile(`((?:\d\s*(?:-|/|,|&|ve|veya|ya da)?\s*)+)\.?\s*sinif(\s*(?:ve|ya da)\s*(?:uzeri|ustu|ustu|sonrasi))?`)
+	classNumRe = regexp.MustCompile(`((?:\d\s*\.?\s*(?:-|/|,|&|ve|veya|ya da)?\s*)+)\.?\s*sinif(\s*(?:ve|ya da)\s*(?:uzeri|ustu|ustu|sonrasi))?`)
+	classRange = regexp.MustCompile(`(\d)\s*\.?\s*(?:sinif\S*\s+)?(?:ila|ile)\s+(\d)`)
+	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren"
+	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)`)
 	digitRe      = regexp.MustCompile(`\d`)
 	yearRe       = regexp.MustCompile(`\b(20\d\d)\b`)
 	postgradReq  = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
-	finalYearReq = regexp.MustCompile(`son sinif|final year|final-year`)
+	// "2027 ve sonrası" and "en geç 2027" name one end of the window only.
+	gradOpenEnd   = regexp.MustCompile(`en erken|\bustu\b|no earlier than|not before|sonra(si(nda|ndan)?)?\b|uzeri|itibaren|(or|and) (later|after)\b|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
+	gradNotBefore = regexp.MustCompile(`not before|no earlier than`)
+	gradNotAfter  = regexp.MustCompile(`not (?:after|later than)`)
+	gradOpenStart = regexp.MustCompile(`not (?:after|later than)|once(si)?\b|en gec|kadar\b|or earlier|\bbefore\b|\bby\b|no later than`)
+	finalYearReq  = regexp.MustCompile(`son sinif|final year|final-year`)
 )
 
 // ParseClassYears extracts the eligible class years from a requirement such
 // as "3-4. sınıf", "3. sınıf ve üzeri", "son sınıf". ok is false when
 // nothing could be understood. final means "final-year students".
 func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
-	f := textnorm.Fold(s)
+	f := strings.NewReplacer("–", "-", "—", "-").Replace(textnorm.Fold(s))
+	f = classRange.ReplaceAllString(f, "$1-$2")
 	years = map[int]bool{}
 	if strings.Contains(f, "mezun") && !strings.Contains(f, "sinif") {
 		return nil, false, false, false
@@ -246,7 +260,7 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 			continue
 		}
 		switch {
-		case m[2] != "": // "3. sınıf ve üzeri"
+		case m[2] != "" || len(ns) == 1 && classOpenEnd.MatchString(f): // "3. sınıf ve üzeri"
 			for n := ns[0]; n <= 7; n++ {
 				years[n] = true
 			}
@@ -330,6 +344,17 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 	for _, y := range ys {
 		lo, hi = min(lo, y), max(hi, y)
 	}
+	f := textnorm.Fold(req)
+	openEnd, openStart := gradOpenEnd.MatchString(gradNotAfter.ReplaceAllString(f, "")), gradOpenStart.MatchString(gradNotBefore.ReplaceAllString(f, ""))
+	// "after December 2025 and by June 2027" names both ends.
+	if both := openEnd && openStart && lo < hi; !both {
+		if openEnd {
+			hi = math.MaxInt
+		}
+		if openStart {
+			lo = 0
+		}
+	}
 	gy, ok := profile.GraduationYear(p)
 	if !ok {
 		return unknown, i18n.L("match.filter.noGradYear")
@@ -382,6 +407,8 @@ func levelRank(f string) int {
 	return 0
 }
 
+var langOr = regexp.MustCompile(`\b(?:veya|ya da|or)\b|/`)
+
 func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 	if len(j.Requirements.Languages) == 0 {
 		return unknown, i18n.L("match.filter.langUnknown")
@@ -398,21 +425,31 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 	decided := false
 	for _, req := range j.Requirements.Languages {
 		f := textnorm.Fold(req)
-		k := langKey(f)
-		if k == "" {
-			continue
-		}
-		decided = true
-		lvl, ok := have[k]
-		if !ok {
-			if k == "tr" {
-				continue // the user's own language is rarely listed
+		why, met := "", false
+		for _, alt := range langOr.Split(f, -1) { // "Almanca veya İngilizce": one is enough
+			k := langKey(alt)
+			if k == "" {
+				continue
 			}
-			return fail, i18n.L("match.filter.langMissing", req)
+			decided = true
+			lvl, ok := have[k]
+			need := levelRank(alt)
+			if need == 0 {
+				need = levelRank(f)
+			}
+			switch {
+			case !ok && k != "tr": // the user's own language is rarely listed
+				if why == "" {
+					why = i18n.L("match.filter.langMissing", req)
+				}
+			case ok && need > 0 && lvl > 0 && lvl <= need-2:
+				why = i18n.L("match.filter.langLow", req)
+			default:
+				met = true
+			}
 		}
-		need := levelRank(f)
-		if need > 0 && lvl > 0 && lvl <= need-2 {
-			return fail, i18n.L("match.filter.langLow", req)
+		if why != "" && !met {
+			return fail, why
 		}
 	}
 	if !decided {
@@ -449,6 +486,9 @@ func checkDeadline(j model.Job, now time.Time) (verdict, string) {
 	t := model.ParseTime(j.DeadlineAt)
 	if t.IsZero() {
 		return unknown, i18n.L("match.filter.deadlineUnparsed")
+	}
+	if t.Equal(t.Truncate(24 * time.Hour)) {
+		t = model.EndOfDay(t) // a date without a time is open for the whole day
 	}
 	if t.Before(now) {
 		return fail, i18n.L("match.filter.deadlinePassed", t.Format("02.01.2006"))

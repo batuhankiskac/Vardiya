@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/mail"
+	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -232,6 +235,14 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		return v
 	}
+	// An end before the start is a misreading; Save would reject the profile.
+	endDate := func(start, end *string) string {
+		st, e := date(start), date(end)
+		if st != "" && e != "" && endsBefore(st, e) {
+			return ""
+		}
+		return e
+	}
 	payload := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 
 	// Basics: each value must itself occur in the CV text.
@@ -252,7 +263,8 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			okText = digitsOf(cvText) != "" && strings.Contains(digitsOf(cvText), digitsOf(b.val))
 		}
 		if b.field == "email" {
-			okText = strings.Contains(strings.ToLower(cvText), strings.ToLower(b.val))
+			_, perr := mail.ParseAddress(b.val) // an address Save rejects would block the whole import
+			okText = perr == nil && strings.Contains(strings.ToLower(cvText), strings.ToLower(b.val))
 		}
 		if !okText {
 			prop.Dropped++
@@ -274,10 +286,11 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		haveLink[strings.ToLower(l.URL)] = true
 	}
 	for _, l := range res.Basics.Links {
-		if l.URL == "" || !strings.Contains(strings.ToLower(cvText), strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(l.URL, "https://"), "http://"))) {
-			if l.URL != "" {
-				prop.Dropped++
-			}
+		if strings.TrimSpace(l.URL) == "" {
+			continue
+		}
+		if l.URL = urlInCV(l.URL, cvText); l.URL == "" {
+			prop.Dropped++
 			continue
 		}
 		if haveLink[strings.ToLower(l.URL)] {
@@ -291,16 +304,25 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			prop.Dropped++
 			continue
 		}
-		ed := Education{School: strings.TrimSpace(e.School), Degree: str(e.Degree), Field: str(e.Field), Start: date(e.Start), End: date(e.End), Notes: str(e.Notes)}
+		ed := Education{School: strings.TrimSpace(e.School), Degree: str(e.Degree), Field: str(e.Field), Start: date(e.Start), End: endDate(e.Start, e.End), Notes: str(e.Notes)}
 		if e.GPA != nil && *e.GPA > 0 && digitsOK(cvText, *e.GPA) {
 			ed.GPA = *e.GPA
 			if e.GPAScale != nil && *e.GPAScale > 0 {
 				ed.GPAScale = *e.GPAScale
 			}
+			switch {
+			case ed.GPAScale > 0 && ed.GPA > ed.GPAScale:
+				ed.GPA, ed.GPAScale = 0, 0 // contradicts itself, and Save would reject it
+			case ed.GPAScale == 0 && ed.GPA > 10 && ed.GPA <= 100:
+				ed.GPAScale = 100 // no scale stated: "85" is out of 100
+			case ed.GPAScale == 0 && ed.GPA > 4:
+				ed.GPA = 0 // out of 5 or out of 10: unknown
+			}
 		}
 		dup := false
 		for _, x := range cur.Education {
-			if sameName(x.School, ed.School) {
+			// A master's after a bachelor's at the same school is another entry.
+			if sameName(x.School, ed.School) && (x.Degree == "" || ed.Degree == "" || IsPostgrad(x.Degree) == IsPostgrad(ed.Degree)) {
 				dup = true
 			}
 		}
@@ -313,17 +335,35 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			prop.Dropped++
 			continue
 		}
-		ex := Experience{Company: strings.TrimSpace(e.Company), Role: strings.TrimSpace(e.Role), Location: str(e.Location), Start: date(e.Start), End: date(e.End)}
+		ex := Experience{Company: strings.TrimSpace(e.Company), Role: strings.TrimSpace(e.Role), Location: str(e.Location), Start: date(e.Start), End: endDate(e.Start, e.End)}
 		if e.Type != "unknown" {
 			ex.Type = e.Type
 		}
 		var existing *Experience
 		for i := range cur.Experience {
-			if sameName(cur.Experience[i].Company, ex.Company) && sameName(cur.Experience[i].Role, ex.Role) {
-				existing = &cur.Experience[i]
+			x := &cur.Experience[i]
+			if !sameName(x.Company, ex.Company) {
+				continue
+			}
+			known := ex.Start != "" && x.Start != ""
+			same := known && (strings.HasPrefix(x.Start, ex.Start) || strings.HasPrefix(ex.Start, x.Start))
+			if textnorm.Key(x.Role) == textnorm.Key(ex.Role) {
+				if same {
+					existing = x
+					break
+				}
+				// The same role in another year ("Summer Intern") is another job.
+				if !known || x.Start[:min(4, len(x.Start))] == ex.Start[:min(4, len(ex.Start))] {
+					existing = x
+				}
+				continue
+			}
+			// "Senior Accountant" after "Accountant" is a promotion, not the same job.
+			if existing == nil && same && sameName(x.Role, ex.Role) {
+				existing = x
 			}
 		}
-		bl, dropped := verifiedBullets(e.Bullets, hay, cvText)
+		bl, quotes, dropped := verifiedBullets(e.Bullets, hay, cvText)
 		prop.Dropped += dropped
 		if existing == nil {
 			ex.Bullets = bl
@@ -332,9 +372,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
-			Lines: []string{"Profilde zaten var"}, Payload: payload(ex)})
-		for _, b := range bl {
-			add(bulletChange("experience", existing.ID, existing.Bullets, b, join(" @ ", ex.Role, ex.Company), payload))
+			Lines: []string{i18n.L("profile.import.already")}, Payload: payload(ex)})
+		for i, b := range bl {
+			add(bulletChange("experience", existing.ID, existing.Bullets, b, quotes[i], join(" @ ", ex.Role, ex.Company), payload))
 		}
 	}
 
@@ -343,14 +383,18 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			prop.Dropped++
 			continue
 		}
-		pr := Project{Name: strings.TrimSpace(e.Name), URL: str(e.URL), Start: date(e.Start), End: date(e.End), Tech: techInCV(e.Tech, hay)}
+		pr := Project{Name: strings.TrimSpace(e.Name), URL: urlInCV(str(e.URL), cvText), Start: date(e.Start), End: endDate(e.Start, e.End), Tech: techInCV(e.Tech, hay)}
 		var existing *Project
 		for i := range cur.Projects {
-			if sameName(cur.Projects[i].Name, pr.Name) {
+			if textnorm.Key(cur.Projects[i].Name) == textnorm.Key(pr.Name) {
+				existing = &cur.Projects[i]
+				break
+			}
+			if existing == nil && sameName(cur.Projects[i].Name, pr.Name) {
 				existing = &cur.Projects[i]
 			}
 		}
-		bl, dropped := verifiedBullets(e.Bullets, hay, cvText)
+		bl, quotes, dropped := verifiedBullets(e.Bullets, hay, cvText)
 		prop.Dropped += dropped
 		if existing == nil {
 			pr.Bullets = bl
@@ -358,16 +402,16 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				Lines: append(compact(strings.Join(pr.Tech, ", ")), bulletLines(bl)...)})
 			continue
 		}
-		add(ImportChange{Section: "projects", Op: OpAdd, Title: pr.Name, Duplicate: true, Quote: clipRunes(e.Quote, 200), Lines: []string{"Profilde zaten var"}, Payload: payload(pr)})
-		for _, b := range bl {
-			add(bulletChange("projects", existing.ID, existing.Bullets, b, pr.Name, payload))
+		add(ImportChange{Section: "projects", Op: OpAdd, Title: pr.Name, Duplicate: true, Quote: clipRunes(e.Quote, 200), Lines: []string{i18n.L("profile.import.already")}, Payload: payload(pr)})
+		for i, b := range bl {
+			add(bulletChange("projects", existing.ID, existing.Bullets, b, quotes[i], pr.Name, payload))
 		}
 	}
 
 	haveSkill := map[string]bool{}
 	for _, g := range cur.Skills {
 		for _, s := range g.Items {
-			haveSkill[textnorm.Key(s.Name)] = true
+			haveSkill[textnorm.SignedKey(s.Name)] = true
 		}
 	}
 	for _, s := range res.Skills {
@@ -378,10 +422,10 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			}
 			continue
 		}
-		k := textnorm.Key(name)
+		k := textnorm.SignedKey(name)
 		group := strings.TrimSpace(deref(s.Group))
 		if group == "" {
-			group = "Beceriler"
+			group = i18n.L("profile.import.skills")
 		}
 		add(ImportChange{Section: "skills", Op: OpAdd, Title: name, Duplicate: haveSkill[k], Quote: clipRunes(s.Quote, 200),
 			Lines: []string{group}, Payload: payload(map[string]any{"group": group, "skill": Skill{Name: name}})})
@@ -436,6 +480,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		li := Licence{Name: strings.TrimSpace(l.Name), Issuer: str(l.Issuer), Date: month(l.Date), Expires: month(l.Expires)}
+		if li.Date != "" && li.Expires < li.Date {
+			li.Expires = ""
+		}
 		// The class must literally appear in the quote ("B sınıfı", "Class C").
 		if cl := str(l.Class); cl != "" && strings.Contains(" "+textnorm.Key(l.Quote)+" ", " "+textnorm.Key(cl)+" ") {
 			li.Class = cl
@@ -477,7 +524,7 @@ func gpaLine(e Education) string {
 	if scale == 0 {
 		scale = 4
 	}
-	return "GNO " + strconv.FormatFloat(e.GPA, 'f', -1, 64) + "/" + strconv.FormatFloat(scale, 'f', -1, 64)
+	return i18n.L("profile.import.gpa") + " " + strconv.FormatFloat(e.GPA, 'f', -1, 64) + "/" + strconv.FormatFloat(scale, 'f', -1, 64)
 }
 
 func bulletLines(bs []Bullet) []string {
@@ -486,6 +533,29 @@ func bulletLines(bs []Bullet) []string {
 		out = append(out, "• "+b.Text)
 	}
 	return out
+}
+
+// urlInCV returns the link as an http(s) URL when the CV contains it, else "".
+// CVs usually print links without a scheme ("github.com/ad").
+func urlInCV(raw, cvText string) string {
+	raw = strings.TrimSpace(raw)
+	bare := raw
+	for _, p := range []string{"https://", "http://"} {
+		if len(bare) >= len(p) && strings.EqualFold(bare[:len(p)], p) {
+			bare = bare[len(p):]
+			break
+		}
+	}
+	if bare == "" || !strings.Contains(strings.ToLower(cvText), strings.ToLower(bare)) {
+		return ""
+	}
+	if bare == raw {
+		raw = "https://" + raw
+	}
+	if u, err := url.Parse(raw); err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return ""
+	}
+	return raw
 }
 
 // sameName compares names loosely: folded, and one contains the other.
@@ -529,7 +599,7 @@ func techInCV(tech []string, hay string) []string {
 
 // verifiedBullets keeps bullets whose quote is in the CV, whose text adds no
 // number absent from the quote, and whose technologies occur in the CV.
-func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, dropped int) {
+func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, quotes []string, dropped int) {
 	for _, b := range in {
 		q := textnorm.Key(b.Quote)
 		if len(q) < 4 || !strings.Contains(hay, " "+q+" ") || strings.TrimSpace(b.Text) == "" {
@@ -538,7 +608,7 @@ func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, dropped int) 
 		}
 		bad := false
 		for _, d := range digitsRe.FindAllString(b.Text, -1) {
-			if !strings.Contains(b.Quote, d) {
+			if !slices.Contains(digitsRe.FindAllString(b.Quote, -1), d) {
 				bad = true
 			}
 		}
@@ -547,11 +617,12 @@ func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, dropped int) 
 			continue
 		}
 		out = append(out, Bullet{Text: strings.TrimSpace(b.Text), Tech: techInCV(b.Tech, hay)})
+		quotes = append(quotes, clipRunes(strings.TrimSpace(b.Quote), 200))
 	}
-	return out, dropped
+	return out, quotes, dropped
 }
 
-func bulletChange(section, itemID string, have []Bullet, b Bullet, title string, payload func(any) string) ImportChange {
+func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title string, payload func(any) string) ImportChange {
 	dup := false
 	kb := textnorm.Key(b.Text)
 	for _, x := range have {
@@ -559,7 +630,7 @@ func bulletChange(section, itemID string, have []Bullet, b Bullet, title string,
 			dup = true
 		}
 	}
-	return ImportChange{Section: "bullet", Op: OpAdd, Title: title, Duplicate: dup, Lines: []string{"• " + b.Text}, Quote: b.Text,
+	return ImportChange{Section: "bullet", Op: OpAdd, Title: title, Duplicate: dup, Lines: []string{"• " + b.Text}, Quote: quote,
 		Payload: payload(map[string]any{"section": section, "itemId": itemID, "bullet": b})}
 }
 

@@ -14,6 +14,7 @@ export default {
     settings: "Settings",
   },
   navLabel: "Screens",
+  confirmWizard: "Your profile has unsaved changes. The setup wizard discards them. Continue?",
   themeToast: "Theme: {theme}",
   fetchStarted: "Fetching jobs…",
   palette: {

@@ -10,6 +10,7 @@ package collect
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -145,7 +147,7 @@ func (c *Collector) FetchAll(ctx context.Context) (model.FetchProgress, error) {
 		}
 		companies = append(companies, co)
 	}
-	return c.run(ctx, companies)
+	return c.run(ctx, companies, true)
 }
 
 // FetchCompanies fetches the given company slugs.
@@ -158,7 +160,7 @@ func (c *Collector) FetchCompanies(ctx context.Context, slugs ...string) (model.
 		}
 		list = append(list, co)
 	}
-	return c.run(ctx, list)
+	return c.run(ctx, list, false)
 }
 
 func (c *Collector) update(f func(p *model.FetchProgress)) {
@@ -169,7 +171,7 @@ func (c *Collector) update(f func(p *model.FetchProgress)) {
 	c.emit(snap)
 }
 
-func (c *Collector) run(ctx context.Context, companies []model.Company) (model.FetchProgress, error) {
+func (c *Collector) run(ctx context.Context, companies []model.Company, enabledOnly bool) (model.FetchProgress, error) {
 	if !c.running.CompareAndSwap(false, true) {
 		return c.Progress(), ErrBusy
 	}
@@ -186,7 +188,11 @@ func (c *Collector) run(ctx context.Context, companies []model.Company) (model.F
 		go func() {
 			defer wg.Done()
 			for co := range queue {
-				seen, inserted, err := c.fetchOne(ctx, co)
+				var seen, inserted int
+				var err error
+				if c.wanted(ctx, co.Slug, enabledOnly) {
+					seen, inserted, err = c.fetchOne(ctx, co)
+				}
 				c.update(func(p *model.FetchProgress) {
 					p.Done++
 					p.Current = co.Slug
@@ -218,15 +224,37 @@ feed:
 	return c.Progress(), ctx.Err()
 }
 
+// wanted reports whether the user still has the company, and with enabledOnly
+// has not switched it off: the run may have waited for a long time.
+func (c *Collector) wanted(ctx context.Context, slug string, enabledOnly bool) bool {
+	if enabledOnly {
+		all, err := c.store.Companies(ctx)
+		return err != nil || slices.ContainsFunc(all, func(co model.Company) bool { return co.Slug == slug })
+	}
+	_, err := c.store.Company(ctx, slug)
+	return !errors.Is(err, sql.ErrNoRows)
+}
+
 // fetchOne fetches, normalizes and stores one company and records its health.
 // It returns the number of postings the board returned and of new jobs.
 func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inserted int, err error) {
 	started := c.now()
 	startedAt := model.FormatTime(started)
 	rec := store.FetchRecord{StartedAt: startedAt}
+	cfg := co // before Adjust
+	if cur, err := c.store.Company(ctx, co.Slug); err == nil {
+		co, cfg = cur, cur // the run may have waited while the user changed the filter
+	}
 	defer func() {
 		rec.DurationMs = c.now().Sub(started).Milliseconds()
 		rec.Err = err
+		if err != nil && ctx.Err() != nil {
+			return // stopped by the user or by quitting: not the source's fault
+		}
+		if now, cerr := c.store.Company(context.WithoutCancel(ctx), co.Slug); cerr == nil &&
+			(!slices.Equal(now.Keywords, cfg.Keywords) || !slices.Equal(now.Queries, cfg.Queries)) {
+			rec.ETag, rec.LastModified = "", "" // fetched with the old filter: a 304 must not hide the rest
+		}
 		// Health bookkeeping must not be lost because the run was cancelled.
 		_ = c.store.RecordFetch(context.WithoutCancel(ctx), co.Slug, rec)
 	}()
@@ -247,10 +275,20 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		if req.Known, err = c.store.KnownSourceIDs(ctx, co.ATS, co.Slug); err != nil {
 			return 0, 0, err
 		}
+		minLen := 1
+		if co.ATS == model.ATSKariyerKapisi {
+			minLen = 400 // its postings always have a short summary
+		}
+		if req.Thin, err = c.store.ThinSourceIDs(ctx, co.ATS, co.Slug, minLen); err != nil {
+			return 0, 0, err
+		}
 	}
 	res, err := src.Fetch(ctx, c.client, req)
 	if err != nil {
 		return 0, 0, err
+	}
+	if !c.wanted(ctx, co.Slug, false) {
+		return 0, 0, nil // removed during the request
 	}
 	rec.ETag, rec.LastModified = res.ETag, res.LastModified
 	if res.NotModified {
@@ -264,6 +302,14 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		return 0, 0, c.store.TouchCompany(ctx, co.Slug, startedAt)
 	}
 
+	if len(res.Jobs) > 0 && !slices.ContainsFunc(res.Jobs, func(r sources.RawJob) bool { return r.Title != "" && r.URL != "" }) {
+		// A changed format, not an empty board: going on would close every job.
+		return 0, 0, i18n.Errorf("sources.decl.noUsableItems")
+	}
+	if n := len(res.Jobs); !co.ATS.IsFeed() && n > 1 && !slices.ContainsFunc(res.Jobs, func(r sources.RawJob) bool { return r.SourceID != res.Jobs[0].SourceID }) {
+		// The id field is gone: the postings would overwrite and close each other.
+		return 0, 0, i18n.Errorf("sources.decl.noUsableItems")
+	}
 	jobs := make([]model.Job, 0, len(res.Jobs))
 	for _, r := range res.Jobs {
 		if r.Title == "" || r.URL == "" {
@@ -385,13 +431,13 @@ type ProbeResult struct {
 	Turkey      int      `json:"turkey"`
 	Remote      int      `json:"remote"`
 	Internships int      `json:"internships"`
-	Sample      []string `json:"sample"` // first few titles
+	Sample      []string `json:"sample"` // first few titles, never nil
 }
 
 // Probe fetches a board once through the polite client and counts what came
 // back, without touching the database or any keyword/country filter.
 func (c *Collector) Probe(ctx context.Context, co model.Company) (ProbeResult, error) {
-	var out ProbeResult
+	out := ProbeResult{Sample: []string{}}
 	src, ok := c.sources[co.ATS]
 	if !ok || co.ATS.Kind() != model.KindATS {
 		return out, fmt.Errorf("ATS %q cannot be tested here", co.ATS)

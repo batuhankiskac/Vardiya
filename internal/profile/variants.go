@@ -207,7 +207,7 @@ func (f File) CreateVariant(slug string) error {
 	}
 	path := f.variantPath(slug)
 	if _, err := os.Stat(path); err == nil {
-		return fmt.Errorf("bu adda bir varyant zaten var: %s", slug)
+		return i18n.NewError("profile.variantExists", slug)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -246,7 +246,7 @@ func (f File) SetActive(slug string) error {
 // default profile and the active variant are never deleted.
 func (f File) DeleteVariant(slug string) error {
 	if slug == DefaultVariant {
-		return errors.New("ana profil silinemez")
+		return i18n.NewError("profile.mainNotDeletable")
 	}
 	if err := validExtraSlug(slug); err != nil {
 		return err

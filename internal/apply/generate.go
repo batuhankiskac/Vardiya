@@ -47,6 +47,8 @@ type Generator struct {
 	Now func() time.Time
 	// Entailment turns the optional faithfulness check (bulk route) on.
 	Entailment bool
+	// Fresh asks the model again instead of replaying a cached answer.
+	Fresh bool
 }
 
 func (g *Generator) now() time.Time {
@@ -209,7 +211,7 @@ func NormalizeSelection(p *profile.Profile, factIDs, skills []string) Selection 
 	perItem := map[string]int{}
 	total := 0
 	for _, id := range factIDs {
-		id = strings.TrimSpace(id)
+		id = factID(id)
 		if id == "" || seen[id] {
 			continue
 		}
@@ -233,7 +235,7 @@ func NormalizeSelection(p *profile.Profile, factIDs, skills []string) Selection 
 	}
 	seenSkill := map[string]bool{}
 	for _, id := range skills {
-		id = strings.TrimSpace(id)
+		id = factID(id)
 		if seenSkill[id] {
 			continue
 		}
@@ -265,7 +267,7 @@ func (g *Generator) Select(ctx context.Context, p *profile.Profile, j model.Job)
 	_, order := FactIndex(p)
 	user := "JOB\n" + jobPrompt(j, maxJobChars) + "\n\nCANDIDATE PROFILE\n" + profile.PromptText(p, g.now())
 	var kept Selection
-	task := llm.Task{Class: llm.ClassQuality, Name: "apply_select", PromptVersion: SelectVersion, Validate: func(raw json.RawMessage) error {
+	task := llm.Task{Class: llm.ClassQuality, Name: "apply_select", PromptVersion: SelectVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r selectResult
 		if err := json.Unmarshal(raw, &r); err != nil {
 			return err
@@ -354,7 +356,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 	rewritten := map[string]string{}
 	if len(ids) > 0 {
 		user := fmt.Sprintf("LANGUAGE: %s\n\nJOB\n%s\n\nFACTS\n%s", LangName(lang), jobPrompt(j, 2500), sb.String())
-		task := llm.Task{Class: llm.ClassQuality, Name: "apply_rephrase", PromptVersion: RephraseVersion, Validate: func(raw json.RawMessage) error {
+		task := llm.Task{Class: llm.ClassQuality, Name: "apply_rephrase", PromptVersion: RephraseVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 			var r rephraseResult
 			if err := json.Unmarshal(raw, &r); err != nil {
 				return err
@@ -362,7 +364,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 			got := map[string]bool{}
 			for _, b := range r.Bullets {
 				if strings.TrimSpace(b.Text) != "" {
-					got[b.FactID] = true
+					got[factID(b.FactID)] = true
 				}
 			}
 			var missing []string
@@ -385,6 +387,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 			return nil, err
 		}
 		for _, b := range r.Bullets {
+			b.FactID = factID(b.FactID)
 			if _, ok := idx[b.FactID]; ok && rewritten[b.FactID] == "" {
 				rewritten[b.FactID] = cleanLine(b.Text)
 			}
@@ -403,6 +406,9 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 	}
 	return out, nil
 }
+
+// factID cleans an id the model copied together with the prompt's brackets.
+func factID(s string) string { return strings.Trim(s, "[] \t\n") }
 
 // cleanLine trims bullet markers and whitespace.
 func cleanLine(s string) string {
@@ -472,8 +478,13 @@ func (g *Generator) Entail(ctx context.Context, p *profile.Profile, bullets []Bu
 		return err
 	}
 	for _, v := range r.Results {
-		if i, ok := pos[v.ID]; ok {
+		if i, ok := pos[factID(v.ID)]; ok {
 			bullets[i].Entail = &Entailment{Hash: TextHash(bullets[i].Text), Verdict: v.Verdict, Reason: strings.TrimSpace(v.Reason)}
+		}
+	}
+	for id, i := range pos {
+		if bullets[i].Entail == nil || bullets[i].Entail.Hash != TextHash(bullets[i].Text) {
+			return fmt.Errorf("no verdict for %s", id) // the others keep theirs
 		}
 	}
 	return nil
@@ -577,7 +588,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 	}
 	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nCANDIDATE STAGE: %s\nAVAILABILITY (state only this): %s\nMOTIVATION NOTE (user's own words): %s\n\nJOB\n%s\n\nFACTS\n%s",
 		LangName(lang), p.Basics.Name, stageLine(p, j, g.now()), firstNonEmpty(availabilityLine(p, j, g.now()), "not stated: do not state any date"), firstNonEmpty(note, "(none)"), jobPrompt(j, 3000), facts)
-	task := llm.Task{Class: llm.ClassQuality, Name: "apply_letter", PromptVersion: LetterVersion, Validate: func(raw json.RawMessage) error {
+	task := llm.Task{Class: llm.ClassQuality, Name: "apply_letter", PromptVersion: LetterVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r struct {
 			Text string `json:"text"`
 		}
@@ -611,6 +622,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 	l := Letter{Text: strings.TrimSpace(r.Text), FactIDs: []string{}, Note: note}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
+		id = factID(id)
 		if valid[id] && !seen[id] {
 			seen[id] = true
 			l.FactIDs = append(l.FactIDs, id)
@@ -623,7 +635,9 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 // cites, the education facts, contact details and the posting.
 func LetterFlags(p *profile.Profile, j model.Job, l Letter) []Flag {
 	lx := NewLexicon(p)
-	fl := Check(lx, l.Text, letterCorpus(p, l.FactIDs, j))
+	c := letterCorpus(p, l.FactIDs, j)
+	c.Source = append(c.Source, l.Note) // the user's own words
+	fl := Check(lx, l.Text, c)
 	if n := WordCount(l.Text); n > MaxLetterWords {
 		fl = append(fl, Flag{FlagLength, SevError, fmt.Sprint(n), i18n.L("apply.wordsTheLimitIs", n, MaxLetterWords)})
 	}

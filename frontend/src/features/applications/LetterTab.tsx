@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -17,11 +17,13 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: (note: string) => void;
   busy: boolean;
+  /** Holds the save of an edit that is still waiting for the debounce; the parent runs it when the screen closes. */
+  pending: MutableRefObject<(() => Promise<unknown>) | null>;
 }
 
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
-export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+export function LetterTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
   const t = useT();
   const [text, setText] = useState(view.letter?.text ?? "");
   const [note, setNote] = useState(view.letter?.note ?? "");
@@ -32,7 +34,10 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
 
   // Regeneration remounts this tab (key), so the initial state is enough; saves keep the draft.
   useEffect(() => {
+    pending.current = null;
     if (text === baseline.current) return;
+    const flush = () => ApplyService.SaveLetter(jobId, text);
+    pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++seq.current;
       setSaving(true);
@@ -40,6 +45,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .then((v) => {
           if (my !== seq.current || !v) return;
           baseline.current = text;
+          if (pending.current === flush) pending.current = null;
           setError("");
           onView(v);
         })
@@ -47,7 +53,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .finally(() => my === seq.current && setSaving(false));
     }, 800);
     return () => clearTimeout(timer);
-  }, [text, jobId, onView]);
+  }, [text, jobId, onView, pending]);
 
   const words = wordCount(text);
   return (

@@ -94,8 +94,9 @@ const (
 // given time, best first. onlyNew limits it to untriaged jobs; otherwise every
 // state but hidden counts (the digest also lists what the user already saved).
 func TopMatches(ctx context.Context, st *store.Store, since string, threshold, limit int, onlyNew bool, now time.Time) ([]MatchItem, error) {
-	q := `SELECT id, title, company, city, source, url, match_score, COALESCE(match_reasons, ''), first_seen_at, deadline_at, user_state
-		FROM jobs WHERE match_status = 'ranked' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND `
+	q := `SELECT id, title, company, city, source, url, match_score, COALESCE(match_reasons, ''), first_seen_at,
+		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), jobs.deadline_at), user_state
+		FROM jobs WHERE match_status = 'ranked' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) AND `
 	if onlyNew {
 		q += `user_state = 'new'`
 	} else {
@@ -132,7 +133,7 @@ func TopMatches(ctx context.Context, st *store.Store, since string, threshold, l
 // recently closed when it was last seen within the last three days.
 func SinceYesterday(ctx context.Context, st *store.Store, now time.Time) (Since, error) {
 	s := Since{BySource: []SourceCount{}, ClosedSaved: []ClosedItem{}}
-	rows, err := st.DB().QueryContext(ctx, `SELECT source, COUNT(*) FROM jobs WHERE first_seen_at >= ? GROUP BY source ORDER BY COUNT(*) DESC, source`,
+	rows, err := st.DB().QueryContext(ctx, `SELECT source, COUNT(*) FROM jobs WHERE first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) GROUP BY source ORDER BY COUNT(*) DESC, source`,
 		model.FormatTime(now.Add(-sinceWindow)))
 	if err != nil {
 		return s, err
@@ -148,7 +149,7 @@ func SinceYesterday(ctx context.Context, st *store.Store, now time.Time) (Since,
 	}
 	rows.Close()
 	crows, err := st.DB().QueryContext(ctx, `SELECT id, title, company, user_state FROM jobs
-		WHERE closed = 1 AND user_state IN ('saved','preparing') AND last_seen_at >= ? ORDER BY last_seen_at DESC LIMIT 20`,
+		WHERE closed = 1 AND user_state IN ('saved','preparing') AND last_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY last_seen_at DESC LIMIT 20`,
 		model.FormatTime(now.Add(-3*24*time.Hour)))
 	if err != nil {
 		return s, err

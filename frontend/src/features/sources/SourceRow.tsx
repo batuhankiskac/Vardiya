@@ -37,7 +37,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
             aria-label={t("sources.row.toggle", { name: c.name })}
           />
         </td>
-        <td className="max-w-[340px] px-2 py-1.5">
+        <td className="w-full max-w-0 px-2 py-1.5">
           <div className="flex items-center gap-1.5">
             <span className="font-semibold">{c.name}</span>
             {c.userAdded && <Badge tone="outline">{t("sources.row.userAdded")}</Badge>}
@@ -70,7 +70,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
           {r.lastFetchAt ? relativeTime(r.lastFetchAt) : t("sources.row.never")}
           {r.lastDurationMs > 0 && <span className="ml-2 text-subtle">{formatDuration(r.lastDurationMs)}</span>}
         </td>
-        <td className="max-w-[240px] px-2 py-1.5">
+        <td className="max-w-[180px] min-w-[120px] px-2 py-1.5">
           {r.lastError ? (
             <button
               type="button"

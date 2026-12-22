@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 )
 
@@ -113,10 +114,17 @@ func ProposeLabels(ctx context.Context, r Runner, p *Profile, lang string) ([]La
 			continue
 		}
 		seen[it.Key] = true
+		if k := labelKinds[l.Kind]; k != "" {
+			l.Kind = i18n.L("profile.kind." + k) // shown to the user
+		}
 		out = append(out, LabelProposal{Label: l, Text: text})
 	}
 	return out, nil
 }
+
+// labelKinds maps the kinds of slots (part of the prompt) to message keys.
+var labelKinds = map[string]string{"Okul": "school", "Bölüm": "field", "Derece": "degree", "Rol": "role", "Şirket": "company", "Proje": "project",
+	"Beceri grubu": "group", "Beceri": "skill", "Sertifika": "cert", "Ehliyet/lisans": "licence"}
 
 // isPlainTech: a single ASCII word such as "Python" or "Docker" reads the
 // same in every language, so it is not sent to the model.

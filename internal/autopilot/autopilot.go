@@ -64,7 +64,21 @@ type Runner struct {
 	mu           sync.Mutex
 	running      bool
 	notifyFailed time.Time
+	// While the provider refuses or cannot be reached, extraction and scoring
+	// wait until pausedUntil and then ask with one posting; the pause doubles.
+	pausedUntil time.Time
+	failures    int
+	// ranked counts scored jobs, triedAt holds that count before a job's first
+	// call that failed at the provider: see afterRerank.
+	ranked  int
+	triedAt map[int64]int
 }
+
+// Pauses after a provider failure.
+const (
+	minProviderPause = 5 * time.Minute
+	maxProviderPause = 30 * time.Minute
+)
 
 // New builds a runner with the wall clock.
 func New(st *store.Store, prof func() (*profile.Profile, error), ex Extractor, m Matcher) *Runner {
@@ -131,6 +145,11 @@ func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
 		r.mu.Unlock()
 	}()
 
+	if trigger == "manual" {
+		r.mu.Lock()
+		r.pausedUntil = time.Time{} // the user may just have fixed the key
+		r.mu.Unlock()
+	}
 	started := r.Now()
 	err := r.run(ctx, cfg, &rep)
 	if err != nil && !errors.Is(err, context.Canceled) {
@@ -157,6 +176,13 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 	if prof.Empty() {
 		rep.Notes = append(rep.Notes, i18n.L("autopilot.note.fillProfile"))
 		return nil
+	}
+	// Copies the user merged since they entered the funnel: the kept posting
+	// stands for them. When the merge is undone, discover takes them in again.
+	if _, err := r.Store.DB().ExecContext(ctx, `DELETE FROM autopilot_jobs
+		WHERE stage IN ('new','candidate','extracting','ready','ranked') AND (stage <> 'ranked' OR notified_at = '')
+		AND job_id IN (SELECT job_id FROM job_merges)`); err != nil {
+		return err
 	}
 	if err := r.discover(ctx, cfg, rep); err != nil {
 		return err
@@ -215,6 +241,7 @@ func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) err
 	now := model.FormatTime(r.Now())
 	res, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_jobs(job_id, stage, discovered_at, updated_at)
 		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		AND j.id NOT IN (SELECT job_id FROM job_merges)
 		AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id)
 		ORDER BY j.first_seen_at DESC, j.id DESC LIMIT ?`, StageNew, now, now, cfg.EnabledAt, maxDiscover)
 	if err != nil {
@@ -312,16 +339,28 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		items = append(items, it)
 	}
 	rows.Close()
+	failed, answered := false, false
 	for _, it := range items {
 		switch it.state {
 		case model.ExtractionDone:
+			answered = true
 			err = r.setStage(ctx, it.id, StageReady, "", r.preOf(ctx, it.id))
 		case model.ExtractionFailed:
-			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
+			code := r.Store.ExtractionProviderFailed(ctx, it.id)
+			if code == 0 {
+				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
+				break
+			}
+			// The posting was not judged: give the call back and ask again later.
+			failed = true
+			if t := model.ParseTime(it.updated); !t.IsZero() {
+				_ = r.budget().Release(ctx, Reservation{Class: ClassExtract, Day: DayKey(t.In(r.Now().Location())), Granted: 1}, 1)
+			}
+			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id))
 		case model.ExtractionNone:
 			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id)) // queue entry was purged: ask again
 		default:
-			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout {
+			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout && !r.queued(ctx, fmt.Sprintf("extract:%d", it.id)) {
 				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractTimeout"), 0)
 			}
 		}
@@ -329,7 +368,41 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 			return err
 		}
 	}
+	r.noteProvider(answered, failed)
 	return nil
+}
+
+// noteProvider ends the pause after an answer and starts a longer one after a
+// provider failure.
+func (r *Runner) noteProvider(answered, failed bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	switch {
+	case answered:
+		r.failures, r.pausedUntil = 0, time.Time{}
+	case failed:
+		r.pausedUntil = r.Now().Add(min(minProviderPause<<min(r.failures, 10), maxProviderPause))
+		r.failures++
+	}
+}
+
+// providerPause returns the end of the current pause (zero = none) and
+// how often in a row the provider has failed.
+func (r *Runner) providerPause() (until time.Time, failures int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Now().Before(r.pausedUntil) {
+		until = r.pausedUntil
+	}
+	return until, r.failures
+}
+
+// queued reports whether a queue entry still waits or runs (the app may have
+// been closed since it was made).
+func (r *Runner) queued(ctx context.Context, key string) bool {
+	var n int
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM job_queue WHERE key = ? AND state IN ('pending', 'running')`, key).Scan(&n)
+	return n > 0
 }
 
 func (r *Runner) preOf(ctx context.Context, id int64) float64 {
@@ -360,7 +433,7 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 			err = r.setStage(ctx, j.ID, StageReady, "", pre)
 		case j.ExtractionStatus == model.ExtractionQueued:
 			err = r.setStage(ctx, j.ID, StageExtracting, "", pre) // someone else's call, not ours to count
-		case j.ExtractionStatus == model.ExtractionFailed:
+		case j.ExtractionStatus == model.ExtractionFailed && r.Store.ExtractionProviderFailed(ctx, j.ID) == 0:
 			err = r.setStage(ctx, j.ID, StageSkipped, i18n.L("autopilot.skip.extractFailed"), pre)
 		default:
 			need = append(need, j.ID) // ids came ordered by pre desc
@@ -371,6 +444,15 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 	}
 	if len(need) == 0 {
 		return nil
+	}
+	until, failures := r.providerPause()
+	if !until.IsZero() {
+		return nil
+	}
+	if failures > 0 {
+		// Another posting each time: the best one may be what makes it fail.
+		i := failures % len(need)
+		need = need[i : i+1]
 	}
 	res, err := r.budget().Reserve(ctx, ClassExtract, len(need), cfg.MaxExtractPerDay)
 	if err != nil {
@@ -436,6 +518,14 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		return nil
 	}
 	sortByPre(elig)
+	until, failures := r.providerPause()
+	if !until.IsZero() {
+		return nil
+	}
+	if failures > 0 {
+		i := failures % len(elig)
+		elig = elig[i : i+1]
+	}
 	res, err := r.budget().Reserve(ctx, ClassRerank, min(cfg.RerankTopK, len(elig)), cfg.MaxRerankPerDay)
 	if err != nil || res.Granted == 0 {
 		return err
@@ -445,15 +535,33 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		batch[i] = elig[i].id
 	}
 	mres, merr := r.Match.RunExclusive(ctx, match.RunRequest{IDs: batch, Limit: len(batch)})
-	spent := mres.Ranked + mres.Failed
+	spent := mres.Ranked + mres.Failed - mres.Unjudged // a refused call costs nothing
+	r.noteProvider(mres.Ranked > 0, mres.Aborted || mres.Unjudged > 0)
+	if errors.Is(merr, context.Canceled) {
+		// Quitting leaves the open reranks in the queue; the next start runs them.
+		for _, id := range batch {
+			if r.queued(context.WithoutCancel(ctx), fmt.Sprintf("rerank:%d", id)) {
+				spent++
+			}
+		}
+		spent = min(spent, res.Granted)
+		mres.Aborted = true // the rest of the batch was not judged
+		if ctx.Err() == nil {
+			// The user pressed Stop: the next tick must not start over.
+			r.mu.Lock()
+			r.pausedUntil = r.Now().Add(maxProviderPause)
+			r.mu.Unlock()
+		}
+	}
 	_ = r.budget().Release(context.WithoutCancel(ctx), res, res.Granted-spent)
 	rep.RerankCalls += spent
 	if errors.Is(merr, match.ErrBusy) {
 		return nil
 	}
 	bg := context.WithoutCancel(ctx)
+	r.ranked += mres.Ranked
 	for _, id := range batch {
-		if err := r.afterRerank(bg, id, mres); err != nil {
+		if err := r.afterRerank(bg, id, profile.MatchVersion(prof), mres); err != nil {
 			return err
 		}
 	}
@@ -472,23 +580,39 @@ func (r *Runner) stale(ctx context.Context, id int64) bool {
 }
 
 // afterRerank records the outcome of one job of the rerank batch.
-func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) error {
-	var status string
-	err := r.Store.DB().QueryRowContext(ctx, `SELECT match_status FROM jobs WHERE id = ?`, id).Scan(&status)
+func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match.Result) error {
+	var status, scoredWith string
+	err := r.Store.DB().QueryRowContext(ctx, `SELECT match_status, match_profile FROM jobs WHERE id = ?`, id).Scan(&status, &scoredWith)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.skip.deleted"), 0)
 	}
 	if err != nil {
 		return err
 	}
+	if status == model.MatchRanked && scoredWith != pv && (res.Failed > 0 || res.Aborted || res.Ranked == 0) {
+		status = "" // the call failed and the score of an older profile stayed
+	}
 	switch status {
 	case model.MatchRanked:
 		return r.setStage(ctx, id, StageRanked, "", r.preOf(ctx, id))
 	case model.MatchFilteredOut:
-		return r.setStage(ctx, id, StageSkipped, "uygunluk filtresi", 0)
+		return r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.reason.filter"), 0)
 	}
-	if res.Ranked == 0 && res.Failed == 0 {
-		return nil // nothing was attempted (no provider, cancelled): try again later
+	if !res.Aborted && res.Unjudged > 0 && res.Failed == 1 {
+		// A call that fails while others work is the posting's fault after all.
+		first, tried := r.triedAt[id]
+		if !tried {
+			if r.triedAt == nil {
+				r.triedAt = map[int64]int{}
+			}
+			r.triedAt[id] = r.ranked - res.Ranked
+			return nil
+		}
+		if r.ranked == first {
+			return nil
+		}
+	} else if res.Aborted || res.Unjudged > 0 || res.Ranked == 0 && res.Failed == 0 {
+		return nil // the job was not judged (no provider, rejected key, cancelled): try again later
 	}
 	var attempts int
 	_, err = r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET attempts = attempts + 1 WHERE job_id = ?`, id)
@@ -608,6 +732,7 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT
 		(SELECT COUNT(*) FROM autopilot_jobs WHERE stage IN ('new','candidate','extracting','ready') OR (stage = 'ranked' AND notified_at = ''))
 		+ (SELECT COUNT(*) FROM jobs j WHERE ? <> '' AND j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		   AND j.id NOT IN (SELECT job_id FROM job_merges)
 		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))`, cfg.EnabledAt, cfg.EnabledAt).Scan(&n)
 	return n > 0
 }

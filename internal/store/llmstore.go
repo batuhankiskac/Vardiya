@@ -437,8 +437,13 @@ func (s *Store) UpsertJobs(ctx context.Context, seenAt string, jobs []model.Job)
 		return nil, 0, err
 	}
 	defer tx.Rollback()
+	listed := listedKeys(jobs)
+	var left []int64
 	for i := range jobs {
 		j := &jobs[i]
+		if err := followRetitle(ctx, tx, j, listed, seenAt); err != nil {
+			return nil, 0, err
+		}
 		id, ins, err := upsertJob(ctx, tx, j, seenAt)
 		if err != nil {
 			return nil, 0, err
@@ -450,21 +455,21 @@ func (s *Store) UpsertJobs(ctx context.Context, seenAt string, jobs []model.Job)
 		if len(postings) == 0 {
 			postings = []model.Posting{{Source: j.Source, SourceID: j.SourceID, URL: j.URL, ApplyURL: j.ApplyURL}}
 		}
-		for _, p := range postings {
-			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO job_sources(source, company_slug, source_id, job_id, url, apply_url, first_seen_at, last_seen_at, active)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-				ON CONFLICT(source, company_slug, source_id) DO UPDATE SET
-					job_id = excluded.job_id, url = excluded.url, apply_url = excluded.apply_url,
-					last_seen_at = excluded.last_seen_at, active = 1`,
-				string(p.Source), j.CompanySlug, p.SourceID, id, p.URL, p.ApplyURL, seenAt, seenAt); err != nil {
-				return nil, 0, err
-			}
+		old, err := savePostings(ctx, tx, j.CompanySlug, id, postings, seenAt)
+		if err != nil {
+			return nil, 0, err
 		}
+		left = append(left, old...)
 		if err := indexJob(ctx, tx, id, j); err != nil {
 			return nil, 0, err
 		}
+		if err := reopenMerged(ctx, tx, `c.id = ?`, id); err != nil {
+			return nil, 0, err
+		}
 		ids = append(ids, id)
+	}
+	if err := closeLeft(ctx, tx, left); err != nil {
+		return nil, 0, err
 	}
 	return ids, inserted, tx.Commit()
 }
@@ -482,7 +487,10 @@ func (s *Store) CloseJobByURL(ctx context.Context, source, url string) error {
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0
 		AND id IN (SELECT job_id FROM job_sources WHERE source = ? AND url = ?)
-		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, source, url); err != nil {
+		`+noActivePosting, source, url); err != nil {
+		return err
+	}
+	if err := followMerged(ctx, tx, `c.id IN (SELECT job_id FROM job_sources WHERE source = ? AND url = ?)`, source, url); err != nil {
 		return err
 	}
 	return tx.Commit()

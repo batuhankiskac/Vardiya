@@ -107,7 +107,10 @@ func (s *RemindService) tick(ctx context.Context) {
 	_, today, err := s.scheduler().Tick(ctx)
 	if err != nil {
 		slog.Warn("reminders", "err", err)
-		return
+		// The count does not depend on whether a notification could be shown.
+		if today, err = s.TodayCount(ctx); err != nil {
+			return
+		}
 	}
 	s.setToday(today)
 }
@@ -166,7 +169,7 @@ func (s *RemindService) TodayCount(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return remind.TodayCount(jobs, time.Now()), nil
+	return remind.TodayCount(jobs, time.Now(), s.loadConfig(ctx)), nil
 }
 
 // Permission reports the notification permission state.

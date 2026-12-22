@@ -127,6 +127,11 @@ var ambiguousTech = map[string]bool{"go": true, "c": true, "r": true, "rust": tr
 	// professional pack: also ordinary words
 	"word": true, "logo": true, "mikro": true, "lean": true, "outlook": true, "canva": true}
 
+// everydayTech (folded) are ordinary words when a text writes them in lower
+// case ("the rest of the team"); a source may still name the tool that way.
+var everydayTech = map[string]bool{"rest": true, "react": true, "excel": true, "flask": true, "jest": true, "rails": true, "bootstrap": true,
+	"electron": true, "illustrator": true}
+
 // techOnlyAmbiguous are the ambiguous tech-pack names that are skipped when
 // the profile is not technical (their professional-pack homonyms such as
 // "Word" or "Logo" stay).

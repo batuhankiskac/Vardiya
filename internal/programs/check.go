@@ -88,18 +88,26 @@ func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
 	if err := c.Repo.RecordCheck(ctx, it.Program.ID, status, applyURL, changed, now); err != nil {
 		return err
 	}
+	openedAt := now
+	if !changed && status == StatusOpen && c.Notified != nil {
+		// Try again when the notice of a recent opening could not be sent;
+		// notifyOpen skips the ones that were.
+		at := model.ParseTime(it.Tracking.ChangedAt)
+		changed = !at.IsZero() && now.Sub(at) < 14*24*time.Hour
+		openedAt = at.In(now.Location())
+	}
 	if changed && status == StatusOpen {
-		return c.notifyOpen(ctx, it.Program, now)
+		return c.notifyOpen(ctx, it.Program, openedAt, now)
 	}
 	return nil
 }
 
-// notifyOpen sends "Başvurular açık" once per program and calendar year.
-func (c *Checker) notifyOpen(ctx context.Context, p Program, now time.Time) error {
+// notifyOpen sends "Başvurular açık" once per program and year of opening.
+func (c *Checker) notifyOpen(ctx context.Context, p Program, openedAt, now time.Time) error {
 	if c.Send == nil {
 		return nil
 	}
-	key := fmt.Sprintf("program:live:%d:%d", p.ID, now.Year())
+	key := fmt.Sprintf("program:live:%d:%d", p.ID, openedAt.Year())
 	if c.Notified != nil {
 		if done, err := c.Notified(ctx, key); err != nil || done {
 			return err

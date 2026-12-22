@@ -310,7 +310,7 @@ func TestGenerateCompanyContextLanguageAndAsk(t *testing.T) {
 		ATS: model.ATSLever, Board: "acme"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Store.SetCompanyNotes(ctx, "acme", "Ofiste 40 kişilik ekip; ürün odaklı."); err != nil {
+	if err := e.Store.SetCompanyNotes(ctx, store.EmployerSlug("Acme Robotics"), "Ofiste 40 kişilik ekip; ürün odaklı."); err != nil {
 		t.Fatal(err)
 	}
 	prep, err := e.Generate(ctx, jobID, false, "tr")
@@ -460,7 +460,7 @@ func TestFeedbackRubricAndCompanyContext(t *testing.T) {
 			"structure_note":"STAR tamam.","evidence_note":"Olgulara dayanıyor.","result_note":"Sonuç eksik.","clarity_note":"Akıcı."}}`,
 	}}
 	e, jobID, _ := newEngine(t, f)
-	if err := e.Store.SetCompanyNotes(ctx, "acme", "Mülakatta sistem tasarımı sordular."); err != nil {
+	if err := e.Store.SetCompanyNotes(ctx, store.EmployerSlug("Acme Robotics"), "Mülakatta sistem tasarımı sordular."); err != nil {
 		t.Fatal(err)
 	}
 	prep, err := e.Generate(ctx, jobID, false, "tr")

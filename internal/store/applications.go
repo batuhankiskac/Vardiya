@@ -77,8 +77,8 @@ func (s *Store) DeleteApplication(ctx context.Context, jobID int64) error {
 // most recently updated first.
 func (s *Store) ListApplications(ctx context.Context) ([]model.ApplicationSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT a.id, a.job_id, a.status, a.lang, a.updated_at, a.pdf_path, a.profile_version, a.profile_variant,
-		j.title, j.company, j.url, j.apply_url, j.deadline_at, j.user_state
-		FROM applications a JOIN jobs j ON j.id = a.job_id ORDER BY a.updated_at DESC`)
+		j.title, j.company, j.url, j.apply_url, COALESCE(NULLIF(t.deadline_at, ''), j.deadline_at), j.user_state
+		FROM applications a JOIN jobs j ON j.id = a.job_id LEFT JOIN job_tracking t ON t.job_id = j.id ORDER BY a.updated_at DESC`)
 	if err != nil {
 		return nil, err
 	}

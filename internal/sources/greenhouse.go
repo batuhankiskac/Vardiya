@@ -57,6 +57,9 @@ func (g *Greenhouse) Fetch(ctx context.Context, c Doer, req Request) (Result, er
 	if nm {
 		return res, nil
 	}
+	if body.Jobs == nil {
+		return Result{}, errNoList
+	}
 	for _, j := range body.Jobs {
 		rj := RawJob{
 			SourceID:        strconv.FormatInt(j.ID, 10),

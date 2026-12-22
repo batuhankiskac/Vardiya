@@ -66,6 +66,9 @@ func (a *Ashby) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 	if nm {
 		return res, nil
 	}
+	if body.Jobs == nil {
+		return Result{}, errNoList
+	}
 	for _, j := range body.Jobs {
 		if j.IsListed != nil && !*j.IsListed {
 			continue

@@ -152,8 +152,9 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 		COALESCE((SELECT MAX(at) FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'), ''),
 		COALESCE((SELECT MAX(at) FROM job_state_history h WHERE h.job_id = j.id), j.first_seen_at)
 		FROM jobs j LEFT JOIN job_tracking t ON t.job_id = j.id
-		WHERE j.user_state IN (`+strings.Join(in, ",")+`)
-		   OR (j.user_state = 'new' AND (COALESCE(t.deadline_at, '') <> '' OR COALESCE(t.next_action_at, '') <> ''))
+		WHERE (j.user_state IN (`+strings.Join(in, ",")+`)
+		   OR (j.user_state = 'new' AND (COALESCE(t.deadline_at, '') <> '' OR COALESCE(t.next_action_at, '') <> '')))
+		   AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY j.id`, args...)
 	if err != nil {
 		return nil, err
@@ -195,11 +196,12 @@ func (s *Store) Notified(ctx context.Context, key string) (bool, error) {
 }
 
 // MarkNotified records a notification as shown (idempotent) and drops records
-// older than 60 days so the table stays small.
+// older than 60 days so the table stays small. A follow-up or an opened
+// program stays due for longer and would be announced again.
 func (s *Store) MarkNotified(ctx context.Context, key string, at time.Time) error {
 	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO notified(key, at) VALUES (?, ?)`, key, model.FormatTime(at)); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM notified WHERE at < ?`, model.FormatTime(at.AddDate(0, 0, -60)))
+	_, err := s.db.ExecContext(ctx, `DELETE FROM notified WHERE at < ? AND key NOT LIKE 'followup:%' AND key NOT LIKE 'program:open:%'`, model.FormatTime(at.AddDate(0, 0, -60)))
 	return err
 }

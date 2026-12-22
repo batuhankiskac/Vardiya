@@ -38,8 +38,8 @@ var templateSource []byte
 // Font is the family the template requests.
 const Font = "Libertinus Serif"
 
-// InstallHint is the Turkish message shown when typst is not installed.
-const InstallHint = "Typst bulunamadı. Kurulum: macOS'ta `brew install typst`, Windows'ta `winget install --id Typst.Typst`; sonra uygulamayı yeniden başlat ya da Ayarlar'dan typst dosyasının yolunu belirt."
+// InstallHint is the message shown when typst is not installed.
+func InstallHint() string { return i18n.L("typst.installHint") }
 
 // ErrNotFound is returned (wrapped with the install hint) when no binary exists.
 var ErrNotFound = i18n.NewError("typst.typstNotFound")
@@ -115,7 +115,7 @@ type Binary struct {
 func Find(custom string) (Binary, error) {
 	if custom = strings.TrimSpace(custom); custom != "" {
 		if st, err := os.Stat(custom); err != nil || st.IsDir() {
-			return Binary{}, fmt.Errorf(i18n.L("typst.theGivenPathIsInvalid"), ErrNotFound, custom, InstallHint)
+			return Binary{}, fmt.Errorf(i18n.L("typst.theGivenPathIsInvalid"), ErrNotFound, custom, InstallHint())
 		}
 		return probe(custom)
 	}
@@ -127,7 +127,7 @@ func Find(custom string) (Binary, error) {
 			return probe(p)
 		}
 	}
-	return Binary{}, fmt.Errorf("%w. %s", ErrNotFound, InstallHint)
+	return Binary{}, fmt.Errorf("%w. %s", ErrNotFound, InstallHint())
 }
 
 func candidates() []string {
@@ -298,7 +298,7 @@ func (b Binary) compileOpts(ctx context.Context, cv CV, format string, ppi int) 
 		return nil, i18n.NewError("typst.typstCompilationFailed", clipErr(stderr.String(), err))
 	}
 	if strings.Contains(stderr.String(), "unknown font family") {
-		return nil, i18n.NewError("typst.thisTypstBuildLacksThe", Font, InstallHint)
+		return nil, i18n.NewError("typst.thisTypstBuildLacksThe", Font, InstallHint())
 	}
 	if format == "pdf" {
 		pdf, err := os.ReadFile(filepath.Join(dir, "out.pdf"))

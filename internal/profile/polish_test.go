@@ -107,7 +107,7 @@ func TestProposeAndSetLabels(t *testing.T) {
 	}
 	var edits []LabelEdit
 	for k, v := range got {
-		edits = append(edits, LabelEdit{k, v})
+		edits = append(edits, LabelEdit{Key: k, Text: v})
 	}
 	if n := SetLabels(p, "en", edits); n != 6 {
 		t.Fatalf("stored %d", n)

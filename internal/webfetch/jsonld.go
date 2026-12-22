@@ -2,9 +2,12 @@ package webfetch
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
+
+	"github.com/batuhankiskac/vardiya/internal/sources"
 )
 
 // JobPostingLD is the subset of schema.org/JobPosting Vardiya uses.
@@ -108,7 +111,7 @@ func str(v any) string {
 	case string:
 		return strings.TrimSpace(x)
 	case float64:
-		return strings.TrimSpace(strings.TrimRight(strings.TrimRight(jsonNum(x), "0"), "."))
+		return strconv.FormatFloat(x, 'f', -1, 64)
 	case map[string]any:
 		for _, k := range []string{"name", "value", "@id", "url"} {
 			if s := str(x[k]); s != "" {
@@ -121,11 +124,6 @@ func str(v any) string {
 		}
 	}
 	return ""
-}
-
-func jsonNum(f float64) string {
-	b, _ := json.Marshal(f)
-	return string(b)
 }
 
 func strList(v any) []string {
@@ -191,16 +189,49 @@ func ParseJobPostings(doc string) []JobPostingLD {
 			jp.OrgName = str(m["hiringOrganization"])
 		}
 		jp.Remote = strings.EqualFold(str(m["jobLocationType"]), "TELECOMMUTE")
-		if bs, ok := m["baseSalary"].(map[string]any); ok {
-			if val, ok := bs["value"].(map[string]any); ok {
-				jp.SalaryText = strings.TrimSpace(str(bs["currency"]) + " " + str(val["minValue"]) + "-" + str(val["maxValue"]) + " " + str(val["unitText"]))
-			}
-		}
+		jp.SalaryText = salaryText(m)
 		if jp.Title != "" {
 			out = append(out, jp)
 		}
 	}
 	return out
+}
+
+// salaryText writes baseSalary in the form salary.Parse reads ("TRY 45000-60000
+// per month"); "" when no amount is stated.
+func salaryText(m map[string]any) string {
+	bs, ok := m["baseSalary"].(map[string]any)
+	if !ok {
+		bs = map[string]any{"currency": m["salaryCurrency"], "value": m["baseSalary"]}
+	}
+	val, ok := bs["value"].(map[string]any)
+	if !ok {
+		val = bs // the amounts stand next to the currency
+	}
+	amount := func(k string) string {
+		s := str(val[k])
+		if !strings.ContainsAny(s, "123456789") {
+			return "" // zero, or words ("Competitive")
+		}
+		return s
+	}
+	lo, hi := amount("minValue"), amount("maxValue")
+	switch {
+	case lo != "" && hi != "" && lo != hi:
+		lo += "-" + hi
+	case lo == "" && hi != "":
+		lo = "max. " + hi
+	case lo == "":
+		lo = amount("value")
+	}
+	if lo == "" {
+		return ""
+	}
+	unit := str(val["unitText"])
+	if unit == "" {
+		unit = str(bs["unitText"])
+	}
+	return strings.Join(strings.Fields(str(bs["currency"])+" "+lo+" "+sources.PayInterval(unit)), " ")
 }
 
 // ParseCourse returns the first Course in the page's JSON-LD, if any.

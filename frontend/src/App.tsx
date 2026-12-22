@@ -35,6 +35,7 @@ import { useBackgroundToasts } from "./lib/useBackgroundToasts";
 import { emitCommand, useCommand, type CommandName } from "./lib/commands";
 import { currentTheme, setTheme, themeLabels, type Theme } from "./lib/theme";
 import { Toaster, toast } from "./lib/toast";
+import { ConfirmHost, confirmAction } from "./lib/confirm";
 import { errText } from "./lib/errors";
 import { StatusBar } from "./components/StatusBar";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
@@ -46,7 +47,7 @@ import { SourcesPage } from "./features/sources/SourcesPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { UpdateBanner } from "./features/settings/UpdateBanner";
 import { useRemindOpen } from "./features/settings/useRemindOpen";
-import { ProfilePage } from "./features/profile/ProfilePage";
+import { ProfilePage, hasUnsavedProfile } from "./features/profile/ProfilePage";
 import { InsightsPage } from "./features/insights/InsightsPage";
 import { ApplicationsPage } from "./features/applications/ApplicationsPage";
 import { TrackerPage } from "./features/tracker/TrackerPage";
@@ -149,7 +150,11 @@ export default function App() {
     AppService.SetUIState(SCREEN_KEY, s).catch(() => {});
   }, []);
 
-  useCommand("open-onboarding", () => setWizardOpen(true));
+  // The profile screen is reloaded after the wizard.
+  const openWizard = useCallback(async () => {
+    if (!hasUnsavedProfile() || (await confirmAction(t("app.confirmWizard"), t("common.continue")))) setWizardOpen(true);
+  }, []);
+  useCommand("open-onboarding", openWizard);
 
   const openView = useCallback(
     (v: model.SavedSearch) => {
@@ -168,6 +173,8 @@ export default function App() {
     if (activeViewId !== null) {
       setActiveViewId(null);
       setViewRequest({ filter: defaultFilter(), id: null });
+    } else {
+      emitCommand("inbox-home");
     }
   }, [go, activeViewId]);
 
@@ -252,7 +259,7 @@ export default function App() {
       { id: "act:search", group: "actions", label: t("app.actions.search.label"), hint: t("app.actions.search.hint"), icon: <Inbox size={14} />, run: () => inboxAction("focus-search") },
       { id: "act:theme", group: "actions", label: t("app.actions.theme.label"), hint: t("app.actions.theme.hint"), icon: <Moon size={14} />, keywords: t("app.actions.theme.keywords"), run: cycleTheme },
       { id: "act:backup", group: "actions", label: t("app.actions.backup.label"), hint: t("app.actions.backup.hint"), icon: <Download size={14} />, keywords: t("app.actions.backup.keywords"), run: () => go("settings") },
-      { id: "act:wizard", group: "actions", label: t("app.actions.wizard.label"), icon: <Wand2 size={14} />, keywords: t("app.actions.wizard.keywords"), run: () => setWizardOpen(true) },
+      { id: "act:wizard", group: "actions", label: t("app.actions.wizard.label"), icon: <Wand2 size={14} />, keywords: t("app.actions.wizard.keywords"), run: openWizard },
       { id: "act:help", group: "actions", label: t("app.actions.help.label"), icon: <HelpCircle size={14} />, shortcut: ["?"], keywords: t("app.actions.help.keywords"), run: () => setShortcutsOpen(true) },
     ];
     const saved: PaletteItem[] = views.map((v) => ({
@@ -264,7 +271,7 @@ export default function App() {
       run: () => openView(v),
     }));
     return [...screens, ...actions, ...saved];
-  }, [views, go, showAllInbox, openView, fetchAll, cycleTheme, inboxAction, visibleNav, locale]);
+  }, [views, go, showAllInbox, openView, fetchAll, cycleTheme, inboxAction, openWizard, visibleNav, locale]);
 
   return (
     <div className="flex h-full">
@@ -303,7 +310,9 @@ export default function App() {
                     activeId={screen === "inbox" ? activeViewId : null}
                     onOpen={openView}
                     onDeleted={(deleted) => {
-                      if (deleted === activeViewId) setActiveViewId(null);
+                      if (deleted !== activeViewId) return;
+                      setActiveViewId(null);
+                      setViewRequest({ filter: defaultFilter(), id: null });
                     }}
                   />
                 )}
@@ -396,7 +405,7 @@ export default function App() {
             onOpenProfile={() => go("profile")}
             onOpenSettings={() => go("settings")}
             onChanged={() => setInboxRefresh((v) => v + 1)}
-            onOpenInbox={() => { go("inbox"); setActiveViewId(null); }}
+            onOpenInbox={showAllInbox}
           />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "tracker" ? "flex" : "hidden")}>
@@ -410,7 +419,7 @@ export default function App() {
         <div className={cn("min-h-0 flex-1", screen === "insights" ? "flex" : "hidden")}>
           <InsightsPage
             active={screen === "insights"}
-            onOpenInbox={() => { go("inbox"); setActiveViewId(null); }}
+            onOpenInbox={showAllInbox}
             onOpenJob={(id, title) => {
               go("inbox");
               setActiveViewId(null);
@@ -419,13 +428,13 @@ export default function App() {
           />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
-          <ProfilePage key={`profile-${epoch}`} />
+          <ProfilePage key={`profile-${epoch}`} active={screen === "profile"} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "sources" ? "flex" : "hidden")}>
-          <SourcesPage progress={progress} />
+          <SourcesPage progress={progress} active={screen === "sources"} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "settings" ? "flex" : "hidden")}>
-          <SettingsPage key={`settings-${epoch}`} />
+          <SettingsPage key={`settings-${epoch}`} active={screen === "settings"} />
         </div>
         <StatusBar fetch={progress} pipeline={pipeline} matching={matching} />
       </main>
@@ -441,6 +450,7 @@ export default function App() {
           if (landToday) go("today");
         }}
       />
+      <ConfirmHost />
       <Toaster />
     </div>
   );

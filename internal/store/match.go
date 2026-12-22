@@ -70,17 +70,19 @@ type MatchRecord struct {
 	Profile string
 	Hash    string
 	At      string
+	Title   string // when set, only stored while the job still has this title
 }
 
-// SaveMatch stores a match result on the job.
+// SaveMatch stores a match result on the job. ErrNotFound: the job is gone or
+// no longer has r.Title.
 func (s *Store) SaveMatch(ctx context.Context, id int64, r MatchRecord) error {
 	b, err := json.Marshal(r.Reasons)
 	if err != nil {
 		return err
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET match_status = ?, match_score = ?, match_pre = ?, match_reasons = ?,
-		match_profile = ?, match_hash = ?, matched_at = ? WHERE id = ?`,
-		r.Status, r.Score, r.Pre, string(b), r.Profile, r.Hash, r.At, id)
+		match_profile = ?, match_hash = ?, matched_at = ? WHERE id = ? AND (? = '' OR title = ?)`,
+		r.Status, r.Score, r.Pre, string(b), r.Profile, r.Hash, r.At, id, r.Title, r.Title)
 	if err != nil {
 		return err
 	}
@@ -131,15 +133,17 @@ func (s *Store) UpdateMatchScore(ctx context.Context, id int64, score float64, r
 }
 
 // MatchCounts reports how many jobs have a match result and how many of
-// those are stale.
+// those are stale. Closed and hidden jobs are not matched again by default, so
+// they do not count as stale; merged copies do not count at all.
 func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleExpr+`), 0) FROM jobs j WHERE j.match_status <> ''`).Scan(&matched, &stale)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleExpr+` AND j.closed = 0 AND j.user_state <> 'hidden'), 0)
+		FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)`).Scan(&matched, &stale)
 	return
 }
 
 // JobIDs returns the ids of jobs matching f in the filter's order (max limit).
 func (s *Store) JobIDs(ctx context.Context, f model.JobFilter, limit int) ([]int64, error) {
-	where, args := buildWhere(f, dimNone)
+	where, args := buildWhere(s.withHome(f), dimNone)
 	q := `SELECT j.id FROM jobs j WHERE ` + where + ` ORDER BY ` + orderBy(f.Sort)
 	if limit > 0 {
 		q += fmt.Sprintf(` LIMIT %d`, limit)
@@ -214,7 +218,7 @@ func decodeVec(b []byte) []float32 {
 // (match_status is empty), newest first. total is the full count; ids is capped at
 // limit so callers can bound the work they do per id.
 func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
-	const where = `closed = 0 AND user_state = 'new' AND match_status = ''`
+	const where = `closed = 0 AND user_state = 'new' AND match_status = '' AND id NOT IN (SELECT job_id FROM job_merges)`
 	// The total and the id page are one logical read; run both in a single
 	// short transaction so a concurrent commit cannot tear them.
 	tx, err := s.db.BeginTx(ctx, nil)

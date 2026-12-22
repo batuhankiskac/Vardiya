@@ -84,6 +84,14 @@ func (t *Tray) relabel() {
 	t.menu.Update()
 }
 
+// ShowWindow brings a hidden or minimised window to the front. Restore would
+// also take it out of the maximised or full-screen state.
+func ShowWindow(w application.Window) {
+	w.Show()
+	w.UnMinimise()
+	w.Focus()
+}
+
 // Setup creates the tray icon with its menu and installs the close hook.
 func Setup(app *application.App, o Options) *Tray {
 	st := app.SystemTray.New()
@@ -94,11 +102,7 @@ func Setup(app *application.App, o Options) *Tray {
 	}
 	st.SetTooltip("Vardiya")
 
-	show := func() {
-		o.Window.Show()
-		o.Window.Restore()
-		o.Window.Focus()
-	}
+	show := func() { ShowWindow(o.Window) }
 	lang := i18n.Normalize(o.Lang)
 	l := MenuLabels(lang, 0)
 	menu := app.NewMenu()

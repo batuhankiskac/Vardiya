@@ -46,6 +46,7 @@ type ResponseTarget struct {
 	URL         string `json:"url"`
 	State       string `json:"state"`
 	Website     string `json:"website"`
+	AppliedAt   string `json:"appliedAt"` // when the job was last marked as applied, "" when unknown
 }
 
 // CalendarExport is the outcome of "Takvimi dışa aktar". Path is empty when

@@ -455,8 +455,8 @@ func (c *CLI) runVibe(ctx context.Context, r Request, dir string) (Response, err
 		args = append(args, "--model", r.Model)
 	}
 	so, se, err := c.run(ctx, dir, "", args...)
-	if err != nil && len(bytes.TrimSpace(so)) == 0 {
-		return Response{}, fmt.Errorf("vibe: %w: %s", err, tail(se, 300))
+	if err != nil && !json.Valid(so) {
+		return Response{}, fmt.Errorf("vibe: %w: %s", err, tail(append(append(so, '\n'), se...), 300))
 	}
 	text, u, perr := parseVibeOutput(so)
 	if perr != nil {
@@ -541,8 +541,8 @@ func (c *CLI) runOpenCode(ctx context.Context, r Request, dir string) (Response,
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}
-	args = append(args, prompt)
-	so, se, err := c.run(ctx, dir, "", args...)
+	// stdin, like the other CLIs: long prompts exceed the command line limit.
+	so, se, err := c.run(ctx, dir, prompt, args...)
 	if err != nil && len(bytes.TrimSpace(so)) == 0 {
 		return Response{}, fmt.Errorf("opencode: %w: %s", err, tail(se, 300))
 	}
@@ -550,6 +550,7 @@ func (c *CLI) runOpenCode(ctx context.Context, r Request, dir string) (Response,
 	// answer. Event names are not documented, so any event whose type
 	// mentions "text" contributes its text.
 	var sb strings.Builder
+	failed := ""
 	for _, line := range bytes.Split(so, []byte("\n")) {
 		line = bytes.TrimSpace(line)
 		if len(line) == 0 || line[0] != '{' {
@@ -561,7 +562,17 @@ func (c *CLI) runOpenCode(ctx context.Context, r Request, dir string) (Response,
 		}
 		if t, _ := ev["type"].(string); strings.Contains(t, "text") {
 			sb.WriteString(textFromAny(ev))
+		} else if t == "error" {
+			failed = tail(line, 300)
+			if e, ok := ev["error"].(map[string]any); ok {
+				if m := firstNonEmpty(textFromAny(e["data"]), textFromAny(e)); m != "" {
+					failed = m
+				}
+			}
 		}
+	}
+	if sb.Len() == 0 && (failed != "" || err != nil) {
+		return Response{}, fmt.Errorf("opencode: %s", firstNonEmpty(failed, tail(se, 300), "failed"))
 	}
 	if sb.Len() == 0 {
 		return Response{}, errors.New("opencode: no text events in output")

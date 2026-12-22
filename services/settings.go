@@ -182,8 +182,9 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 
 // ClearAPIKey removes the stored key of a provider.
 func (s *SettingsService) ClearAPIKey(ctx context.Context, id string) error {
-	s.llm.Invalidate(id)
-	return s.llm.Keys().Delete(id)
+	err := s.llm.Keys().Delete(id)
+	s.llm.Invalidate(id) // after the delete, or a call in between keeps the old key
+	return err
 }
 
 // DeleteProvider removes a provider, its key and any routing pointing to it.

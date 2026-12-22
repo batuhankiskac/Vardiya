@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 )
@@ -49,7 +50,7 @@ func ParseYouthall(doc, pageURL string) (Program, bool) {
 		Key: "youthall-" + slugOf(pageURL),
 	}
 	if p.Company == "" {
-		p.Company = "Bilinmeyen şirket"
+		p.Company = i18n.L("programs.unknownCompany")
 	}
 	for _, tag := range heroTags(doc) {
 		fold := textnorm.Key(strings.Fields(tag + " ")[0])
@@ -102,6 +103,8 @@ func inferType(text string) Type {
 }
 
 func slugOf(u string) string {
+	u, _, _ = strings.Cut(u, "?")
+	u, _, _ = strings.Cut(u, "#")
 	u = strings.TrimRight(u, "/")
 	if i := strings.LastIndex(u, "/"); i >= 0 {
 		return u[i+1:]

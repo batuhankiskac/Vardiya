@@ -26,7 +26,7 @@ func parseRobots(body, agent string) robotsRules {
 	var groups []*group
 	var cur *group
 	lastWasAgent := false
-	sc := bufio.NewScanner(strings.NewReader(body))
+	sc := bufio.NewScanner(strings.NewReader(strings.TrimPrefix(body, "\ufeff")))
 	for sc.Scan() {
 		line := sc.Text()
 		if i := strings.IndexByte(line, '#'); i >= 0 {

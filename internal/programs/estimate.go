@@ -68,14 +68,21 @@ func (w Window) end(loc *time.Location) time.Time {
 }
 
 // NextWindow returns the window that is current or next relative to now: this
-// year's unless it already ended, then next year's. The zero Window means
+// year's unless it already closed, then next year's. A window with only an
+// open date has no known end, so it stays until the next one is near. The zero Window means
 // nothing is known.
 func NextWindow(p Program, now time.Time) Window {
 	loc := now.Location()
 	today := dayStart(now)
 	w := Resolve(p, now.Year(), loc)
-	if e := w.end(loc); !e.IsZero() && e.Before(today) {
+	if c := parseDate(w.Close, loc); w.Open == "" && w.Close == "" || !c.IsZero() && c.Before(today) {
 		w = Resolve(p, now.Year()+1, loc)
+	} else if o := parseDate(w.Open, loc); w.Close == "" && today.Sub(o) > 180*24*time.Hour {
+		// Opened long ago and the next one is near: that is the one to wait for.
+		next := Resolve(p, now.Year()+1, loc)
+		if no := parseDate(next.Open, loc); !no.IsZero() && no.Sub(today) <= 90*24*time.Hour {
+			w = next
+		}
 	}
 	// A window that wrapped from last year may still be running.
 	if w.Open == "" && w.Close == "" {
@@ -110,6 +117,8 @@ func (w Window) StateAt(now time.Time) State {
 	switch {
 	case o.IsZero() && c.IsZero():
 		return StateUnknown
+	case o.IsZero() && w.Confidence == Estimated && !today.After(c):
+		return StateUnknown // last year's deadline moved on: nothing says it has opened
 	case !o.IsZero() && today.Before(o):
 		return StateUpcoming
 	case !c.IsZero() && today.After(c):

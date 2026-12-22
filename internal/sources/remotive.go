@@ -52,6 +52,9 @@ func (r *Remotive) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 		if _, _, _, err := getJSON(ctx, c, "GET", u, nil, nil, &body); err != nil {
 			return Result{}, err
 		}
+		if body.Jobs == nil {
+			return Result{}, errNoList
+		}
 		for _, j := range body.Jobs {
 			if seen[j.ID] {
 				continue

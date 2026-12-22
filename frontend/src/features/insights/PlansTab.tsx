@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, BookmarkCheck, BookmarkPlus, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { InsightsService, SystemService, insights } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -132,6 +132,9 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   const [generating, setGenerating] = useState("");
   const [error, setError] = useState("");
 
+  // Only the newest request may change what is shown.
+  const seq = useRef(0);
+
   const loadSaved = useCallback(() => {
     InsightsService.Plans()
       .then((p) => setSaved(p ?? []))
@@ -143,16 +146,18 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
 
   const generate = useCallback(
     (skill: string, demand: number, force: boolean) => {
+      const my = ++seq.current;
       setBusy(true);
       setGenerating(skill);
       setError("");
       InsightsService.GeneratePlan(skill, demand, force)
         .then((p) => {
-          if (p) setCurrent(p);
+          if (p && my === seq.current) setCurrent(p);
           loadSaved();
         })
-        .catch((e) => setError(errText(e)))
+        .catch((e) => my === seq.current && setError(errText(e)))
         .finally(() => {
+          if (my !== seq.current) return;
           setBusy(false);
           setGenerating("");
         });
@@ -168,14 +173,16 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   }, [nonce]);
 
   const apply = (p: Promise<insights.Plan | null>) => {
+    const my = ++seq.current;
+    setGenerating("");
     setBusy(true);
     setError("");
     p.then((pl) => {
-      setCurrent(pl);
+      if (my === seq.current) setCurrent(pl);
       loadSaved();
     })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .catch((e) => my === seq.current && setError(errText(e)))
+      .finally(() => my === seq.current && setBusy(false));
   };
 
   return (

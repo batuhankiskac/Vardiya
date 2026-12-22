@@ -402,6 +402,12 @@ export interface Job {
     "title": string;
     "company": string;
     "companySlug": string;
+
+    /**
+     * EmployerSlug keys the watchlist, card and notes of the employer: its name,
+     * wherever the job was found. Set by GetJob.
+     */
+    "employerSlug": string;
     "department": string;
     "locationText": string;
     "city": string;

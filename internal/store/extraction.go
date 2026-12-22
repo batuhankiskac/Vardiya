@@ -228,9 +228,57 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 }
 
 // SetExtractionStatus updates the badge state ("queued", "failed", ...).
+// A job read before keeps its data, so a failure to read it again leaves it done.
 func (s *Store) SetExtractionStatus(ctx context.Context, id int64, status, errMsg string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = ? WHERE id = ?`, status, errMsg, id)
+	if status == model.ExtractionFailed {
+		if done, err := s.keepExtracted(ctx, id); done || err != nil {
+			return err
+		}
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = ?, extraction_provider_failed = 0 WHERE id = ?`, status, errMsg, id)
 	return err
+}
+
+// keepExtracted marks a job that has extracted data as done.
+func (s *Store) keepExtracted(ctx context.Context, id int64) (bool, error) {
+	r, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = 'done', extraction_error = '', extraction_provider_failed = 0
+		WHERE id = ? AND COALESCE(extracted_at, '') <> ''`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.RowsAffected()
+	return n > 0, err
+}
+
+// MarkExtractionQueued sets the queued status while the queue item still
+// waits: a worker may have taken it, or finished it, already.
+func (s *Store) MarkExtractionQueued(ctx context.Context, id int64, key string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = '', extraction_provider_failed = 0
+		WHERE id = ? AND EXISTS (SELECT 1 FROM job_queue WHERE kind = 'extract' AND key = ? AND state = 'pending')`, model.ExtractionQueued, id, key)
+	return err
+}
+
+// Values of jobs.extraction_provider_failed.
+const (
+	ProviderRejected = 1 // no provider or key, or the key was refused: nothing was spent
+	ProviderDown     = 2
+)
+
+// SetExtractionProviderFailed marks a failed extraction as the provider's
+// fault, so the autopilot asks again later.
+func (s *Store) SetExtractionProviderFailed(ctx context.Context, id int64, errMsg string, code int) error {
+	if done, err := s.keepExtracted(ctx, id); done || err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = 'failed', extraction_error = ?, extraction_provider_failed = ? WHERE id = ?`, errMsg, code, id)
+	return err
+}
+
+// ExtractionProviderFailed returns the mark set by SetExtractionProviderFailed.
+func (s *Store) ExtractionProviderFailed(ctx context.Context, id int64) int {
+	var code int
+	_ = s.db.QueryRowContext(ctx, `SELECT extraction_provider_failed FROM jobs WHERE id = ? AND extraction_status = 'failed'`, id).Scan(&code)
+	return code
 }
 
 // SetUserField records a user edit of a decidable field, locking it against
@@ -304,7 +352,7 @@ func (s *Store) ExtractionInputFor(ctx context.Context, id int64) (ExtractionInp
 // extraction (not done / not queued), or all matches when force is set.
 // Closed and hidden jobs are skipped unless the filter asks for them.
 func (s *Store) ExtractionTargets(ctx context.Context, f model.JobFilter, force bool, limit int) ([]int64, error) {
-	where, args := buildWhere(f, dimNone)
+	where, args := buildWhere(s.withHome(f), dimNone)
 	q := `SELECT j.id FROM jobs j WHERE ` + where
 	if !force {
 		q += ` AND j.extraction_status NOT IN ('done','queued')`
@@ -379,7 +427,7 @@ func (s *Store) BackfillRoleCategory(ctx context.Context) (int, error) {
 // toggle uses it after a collection run.
 func (s *Store) ExtractionTargetsSince(ctx context.Context, since string, limit int) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id FROM jobs WHERE closed = 0 AND user_state <> 'hidden'
-		AND extraction_status = '' AND first_seen_at >= ? ORDER BY first_seen_at DESC, id DESC LIMIT ?`, since, limit)
+		AND extraction_status = '' AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY first_seen_at DESC, id DESC LIMIT ?`, since, limit)
 	if err != nil {
 		return nil, err
 	}

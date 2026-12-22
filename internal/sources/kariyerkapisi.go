@@ -104,7 +104,8 @@ func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result,
 	}
 	var res Result
 	seen := map[string]bool{}
-	var fresh []int
+	var fresh, retry []int
+	summaries := map[int]string{}
 	for _, it := range all {
 		id := strings.TrimSpace(it.GUID)
 		if id == "" || seen[id] {
@@ -137,7 +138,14 @@ func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result,
 		if rj.Title == "" {
 			continue
 		}
-		if it.IlanTipi != kkTypeLinkOut && !req.Known[id] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.Department, turu) {
+		if it.IlanTipi != kkTypeLinkOut && req.Known[id] {
+			// An empty description keeps the stored call text; the summary
+			// alone would overwrite it.
+			summaries[len(res.Jobs)], rj.DescriptionHTML = rj.DescriptionHTML, ""
+			if req.Thin[id] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department, turu) {
+				retry = append(retry, len(res.Jobs))
+			}
+		} else if it.IlanTipi != kkTypeLinkOut && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department, turu) {
 			if len(fresh) >= limit {
 				// Leave beyond-cap new postings unknown until a later run:
 				// storing them without their text would make them Known and
@@ -148,7 +156,7 @@ func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result,
 		}
 		res.Jobs = append(res.Jobs, rj)
 	}
-	for _, i := range fresh {
+	for _, i := range withRetries(fresh, retry, limit) {
 		var d struct {
 			IlanMetni string `json:"ilanMetni"`
 		}
@@ -156,7 +164,7 @@ func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result,
 			continue // a failed detail must not discard the listing row
 		}
 		if body := bbcodeToHTML(d.IlanMetni); body != "" {
-			res.Jobs[i].DescriptionHTML += body
+			res.Jobs[i].DescriptionHTML += summaries[i] + body
 		}
 	}
 	return res, nil

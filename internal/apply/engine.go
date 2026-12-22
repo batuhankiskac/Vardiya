@@ -200,7 +200,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	skillName := map[string]string{}
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
-			skillName[s.ID] = s.Name
+			skillName[s.ID] = profile.Pick(a.Lang, s.Name, s.NameEN, s.NameTR)
 		}
 	}
 	for _, id := range a.Selection.Skills {
@@ -375,19 +375,15 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 		lang = DefaultLang(j)
 	}
 	g := e.generator(ctx)
+	if _, err := e.Store.GetApplication(ctx, jobID); err == nil {
+		g.Fresh = true // replacing an existing package
+	}
 	sel, bullets, warns, err := g.GenerateCV(ctx, p, j, lang, progress)
 	if err != nil {
 		return nil, err
 	}
 	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p), ProfileVariant: variant,
 		Letter: Letter{FactIDs: []string{}}, Answers: []AnswerItem{}}
-	e.mu.Lock()
-	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
-		if old, err := rowToApp(row); err == nil {
-			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
-		}
-	}
-	e.mu.Unlock()
 
 	if progress != nil {
 		progress(i18n.L("apply.progress.letter"), 4, 5)
@@ -409,6 +405,26 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// The job may have been merged into another one meanwhile, which then stands
+	// for it. A package the other one already has is not replaced.
+	if kept, err := e.Store.KeptJob(ctx, jobID); err == nil && kept != jobID {
+		if _, err := e.Store.GetApplication(ctx, kept); err == nil {
+			return nil, i18n.NewError("store.theseJobsAreAlreadyMerged")
+		}
+		if j, err = e.Store.GetJob(ctx, kept); err != nil {
+			return nil, err
+		}
+		jobID, a.JobID = kept, kept
+	}
+	// Read after the model calls: the user may have changed them meanwhile.
+	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
+		if old, err := rowToApp(row); err == nil {
+			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
+		}
+	}
+	if cur, err := e.Store.GetJob(ctx, jobID); err == nil {
+		j.UserState = cur.UserState
+	}
 	saved, err := e.save(ctx, a)
 	if err != nil {
 		return nil, err
@@ -438,6 +454,7 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	variant := e.variant()
 	a.ProfileVariant = variant
 	g := e.generator(ctx)
+	g.Fresh = true
 	var warns []string
 	switch section {
 	case "cv":
@@ -467,6 +484,21 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// The model call takes minutes. Reload, and replace only the regenerated
+	// section, so edits made meanwhile survive and a deleted package stays deleted.
+	gen := a
+	if p, j, a, err = e.load(ctx, jobID); err != nil {
+		return nil, err
+	}
+	a.ProfileVariant = variant
+	switch section {
+	case "cv":
+		a.Selection, a.Bullets, a.ProfileVersion = gen.Selection, gen.Bullets, gen.ProfileVersion
+	case "letter":
+		a.Letter = gen.Letter
+	case "answers":
+		a.Answers = gen.Answers
+	}
 	saved, err := e.save(ctx, a)
 	if err != nil {
 		return nil, err
@@ -481,6 +513,13 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 type BulletEdit struct {
 	FactID string `json:"factId"`
 	Text   string `json:"text"`
+}
+
+func firstNonBlank(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 // SaveCV stores the edited bullet list: order, removals, additions from the
@@ -501,7 +540,13 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 	seen := map[string]bool{}
 	for _, ed := range edits {
 		f, ok := idx[ed.FactID]
-		if !ok || f.IsItem || seen[ed.FactID] {
+		if o, kept := old[ed.FactID]; !ok && kept {
+			// The active variant lacks the fact, but the package has it.
+			f = FactInfo{ID: o.FactID, Text: firstNonBlank(o.Generated, o.Text)}
+		} else if !ok || f.IsItem {
+			continue
+		}
+		if seen[ed.FactID] {
 			continue
 		}
 		seen[ed.FactID] = true
@@ -519,6 +564,9 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 			baseline = f.Text
 		}
 		b.Edited = text != baseline
+		if !ok && b.Generated == "" { // the profile text to compare with is not here
+			b.Edited = old[ed.FactID].Edited || text != old[ed.FactID].Text
+		}
 		next = append(next, b)
 	}
 	a.Bullets = next
@@ -528,7 +576,8 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 		ids = append(ids, b.FactID)
 	}
 	for _, id := range a.Selection.FactIDs {
-		if f, ok := idx[id]; (ok && f.IsItem) || strings.HasPrefix(id, "cert.") {
+		_, bullet := old[id]
+		if f, ok := idx[id]; ok && f.IsItem || !ok && !bullet || strings.HasPrefix(id, "cert.") {
 			ids = append(ids, id)
 		}
 	}
@@ -606,6 +655,7 @@ func (e *Engine) SetStatus(ctx context.Context, jobID int64, status string) (*Vi
 	if err != nil {
 		return nil, err
 	}
+	was := a.Status
 	a.Status = status
 	saved, err := e.save(ctx, a)
 	if err != nil {
@@ -621,7 +671,7 @@ func (e *Engine) SetStatus(ctx context.Context, jobID int64, status string) (*Vi
 			err = e.Store.SetUserState(ctx, jobID, model.StateApplied)
 			j.UserState = model.StateApplied
 		}
-	case j.UserState == model.StateApplied:
+	case was == StatusApplied && j.UserState == model.StateApplied:
 		err = e.Store.SetUserState(ctx, jobID, model.StatePreparing)
 		j.UserState = model.StatePreparing
 	}
@@ -732,8 +782,11 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 		return "", "", err
 	}
 	_ = os.WriteFile(filepath.Join(folder, "cv-metin.txt"), []byte(PlainTextCV(BuildCV(p, a))), 0o644)
-	if strings.TrimSpace(a.Letter.Text) != "" {
-		_ = os.WriteFile(filepath.Join(folder, "on-yazi.txt"), []byte(a.Letter.Text+"\n"), 0o644)
+	// An empty section removes the file of an earlier export.
+	if letter := filepath.Join(folder, "on-yazi.txt"); strings.TrimSpace(a.Letter.Text) != "" {
+		_ = os.WriteFile(letter, []byte(a.Letter.Text+"\n"), 0o644)
+	} else {
+		_ = os.Remove(letter)
 	}
 	var sb strings.Builder
 	for _, an := range a.Answers {
@@ -741,8 +794,10 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 			sb.WriteString(an.Question + "\n" + an.Text + "\n\n")
 		}
 	}
-	if sb.Len() > 0 {
-		_ = os.WriteFile(filepath.Join(folder, "form-cevaplari.txt"), []byte(sb.String()), 0o644)
+	if answers := filepath.Join(folder, "form-cevaplari.txt"); sb.Len() > 0 {
+		_ = os.WriteFile(answers, []byte(sb.String()), 0o644)
+	} else {
+		_ = os.Remove(answers)
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -773,7 +828,7 @@ func (e *Engine) CheckATS(ctx context.Context, jobID int64) (ATSReport, error) {
 	skillName := map[string]string{}
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
-			skillName[s.ID] = s.Name
+			skillName[s.ID] = profile.Pick(a.Lang, s.Name, s.NameEN, s.NameTR)
 		}
 	}
 	for _, id := range a.Selection.Skills {

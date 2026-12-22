@@ -54,6 +54,9 @@ func (r *Recruitee) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 	if nm {
 		return res, nil
 	}
+	if body.Offers == nil {
+		return Result{}, errNoList
+	}
 	for _, o := range body.Offers {
 		if o.Status != "" && o.Status != "published" {
 			continue

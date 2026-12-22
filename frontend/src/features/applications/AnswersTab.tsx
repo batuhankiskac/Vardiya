@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
@@ -15,6 +15,8 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: () => void;
   busy: boolean;
+  /** See LetterTab. */
+  pending: MutableRefObject<(() => Promise<unknown>) | null>;
 }
 
 const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
@@ -25,7 +27,7 @@ const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
   empty: ["applications.answers.srcEmpty", "neutral"],
 };
 
-export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+export function AnswersTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
   const t = useT();
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries((view.answers ?? []).map((a) => [a.key, a.text])));
   const baseline = useRef(JSON.stringify(texts));
@@ -35,14 +37,19 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
 
   useEffect(() => {
     const json = JSON.stringify(texts);
+    pending.current = null;
     if (json === baseline.current) return;
+    const edits = Object.entries(texts).map(([key, text]) => ({ key, text }));
+    const flush = () => ApplyService.SaveAnswers(jobId, edits);
+    pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++seq.current;
       setSaving(true);
-      ApplyService.SaveAnswers(jobId, Object.entries(texts).map(([key, text]) => ({ key, text })))
+      ApplyService.SaveAnswers(jobId, edits)
         .then((v) => {
           if (my !== seq.current || !v) return;
           baseline.current = json;
+          if (pending.current === flush) pending.current = null;
           setError("");
           onView(v);
         })
@@ -50,7 +57,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .finally(() => my === seq.current && setSaving(false));
     }, 800);
     return () => clearTimeout(timer);
-  }, [texts, jobId, onView]);
+  }, [texts, jobId, onView, pending]);
 
   const anyUser = (view.answers ?? []).some((a) => a.source === "user") || JSON.stringify(texts) !== baseline.current;
   const flagsByKey = new Map((view.answerViews ?? []).map((a) => [a.key, a.flags]));

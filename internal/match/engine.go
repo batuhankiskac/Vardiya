@@ -199,6 +199,12 @@ type Result struct {
 	Skipped     int    `json:"skipped"` // fresh results left alone
 	Method      string `json:"method"`
 	Warning     string `json:"warning"`
+	// Aborted: a provider error stopped the rerank, so jobs without a score were
+	// not judged.
+	Aborted bool `json:"-"`
+	// Unjudged counts the failed jobs that the provider, not the posting, is to
+	// blame for (part of Failed).
+	Unjudged int `json:"-"`
 }
 
 // Progress returns the latest progress snapshot.
@@ -268,9 +274,12 @@ func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, erro
 	}
 	e.running = true
 	e.userCancelled = false
+	ctx, cancel := context.WithCancel(ctx)
+	e.cancel = cancel
 	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
 	e.mu.Unlock()
 	defer func() {
+		cancel()
 		e.mu.Lock()
 		e.running = false
 		e.mu.Unlock()
@@ -278,7 +287,9 @@ func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, erro
 	res, err := e.Execute(ctx, req)
 	e.publish(func(p *model.MatchProgress) {
 		p.Active, p.Phase, p.Current = false, "done", ""
-		if err != nil {
+		if errors.Is(err, context.Canceled) {
+			p.Summary = i18n.L("match.progress.stopped")
+		} else if err != nil {
 			p.LastError, p.Summary = err.Error(), i18n.L("match.progress.failed", err.Error())
 		} else {
 			p.Summary = res.Summary()
@@ -357,6 +368,16 @@ func jobTokens(j model.Job) []string {
 	return t
 }
 
+// editedByUser reports a job with a field the user corrected.
+func editedByUser(j model.Job) bool {
+	for _, src := range j.FieldSrc {
+		if src == store.SrcUser {
+			return true
+		}
+	}
+	return false
+}
+
 type cand struct {
 	row    store.MatchRow
 	filter model.HardFilterResult
@@ -378,6 +399,10 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	cfg := LoadSettings(ctx, e.Store)
 	pv := profile.MatchVersion(prof)
 	_ = e.Store.SetSetting(ctx, store.SettingProfileVersion, pv)
+	// The user may have switched the profile since it was read.
+	if cur, err := e.Profile(); err == nil && profile.MatchVersion(cur) != pv {
+		_ = e.Store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(cur))
+	}
 	now := e.Now()
 	at := model.FormatTime(now)
 
@@ -392,7 +417,8 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	var cands []*cand
 	for _, r := range rows {
 		hash := hashOf(pv, hashOf(jobPromptText(r.Job)), PromptVersion)
-		if !req.Force && r.Status == model.MatchRanked && r.Hash == hash && r.Profile == pv {
+		if !req.Force && r.Status == model.MatchRanked && r.Hash == hash && r.Profile == pv &&
+			(req.Selected || !editedByUser(r.Job) || HardFilters(prof, r.Job, now).Passed) { // the hash does not cover corrected fields
 			res.Skipped++
 			continue
 		}
@@ -412,6 +438,9 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	// Stage 2: cheap local prefilter.
 	e.publish(func(p *model.MatchProgress) { p.Phase = "prefilter" })
 	res.Method = e.prefilter(ctx, prof, cands, cfg, at, &res)
+	if err := ctx.Err(); err != nil {
+		return res, err // stopped before anything was sent
+	}
 	for _, c := range cands {
 		c.method = res.Method
 	}
@@ -435,6 +464,10 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	}
 	for _, c := range cands {
 		if inTop[c.row.Job.ID] {
+			continue
+		}
+		if hasRank(c.row) { // an older score is kept, and stays marked as old
+			res.Skipped++
 			continue
 		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
@@ -476,6 +509,8 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 				return "embedding"
 			}
 			slog.Warn("embedding prefilter failed, using keywords", "err", err)
+			res.Warning = i18n.L("match.warn.embedFallback", err.Error())
+		} else if cfg.Embedding.Mode == "provider" {
 			res.Warning = i18n.L("match.warn.embedFallback", err.Error())
 		}
 	}
@@ -576,8 +611,15 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 				c := &cand{row: rows[0], filter: pl.Filter, pre: pl.Pre, hash: pl.Hash, method: pl.Method}
 				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
 				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced, cfg.Scoring)
+				fault := llm.FaultOf(err)
 				if err == nil {
+					rec.Title = c.row.Job.Title // the board may have replaced the posting meanwhile
 					err = e.Store.SaveMatch(ctx, c.row.Job.ID, rec)
+					if errors.Is(err, store.ErrNotFound) {
+						_ = e.Store.CompleteItem(context.WithoutCancel(ctx), it.ID)
+						e.publish(func(p *model.MatchProgress) { p.Reranked++; p.Done++ })
+						continue
+					}
 				}
 				if ctx.Err() != nil && err != nil {
 					return // interrupted: the item stays running and is resumed later
@@ -586,7 +628,10 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 				mu.Lock()
 				if err != nil {
 					res.Failed++
-					if llm.IsPermanent(err) && fatal == nil {
+					if fault != llm.FaultItem {
+						res.Unjudged++
+					}
+					if fault == llm.FaultRejected && fatal == nil {
 						fatal = err
 					}
 				} else {
@@ -598,7 +643,9 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					// Keep the prefilter result for a failed rerank.
 					fail := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: pl.At,
 						Reasons: model.MatchReasons{Filter: c.filter, Method: c.method, Prefilter: c.pre}}
-					_ = e.Store.SaveMatch(bg, c.row.Job.ID, fail)
+					if !hasRank(c.row) {
+						_ = e.Store.SaveMatch(bg, c.row.Job.ID, fail)
+					}
 				} else {
 					_ = e.Store.CompleteItem(bg, it.ID)
 				}
@@ -619,6 +666,8 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 	case fatal != nil:
 		// A permanent error (no provider, bad key) fails every remaining item too.
 		res.Warning = fatal.Error()
+		res.Aborted = true
+		e.keepPrefiltered(bg, pv, res)
 		_ = e.Store.DeleteUnfinished(bg, store.KindRerank)
 	case ctx.Err() != nil:
 		e.mu.Lock()
@@ -632,6 +681,37 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 		}
 	}
 	e.publish(func(p *model.MatchProgress) { p.Current = "" })
+}
+
+// hasRank reports whether the job already has an LLM score, also one made with
+// an older profile (it stays marked as such). A failed re-score must not
+// replace it with the weaker prefilter result.
+func hasRank(r store.MatchRow) bool { return r.Status == string(model.MatchRanked) }
+
+// keepPrefiltered stores the local prefilter result of every rerank item still
+// pending after a fatal error, so those jobs do not stay unscored just because
+// no provider could answer.
+func (e *Engine) keepPrefiltered(ctx context.Context, pv string, res *Result) {
+	for {
+		it, ok, err := e.Store.ClaimNextKind(ctx, e.Now(), store.KindRerank)
+		if err != nil || !ok {
+			return
+		}
+		var pl rerankPayload
+		if json.Unmarshal([]byte(it.Payload), &pl) != nil || pl.Profile != pv {
+			continue
+		}
+		rows, err := e.Store.MatchRows(ctx, []int64{pl.JobID})
+		if err != nil || len(rows) == 0 || hasRank(rows[0]) {
+			continue
+		}
+		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: pl.Pre, Profile: pv, At: pl.At,
+			Reasons: model.MatchReasons{Filter: pl.Filter, Method: pl.Method, Prefilter: pl.Pre}}
+		if err := e.Store.SaveMatch(ctx, pl.JobID, rec); err == nil {
+			res.Prefiltered++
+			e.publish(func(p *model.MatchProgress) { p.Done++ })
+		}
+	}
 }
 
 // Resume continues rerank items an earlier process left in the queue. It
@@ -690,6 +770,10 @@ func (e *Engine) Resume(ctx context.Context) (int, error) {
 
 func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, res *Result) {
 	for _, c := range top {
+		if hasRank(c.row) {
+			res.Skipped++
+			continue
+		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
 			Reasons: model.MatchReasons{Filter: c.filter, Method: res.Method, Prefilter: c.pre}}
 		if err := e.Store.SaveMatch(ctx, c.row.Job.ID, rec); err == nil {
@@ -701,7 +785,7 @@ func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, r
 func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool, scoring ScoringConfig) (store.MatchRecord, error) {
 	j := c.row.Job
 	if len(strings.TrimSpace(j.DescriptionText)) < 20 {
-		return store.MatchRecord{}, llm.Permanent(i18n.NewError("match.err.emptyJob", j.Title))
+		return store.MatchRecord{}, llm.PermanentItem(i18n.NewError("match.err.emptyJob", j.Title))
 	}
 	temp := 0.0
 	user := "CANDIDATE PROFILE\n" + profText + "\n\nJOB POSTING\n" + jobPromptText(j)
@@ -712,11 +796,11 @@ func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, 
 	}
 	var r rubricResult
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
-		return store.MatchRecord{}, llm.Permanent(fmt.Errorf("decode rubric: %w", err))
+		return store.MatchRecord{}, llm.PermanentItem(fmt.Errorf("decode rubric: %w", err))
 	}
 	rows := buildRows(r, valid)
 	if len(rows) == 0 {
-		return store.MatchRecord{}, i18n.NewError("match.err.noRequirements")
+		return store.MatchRecord{}, llm.PermanentItem(i18n.NewError("match.err.noRequirements"))
 	}
 	score, capped := ScoreWith(rows, scoring)
 	gaps := []string{}

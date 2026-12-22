@@ -10,7 +10,7 @@ import { Select } from "../../components/ui/select";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
-import { ProviderForm } from "./ProviderForm";
+import { ProviderForm, type ProviderTest } from "./ProviderForm";
 import { TypstSection } from "./TypstSection";
 import { DataSection } from "./DataSection";
 import { AutopilotSection } from "./AutopilotSection";
@@ -104,11 +104,12 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
   );
 }
 
-export function SettingsPage() {
+export function SettingsPage({ active }: { active: boolean }) {
   const t = useT();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [usage, setUsage] = useState<model.UsageSummary[]>([]);
   const [editing, setEditing] = useState<string | null>(null); // provider id, or "new:<preset>"
+  const [firstTest, setFirstTest] = useState<{ id: string; result: ProviderTest } | null>(null);
   const [pickPreset, setPickPreset] = useState("");
   const [error, setError] = useState("");
 
@@ -124,6 +125,10 @@ export function SettingsPage() {
       .catch(() => {});
   }, []);
   useEffect(load, [load]);
+  // Usage grows while the app works.
+  useEffect(() => {
+    if (active) SettingsService.Usage().then((u) => setUsage(u ?? [])).catch(() => {});
+  }, [active]);
 
   const providers = snap.providers ?? [];
   const presets = snap.presets ?? [];
@@ -180,7 +185,7 @@ export function SettingsPage() {
           </Section>
 
           <Section title={t("settings.autopilot.title")} hint={t("settings.autopilot.hint")}>
-            <AutopilotSection />
+            <AutopilotSection active={active} />
           </Section>
 
           <Section title={t("settings.providers.title")}>
@@ -216,6 +221,7 @@ export function SettingsPage() {
                 <ProviderForm
                   key={editingProvider.id}
                   provider={editingProvider}
+                  initialTest={firstTest?.id === editingProvider.id ? firstTest.result : undefined}
                   preset={null}
                   notice={snap.subscriptionNotice}
                   onSaved={() => load()}
@@ -234,8 +240,10 @@ export function SettingsPage() {
                   provider={null}
                   preset={newPreset}
                   notice={snap.subscriptionNotice}
-                  onSaved={(id) => {
-                    setEditing(id);
+                  onSaved={(id, result) => {
+                    setFirstTest(result ? { id, result } : null);
+                    // The user may have opened another form while the test ran.
+                    setEditing((cur) => (cur === editing ? id : cur));
                     load();
                   }}
                   onDeleted={() => setEditing(null)}

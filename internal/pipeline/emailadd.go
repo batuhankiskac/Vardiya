@@ -2,7 +2,6 @@ package pipeline
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
@@ -45,13 +44,13 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 	if id, found, err := p.Store.JobIDBySource(ctx, source, link.URL); err != nil {
 		return res, err
 	} else if found {
-		res.JobID = id
-		return res, nil
+		res.JobID, err = p.Store.KeptJob(ctx, id)
+		return res, err
 	}
 
 	title := strings.TrimSpace(c.Title)
 	if title == "" {
-		title = fmt.Sprintf("%s ilanı %s", siteName(link.Site), link.ID)
+		title = i18n.L("pipeline.untitledJob", siteName(link.Site), link.ID)
 	}
 	raw := sources.RawJob{
 		SourceID: link.URL, URL: link.URL, ApplyURL: link.URL,
@@ -89,11 +88,14 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 	if err != nil {
 		return res, err
 	}
-	res.JobID, res.Title, res.Company, res.Created = ids[0], job.Title, job.Company, inserted > 0
+	res.Title, res.Company, res.Created = job.Title, job.Company, inserted > 0
+	if res.JobID, err = p.Store.KeptJob(ctx, ids[0]); err != nil {
+		return res, err
+	}
 
 	if res.Fetched {
 		// Only pages with real text are worth an LLM call.
-		if _, qerr := p.EnqueueExtraction(ctx, ids, false, 10); qerr != nil && !llm.IsPermanent(qerr) {
+		if _, qerr := p.EnqueueExtraction(ctx, []int64{res.JobID}, false, 10); qerr != nil && !llm.IsPermanent(qerr) {
 			return res, qerr
 		}
 	}

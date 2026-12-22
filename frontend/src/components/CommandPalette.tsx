@@ -40,7 +40,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
   const t = useT();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
-  const [jobs, setJobs] = useState<model.JobSummary[]>([]);
+  const [found, setFound] = useState<{ q: string; items: model.JobSummary[] }>({ q: "", items: [] });
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
@@ -49,7 +49,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
     if (open) {
       setQuery("");
       setCursor(0);
-      setJobs([]);
+      setFound({ q: "", items: [] });
       // Focus after the overlay mounts.
       requestAnimationFrame(() => inputRef.current?.focus());
     }
@@ -58,15 +58,12 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
   // Debounced job search through the same FTS query as the inbox.
   useEffect(() => {
     const q = query.trim();
-    if (!open || q.length < 2) {
-      setJobs([]);
-      return;
-    }
     const my = ++seq.current;
+    if (!open || q.length < 2) return;
     const t = setTimeout(() => {
       JobService.ListJobs({ ...defaultFilter(), query: q, states: [], hideClosed: false, hideStale: false }, { offset: 0, limit: 8 })
-        .then((r) => my === seq.current && setJobs(r.items ?? []))
-        .catch(() => my === seq.current && setJobs([]));
+        .then((r) => my === seq.current && setFound({ q, items: r.items ?? [] }))
+        .catch(() => my === seq.current && setFound({ q, items: [] }));
     }, 140);
     return () => clearTimeout(t);
   }, [query, open]);
@@ -78,7 +75,8 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
       .filter((x): x is { it: PaletteItem; s: number } => x.s !== null);
     if (q) scored.sort((a, b) => b.s - a.s);
     const list: PaletteItem[] = scored.map((x) => x.it);
-    for (const j of jobs) {
+    // Hits of an earlier query must not be offered (Enter would open one).
+    for (const j of q.length >= 2 && found.q === q ? found.items : []) {
       list.push({
         id: `job:${j.id}`,
         group: "jobs",
@@ -90,7 +88,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
     }
     // Group in a fixed order while keeping the in-group ranking.
     return groupOrder.flatMap((g) => list.filter((x) => x.group === g));
-  }, [items, query, jobs, onOpenJob]);
+  }, [items, query, found, onOpenJob]);
 
   useEffect(() => setCursor(0), [query]);
   useEffect(() => {

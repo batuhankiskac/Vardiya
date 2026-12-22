@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { ProfileService, type SaveResult, profile } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -81,6 +81,8 @@ interface ReviewProps {
   onApplied: (res: SaveResult) => void;
   backLabel?: string;
   applyLabel?: (n: number) => string;
+  /** Hands the apply action to the parent (the wizard's own Continue button). */
+  setApply?: (f: (() => Promise<boolean>) | null) => void;
   /** Max height of the scrolling list; the onboarding page has more room than the dialog. */
   listClassName?: string;
 }
@@ -90,7 +92,7 @@ interface ReviewProps {
  * unticked, and one button that applies the ticked ones and saves the
  * profile. Shared by ImportDialog and the onboarding "CV'n" step.
  */
-export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabel, listClassName }: ReviewProps) {
+export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabel, listClassName, setApply }: ReviewProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -105,20 +107,31 @@ export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabe
     return order.map((s) => [s, by.get(s)!] as const);
   }, [changes]);
 
-  const apply = () => {
+  /** Resolves to true when nothing is left to apply. */
+  const apply = (): Promise<boolean> => {
+    if (busy) return Promise.resolve(false);
+    if (picked.size === 0) return Promise.resolve(true);
     setBusy(true);
     setError("");
-    ProfileService.ApplyImport(changes.filter((c) => picked.has(c.key)))
+    return ProfileService.ApplyImport(changes.filter((c) => picked.has(c.key)))
       .then((res) => {
         if (!res.ok) {
           setError(res.error || t("profile.import.invalid"));
-          return;
+          return false;
         }
         onApplied(res);
+        return true;
       })
-      .catch((e) => setError(errText(e)))
+      .catch((e) => {
+        setError(errText(e));
+        return false;
+      })
       .finally(() => setBusy(false));
   };
+  useEffect(() => {
+    setApply?.(apply);
+    return () => setApply?.(null);
+  });
 
   return (
     <div className="space-y-3">
@@ -157,7 +170,7 @@ export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabe
                         {l}
                       </span>
                     ))}
-                    {c.quote && c.section !== "basics" && c.section !== "bullet" && (
+                    {c.quote && c.section !== "basics" && !(c.section === "bullet" && (c.lines ?? []).includes(`• ${c.quote}`)) && (
                       <span className="selectable mt-0.5 block text-[12px] text-subtle">
                         {t("profile.import.inCv")} <q>{c.quote}</q>
                       </span>

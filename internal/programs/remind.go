@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
 
@@ -16,6 +17,17 @@ const CloseWarnDays = 3
 type Tracked struct {
 	Program  Program
 	Tracking Tracking
+}
+
+// openedSince reports whether a live check saw this season open (an estimated
+// date can be months off, so callers leave a wide margin). A page that
+// only drops its button keeps the "open" status of the season before.
+func openedSince(t Tracking, from time.Time) bool {
+	if t.Status != StatusOpen {
+		return false
+	}
+	at := model.ParseTime(t.ChangedAt)
+	return at.IsZero() || !at.Before(from)
 }
 
 // Reminders returns the notices due at now for tracked programs:
@@ -54,14 +66,15 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 			})
 		}
 		state := w.StateAt(now)
-		if state == StateOpen && !open.IsZero() && it.Tracking.Status != StatusOpen {
+		if state == StateOpen && !open.IsZero() && !openedSince(it.Tracking, open.AddDate(0, -6, 0)) {
 			out = append(out, tracker.Notice{
 				Key:   fmt.Sprintf("program:open:%d:%s", it.Program.ID, w.Open),
 				Title: i18n.L("programs.openedTitle"),
 				Body:  i18n.L("programs.theApplicationPeriodMayHave", label, est),
 			})
 		}
-		if state == StateOpen && !cl.IsZero() && !today.After(cl) && cl.Sub(today) <= CloseWarnDays*24*time.Hour {
+		// Unknown: only the deadline is expected, no opening date.
+		if (state == StateOpen || state == StateUnknown) && !cl.IsZero() && !today.After(cl) && cl.Sub(today) <= CloseWarnDays*24*time.Hour {
 			days := int(cl.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 			when := i18n.L("programs.withinDays", days)
 			if days == 0 {

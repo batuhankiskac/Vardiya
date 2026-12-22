@@ -28,6 +28,7 @@ const EventCollectProgress = "collect:progress"
 // the background on the service's lifetime context (cancelled at shutdown);
 // the UI follows them through EventCollectProgress.
 type SourceService struct {
+	addMu     sync.Mutex // a double click must not add a company twice
 	store     *store.Store
 	collector *collect.Collector
 	youthall  *youthall.Crawler
@@ -227,7 +228,7 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 	for _, j := range individual {
 		name := watchedJobName(j)
 		key := watchNotifyKey(j.ID)
-		if err := s.Notify(key, "Yeni ilan: "+name, watchedJobBody(j, name)); err != nil {
+		if err := s.Notify(key, i18n.L("svc.watchNewJob", name), watchedJobBody(j, name)); err != nil {
 			slog.Warn("watchlist notification failed", "job", j.ID, "err", err)
 			failed = true
 			continue
@@ -263,14 +264,17 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 // ErrFetchRunning is returned when a fetch is already in progress.
 var ErrFetchRunning = i18n.NewError("svc.aFetchIsAlreadyRunning")
 
+// allFailed reports a run in which no source answered (offline).
+func allFailed(p model.FetchProgress) bool { return p.Total > 0 && p.Failed >= p.Total }
+
 // FetchAll starts fetching every company in the background.
 func (s *SourceService) FetchAll() error {
 	if err := s.ApplyPackDefaults(context.Background()); err != nil {
 		slog.Warn("pack defaults", "err", err)
 	}
 	return s.start(func(ctx context.Context) error {
-		_, err := s.collector.FetchAll(ctx)
-		if err == nil {
+		p, err := s.collector.FetchAll(ctx)
+		if err == nil && !allFailed(p) {
 			_ = s.store.SetSetting(context.Background(), settingLastFullFetch, model.FormatTime(time.Now()))
 		}
 		return err

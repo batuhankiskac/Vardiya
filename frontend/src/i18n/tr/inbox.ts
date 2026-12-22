@@ -203,7 +203,7 @@ export default {
     tabImap: "IMAP",
     emailsRead: { one: "{count} e-posta okundu", other: "{count} e-posta okundu" },
     jobsFound: { one: "{count} ilan bulundu", other: "{count} ilan bulundu" },
-    skipped: { one: ", {count} büyük e-posta atlandı", other: ", {count} büyük e-posta atlandı" },
+    skipped: { one: ", {count} büyük e-posta ya da okunamayan dosya atlandı", other: ", {count} büyük e-posta ya da okunamayan dosya atlandı" },
     summary: "{read}, {found}{skipped}.",
     more: "Daha fazla yeni e-posta var; tekrar kontrol et.",
     deselect: "Seçimi kaldır",

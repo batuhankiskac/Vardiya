@@ -44,7 +44,7 @@ func TestParseSitemapFixtures(t *testing.T) {
 }
 
 func TestBuildRawJob_JobPosting(t *testing.T) {
-	raw, org, ok := BuildRawJob(fixture(t, "job_shell.html"), "https://www.youthall.com/tr/Shell/it-infrastructure-internship_1330/", KindJob)
+	raw, org, ok := BuildRawJob(fixture(t, "job_shell.html"), "https://www.youthall.com/tr/Shell/it-infrastructure-internship_1330/")
 	if !ok || org != "Shell" {
 		t.Fatalf("ok=%v org=%q", ok, org)
 	}
@@ -63,14 +63,14 @@ func TestBuildRawJob_JobPosting(t *testing.T) {
 }
 
 func TestBuildRawJob_Course(t *testing.T) {
-	raw, org, ok := BuildRawJob(fixture(t, "program_henkel.html"), "https://www.youthall.com/tr/yetenek-programlari/henkel-step-up-program", KindProgram)
+	raw, org, ok := BuildRawJob(fixture(t, "program_henkel.html"), "https://www.youthall.com/tr/yetenek-programlari/henkel-step-up-program")
 	if !ok || org != "Henkel" || raw.Title != "Step Up Program" || raw.SourceID != "program:henkel-step-up-program" {
 		t.Fatalf("raw=%+v org=%q ok=%v", raw, org, ok)
 	}
 	if !strings.Contains(raw.LocationText, "İstanbul") || !strings.Contains(raw.DescriptionHTML, "12 months") {
 		t.Errorf("raw = %+v", raw)
 	}
-	if _, _, ok := BuildRawJob("<html><body>nothing</body></html>", "https://x/y", KindJob); ok {
+	if _, _, ok := BuildRawJob("<html><body>nothing</body></html>", "https://x/y"); ok {
 		t.Error("page without data must not produce a job")
 	}
 }

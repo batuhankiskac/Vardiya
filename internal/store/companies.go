@@ -31,9 +31,9 @@ func (s *Store) SyncCompanies(ctx context.Context, list []model.Company) error {
 				name = excluded.name, ats = excluded.ats, board = excluded.board,
 				region = excluded.region, country = excluded.country, note = excluded.note,
 				website = excluded.website, countries = excluded.countries, enabled = 1,
-				-- A changed board invalidates cached HTTP validators.
-				etag = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats THEN companies.etag ELSE '' END,
-				last_modified = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats THEN companies.last_modified ELSE '' END`,
+				-- A changed board or country filter invalidates cached HTTP validators.
+				etag = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats AND companies.countries = excluded.countries THEN companies.etag ELSE '' END,
+				last_modified = CASE WHEN companies.board = excluded.board AND companies.ats = excluded.ats AND companies.countries = excluded.countries THEN companies.last_modified ELSE '' END`,
 			c.Slug, c.Name, string(c.ATS), c.Board, c.Region, c.Country, c.Note, c.Website, strings.Join(c.Countries, ","),
 			joinLines(c.Keywords), joinLines(c.Queries))
 		if err != nil {
@@ -176,9 +176,11 @@ func (s *Store) SetCompanyDisabled(ctx context.Context, slug string, disabled bo
 	return nil
 }
 
-// SetCompanyConfig stores the user's keyword filter and sub-queries.
+// SetCompanyConfig stores the user's keyword filter and sub-queries. The HTTP
+// validators are dropped: a 304 would keep the postings the old filter chose.
 func (s *Store) SetCompanyConfig(ctx context.Context, slug string, keywords, queries []string) error {
-	r, err := s.db.ExecContext(ctx, `UPDATE companies SET keywords = ?, queries = ? WHERE slug = ? AND enabled = 1`,
+	r, err := s.db.ExecContext(ctx, `UPDATE companies SET keywords = ?, queries = ?, etag = '', last_modified = ''
+		WHERE slug = ? AND enabled = 1`,
 		joinLines(keywords), joinLines(queries), slug)
 	if err != nil {
 		return err
@@ -247,6 +249,26 @@ func (s *Store) KnownSourceIDs(ctx context.Context, source model.ATS, slug strin
 	return out, rows.Err()
 }
 
+// ThinSourceIDs returns the stored source ids whose job has a description
+// shorter than minLen, so an adapter can ask for a detail that failed before.
+func (s *Store) ThinSourceIDs(ctx context.Context, source model.ATS, slug string, minLen int) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT s.source_id FROM job_sources s JOIN jobs j ON j.id = s.job_id
+		WHERE s.source = ? AND s.company_slug = ? AND length(TRIM(j.description_text)) < ?`, string(source), slug, minLen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // ExpireStale deactivates the postings of a feed source that have not been
 // seen since cutoff and closes jobs left without an active posting. Feed
 // sources never see a "complete" listing, so absence alone proves nothing;
@@ -263,8 +285,11 @@ func (s *Store) ExpireStale(ctx context.Context, source model.ATS, slug, cutoff 
 	}
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0
 		AND id IN (SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ?)
-		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, string(source), slug)
+		`+noActivePosting, string(source), slug)
 	if err != nil {
+		return 0, err
+	}
+	if err := followMerged(ctx, tx, `c.id IN (SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ?)`, string(source), slug); err != nil {
 		return 0, err
 	}
 	n, _ := r.RowsAffected()

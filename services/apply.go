@@ -59,7 +59,7 @@ type ApplyStatus struct {
 
 // Status reports typst, profile and settings.
 func (s *ApplyService) Status(ctx context.Context) ApplyStatus {
-	st := ApplyStatus{InstallHint: typst.InstallHint, Entailment: true}
+	st := ApplyStatus{InstallHint: typst.InstallHint(), Entailment: true}
 	st.CustomPath, _ = s.store.GetSetting(ctx, apply.SettingTypstPath)
 	if v, err := s.store.GetSetting(ctx, apply.SettingEntailment); err == nil && v == "0" {
 		st.Entailment = false
@@ -175,7 +175,7 @@ func (s *ApplyService) SavePDF(ctx context.Context, jobID int64) (string, error)
 		return "", err
 	}
 	dest, err := app.Dialog.SaveFile().
-		SetMessage("CV'yi PDF olarak kaydet").
+		SetMessage(i18n.L("svc.savePDF")).
 		SetFilename(apply.PDFFileName(p.Basics.Name, a.Lang)).
 		AddFilter("PDF", "*.pdf").
 		CanCreateDirectories(true).

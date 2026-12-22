@@ -49,6 +49,8 @@ func Check(p Program, who Person) Eligibility {
 		if !p.NewGradOK {
 			no = append(no, i18n.L("programs.elig.noGrads"))
 		}
+	case who.Student && who.ClassYear > 0 && p.NewGradOK:
+		unk = append(unk, i18n.L("programs.elig.onlyGrads"))
 	case len(p.Classes) > 0 || p.NewGradOK:
 		unk = append(unk, i18n.L("programs.elig.noClass"))
 	}
@@ -118,17 +120,14 @@ func PersonFrom(pr *profile.Profile, now time.Time) Person {
 	if cy, ok := profile.ClassYearAt(pr, now); ok {
 		who.ClassYear, who.Student = cy, true
 	}
-	// The latest entry (by start date, else list order) describes the user's
-	// current standing; its end date tells whether he already graduated.
-	e := pr.Education[len(pr.Education)-1]
-	for _, c := range pr.Education {
-		if c.Start > e.Start {
-			e = c
-		}
+	// The entry the class year comes from describes the current standing.
+	e, ok := profile.CurrentEducation(pr, now)
+	if !ok {
+		return who
 	}
 	who.Field = e.Field
 	if !who.Student {
-		if end, ok := parseLooseDate(e.End); ok && end.Before(now) {
+		if end, ok := profile.StudyEnd(e.End); ok && end.Before(now.AddDate(0, 0, -1)) {
 			who.Graduated = true
 		}
 	}
@@ -140,22 +139,4 @@ func PersonFrom(pr *profile.Profile, now time.Time) Person {
 		who.GPA = e.GPA / scale * 4
 	}
 	return who
-}
-
-// parseLooseDate reads YYYY, YYYY-MM or YYYY-MM-DD. A bare year or month means
-// the end of that period, so a "2026" graduation counts from 2027 on.
-func parseLooseDate(s string) (time.Time, bool) {
-	s = strings.TrimSpace(s)
-	for _, l := range []string{"2006-01-02", "2006-01", "2006"} {
-		if t, err := time.Parse(l, s); err == nil {
-			switch l {
-			case "2006":
-				return t.AddDate(1, 0, 0), true
-			case "2006-01":
-				return t.AddDate(0, 1, 0), true
-			}
-			return t, true
-		}
-	}
-	return time.Time{}, false
 }

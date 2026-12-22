@@ -222,7 +222,8 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 		if len(q) < 3 || len(q) > 400 {
 			continue
 		}
-		if strings.Contains(haystack, textnorm.Key(q)) {
+		// A quote of punctuation only folds to "", which every posting contains.
+		if k := textnorm.Key(q); k != "" && strings.Contains(haystack, k) {
 			if _, ok := verified[ev.Field]; !ok {
 				verified[ev.Field] = clip(q, 200)
 			}
@@ -246,13 +247,15 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 			p.Remote = model.Remote(e.Remote)
 		}
 	}
-	p.City = strings.TrimSpace(deref(e.City))
+	if c := strings.TrimSpace(deref(e.City)); !isPlaceholder(c) {
+		p.City = c
+	}
 	if cc := strings.ToUpper(strings.TrimSpace(deref(e.Country))); len(cc) == 2 {
 		p.Country = cc
 	}
 	if d := deref(e.Deadline); d != "" {
 		if t, err := time.ParseInLocation("2006-01-02", d, trTZ); err == nil && t.Year() >= now.Year()-1 && t.Year() <= now.Year()+2 && need("deadline") {
-			p.DeadlineAt = model.FormatTime(t.Add(24*time.Hour - time.Second))
+			p.DeadlineAt = model.FormatTime(model.EndOfDay(t))
 		}
 	}
 	if e.Language == "tr" || e.Language == "en" {
@@ -280,7 +283,8 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 	p.Summary = clip(strings.TrimSpace(e.Summary), 200)
 	// Pay is kept only when the quote occurs in the posting and the parser
 	// can read an amount from it; the parser, not the model, is the authority.
-	if q := strings.TrimSpace(deref(e.SalaryText)); q != "" && len(q) <= 200 && strings.Contains(haystack, textnorm.Key(q)) {
+	if q := strings.TrimSpace(deref(e.SalaryText)); q != "" && len(q) <= 200 &&
+		strings.Contains(" "+haystack+" ", " "+textnorm.Key(q)+" ") { // whole words: "5.000 TL" is not in "35.000 TL"
 		if _, ok := salary.Parse(q); ok {
 			p.SalaryText = q
 		}
@@ -300,6 +304,15 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 	return p, dropped
 }
 
+// isPlaceholder reports whether s is a model's way of saying "not stated".
+func isPlaceholder(s string) bool {
+	switch strings.ToLower(s) {
+	case "unknown", "null", "none", "n/a":
+		return true
+	}
+	return false
+}
+
 func deref(s *string) string {
 	if s == nil {
 		return ""
@@ -315,7 +328,7 @@ func cleanList(in []string, maxItems, maxLen int) []string {
 	for _, s := range in {
 		s = strings.TrimSpace(s)
 		k := strings.ToLower(s)
-		if s == "" || len(s) > maxLen || seen[k] {
+		if s == "" || len(s) > maxLen || seen[k] || isPlaceholder(s) {
 			continue
 		}
 		seen[k] = true

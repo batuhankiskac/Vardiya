@@ -1,0 +1,344 @@
+rejected|Your application to Acme|Thank you for your interest in the Software Engineer Intern position. After careful consideration, we have decided to move forward with other candidates whose experience more closely matches our needs.
+rejected|Update on your application|We appreciate the time you took to apply. Unfortunately, we will not be moving forward with your application at this time.
+rejected|Your application|Thank you for taking the time to interview with our team. We enjoyed our conversation, but we have decided to pursue other candidates.
+rejected|Application status|We regret to inform you that you have not been selected for the Data Analyst role.
+rejected|Your application for Backend Developer|We had a very strong pool of applicants and it was a difficult decision. We won't be progressing your application further on this occasion.
+rejected|Thank you for your interest in Globex|While your background is impressive, we have chosen to proceed with another candidate for this role.
+rejected|Update regarding your candidacy|After reviewing your profile, we've decided not to continue with your application. We'd love to keep your CV on file for future opportunities.
+rejected|Your Application with Initech|Thank you for applying. We received a large number of applications and, after careful review, we are unable to offer you a position at this time.
+rejected|Regarding your application|This position has now been filled. We encourage you to apply for other roles that match your skills.
+rejected|Application outcome|I'm sorry to say that on this occasion your application has been unsuccessful.
+rejected|Application outcome|We are sorry to inform you that your application was not successful this time. We wish you every success in your job search.
+rejected|Your recent interview|Thank you for coming in to meet the team last week. Although we were impressed by your skills, we have decided to offer the role to another candidate.
+rejected|Your recent interview|It was a pleasure to meet you. After much deliberation we offered the position to a candidate with more experience in Kubernetes.
+rejected|Marketing Intern application|Unfortunately you were not shortlisted for an interview on this occasion.
+rejected|Marketing Intern application|We have carefully reviewed your application and will not be inviting you to an interview.
+rejected|Your application|We have reviewed your application and, unfortunately, we are not able to invite you to the next stage.
+rejected|Your application|Unfortunately, we cannot offer you a place on our graduate programme this year. We would be delighted to receive an application from you next year.
+rejected|Graduate Programme 2027|We're sorry, but you haven't been successful in progressing to the assessment centre.
+rejected|Position closed|We are writing to let you know that the role you applied for has been closed and we will not be hiring for it.
+rejected|Your application|Although we won't be extending you an offer, we were delighted to get to know you and would like to stay in touch.
+rejected|Your application|We are not in a position to offer you a role at the moment, but we would be happy to consider you in the future.
+rejected|Software Engineer|We have decided to go in a different direction for this role. Thank you again for your time.
+rejected|Software Engineer|Your profile does not match the requirements of this role, so we will not proceed with your candidacy.
+rejected|Software Engineer|We've made the decision to not move forward. Please don't be discouraged, and keep an eye on our careers page.
+rejected|Software Engineer|We received over 500 applications for this opening and unfortunately cannot move forward with everyone. We will not be proceeding with yours.
+rejected|Your application|Thank you for the interview. Unfortunately, we have decided to make an offer to another candidate who had more direct experience.
+rejected|Your application|Thank you for attending the interview. We were very pleased to meet you, however we have extended an offer to another applicant.
+rejected|Your application|Unfortunately we will be unable to progress your application. Please feel free to schedule a call with me if you would like interview feedback.
+rejected|Your application|Unfortunately, due to the volume of applications we are unable to provide individual feedback. You have not been successful on this occasion.
+rejected|Your application|We have concluded our interview process and your application was not selected. We will contact you if a suitable position arises.
+rejected|Your application|At this point we've decided not to advance your application to the interview stage.
+rejected|Your application|We decided to pause hiring for this role, and unfortunately we have to close your application.
+rejected|Your application|We regret that we cannot offer you the internship this summer.
+rejected|Your application|We've filled the position with an internal candidate. If you're interested in other roles, we'd be happy to schedule an interview for a different team in the future.
+rejected|Your application|You were one of our top candidates, but in the end we chose someone else.
+rejected|Your application|Unfortunately, we are not able to offer visa sponsorship for this role and therefore cannot proceed with your application.
+rejected|Your application|Unfortunately the role requires a work permit, so we cannot consider your application further.
+rejected|Update on your application|Your application has been updated. Unfortunately, you have not been selected for this role.
+rejected|Update on your application|The status of your application has changed. Unfortunately, the hiring team has decided to go with other candidates.
+rejected|Update on your application|Our hiring priorities have changed and unfortunately we are no longer able to fill this position.
+rejected|Job application update|Following your interview on Tuesday, we are sorry to let you know that we won't be making you an offer.
+rejected|Your application|We regret to inform you that every candidate for this role needs a completed degree, and we cannot invite you to an interview.
+rejected|Your application|Only candidates with a completed degree were selected for interview. Unfortunately, your application was not among them.
+rejected|Your application|Unfortunately, only shortlisted candidates will be invited to an interview and your application was not selected.
+rejected|Başvurunuz hakkında|Şirketimize göstermiş olduğunuz ilgiye teşekkür ederiz. Yaptığımız değerlendirme sonucunda başvurunuza olumlu yanıt veremeyeceğimizi üzülerek bildiririz.
+rejected|Başvuru sonucu|Yazılım Stajyeri pozisyonu için yaptığınız başvuru maalesef olumsuz sonuçlanmıştır.
+rejected|Başvurunuz hk.|Başvurunuzu özenle inceledik ancak bu pozisyon için farklı adaylarla ilerleme kararı aldık.
+rejected|Başvurunuz hk.|Başvurunuz için teşekkür ederiz. Maalesef bu aşamada sizinle ilerleyemeyeceğimizi bildirmek isteriz.
+rejected|Mülakat sonucunuz|Mülakat sürecimize katıldığınız için teşekkür ederiz. Değerlendirmelerimiz sonucunda başka bir aday ile devam etmeye karar verdik.
+rejected|Mülakat sonucunuz|Sizinle tanışmaktan mutluluk duyduk, ancak pozisyon için teklifimizi başka bir adaya sunduk.
+rejected|Başvurunuz|Üzülerek belirtmek isteriz ki, bu pozisyona ilişkin süreciniz olumsuz sonuçlanmıştır. Özgeçmişiniz veri tabanımızda saklanacaktır.
+rejected|Başvurunuz|Ne yazık ki başvurunuzu bu aşamada değerlendirmeye alamıyoruz. Uygun bir pozisyon açılması halinde sizinle iletişime geçeceğiz.
+rejected|Başvurunuz|Başvurduğunuz pozisyon kapanmıştır. İlginiz için teşekkür ederiz.
+rejected|Başvurunuz|Pozisyonumuz için aradığımız niteliklere daha uygun adaylar ile ilerleme kararı aldığımızı bildirmek isteriz. Kariyerinizde başarılar dileriz.
+rejected|Aday değerlendirme sonucu|Yapılan değerlendirmeler neticesinde sizi mülakata davet edemiyoruz. İlginiz için teşekkür ederiz.
+rejected|Başvurunuz|Maalesef tüm adaylarımıza mülakat imkânı sunamıyoruz. Başvurunuz bu aşamada olumlu değerlendirilememiştir.
+rejected|Başvurunuz|Başvurunuz değerlendirilmiş olup maalesef uygun bulunmamıştır.
+rejected|Başvurunuz|Başvurunuz tarafımızca incelenmiştir. Ancak şu an için size uygun bir pozisyonumuz bulunmamaktadır.
+rejected|Staj başvurunuz|Staj kontenjanımız dolduğu için başvurunuzu kabul edemiyoruz.
+rejected|Staj başvurunuz|Bu dönem için staj teklifi yapamayacağımızı üzülerek bildiririz.
+rejected|Staj başvurunuz|Görüşmemiz için teşekkür ederiz. Size bu dönem iş teklifi sunamıyoruz, ileride tekrar değerlendirmek isteriz.
+rejected|Başvurunuz|Yoğun ilgi nedeniyle maalesef her adaya geri dönüş yapamıyoruz; bu e-postayı, başvurunuzun olumsuz değerlendirildiğini bildirmek için gönderiyoruz.
+rejected|Başvurunuz|Başvuru süreciniz tamamlanmış olup, olumlu sonuçlanmamıştır.
+rejected|Başvuru durumunuz güncellendi|Başvurunuzun durumu güncellendi. Maalesef bu pozisyon için seçilmediniz.
+rejected|Başvuru durumunuz güncellendi|Başvurunuzun durumu değişti: Olumsuz. Başvurunuz için teşekkür ederiz.
+rejected|Başvurunuz|Maalesef mülakat sonucunuz olumsuzdur. İlerleyen dönemde yeniden başvurmanızı dileriz.
+rejected|Başvurunuz|Sizi yetenek havuzumuza ekledik, ancak bu pozisyon için sürecinizi sonlandırmak durumundayız.
+rejected|Başvurunuz|Değerlendirme sürecimiz sonunda sizinle olumlu ilerleyemediğimizi üzülerek paylaşırız.
+rejected|Başvurunuz|Pozisyon için teklif sürecini başka bir adayla tamamladık. Bizimle görüştüğünüz için teşekkür ederiz.
+received|Thank you for applying to Acme|We have received your application for the Backend Intern position. Our team will review it and get back to you if your profile matches.
+received|Application received|Thanks for applying to Globex! If your qualifications match our needs, a recruiter will contact you to schedule an interview.
+received|Thanks for applying|Thanks for applying to the Data Analyst role. We review every application carefully and will be in touch within two weeks.
+received|We got your application|Thank you for applying to Initech. Due to the high number of applicants, only shortlisted candidates will be contacted for an interview.
+received|Thank you for your application|Your application has been received. Unfortunately, we cannot respond to every applicant individually.
+received|Thank you for your application|We received your application. If you are selected, we will invite you to an interview. Please note that our recruiters never ask for money.
+received|Thank you for applying|Thank you for applying to our Graduate Programme. You can check the status of your application in the candidate portal. To change your notification preferences, visit your account settings.
+received|Application received|We have received your application for the Fraud Analyst position. The hiring team will be in touch.
+received|Application confirmation|Thank you for applying for the Offer Manager position at Acme. Our team is reviewing your profile.
+received|Application confirmation|We received your application to Acme. Acme is an equal opportunity employer. We are happy to offer reasonable accommodation during the interview process if you need it.
+received|Application confirmation|We've received your application! What happens next: 1. We review your CV. 2. Phone interview. 3. Technical interview. 4. Offer.
+received|Application confirmation|Thank you for applying. Should we decide to proceed, we will reach out to arrange an interview. If you don't hear from us within 4 weeks, please assume that you have not been selected.
+received|Application confirmation|Thank you for applying. If you have not heard from us within three weeks, your application has unfortunately been unsuccessful.
+received|Application confirmation|We have received your application. Unfortunately we are not able to give feedback to all applicants.
+received|Your application was sent to Acme|Your application was sent to Acme. We received your application on 12 January.
+received|Application submitted|Your application has been received. Please do not reply to this email. If you wish to withdraw your application, log in to your account.
+received|Application received|Your application was received. If you need to update your application, please log in to the candidate portal.
+received|Başvurunuz alındı|Başvurunuz tarafımıza ulaşmıştır. Değerlendirme sonucunda uygun görülmeniz halinde sizinle iletişime geçilecektir.
+received|Başvurunuz alınmıştır|Yazılım Geliştirici pozisyonuna yaptığınız başvurunuz alınmıştır. Uygun bulunan adaylar mülakata davet edilecektir.
+received|Başvurunuz bize ulaştı|Başvurunuz bize ulaştı. Ekibimiz özgeçmişinizi inceleyecek ve en kısa sürede dönüş yapacaktır.
+received|Başvurunuz için teşekkürler|Başvurunuz için teşekkür ederiz. Yoğun başvuru nedeniyle maalesef tüm adaylara dönüş yapamıyoruz.
+received|Başvurunuz alındı|Başvurunuz başarıyla alındı. İnsan Kaynakları ekibimiz başvurunuzu değerlendirecek, olumlu olması durumunda mülakat için sizi arayacaktır.
+received|Başvurunuz alındı|Başvurunuz kaydedildi. Başvurunuzu geri çekmek isterseniz aday portalını kullanabilirsiniz.
+received|Başvurunuz alındı|Başvurunuzu aldık. Şirketimiz hiçbir aşamada adaylardan ücret talep etmez.
+received|Başvurunuz alındı|Başvurunuzu aldık. Profiliniz pozisyonla eşleşirse mülakat planlamak için sizi arayacağız.
+received|Başvurunuz için teşekkür ederiz|Başvurunuz için teşekkür ederiz. Başvurunuz değerlendirme aşamasındadır, sonuç tarafınıza e-posta ile bildirilecektir.
+received|Başvurunuz alındı|Başvurunuz alınmıştır. Ön değerlendirmesi olumlu olan adaylarımızla mülakat gerçekleştirilecek ve uygun adaylara iş teklifi sunulacaktır.
+received|Başvurunuz alındı|Başvurunuz alınmıştır. 3 hafta içinde dönüş almamanız durumunda başvurunuzun olumsuz değerlendirildiğini kabul edebilirsiniz.
+received|Başvuru onayı|Başvurunuz için teşekkür ederiz. Bilgilerinizi güncellemek isterseniz profilinize giriş yapabilirsiniz.
+interview|Interview invitation - Acme|Congratulations! We would like to invite you to an interview for the Software Engineer position. Please pick a slot in the calendar link below.
+interview|Next steps with Globex|We were impressed by your application and would love to schedule a first interview with you. Are you available on Tuesday or Wednesday afternoon?
+interview|Your application - next steps|Thank you for applying. We'd like to move forward and invite you for a 30 minute phone interview with our recruiter.
+interview|Interview confirmation|Your interview is scheduled for Thursday, 14 January at 14:00 on Microsoft Teams. If you need to reschedule, please let us know.
+interview|Interview confirmation|This is to confirm your interview with Acme on 14 January at 10:00. If you can't make it, please reply to cancel or reschedule.
+interview|Interview with Initech|Unfortunately we are not able to offer remote interviews, so we would like to invite you to an interview at our Istanbul office.
+interview|Interview with Initech|We would like to invite you to an interview. Unfortunately, we cannot cover travel expenses.
+interview|Invitation to interview|We are pleased to invite you to interview for the Graduate Analyst role. Please confirm your availability by Friday.
+interview|Technical interview|Great news! You have been shortlisted for an interview. Please use the link to book a time.
+interview|Technical interview|You did well in the first round. We would like to schedule a technical interview with our engineering team next week.
+interview|Next step|Congratulations, you have been selected for the next stage: an on-site interview with the hiring manager. Could you share your availability?
+interview|Next step|We'd like to set up an interview. What time works best for you?
+interview|Next step|Can we schedule an interview on Monday at 11:00? If Monday does not work, please suggest another time.
+interview|Interview reminder|This is a reminder of your upcoming interview tomorrow at 10:00 with Acme. We are looking forward to meeting you.
+interview|Final interview|We are delighted to invite you to the final interview. If successful, we will make you an offer within a week.
+interview|Interview invitation|We would like to invite you to an interview for our Data Analyst position. Unfortunately, not every candidate reaches this stage, so well done!
+interview|Interview invitation|You are invited to interview for the Backend Developer position. Please note that this invitation is not an offer of employment.
+interview|Interview invitation|We'd like to invite you to a video interview on HireVue. You have 5 days to complete it. If you have any technical problems, contact support.
+interview|Your interview|Thanks for your reply. I have scheduled your interview for Monday at 09:30. You will meet Ayşe and John.
+interview|Mülakat daveti|Yazılım Stajyeri pozisyonu için sizi mülakata davet etmek istiyoruz. Uygun olduğunuz gün ve saati paylaşır mısınız?
+interview|Mülakat daveti|Başvurunuzu inceledik ve sizinle online bir mülakat gerçekleştirmek istiyoruz. 15 Ocak saat 14:00 uygun mudur?
+interview|Görüşme daveti|Başvurunuz olumlu değerlendirilmiştir. Sizi insan kaynakları görüşmesine davet ediyoruz.
+interview|Görüşme daveti|Başvurunuza istinaden sizinle tanışmak ve bir ön görüşme yapmak isteriz. Müsait olduğunuz zamanı iletebilir misiniz?
+interview|Mülakat planlaması|Teknik mülakatınız 18 Ocak Pazartesi saat 11:00 olarak planlanmıştır. Katılamayacaksanız lütfen bize bildiriniz.
+interview|Mülakat planlaması|Mülakat için uygun olduğunuz saatleri bildirmeniz halinde takvim daveti göndereceğiz.
+interview|Mülakat daveti|Sizi 20 Ocak tarihinde ofisimize mülakata davet ediyoruz. Maalesef yol masraflarını karşılayamıyoruz.
+interview|Mülakat daveti|Tebrikler! Ön elemeyi geçtiniz. Bir sonraki aşama olan teknik mülakat için sizi davet ediyoruz.
+interview|Mülakat daveti|Sizi mülakata davet etmekten mutluluk duyarız. Tarihi değiştirmek isterseniz bizimle iletişime geçebilirsiniz.
+interview|Mülakat hatırlatma|Yarın saat 10:00'daki mülakatınızı hatırlatmak isteriz. Görüşmek üzere.
+interview|Mülakat daveti|Maalesef uzaktan mülakat yapamıyoruz, bu nedenle sizi ofisimizdeki mülakata davet ediyoruz.
+interview|Interview|Thank you for submitting the assessment. We would like to invite you to an interview to discuss your solution.
+interview|Interview|Please find below the details of your interview: Date: 14 January, Time: 10:00, Location: Levent.
+interview|Phone screen|I'd like to arrange a short phone interview to tell you more about the job and hear about your experience.
+interview|Interview|I'm sorry for the late reply. We would like to invite you to an interview next week.
+interview|Interview|Sorry to keep you waiting. Unfortunately Tuesday is fully booked, but we can offer you an interview on Thursday at 15:00.
+offer|Your offer from Acme|Congratulations! We are delighted to offer you the position of Software Engineer. Your annual gross salary will be 60,000 EUR.
+offer|Job offer|We are pleased to extend an offer of employment for the Data Analyst role. Please sign the attached contract by 20 January.
+offer|Offer letter|Please find attached your offer letter. If you do not accept by Friday, the offer will expire.
+offer|Good news|We would like to offer you the internship. Your start date is 1 June and the monthly pay is 1,200 EUR.
+offer|Welcome to Globex|We are thrilled to offer you a full-time position at Globex. Unfortunately we cannot offer relocation support.
+offer|Welcome to Globex|We were impressed by your interviews and are happy to make you an offer for the Backend Developer role.
+offer|Offer|Following your interviews, we would like to extend you an offer to join our team as a Junior Developer. The salary is 45,000 GBP.
+offer|Offer|It's official: we want you on the team! Attached is the formal offer. This offer is conditional on background checks. If the checks are not successful, the offer may be withdrawn.
+offer|Your internship offer|We are excited to offer you a summer internship. Please confirm your acceptance. The contract cannot be changed after signing.
+offer|İş teklifi|Yazılım Geliştirici pozisyonu için size iş teklifinde bulunmaktan mutluluk duyarız. Teklif detayları ektedir.
+offer|İş teklifimiz|Mülakatlarınız olumlu sonuçlanmıştır. Teklif mektubunuz ekte yer almaktadır. Cuma gününe kadar dönüşünüzü bekliyoruz.
+offer|Teklif|Staj programımız için size teklif sunmak istiyoruz. Aylık net ücret 25.000 TL'dir.
+offer|Teklif|Sizi ekibimizde görmek istiyoruz! Teklifimizi ekte bulabilirsiniz. Maalesef şirket aracı sunamıyoruz.
+offer|Teklif|Junior Analist pozisyonu için iş teklifimizi iletmekten mutluluk duyarız. Teklifimizi kabul etmeniz halinde evrak listesini paylaşacağız.
+offer|Offer|We would like to offer you the role of Product Analyst. This is not a remote position, and we cannot offer visa sponsorship.
+offer|Offer|Great news, the team loved you. We'd like to offer you the job! Unfortunately the start date cannot be moved.
+none|Complete your assessment|Thank you for your interest in Acme. As the next step, please complete the online coding test within 7 days.
+none|HackerRank test invitation|Acme has invited you to take a coding test. The test takes 90 minutes. Good luck!
+none|Your online assessment|You have been invited to complete a numerical reasoning assessment. It must be completed by Friday.
+none|Değerlendirme testi|Bir sonraki aşama olarak online genel yetenek testini tamamlamanızı rica ederiz. Testi 3 gün içinde çözmeniz gerekmektedir.
+none|İngilizce testi|İşe alım sürecimiz kapsamında İngilizce testine katılmanız gerekmektedir. Bağlantı aşağıdadır.
+none|5 interview tips from our coaches|Newsletter: learn how to answer the hardest questions. Subscribe to our blog.
+none|Yeni iş ilanları|Senin için 5 yeni ilan bulduk. Hemen incele.
+none|Interview cancelled|Unfortunately your interview on Tuesday has been cancelled. We will contact you with a new date.
+none|Mülakat ertelendi|Maalesef yarınki mülakatınız ertelenmiştir. Yeni tarih için sizinle iletişime geçeceğiz.
+none|Interview rescheduled|Unfortunately we have to reschedule your interview from Monday to Wednesday.
+none|Please verify your email|Click the link to verify your email address and complete your candidate profile.
+none|How was your experience?|Thank you for interviewing with Acme. Please take our 2 minute candidate experience survey.
+none|Invitation: Career Day at Acme|Join our open day on 20 January. Meet our engineers and hear about our internship opportunities.
+none|Kariyer günleri daveti|20 Ocak'ta düzenlenecek kariyer gününe davetlisiniz. Kontenjan sınırlıdır.
+none|Password reset|You requested a password reset for your candidate account. If you did not request this, ignore this email.
+none|Your profile was viewed|A recruiter viewed your profile. Upgrade to see who viewed you.
+none|Documents needed|To complete your file, please send your transcript and student certificate by Friday.
+none|Special offer on premium|Get 50% discount on Premium. Offer ends Sunday.
+rejected|Your application|Unfortunately, we can only invite a limited number of candidates to interview and you have not been shortlisted.
+rejected|Your application|Unfortunately we are unable to invite all applicants to interview, and on this occasion you were not successful.
+rejected|Your application|Unfortunately, we can't invite every candidate to an interview. We have chosen to continue with other profiles.
+rejected|Your application|Unfortunately, only candidates whose skills match the role were selected for an interview.
+rejected|Your application|We regret to inform you that only shortlisted applicants will be invited to interview, and your application did not make the shortlist.
+rejected|Your application|We had to limit interviews to the most qualified candidates. Unfortunately you are not one of the candidates selected for interview.
+rejected|Your application|Unfortunately we could only select a few applicants for interview from more than 800 applications, and your application has not been successful.
+rejected|Your application|Unfortunately, the successful candidate had more interview experience than you.
+rejected|Your application|We are sorry to inform you that we are not able to offer all candidates a place, and we cannot offer you one.
+rejected|Your application|Although we cannot offer every applicant an interview, we would like to thank you. Unfortunately your application was not selected.
+rejected|Your application|Unfortunately your application did not qualify for the interview stage because we only consider candidates with a work permit.
+rejected|Your application|Unfortunately, if you do not hold a work permit we cannot offer you an interview.
+rejected|Your application|If you would like feedback on your interview, let us know. Unfortunately you were not successful.
+rejected|Your application|Unfortunately, we will not be able to offer you an interview for this role. If your circumstances change, we would be happy to hear from you.
+rejected|Your application|Unfortunately you have not been successful. Should you be interested in other roles, we will contact you about interview opportunities.
+rejected|Your application|We regret that we can't take your application further, but if a role that matches your profile opens we will contact you.
+rejected|Your application|Unfortunately, we will not contact you for an interview, as we only selected applicants with two years of experience.
+rejected|Your application|We are sorry that we cannot offer you an internship. We will keep your details and contact you if a suitable role opens.
+rejected|Your application|Unfortunately we have to change our hiring plans; if this changes again we will update you. Your application is now closed.
+rejected|Your application|Unfortunately, your application was not successful. If you would like to update your profile or change your job alerts, visit your account.
+rejected|Your application|Unfortunately your application has not been successful this time. To manage your email preferences or to update your profile, click here.
+rejected|Your application|You will not be invited to an interview this time.
+rejected|Your application|We won't be able to offer you the job.
+rejected|Your application|We are not going to be able to offer you the role, unfortunately.
+rejected|Your application|We cannot extend an offer to you at this time.
+rejected|Your application|We decided to offer the position to someone else.
+rejected|Your application|The position was offered to another candidate.
+rejected|Your application|The role has been offered to another applicant who accepted it.
+rejected|Your application|Unfortunately, the position has been offered to a different candidate, but we would like to invite you to apply again.
+rejected|Your application|Although your interview went well, the panel felt that another candidate was a better fit. Unfortunately we cannot make you an offer.
+rejected|Your application|Unfortunately you did not pass the technical interview.
+rejected|Your application|Unfortunately your test score was below the threshold we require for the interview stage.
+rejected|Your application|We regret to inform you that your candidacy will not be considered further.
+rejected|Your application|This is not the outcome you hoped for: we're not moving forward. Our offer to grab a coffee and talk about your interview still stands.
+rejected|Your application|After your interview we discussed your profile at length. Unfortunately we are not in a position to make you an offer.
+rejected|Your application|Unfortunately we no longer have an open position that matches your profile. We would love to invite you to our talent community.
+rejected|Your application|Unfortunately, we are not able to proceed. Fraud alert: Acme never asks for money during the interview process.
+rejected|Re: Interview|Hi, thanks again for the interview on Monday. Unfortunately I have bad news: we went with someone who has more experience.
+rejected|Your application|Regrettably, we will not be taking your application forward.
+rejected|Your application|We have decided not to pursue your application further.
+rejected|Your application|We're not able to move forward with your application right now.
+rejected|Your application|Your application is no longer under consideration.
+rejected|Your application|You are no longer being considered for this position.
+rejected|Başvurunuz|Maalesef sadece aranan nitelikleri taşıyan adaylar mülakata seçilmiştir ve başvurunuz bu adaylar arasında yer almamaktadır.
+rejected|Başvurunuz|Maalesef mülakata seçilen adaylar arasında yer almıyorsunuz.
+rejected|Başvurunuz|Üzülerek bildiririz ki mülakat için seçilmediniz. Uygun bir pozisyon açılırsa sizi mülakata davet edeceğiz.
+rejected|Başvurunuz|Maalesef başvurunuz olumlu değerlendirilmemiştir. Profilinize uygun pozisyonlar açılması durumunda sizinle iletişime geçeceğiz.
+rejected|Başvurunuz|Kontenjanımız sınırlı olduğu için maalesef tüm adayları mülakata davet edemiyoruz ve sizinle devam edemeyeceğiz.
+rejected|Başvurunuz|Kontenjanımız sınırlı olduğu için maalesef bütün başvurulara olumlu yanıt veremiyoruz.
+rejected|Başvurunuz|Maalesef her başvuruyu olumlu sonuçlandıramıyoruz. Bu kez başka adaylarla ilerliyoruz.
+rejected|Başvurunuz|Maalesef sizi bu pozisyon için mülakata çağıramıyoruz.
+rejected|Başvurunuz|Mülakatınız sonrasında maalesef size bir teklif sunamayacağız.
+rejected|Başvurunuz|Mülakat performansınızı beğendik fakat maalesef teklif yapamıyoruz.
+rejected|Başvurunuz|Pozisyon için başka bir adaya teklif yapılmıştır. Gösterdiğiniz ilgi için teşekkür ederiz.
+rejected|Başvurunuz|Bu pozisyon için diğer adayımızla anlaştık, maalesef sizinle devam edemiyoruz.
+rejected|Başvurunuz|Bu pozisyon için size teklif veremiyoruz.
+rejected|Başvurunuz|Maalesef başvurunuz bir sonraki aşamaya geçememiştir.
+rejected|Başvurunuz|Maalesef sınav sonucunuz mülakat için yeterli değildir.
+rejected|Başvurunuz|Yetkinlikleriniz pozisyonla tam olarak örtüşmediğinden süreci sonlandırıyoruz.
+rejected|Başvurunuz|Sizinle çalışamayacağımız için üzgünüz. Başvurunuz arşivlenmiştir.
+rejected|Başvurunuz|Başvurunuz reddedilmiştir. Bildirim tercihlerinizi güncellemek için hesabınıza giriş yapın.
+rejected|Başvurunuz|Maalesef başvurunuz olumsuz sonuçlandı. Dolandırıcılık uyarısı: şirketimiz adaylardan asla para istemez.
+received|Application received|We received your application. We are unable to invite every applicant to an interview, but we will contact you either way.
+received|Application received|Thank you for applying. Unfortunately, we are only able to contact candidates selected for an interview.
+received|Application received|Thank you for applying. Unfortunately, because of the volume of applications, only successful candidates will be contacted.
+received|Application received|We have received your application. If you have not been contacted within 30 days, please consider that you have not been selected for an interview.
+received|Application received|We have received your application. If selected, you will receive an invitation to a video interview.
+received|Application received|We have received your application. Candidates who are not selected will be informed by email.
+received|Application received|We have received your application. Our interviews usually have two rounds, after which we make an offer.
+received|Application received|We have received your application. The recruiter will review it and, if there is a match, schedule an interview.
+received|Application received|We have received your application. We will let you know whether or not you have been selected.
+received|Application received|We have received your application. If you were rejected for another role before, that does not affect this application.
+received|Thank you for applying|Thank you for applying to Acme. We will review your application and we may contact you to schedule an interview.
+received|Thank you for applying|Thank you for applying to Acme. If we would like to move forward, we'll invite you to an interview.
+received|Thank you for applying|Thank you for applying to Acme. Selected candidates will be invited to an interview in February.
+received|Thank you for applying|Thank you for applying to Acme. Our process: application review, interview, job offer.
+received|Thank you for applying|Thank you for applying to Acme. We offer flexible working and a great package for this position.
+received|Thank you for applying|Thank you for applying to the internship. Interviews will be scheduled in March.
+received|Başvurunuz alındı|Başvurunuz için teşekkür ederiz. Uygun adaylarla mülakat planlanacaktır.
+received|Başvurunuz alındı|Başvurunuz alınmıştır. Mülakata davet edilmeniz halinde size bilgi verilecektir.
+received|Başvurunuz için teşekkür ederiz|Başvurunuz için teşekkür ederiz. Başvurunuzun olumlu değerlendirilmesi halinde mülakata davet edileceksiniz.
+received|Başvurunuz için teşekkür ederiz|Başvurunuz için teşekkür ederiz. Sadece uygun görülen adaylar ile iletişime geçilecektir.
+received|Başvurunuz için teşekkür ederiz|Başvurunuz için teşekkür ederiz. Seçilmeniz durumunda teklif aşamasına geçilecektir.
+received|Başvurunuz için teşekkür ederiz|Başvurunuz için teşekkür ederiz. Başvuru yoğunluğundan dolayı maalesef sadece kısa listeye kalan adaylarla görüşebiliyoruz.
+received|Başvurunuz için teşekkür ederiz|Başvurunuz için teşekkür ederiz. Başvurunuzun olumsuz sonuçlanması durumunda da size bilgi vereceğiz.
+interview|Next steps|If you are still interested, we would like to invite you to an interview next week.
+interview|Next steps|If you are available on Thursday, we can schedule the interview for 10:00.
+interview|Next steps|Your profile matches what we are looking for and we would like to schedule an interview.
+interview|Next steps|Only a few candidates were selected, and we are happy to invite you to an interview.
+interview|Next steps|Out of 500 applicants, you are one of the candidates selected for an interview.
+interview|Next steps|We have selected you for an interview. Please confirm your availability.
+interview|Next steps|You have been selected to interview with our CTO. Please choose a slot.
+interview|Next steps|Congratulations on being shortlisted! We will contact you by phone to schedule the interview.
+interview|Next steps|We will contact you tomorrow to schedule your interview.
+interview|Next steps|You passed the test! As a next step, we invite you to a technical interview. If you are successful, we will make you an offer.
+interview|Next steps|We'd like to invite you to an interview. If you need any adjustments, or need to change the date, let us know.
+interview|Next steps|We'd like to invite you to an interview; if you need to reschedule or cancel, please use the link in the invitation.
+interview|Next steps|Please schedule your interview using the link below. If none of the slots work, let us know. You can cancel or reschedule up to 24 hours before.
+interview|Next steps|We are moving you forward to the interview stage. Please book a time.
+interview|Next steps|I would like to have a call with you to discuss your application. Would tomorrow at 3pm work?
+interview|Next steps|Your interview has been scheduled. Fraud notice: we never ask for payment.
+interview|Next steps|We would like to invite you to an interview for the Fraud Analyst position.
+interview|Next steps|We would like to invite you to interview for the Payment Fraud team. Never hesitate to ask questions.
+interview|Next steps|Following the change in our schedule, we would like to invite you to an interview on Monday.
+interview|Updated invitation: Interview with Acme|This event has been updated. Interview with Acme, Monday 10:00. We look forward to your interview.
+interview|Re: Interview|Thanks for confirming. We were happy to receive your answer and your interview is confirmed for Tuesday at 14:00.
+interview|Interview|We are sorry we could not offer you an earlier date. Your interview is scheduled for 25 January.
+interview|Interview|Your interview will not be recorded. We would like to invite you to an interview on Friday.
+interview|Interview|We would like to invite you to an interview. Please note we do not offer sponsorship for this position.
+interview|Interview|We would like to invite you to an interview. We cannot guarantee you a job offer at this stage.
+interview|Interview|You are invited to an interview. This position is not eligible for relocation. Please note that no offer has been made yet.
+interview|Mülakat|Aday havuzumuzdan seçildiniz! Mülakat için pazartesi günü uygun musunuz?
+interview|Mülakat|Profilinizi uygun bulduk, sizi mülakata davet etmek isteriz.
+interview|Mülakat|Sadece sınırlı sayıda aday seçilmiştir; sizi mülakata davet ediyoruz.
+interview|Mülakat|Mülakata katılmak isterseniz aşağıdaki bağlantıdan randevu alabilirsiniz.
+interview|Mülakat|Uygun olursanız yarın saat 15:00'te mülakat yapmak istiyoruz.
+interview|Mülakat|Sizi mülakata davet ediyoruz. Mülakatın olumlu geçmesi halinde size iş teklifi sunulacaktır.
+interview|Mülakat|Sizi mülakata davet ediyoruz. Saati değiştirmek istemeniz durumunda bize yazabilirsiniz.
+interview|Mülakat|Ön görüşmeniz olumlu geçtiği için sizi teknik mülakata davet ediyoruz.
+offer|Offer|We have selected you for the role and would like to make you a job offer.
+offer|Offer|You were the best candidate and we are happy to offer you the position. If you accept, please sign by Friday.
+offer|Offer|We are delighted to offer you the role. After Friday we will have to offer it to another candidate.
+offer|Offer|We would like to offer you the position of Fraud Analyst.
+offer|Offer|We offer you the position of Data Analyst with a monthly salary of 45.000 TL.
+offer|Offer|Attached is your employment contract and offer letter. Only the signed version will be accepted.
+offer|Offer|Your job offer is ready to sign. If you would like to change your start date, contact us.
+offer|Offer|Your offer has been approved. We'll send the offer letter tomorrow.
+offer|Offer|We are pleased to offer you the internship. We are not able to offer accommodation.
+offer|Offer|We are pleased to offer you the position. The offer is only valid for successful completion of your degree.
+offer|Offer|Thank you for your time. We were pleased with your interviews and we offer you the job.
+offer|Offer|We know you were waiting for our decision: we'd love to offer you the Junior Developer role!
+offer|İş teklifi|Size iş teklifi sunmaktan mutluluk duyuyoruz. Teklifi kabul etmemeniz halinde lütfen bilgi veriniz.
+offer|İş teklifi|Sizi seçtik! İş teklifimizi ekte bulabilirsiniz.
+offer|İş teklifi|Seçilen aday oldunuz, size Junior Developer pozisyonu için teklif iletiyoruz.
+offer|İş teklifi|İş teklifimiz ektedir. Cuma gününe kadar yanıt alamazsak başka bir adaya teklif yapacağız.
+none|Interview feedback survey|How was your interview? Your feedback helps us improve. It takes 2 minutes.
+none|Action required: complete your application|You started an application but did not submit it. Finish your application today.
+none|Başvurunuzu tamamlayın|Başvurunuz yarım kaldı. Eksik bilgileri tamamlayarak başvurunuzu gönderebilirsiniz.
+none|Thank you for the interview|Thank you for interviewing with us today. We will get back to you with a decision next week.
+none|Mülakat sonrası|Bugün bizimle görüştüğünüz için teşekkür ederiz. Değerlendirme sonucunu önümüzdeki hafta ileteceğiz.
+none|Your interview has been rescheduled|Your interview was moved to Wednesday 14:00.
+none|Reference check|Please send us the contact details of two references by Monday.
+none|Career tips|Your guide to a better CV and tips for interviews on our blog.
+none|Your application is still under review|We are still reviewing applications and will update you soon.
+none|Başvurunuz değerlendiriliyor|Başvurunuz halen değerlendirme aşamasındadır. Sonuç hakkında bilgi vereceğiz.
+received|Application received|We have received your application. We will let you know whether or not you have been selected for an interview.
+received|Application received|Thank you for applying. We will inform you whether or not you have been shortlisted.
+received|Thanks for applying|Thank you for applying. We will email you whether you have been selected or not.
+rejected|Your application|Unfortunately, only shortlisted candidates have been contacted for interview, and you were not among them.
+rejected|Your application|Thank you for applying. Unfortunately, we can only offer interviews to a small number of qualified candidates and will not be taking your application forward.
+rejected|Your application|Unfortunately, as we can only interview a few of the many qualified candidates, we cannot offer you an interview.
+rejected|Your application|We received many applications and could only invite the most suitable candidates to an interview. Unfortunately, you were not one of them.
+rejected|Your application|Unfortunately we were not able to select all candidates and your profile was not retained.
+rejected|Your application|Unfortunately, we are unable to offer interviews to all applicants, and your application will not be progressed.
+rejected|Your application|Unfortunately, we are unable to offer all applicants an interview. Your application was not successful.
+rejected|Your application|Unfortunately, we cannot invite all candidates to interview. After careful review, your application has not been successful.
+rejected|Your application|Unfortunately we are unable to interview every candidate, and we have decided to pursue other applicants.
+rejected|Başvurunuz|Maalesef tüm adaylarla ilerleyemiyoruz. Başvurunuzu bu aşamada değerlendiremeyeceğiz.
+rejected|Başvurunuz|Maalesef tüm adaylarımıza olumlu dönüş yapamıyoruz. İlginiz için teşekkür ederiz.
+rejected|Başvurunuz|Maalesef her adaya olumlu yanıt veremiyoruz. Başvurunuz uygun bulunmamıştır.
+rejected|Başvurunuz|Maalesef sadece uygun adaylarla iletişime geçebiliyoruz ve başvurunuz uygun bulunmamıştır.
+rejected|Başvurunuz|Yoğun başvuru aldık. Maalesef yalnızca seçilen adaylarla mülakat yapabiliyoruz, bu aşamada sizinle ilerleyemiyoruz.
+interview|Next steps|We are happy to invite you to an interview. Only selected candidates reach this stage.
+interview|Next steps|Congratulations! As one of only 20 selected candidates, we would like to invite you to an interview.
+interview|Interview|We'd like to invite you to an interview. Only qualified candidates are invited to this stage.
+interview|Mülakat|Yalnızca 10 aday seçildi ve sizi mülakata davet etmek istiyoruz.
+interview|Interview|We would like to invite you to an interview. Unfortunately, we are not able to reimburse travel costs.
+interview|Interview|We would like to invite you to an interview. Unfortunately, I am on leave on Friday, so please pick another day.
+interview|Interview|Unfortunately, the slot you chose is taken. Please choose another time to schedule your interview.
+offer|Offer|We are pleased to offer you the Data Analyst position. Unfortunately, we cannot match your salary expectation.
+offer|İş teklifi|Size iş teklifi sunmaktan mutluluk duyarız. Maalesef maaş beklentinizi tam olarak karşılayamadık.
+interview|Mülakat|Sizi mülakata davet ediyoruz. Maalesef ofisimizde otopark bulunmamaktadır.
+offer|Offer|We are pleased to offer you the position! We were not able to offer the salary you asked for, but the package is competitive.
+offer|Offer|We are happy to offer you the job. This offer cannot be extended beyond Friday.
+offer|Offer|We are happy to offer you the position. The start date is not negotiable and we cannot make changes to the offer.
+offer|Offer|Congratulations! Please find the job offer attached. We cannot extend the offer deadline.
+offer|Offer|Your offer letter is attached. We have not offered this position to anyone else.

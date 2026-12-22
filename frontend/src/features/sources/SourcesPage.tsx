@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, AlertCircle, Plus } from "lucide-react";
+import { confirmAction } from "../../lib/confirm";
 import { SourceService, model, type YouthallInfo } from "../../lib/api";
+import { errText } from "../../lib/errors";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
@@ -17,9 +19,11 @@ import { cn } from "../../lib/cn";
 
 interface Props {
   progress: model.FetchProgress;
+  /** On screen: the inbox and settings may have changed what is shown here. */
+  active: boolean;
 }
 
-export function SourcesPage({ progress }: Props) {
+export function SourcesPage({ progress, active }: Props) {
   const t = useT();
   const [rows, setRows] = useState<model.SourceStatus[]>([]);
   const [error, setError] = useState("");
@@ -34,11 +38,11 @@ export function SourcesPage({ progress }: Props) {
         setRows(r ?? []);
         setError("");
       })
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errText(e)));
   }, []);
 
   // Reload on mount and after every company finishes (progress.done moves).
-  useEffect(load, [load, progress.done, progress.running]);
+  useEffect(load, [load, progress.done, progress.running, active]);
 
   useEffect(() => {
     SourceService.YouthallStatus()
@@ -55,22 +59,22 @@ export function SourcesPage({ progress }: Props) {
   const changeHours = (v: string) => {
     const n = Number(v);
     setHours(n);
-    SourceService.SetAutoRefreshHours(n).catch((e) => setError(String(e)));
+    SourceService.SetAutoRefreshHours(n).catch((e) => setError(errText(e)));
   };
 
   const toggle = (slug: string, enabled: boolean) =>
     SourceService.SetSourceEnabled(slug, enabled)
       .then(load)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errText(e)));
 
-  const remove = (r: model.SourceStatus) => {
-    if (!window.confirm(t("sources.page.confirmRemove", { name: r.company.name }))) return;
+  const remove = async (r: model.SourceStatus) => {
+    if (!(await confirmAction(t("sources.page.confirmRemove", { name: r.company.name }), t("common.delete")))) return;
     SourceService.RemoveCompany(r.company.slug)
       .then(load)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errText(e)));
   };
 
-  const start = (fn: () => Promise<void>) => fn().catch((e) => setError(String(e)));
+  const start = (fn: () => Promise<void>) => fn().catch((e) => setError(errText(e)));
 
   const running = progress.running;
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
@@ -186,7 +190,7 @@ export function SourcesPage({ progress }: Props) {
       <Separator />
 
       <ScrollArea className="flex-1">
-        <Watchlist refreshKey={`${progress.done}:${progress.running}`} />
+        <Watchlist refreshKey={`${progress.done}:${progress.running}:${active}`} />
         {groups
           .filter((g) => g.rows.length > 0)
           .map((g) => (

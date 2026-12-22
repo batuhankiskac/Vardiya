@@ -32,6 +32,9 @@ type Task struct {
 	// beyond the schema). A failure triggers the single repair retry.
 	Validate func(json.RawMessage) error
 	NoCache  bool
+	// Fresh skips a cached answer but still stores the new one: the user asked
+	// for a new result ("regenerate"), not for the same reply again.
+	Fresh bool
 	// Attempts overrides Manager.MaxAttempts for this task (0 = default).
 	Attempts int
 }
@@ -58,6 +61,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	entries map[string]*entry
+	gen     int // counts Invalidate calls
 }
 
 // NewManager builds a manager over the store and key store.
@@ -96,6 +100,7 @@ func (m *Manager) Keys() KeyStore { return m.keys }
 func (m *Manager) Invalidate(id string) {
 	m.mu.Lock()
 	delete(m.entries, id)
+	m.gen++
 	m.mu.Unlock()
 }
 
@@ -105,6 +110,7 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 		m.mu.Unlock()
 		return e, nil
 	}
+	gen := m.gen
 	m.mu.Unlock()
 	cfg, err := m.store.Provider(ctx, id)
 	if err != nil {
@@ -128,7 +134,9 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	if existing, ok := m.entries[id]; ok {
 		return existing, nil // lost a race: keep one semaphore per provider
 	}
-	m.entries[id] = e
+	if m.gen == gen { // else the config or key read above may be outdated
+		m.entries[id] = e
+	}
 	return e, nil
 }
 
@@ -224,7 +232,7 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 	}
 
 	key := CacheKey(t.Name, t.PromptVersion, providerID, req.Model, cacheInput(req))
-	if !t.NoCache {
+	if !t.NoCache && !t.Fresh {
 		if body, ok, err := m.store.CacheGet(ctx, key); err == nil && ok {
 			var cached Response
 			if json.Unmarshal([]byte(body), &cached) == nil {
@@ -241,7 +249,8 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 	}
 	if !t.NoCache {
 		if b, err := json.Marshal(resp); err == nil {
-			_ = m.store.CachePut(ctx, key, t.Name, string(b))
+			// The answer is paid for: keep it even when the app is closing.
+			_ = m.store.CachePut(context.WithoutCancel(ctx), key, t.Name, string(b))
 		}
 	}
 	return resp, nil
@@ -263,6 +272,9 @@ func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request)
 		return resp, err
 	}
 	if len(req.Schema) == 0 {
+		if resp.Truncated && strings.TrimSpace(resp.Text) == "" {
+			return resp, PermanentItem(i18n.NewError("llm.err.truncated"))
+		}
 		return resp, nil
 	}
 	raw, verr := m.check(resp.Text, req.Schema, t)
@@ -274,13 +286,22 @@ func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request)
 	repair := send
 	repair.User = send.User + "\n\nYour previous reply was rejected: " + verr.Error() +
 		"\nPrevious reply:\n" + clip(resp.Text, 4000) + "\n\nReply again with ONLY the corrected JSON object."
+	if resp.Truncated { // nothing to correct: it needs more room
+		repair = send
+		if repair.MaxTokens > 0 {
+			repair.MaxTokens *= 2
+		}
+	}
 	resp2, err := m.call(ctx, e, t, repair)
 	if err != nil {
 		return resp2, fmt.Errorf("repair failed: %w (first problem: %v)", err, verr)
 	}
 	raw, verr2 := m.check(resp2.Text, req.Schema, t)
+	if verr2 != nil && resp2.Truncated {
+		return resp2, PermanentItem(i18n.NewError("llm.err.truncated"))
+	}
 	if verr2 != nil {
-		return resp2, Permanent(fmt.Errorf("invalid structured output after repair: %w", verr2))
+		return resp2, PermanentItem(fmt.Errorf("invalid structured output after repair: %w", verr2))
 	}
 	resp2.JSON = raw
 	resp2.Usage.In += resp.Usage.In
@@ -392,8 +413,9 @@ func (m *Manager) TestConnection(ctx context.Context, providerID, modelOverride 
 	if err != nil {
 		return Response{}, err
 	}
-	// A test should fail fast: one attempt.
+	// A test should fail fast: one attempt. The token limit leaves room for a
+	// model that reasons before it answers.
 	return m.RunOn(ctx, providerID, Task{Name: "test", NoCache: true, Class: ClassBulk, Attempts: 1}, Request{
-		Model: firstNonEmpty(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 16, Timeout: 60 * time.Second,
+		Model: firstNonEmpty(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 1024, Timeout: 60 * time.Second,
 	})
 }

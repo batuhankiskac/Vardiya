@@ -2,6 +2,7 @@ package webfetch
 
 import (
 	"html"
+	"regexp"
 	"strings"
 	"time"
 
@@ -20,7 +21,7 @@ func RawFromJobPosting(jp JobPostingLD, pageURL, text string) sources.RawJob {
 	}
 	raw := sources.RawJob{
 		SourceID: id, URL: pageURL, ApplyURL: pageURL, Title: jp.Title,
-		DescriptionHTML: jp.Description, PostedAt: LDTime(jp.DatePosted), DeadlineAt: LDTime(jp.ValidThrough),
+		DescriptionHTML: jp.Description, PostedAt: LDTime(jp.DatePosted), DeadlineAt: Deadline(jp.ValidThrough),
 		SalaryText: jp.SalaryText, EmploymentHint: EmploymentHint(jp.Employment),
 	}
 	if strings.TrimSpace(raw.DescriptionHTML) == "" {
@@ -89,10 +90,27 @@ func EmploymentHint(vals []string) model.EmploymentType {
 	return ""
 }
 
+// reWholeDay: midnight, or the last minute without a real zone, stands for a
+// whole day.
+var reWholeDay = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[T ](00:00(:00(\.0+)?)?(Z|[+-]\d{2}:?\d{2})?|23:59(:\d{2}(\.\d+)?)?(Z|\+00:?00)?)$`)
+
+// Deadline is LDTime for the last day of a posting: such a value becomes the
+// bare date (midnight UTC), which collect.Normalize moves to the end of that day.
+func Deadline(s string) string {
+	if m := reWholeDay.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
+		s = m[1]
+	}
+	return LDTime(s)
+}
+
 // LDTime converts a schema.org date or datetime to model.TimeFormat ("" if unparsable).
 func LDTime(s string) string {
 	s = strings.TrimSpace(s)
-	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02"} {
+	if len(s) > 10 && s[10] == ' ' {
+		s = s[:10] + "T" + s[11:]
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05Z0700", "2006-01-02T15:04Z07:00", "2006-01-02T15:04Z0700",
+		"2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02"} {
 		if t, err := time.Parse(layout, s); err == nil {
 			return model.FormatTime(t)
 		}

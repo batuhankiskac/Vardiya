@@ -7,7 +7,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
 import { formatDateTime, relativeTime } from "../../lib/format";
-import { sourceLabels, stateLabels } from "../../lib/labels";
+import { label, sourceLabels, stateLabels } from "../../lib/labels";
 import { MatchEdge } from "../../components/MatchMeter";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
@@ -268,7 +268,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
         <div className="flex min-w-0 gap-x-3 truncate text-[12px] text-muted">
           <span className="text-ink">{m.company}</span>
           {m.city && <span>{m.city}</span>}
-          <span>{sourceLabels[m.source] ?? m.source}</span>
+          <span>{label(sourceLabels, m.source)}</span>
           {m.deadline && <span>{t("today.match.deadline", { date: formatDateTime(m.deadline) })}</span>}
         </div>
         {m.verdict && <div className="mt-0.5 max-w-[72ch] text-[12px] text-subtle">{m.verdict}</div>}
@@ -522,7 +522,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
                     <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-0.5 text-[12px]" aria-label={t("today.since.bySource")}>
                       {(since.bySource ?? []).map((s) => (
                         <li key={s.source} className="flex gap-1.5">
-                          <span className="text-muted">{sourceLabels[s.source] ?? s.source}</span>
+                          <span className="text-muted">{label(sourceLabels, s.source)}</span>
                           <span className="font-semibold">{s.count}</span>
                         </li>
                       ))}

@@ -78,11 +78,29 @@ var (
 	reHNRemote   = regexp.MustCompile(`\bremote\b`)
 	reHNOnsite   = regexp.MustCompile(`\bon[- ]?site\b`)
 	reHNHybrid   = regexp.MustCompile(`\bhybrid\b`)
+	reHNNoIntern = regexp.MustCompile(`\b(no|not|cannot|can't|don't|aren't|unable)\b([^.!?;|,]{0,40}?)\b(interns?|internships?)\b( welcome)?`)
+	// reHNOther: the negation before it is about something else.
+	reHNOther    = regexp.MustCompile(`\b(but|remote|wait|only|just|needed|requires?|degree)\b`)
+	reHNPart     = regexp.MustCompile(`:| [-–—] `)
 	reHNIntern   = regexp.MustCompile(`\b(intern|interns|internship|internships|summer analyst|co-op)\b`)
 	reHNTags     = regexp.MustCompile(`(?s)<[^>]*>`)
 	reHNParaSplt = regexp.MustCompile(`(?i)<p>`)
 	reHNJobWord  = regexp.MustCompile(`(?i)\b(full[- ]?time|part[- ]?time|contract|visa|salary)\b`)
 )
+
+// dropNoInterns removes "we do not hire interns" from folded text.
+func dropNoInterns(s string) string {
+	return reHNNoIntern.ReplaceAllStringFunc(s, func(m string) string {
+		if cut := reHNPart.FindAllStringIndex(m, -1); cut != nil {
+			i := cut[len(cut)-1][1] // "no recruiters - no interns"
+			return m[:i] + dropNoInterns(m[i:])
+		}
+		if reHNOther.MatchString(m) || strings.HasSuffix(m, " welcome") {
+			return m
+		}
+		return " "
+	})
+}
 
 // ParseHNComment extracts a job from one top-level comment of a hiring
 // thread. It returns false for comments that do not follow the
@@ -130,8 +148,8 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 			title = others[0]
 		}
 	}
-	if len(title) > 160 {
-		title = strings.TrimSpace(title[:160]) + "…"
+	if r := []rune(title); len(r) > 160 {
+		title = strings.TrimSpace(string(r[:160])) + "…"
 	}
 	plain := strings.Join(strings.Fields(html.UnescapeString(reHNTags.ReplaceAllString(cm.Text, " "))), " ")
 	rj := RawJob{
@@ -145,14 +163,14 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 		PostedAt:        timeFrom(cm.CreatedAt),
 	}
 	switch {
-	case reHNRemote.MatchString(foldedLine):
+	case reHNRemote.MatchString(textnorm.StripNotRemote(foldedLine)):
 		rj.RemoteHint = model.RemoteRemote
 	case reHNHybrid.MatchString(foldedLine):
 		rj.RemoteHint = model.RemoteHybrid
 	case reHNOnsite.MatchString(foldedLine):
 		rj.RemoteHint = model.RemoteOnsite
 	}
-	if reHNIntern.MatchString(textnorm.Fold(firstRunes(plain, 500))) {
+	if reHNIntern.MatchString(dropNoInterns(textnorm.Fold(firstRunes(plain, 500)))) {
 		rj.EmploymentHint = model.EmploymentInternship
 	}
 	return rj, true

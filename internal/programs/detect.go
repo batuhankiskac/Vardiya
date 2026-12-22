@@ -45,9 +45,9 @@ var applyLabels = map[string]bool{
 func DetectOpen(doc, pageURL string, now time.Time) Detection {
 	for _, b := range webfetch.LDBlocks(doc) {
 		if v, ok := b["validThrough"].(string); ok && v != "" {
-			if end := model.ParseTime(webfetch.LDTime(v)); !end.IsZero() {
-				if len(strings.TrimSpace(v)) == 10 {
-					end = end.Add(24 * time.Hour) // a bare date is valid through that whole day
+			if end := model.ParseTime(webfetch.Deadline(v)); !end.IsZero() {
+				if end.Equal(end.Truncate(24 * time.Hour)) {
+					end = end.Add(24 * time.Hour) // a date is valid through that whole day
 				}
 				if end.After(now) {
 					return Detection{Status: StatusOpen, ApplyURL: ldURL(b), Signal: "validThrough"}
@@ -57,11 +57,11 @@ func DetectOpen(doc, pageURL string, now time.Time) Detection {
 		}
 	}
 	link, closedText := scanPage(doc, pageURL)
+	if closedText { // before the link: a site header keeps its "Başvur" button
+		return Detection{Status: StatusClosed, Signal: "başvuru kapalı ifadesi"}
+	}
 	if link != "" {
 		return Detection{Status: StatusOpen, ApplyURL: link, Signal: "Başvur bağlantısı"}
-	}
-	if closedText {
-		return Detection{Status: StatusClosed, Signal: "başvuru kapalı ifadesi"}
 	}
 	for _, b := range webfetch.LDBlocks(doc) {
 		if offers, ok := b["offers"].([]any); ok {

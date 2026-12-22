@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Building2, Check, ExternalLink, FolderOpen, Loader2, MessageSquareText, Send, Sparkles, Download, Undo2 } from "lucide-react";
 import { Events } from "@wailsio/runtime";
 import { ApplyProgress, ApplyService, JobService, SystemService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
@@ -21,6 +21,7 @@ import { CompanyDialog } from "../insights/CompanyDialog";
 import { ExportTab } from "./ExportTab";
 import { variantLabel } from "./shared";
 
+type Section = "cv" | "letter" | "answers";
 type Tab = "cv" | "letter" | "answers" | "keywords" | "ats" | "export";
 
 const open = (url: string) => url && SystemService.OpenURL(url).catch((e) => console.error(e));
@@ -29,6 +30,8 @@ const statusKey = { draft: "applications.list.statusDraft", ready: "applications
 
 interface Props {
   jobId: number;
+  /** The applications screen is the one shown. */
+  active: boolean;
   onBack: () => void;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
@@ -49,14 +52,24 @@ function useApplyProgress(jobId: number): ApplyProgressData | null {
   return p;
 }
 
-export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
+/** Generations and rewrites in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
+const generating = new Map<number, { promise: Promise<apply.View | null>; part: Section | "all" }>();
+
+export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
   const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
   const [view, setView] = useState<apply.View | null | undefined>(undefined);
   const [status, setStatus] = useState<ApplyStatus | null>(null);
   const [tab, setTab] = useState<Tab>("cv");
-  const [epoch, setEpoch] = useState(0);
+  // Bumped per section when it is regenerated, which remounts only that tab: the
+  // others keep text typed in the meantime.
+  const [epochs, setEpochs] = useState({ cv: 0, letter: 0, answers: 0 });
+  const pendingCv = useRef<(() => Promise<unknown>) | null>(null);
+  const pendingLetter = useRef<(() => Promise<unknown>) | null>(null);
+  const pendingAnswers = useRef<(() => Promise<unknown>) | null>(null);
   const [busy, setBusy] = useState(false);
+  const shown = useRef(jobId);
+  shown.current = jobId;
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [lang, setLang] = useState("");
@@ -64,11 +77,26 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   const [dialog, setDialog] = useState<"interview" | "company" | null>(null);
   const progress = useApplyProgress(jobId);
 
+  // Leaving the screen (or switching jobs) within the autosave delay must not drop the last edit.
+  useEffect(
+    () => () => {
+      for (const p of [pendingCv, pendingLetter, pendingAnswers]) {
+        p.current?.().catch((e) => console.error(e));
+        p.current = null;
+      }
+    },
+    [jobId],
+  );
+
   useEffect(() => {
     setView(undefined);
     setJob(null);
     setError("");
     setMsg("");
+    setBusy(false);
+    // A generation started before the screen was left is still running: show it.
+    const running = generating.get(jobId);
+    if (running) run(running.promise, running.part);
     JobService.GetJob(jobId).then((j) => {
       setJob(j);
       setLang(j.language === "tr" ? "tr" : "en");
@@ -85,34 +113,62 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
   const adopt = useCallback((v: apply.View | null) => {
     if (v) setView(v);
   }, []);
-  const replace = useCallback((v: apply.View | null) => {
+
+  // The profile and the settings may have changed while another screen was open.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      ApplyService.Status().then(setStatus).catch(() => {});
+      const idle = () => !generating.has(jobId) && ![pendingCv, pendingLetter, pendingAnswers].some((p) => p.current);
+      if (idle()) ApplyService.Get(jobId).then((v) => idle() && adopt(v)).catch(() => {});
+    }
+    wasActive.current = active;
+  }, [active, jobId, adopt]);
+  const replace = useCallback((v: apply.View | null, section?: Section) => {
     if (v) {
       setView(v);
-      setEpoch((e) => e + 1);
+      setEpochs((e) => (section ? { ...e, [section]: e[section] + 1 } : { cv: e.cv + 1, letter: e.letter + 1, answers: e.answers + 1 }));
       setMsg((v.warnings ?? []).join(" "));
     }
   }, []);
 
-  const run = (p: Promise<apply.View | null>, replaceAll: boolean) => {
+  const run = (p: Promise<apply.View | null>, regenerated?: Section | "all") => {
+    const here = () => shown.current === jobId; // the screen may show another job by then
     setBusy(true);
     setError("");
     setMsg("");
     p.then((v) => {
-      replaceAll ? replace(v) : adopt(v);
+      if (!here()) return;
+      regenerated ? replace(v, regenerated === "all" ? undefined : regenerated) : adopt(v);
       onChanged();
     })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .catch((e) => here() && setError(errText(e)))
+      .finally(() => here() && setBusy(false));
   };
 
-  const generate = () => run(ApplyService.Generate(jobId, lang, note), true);
+  /** Runs a model call that must survive leaving the screen. */
+  const track = (call: Promise<apply.View | null>, part: Section | "all") => {
+    const promise = Promise.resolve(call).finally(() => generating.delete(jobId));
+    generating.set(jobId, { promise, part });
+    run(promise, part);
+  };
 
-  const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s), false);
+  const generate = () => {
+    if (!generating.has(jobId)) track(ApplyService.Generate(jobId, lang, note), "all");
+  };
+
+  const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
+
+  /** Stores edits that still wait for the autosave; Go renders from the stored package. */
+  const flush = async () => {
+    for (const p of [pendingCv, pendingLetter, pendingAnswers]) await p.current?.();
+  };
 
   const savePDF = () => {
     setBusy(true);
     setError("");
-    ApplyService.SavePDF(jobId)
+    flush()
+      .then(() => ApplyService.SavePDF(jobId))
       .then((path) => {
         if (path) setMsg(t("applications.pkg.pdfSaved", { path }));
         onChanged();
@@ -121,7 +177,7 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
       .finally(() => setBusy(false));
   };
 
-  const reveal = () => ApplyService.RevealFolder(jobId).catch((e) => setError(errText(e)));
+  const reveal = () => flush().then(() => ApplyService.RevealFolder(jobId)).catch((e) => setError(errText(e)));
 
   const title = job ? `${job.company}: ${job.title}` : t("applications.pkg.title");
   const j = view?.job ?? (job ? { url: job.url, applyUrl: job.applyUrl } : null);
@@ -159,8 +215,8 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
               <Building2 size={12} />
               {t("applications.pkg.company")}
             </Button>
-            <InterviewDialog jobId={jobId} title={title} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
-            <CompanyDialog jobId={jobId} open={dialog === "company"} onClose={() => setDialog(null)} />
+            <InterviewDialog key={`interview-${jobId}`} jobId={jobId} title={title} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} onOpenProfile={onOpenProfile} />
+            <CompanyDialog key={`company-${jobId}`} jobId={jobId} open={dialog === "company"} onClose={() => setDialog(null)} />
           </>
         )}
         {view && j?.url && (
@@ -329,13 +385,13 @@ export function PackageScreen({ jobId, onBack, onOpenProfile, onOpenSettings, on
       )}
       <div className="flex min-h-0 flex-1">
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
-          <CvTab key={"cv" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "cv", ""), true)} />
+          <CvTab key={"cv" + epochs.cv} pending={pendingCv} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
-          <LetterTab key={"l" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => run(ApplyService.Regenerate(jobId, "letter", n), true)} />
+          <LetterTab key={"l" + epochs.letter} pending={pendingLetter} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
-          <AnswersTab key={"a" + epoch} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => run(ApplyService.Regenerate(jobId, "answers", ""), true)} />
+          <AnswersTab key={"a" + epochs.answers} pending={pendingAnswers} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />

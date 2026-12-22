@@ -50,6 +50,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
       <PackageScreen
         key={jobId}
         jobId={jobId}
+        active={active}
         onBack={() => onOpen(null)}
         onOpenProfile={onOpenProfile}
         onOpenSettings={onOpenSettings}

@@ -328,8 +328,9 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	}
 	var res Result
 	seen := map[string]bool{}
-	var fresh []int
+	var fresh, retry []int
 	queries := queriesOr(req.Company, secretCVDefaultQueries...)
+	read, missing := 0, error(nil)
 	for _, q := range queries {
 		path, ok := secretCVListPath(q)
 		if !ok {
@@ -339,12 +340,18 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 		if errors.Is(err, ErrBoardNotFound) && len(queries) > 1 {
 			// A profile-derived city page may not exist on the site: skip it
 			// instead of failing the whole source.
+			missing = err
 			continue
 		}
 		if err != nil {
 			return Result{}, err
 		}
-		for _, card := range parseSecretCVList(string(body)) {
+		read++
+		cards := parseSecretCVList(string(body))
+		if len(cards) == 0 && path == secretCVDefaultQueries[0] {
+			return Result{}, errNoList // the general listing is never empty
+		}
+		for _, card := range cards {
 			if seen[card.ID] {
 				continue
 			}
@@ -358,7 +365,7 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 				LocationText: card.Location,
 			}
 			known := req.Known[rj.SourceID]
-			matches := MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText)
+			matches := MatchKeywords(req.Company.Keywords, rj.Title) // as the collector does
 			if !known && matches {
 				if len(fresh) >= limit {
 					// Keep beyond-cap new postings out of the listing: if they
@@ -367,11 +374,16 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 					continue
 				}
 				fresh = append(fresh, len(res.Jobs))
+			} else if matches && req.Thin[rj.SourceID] {
+				retry = append(retry, len(res.Jobs))
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
 	}
-	for n, i := range fresh {
+	if read == 0 && missing != nil {
+		return Result{}, missing // no page at all: the site changed
+	}
+	for n, i := range withRetries(fresh, retry, limit) {
 		if n >= limit {
 			break
 		}

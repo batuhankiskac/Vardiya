@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FileUp, Loader2, Mail } from "lucide-react";
 import { EmailService, emailimport, type EmailAddSummary, type EmailPreview } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -43,6 +43,11 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   const [preview, setPreview] = useState<EmailPreview | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [result, setResult] = useState<EmailAddSummary | null>(null);
+  const [text, setText] = useState(""); // pasted mail; survives a look at the other tab
+  // A mailbox check that ended after the dialog was closed: the mailbox position
+  // has moved on, so this is the only time these jobs are offered.
+  const [late, setLate] = useState<EmailPreview | null>(null);
+  const run = useRef(0); // ignores the result of a cancelled request
 
   const reset = useCallback(() => {
     setPreview(null);
@@ -52,6 +57,9 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   }, []);
 
   const close = () => {
+    run.current++;
+    setBusy("");
+    setText("");
     reset();
     onClose();
   };
@@ -63,27 +71,41 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
     setError("");
   };
 
+  useEffect(() => {
+    if (!open || !late || preview || result || busy) return;
+    show(late);
+    setLate(null);
+  }, [open, late, preview, result, busy]);
+
+  const readMailbox = (job: Promise<EmailPreview>) => {
+    const my = run.current + 1; // read's number for this check
+    read(job);
+    job.then((p) => my !== run.current && (p.candidates ?? []).length > 0 && setLate((l) => (l ? ({ ...p, messages: l.messages + p.messages, candidates: [...(l.candidates ?? []), ...(p.candidates ?? [])] } as EmailPreview) : p))).catch(() => {});
+  };
+
   const read = (job: Promise<EmailPreview>) => {
+    const my = ++run.current;
     setBusy("read");
     setError("");
-    job.then(show)
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(""));
+    job.then((p) => my === run.current && show(p))
+      .catch((e) => my === run.current && setError(errText(e)))
+      .finally(() => my === run.current && setBusy(""));
   };
 
   const add = () => {
     if (!preview) return;
     const items = (preview.candidates ?? []).filter((c) => picked.has(c.key));
     if (items.length === 0) return;
+    const my = ++run.current;
     setBusy("add");
     setError("");
     EmailService.AddCandidates(items)
       .then((r) => {
-        setResult(r);
         if (r.created > 0) onAdded();
+        if (my === run.current) setResult(r);
       })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(""));
+      .catch((e) => my === run.current && setError(errText(e)))
+      .finally(() => my === run.current && setBusy(""));
   };
 
   const candidates = preview?.candidates ?? [];
@@ -105,9 +127,9 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
           />
 
           {tab === "file" ? (
-            <FileTab busy={busy === "read"} onRead={read} onError={setError} />
+            <FileTab text={text} setText={setText} busy={busy === "read"} onRead={read} onError={setError} />
           ) : (
-            <ImapTab busy={busy === "read"} onRead={read} onError={setError} />
+            <ImapTab busy={busy === "read"} onRead={readMailbox} onError={setError} />
           )}
 
           {error && <div className="selectable text-[13px] text-risk">{error}</div>}
@@ -192,15 +214,21 @@ function CandidateRow({ c, checked, onChange }: { c: emailimport.Candidate; chec
   );
 }
 
-function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise<EmailPreview>) => void; onError: (m: string) => void }) {
+function FileTab({ text, setText, busy, onRead, onError }: { text: string; setText: (s: string) => void; busy: boolean; onRead: (p: Promise<EmailPreview>) => void; onError: (m: string) => void }) {
   const t = useT();
-  const [text, setText] = useState("");
   const [over, setOver] = useState(false);
+  const [tooBig, setTooBig] = useState<string[]>([]); // files left out of the last drop
+
+  const read = (p: Promise<EmailPreview>) => {
+    setTooBig([]);
+    onRead(p);
+  };
 
   const readFiles = async (files: File[]) => {
     const ok = files.filter((f) => f.size <= MAX_FILE);
     if (ok.length === 0) return onError(t("inbox.email.tooBig"));
-    onRead(Promise.all(ok.map(fileToBase64)).then((b) => EmailService.ParseFiles(b)));
+    read(Promise.all(ok.map(fileToBase64)).then((b) => EmailService.ParseFiles(b)));
+    setTooBig(files.filter((f) => f.size > MAX_FILE).map((f) => f.name));
   };
 
   return (
@@ -223,11 +251,16 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
       >
         <Mail size={18} className="text-subtle" />
         <span>{t("inbox.email.drop")}</span>
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => onRead(EmailService.PickFiles())}>
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => read(EmailService.PickFiles())}>
           <FileUp size={12} />
           {t("inbox.email.pickFile")}
         </Button>
       </div>
+      {tooBig.length > 0 && (
+        <div className="text-[13px] text-warning">
+          {tooBig.join(", ")}: {t("inbox.email.tooBig")}
+        </div>
+      )}
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -237,7 +270,7 @@ function FileTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         className="selectable w-full resize-y rounded-sm border border-grid-strong/70 bg-field px-2 py-1.5 text-[13px] text-fg placeholder:text-subtle focus:border-lacivert"
       />
       <div className="flex justify-end">
-        <Button variant="outline" disabled={busy || !text.trim()} onClick={() => onRead(EmailService.ParseText(text))}>
+        <Button variant="outline" disabled={busy || !text.trim()} onClick={() => read(EmailService.ParseText(text))}>
           {busy && <Loader2 size={13} className="animate-spin" />}
           {t("inbox.email.read")}
         </Button>

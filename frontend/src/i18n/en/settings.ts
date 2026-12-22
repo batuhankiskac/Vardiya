@@ -158,6 +158,8 @@ export default {
     autoWeekly: "Automatic backup set to weekly.",
     importReady: "The backup is ready to import.",
     resetReady: "The database is ready to reset.",
+    changeReady: "An import or a reset is ready.",
+    pendingShort: "The change applies when you close and reopen the app.",
     pendingHint: "The change applies when you close and reopen the app. Automatic backup of the previous data: {path}",
     quitNow: "Close the app now",
     export: "Export",

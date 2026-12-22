@@ -11,6 +11,7 @@ import (
 
 var (
 	reFence         = regexp.MustCompile("(?s)```(?:json|JSON)?\\s*(.*?)```")
+	reThink         = regexp.MustCompile(`(?s)^\s*<think>.*?</think>`)
 	reTrailingComma = regexp.MustCompile(`,\s*([}\]])`)
 )
 
@@ -18,9 +19,16 @@ var (
 // accepts bare JSON, JSON inside ``` fences, or JSON surrounded by prose, and
 // tolerates trailing commas. It returns the JSON bytes or an error.
 func ExtractJSON(text string) (json.RawMessage, error) {
-	text = strings.TrimSpace(text)
+	// Reasoning in the reply may hold drafts of the answer.
+	text = strings.TrimSpace(reThink.ReplaceAllString(text, ""))
 	if text == "" {
 		return nil, errors.New("empty response")
+	}
+	// Some chat templates open the think block in the prompt.
+	if i := strings.LastIndex(text, "</think>"); i >= 0 {
+		if raw, err := ExtractJSON(text[i+len("</think>"):]); err == nil {
+			return raw, nil
+		}
 	}
 	var candidates []string
 	candidates = append(candidates, text)

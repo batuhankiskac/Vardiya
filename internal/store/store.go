@@ -14,6 +14,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"fmt"
 	"io/fs"
@@ -21,7 +22,10 @@ import (
 	"strconv"
 	"strings"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+
+	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 //go:embed migrations/*.sql
@@ -30,12 +34,44 @@ var migrationFS embed.FS
 // Store wraps the database handle.
 type Store struct {
 	db *sql.DB
+	// HomeCountry returns the profile's country for filters that name none (set
+	// by main; nil in tests). It must not use the database.
+	HomeCountry func() string
+}
+
+func init() {
+	// vardiya_fold(text) is textnorm.Fold, because LIKE only folds ASCII case.
+	// vardiya_key(text) is textnorm.Key: folded words separated by one space.
+	// vardiya_employer(company) is EmployerSlug, vardiya_feed(ats) is '1' for a
+	// source with postings of many employers under one company slug.
+	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key,
+		"vardiya_employer": EmployerSlug, "vardiya_feed": func(ats string) string {
+			if manyEmployers(model.ATS(ats)) {
+				return "1"
+			}
+			return "0"
+		}} {
+		sqlite.MustRegisterDeterministicScalarFunction(name, 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+			switch v := args[0].(type) {
+			case string:
+				return fn(v), nil
+			case []byte:
+				return fn(string(v)), nil
+			}
+			return "", nil
+		})
+	}
+}
+
+// URIPath escapes a file path for a SQLite "file:" URI.
+func URIPath(p string) string {
+	return strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(p)
 }
 
 // Open opens (creating if needed) the database at path and migrates it.
 // Use ":memory:" for tests.
 func Open(path string) (*Store, error) {
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
+	dsn := "file:" + URIPath(path) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	if path != ":memory:" {
 		dsn += "&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)"
 	}

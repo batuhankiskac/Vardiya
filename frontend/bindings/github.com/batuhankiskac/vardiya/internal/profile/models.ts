@@ -213,6 +213,12 @@ export interface Issue {
 export interface LabelEdit {
     "key": string;
     "text": string;
+
+    /**
+     * Base is the text that was translated; the key is only a position and
+     * may meanwhile name another entry ("" is not checked).
+     */
+    "base": string;
 }
 
 /**

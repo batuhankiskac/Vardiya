@@ -74,12 +74,15 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   const [firstActive, setFirstActive] = useState(false);
   const beforeNext = useRef<BeforeNext | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // Preferences picked but not saved yet: going back a step keeps them.
+  const prefsDraft = useRef<Partial<profile.Preferences>>({});
 
   useEffect(() => {
     if (open) {
       setStep(0);
       setChanged(false);
       setAutoStart(false);
+      prefsDraft.current = {};
     }
   }, [open]);
 
@@ -142,13 +145,14 @@ export function Onboarding({ open, fetch, onClose }: Props) {
             <CvStep
               onProviderChanged={() => setChanged(true)}
               onProfileSaved={profileSaved}
+              setBeforeNext={(f) => (beforeNext.current = f)}
               onAccepted={() => {
                 profileSaved();
                 goStep(2);
               }}
             />
           )}
-          {step === 2 && <PrefsStep setBeforeNext={(f) => (beforeNext.current = f)} onSaved={profileSaved} />}
+          {step === 2 && <PrefsStep draft={prefsDraft} setBeforeNext={(f) => (beforeNext.current = f)} onSaved={profileSaved} />}
           {step === 3 && <FirstJobsStep fetch={fetch} autoStart={autoStart} onStarted={() => setAutoStart(false)} onActive={setFirstActive} />}
         </div>
         <div className="mt-4 flex shrink-0 items-center justify-between border-t border-grid pt-3">
@@ -213,7 +217,7 @@ function Welcome() {
 }
 
 /** Provider setup: subscription CLIs first, else an API key form. Routes both bulk and quality tasks to the choice. */
-function ProviderSetup({ onChanged }: { onChanged: () => void }) {
+function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
   const t = useT();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [adding, setAdding] = useState("");
@@ -240,7 +244,6 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
   const route = async (id: string, modelName: string) => {
     await SettingsService.SetRoute("bulk", id, modelName);
     await SettingsService.SetRoute("quality", id, modelName);
-    onChanged();
     await load();
   };
 
@@ -257,8 +260,10 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
       }
       if (!p) throw new Error(t("onboarding.provider.addFailed"));
       await route(p.id, p.model);
-      const r = await SettingsService.TestProvider(p.id, p.model);
+      // The panel closes only after a good test, so that a failure stays readable.
+      const r = await SettingsService.TestProvider(p.id, p.model).catch((e) => ({ ok: false, message: errText(e) }));
       setNote(r.ok ? t("onboarding.provider.ready", { name: p.name, message: r.message }) : t("onboarding.provider.testFailed", { name: p.name, message: r.message }));
+      onChanged(r.ok);
     } catch (e) {
       setNote(errText(e));
     } finally {
@@ -305,11 +310,19 @@ function ProviderSetup({ onChanged }: { onChanged: () => void }) {
             provider={null}
             preset={addPreset}
             notice={snap.subscriptionNotice}
-            onSaved={async (id) => {
+            onSaved={async (id, test) => {
               const s = await load();
               const p = s.providers?.find((x) => x.id === id);
-              if (p) await route(p.id, p.model).catch((e) => setNote(errText(e)));
               setAdding("");
+              if (!p) return;
+              try {
+                await route(p.id, p.model);
+              } catch (e) {
+                setNote(errText(e));
+                return;
+              }
+              if (test) setNote(t(test.ok ? "onboarding.provider.ready" : "onboarding.provider.testFailed", { name: p.name, message: test.message }));
+              onChanged(test?.ok ?? true);
             }}
             onDeleted={() => setAdding("")}
             onCancel={() => setAdding("")}
@@ -339,7 +352,7 @@ const MAX_CV_BYTES = 15 * 1024 * 1024;
  * quality provider proposes profile facts with verbatim quotes, and one click
  * accepts them. Without a provider the step first offers a compact setup.
  */
-function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void }) {
+function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }: { setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void }) {
   const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
@@ -426,6 +439,11 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
   const loadExample = async () => {
     setMsg("");
     try {
+      // The example is saved over the profile, so it is only for people who have none.
+      if ((await ProfileService.Get()).exists) {
+        setMsg(t("onboarding.cv.profileExists"));
+        return;
+      }
       const ex = await ProfileService.Example();
       const res = await ProfileService.Save(ex.profile!);
       setMsg(res.ok ? t("onboarding.cv.exampleSaved") : res.error || t("onboarding.saveFailed"));
@@ -447,6 +465,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
         </p>
         <ImportReview
           proposal={prop}
+          setApply={setBeforeNext}
           listClassName="space-y-4 pr-1"
           backLabel={t("onboarding.cv.pickAnother")}
           applyLabel={(n) => t("onboarding.cv.accept", { n })}
@@ -477,9 +496,9 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
             </p>
           )}
           <ProviderSetup
-            onChanged={() => {
+            onChanged={(ok) => {
               onProviderChanged();
-              setShowSetup(false);
+              setShowSetup(!ok);
               refresh();
             }}
           />
@@ -603,7 +622,7 @@ function CvStep({ onProviderChanged, onProfileSaved, onAccepted }: { onProviderC
  * "Ne arıyorsun?": prefilled from the saved profile (career stage, recent
  * roles, city) where the user has not chosen yet; saved on "Devam".
  */
-function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
+function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partial<profile.Preferences> }; setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
   const t = useT();
   const [prefs, setPrefs] = useState<profile.Preferences | null>(null);
   // Keys, translated at render so a language switch updates the note.
@@ -630,11 +649,11 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
             filled.push("onboarding.prefs.filledCity");
           }
         }
-        setPrefs(p);
+        setPrefs({ ...p, ...draft.current });
         setPrefilled(filled);
       })
       .catch((e) => setMsg(errText(e)));
-  }, []);
+  }, [draft]);
 
   // Save on "Devam" so nobody has to find a separate save button.
   const latest = useRef(prefs);
@@ -653,6 +672,7 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
           setMsg(res.error || t("onboarding.saveFailed"));
           return false;
         }
+        draft.current = {};
         onSaved();
         return true;
       } catch (e) {
@@ -661,16 +681,20 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
       }
     });
     return () => setBeforeNext(null);
-  }, [setBeforeNext, onSaved]);
+  }, [setBeforeNext, onSaved, draft]);
 
   if (!prefs) return <div className="text-[13px] text-muted">{msg || t("common.loading")}</div>;
+  const edit = (patch: Partial<profile.Preferences>) => {
+    draft.current = { ...draft.current, ...patch };
+    setPrefs({ ...prefs, ...patch });
+  };
   const stage = (prefs.careerStage || "") as Stage | "";
   const studentLike = stage === "student" || stage === "new_grad";
   const toggle = (key: "seniorityLevels" | "employmentTypes", v: string, on: boolean) => {
     const cur = prefs[key] ?? [];
-    setPrefs({ ...prefs, [key]: on ? [...cur, v] : cur.filter((x) => x !== v) });
+    edit({ [key]: on ? [...cur, v] : cur.filter((x) => x !== v) });
   };
-  const pickStage = (st: Stage) => setPrefs({ ...prefs, careerStage: st, seniorityLevels: defaultSeniority(st) });
+  const pickStage = (st: Stage) => edit({ careerStage: st, seniorityLevels: defaultSeniority(st) });
 
   const types = typeOrder.filter((ty) => studentLike || (ty !== "internship" && ty !== "new_grad") || (prefs.employmentTypes ?? []).includes(ty));
 
@@ -700,16 +724,16 @@ function PrefsStep({ setBeforeNext, onSaved }: { setBeforeNext: (f: BeforeNext |
         </div>
       </Card>
       <Card title={t("onboarding.prefs.roles")}>
-        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => setPrefs({ ...prefs, targetRoles: v })} placeholder={t("onboarding.prefs.rolesPlaceholder")} />
+        <TagsInput value={prefs.targetRoles ?? []} onChange={(v) => edit({ targetRoles: v })} placeholder={t("onboarding.prefs.rolesPlaceholder")} />
       </Card>
       <Card title={t("onboarding.prefs.cities")}>
-        <TagsInput value={prefs.cities ?? []} onChange={(v) => setPrefs({ ...prefs, cities: v })} placeholder={t("onboarding.prefs.citiesPlaceholder")} />
+        <TagsInput value={prefs.cities ?? []} onChange={(v) => edit({ cities: v })} placeholder={t("onboarding.prefs.citiesPlaceholder")} />
         <div className="mt-2">
-          <Checkbox checked={prefs.remoteOk} onChange={(on) => setPrefs({ ...prefs, remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
+          <Checkbox checked={prefs.remoteOk} onChange={(on) => edit({ remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
         </div>
       </Card>
       <Card title={t("onboarding.prefs.fields")}>
-        <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => setPrefs({ ...prefs, roleCategories: v })} />
+        <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => edit({ roleCategories: v })} />
       </Card>
       <div className="grid grid-cols-2 gap-3">
         <Card title={t("onboarding.prefs.seniority")}>

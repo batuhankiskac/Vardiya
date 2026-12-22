@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -45,14 +46,21 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 	// Deactivate every posting of the company first; the upserts below
 	// reactivate exactly the ones present in this listing. This does not
 	// depend on clock resolution (two fetches in the same second still work).
-	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE company_slug = ?`, companySlug); err != nil {
+	// Youthall stores the same employer slug and closes its own postings, so
+	// they are not this board's to judge.
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE company_slug = ? AND source <> 'youthall'`, companySlug); err != nil {
 		return res, err
 	}
 
+	listed := listedKeys(jobs)
+	var left []int64
 	for i := range jobs {
 		j := &jobs[i]
 		if j.CompanySlug != companySlug {
 			return res, fmt.Errorf("job %q belongs to %q, not %q", j.Title, j.CompanySlug, companySlug)
+		}
+		if err := followRetitle(ctx, tx, j, listed, seenAt); err != nil {
+			return res, err
 		}
 		id, inserted, err := upsertJob(ctx, tx, j, seenAt)
 		if err != nil {
@@ -67,32 +75,220 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 		if len(postings) == 0 {
 			postings = []model.Posting{{Source: j.Source, SourceID: j.SourceID, URL: j.URL, ApplyURL: j.ApplyURL}}
 		}
-		for _, p := range postings {
-			_, err := tx.ExecContext(ctx, `
-				INSERT INTO job_sources(source, company_slug, source_id, job_id, url, apply_url, first_seen_at, last_seen_at, active)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-				ON CONFLICT(source, company_slug, source_id) DO UPDATE SET
-					job_id = excluded.job_id, url = excluded.url, apply_url = excluded.apply_url,
-					last_seen_at = excluded.last_seen_at, active = 1`,
-				string(p.Source), companySlug, p.SourceID, id, p.URL, p.ApplyURL, seenAt, seenAt)
-			if err != nil {
-				return res, fmt.Errorf("posting %s/%s: %w", p.Source, p.SourceID, err)
-			}
+		old, err := savePostings(ctx, tx, companySlug, id, postings, seenAt)
+		if err != nil {
+			return res, err
 		}
+		left = append(left, old...)
 		if err := indexJob(ctx, tx, id, j); err != nil {
 			return res, fmt.Errorf("index: %w", err)
 		}
 	}
 
+	// A job seen on several boards carries the slug of only one of them.
+	const ofBoard = `(SELECT job_id FROM job_sources WHERE company_slug = ?)`
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1
-		WHERE company_slug = ? AND closed = 0
-		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)`, companySlug)
+		WHERE closed = 0 AND (company_slug = ? OR id IN `+ofBoard+`)
+		`+noActivePosting, companySlug, companySlug)
 	if err != nil {
+		return res, err
+	}
+	if err := followMerged(ctx, tx, `(c.company_slug = ? OR c.id IN `+ofBoard+`)`, companySlug, companySlug); err != nil {
+		return res, err
+	}
+	if err := closeLeft(ctx, tx, left); err != nil {
 		return res, err
 	}
 	n, _ := r.RowsAffected()
 	res.Closed = int(n)
 	return res, tx.Commit()
+}
+
+// savePostings stores the postings of job id. A posting renamed to another
+// known job leaves its old one: those jobs are returned for closeLeft.
+func savePostings(ctx context.Context, tx *sql.Tx, slug string, id int64, postings []model.Posting, seenAt string) (left []int64, err error) {
+	for _, p := range postings {
+		var old int64
+		err := tx.QueryRowContext(ctx, `SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ? AND source_id = ?`,
+			string(p.Source), slug, p.SourceID).Scan(&old)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+		if err == nil && old != id {
+			left = append(left, old)
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO job_sources(source, company_slug, source_id, job_id, url, apply_url, first_seen_at, last_seen_at, active)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+			ON CONFLICT(source, company_slug, source_id) DO UPDATE SET
+				job_id = excluded.job_id, url = excluded.url, apply_url = excluded.apply_url,
+				last_seen_at = excluded.last_seen_at, active = 1`,
+			string(p.Source), slug, p.SourceID, id, p.URL, p.ApplyURL, seenAt, seenAt); err != nil {
+			return nil, fmt.Errorf("posting %s/%s: %w", p.Source, p.SourceID, err)
+		}
+	}
+	return left, nil
+}
+
+// closeLeft closes the jobs whose last online posting now belongs to another job.
+func closeLeft(ctx context.Context, tx *sql.Tx, ids []int64) error {
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE id = ? `+noActivePosting, id); err != nil {
+			return err
+		}
+		if err := followMerged(ctx, tx, `c.id = ?`, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// listedKeys is the set of canonical keys in one listing.
+func listedKeys(jobs []model.Job) map[string]bool {
+	m := make(map[string]bool, len(jobs))
+	for i := range jobs {
+		m[jobs[i].CanonicalKey] = true
+	}
+	return m
+}
+
+// followRetitle keeps a job when the employer edits the title or city of its
+// posting: the canonical key is new, but the posting (source, board, id) is
+// the only live one (or, for an opening published more than once, one of the
+// only live ones) of a known job that is not listed under its own key any
+// more. That job takes over the new key, with its state, notes and package.
+func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[string]bool, seenAt string) error {
+	if j.SourceID == "" {
+		return nil
+	}
+	own := []string{j.SourceID}
+	for _, p := range j.Postings {
+		if p.Source == j.Source && p.SourceID != "" {
+			own = append(own, p.SourceID)
+		}
+	}
+	var id int64
+	var key, title, state, fieldSrc string
+	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key, j.title, j.user_state, j.field_src FROM job_sources s JOIN jobs j ON j.id = s.job_id
+		WHERE s.source = ?1 AND s.company_slug = ?2 AND s.source_id IN (SELECT value FROM json_each(?3))
+		AND NOT EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.rowid <> s.rowid
+			AND NOT (o.source = ?1 AND o.company_slug = ?2 AND o.source_id IN (SELECT value FROM json_each(?3)))
+			AND (o.active = 1 OR o.last_seen_at >= s.last_seen_at))
+		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?4)
+		ORDER BY j.user_state = 'hidden', j.user_state = 'new', j.id LIMIT 1`,
+		string(j.Source), j.CompanySlug, mustJSON(own), j.CanonicalKey).Scan(&id, &key, &title, &state, &fieldSrc)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && listed[key] {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE jobs SET canonical_key = ? WHERE id = ?`, j.CanonicalKey, id); err != nil {
+		return err
+	}
+	was, is := strings.Split(key, "|"), strings.Split(j.CanonicalKey, "|")
+	if len(was) < 3 || len(is) < 3 || was[2] == is[2] && (was[1] == is[1] || title == j.Title) {
+		return nil // only the form of the key changed
+	}
+	// What was read from the old posting must not outrank the new one. A job the
+	// user works with keeps its analysis; only a new place and the deadline are replaced.
+	fresh := state == string(model.StateNew)
+	src := parseFieldSrc(fieldSrc)
+	unset := func(field, empty string) error {
+		if src[field] == SrcUser || src[field] == SrcJSONLD {
+			return nil
+		}
+		delete(src, field)
+		if field == "deadline" {
+			field = "deadline_at"
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE jobs SET `+field+` = ? WHERE id = ?`, empty, id)
+		return err
+	}
+	fields := map[string]string{}
+	read := []string{"deadline"} // cleared only when the text was where they came from
+	if was[2] != is[2] {
+		fields["city"], fields["country"] = "", ""
+	}
+	if fresh {
+		fields["employment_type"], fields["remote"] = string(model.EmploymentUnknown), string(model.RemoteUnknown)
+		fields["seniority"], fields["role_category"] = "", ""
+		read = append(read, "posted_at", "language")
+	}
+	for _, f := range read {
+		if src[f] == SrcLLM {
+			fields[f] = ""
+		}
+	}
+	for f, empty := range fields {
+		if err := unset(f, empty); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET field_src = ? WHERE id = ?`, encodeFieldSrc(src), id); err != nil {
+		return err
+	}
+	if !fresh {
+		return nil
+	}
+	if src["salary_text"] == SrcLLM {
+		delete(src, "salary_text")
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = '', field_src = ? WHERE id = ?`, encodeFieldSrc(src), id); err != nil {
+			return err
+		}
+		if _, err := writeSalary(ctx, tx, id, ""); err != nil {
+			return err
+		}
+	}
+	// What the user corrected by hand stays.
+	var reqs string
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(requirements, '') FROM jobs WHERE id = ?`, id).Scan(&reqs); err != nil {
+		return err
+	}
+	old, kept := decodeRequirements(reqs), decodeRequirements("")
+	var keep any // NULL
+	for f, set := range map[string]func(){
+		"class_years":       func() { kept.ClassYears = old.ClassYears },
+		"graduation_window": func() { kept.GraduationWindow = old.GraduationWindow },
+		"gpa_min":           func() { kept.GPAMin = old.GPAMin },
+	} {
+		if src[f] == SrcUser {
+			set()
+			keep = mustJSON(kept)
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET extraction_status = '', extraction_error = '', summary = '', evidence = '',
+		skills_required = NULL, skills_nice = NULL, requirements = ?, extracted_at = NULL,
+		match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0, match_profile = '', match_hash = '', matched_at = ''
+		WHERE id = ?`, keep, id); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE autopilot_jobs SET stage = 'new', reason = '', pre = 0, attempts = 0, notified_at = '',
+		discovered_at = ?, updated_at = ? WHERE job_id = ?`, seenAt, seenAt, id)
+	return err
+}
+
+// noActivePosting: neither the job nor a copy merged into it is online.
+const noActivePosting = `AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1)
+		AND NOT EXISTS (SELECT 1 FROM job_merges mm JOIN job_sources s ON s.job_id = mm.job_id WHERE mm.into_id = jobs.id AND s.active = 1)`
+
+// followMerged closes or reopens the jobs that copies matching where (a
+// condition on the copy c) were merged into. The kept job stands for them and
+// may belong to another company board.
+func followMerged(ctx context.Context, tx *sql.Tx, where string, args ...any) error {
+	kept := `id IN (SELECT m.into_id FROM job_merges m JOIN jobs c ON c.id = m.job_id WHERE ` + where + `)`
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0 AND `+kept+` `+noActivePosting, args...); err != nil {
+		return err
+	}
+	return reopenMerged(ctx, tx, where, args...)
+}
+
+// reopenMerged is followMerged without the closing half.
+func reopenMerged(ctx context.Context, tx *sql.Tx, where string, args ...any) error {
+	kept := `id IN (SELECT m.into_id FROM job_merges m JOIN jobs c ON c.id = m.job_id WHERE ` + where + `)`
+	_, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 0 WHERE closed = 1 AND `+kept+`
+		AND EXISTS (SELECT 1 FROM job_merges mm JOIN job_sources s ON s.job_id = mm.job_id WHERE mm.into_id = jobs.id AND s.active = 1)`, args...)
+	return err
 }
 
 // TouchCompany handles a "304 Not Modified" board: everything that was open
@@ -106,7 +302,8 @@ func (s *Store) TouchCompany(ctx context.Context, companySlug, seenAt string) er
 	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET last_seen_at = ? WHERE company_slug = ? AND active = 1`, seenAt, companySlug); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET last_seen_at = ? WHERE company_slug = ? AND closed = 0`, seenAt, companySlug); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET last_seen_at = ? WHERE closed = 0
+		AND (company_slug = ? OR id IN (SELECT job_id FROM job_sources WHERE company_slug = ? AND active = 1))`, seenAt, companySlug, companySlug); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -144,6 +341,15 @@ func encodeFieldSrc(m map[string]string) string {
 
 func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id int64, inserted bool, err error) {
 	err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ?`, j.CanonicalKey).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) && strings.ContainsAny(j.CanonicalKey, "+#") {
+		// Rows from before "+" and "#" were part of the key: take over the one
+		// with this very title, so its state and notes stay with the job.
+		old := strings.NewReplacer("+", "", "#", "").Replace(j.CanonicalKey)
+		err = tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE canonical_key = ? AND vardiya_fold(title) = vardiya_fold(?)`, old, j.Title).Scan(&id)
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `UPDATE jobs SET canonical_key = ? WHERE id = ?`, j.CanonicalKey, id)
+		}
+	}
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		r, err := tx.ExecContext(ctx, `INSERT INTO jobs(canonical_key, source, source_id, url, apply_url, title, company,
@@ -182,6 +388,11 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		return 0, false, err
 	}
 	src := parseFieldSrc(cur.src)
+	if j.Source.IsFeed() {
+		if err := keepEmployerPosting(ctx, tx, id, j); err != nil {
+			return 0, false, err
+		}
+	}
 	if j.DescriptionHTML == "" && j.DescriptionText == "" && (cur.descHTML != "" || cur.descText != "") {
 		j.DescriptionHTML, j.DescriptionText = cur.descHTML, cur.descText
 		if cur.language != "" {
@@ -255,6 +466,54 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	return id, false, err
 }
 
+// keepEmployerPosting puts the text and links of the employer's own posting,
+// while that is online, over those of a feed copy. The copy still fills gaps.
+func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
+	rows, err := tx.QueryContext(ctx, `SELECT source FROM job_sources WHERE job_id = ? AND active = 1`, id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	own := false
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			return err
+		}
+		own = own || !model.ATS(s).IsFeed()
+	}
+	if err := rows.Err(); err != nil || !own {
+		return err
+	}
+	rows.Close()
+	var c model.Job
+	var source string
+	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, url, apply_url, title, company, department, location_text, city, country,
+		description_html, description_text, salary_text, deadline_at, posted_at FROM jobs WHERE id = ?`, id).Scan(
+		&source, &c.SourceID, &c.URL, &c.ApplyURL, &c.Title, &c.Company, &c.Department, &c.LocationText, &c.City, &c.Country,
+		&c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt); err != nil {
+		return err
+	}
+	if model.ATS(source).IsFeed() {
+		return nil // stored by an older version: the board's next fetch restores it
+	}
+	if len(j.Postings) == 0 {
+		j.Postings = []model.Posting{{Source: j.Source, SourceID: j.SourceID, URL: j.URL, ApplyURL: j.ApplyURL}}
+	}
+	j.Source, j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company = model.ATS(source), c.SourceID, c.URL, c.ApplyURL, c.Title, c.Company
+	for _, f := range []struct {
+		to   *string
+		from string
+	}{{&j.Department, c.Department}, {&j.LocationText, c.LocationText}, {&j.City, c.City}, {&j.Country, c.Country},
+		{&j.DescriptionHTML, c.DescriptionHTML}, {&j.DescriptionText, c.DescriptionText}, {&j.SalaryText, c.SalaryText},
+		{&j.DeadlineAt, c.DeadlineAt}, {&j.PostedAt, c.PostedAt}} {
+		if f.from != "" {
+			*f.to = f.from
+		}
+	}
+	return nil
+}
+
 func indexJob(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM jobs_fts WHERE rowid = ?`, id); err != nil {
 		return err
@@ -288,7 +547,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		salary_min, salary_max, salary_currency, salary_period, salary_net,
 		role_category, summary, COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''),
 		evidence, COALESCE(extracted_at,''), extraction_status, extraction_error, field_src,
-		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`
+		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`, `+employerExpr+`
 		FROM jobs j WHERE id = ?`, id).Scan(
 		&j.ID, &j.CanonicalKey, &src, &j.SourceID, &j.URL, &j.ApplyURL, &j.Title, &j.Company,
 		&j.CompanySlug, &j.Department, &j.LocationText, &j.City, &j.Country, &remote, &et, &j.Seniority,
@@ -297,7 +556,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		&sMin, &sMax, &j.SalaryCurrency, &j.SalaryPeriod, &sNet,
 		&j.RoleCategory, &j.Summary, &skillsReq, &skillsNice, &reqs,
 		&evidence, &j.ExtractedAt, &j.ExtractionStatus, &j.ExtractionError, &fieldSrc,
-		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale)
+		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale, &j.EmployerSlug)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, ErrNotFound
 	}

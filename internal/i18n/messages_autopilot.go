@@ -26,6 +26,7 @@ func init() {
 		"autopilot.note.retryLater":      "%s; sonra denenecek",
 		"autopilot.note.extractFailed":   "ayrıştırma başlatılamadı: %s",
 		"autopilot.busy.extractQueue":    "ayrıştırma kuyruğunda başka işler var",
+		"autopilot.waiting.provider":     "Yapay zekâ sağlayıcısı yanıt vermiyor ya da anahtarı reddetti; bir süre sonra yeniden denenecek",
 		"autopilot.waiting.extractLimit": "Günlük ayrıştırma sınırı doldu; kalan ilanlar yarın işlenir",
 		"autopilot.waiting.rerankLimit":  "Günlük puanlama sınırı doldu; kalan ilanlar yarın işlenir",
 
@@ -85,6 +86,7 @@ func init() {
 		"autopilot.note.retryLater":      "%s; will retry later",
 		"autopilot.note.extractFailed":   "could not start extraction: %s",
 		"autopilot.busy.extractQueue":    "other jobs are in the extraction queue",
+		"autopilot.waiting.provider":     "The AI provider is not answering or refused the key; it is tried again after a pause",
 		"autopilot.waiting.extractLimit": "Daily extraction limit reached; the remaining jobs are processed tomorrow",
 		"autopilot.waiting.rerankLimit":  "Daily scoring limit reached; the remaining jobs are processed tomorrow",
 

@@ -15,11 +15,13 @@ import (
 const qualityDescLimit = 6000
 
 // QualityJobs loads every visible (not merged away) job in the shape the
-// quality rules need.
+// quality rules need. A job whose merged copy is online has no board to be
+// missing from.
 func (s *Store) QualityJobs(ctx context.Context) ([]quality.Job, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.title, j.company, j.company_slug, j.city,
 		j.url, j.apply_url, substr(j.description_text, 1, ?), j.posted_at, j.last_seen_at, j.closed,
-		COALESCE(c.last_success_at, '')
+		CASE WHEN EXISTS (SELECT 1 FROM job_merges m JOIN job_sources s ON s.job_id = m.job_id WHERE m.into_id = j.id AND s.active = 1)
+			THEN '' ELSE COALESCE(c.last_success_at, '') END
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
 		WHERE j.id NOT IN (SELECT job_id FROM job_merges)`, qualityDescLimit)
 	if err != nil {
@@ -255,13 +257,20 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	switch model.UserState(state) {
 	case model.StateNew, model.StateSaved, model.StateHidden:
 	default:
-		return i18n.NewError("store.thisJobIsTrackedIt", state)
+		return i18n.NewError("store.thisJobIsTrackedIt", i18n.L("state."+state))
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications WHERE job_id = ?`, dupID).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
 		return i18n.NewError("store.thisJobHasAnApplication")
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM jobs WHERE id = ? AND TRIM(COALESCE(notes, '')) <> '')
+		+ (SELECT COUNT(*) FROM job_tracking WHERE job_id = ? AND next_action || next_action_at || contact || deadline_at <> '')`, dupID, dupID).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return i18n.NewError("store.thisJobHasNotes")
 	}
 	// The target may itself be merged away: follow it to the kept row.
 	var target int64
@@ -279,7 +288,23 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at`, dupID, intoID, now); err != nil {
 		return err
 	}
+	// A star on the duplicate moves to the job that stays visible.
+	if model.UserState(state) == model.StateSaved {
+		r, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = 'saved' WHERE id = ? AND user_state = 'new'`, intoID)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n > 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, 'new', 'saved', ?)`, intoID, now); err != nil {
+				return err
+			}
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
+		return err
+	}
+	// The kept job stands for the copy, which may be the one still online.
+	if err := reopenMerged(ctx, tx, `m.into_id = ?`, intoID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -287,8 +312,35 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 
 // UnmergeJob makes a merged job visible again.
 func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM job_merges WHERE job_id = ?`, id)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var kept int64
+	err = tx.QueryRowContext(ctx, `SELECT into_id FROM job_merges WHERE job_id = ?`, id).Scan(&kept)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM job_merges WHERE job_id = ?`, id); err != nil {
+		return err
+	}
+	// The copy may have been the only posting that kept the other job open, and
+	// its own posting may be gone since.
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE id IN (?, ?) AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id) `+noActivePosting, kept, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// KeptJob returns the job that stands for id: the one it was merged into, or
+// id itself.
+func (s *Store) KeptJob(ctx context.Context, id int64) (int64, error) {
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE((SELECT into_id FROM job_merges WHERE job_id = ?), ?)`, id, id).Scan(&id)
+	return id, err
 }
 
 // JobIDBySource finds the job a posting (source + source id) belongs to.

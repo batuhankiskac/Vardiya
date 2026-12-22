@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"time"
 )
 
@@ -82,6 +83,7 @@ type Response struct {
 	Model     string
 	Duration  time.Duration
 	Cached    bool
+	Truncated bool `json:",omitempty"` // the answer was cut at the token limit
 }
 
 // Provider is one configured LLM backend.
@@ -156,6 +158,59 @@ func IsPermanent(err error) bool {
 
 // Permanent wraps err so Manager does not retry it.
 func Permanent(err error) error { return &permanentError{err: err} }
+
+type itemError struct{ err error }
+
+func (e *itemError) Error() string { return e.err.Error() }
+func (e *itemError) Unwrap() error { return e.err }
+
+// PermanentItem is Permanent for a problem of this one request (an empty
+// posting, an answer that stays invalid after repair). Batch runs skip the
+// item and go on; a plain Permanent error (no provider, bad key) would fail
+// every other item too.
+func PermanentItem(err error) error { return Permanent(&itemError{err: err}) }
+
+// IsItemError reports whether err was created by PermanentItem.
+func IsItemError(err error) bool {
+	var i *itemError
+	return errors.As(err, &i)
+}
+
+// Fault tells whose problem a failed call is.
+type Fault int
+
+const (
+	FaultItem     Fault = iota // this one request; others may work
+	FaultDown                  // the provider: outage, rate limit, network
+	FaultRejected              // the provider refuses every call: key, balance, no provider
+)
+
+var reAccount = regexp.MustCompile(`(?i)credit balance|billing|api[ _-]?key|insufficient (balance|credit|quota|funds)|quota`)
+
+// FaultOf classifies an error returned by Manager.Run.
+func FaultOf(err error) Fault {
+	if err == nil || IsItemError(err) {
+		return FaultItem
+	}
+	var api *APIError
+	if errors.As(err, &api) {
+		switch api.Status {
+		case 400, 413, 422:
+			// An empty balance (Anthropic) or a bad key (Gemini) comes as 400 too.
+			if api.Status == 400 && reAccount.MatchString(api.Message) {
+				return FaultRejected
+			}
+			return FaultItem
+		case 401, 402, 403:
+			return FaultRejected
+		}
+		return FaultDown
+	}
+	if IsPermanent(err) {
+		return FaultRejected
+	}
+	return FaultDown
+}
 
 func itoa(n int) string {
 	if n == 0 {

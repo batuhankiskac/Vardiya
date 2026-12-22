@@ -13,7 +13,7 @@ interface Props {
   selectedId: number | null;
   /** Called after jobs were queued or added, so the list refetches. */
   onQueued: () => void;
-  onAdded: (jobId: number) => void;
+  onAdded: (jobId: number, title: string) => void;
 }
 
 /**
@@ -28,6 +28,10 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   const [busy, setBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
+  // The confirmed count belongs to the filter it was asked for.
+  useEffect(() => setConfirm(null), [filter]);
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
 
   const report = (text: string) => {
     setMsg(text);
@@ -49,7 +53,11 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   const askFiltered = () => {
     setBusy(true);
     PipelineService.CountExtractable(filter, false)
-      .then((n) => (n === 0 ? report(t("inbox.extract.allDone")) : setConfirm(n)))
+      .then((n) => {
+        if (filterRef.current !== filter) return; // counted for an older filter
+        if (n === 0) report(t("inbox.extract.allDone"));
+        else setConfirm(n);
+      })
       .catch((e) => report(errText(e)))
       .finally(() => setBusy(false));
   };
@@ -132,7 +140,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
         </div>
       )}
       {msg && <div className="order-2 basis-full px-1.5 text-[12px] text-muted selectable">{msg}</div>}
-      <AddUrlDialog open={addOpen} onClose={() => setAddOpen(false)} onAdded={onAdded} />
+      <AddUrlDialog open={addOpen} onClose={() => setAddOpen(false)} onAdded={onAdded} onLate={onQueued} />
       <EmailImportDialog open={emailOpen} onClose={() => setEmailOpen(false)} onAdded={onQueued} />
     </div>
   );

@@ -69,7 +69,7 @@ func TestNewWatchedJobs(t *testing.T) {
 	if err := s.AddWatchedCompany(ctx, "acme", "Acme"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddWatchedCompany(ctx, "beta", ""); err != nil {
+	if err := s.AddWatchedCompany(ctx, EmployerSlug("Beta Co"), ""); err != nil {
 		t.Fatal(err)
 	}
 	mk := func(slug, title, seen string) int64 {

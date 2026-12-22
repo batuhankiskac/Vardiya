@@ -50,6 +50,8 @@ func init() {
 		"llm.err.unknownKind":        "bilinmeyen sağlayıcı türü %q",
 		"llm.err.noRoute":            "%q görevi için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)",
 		"llm.err.badRoute":           "%q yönlendirmesi bozuk",
+		"llm.err.refused":            "Model isteği yanıtlamayı reddetti: %s",
+		"llm.err.truncated":          "Model yanıtı token sınırında kesildi; daha kısa düşünen ya da başka bir model dene.",
 
 		"llm.quota.prefix":  "Kota kullanımı: %s",
 		"llm.quota.5h":      "5 saat",
@@ -102,6 +104,8 @@ func init() {
 		"llm.err.unknownKind":        "unknown provider kind %q",
 		"llm.err.noRoute":            "no provider chosen for task %q (Settings > Routing)",
 		"llm.err.badRoute":           "routing for %q is broken",
+		"llm.err.refused":            "The model refused to answer: %s",
+		"llm.err.truncated":          "The model's answer was cut at the token limit; try another model or one that reasons less.",
 
 		"llm.quota.prefix":  "Quota usage: %s",
 		"llm.quota.5h":      "5 hours",

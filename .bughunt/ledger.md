@@ -40,6 +40,453 @@
 | AP-1 | internal/apply/ats.go:53 | ERR | `pages, _ := pdftext.Pages(pdf)` hatayı yutuyor → pages=0, `pages<=1` check'i yanlış geçiyor | fixed | TestBughuntAP1 PASS — pdftotext/poppler bozuk xref'i onarınca Extract başarılı ama Pages hata veriyor; CheckPDF artık hatayı propagate ediyor (fail closed) |
 | TY-1 | internal/typst/typst.go | ERR | count() Pages hatasını 0 sayfa sayıyor iddiası | rejected | fix2-ty1: count() yalnız typst'in kendi compile output'unu görüyor (tüm caller'lar böyle); hata branch'i üretimde ulaşılmaz; empirik probe (minimal/fixture/600-bullet CV) doğru sayım + nil error |
 | WF-5 | internal/collect/collect.go:101-105 + main.go | SEC | Collector'un HTTP client'ı redirect hedeflerini re-validate etmiyordu | fixed | TestBughuntWF5 PASS (negatif: 302→loopback reddedilir; pozitif: public redirect takip edilir) — additive `ClientHook` Options alanı + main.go'da `webfetch.New(d)` wiring'i (import cycle nedeniyle composition root'ta; davranış farkı yalnız redirect hop'ları). Not: cmd/fetchcheck dev tool'u hâlâ unwired (flagged, kapsam dışı) |
+| WF-6 | internal/webfetch/fetch.go checkRedirect | STATE | Regression of WF-1: a redirecting robots.txt was checked against robots.txt again (recursion, or `Disallow: /` applied to robots.txt itself), so whole sites were refused | fixed | TestBughuntWF6 |
+| WF-7 | internal/webfetch/fetch.go publicHost | SEC | WF-2 missed IPv6 literals with a zone and 100.64.0.0/10 | fixed | TestBughuntWF7 |
+| WF-8 | internal/webfetch/robots.go | BND | A UTF-8 BOM hid the first User-agent group, so Disallow was ignored | fixed | TestBughuntWF8 |
+| PT-6 | internal/pdftext/pdftext.go viaGo | BND | Regression of PT-4: words placed by separate TJ operators were glued together | fixed | TestBughuntPT6 |
+| SV-6 | services/email.go SaveIMAP | ERR | A failed save rolled the settings back but had already reset the mailbox position | fixed | TestBughuntSV6 |
+| MT-1 | internal/match/engine.go drain | ERR | One empty posting or one invalid LLM answer was treated as fatal and deleted the whole remaining rerank queue | fixed | TestBughuntMT1; llm.PermanentItem |
+| MT-2 | internal/match/engine.go drain | STATE | Without a usable provider the best candidates lost their prefilter result | fixed | TestBughuntMT2 |
+| PL-1 | internal/pipeline/extract.go BuildPatch | BND | A punctuation-only quote folded to "" and verified any value | fixed | TestBughuntPL1 |
+| PL-2 | internal/pipeline/extract.go BuildPatch | BND | "5.000 TL" was accepted from a posting that says "35.000 TL" | fixed | TestBughuntPL2 |
+| PL-3 | internal/pipeline/extract.go BuildPatch | CONTRACT | "unknown" was stored as a city | fixed | TestBughuntPL3 |
+| R1-a | services/settings.go DeleteProvider | ERR | Fails where no keychain exists (Linux without Secret Service) | rejected | Linux is not a supported platform; missing keys are already tolerated |
+| R1-b | main.go restoreWindow/trackWindow | STATE | Empty screen list, or saving after the window closed | rejected | Fit returns posOK=false; a zero size is refused |
+| EM-1 | internal/emailimport/response.go | ERR | A declined offer or invitation ("not extend you a job offer") was classified as an offer or interview and moved the job | fixed | TestBughuntEM1, EM2, EMOutcomes |
+| EM-2/3 | internal/emailimport/response.go | ERR | Boilerplate ("only shortlisted candidates", fraud warnings) was read as an interview or offer | fixed | TestBughuntEM2, EM3 |
+| EM-4 | internal/emailimport/response.go messageBody | ERR | The candidate's own quoted text was classified as the employer's answer | fixed | TestBughuntEM4, EM4HTML |
+| EM-5/6 | internal/emailimport/response.go | ERR | "cancel or reschedule" and "update your preferences" footers hid real outcomes for good | fixed | TestBughuntEM5, EM6 |
+| EM-7 | internal/emailimport/response.go looksLikeDigest | ERR | "... iş ilanı başvurunuz hakkında" was skipped as a job digest | fixed | TestBughuntEM7 |
+| EM-8 | internal/emailimport/mime.go | BND | An encoded sender name containing a comma was lost | fixed | TestBughuntEM8 |
+| EM-9 | internal/emailimport/response.go cleanTitle | BND | A byte offset from the lower-cased copy cut the title in the wrong place, or panicked and crashed the app on every start | fixed | TestBughuntEM9* |
+| EM-10 | services/email.go matchResponseTarget | SEC | A reply from another tenant of a shared ATS domain changed the wrong company's job | fixed | TestBughuntEM10 |
+| AP-2 | internal/apply/validate.go numbersIn | BND | "%40" was read as 40: true percentages rejected, invented ones accepted | fixed | TestBughuntAP2, APNumbers |
+| AP-3 | internal/apply/validate.go numbersIn | BND | Month and day digits of dates grounded invented counts | fixed | TestBughuntAP3 |
+| AP-4 | internal/apply/corpus.go | BND | Phone and link digits grounded invented quantities in letters | fixed | TestBughuntAP4, AP4Phone |
+| AP-5/8 | internal/apply/engine.go Regenerate, Generate; extras.go SetTemplate | STATE | Saved a snapshot taken before the model call: edits and status lost, deleted packages came back | fixed | TestBughuntAP5, AP5Status, AP8 |
+| AP-6 | internal/apply/engine.go WriteFiles | STATE | An old cover letter or answers file stayed in the folder after the section was cleared | fixed | TestBughuntAP6 |
+| AP-7 | internal/apply/validate.go | BND | "1.5 million" did not match "1,5 milyon" | fixed | TestBughuntAP7 |
+| IV-1/IN-1 | internal/interview Generate, internal/insights GeneratePlan, internal/apply Regenerate | STATE | "Regenerate" replayed the cached reply while deleting answers or progress | fixed | TestBughuntIV1, IN1; llm.Task.Fresh |
+| IV-2 | internal/interview/interview.go | CONC | An answer saved during regeneration landed on a different question | fixed | TestBughuntIV2; question IDs carry the revision |
+| IV-3 | internal/interview/interview.go numbersIn | BND | "12000" and "12.000" were different numbers | fixed | TestBughuntIV3 |
+| R2-a | internal/typst, services/apply.go, IMAP UID handling, MIME limits | SEC | Markup injection, path traversal, UID and size handling | rejected | Read only, no defect found |
+| FE-2 | frontend inbox/FieldsEditor.tsx Row | STATE | A component defined in render remounted every input on a refresh: focus and typed text lost | fixed | Browser check (no frontend test runner in the repo) |
+| FE-3 | frontend applications/LetterTab, CvTab, AnswersTab | STATE | The last edit was dropped on Back within the 0.7-0.8 s autosave delay, and by a regeneration of another section | fixed | Browser check |
+| FE-4 | frontend inbox/useJobs.ts reload | STATE | A refresh kept only the first 200 rows and moved the selection to another job | fixed | Browser check: row 652 stays selected |
+| FE-5 | frontend inbox/ExtractBar, MatchBar | STATE | A confirmed count from one filter started the paid run on another filter | fixed | Browser check |
+| FE-6 | frontend inbox/InboxPage.tsx keydown | STATE | Inbox shortcuts hid or saved the job under an open dialog | fixed | Browser check |
+| FE-7 | frontend inbox/InboxPage.tsx onAdded | STATE | A job added by URL lost its selection before the refetch | fixed | Read only |
+| FE-8/10/11 | frontend JobDetail, TrackerPage, PackageScreen | CONC | A late reply of job A was shown on, or saved to, job B (tracking notes, interview questions, panel errors) | fixed | Browser check of TrackingBox and InterviewDialog; keyed by job id |
+| FE-9 | frontend onboarding/Onboarding.tsx loadExample | STATE | "Load example" replaced an existing real profile without asking | fixed | Browser check |
+| FE-12 | frontend tracker/TrackingBox.tsx | CONC | Text typed while a save was in flight was overwritten by the reload | fixed | Browser check |
+| FE-13 | frontend profile/fields.tsx NumberInput | BND | 3.05 could not be typed: it became 35 | fixed | Browser check |
+| FE-14 | frontend settings/ProviderForm.tsx | STATE | The connection test result of a new provider was never shown | fixed | Browser check |
+| R3-a | frontend rendering of job and email text | SEC | XSS through descriptionHtml, links, email fields | rejected | HTML is sanitized in Go; everything else is rendered as text |
+| CO-1 | internal/store/jobs.go ApplyFetch | STATE | Refreshing a company's board closed the Youthall jobs of the same employer | fixed | TestBughuntCO1 |
+| CO-2 | internal/youthall/youthall.go | ERR | A maintenance page served with 200 in place of the sitemap closed every Youthall job for good | fixed | TestBughuntCO2 |
+| CO-3 | internal/sources/feed.go keywordRegexp | BND | Keywords "c++", "c#" and ".net" matched nothing | fixed | TestBughuntCO3 |
+| CO-4 | internal/collect/normalize.go CanonicalKey | BND | "C++ Developer" and "C# Developer" were merged into one job | fixed | TestBughuntCO4, CO4LegacyKey (old rows keep state), CO4Keys |
+| CO-5/SR-2 | internal/collect/normalize.go ClassifyRemote, internal/sources/hackernews.go | BND | "Distributed Systems", "Remote Sensing" and "no remote" counted as remote work | fixed | TestBughuntCO5, CO5Remote, SR2 |
+| CO-6 | internal/store/companies.go | STATE | A changed keyword or country filter had no effect while the board answered 304 | fixed | TestBughuntCO6 |
+| SR-1 | internal/sources/kariyer.go | STATE | Postings over the detail cap were stored without a description and never completed | fixed | TestBughuntSR1 |
+| SA-1 | internal/salary/salary.go Parse | BND | The first number of the text (years of experience, age, hours) was read as pay | fixed | TestBughuntSA1, SAKept |
+| SA-2 | internal/salary/salary.go periodOf | BND | "yıllık izin" or "günlük yemek" turned monthly pay into yearly or daily | fixed | TestBughuntSA2 |
+| MT-3 | internal/match/filters.go classNumRe | BND | "3. ve 4. sınıf" was read as 4th year only and filtered 3rd-year students out | fixed | TestBughuntMT3 |
+| MT-4 | internal/match/filters.go checkGraduation | BND | "2027 ve sonrası" rejected 2028 graduates | fixed | TestBughuntMT4, MT4Bounds |
+| MT-5 | internal/match/filters.go checkDeadline, internal/collect/normalize.go | BND | A date-only deadline expired at the start of its day | fixed | TestBughuntMT5 |
+| AU-1 | internal/autopilot/autopilot.go afterRerank | ERR | A rejected API key made autopilot drop jobs for good that were never judged | fixed | TestBughuntAU1 |
+| BK-1 | internal/backup/backup.go StageImport | STATE | Import after a pending reset: the next start ran the reset and discarded the import | fixed | TestBughuntBK1 |
+| BK-2 | internal/backup/backup.go Export | BND | A file name with ":" or a backslash made the app refuse its own backup | fixed | TestBughuntBK2; the character is replaced in the archive |
+| LM-1 | internal/llm/cli.go runOpenCode | BND | The prompt was a command line argument: long prompts failed to start | fixed | TestBughuntLM1; the prompt goes to stdin. Not run against a real OpenCode |
+| PR-1/2/5 | internal/profile/importcv.go, validate.go | BND | One link without a scheme, a 100-point GPA or a "2022-05 to 2022" period blocked saving the whole CV import | fixed | TestBughuntPR1, PR2, PR2Scales, PR5 |
+| PR-3 | internal/profile/importcv.go | BND | C, C++ and C# were duplicates of one skill | fixed | TestBughuntPR3 |
+| PR-4 | internal/profile/importcv.go | CONTRACT | A project link that is not in the CV was imported | fixed | TestBughuntPR4 |
+| DX-1 | internal/doctext/doctext.go decodeText | BND | A Windows-1254 text CV lost every Turkish letter | fixed | TestBughuntDX1, DX1Damaged |
+| DX-2 | internal/doctext/doctext.go Docx | BND | Name and contact line in the Word page header were dropped | fixed | TestBughuntDX2 |
+| PG-1 | internal/programs/detect.go | CONTRACT | A closed program was reported as open because of the "Başvur" button in the site header | fixed | TestBughuntPG1 |
+| TR-1 | collect, pipeline, tracker | BND | Date-only deadlines were stored as 23:59:59 UTC, the next day in Turkey (side effect of MT-5) | fixed | TestBughuntR6cDateOnlyDeadlineDay; model.EndOfDay, migration 1221 |
+| QU-1 | quality/duplicates.go | CONTRACT | C++ and C# postings flagged as duplicates | fixed | TestBughuntR6cCppCsharpDuplicate; textnorm.SignedKey |
+| QU-2 | quality/quality.go | CONTRACT | Tuition benefits and fraud warnings flagged as suspicious | fixed | TestBughuntR6cTuitionBenefitSuspicious |
+| ST-1 | store/filter.go | BND | City filter without Turkish letters matched nothing | fixed | TestBughuntR6cPlaceAsciiCity |
+| ST-2 | store/filter.go | BND | Search for C++ or C# became the prefix c* | fixed | TestBughuntR6cSearchCpp |
+| ST-3 | store insights, funnel, watchlist, salary | STATE | Merged duplicates still counted outside the inbox | fixed | TestBughuntR6cMergedStillCounted |
+| ST-4 | store/quality.go MergeJobs | STATE | Merging away a job with notes or a next action hid them; the saved state was lost | fixed | TestBughuntR6cMergeHidesNotes |
+| IN-2 | insights/skills.go clean | BND | Suffix cut by bytes broke upper-case Turkish skills | fixed | TestBughuntR6cUpperTurkishSuffix |
+| SR-3 | sources/kariyerkapisi.go | STATE | The second fetch overwrote the call text with the summary | fixed | TestBughuntR6bKKSecondRunKeepsCallText |
+| SR-4 | kariyer, secretcv, iskur, kariyerkapisi | ERR | A posting whose detail request failed never got a description | fixed | TestBughuntR6bFailedDetailIsRetried (Kariyer.net; the others by the same code); Request.Thin |
+| SR-5 | sources/lever.go | CONTRACT | per-year-salary read as monthly pay | fixed | TestBughuntR6bLeverSalaryInterval |
+| SR-6 | sources/decl_fetch.go | STATE | Paging stopped when two queries shared a page | fixed | TestBughuntR6bDeclOverlappingQueryPaging |
+| SR-7 | sources/hackernews.go | CONTRACT | 'not hiring interns' marked as an internship | fixed | TestBughuntR6bHNNoInterns |
+| SR-8 | sources/feed.go | BND | Salary rounded to whole thousands | fixed | TestBughuntR6bSalaryTextRounding |
+| PG-2 | programs/estimate.go | BND | An open-only window vanished after one day; a window known only for next year was not shown | fixed | TestBughuntR6bOpenOnlyWindowStaysOpen, TestBughuntR6bOnlyNextYearKnown |
+| PG-3 | programs/check.go | ERR | A failed 'applications open' notice was never retried | fixed | TestBughuntR6bFailedOpenNoticeIsRetried |
+| EM-11 | emailimport/response.go | CONTRACT | 'couldn't be happier to extend an offer' read as a rejection (regression of round 2) | fixed | TestBughuntR6ANegatedIdiom |
+| EM-12 | emailimport/response.go | CONTRACT | Invitations with a time question, and mail about a Fraud Analyst job, dropped as boilerplate (regression) | fixed | TestBughuntR6AConditionalInvite, TestBughuntR6AFraudAnalyst |
+| EM-13 | emailimport/mime.go | BND | Quoted encoded sender name not decoded (regression) | fixed | TestBughuntR6AQuotedEncodedName |
+| MT-6 | match/engine.go | STATE | A provider error during a forced re-score erased existing scores (regression of round 1) | fixed | TestBughuntR6AForceKeepsScores |
+| MT-7 | match/filters.go | BND | A graduation window with both ends in words let everyone pass (regression) | fixed | TestBughuntR6AGradWindow |
+| SA-3 | salary/salary.go | CONTRACT | Payment rhythm or an allowance taken for the salary (regression of round 4) | fixed | TestBughuntR6APeriod, TestBughuntR6AMealAllowance |
+| AP-9 | apply/validate.go | CONTRACT | '10 binden fazla' and the own link without scheme flagged as invented numbers (regression) | fixed | TestBughuntR6ABinSuffix, TestBughuntR6ALinkWithoutScheme |
+| FE-15 | TrackingBox.tsx | STATE | A stale tracking box overwrote newer notes, contact and deadline | fixed | browser check: only edited fields are written |
+| FE-16 | InboxPage.tsx | STATE | 'Fits me' used the profile read at mount | fixed | browser check |
+| FE-17 | ProgramDetail.tsx | BND | Program dates stored under the current year | fixed | browser check |
+| FE-18 | TranslateDialog.tsx | CONC | Language changed while proposing: labels saved into the wrong language | fixed | browser check |
+| FE-19 | ProfilePage.tsx | STATE | YAML that does not parse was discarded on a tab change | fixed | browser check |
+| FE-20 | PlansTab.tsx | CONC | A slower older plan replaced the newer one | fixed | browser check |
+| FE-21 | ProgramDetail.tsx | STATE | Track erased unsaved dates | fixed | browser check |
+| FE-22 | DateFields.tsx | STATE | Clearing one part of a date kept the old value | fixed | browser check |
+| R6-a | ProfilePage.tsx afterSave | CONC | Text typed while Save runs is overwritten | rejected | only with an artificial 400 ms save; the real one is a local file write |
+| AU-2 | autopilot.go, pipeline.go | ERR | A rejected provider key skipped every waiting posting for good | fixed | zz_bughunt_r7b_test.go (autopilot); extraction_provider_failed, migration 1222 |
+| AU-3 | autopilot.go | STATE | Extractions still in the queue counted as timed out after a restart | fixed | zz_bughunt_r7b_test.go (autopilot) |
+| AU-4 | autopilot.go | STATE | Quitting during a rerank refunded calls that the next start repeats | fixed | TestBughuntR7BQuitRefundsResumedCalls |
+| AU-5 | today.go, digest.go, store | STATE | Merged duplicates still counted in Today, the digest, scoring and extraction (class of ST-3) | fixed | zz_bughunt_r7b_test.go |
+| EM-14 | services/email.go | STATE | An old rejection closed a newer application to the same company | fixed | zz_bughunt_r7b_test.go (services); ResponseTarget.AppliedAt |
+| EM-15 | emailimport/response.go | CONTRACT | 'not able at this time to extend you an offer' read as an offer (regression of round 6) | fixed | TestBughuntR7ANegatedOffer |
+| EM-16 | emailimport/response.go | CONTRACT | Acknowledgements with an 'if your profile matches' invitation read as an interview | fixed | TestBughuntR7AInviteThenCondition, TestBughuntR7ATimeCondition |
+| EM-17 | emailimport/response.go | CONTRACT | Mail about other fraud-related jobs dropped as a warning | fixed | TestBughuntR7AFraudJobs |
+| EM-18 | services/email.go | CONC | Position of the old mailbox saved over a mailbox chosen during the check | fixed | zz_bughunt_r7b_test.go (services) |
+| EM-19 | services/email.go | ERR | Unreadable files left out without a word (dropped and picked files) | fixed | zz_bughunt_r7b_test.go (services) |
+| SV-7 | services/sources.go, onboarding.go | ERR | A fetch in which every source failed counted as a full fetch | fixed | zz_bughunt_r7b_test.go (services) |
+| SV-8 | services/sources_manage.go | STATE | The same board name on another platform replaced the first company | fixed | zz_bughunt_r7b_test.go (services) |
+| SV-9 | services/remind.go | ERR | The tray count froze when a notification failed | fixed | read only |
+| RM-1 | remind/remind.go | BND | A held back reminder announced '1 day left' on the last day | fixed | TestBughuntR7BLastDaySaysOneDayLeft |
+| ST-7 | store/savedsearch.go | STATE | Postings of a running fetch never got the 'new' badge of a view | fixed | zz_bughunt_r7b_test.go (store); last_viewed_id |
+| ST-8 | store/filter.go | BND | C++ in a company name or next to / and , not found; a lone + hid everything | fixed | zz_bughunt_r7a_test.go (store) |
+| SA-4 | salary/salary.go | CONTRACT | Pay read with the wrong period or replaced by a bonus (regression of round 6) | fixed | TestBughuntR7A (table) |
+| QU-3 | quality/quality.go | CONTRACT | Fees that are asked for passed as harmless (regression of round 6) | fixed | TestBughuntR7AFeeIsAsked, TestBughuntR7AFeeIsNotAsked |
+| PG-4 | programs/estimate.go | BND | An open-only window from last winter hid the next one (regression of round 6) | fixed | zz_bughunt_r7a_test.go (programs) |
+| SR-9 | sources/hackernews.go | CONTRACT | 'not remote, interns welcome' lost its internship mark | fixed | zz_bughunt_r7a_test.go (sources) |
+| FE-23 | AddCompanyDialog.tsx, collect.go | BND | Testing a board without postings blanked the whole app (null list) | fixed | TestBughuntR7ProbeEmptyBoard, browser check |
+| FE-24 | Onboarding.tsx | ERR | A failed provider test was hidden and the provider looked ready | fixed | browser check |
+| FE-25 | Onboarding.tsx, ImportDialog.tsx | STATE | Continue dropped the reviewed CV proposal | fixed | browser check |
+| FE-26 | InboxPage.tsx, App.tsx | STATE | A saved view switched 'Fits me' off for the session; a deleted view kept its filter | fixed | browser check |
+| FE-27 | CommandPalette.tsx | CONC | Enter opened a job of an earlier query | fixed | browser check |
+| FE-28 | EmailImportDialog.tsx | ERR | Files over the limit left out without a word | fixed | browser check |
+| FE-29 | AddUrlDialog.tsx | CONC | A cancelled address took over the reopened dialog | fixed | browser check |
+| FE-30 | QualityPanel.tsx | STATE | Hiding a duplicate copy changed nothing on screen | fixed | browser check |
+| FE-31 | SettingsPage, TypstSection, dialog, InboxPage, DateFields | STATE | Small ones: a provider test closed another form, a checkbox wiped the typed path, Escape closed two layers, Enter on a chip opened the job page, clearing the day lost the time | fixed | browser check |
+| FE-32 | AddCompanyDialog.tsx | CONTRACT | A company added during a fetch is fetched only in the next one; the message disappears at once | open (low) | browser check |
+| AU-6 | internal/autopilot | STATE | Regression of AU-2: a refused key or an outage was asked again every 30 s and used up the daily limit | fixed | zz_bughunt_r8a_test.go |
+| PT-7 | internal/pdftext viaGo | BND | Regression of PT-6: a space before commas and a double space before dates in PDFs without glyph widths (every Typst CV, only where pdftotext is absent) | fixed | TestBughuntPT7, TestRenderAndExtract with typst and no pdftotext |
+| EM-20 | response.go declines | BND | 'won't be able to offer you' and 'not been selected for an interview' read as offer or interview | fixed | zz_bughunt_r8a_test.go |
+| EM-21 | response.go | BND | An invitation with 'if you cannot make it, we can offer another slot' read as a rejection | fixed | zz_bughunt_r8a_test.go |
+| EM-22 | response.go | BND | Acknowledgements announcing a possible interview read as an invitation, and conditional invitations dropped | fixed | zz_bughunt_r8a_test.go |
+| EM-23 | response.go fraudContext | BND | Replies about payment fraud jobs dropped as fraud notices | fixed | zz_bughunt_r8a_test.go |
+| QU-4 | quality.go asks | BND | Fraud notices listing several fees were flagged; a fee paid to the company account was not | fixed | zz_bughunt_r8a_test.go |
+| SA-5 | salary.go | BND | Perk amounts taken as the salary, and a perk's period applied to the salary | fixed | zz_bughunt_r8a_test.go |
+| SV-10 | services/onboarding.go | ERR | All sources failing ended the wizard as done when scoring was on | fixed | zz_bughunt_r8a_test.go |
+| SV-11 | services/email.go CheckIMAP | CONC | The position of the old mailbox was saved for a newly saved one (class of the CheckResponses guard) | fixed | zz_bughunt_r8a_test.go |
+| SV-12 | services/sources_manage.go AddCompany | CONTRACT | The same board could be added twice under two names | fixed | zz_bughunt_r8a_test.go |
+| SR-10 | hackernews.go | BND | 'not able to hire interns' marked a senior job as an internship | fixed | zz_bughunt_r8a_test.go |
+| AP-10 | apply/answers.go | BND | Answer bank matched keywords inside other words and offered past-tense or negated answers | fixed | zz_bughunt_r8b_test.go |
+| AP-11 | apply/answers.go | CONTRACT | The model could fill answers that were not asked of it | fixed | zz_bughunt_r8b_test.go |
+| AP-12 | apply/engine.go SetStatus | STATE | Moving a package back demoted a job that was not marked by the package | fixed | zz_bughunt_r8b_test.go |
+| ST-9 | store ApplyFetch, ExpireStale, CloseJobByURL | STATE | A kept job was closed while a merged copy was still open | fixed | zz_bughunt_r8b_test.go |
+| PF-1 | profile/facts.go | BND | A graduation year without a month ended the studies on 1 January | fixed | zz_bughunt_r8b_test.go |
+| AP-13 | apply MatchVersion | STATE | Editing the summary or home country does not mark packages stale | open | a fix re-scores everything once; product decision |
+| PF-2 | profile normBullets | STATE | The ID of a deleted last bullet is used again | open | needs a new field in the profile file; product decision |
+| FE-33 | PackageScreen | STATE | Save PDF or Show folder right after typing used the text before the edit | fixed | browser harness R1 |
+| FE-34 | PackageScreen | STATE | Leaving the screen while generating lost the progress and allowed a second paid run | fixed | browser harness R2, S5 |
+| FE-35 | InboxPage | ERR | A failed state change was only written to the console | fixed | browser harness X2 |
+| FE-36 | InterviewDialog, StrengthenDialog | STATE | Typed answers were lost on Escape or while another answer was being saved | fixed | browser harness U1, U2, T5 |
+| FE-37 | ProfilePage | STATE | Load example replaced unsaved edits without asking | fixed | browser harness T2 |
+| FE-38 | JobDetail | STATE | A job that failed to load showed the previous job; scoring errors appeared on another job | fixed | browser harness S1, S2 |
+| FE-39 | DataSection | ERR | Restore errors were hidden behind the dialog; a staged import or reset was not shown after returning | fixed | browser harness W1, W3 |
+| FE-40 | MatchSettings | BND | The number fields could not be cleared while typing | fixed | browser harness T4 |
+| FE-41 | App.tsx | STATE | Insights 'Go to inbox' kept the filter of a saved view | fixed | browser harness X1 |
+| FE-42 | YAML tab, deadline editor, mailto links, LinkedIn text | STATE | Save disabled on the YAML tab after a form edit; deadline editor uses the UTC day; mailto links do nothing; LinkedIn text lost on tab change | open | low |
+| BR-1 | backup StageImport, ApplyPending | ERR | An import interrupted while unpacking looked staged and replaced the live database with a truncated one; the app no longer started | fixed | zz_bughunt_r9b_test.go |
+| BK-R9-2 | backup ApplyPending | ERR | A restore failing after the database swap was never finished (old profile and files next to the restored database) | fixed | zz_bughunt_r9b_test.go |
+| ST-10 | store ApplyFetch, UpsertJobs | STATE | A retitled posting became a new job; the saved or applied one was closed | fixed | zz_bughunt_r9b_test.go |
+| ST-11 | store ListTracked, CompanyTransitions | STATE | Merged copies still on the tracker (and in reminders, Today, calendar) and on the company card (class of ST-3) | fixed | zz_bughunt_r9b_test.go |
+| ST-12 | store UpsertJobs, MergeJobs, UnmergeJob, QualityJobs | STATE | Missed siblings of ST-9: a job kept open by its copy was not reopened, not closed after unmerge, or flagged stale | fixed | zz_bughunt_r9a_test.go, zz_bughunt_r9b_test.go |
+| ST-13 | store filter.go | BND | The place filter matched inside words: Van listed Vancouver, Kars listed Karsiyaka | fixed | zz_bughunt_r9c_test.go |
+| ST-14 | store savedsearch, match, extraction | CONTRACT | Saved view counts and batch runs ignored the profile's home country that the list uses | fixed | zz_bughunt_r9c_test.go |
+| MN-1 | main.go | STATE | Resetting the database switched an English user to Turkish | fixed | zz_bughunt_r9b_test.go |
+| AU-7 | match rerank, autopilot | ERR | AU-1 did not cover real HTTP errors: 401, 402 and 503 dropped ready postings for good and used the daily scoring limit | fixed | zz_bughunt_r9a_test.go, zz_bughunt_r9c_test.go |
+| AU-8 | autopilot extract | STATE | Regression of AU-6: the single probe was always the same posting, so one bad posting blocked all | fixed | zz_bughunt_r9a_test.go |
+| LM-2 | llm TestConnection | CONTRACT | The connection test failed for models that reason before answering (16 tokens) | fixed | zz_bughunt_r9c_test.go (simulated reply) |
+| LM-3 | services ClearAPIKey, llm Manager.get | CONC | A cleared key could stay in use until restart | fixed | zz_bughunt_r9c_test.go |
+| LM-4 | llm ExtractJSON | BND | A JSON draft in a leading think block hid the real answer | fixed | zz_bughunt_r9c_test.go (simulated reply) |
+| PG-5 | programs Reminders, notifyOpen | STATE | The second season of a tracked program was never announced; one opening over New Year was announced twice | fixed | zz_bughunt_r9c_test.go |
+| IQ-1 | interview Engine | CONC | Generating questions for one job blocked saving answers of every other job | fixed | zz_bughunt_r9c_test.go |
+| IS-1 | insights skills.go | BND | A profile alias over two built-in groups broke both; commas in brackets split a skill | fixed | zz_bughunt_r9c_test.go |
+| SR-11 | sources secretcv.go | ERR | Every listing page answering 404 counted as a successful empty fetch | fixed | zz_bughunt_r9c_test.go |
+| EM-24 | emailimport response.go | BND | Regressions of round 8: acknowledgements with 'candidates who have not been selected', fraud notices, conditional invitations, declined perks, 'extend this offer' | fixed | zz_bughunt_r9a_test.go |
+| EM-25 | emailimport mime.go | BND | Bodies, headers and pasted files with 8-bit letters and no charset gave invalid UTF-8 (found by fuzzing) | fixed | TestBughuntR9DBodyWithoutCharset |
+| QU-5 | quality.go | BND | Regressions of round 8: a real fee hidden by the next clause; a salary account flagged | fixed | zz_bughunt_r9a_test.go |
+| SA-6 | salary.go | BND | Regression of round 8: the pay period lost when a perk word followed the amount | fixed | zz_bughunt_r9a_test.go |
+| AP-14 | apply answers.go | BND | Regression of round 8: common availability and salary wordings and licence names not recognised | fixed | zz_bughunt_r9a_test.go |
+| SR-12 | hackernews.go | BND | Regression of round 8: 'No experience needed - interns encouraged' lost the internship mark | fixed | zz_bughunt_r9a_test.go |
+| PT-8 | pdftext | BND | Regression of PT-7: '.NET' glued to the word before it | fixed | zz_bughunt_r9a_test.go |
+| FE-43 | PackageScreen | STATE | Missed sibling of FE-34: a running rewrite was lost on leaving the screen, and old text could be saved over it | fixed | reading; FE-34 harness cases still pass |
+| FE-44 | StrengthenDialog | STATE | Regression of FE-36: kept answers could be applied to another profile variant or to deleted bullets | fixed | reading |
+| FE-45 | InterviewDialog | BND | Regression of FE-36: an answer over 4000 characters stayed 'unsaved' forever | fixed | reading |
+| FE-46 | SourcesPage, ProfilePage, InterviewDialog | CONTRACT | window.confirm has no handler in the macOS webview and answers no: removing a company, deleting a variant, regenerating or deleting interview prep did nothing | fixed | scratch browser harness, case V1; Wails 3.1.0 source; not run on a Mac |
+| FE-47 | ExtractBar, MatchBar | STATE | Remaining race of FE-5: the paid-run confirmation could show the count of another filter | fixed | scratch browser harness, case U7 |
+| FE-48 | MatchBar | STATE | Matching stayed disabled after the profile was created, until a restart | fixed | scratch browser harness, case U2 |
+| FE-49 | CompanyDialog | STATE | Missed sibling of FE-36: typed company notes lost on Escape | fixed | scratch browser harness, case U3 |
+| FE-50 | InboxPage | STATE | A job added by URL that a filter hides was replaced on screen by another job | fixed | scratch browser harness, case U4 |
+| FE-51 | EmailImportDialog, programs AddDialog | STATE | Missed siblings of FE-29: a cancelled request filled or closed the reopened dialog | fixed | scratch browser harness, case U5, U6 |
+| FE-52 | useJobs | STATE | The list stopped at 200 rows when a refresh discarded the next page | fixed | scratch browser harness, case U12 |
+| FE-53 | TableView, TodayPage, ProgramDetail, InboxPage | BND | Turkish names sorted after Z; raw source ids; last check on the UTC day; Enter on a summary opened the posting | fixed | scratch browser harness, case U8-U11 |
+| SV-13 | watchlist, company card, notes, interview | CONTRACT | Following or taking notes on an employer from a platform posting applied to every employer of that platform (migration 1231) | fixed | zz_bughunt_r10b_test.go, zz_bughunt_r10d_test.go |
+| IM-1 | profile importcv.go | STATE | After a promotion a re-imported CV put bullets into the wrong job or skipped the new one | fixed | zz_bughunt_r10b_test.go |
+| IM-2 | profile importcv.go | BND | A bullet saying 5 was accepted for a CV that says 15 | fixed | zz_bughunt_r10b_test.go |
+| SR-13 | greenhouse, ashby, workable, recruitee, smartrecruiters | ERR | A 200 answer without a list of postings closed every job of the board (class of CO-2) | fixed | zz_bughunt_r10b_test.go |
+| SR-14 | smartrecruiters.go | ERR | An empty page before the total was accepted; one posting taken down failed the whole board | fixed | zz_bughunt_r10b_test.go |
+| SR-15 | decl_fetch.go rssItems | BND | Feeds with a byte order mark or a Turkish charset could not be read | fixed | zz_bughunt_r10d_test.go |
+| WF-9 | webfetch FetchPage | BND | Pages that are not UTF-8 were stored with unreadable Turkish letters | fixed | zz_bughunt_r10d_test.go |
+| ST-15 | store MarkNotified | STATE | Follow-up and program reminders were sent again after 60 days | fixed | zz_bughunt_r10b_test.go |
+| YH-1 | youthall.go | STATE | After one failed refresh a removed Youthall posting was never closed | fixed | zz_bughunt_r10b_test.go |
+| ST-16 | store upsertJob | STATE | A feed copy replaced the text and links of the employer's own posting | fixed | zz_bughunt_r10b_test.go |
+| CO-7 | collect normalize.go | BND | Postings of different employers on ISKUR with the same title became one job | fixed | zz_bughunt_r10b_test.go |
+| CO-8 | collect collect.go | CONC | A filter changed during a fetch was ignored until the board changed; quitting marked sources as failing | fixed | zz_bughunt_r10b_test.go |
+| CO-9 | collect normalize.go | BND | Table cells glued together; 'Contract Manager' stored as contract work; city and country from different places; Turkish city names without their dotted I | fixed | zz_bughunt_r10b_test.go |
+| SV-14 | services, variants.go | CONTRACT | Turkish texts in the English UI | fixed | zz_bughunt_r10b_test.go |
+| ST-17 | store followRetitle | STATE | Regressions of ST-10: a retitled posting kept the analysis, score and city of the old one; not followed after a repost | fixed | zz_bughunt_r10a_test.go |
+| BR-3 | backup ApplyPending | ERR | Regression of BR-2: with a locked database, profile and packages were replaced first | fixed | zz_bughunt_r10a_test.go |
+| EM-26 | emailimport response.go | BND | Regression of EM-24: common rejections missed, one read as an interview | fixed | zz_bughunt_r10a_test.go |
+| SA-7 | salary.go | BND | Regression of SA-6: a sign-on bonus before the salary was read as the salary | fixed | zz_bughunt_r10a_test.go |
+| SR-16 | hackernews.go | BND | Regression of SR-12: 'We don't need interns' marked as internship | fixed | zz_bughunt_r10a_test.go |
+| QU-6 | quality.go | BND | Regression of QU-5: 'fee not required' flagged | fixed | zz_bughunt_r10a_test.go |
+| AU-9 | autopilot rerank | STATE | Regression of AU-7: a posting whose scoring always times out was retried without limit | fixed | zz_bughunt_r10a_test.go |
+| PG-6 | programs Reminders | STATE | Regression of PG-5: a program that opened early was announced twice | fixed | zz_bughunt_r10a_test.go |
+| FE-54 | InboxPage | STATE | The inbox kept the old state of a job changed on the tracker; pressing s then removed the applied mark | fixed | scratch browser harness, case A4 |
+| FE-55 | InboxPage, App | STATE | After a jump to one job the wide filter stayed while "Fits me" looked on (partly a regression of FE-50) | fixed | scratch browser harness, case A11, A13 |
+| FE-56 | PackageScreen | STATE | "Create package" stayed disabled after the profile was filled in; the stale notice did not appear | fixed | scratch browser harness, case A2 |
+| FE-57 | EmailImportDialog | STATE | Regression of FE-51: jobs of a mailbox check were lost when the dialog was closed during it | fixed | scratch browser harness, case A7 |
+| FE-58 | ExportTab | CONC | A running paid suggestion could be started twice | fixed | scratch browser harness, case A3 |
+| FE-59 | SettingsPage, AutopilotSection | STATE | Usage and cost stood still from app start | fixed | scratch browser harness, case A1 |
+| FE-60 | App, ProfilePage | STATE | The wizard dropped unsaved profile edits; a CV proposal of one variant was applied to another; match settings were lost on a section change; deleting the active variant always failed | fixed | scratch browser harness, case A5, A6, A8, A10 |
+| FE-61 | Onboarding | STATE | Preferences picked in the wizard were lost on Back | fixed | scratch browser harness, case A9 |
+| MN-2 | main.go | CONC | On Windows a second start while the app sat in the tray ran a second copy: double fetches, spending and reminders | fixed | zz_bughunt_r11d_test.go; two real processes on Linux with the lock switched on; not run on Windows |
+| ST-18 | store UpsertJobs, ApplyFetch | STATE | A job stayed open for ever when its posting was renamed to another known job, or when a second board that listed it dropped it | fixed | zz_bughunt_r11d_test.go |
+| SV-15 | watchlist, notes, company filter | CONTRACT | SV-13 was incomplete: jobs added by link or e-mail and boards whose slug differs from the name were other employers; the company filter showed a platform as one employer (migration 1232) | fixed | zz_bughunt_r11a_test.go, zz_bughunt_r11d_test.go |
+| CO-10 | collect normalize.go | STATE | Regression of CO-7: on an existing database the applied state moved to another employer's ISKUR posting | fixed | zz_bughunt_r11d_test.go |
+| CO-11 | collect collect.go | CONC | CO-8 was incomplete: a filter changed while the source waited in the queue was lost | fixed | zz_bughunt_r11a_test.go |
+| CO-12 | collect normalize.go | BND | Regression of CO-9: "Engineer, Contract" stored as full time | fixed | zz_bughunt_r11a_test.go |
+| ST-19 | store followRetitle | STATE | A retitled posting kept the old extracted deadline; regression of ST-17: C++ postings lost their analysis | fixed | zz_bughunt_r11a_test.go |
+| EM-27 | emailimport response.go | BND | Regressions of EM-26: an acknowledgement and an offer without a company car were read as rejections | fixed | zz_bughunt_r11a_test.go |
+| QU-7 | quality.go | BND | Regression of QU-6: a fee was not flagged when the company pays something else | fixed | zz_bughunt_r11a_test.go |
+| IM-3 | profile importcv.go | BND | The same role in two years was one job; a job with a less precise date was added twice (regression of IM-1) | fixed | zz_bughunt_r11a_test.go |
+| WF-10 | webfetch toUTF8 | BND | Regression of WF-9: one broken byte garbled a whole UTF-8 page | fixed | zz_bughunt_r11a_test.go |
+| SA-8 | salary.go | BND | "Sign-on bonus: 5,000. Salary: 90,000" read as 5,000 | fixed | zz_bughunt_r11a_test.go |
+| LM-5 | llm FaultOf | ERR | An empty balance or bad key answered with HTTP 400 was blamed on the postings: the autopilot dropped all of them for good | fixed | zz_bughunt_r11b_test.go |
+| AP-15 | apply SaveCV | STATE | One CV edit after a variant switch deleted the other bullets of the package | fixed | zz_bughunt_r11b_test.go |
+| AP-16 | apply validate.go, engine.go, cvdata.go | BND | "team of three" flagged as invented for a Turkish profile; a translated skill reported missing; raw certification dates | fixed | zz_bughunt_r11b_test.go |
+| PF-3 | profile facts.go, stage.go | BND | A graduate with a class year stayed a student for ever; a student without a start date was described as graduated | fixed | zz_bughunt_r11b_test.go |
+| SR-17 | kariyer, remotive, himalayas, arbeitnow, hackernews | ERR | A 200 answer without a list counted as a good empty fetch (class of SR-13); titles cut inside a letter | fixed | zz_bughunt_r11b_test.go |
+| SV-16 | apply, services, autopilot, profile | CONTRACT | More Turkish texts in the English UI | fixed | zz_bughunt_r11b_test.go |
+| SR-18 | smartrecruiters | ERR | Regression of SR-14: when every detail page answered 404 the board counted as empty and its jobs closed | fixed | zz_bughunt_r12d_test.go |
+| LM-6 | llm FaultOf | ERR | Regression of LM-5: any 413/422 naming billing or quota counted as a refused account and stopped the whole run | fixed | zz_bughunt_r12a_test.go |
+| ST-20 | store followRetitle | STATE | Regression of ST-19: a retitle cleared the deadline the source had stated | fixed | zz_bughunt_r12a_test.go |
+| SV-17 | migration 1232 | STATE | Regression of SV-15: notes of one employer were lost or duplicated when its slugs were joined | fixed | zz_bughunt_r12a_test.go |
+| SV-18 | store ListJobs company filter | CONTRACT | Regression of SV-15: the filter also matched another employer's slug | fixed | zz_bughunt_r12a_test.go |
+| AP-17 | apply SaveCV | STATE | Regression of AP-15: the edited mark of a bullet was lost on the second save under another variant | fixed | zz_bughunt_r12a_test.go |
+| EM-28 | emailimport response.go | BND | EM-27 was incomplete: offers that decline one perk read as rejections | fixed | zz_bughunt_r12a_test.go |
+| SA-9 | salary.go | BND | SA-8 was incomplete: sign-on bonus with "of", "up to", a range or no separator read as the pay | fixed | zz_bughunt_r12a_test.go |
+| PF-4 | profile facts.go | BND | PF-3 was incomplete: undated education entries and class years | fixed | zz_bughunt_r12a_test.go |
+| CO-13 | collect normalize.go | BND | CO-12 was incomplete: other contract forms in titles | fixed | zz_bughunt_r12a_test.go |
+| QU-8 | quality.go | BND | Regression of QU-7: a fee was missed when a later clause names the company | fixed | zz_bughunt_r12a_test.go |
+| WF-11 | webfetch jsonld.go | BND | JSON numbers lost their trailing zeros: pay of 45000 became 45, ids 1200 and 12 became one | fixed | zz_bughunt_r12b_test.go |
+| WF-12 | webfetch jsonld.go | BND | baseSalary with one amount was lost; YEAR was read as monthly pay | fixed | zz_bughunt_r12b_test.go |
+| WF-13 | webfetch LDTime | BND | Dates without seconds, with +0300 or with a space were dropped, and with them the deadline | fixed | zz_bughunt_r12b_test.go |
+| PL-4 | pipeline manual.go, emailadd.go | STATE | Adding a link again whose job was merged away opened the hidden copy; work on it showed up nowhere | fixed | zz_bughunt_r12b_test.go |
+| ST-21 | store followRetitle | STATE | An opening published twice lost its job, state and notes when it was renamed | fixed | zz_bughunt_r12b_test.go |
+| ST-22 | store followRetitle | STATE | A rename deleted requirement fields the user had corrected and blocked them for later extractions | fixed | zz_bughunt_r12b_test.go |
+| ST-23 | store TouchCompany | STATE | A job first seen on a feed was flagged stale while its own board answered 304 | fixed | zz_bughunt_r12b_test.go |
+| ST-24 | store UnmergeJob | STATE | Undoing a merge could bring back a job no board lists as open | fixed | zz_bughunt_r12b_test.go |
+| SA-10 | salary.go | BND | Weekly pay was read as monthly pay | fixed | zz_bughunt_r12b_test.go, zz_bughunt_r12d_test.go |
+| SA-11 | salary.go | BND | "52 500 EUR" with a space was read as a range from 52 to 500 | fixed | zz_bughunt_r12b_test.go, zz_bughunt_r12d_test.go |
+| IM-4 | profile importcv.go | BND | Licence dates the wrong way round blocked the whole CV import | fixed | zz_bughunt_r12b_test.go |
+| FE-62 | InboxPage | STATE | A jump out of a saved view put the view's filter into the plain inbox | fixed | scratch browser harness, case B1, C1 |
+| FE-63 | InboxPage | STATE | The sort and score boxes did not end a jump: the old filter came back over them | fixed | scratch browser harness, case B2 |
+| FE-64 | MatchSettings | STATE | The provider list was stale after a change in Settings | fixed | scratch browser harness, case B4 |
+| FE-65 | InboxPage | STATE | A job opened from another screen was replaced by the first of the list when it is not among the first 200, or when the list was still loading | fixed | scratch browser harness, case B5, D4 |
+| FE-66 | SourcesPage, JobDetail | STATE | Watchlist, Follow button and programme badge were stale after a change elsewhere | fixed | scratch browser harness, case B3 |
+| FE-67 | TrackerPage | ERR | The error of a failed move vanished at once | fixed | scratch browser harness, case B6 |
+| FE-68 | InterviewDialog | STATE | Practice answers were lost when another job was opened | fixed | scratch browser harness, case B7 |
+| FE-69 | ProfilePage | STATE | "Load example" on the YAML tab did not show the example | fixed | scratch browser harness, case B9, D2 |
+| FE-70 | TrackingBox | CONTRACT | In the side panel the date fields lay over the contact field and squeezed the next step to a few letters | fixed | real app in server mode, screenshot |
+| SV-19 | store ListJobs company filter | CONTRACT | Regression of SV-18: saved views holding a board slug that differs from the employer name were empty | fixed | zz_bughunt_r13a_test.go |
+| EM-29 | emailimport response.go | BND | EM-28 was incomplete: rejections worded as a declined offer or interview were missed | fixed | zz_bughunt_r13a_test.go |
+| EM-30 | emailimport response.go | BND | Regression of EM-28: an invitation naming a limit ("unable to offer other slots") read as a rejection | fixed | zz_bughunt_r13a_test.go |
+| QU-9 | quality.go | BND | Regression of QU-8: "no fee is asked" after a paid fee hid the fee | fixed | zz_bughunt_r13a_test.go |
+| WF-14 | webfetch rawjob.go | BND | Regression of WF-13: a JSON-LD deadline at midnight or 23:59 UTC landed on the wrong day | fixed | zz_bughunt_r13a_test.go |
+| SA-12 | migration 1233 | STATE | Pay stored before SA-9 to SA-11 kept its wrong figures | fixed | zz_bughunt_r13a_test.go |
+| WF-15 | webfetch jsonld.go | BND | Regression of WF-12: pay text without any digit was stored as the salary | fixed | zz_bughunt_r13a_test.go |
+| CO-14 | collect normalize.go | BND | Regression of CO-13: "Contract / Procurement" titles read as contract work | fixed | zz_bughunt_r13a_test.go |
+| SA-13 | salary.go | BND | SA-10 was incomplete: p/w, pw and "a week" read as monthly pay | fixed | zz_bughunt_r13a_test.go |
+| SA-14 | i18n labels | CONTRACT | Weekly pay had no unit label in the UI | fixed | zz_bughunt_r13a_test.go, tsc |
+| ST-25 | store followRetitle | STATE | Regression of ST-21: the rename could go to the hidden copy instead of the applied one | fixed | zz_bughunt_r13a_test.go |
+| ST-26 | store followRetitle | STATE | A rename kept the pay read from the old text | fixed | zz_bughunt_r13a_test.go |
+| PL-5 | pipeline manual.go, emailadd.go | STATE | Regression of PL-4: the extraction was queued for the merged copy, not the kept job | fixed | zz_bughunt_r13a_test.go |
+| CO-15 | collect fetchOne | ERR | A board whose postings all lost their title or link (renamed field) counted as empty: every job of the company closed, source green | fixed | zz_bughunt_r13b_test.go |
+| SR-19 | secretcv, iskur, kariyerkapisi | CONTRACT | Detail slots were given to postings whose employer or city matched the keyword; the collector dropped them on every run and real matches never arrived | fixed | zz_bughunt_r13b_test.go (SecretCV run, the other two by the same change) |
+| SR-20 | secretcv, iskur, weworkremotely, declarative rss | ERR | A maintenance page with status 200 counted as a good empty fetch | fixed | zz_bughunt_r13b_test.go |
+| SR-21 | smartrecruiters | CONC | List pages were read minutes apart: a posting taken down in between hid another one, whose job was closed | fixed | zz_bughunt_r13b_test.go |
+| MT-8 | match RunExclusive | CONC | Stop had no effect on a scoring run started by the autopilot | fixed | zz_bughunt_r13b_test.go |
+| AU-10 | autopilot | STATE | AU-5 was incomplete: copies merged while in the funnel were scored and announced | fixed | zz_bughunt_r13b_test.go |
+| RM-2 | remind TodayCount | BND | Every application without an answer counted as a reminder "today" for ever | fixed | zz_bughunt_r13b_test.go |
+| ST-27 | store Open, backup | BND | A data folder containing # or % opened another file or none | fixed | zz_bughunt_r13b_test.go |
+| FE-71 | ProgramDetail | CONTRACT | The year select of the closing date lay outside the panel | fixed | real app in server mode at 960 px, layout audit |
+| FE-72 | SourceRow | CONTRACT | Settings and "Fetch now" were off screen in narrow windows | fixed | real app in server mode at 960 px, layout audit |
+| FE-73 | CvTab | CONTRACT | Move-down and delete buttons of a bullet were cut off in narrow windows | fixed | real app in server mode at 960 px, layout audit |
+| FE-74 | profile Skills | CONTRACT | The aliases field shrank to 18 px in narrow windows | fixed | real app in server mode at 960 px, layout audit |
+| FE-75 | Dialog | CONTRACT | A dialog taller than the window could not be scrolled: Save of the source settings was out of reach at 960x600 | fixed | real app in server mode at 960 px, layout audit |
+| FE-76 | MatchBar | STATE | "Only what fits" showed the new threshold while the old one was applied | fixed | by reading |
+| FE-77 | Sources, AddCompanyDialog, useJobs | ERR | Errors were shown with a raw "Error:" prefix and an old one stayed during a retry | fixed | by reading |
+| EM-31 | emailimport response.go | BND | Regression of EM-30: a rejection that mentions the earlier interview or invitation read as a job offer | fixed | zz_bughunt_r14a_test.go |
+| EM-32 | emailimport response.go | BND | Regression of EM-29: "we cannot offer interview feedback" in an acknowledgement read as a rejection | fixed | zz_bughunt_r14a_test.go |
+| EM-33 | emailimport response.go | BND | EM-30 was incomplete: an offer with a limit worded with make, extend or "teklif" read as a rejection | fixed | zz_bughunt_r14a_test.go |
+| SA-15 | salary.go | BND | Regression of SA-13: yearly or hourly pay "paid weekly" read as weekly pay | fixed | zz_bughunt_r14a_test.go |
+| AU-11 | autopilot | STATE | Regression of AU-10: a job whose merge was undone was never scored or announced | fixed | zz_bughunt_r14a_test.go |
+| AU-12 | autopilot | STATE | MT-8 was incomplete: the next tick 30 seconds later started the stopped scoring again | fixed | zz_bughunt_r14a_test.go |
+| MT-9 | match Execute | STATE | Stop during the prefilter spent the daily scoring budget without a call | fixed | zz_bughunt_r14a_test.go |
+| QU-10 | quality.go | BND | Regression of QU-9: a fee paid by İŞKUR or the state next to a denied fee was flagged | fixed | zz_bughunt_r14a_test.go |
+| RM-3 | remind TodayCount | BND | Regression of RM-2: follow-ups due in the quiet hours or later the same day were not counted | fixed | zz_bughunt_r14a_test.go |
+| WF-16 | webfetch Deadline | BND | WF-14 was incomplete: midnight with other offsets than +00 and +03 was the day before | fixed | zz_bughunt_r14a_test.go |
+| PG-7 | programs detect.go | BND | Sibling of WF-14: a programme closed on its last day when the page writes midnight | fixed | zz_bughunt_r14a_test.go |
+| YH-2 | youthall BuildRawJob | ERR | A maintenance page with status 200 was stored as a job and the real posting never read again | fixed | zz_bughunt_r14b_test.go |
+| PG-8 | programs PersonFrom | BND | Without start dates the wrong school decided GPA and field | fixed | zz_bughunt_r14b_test.go |
+| PG-9 | programs StateAt | BND | A programme with only a deadline counted as open for the whole next year | fixed | zz_bughunt_r14b_test.go |
+| PG-10 | programs PersonFrom | BND | Sibling of PF-1: a graduate of this year was neither student nor graduate until January | fixed | zz_bughunt_r14b_test.go |
+| PG-11 | programs Check | CONTRACT | "No class year in the profile" was the answer although it is there | fixed | zz_bughunt_r14b_test.go |
+| PG-12 | programs link.go | BND | "yaz" matched "yazılım": a developer job carried the badge of a summer internship | fixed | zz_bughunt_r14b_test.go |
+| PG-13 | programs youthall.go | BND | A shared link with a query string added the programme twice | fixed | zz_bughunt_r14b_test.go |
+| AP-18 | apply keywords.go | BND | Go, Spring, Express and R counted as shown on the CV because of everyday words | fixed | zz_bughunt_r14b_test.go |
+| IN-3 | insights market.go | BND | "Closing soon" used the UTC day: passed deadlines were listed after midnight | fixed | zz_bughunt_r14b_test.go |
+| MT-10 | match rerank | STATE | Matching again after a profile change with a refused key or no provider deleted the old scores | fixed | zz_bughunt_r14d_test.go; found in the real app |
+| EM-34 | emailimport response.go | BND | Regression of EM-31: an offer or invitation in a sentence with "was", "were" or "thank" was not seen | fixed | zz_bughunt_r15a_test.go |
+| EM-35 | emailimport response.go | BND | "We offered the position to another candidate" and an offer "in the future" read as an offer | fixed | zz_bughunt_r15a_test.go |
+| EM-36 | emailimport response.go | BND | "We cannot invite every applicant" in an acknowledgement read as a rejection | fixed | zz_bughunt_r15a_test.go |
+| AU-13 | autopilot afterRerank | STATE | Regression of MT-10: the kept score of an older profile counted as judged and was announced | fixed | zz_bughunt_r15a_test.go |
+| AP-19 | apply validate.go | BND | Regression of AP-18: "R&D" and "R & D" were flagged as the skill R | fixed | zz_bughunt_r15a_test.go |
+| AP-20 | apply keywords.go | BND | Regression of AP-18: Go, Spring or R named in lower case or only in a tech list counted as missing | fixed | zz_bughunt_r15a_test.go |
+| PG-14 | programs remind.go | STATE | Regression of PG-9: no closing reminder for a programme with only a deadline | fixed | zz_bughunt_r15a_test.go |
+| QU-11 | quality.go | BND | "Eğitim ücreti İŞKUR tarafından karşılanır" was flagged as a fee | fixed | zz_bughunt_r15a_test.go |
+| YH-3 | youthall Run | ERR | A run in which no page carried job data was reported as clean | fixed | zz_bughunt_r15a_test.go |
+| YH-4 | youthall Run | STATE | Pages that fail every time took all slots of the page limit; new postings were never read | fixed | zz_bughunt_r15a_test.go |
+| LM-7 | llm anthropic.go | ERR | A schema the Messages API refuses failed the request for good (interview feedback uses minimum/maximum) | fixed | zz_bughunt_r15c_test.go; simulated 400, not run against the real API |
+| LM-8 | llm openai.go | ERR | A refusal or an answer cut at the token limit was retried as is and shown as "empty completion" | fixed | zz_bughunt_r15c_test.go |
+| LM-9 | llm jsonx.go | BND | Reasoning that ends with a lone </think>: the draft was taken for the answer | fixed | zz_bughunt_r15c_test.go |
+| LM-10 | llm cli.go | ERR | Vibe: an error on stdout with exit 1 was taken for the answer; OpenCode: the reason was lost | fixed | zz_bughunt_r15c_test.go |
+| LM-11 | llm manager.go | STATE | An answer that arrived while the app was closing was thrown away and paid again | fixed | services/zz_bughunt_r15b_test.go |
+| AP-21 | apply validate.go | BND | Percent in words and "%15-20" did not match the profile's figure | fixed | zz_bughunt_r15c_test.go |
+| AP-22 | apply LetterFlags | CONTRACT | Letter: availability, years of experience and the user's own note were flagged as invented | fixed | zz_bughunt_r15c_test.go |
+| AP-23 | apply validate.go | BND | "the rest of the team", "react to" were flagged as technologies | fixed | zz_bughunt_r15c_test.go |
+| AP-24 | apply validate.go | BND | Greetings such as "Sayın Yetkili" were flagged as names | fixed | zz_bughunt_r15c_test.go |
+| AP-25 | apply validate.go | BND | Compound number words ("yirmi beş", "twenty-five") read as separate numbers | fixed | zz_bughunt_r15c_test.go |
+| AP-26 | apply Entail | ERR | Bullets the check did not answer were shown without any warning | fixed | zz_bughunt_r15c_test.go |
+| AP-27 | apply validate.go | BND | "Managed" was inflation although the profile says "yönetti"; so were words of the posting's title | fixed | zz_bughunt_r15c_test.go |
+| AP-28 | apply NormalizeSelection | BND | Fact ids copied with their brackets were dropped; a form question without an answer had no note | fixed | zz_bughunt_r15c_test.go |
+| IV-4 | interview validator | BND | "10 bin" and "10,000" or "iki" and "2" differed: the whole preparation was rejected | fixed | zz_bughunt_r15c_test.go |
+| PF-5 | profile importcv.go | BND | A master's at the bachelor's school was "already in the profile" | fixed | zz_bughunt_r15c_test.go |
+| PF-6 | profile importcv.go | CONTRACT | CV import showed the model's own wording as the quote of a bullet | fixed | zz_bughunt_r15c_test.go |
+| PL-6 | pipeline ExtractJob | CONC | A posting renamed during its extraction kept the summary and skills of the old one | fixed | services/zz_bughunt_r15b_test.go |
+| MT-11 | match drain | CONC | A posting renamed during scoring showed the old posting's score as current | fixed | services/zz_bughunt_r15b_test.go |
+| MT-12 | match Execute | CONC | Switching the profile at the start of a run marked its scores as current for the new profile | fixed | services/zz_bughunt_r15b_test.go |
+| IN-4 | insights SetTaskDone | CONC | Two tasks of a learning plan ticked quickly: one tick was lost (the UI blocks this) | fixed | services/zz_bughunt_r15b_test.go |
+| CO-16 | collect run | CONC | A company removed or switched off while a fetch waited or ran was fetched and stored; nothing closes its jobs | fixed | services/zz_bughunt_r15b_test.go |
+| AP-29 | apply Generate | CONC | A job merged away while its package was written: the package stayed on the hidden copy | fixed | services/zz_bughunt_r15b_test.go |
+| EM-37 | services email.go | CONC | The mail check overwrote a state the user had just set | fixed | services/zz_bughunt_r15b_test.go |
+| BK-3 | backup | CONC | A double click on import or reset staged nothing or failed | fixed | services/zz_bughunt_r15b_test.go |
+| ST-28 | store MatchCounts | STATE | "Profile changed: n results are old" counted merged, hidden and closed jobs, so it never went away | fixed | zz_bughunt_r16b_test.go |
+| ST-30 | store MergeJobs | STATE | Interview preparation of the duplicate was hidden by the merge | fixed | zz_bughunt_r16b_test.go |
+| ST-31 | store applications, insights, autopilot today | STATE | Lists showed the posting's deadline although the user had set another | fixed | zz_bughunt_r16b_test.go |
+| ST-32 | store MergeJobs | CONTRACT | The refusal named the raw state in every UI language, and "new" for a job with notes | fixed | zz_bughunt_r16b_test.go |
+| PL-7 | pipeline AddEmailJob; profile, programs, interview | CONTRACT | Turkish texts in the English UI: untitled postings, CV import, label kinds, unknown company, unknown question | fixed | zz_bughunt_r16b_test.go |
+| SV-20 | services AddCompany | CONTRACT | The note "Elle eklendi" was stored in Turkish in every UI language | fixed | zz_bughunt_r16b_test.go |
+| SV-21 | services AddCompany | BND | The same board name in another region, or "a.b" next to "a-b", could not be added | fixed | zz_bughunt_r16b_test.go |
+| EM-38 | emailimport response.go | BND | Regression of EM-35: an offer with a reply deadline ("after Friday we will offer it to another candidate") read as a rejection | fixed | zz_bughunt_r16a_test.go |
+| EM-39 | emailimport response.go | BND | Regression of EM-36: a rejection worded with "every candidate" was left out | fixed | zz_bughunt_r16a_test.go |
+| EM-40 | emailimport response.go | BND | "Başka bir adaya teklif yaptık" read as an offer | fixed | zz_bughunt_r16a_test.go |
+| EM-41 | emailimport response.go | BND | "Tüm adaylara dönüş yapamıyoruz" in an acknowledgement read as a rejection | fixed | zz_bughunt_r16a_test.go |
+| EM-42 | emailimport response.go | BND | "We were delighted to meet you and would like to offer you" read as an earlier offer | fixed | zz_bughunt_r16a_test.go |
+| AP-30 | apply validate.go | BND | Regression of AP-25: number words of two languages joined ("one hundred on-site", "on bin locations") | fixed | zz_bughunt_r16a_test.go |
+| AP-31 | apply validate.go | BND | Regression of AP-21: a year before a dash became a percentage | fixed | zz_bughunt_r16a_test.go |
+| AP-32 | apply validate.go | BND | "40 %", "forty percent", "yüzde kırk" and "15 to 20 percent" did not match "40%" | fixed | zz_bughunt_r16a_test.go, zz_bughunt_r16c_test.go |
+| AP-33 | apply validate.go | BND | 13 to 19 were no number words and "one hundred and twenty" was two numbers | fixed | zz_bughunt_r16c_test.go |
+| AP-34 | apply validate.go | BND | "200ms" in the profile did not support "200 ms" | fixed | zz_bughunt_r16c_test.go |
+| AP-35 | apply validate.go | BND | "expertise" was flagged as inflation although the source has the word | fixed | zz_bughunt_r16c_test.go |
+| IV-5 | interview validator | BND | Regression of IV-4: "50.000TL" and "25kg" neither supported a number nor counted as a claim | fixed | zz_bughunt_r16a_test.go |
+| QU-12 | quality.go | BND | Regression of QU-11: a fee next to "devlet tarafından onaylı" or "karşılanmaz" gave no warning | fixed | zz_bughunt_r16a_test.go |
+| YH-5 | youthall Run | ERR | The second run without any job data was reported as clean | fixed | zz_bughunt_r16a_test.go |
+| PL-8 | pipeline EnqueueExtraction | CONC | A posting finished between queueing and marking stayed "queued" for good | fixed | seen once in 24 chaos runs; no direct reproduction |
+| SA-16 | salary.go | BND | "$120,000/yr - $150,000/yr" lost its upper end | fixed | zz_bughunt_r16c_test.go |
+| MT-13 | match filters.go | BND | Eligible students excluded: "3–4. sınıf", "en az 3. sınıf", "3. sınıftan itibaren" | fixed | zz_bughunt_r16c_test.go |
+| MT-14 | match filters.go | BND | "en erken 2027" and "not before 2027" excluded later graduates | fixed | zz_bughunt_r16c_test.go |
+| MT-15 | match filters.go | BND | Of "Almanca veya İngilizce" only the first language counted | fixed | zz_bughunt_r16c_test.go |
+| TX-1 | textnorm Fold | BND | Decomposed letters, ligatures and É, Ó, Ä did not fold: CV import dropped entries as "not in the CV" | fixed | zz_bughunt_r16c_test.go |
+| CO-17 | collect ResolvePlace | BND | "Dublin, OH, United States" was stored as Ireland, "Porto Alegre, Brazil" as Porto | fixed | zz_bughunt_r16c_test.go |
+| SR-22 | sources decl_fetch.go | BND | "2027-01-15 10:00:00" and a "+0000" offset gave no date | fixed | zz_bughunt_r16c_test.go |
+| DX-3 | doctext docxBody | BND | Word's non-breaking hyphen was dropped ("20192023") and text boxes were read twice | fixed | zz_bughunt_r16c_test.go |
+| PF-7 | profile SetLabels, TranslateDialog | STATE | A translation proposal carried only a position: after a variant switch or a reorder it was written onto another entry | fixed | zz_bughunt_r17m_test.go |
+| SV-22 | services profile ApplyImport, ApplyLabels, StrengthenApply | CONC | Loaded and saved in two locks, so a save in between was lost | fixed | zz_bughunt_r17m_test.go |
+| EM-43 | emailimport response.go | BND | "If you do not reply, we will offer it to another candidate" marked the job rejected (from EM-38) | fixed | zz_bughunt_r17a_test.go |
+| EM-44 | emailimport response.go | BND | "Tüm başvuruları değerlendirdik, maalesef başvurunuza…" was no rejection (from EM-41) | fixed | zz_bughunt_r17a_test.go |
+| EM-45 | emailimport response.go | BND | An offer "also made to others" was read as a rejection (from EM-40) | fixed | zz_bughunt_r17a_test.go |
+| CO-18 | collect countryAfter | BND | "Istanbul, Turkey or Berlin, Germany" became Istanbul, DE (from CO-17) | fixed | zz_bughunt_r17a_test.go |
+| SA-17 | salary.go | BND | "$25/hour - 40 hours per week" became 25 to 40 (from SA-16) | fixed | zz_bughunt_r17a_test.go |
+| AP-36 | apply Numbers | BND | 3PL, 2FA and 1on1 counted as claimed numbers and rejected the interview preparation (from IV-5) | fixed | zz_bughunt_r17a_test.go |
+| AP-37 | apply sameWords | BND | An invented "head of" was not flagged any more (from AP-35) | fixed | zz_bughunt_r17a_test.go |
+| AP-38 | apply groundNumbers | BND | "On bin" in a fact did not support 10.000 (from AP-30) | fixed | zz_bughunt_r17a_test.go |
+| QU-13 | quality feeEmployer | BND | Training paid by the state was shown as suspicious (from QU-12) | fixed | zz_bughunt_r17a_test.go |
+| MT-16 | match filters.go | BND | "lisansüstü" and "not after 2027" opened the graduation window (from MT-14) | fixed | zz_bughunt_r17a_test.go |
+| ST-33 | store MergeJobs | STATE | Undoing a merge did not give back the interview preparation (from ST-30) | fixed | zz_bughunt_r17a_test.go |
+| SV-23 | services AddCompany | BND | The same board in another letter case was added again (from SV-21) | fixed | zz_bughunt_r17a_test.go |
+| ST-34 | store migrations | STATE | Jobs of employers with É, À, Ñ were closed and came back empty after the upgrade: migration 1235 renews the keys | fixed | zz_bughunt_r17b_test.go |
+| ST-35 | store upsertJob | STATE | The same for C++ and C# jobs whose titles differ in case between sources | fixed | zz_bughunt_r17b_test.go |
+| ST-36 | store migration 1234 | STATE | One of two notes of an employer stayed under a key nothing reads | fixed | zz_bughunt_r17b_test.go |
+| BK-4 | backup PreBackup | ERR | A damaged database blocked the restore and the reset that would repair it | fixed | zz_bughunt_r17b_test.go |
+| BK-5 | backup reset | CONTRACT | A reset deletes the named profile variants while the dialog says the profile stays | open (question) | documented in SPEC; owner's decision |
+| BK-6 | backup Export | CONTRACT | The user's own sources/*.yaml are not in the backup | open (question) | documented in FEATURES; owner's decision |
+| BK-7 | backup StageImport | ERR | A failed import threw away the good one staged before it | fixed | zz_bughunt_r17b_test.go |
+| BK-8 | backup Export | BND | A linked profile.yaml or applications folder was left out without a word | fixed | zz_bughunt_r17b_test.go |
+| CO-19 | collect fetchOne | ERR | A board without its id field closed all jobs but one and stayed green | fixed | zz_bughunt_r17c_test.go |
+| SR-23 | smartrecruiters.go | ERR | A page shorter than asked for skipped postings, which were closed | fixed | zz_bughunt_r17c_test.go |
+| SR-24 | sources decl_fetch.go | ERR | A 404 or null list after the last page threw away the pages read | fixed | zz_bughunt_r17c_test.go |
+| SR-25 | sources decl_fetch.go | BND | An RSS item with link and atom:link got a joined, broken address | fixed | zz_bughunt_r17c_test.go |
+| EM-46 | services SaveIMAP | STATE | Alerts of a newly added sender already in the mailbox were never read | fixed | zz_bughunt_r17c_test.go |
+| EM-47 | emailimport imap.go | BND | A reply over 3 MB (offer with a PDF) was skipped for good: its first 512 KB are read now | fixed | zz_bughunt_r17c_test.go |
+| EM-48 | emailimport imap.go | CONC | An alert arriving during a check could be passed over for good | fixed | zz_bughunt_r17c_test.go |
+| PG-15 | programs notifyOpen | CONTRACT | A second opening in the same calendar year is not announced | open (question) | once per year is documented; owner's decision |
+| MN-3 | main.go, tray | STATE | Opening the window from the tray, a reminder or a second start took it out of the maximised or full-screen state | fixed | zz_bughunt_r18m_test.go |
+| EM-49 | emailimport response.go | BND | "After careful consideration, we will offer the position to another candidate" became an offer (from EM-43) | fixed | zz_bughunt_r18a_test.go |
+| EM-50 | emailimport response.go | BND | "Diğer adayları da değerlendirdikten sonra teklifi başka bir adaya yaptık" became an offer (from EM-45) | fixed | zz_bughunt_r18a_test.go |
+| EM-51 | emailimport response.go | BND | "Tüm adaylara dönüş yapamıyoruz ... sizi arayacağız" became a rejection (from EM-44) | fixed | zz_bughunt_r18a_test.go |
+| EM-52 | emailimport imap.go | STATE | Mails over 3 MB were handled after the newer small ones (from EM-47) | fixed | zz_bughunt_r18a_test.go |
+| SA-18 | salary.go | BND | "$25/hour - $30" and "between $120,000 per year and $150,000 per year" lost the upper end (from SA-17) | fixed | zz_bughunt_r18a_test.go |
+| CO-20 | collect countryAfter | BND | "Athens, Georgia, United States" became Greece, "New London, CT" London (from CO-18) | fixed | zz_bughunt_r18a_test.go |
+| QU-14 | quality | BND | A fee was not flagged when the state pays something else in the sentence (from QU-13) | fixed | zz_bughunt_r18a_test.go |
+| AP-39 | apply Numbers | BND | "500users" and "25kişi" passed unchecked (from AP-36) | fixed | zz_bughunt_r18a_test.go |
+| ST-37 | store migration 1235 | STATE | A job with the user's notes, deadline or application was closed for its accented twin | fixed | zz_bughunt_r18a_test.go |
+| ST-38 | store migration 1235 | STATE | Copies the user had merged were ignored, so the open job disappeared | fixed | zz_bughunt_r18a_test.go |
+| ST-39 | store migration 1235 | STATE | An applied job lost its posting to a merely saved twin | fixed | zz_bughunt_r18a_test.go |
+| MT-17 | match engine | STATE | Fields corrected by hand did not reach the hard filters of a job already ranked | fixed | zz_bughunt_r18c_test.go |
+| MT-18 | match filters.go | BND | A city corrected by hand still passed through the board's location text | fixed | zz_bughunt_r18c_test.go |
+| MT-19 | match engine | STATE | A run after a profile edit deleted the scores of jobs outside the top N; SPEC keeps them as old | fixed | zz_bughunt_r18c_test.go |
+| MT-20 | match prefilter | ERR | A deleted embedding provider was replaced by keywords without a word | fixed | zz_bughunt_r18c_test.go |
+| AP-40 | apply LinkedIn, LangVariant | CONTRACT | "Rewrite" always returned the cached text | fixed | zz_bughunt_r18c_test.go |
+| PL-9 | pipeline, store | STATE | A failed second reading marked a job "failed" although its data was still there | fixed | zz_bughunt_r18c_test.go |
+| SV-24 | services update | STATE | A failed check forgot the release found before, and the banner button did nothing | fixed | zz_bughunt_r18c_test.go |
+| IN-5 | insights company card | BND | The website was missing when the board's slug differs from the employer's | fixed | zz_bughunt_r18c_test.go |
+| ST-40 | store WeeklySummary | CONTRACT | "Applied" set by mistake and undone still counts this week | open (question) | the funnel counts "ever applied"; owner's decision |
+| EM-53 | emailimport response.go | BND | Rejections that also say "only shortlisted" or "not every candidate" were dropped (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| EM-54 | emailimport response.go | BND | "Whether or not you have been selected" became a rejection (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| EM-55 | emailimport response.go | BND | Invitations that say how few were selected were dropped (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| EM-56 | emailimport response.go | BND | "Unfortunately we cannot cover travel expenses" beside an invitation became a rejection | fixed | zz_bughunt_r18b_test.go |
+| EM-57 | emailimport response.go | BND | "If you have not heard from us within three weeks ..." became a rejection | fixed | zz_bughunt_r18b_test.go |
+| EM-58 | emailimport response.go | BND | "Teklif yapamayacağımızı üzülerek bildiririz" and "seçilmediniz" became an offer or an interview | fixed | zz_bughunt_r18b_test.go |
+| EM-59 | emailimport response.go | BND | Everyday rejections ("position has been filled", "farklı adaylarla ilerleme kararı") gave no outcome | fixed | zz_bughunt_r18b_test.go |
+| EM-60 | emailimport response.go | BND | Notes on the process ("candidates who are not selected will be informed") changed the state | fixed | zz_bughunt_r18n_test.go |
+| SA-19 | salary.go | BND | "45 saat/hafta 40.000 TL" became weekly pay (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| SA-20 | salary.go | BND | Yearly pay became monthly beside a small monthly perk (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| SA-21 | salary.go | BND | "Band 5 £28,407", "yıllık 14 gün izin" and "Yemek kartı 6.000 TL, maaş 50.000 TL" were misread | fixed | zz_bughunt_r18b_test.go |
+| CO-21 | collect normalize.go | BND | "6 month contract - Data Analyst" became full time on a board that says so (worse than main) | fixed | zz_bughunt_r18b_test.go |
+| AP-41 | apply validate.go | BND | "2024'ten" was read as the number ten; "1 yıl" was not supported by "one year" | fixed | zz_bughunt_r18b_test.go |
+| QU-15 | quality | BND | Honest postings (cashier, salary to a bank account, Bitcoin company) were flagged | fixed | zz_bughunt_r18b_test.go |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -56,6 +503,43 @@
 |Outcome UPDATE'inde RowsAffected kontrolsüz sessiz no-op | 1 (CompleteItem/FailItem); şirket/tracking update'leri zaten pattern'i kullanıyor | — |
 | Mantıksal olarak ilişkili okumaları ayrı non-transactional query'lerle yapmak (torn read) | 6 (GetJob, GetTracking, SourceRun, UnscoredIDs, ListJobs, savedSearches) | — |
 | Write sonrası ayrı, atomik olmayan read-back | 1 (SaveApplication) | — |
+| Batch worker treats a per-item permanent error as fatal for the batch | 1 (match drain); pipeline handles items separately | llm.PermanentItem |
+| Substring check against a folded quote without empty/word-boundary guard | 2 (pipeline evidence, salary); profile/importcv already pads | — |
+| Load, slow model call, save the old snapshot | 3 (Regenerate, Generate, SetTemplate) | — |
+| Byte offset of a case-folded copy used on the original string | 1 (cleanTitle); other prefix checks use ASCII needles | — |
+| Forced regeneration served from the LLM cache | 3 (interview, plan, apply); match re-score is deterministic and keeps the cache | llm.Task.Fresh |
+| Component defined inside a render function | 1 (FieldsEditor) | `rg '^\s+const [A-Z]\w+ = \('` in tsx |
+| Panel with per-job state reused for the next job | 6 panels, now keyed by job id | — |
+| \\b next to a keyword that starts or ends with punctuation | 1 (keywordRegexp); the other patterns are fixed word lists | — |
+| Date without a time stored as midnight UTC and compared with now | 1 at the source (collect.Normalize), plus old rows in checkDeadline | — |
+| "+" and "#" dropped by textnorm.Key where they tell names apart | 2 (CanonicalKey, skillKey) | — |
+| One bad imported value makes Save reject everything | 4 (link, project link, GPA, period) plus email | — |
+| Name folding drops + and # | 4 | use textnorm.SignedKey for titles and skills |
+| A whole record saved from a stale form | 1 | write only the edited fields |
+| SQLite LIKE on Turkish text | 1 | compare with vardiya_fold on both sides |
+| Aggregate query without the job_merges filter | 6 | rg 'FROM jobs' and check for job_merges |
+| Late async result applied after cancel or a new query | 4 | run/seq ref checked before every setState |
+| Go nil slice sent as null behind a TypeScript cast | 1 | no casts on binding results; tsc then reports the null |
+| Fix makes a failed item retry without a pause | 1 | back off in the runner |
+| Test hidden by an installed or missing tool | 1 | run typst tests with and without pdftotext |
+| Check that only a debounce has saved before an action reads the store | 3 | await the pending save |
+| Test wraps an error by hand that production never wraps | 1 | use the real adapter with httptest; llm.FaultOf |
+| Files staged under the name that means ready | 1 | unpack to .part, rename last |
+| Narrow wording fix tested only in the direction of the report | 6 | each wording change needs both a positive and a negative table |
+| Browser dialog functions that the webview does not implement | 6 | lib/confirm.tsx; no window.confirm, alert or prompt in frontend/src |
+| Source slug used as the employer | 6 | store.employerExpr |
+| Missing list read as an empty list | 5 | errNoList |
+| Mounted screens that never look again when they are shown | 4 | active prop; reload on return |
+| Company slug used as the employer (continued) | 4 | store.EmployerSlug (name) |
+| A fix for one wording breaks its neighbours | 6 | positive and negative table per rule |
+| A 200 answer of the wrong shape counted as an empty source | 6 | an empty result needs positive evidence: list, form, root element or usable items |
+| Controls out of reach in the smallest window | 5 | layout audit of every screen and dialog at 960x600 |
+| A failed or refused run replaces a better older result | 2 | write only when the new result is at least as good |
+| Result of a long call stored without checking that its subject is still the same | 6 | re-read title, state, merge and enabled flag right before the write |
+| Lists read jobs.deadline_at without the user's own deadline | 3 | COALESCE with job_tracking.deadline_at |
+| Turkish string literals shown in the English UI | 9 | every text shown goes through i18n.L |
+| A wording rule widened for one case catches its neighbours | 11 | every new phrase needs a table of sentences that must not match |
+| Wording rules regress without a labelled corpus | 15 | TestResponseCorpus: 344 labelled mails run on every change |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -66,6 +550,28 @@
 | 3 (mini-tur: cross-package notlar) | collect, update, apply, typst | 4 | 1 fixed (AP-1) | 3 (WF-3 mekanizma yanlış, WF-4 check-only+pinning, TY-1 unreachable) | - | 4 confirm+fix child; WF-5 açık soru çıktı |
 | 4 (WF-5) | collect + main.go | 1 | 1 fixed | 0 | - | 1 confirm+fix child + root gate |
 | Stop rule | Yield düştü. Broad hunting durduruldu; kalan hedefler (pipeline, interview, emailimport, main, model) ancak gerçek sinyalle (CI hatası, runtime error, kullanıcı raporu) ele alınacak. Açık bulgu kalmadı; residual riskler aşağıda. | | | | | |
+
+### Second hunt (2026-12-21, from dbd3d7a)
+| round | units | findings | confirmed | rejected | critical/high | approx cost |
+|---|---|---|---|---|---|---|
+| 1 | fix diff bf17a4f..dbd3d7a, pipeline, main.go, match drain | 12 | 10 fixed | 2 | 1 (MT-1) | root only |
+| 2 | interview, emailimport, apply, typst, model | 19 | 18 fixed | 1 | 8 | 3 review children |
+| 3 | frontend | 14 | 13 fixed | 1 | 3 | 2 review children |
+| 4 | collect, sources, youthall, match, salary, autopilot | 13 | 13 fixed | 0 | 3 | 2 review children |
+| 5 | backup, llm CLI, profile import, doctext, programs | 11 | 11 fixed | 0 | 2 | 1 review child |
+| 6 | own fix diff, sources, programs, tracker, quality, insights, store, frontend | 32 | 31 fixed | 1 | 0 critical, 8 high | 4 reviewers |
+| 7 | round 6 diff, autopilot, remind, services, sources and settings screens, onboarding | 30 | 30 | 0 | 5 high | 3 reviewers |
+| 8 | round 7 diff, apply, profile, store, email, quality, salary, services, frontend | 29 | 29 | 0 | 0 critical, 4 high | 3 reviewers |
+| 9 | round 8 diff, migrations, backup, end-to-end flows, llm, insights, interview, programs, sources, fuzzing (11 targets), -race | 27 | 27 | 0 | 0 critical, 6 high | 3 reviewers |
+| 10 | round 9 diff, tracker, remind, collect, ATS adapters, youthall, cv import, less-read screens, charset, long fuzz runs | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers |
+| 11 | round 10 diff, main.go, random store sequences, end-to-end journeys, llm, apply, profile, settings, wizard; full -race | 26 | 26 | 0 | 0 critical, 3 high | 2 reviewers + main |
+| 12 | round 11 diff, random store/apply/profile/reminder models, fuzzing, real app in server mode | 31 | 31 | 0 | 0 critical, 2 high | 3 reviewers + main |
+| 13 | round 12 diff, mutated source fixtures, moving clock, backup/upgrade model, match and autopilot state machines, layout audit | 28 | 28 | 0 | 0 critical, 2 high | 2 reviewers + main |
+| 14 | round 13 diff, youthall, programmes, insights, keywords, services; real app: first-run wizard, learning plan, programme dates, provider errors | 21 | 21 | 0 | 0 critical, 4 high | 2 reviewers + main |
+| 15 | round 14 diff, services running together, LLM adapters, apply and interview validators, CV import | 34 | 34 | 0 | 0 critical, 4 high | 3 reviewers + main |
+| 16 | round 15 diff, a whole journey through the app in both languages, fuzz and property tests of the parsers | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers + main |
+| 17 | round 16 diff, upgrade from every schema, backup, IMAP, declarative sources, profile page races; full -race | 30 | 30 | 0 | 0 critical, 5 high | 3 reviewers + main |
+| 18 | round 17 diff, branch against main on about 2,900 hand-written texts, services end to end, tray and window | 35 | 35 | 0 | 0 critical, 8 high | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

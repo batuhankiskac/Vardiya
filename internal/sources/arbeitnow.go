@@ -43,6 +43,9 @@ func (a *Arbeitnow) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 		if _, _, _, err := getJSON(ctx, c, "GET", fmt.Sprintf("%s/api/job-board-api?page=%d", a.BaseURL, p), nil, nil, &body); err != nil {
 			return Result{}, err
 		}
+		if body.Data == nil {
+			return Result{}, errNoList
+		}
 		for _, j := range body.Data {
 			rj := RawJob{
 				SourceID: j.Slug,

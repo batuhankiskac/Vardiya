@@ -60,9 +60,10 @@ function scoringFromText(txt: ScoringText): { ok: true; value: Scoring } | { ok:
 }
 
 /** Matching knobs: threshold, rerank budget, provider class, embeddings and score calibration. */
-export function MatchSettings() {
+export function MatchSettings({ active }: { active: boolean }) {
   const t = useT();
   const [s, setS] = useState<Settings | null>(null);
+  const [limits, setLimits] = useState({ threshold: "", topN: "" }); // as typed, read on save
   const [scoringText, setScoringText] = useState<ScoringText | null>(null);
   const [providers, setProviders] = useState<ProviderView[]>([]);
   const [msg, setMsg] = useState("");
@@ -83,14 +84,20 @@ export function MatchSettings() {
     MatchService.GetSettings()
       .then((v) => {
         setS(v);
+        setLimits({ threshold: String(v.threshold), topN: String(v.topN) });
         setScoringText(scoringToText(v.scoring ?? defaultScoring));
       })
       .catch((e) => setMsg(errText(e)));
+  }, []);
+
+  // Stays mounted: providers and tracked answers may have changed meanwhile.
+  useEffect(() => {
+    if (!active) return;
     SettingsService.Snapshot()
       .then((snap) => setProviders((snap.providers ?? []).filter((p) => p.kind === "openai")))
       .catch(() => {});
     refreshFunnel();
-  }, []);
+  }, [active]);
 
   if (!s || !scoringText) return <div className="text-[12px] text-muted">{msg || t("common.loading")}</div>;
 
@@ -113,7 +120,7 @@ export function MatchSettings() {
     setMsg("");
     setMsgError(false);
     const scoring = parsed.value;
-    const next: Settings = { ...s, scoring };
+    const next: Settings = { ...s, scoring, threshold: num(limits.threshold, 60), topN: num(limits.topN, 40) };
     try {
       await MatchService.SaveSettings(next);
     } catch (e) {
@@ -123,6 +130,7 @@ export function MatchSettings() {
       return;
     }
     setS(next);
+    setLimits({ threshold: String(next.threshold), topN: String(next.topN) });
     setScoringText(scoringToText(scoring));
     try {
       const res = await MatchService.RescoreRanked();
@@ -147,10 +155,10 @@ export function MatchSettings() {
       <h2 className="text-[18px] font-bold">{t("profile.match.title")}</h2>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t("profile.match.threshold")}>
-          <Input type="number" min={0} max={100} value={s.threshold} onChange={(e) => setS({ ...s, threshold: num(e.target.value, 60) })} />
+          <Input type="number" min={0} max={100} value={limits.threshold} onChange={(e) => setLimits({ ...limits, threshold: e.target.value })} />
         </Field>
         <Field label={t("profile.match.topN")} hint={t("profile.match.topNHint")}>
-          <Input type="number" min={1} max={500} value={s.topN} onChange={(e) => setS({ ...s, topN: num(e.target.value, 40) })} />
+          <Input type="number" min={1} max={500} value={limits.topN} onChange={(e) => setLimits({ ...limits, topN: e.target.value })} />
         </Field>
       </div>
       <Field label={t("profile.match.rerank")} hint={t("profile.match.rerankHint")}>
@@ -255,8 +263,8 @@ export function MatchSettings() {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={busy || recommended === s.threshold}
-                  onClick={() => setS({ ...s, threshold: recommended })}
+                  disabled={busy || String(recommended) === limits.threshold}
+                  onClick={() => setLimits({ ...limits, threshold: String(recommended) })}
                 >
                   {t("profile.match.applyThreshold")}
                 </Button>

@@ -150,7 +150,7 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 	stage := strings.ReplaceAll(firstNonEmpty(p.Stage(g.now()), "not stated"), "_", " ")
 	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nCANDIDATE STAGE: %s\nTARGET ROLES: %s\n\nFACTS\n%s",
 		LangName(lang), p.Basics.Name, stage, firstNonEmpty(strings.Join(p.Preferences.TargetRoles, ", "), "(none)"), sb.String())
-	task := llm.Task{Class: llm.ClassQuality, Name: "apply_linkedin", PromptVersion: LinkedInVersion, Validate: func(raw json.RawMessage) error {
+	task := llm.Task{Class: llm.ClassQuality, Name: "apply_linkedin", PromptVersion: LinkedInVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r struct{ Headline, About string }
 		if err := json.Unmarshal(raw, &r); err != nil {
 			return err
@@ -178,6 +178,7 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 	out := LinkedInResult{Lang: lang, Headline: strings.TrimSpace(r.Headline), About: strings.TrimSpace(r.About), FactIDs: []string{}}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
+		id = factID(id)
 		if valid[id] && !seen[id] {
 			seen[id] = true
 			out.FactIDs = append(out.FactIDs, id)
@@ -195,7 +196,9 @@ func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Fla
 	if len(allowed) == 0 {
 		cited = append(cited, r.FactIDs...)
 	}
-	fl := Check(lx, r.Headline+"\n"+r.About, corpusFor(p, cited, basicsTexts(p)))
+	c := corpusFor(p, cited, basicsTexts(p))
+	c.ContactIsSource = true
+	fl := Check(lx, r.Headline+"\n"+r.About, c)
 	// The facts are Turkish and the text may be English (or the reverse):
 	// capitalised words such as "Student" or a translated field name look like
 	// invented names to the code check, so those drop to warnings. Numbers,
@@ -215,13 +218,16 @@ func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Fla
 	return fl
 }
 
-// LinkedIn builds the suggestion for the package's language.
-func (e *Engine) LinkedIn(ctx context.Context, jobID int64) (LinkedInResult, error) {
+// LinkedIn builds the suggestion for the package's language; fresh asks for
+// another one instead of the cached answer.
+func (e *Engine) LinkedIn(ctx context.Context, jobID int64, fresh bool) (LinkedInResult, error) {
 	p, _, a, err := e.load(ctx, jobID)
 	if err != nil {
 		return LinkedInResult{}, err
 	}
-	return e.generator(ctx).LinkedIn(ctx, p, a.Lang, a.Bullets)
+	g := e.generator(ctx)
+	g.Fresh = fresh
+	return g.LinkedIn(ctx, p, a.Lang, a.Bullets)
 }
 
 // ---- CV in the other language -----------------------------------------
@@ -240,7 +246,7 @@ type LangVariant struct {
 
 // LangVariant rewrites the CV's bullets in lang, renders the PDF and writes
 // it next to the main one. The package itself is not changed.
-func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string) (LangVariant, error) {
+func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fresh bool) (LangVariant, error) {
 	if lang != "en" && lang != "tr" {
 		return LangVariant{}, fmt.Errorf("desteklenmeyen dil: %q", lang)
 	}
@@ -260,7 +266,9 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string) (Lan
 		}
 		sel := a.Selection
 		sel.FactIDs = ids
-		bullets, err := e.generator(ctx).Rephrase(ctx, p, j, lang, sel)
+		g := e.generator(ctx)
+		g.Fresh = fresh
+		bullets, err := g.Rephrase(ctx, p, j, lang, sel)
 		if err != nil {
 			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), LangName(lang), err)
 		}
@@ -301,13 +309,13 @@ func (e *Engine) SetTemplate(ctx context.Context, jobID int64, tpl string) (*Vie
 	if tpl != typst.TemplateClassic && tpl != typst.TemplateModern {
 		return nil, i18n.NewError("apply.unknownTemplate", tpl)
 	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	p, j, a, err := e.load(ctx, jobID)
 	if err != nil {
 		return nil, err
 	}
 	a.Template = tpl
-	e.mu.Lock()
-	defer e.mu.Unlock()
 	saved, err := e.save(ctx, a)
 	if err != nil {
 		return nil, err

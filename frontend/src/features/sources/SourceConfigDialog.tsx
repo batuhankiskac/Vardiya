@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SourceService, model } from "../../lib/api";
+import { errText } from "../../lib/errors";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { isCustomSource, label, queryLabels, sourceLabels } from "../../lib/labels";
@@ -41,7 +42,7 @@ export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
         onSaved();
         onClose();
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => setError(errText(e)))
       .finally(() => setSaving(false));
   };
 

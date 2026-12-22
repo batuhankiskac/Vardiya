@@ -79,6 +79,20 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
+/** One labelled row. Module scope: a component defined during render remounts its inputs on every refresh. */
+function Row({ manual, label, children }: { manual: boolean; label: string; children: React.ReactNode }) {
+  const t = useT();
+  return (
+    <div className="contents">
+      <div className="flex items-center gap-1.5 self-center text-[12px] text-muted">
+        {label}
+        {manual && <Badge tone="accent">{t("inbox.fields.manual")}</Badge>}
+      </div>
+      <div>{children}</div>
+    </div>
+  );
+}
+
 /**
  * Hand edit of extracted fields (SetUserField). A value saved here is pinned:
  * extraction and board refreshes never overwrite it, and the matcher's hard
@@ -95,15 +109,6 @@ export function FieldsEditor({ job, onChanged }: Props) {
     JobService.SetUserField(job.id, field, value).then(onChanged, (e) => setError(errText(e)));
   };
 
-  const Row = ({ field, label, children }: { field: string; label: string; children: React.ReactNode }) => (
-    <div className="contents">
-      <div className="flex items-center gap-1.5 self-center text-[12px] text-muted">
-        {label}
-        {src[field] === "user" && <Badge tone="accent">{t("inbox.fields.manual")}</Badge>}
-      </div>
-      <div>{children}</div>
-    </div>
-  );
   const text = (field: string, value: string, placeholder?: string) => (
     <Input key={field + value} defaultValue={value} placeholder={placeholder} onBlur={(e) => e.target.value.trim() !== value && save(field, e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
   );
@@ -112,22 +117,22 @@ export function FieldsEditor({ job, onChanged }: Props) {
     <div className="mt-3 border-l-2 border-lacivert py-1 pl-3">
       <p className="mb-2 max-w-[72ch] text-[12px] text-muted">{t("inbox.fields.hint")}</p>
       <div className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5">
-        <Row field="employment_type" label={t("inbox.fields.type")}>
+        <Row manual={src.employment_type === "user"} label={t("inbox.fields.type")}>
           <Select value={job.employmentType} onValueChange={(v) => save("employment_type", v)} options={opts(typeLabels)} />
         </Row>
-        <Row field="remote" label={t("inbox.fields.workMode")}>
+        <Row manual={src.remote === "user"} label={t("inbox.fields.workMode")}>
           <Select value={job.remote} onValueChange={(v) => save("remote", v)} options={opts(remoteLabels)} />
         </Row>
-        <Row field="city" label={t("inbox.fields.city")}>
+        <Row manual={src.city === "user"} label={t("inbox.fields.city")}>
           {text("city", job.city)}
         </Row>
-        <Row field="country" label={t("inbox.fields.country")}>
+        <Row manual={src.country === "user"} label={t("inbox.fields.country")}>
           {text("country", job.country, "TR")}
         </Row>
-        <Row field="seniority" label={t("inbox.fields.seniority")}>
+        <Row manual={src.seniority === "user"} label={t("inbox.fields.seniority")}>
           <Select value={job.seniority} onValueChange={(v) => save("seniority", v)} options={opts(seniorityLabels, t("inbox.fields.unknown"))} />
         </Row>
-        <Row field="language" label={t("inbox.fields.language")}>
+        <Row manual={src.language === "user"} label={t("inbox.fields.language")}>
           <Select
             value={job.language}
             onValueChange={(v) => save("language", v)}
@@ -139,25 +144,25 @@ export function FieldsEditor({ job, onChanged }: Props) {
             ]}
           />
         </Row>
-        <Row field="role_category" label={t("inbox.fields.role")}>
+        <Row manual={src.role_category === "user"} label={t("inbox.fields.role")}>
           <Select value={job.roleCategory} onValueChange={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
         </Row>
-        <Row field="deadline" label={t("inbox.fields.deadline")}>
+        <Row manual={src.deadline === "user"} label={t("inbox.fields.deadline")}>
           <DateSelect value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}T20:59:59Z` : "")} />
         </Row>
         {/* Student-style requirements only appear when the posting actually states them. */}
         {(!!req.classYears || src.class_years === "user") && (
-          <Row field="class_years" label={t("inbox.fields.classYears")}>
+          <Row manual={src.class_years === "user"} label={t("inbox.fields.classYears")}>
             {text("class_years", req.classYears, t("inbox.fields.classYearsExample"))}
           </Row>
         )}
         {(!!req.graduationWindow || src.graduation_window === "user") && (
-          <Row field="graduation_window" label={t("inbox.fields.graduation")}>
+          <Row manual={src.graduation_window === "user"} label={t("inbox.fields.graduation")}>
             {text("graduation_window", req.graduationWindow, t("inbox.fields.graduationExample"))}
           </Row>
         )}
         {(req.gpaMin > 0 || src.gpa_min === "user") && (
-          <Row field="gpa_min" label={t("inbox.fields.gpa")}>
+          <Row manual={src.gpa_min === "user"} label={t("inbox.fields.gpa")}>
             {text("gpa_min", req.gpaMin ? String(req.gpaMin) : "", "2.5")}
           </Row>
         )}

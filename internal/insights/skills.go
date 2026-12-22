@@ -11,6 +11,7 @@
 package insights
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -141,7 +142,10 @@ func (n *Normalizer) add(group []string) {
 		n.display[target] = strings.TrimSpace(group[0])
 	}
 	for _, k := range keys {
-		n.groupOf[k] = target
+		// "HTML/CSS" with both as aliases spans two groups: they stay apart.
+		if _, ok := n.groupOf[k]; !ok {
+			n.groupOf[k] = target
+		}
 	}
 }
 
@@ -177,20 +181,22 @@ func clean(raw string) string {
 		}
 	}
 	s := strings.Join(strings.Fields(b.String()), " ")
-	for changed := true; changed; {
+	// By runes: lower-casing "İ" changes its byte length.
+	rs, low := []rune(s), []rune(strings.ToLower(s))
+	for changed := true; changed && len(rs) == len(low); {
 		changed = false
-		low := strings.ToLower(s)
 		for _, p := range noisePrefixes {
-			if strings.HasPrefix(low, p) && len(s) > len(p) {
-				s, low, changed = s[len(p):], low[len(p):], true
+			if n := len([]rune(p)); len(low) > n && string(low[:n]) == p {
+				rs, low, changed = rs[n:], low[n:], true
 			}
 		}
 		for _, p := range noiseSuffixes {
-			if strings.HasSuffix(low, p) && len(s) > len(p) {
-				s, low, changed = s[:len(s)-len(p)], low[:len(low)-len(p)], true
+			if n := len([]rune(p)); len(low) > n && string(low[len(low)-n:]) == p {
+				rs, low, changed = rs[:len(rs)-n], low[:len(low)-n], true
 			}
 		}
 	}
+	s = string(rs)
 	return strings.Trim(s, " .:-–—*•")
 }
 
@@ -199,10 +205,13 @@ func clean(raw string) string {
 // "CI/CD" stay whole).
 var hardSplit = strings.NewReplacer(";", ",", "\n", ",", "•", ",")
 
+// reBrackets is a remark in brackets, whose commas do not separate skills.
+var reBrackets = regexp.MustCompile(`\([^()]*\)|\[[^\[\]]*\]`)
+
 // Canon normalizes one raw extraction entry into zero or more skills.
 func (n *Normalizer) Canon(raw string) []Canon {
 	var out []Canon
-	for _, part := range strings.Split(hardSplit.Replace(raw), ",") {
+	for _, part := range strings.Split(hardSplit.Replace(reBrackets.ReplaceAllString(raw, " ")), ",") {
 		part = clean(part)
 		if part == "" {
 			continue

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtDate, useT } from "../../i18n";
 
 /**
@@ -25,18 +25,30 @@ function parseDate(v: string): Parts {
 
 const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate();
 
-/** Day / month / year selects. Emits "YYYY-MM-DD" once all three are chosen, "" when all are cleared. */
+/** Day / month / year selects. Emits "YYYY-MM-DD" once all three are chosen, "" when one of them is cleared. */
 export function DateSelect({ value, onChange, label, className }: { value: string; onChange: (v: string) => void; label: string; className?: string }) {
   const t = useT();
   const [p, setP] = useState<Parts>(parseDate(value));
-  useEffect(() => setP(parseDate(value)), [value]);
+  // The value this control last sent: getting it back must not wipe a half-chosen date.
+  const sent = useRef(value);
+  useEffect(() => {
+    if (value === sent.current) return;
+    sent.current = value;
+    setP(parseDate(value));
+  }, [value]);
 
   const update = (next: Parts) => {
-    setP(next);
+    let v = "";
     if (next.y && next.m && next.d) {
       const day = Math.min(Number(next.d), daysIn(Number(next.y), Number(next.m)));
-      onChange(`${next.y}-${pad(next.m)}-${pad(day)}`);
-    } else if (!next.y && !next.m && !next.d) onChange("");
+      next = { ...next, d: String(day) };
+      v = `${next.y}-${pad(next.m)}-${pad(day)}`;
+    }
+    setP(next);
+    if (v !== value) {
+      sent.current = v;
+      onChange(v);
+    }
   };
 
   const now = new Date().getFullYear();
@@ -80,10 +92,14 @@ const minuteSteps = Array.from({ length: 12 }, (_, i) => pad(i * 5));
 
 /** Date selects plus a 24-hour clock. Value "YYYY-MM-DDTHH:mm" (local time), "" when the date is empty. */
 export function DateTimeSelect({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
-  const [date = "", time = "00:00"] = value.split("T");
+  const cleared = useRef("00:00"); // the time to restore when a cleared date is picked again
+  const [date = "", time = cleared.current] = value.split("T");
   const [h = "00", m = "00"] = time.split(":");
   const minutes = minuteSteps.includes(m) ? minuteSteps : [...minuteSteps, m].sort();
-  const emit = (d: string, hh: string, mm: string) => onChange(d ? `${d}T${hh}:${mm}` : "");
+  const emit = (d: string, hh: string, mm: string) => {
+    cleared.current = `${hh}:${mm}`;
+    onChange(d ? `${d}T${hh}:${mm}` : "");
+  };
   return (
     <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
       <DateSelect value={date} onChange={(d) => emit(d, h, m)} label={label} />

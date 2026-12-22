@@ -11,6 +11,7 @@ export type CommandName =
   | "add-url" // ExtractBar: open "URL ile ekle"
   | "email-import" // ExtractBar: open "E-posta ile ekle"
   | "focus-search" // InboxPage: focus the search box
+  | "inbox-home" // InboxPage: back from a jump to one job
   | "open-onboarding" // App: reopen the first-run wizard
   | "saved-searches-changed" // App: reload the saved views
   | "save-view"; // InboxPage: open the "save this filter" dialog

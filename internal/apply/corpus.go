@@ -3,6 +3,7 @@ package apply
 import (
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -25,16 +26,24 @@ func factTexts(p *profile.Profile) map[string]string {
 }
 
 // groundingTexts are the texts a claim about the person may rest on besides
-// the cited facts: contact details and the stated preferences.
+// the cited facts: name, city and the stated preferences.
 func basicsTexts(p *profile.Profile) []string {
 	b := p.Basics
-	out := []string{b.Name, b.Email, b.Phone, b.City}
-	for _, l := range b.Links {
-		out = append(out, l.Label, l.URL)
-	}
+	out := []string{b.Name, b.City}
 	pr := p.Preferences
 	out = append(out, pr.EarliestStart, pr.NoticePeriod, pr.SalaryExpectation, b.MilitaryStatus)
 	out = append(out, pr.TargetRoles...)
+	return out
+}
+
+// contactTexts are the e-mail address, phone and links. A text may quote them,
+// but their digits do not ground a quantity.
+func contactTexts(p *profile.Profile) []string {
+	b := p.Basics
+	out := []string{b.Email, b.Phone}
+	for _, l := range b.Links {
+		out = append(out, l.Label, l.URL)
+	}
 	return out
 }
 
@@ -68,7 +77,7 @@ func corpusFor(p *profile.Profile, factIDs []string, extra []string) Corpus {
 	}
 	all = append(all, basicsTexts(p)...)
 	all = append(all, profile.LabelVariants(p)...)
-	return Corpus{Source: src, Profile: all}
+	return Corpus{Source: src, Profile: all, Contact: contactTexts(p)}
 }
 
 // jobTexts is the posting as grounding for names and numbers in prose.
@@ -81,9 +90,13 @@ func jobTexts(j model.Job) []string {
 // where the person studied, which licence they hold and when they can
 // start), and the posting for employer names.
 func letterCorpus(p *profile.Profile, factIDs []string, j model.Job) Corpus {
-	c := corpusFor(p, append(append([]string{}, factIDs...), letterFactIDs(p)...), basicsTexts(p))
+	now := time.Now()
+	// The model is given the stage and the availability as computed lines.
+	extra := append(basicsTexts(p), stageLine(p, j, now), availabilityLine(p, j, now))
+	c := corpusFor(p, append(append([]string{}, factIDs...), letterFactIDs(p)...), extra)
 	c.Job = jobTexts(j)
-	c.JobCounts = true
+	c.JobCounts, c.JobTitle = true, j.Title
+	c.ContactIsSource = true
 	return c
 }
 

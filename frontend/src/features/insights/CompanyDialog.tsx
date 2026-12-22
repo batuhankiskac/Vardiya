@@ -29,6 +29,9 @@ function nowISO(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
+/** Unsaved notes by company, kept when the dialog is closed by accident. */
+const drafts = new Map<string, string>();
+
 /** Company card: every job of the company in the pool, the user's history and notes. */
 export function CompanyDialog({ jobId, open, onClose }: Props) {
   const t = useT();
@@ -47,7 +50,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
     InsightsService.CompanyCardForJob(jobId)
       .then((c) => {
         setCard(c);
-        setNotes(c.notes);
+        setNotes(drafts.get(c.slug) ?? c.notes);
       })
       .catch((e) => setError(errText(e)));
   }, [open, jobId]);
@@ -60,6 +63,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
     InsightsService.SaveCompanyNotes(card.slug, text)
       .then(() => {
         setCard((c) => (c ? { ...c, notes: text, notesUpdatedAt: text ? nowISO() : "" } : c));
+        if (drafts.get(card.slug)?.trim() === text) drafts.delete(card.slug);
         setSavedAt(true);
       })
       .catch((e) => setError(errText(e)))
@@ -176,6 +180,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
                 placeholder={t("insights.company.notes.placeholder")}
                 onChange={(e) => {
                   setNotes(e.target.value);
+                  drafts.set(card.slug, e.target.value);
                   setSavedAt(false);
                 }}
                 onKeyDown={(e) => {

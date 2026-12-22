@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"strings"
+	"unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -41,6 +42,27 @@ func FTSQuery(q string) string {
 		parts = append(parts, `"`+strings.ReplaceAll(w, `"`, `""`)+`"*`)
 	}
 	return strings.Join(parts, " ")
+}
+
+// splitSigned takes the words that end in "+" or "#" ("C++", "C#") out of a
+// query. The full-text index drops these signs, so they are matched as text.
+func splitSigned(q string) (words string, signed []string) {
+	var rest, signs []string
+	for _, w := range strings.FieldsFunc(textnorm.Fold(q), func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("/,;|", r) }) {
+		if !strings.ContainsFunc(w, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+			signs = append(signs, w)
+			continue
+		}
+		if w = strings.Trim(w, `,;"'()`); strings.HasSuffix(w, "+") || strings.HasSuffix(w, "#") {
+			signed = append(signed, w)
+		} else {
+			rest = append(rest, w)
+		}
+	}
+	if len(rest)+len(signed) == 0 {
+		signed = signs // nothing but signs: match them, not everything
+	}
+	return strings.Join(rest, " "), signed
 }
 
 // PlaceRemote is the JobFilter.Places token for remote postings.
@@ -104,6 +126,15 @@ func toStrings[T ~string](in []T) []string {
 	return out
 }
 
+// withHome fills the filter's home country from the profile, so that every
+// list and count of the same filter agrees.
+func (s *Store) withHome(f model.JobFilter) model.JobFilter {
+	if f.HomeCountry == "" && s.HomeCountry != nil {
+		f.HomeCountry = s.HomeCountry()
+	}
+	return f
+}
+
 // buildWhere renders the filter as a WHERE clause (without the keyword) over
 // the jobs table aliased as j. skip names a dimension to leave out.
 func buildWhere(f model.JobFilter, skip string) (string, []any) {
@@ -122,7 +153,14 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		inClause("j.country", f.Countries, &where, &args)
 	}
 	if skip != dimCompanies {
-		inClause("j.company_slug", f.Companies, &where, &args)
+		// A saved view from before EmployerSlug may hold the slug of a platform
+		// or of a board ("u-acme") that is not the key of an employer.
+		var by []string
+		inClause(employerExpr, f.Companies, &by, &args)
+		inClause("(vardiya_feed(j.source) = '1' OR j.company_slug NOT IN (SELECT vardiya_employer(company) FROM jobs)) AND j.company_slug", f.Companies, &by, &args)
+		if len(by) > 0 {
+			where = append(where, "("+strings.Join(by, " OR ")+")")
+		}
 	}
 	if skip != dimSources {
 		inClause("j.source", toStrings(f.Sources), &where, &args)
@@ -175,12 +213,10 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
 				continue
 			}
-			// LIKE is case-insensitive for ASCII only, so try the written form
-			// and its folded form ("İstanbul" and "Istanbul").
-			for _, v := range uniqueStrings(p, textnorm.Fold(p)) {
-				ors = append(ors, "j.city LIKE ?", "j.location_text LIKE ?")
-				args = append(args, "%"+v+"%", "%"+v+"%")
-			}
+			// Folded whole words, as in match.checkLocation: "Istanbul" finds
+			// "İstanbul" and "Van" does not find "Vancouver".
+			ors = append(ors, "instr(' ' || vardiya_key(j.city || ' ' || j.location_text) || ' ', ?) > 0")
+			args = append(args, " "+textnorm.Key(p)+" ")
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}
@@ -204,7 +240,12 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	if f.HideFilteredOut {
 		where = append(where, "j.match_status <> 'filtered_out'")
 	}
-	if q := FTSQuery(f.Query); q != "" {
+	words, signed := splitSigned(f.Query)
+	for _, w := range signed {
+		where = append(where, "(instr(vardiya_fold(j.title), ?) > 0 OR instr(vardiya_fold(j.company), ?) > 0 OR instr(vardiya_fold(j.description_text), ?) > 0)")
+		args = append(args, w, w, w)
+	}
+	if q := FTSQuery(words); q != "" {
 		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE jobs_fts MATCH ?)")
 		args = append(args, q)
 	}
@@ -240,6 +281,7 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	if p.Offset < 0 {
 		p.Offset = 0
 	}
+	f = s.withHome(f)
 	where, args := buildWhere(f, dimNone)
 	// The total, the item page and the facets are one logical read; run them
 	// all in a single short transaction so a concurrent commit cannot tear
@@ -318,8 +360,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	if out.Facets.Countries, err = facet(dimCountries, "j.country", "j.country"); err != nil {
 		return out, err
 	}
-	// MAX(company) picks a display name for the slug group.
-	if out.Facets.Companies, err = facet(dimCompanies, "j.company_slug", "MAX(j.company)"); err != nil {
+	// MAX(company) picks a display name for the employer.
+	if out.Facets.Companies, err = facet(dimCompanies, employerExpr, "MAX(j.company)"); err != nil {
 		return out, err
 	}
 	if out.Facets.Sources, err = facet(dimSources, "j.source", "j.source"); err != nil {

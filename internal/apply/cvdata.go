@@ -168,7 +168,7 @@ func BuildCVAt(p *profile.Profile, app Application, now time.Time) typst.CV {
 	}
 	for _, c := range p.Certifications {
 		if selected[c.ID] {
-			certs.Entries = append(certs.Entries, typst.Entry{Title: profile.Pick(lang, c.Name, c.NameEN, c.NameTR), Subtitle: c.Issuer, Dates: c.Date})
+			certs.Entries = append(certs.Entries, typst.Entry{Title: profile.Pick(lang, c.Name, c.NameEN, c.NameTR), Subtitle: c.Issuer, Dates: fmtDate(c.Date)})
 		}
 	}
 

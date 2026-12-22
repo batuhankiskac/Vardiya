@@ -3,8 +3,11 @@ package collect
 import (
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
+	"time"
+	"unicode"
 
 	"github.com/microcosm-cc/bluemonday"
 
@@ -37,7 +40,7 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 		DescriptionHTML: descHTML,
 		DescriptionText: descText,
 		PostedAt:        r.PostedAt,
-		DeadlineAt:      r.DeadlineAt,
+		DeadlineAt:      endOfDay(r.DeadlineAt),
 		SalaryText:      textnorm.Collapse(r.SalaryText),
 	}
 	j.EmploymentType = ClassifyEmployment(title, r.EmploymentHint)
@@ -53,11 +56,25 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 		// feeds (or a feed and the company's own ATS) merge into one.
 		j.Company = emp
 		j.CanonicalKey = CanonicalKey(emp, title, j.City)
+		if c.ATS == model.ATSISKUR {
+			// İŞKUR hides the employer: equal titles are different jobs.
+			j.CanonicalKey += "|" + r.SourceID
+		}
 	} else {
 		j.CanonicalKey = CanonicalKey(c.Slug, title, j.City)
 	}
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
 	return j
+}
+
+// endOfDay moves a deadline that is a bare date (00:00 UTC) to the last second
+// of that day, the form extraction and the user interface store too.
+func endOfDay(ts string) string {
+	t := model.ParseTime(ts)
+	if t.IsZero() || !t.Equal(t.Truncate(24*time.Hour)) {
+		return ts
+	}
+	return model.FormatTime(model.EndOfDay(t))
 }
 
 // structuredSources marks fields that carry a value taken from JSON-LD.
@@ -96,8 +113,11 @@ func structuredSources(j model.Job, r sources.RawJob) map[string]string {
 
 // CanonicalKey is normalized(company) | normalized(title) | normalized(city).
 // Two postings with the same key are the same job (dedup merges them).
+// "+" and "#" at the end of a word stay in the title, so "C++ Developer",
+// "C# Developer" and "C Developer" are three jobs. Rows stored before that rule
+// are found by store.upsertJob through the key without these signs.
 func CanonicalKey(companySlug, title, city string) string {
-	return textnorm.Key(companySlug) + "|" + textnorm.Key(title) + "|" + textnorm.Key(city)
+	return textnorm.Key(companySlug) + "|" + textnorm.SignedKey(title) + "|" + textnorm.Key(city)
 }
 
 // Title keyword patterns, matched against textnorm.Fold(title). Word
@@ -114,12 +134,14 @@ var (
 	reNewGrad  = regexp.MustCompile(`\b(new grad|new graduate|new graduates|recent graduate|graduate program|graduate programme|graduate scheme|graduate engineer|graduate software|yeni mezun\w*|early career|early careers|early-career|management trainee|trainee|trainee program|mt program|yetenek programi|kariyer programi|genc yetenek)\b`)
 	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
 	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
+	// reContractSure: "contract" alone may be the field of work ("Contract Manager").
+	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract ?([-–—,:)|\]]|$)|^contractor ?[-–—:|]`)
 )
 
 // ClassifyEmployment decides the employment type. Title keywords win for the
 // early-career types (an "Intern" posting is often labelled "Full-time" by
 // the board because it is a full-time internship); otherwise the board hint
-// is used, then part-time/contract keywords.
+// is used, unless the title says part-time or contract.
 func ClassifyEmployment(title string, hint model.EmploymentType) model.EmploymentType {
 	t := textnorm.Fold(title)
 	switch {
@@ -131,10 +153,12 @@ func ClassifyEmployment(title string, hint model.EmploymentType) model.Employmen
 		return model.EmploymentInternship
 	case rePartTime.MatchString(t):
 		return model.EmploymentPartTime
-	case reContract.MatchString(t):
+	case reContractSure.MatchString(t):
 		return model.EmploymentContract
 	case hint != "" && hint != model.EmploymentUnknown:
 		return hint
+	case reContract.MatchString(t):
+		return model.EmploymentContract
 	}
 	return model.EmploymentUnknown
 }
@@ -175,8 +199,11 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 }
 
 var (
-	reRemote = regexp.MustCompile(`\b(remote|uzaktan|anywhere|work from home|wfh|distributed|fully remote)\b`)
-	reHybrid = regexp.MustCompile(`\b(hybrid|hibrit)\b`)
+	reRemote = regexp.MustCompile(`\b(remote|uzaktan|anywhere|work from home|wfh|fully remote)\b`)
+	// "Distributed" is a work mode only as a location; in a title it is a field
+	// ("Distributed Systems").
+	reDistributed = regexp.MustCompile(`\bdistributed\b`)
+	reHybrid      = regexp.MustCompile(`\b(hybrid|hibrit)\b`)
 )
 
 // ClassifyRemote prefers an explicit hint, then keywords in location/title.
@@ -186,19 +213,24 @@ var (
 func ClassifyRemote(title, location string, hint model.Remote) model.Remote {
 	if hint != "" && hint != model.RemoteUnknown {
 		// Boards sometimes say onsite while the location says "Remote".
-		if hint == model.RemoteOnsite && reRemote.MatchString(textnorm.Fold(location)) {
+		if hint == model.RemoteOnsite && remoteLocation(location) {
 			return model.RemoteRemote
 		}
 		return hint
 	}
-	s := textnorm.Fold(location + " " + title)
+	s := textnorm.StripNotRemote(textnorm.Fold(location + " " + title))
 	switch {
 	case reHybrid.MatchString(s):
 		return model.RemoteHybrid
-	case reRemote.MatchString(s):
+	case reRemote.MatchString(s), remoteLocation(location):
 		return model.RemoteRemote
 	}
 	return model.RemoteUnknown
+}
+
+func remoteLocation(location string) bool {
+	l := textnorm.StripNotRemote(textnorm.Fold(location))
+	return reRemote.MatchString(l) || reDistributed.MatchString(l)
 }
 
 type cityInfo struct {
@@ -294,8 +326,13 @@ func ResolvePlace(location, cityHint, countryHint string) (city, country string)
 	if m := cityRegexp().FindString(fl); m != "" {
 		ci := knownCities[m]
 		city = ci.name
-		if country == "" {
+		// "Remote - Germany / Istanbul": the hint belongs to the first place.
+		first, _, more := strings.Cut(fl, " / ")
+		if country == "" || more && countryIn(first) == country && !cityRegexp().MatchString(first) {
 			country = ci.country
+			if name, cc := countryAfter(location, m); cc != "" && cc != ci.country { // "Dublin, OH, United States"
+				city, country = name, cc
+			}
 		}
 	} else if h := textnorm.Fold(strings.TrimSpace(cityHint)); h != "" {
 		if ci, ok := knownCities[h]; ok {
@@ -304,20 +341,62 @@ func ResolvePlace(location, cityHint, countryHint string) (city, country string)
 				country = ci.country
 			}
 		} else {
-			city = titleCase(strings.TrimSpace(cityHint))
+			city = titleCase(strings.TrimSpace(cityHint), country == "TR")
 		}
 	}
 	if country == "" {
-		for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
-			return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
-		}) {
-			if cc, ok := countryNames[strings.TrimSpace(part)]; ok && len(strings.TrimSpace(part)) > 2 {
-				country = cc
-				break
-			}
-		}
+		country = countryIn(fl)
 	}
 	return city, country
+}
+
+// countryAfter returns the country written at the end of the place that names
+// the folded city, with the name of that place: the "Porto" of "Porto Alegre,
+// Brazil" is not the known city.
+func countryAfter(location, city string) (name, country string) {
+	for _, place := range strings.FieldsFunc(strings.ReplaceAll(location, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' }) {
+		parts := strings.Split(place, ",")
+		last := textnorm.Fold(strings.TrimSpace(parts[len(parts)-1]))
+		if len(parts) < 2 || !strings.Contains(textnorm.Fold(place), city) {
+			continue
+		}
+		cc := countryNames[last]
+		if cc == "" || last == "georgia" || slices.ContainsFunc(cityRegexp().FindAllString(textnorm.Fold(place), -1), func(c string) bool { return c != city }) {
+			return "", "" // a state of the US, or several places
+		}
+		for _, p := range parts[:len(parts)-1] {
+			f := textnorm.Fold(strings.TrimSpace(p))
+			if countryNames[f] != "" && !(f == "georgia" && cc == "US") || strings.Contains(f, " or ") || strings.Contains(f, " veya ") {
+				return "", ""
+			}
+			if name == "" && strings.Contains(f, city) {
+				if strings.Contains(p, "/") {
+					return "", ""
+				}
+				name = knownCities[city].name
+				if strings.HasPrefix(f, city+" ") || strings.HasSuffix(f, " "+city) && !rePlacePrefix.MatchString(f) {
+					name = titleCase(strings.TrimSpace(p), cc == "TR")
+				}
+			}
+		}
+		return name, cc
+	}
+	return "", ""
+}
+
+// rePlacePrefix: words before a city that are no part of its name.
+var rePlacePrefix = regexp.MustCompile(`^(office|greater|central|downtown|remote|hybrid|onsite|near|in|city of|metro|north|south|east|west)\b`)
+
+// countryIn finds a country name in folded location text.
+func countryIn(fl string) string {
+	for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
+		return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
+	}) {
+		if cc, ok := countryNames[strings.TrimSpace(part)]; ok && len(strings.TrimSpace(part)) > 2 {
+			return cc
+		}
+	}
+	return ""
 }
 
 func resolveCountry(hint string) string {
@@ -334,12 +413,17 @@ func resolveCountry(hint string) string {
 	return ""
 }
 
-func titleCase(s string) string {
+func titleCase(s string, turkish bool) string {
+	lower, upper := strings.ToLower, strings.ToUpper
+	if turkish {
+		lower = func(s string) string { return strings.ToLowerSpecial(unicode.TurkishCase, s) }
+		upper = func(s string) string { return strings.ToUpperSpecial(unicode.TurkishCase, s) }
+	}
 	words := strings.Fields(s)
 	for i, w := range words {
-		r := []rune(strings.ToLower(w))
+		r := []rune(lower(w))
 		if len(r) > 0 {
-			r[0] = []rune(strings.ToUpper(string(r[0])))[0]
+			r[0] = []rune(upper(string(r[0])))[0]
 		}
 		words[i] = string(r)
 	}
@@ -385,7 +469,7 @@ func descriptionPolicy() *bluemonday.Policy {
 		p := bluemonday.NewPolicy()
 		p.AllowElements("p", "br", "hr", "ul", "ol", "li", "strong", "b", "em", "i", "u",
 			"h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "code",
-			"table", "thead", "tbody", "tr", "th", "td", "div", "span", "sup", "sub")
+			"table", "thead", "tbody", "tr", "th", "td", "dl", "dt", "dd", "section", "article", "div", "span", "sup", "sub")
 		p.AllowAttrs("href").OnElements("a")
 		p.AllowURLSchemes("http", "https", "mailto")
 		p.RequireParseableURLs(true)
@@ -403,12 +487,13 @@ func SanitizeHTML(raw string) string {
 
 var (
 	strip       = bluemonday.StrictPolicy()
-	reBlockTags = regexp.MustCompile(`(?i)</?(p|br|li|h[1-6]|div|tr|ul|ol|blockquote|pre)[^>]*>`)
+	reBlockTags = regexp.MustCompile(`(?i)</?(p|br|li|h[1-6]|div|tr|ul|ol|blockquote|pre|dl|dt|dd|section|article)[^>]*>`)
+	reCellTags  = regexp.MustCompile(`(?i)</?t[dh][^>]*>`)
 )
 
 // HTMLToText renders sanitized HTML as plain text with paragraph breaks.
 func HTMLToText(h string) string {
-	h = reBlockTags.ReplaceAllString(h, "\n")
+	h = reCellTags.ReplaceAllString(reBlockTags.ReplaceAllString(h, "\n"), " ")
 	t := html.UnescapeString(strip.Sanitize(h))
 	t = strings.ReplaceAll(t, " ", " ")
 	lines := strings.Split(t, "\n")

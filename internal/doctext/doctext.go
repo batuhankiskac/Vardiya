@@ -4,16 +4,22 @@
 package doctext
 
 import (
+	"path"
+	"sort"
+
 	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"golang.org/x/text/encoding/charmap"
 	"io"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
@@ -61,7 +67,8 @@ func Extract(ctx context.Context, name string, data []byte) (text, method string
 	return "", "", ErrUnsupported
 }
 
-// Docx extracts the body text of a .docx file: paragraphs become lines,
+// Docx extracts the text of a .docx file, page headers first (CVs often keep
+// the name and contact line there): paragraphs become lines,
 // tabs and breaks are kept, table cells are separated by tabs.
 func Docx(data []byte) (string, error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -69,16 +76,39 @@ func Docx(data []byte) (string, error) {
 		return "", i18n.NewError("doctext.couldNotOpenTheDocx")
 	}
 	var doc *zip.File
+	var headers []*zip.File
 	for _, f := range zr.File {
 		if f.Name == "word/document.xml" {
 			doc = f
-			break
+		} else if ok, _ := path.Match("word/header*.xml", f.Name); ok {
+			headers = append(headers, f)
 		}
 	}
 	if doc == nil {
 		return "", i18n.NewError("doctext.noDocumentTextFoundIn")
 	}
-	rc, err := doc.Open()
+	body, err := docxPart(doc)
+	if err != nil {
+		return "", err
+	}
+	sort.Slice(headers, func(i, j int) bool { return headers[i].Name < headers[j].Name })
+	var out strings.Builder
+	seen := map[string]bool{} // first page, odd and even headers repeat each other
+	for _, h := range headers {
+		t, err := docxPart(h)
+		if err != nil {
+			continue // the body is what matters
+		}
+		if k := strings.TrimSpace(t); k != "" && !seen[k] {
+			seen[k] = true
+			out.WriteString(k + "\n")
+		}
+	}
+	return out.String() + body, nil
+}
+
+func docxPart(f *zip.File) (string, error) {
+	rc, err := f.Open()
 	if err != nil {
 		return "", err
 	}
@@ -103,6 +133,13 @@ func docxBody(r io.Reader) (string, error) {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			// A text box is stored twice, for new and for old readers.
+			if t.Name.Local == "Fallback" && t.Name.Space == "http://schemas.openxmlformats.org/markup-compatibility/2006" {
+				if err := dec.Skip(); err != nil {
+					return "", i18n.NewError("doctext.couldNotReadTheDocx")
+				}
+				continue
+			}
 			if t.Name.Space != w {
 				continue
 			}
@@ -111,6 +148,8 @@ func docxBody(r io.Reader) (string, error) {
 				inText = true
 			case "tab":
 				b.WriteByte('\t')
+			case "noBreakHyphen":
+				b.WriteByte('-')
 			case "br", "cr":
 				b.WriteByte('\n')
 			}
@@ -147,6 +186,24 @@ func decodeText(data []byte) string {
 		return utf16(data[2:], true)
 	}
 	if !utf8.Valid(data) {
+		// Mostly UTF-8 with a damaged byte, or the "ANSI" code page Notepad uses
+		// on a Turkish Windows (Windows-1254).
+		multi, bad := 0, 0
+		for i := 0; i < len(data); {
+			r, n := utf8.DecodeRune(data[i:])
+			switch {
+			case r == utf8.RuneError && n <= 1:
+				bad++
+			case n > 1:
+				multi++
+			}
+			i += max(n, 1)
+		}
+		if multi < bad {
+			if s, err := charmap.Windows1254.NewDecoder().Bytes(data); err == nil {
+				return strings.ReplaceAll(string(s), "\uFFFD", "")
+			}
+		}
 		return strings.ToValidUTF8(string(data), "")
 	}
 	return string(data)
@@ -183,6 +240,7 @@ func utf16(b []byte, bigEndian bool) string {
 // clean normalises line endings, trims trailing spaces on each line and
 // collapses runs of more than one blank line.
 func clean(s string) string {
+	s = norm.NFC.String(s) // macOS writes "ü" as two characters
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	lines := strings.Split(s, "\n")

@@ -114,6 +114,7 @@ export function ProgramsPage({ active }: { active: boolean }) {
       <AddDialog
         open={adding}
         onClose={() => setAdding(false)}
+        onLate={reload}
         onAdded={(id) => {
           reload();
           setSelected(id);

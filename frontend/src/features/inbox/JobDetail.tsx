@@ -24,6 +24,8 @@ import { formatSalary } from "../../lib/salary";
 import { fmtDecimal, useT } from "../../i18n";
 
 interface Props {
+  /** The inbox is on screen; followed companies and programmes may have changed meanwhile. */
+  active: boolean;
   jobId: number | null;
   /** Bumped by the parent after a state change so the detail refetches. */
   version: number;
@@ -227,7 +229,7 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
   );
 }
 
-export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: Props) {
+export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMatched }: Props) {
   const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -243,6 +245,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
   // Inline "Score" next to the empty match bar (same call as the Fit section).
   const [scoring, setScoring] = useState(false);
   const [scoreError, setScoreError] = useState("");
+  const shownJob = useRef(jobId);
+  shownJob.current = jobId;
 
   useEffect(() => {
     if (jobId == null) {
@@ -256,13 +260,17 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
         setJob(j);
         setError("");
       })
-      .catch((e) => alive && setError(String(e)));
+      .catch((e) => {
+        if (!alive) return;
+        setError(errText(e));
+        setJob((cur) => (cur && cur.id !== jobId ? null : cur)); // never leave another job on screen
+      });
     return () => {
       alive = false;
     };
   }, [jobId, version, local]);
 
-  const watchSlug = job?.companySlug ?? "";
+  const watchSlug = job?.employerSlug ?? "";
   const watched = watchState.slug === watchSlug && watchState.watched;
   const watchLoading = !!watchSlug && (watchState.slug !== watchSlug || watchLoadingSlug === watchSlug);
   const watchBusy = watchBusySlug === watchSlug;
@@ -295,24 +303,28 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
     return () => {
       watchSeq.current++;
     };
-  }, [watchSlug, job?.id, watchReload]);
+  }, [watchSlug, job?.id, watchReload, active]);
 
   const scoreJob = () => {
     if (!job || scoring) return;
+    const here = () => shownJob.current === job.id;
     setScoring(true);
     setScoreError("");
     MatchService.Start([job.id], true, true)
       .then(onMatched)
-      .catch((e) => setScoreError(errText(e)))
-      .finally(() => setScoring(false));
+      .catch((e) => here() && setScoreError(errText(e)))
+      .finally(() => here() && setScoring(false));
   };
 
-  // A different job starts without the previous job's scoring error.
-  useEffect(() => setScoreError(""), [jobId]);
+  // A different job starts without the previous job's scoring state.
+  useEffect(() => {
+    setScoreError("");
+    setScoring(false);
+  }, [jobId]);
 
   const toggleWatch = () => {
-    if (!job || !job.companySlug || watchBusy || watchLoading) return;
-    const slug = job.companySlug;
+    if (!job || !job.employerSlug || watchBusy || watchLoading) return;
+    const slug = job.employerSlug;
     const name = job.company || slug;
     const next = !watched;
     const seq = ++watchSeq.current;
@@ -386,7 +398,7 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
               <span className="font-semibold">{job.company}</span>
               {job.department && <span className="text-muted">{job.department}</span>}
-              {job.companySlug && (
+              {job.employerSlug && (
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                   <Button
                     size="sm"
@@ -523,13 +535,13 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           </dl>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5 empty:hidden">
-            <ProgramBadge company={job.company} title={job.title} />
+            <ProgramBadge refreshKey={active} company={job.company} title={job.title} />
             {job.closed && <Badge tone="danger">{t("inbox.detail.closed")}</Badge>}
             {saved && <Badge tone="accent">{t("common.saved")}</Badge>}
             {hidden && <Badge tone="neutral">{t("inbox.detail.hiddenBadge")}</Badge>}
           </div>
 
-          <QualityPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+          <QualityPanel key={`quality-${job.id}`} job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
 
           {/* One primary action (lacivert); the rest step back. Shortcuts s / h / o are handled by the inbox page. */}
           <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -575,11 +587,11 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
 
           <section className="mt-6 border-t border-grid pt-4">
             <h3 className="mb-2 text-[15px] font-bold">{t("inbox.detail.tracking")}</h3>
-            <TrackingBox jobId={job.id} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+            <TrackingBox key={job.id} jobId={job.id} state={job.userState} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
           </section>
 
-          <MatchPanel job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
-          <ExtractionPanel job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
+          <MatchPanel key={`match-${job.id}`} job={job} onChanged={() => { setLocal((v) => v + 1); onMatched(); }} />
+          <ExtractionPanel key={`extract-${job.id}`} job={job} onChanged={() => setLocal((v) => v + 1)} onEdited={() => { setLocal((v) => v + 1); onMatched(); }} />
 
           <h3 className="mt-6 border-t border-grid pt-4 pb-2 text-[15px] font-bold">{t("inbox.detail.descriptionTitle")}</h3>
 
@@ -614,8 +626,8 @@ export function JobDetail({ jobId, version, onSetState, onPrepare, onMatched }: 
           )}
         </div>
       </ScrollArea>
-      <InterviewDialog jobId={job.id} title={`${job.company}: ${job.title}`} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} />
-      <CompanyDialog jobId={job.id} open={dialog === "company"} onClose={() => setDialog(null)} />
+      <InterviewDialog key={`interview-${job.id}`} jobId={job.id} title={`${job.company}: ${job.title}`} language={job.language} open={dialog === "interview"} onClose={() => setDialog(null)} />
+      <CompanyDialog key={`company-${job.id}`} jobId={job.id} open={dialog === "company"} onClose={() => setDialog(null)} />
     </div>
   );
 }

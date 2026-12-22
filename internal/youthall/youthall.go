@@ -72,11 +72,17 @@ type sitemapEntry struct {
 
 func parseSitemap(b []byte) ([]sitemapEntry, error) {
 	var d struct {
+		XMLName  xml.Name
 		URLs     []sitemapEntry `xml:"url"`
 		Sitemaps []sitemapEntry `xml:"sitemap"`
 	}
 	if err := xml.Unmarshal(b, &d); err != nil {
 		return nil, err
+	}
+	// A maintenance or login page served with status 200 can be well-formed XML
+	// too; reading it as an empty sitemap would close every stored job.
+	if d.XMLName.Local != "urlset" && d.XMLName.Local != "sitemapindex" {
+		return nil, fmt.Errorf("unexpected root element <%s>", d.XMLName.Local)
 	}
 	return append(d.URLs, d.Sitemaps...), nil
 }
@@ -146,7 +152,15 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 	res.Pending = len(todo)
 	// Jobs before programs, newest lastmod first: what is fresh matters most
 	// and a capped run must not starve it.
+	failedBefore := func(t target) bool {
+		st, ok := known[t.url]
+		return ok && st.Status == "error" && st.Lastmod == t.lastmod
+	}
 	sort.SliceStable(todo, func(i, j int) bool {
+		// A page that failed as it is now must not take the slot of a new one.
+		if a, b := failedBefore(todo[i]), failedBefore(todo[j]); a != b {
+			return b
+		}
 		if todo[i].kind != todo[j].kind {
 			return todo[i].kind == KindJob
 		}
@@ -156,23 +170,29 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		todo = todo[:max]
 	}
 
-	// Pages that vanished from a complete sitemap are closed.
+	// Pages that vanished from a complete sitemap are closed. A sitemap without
+	// a single entry is taken for a fault, not for the end of all postings.
+	listed := map[string]bool{KindJob: len(jobsMap) > 0, KindProgram: len(progMap) > 0}
 	for u, st := range known {
-		if !current[u] && st.Status == "ok" && st.JobID != 0 {
+		if !current[u] && listed[st.Kind] && st.Status != "gone" {
 			if err := c.Store.CloseJobByURL(ctx, Source, u); err != nil {
 				return res, err
 			}
 			st.Status = "gone"
+			st.Lastmod = "" // fetched again if the page comes back, even unchanged
 			_ = c.Store.SaveURLState(ctx, st, "")
-			res.Closed++
+			if st.JobID != 0 {
+				res.Closed++
+			}
 		}
 	}
 
+	noData, fresh := 0, 0
 	for i, t := range todo {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
 		}
-		newJob, err := c.fetchOne(ctx, t)
+		newJob, err := c.fetchOne(ctx, t, known[t.url].JobID)
 		res.Fetched++
 		switch {
 		case err == nil:
@@ -181,6 +201,11 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 			}
 		case errors.Is(err, webfetch.ErrGone):
 			res.Closed++
+		case errors.Is(err, errNoData): // read again on the next run
+			noData++
+			if !failedBefore(t) {
+				fresh++
+			}
 		default:
 			res.Errors++
 			res.LastError = err.Error()
@@ -189,6 +214,15 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		if c.Progress != nil {
 			c.Progress(i+1, len(todo))
 		}
+	}
+	// One odd page is no fault; new pages that all lack data are, and so are
+	// old ones as long as no page has ever been read.
+	everRead := false
+	for _, st := range known {
+		everRead = everRead || st.JobID != 0
+	}
+	if noData > 1 && noData == res.Fetched && (fresh > 1 || !everRead) {
+		res.Errors, res.LastError = noData, errNoData.Error()
 	}
 	return res, nil
 }
@@ -241,8 +275,11 @@ func rebase(loc, base string) string {
 	return loc
 }
 
-func (c *Crawler) fetchOne(ctx context.Context, t target) (newJob bool, err error) {
-	st := store.URLState{URL: t.url, Source: Source, Kind: t.kind, Lastmod: t.lastmod, FetchedAt: model.FormatTime(c.now())}
+var errNoData = errors.New("no job data on page")
+
+// fetchOne stores one page; jobID is the job it had so far (0 for a new page).
+func (c *Crawler) fetchOne(ctx context.Context, t target, jobID int64) (newJob bool, err error) {
+	st := store.URLState{URL: t.url, Source: Source, Kind: t.kind, Lastmod: t.lastmod, JobID: jobID, FetchedAt: model.FormatTime(c.now())}
 	pg, err := c.Fetcher.FetchPage(ctx, t.url)
 	if errors.Is(err, webfetch.ErrGone) {
 		if cerr := c.Store.CloseJobByURL(ctx, Source, t.url); cerr != nil {
@@ -257,11 +294,11 @@ func (c *Crawler) fetchOne(ctx context.Context, t target) (newJob bool, err erro
 		_ = c.Store.SaveURLState(ctx, st, err.Error())
 		return false, err
 	}
-	raw, org, ok := BuildRawJob(pg.HTML, t.url, t.kind)
+	raw, org, ok := BuildRawJob(pg.HTML, t.url)
 	if !ok {
-		st.Status = "skipped"
-		_ = c.Store.SaveURLState(ctx, st, "no job data on page")
-		return false, nil
+		st.Status = "error" // read again on the next run
+		_ = c.Store.SaveURLState(ctx, st, errNoData.Error())
+		return false, errNoData
 	}
 	job := collect.Normalize(companyFor(org), raw)
 	ids, inserted, err := c.Store.UpsertJobs(ctx, st.FetchedAt, []model.Job{job})
@@ -286,10 +323,10 @@ func companyFor(org string) model.Company {
 }
 
 // BuildRawJob turns a Youthall page into a RawJob: schema.org JobPosting
-// JSON-LD when present (kind job), else Course JSON-LD (programs), else the
-// page's readable text with the <h1> as title. org is the hiring company.
-func BuildRawJob(page, pageURL, kind string) (raw sources.RawJob, org string, ok bool) {
-	meta, text := webfetch.ReadableText(page)
+// JSON-LD when present, else Course JSON-LD (programs). A page with neither is
+// no posting (a maintenance page). org is the hiring company.
+func BuildRawJob(page, pageURL string) (raw sources.RawJob, org string, ok bool) {
+	_, text := webfetch.ReadableText(page)
 	if jps := webfetch.ParseJobPostings(page); len(jps) > 0 {
 		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true
 	}
@@ -309,13 +346,7 @@ func BuildRawJob(page, pageURL, kind string) (raw sources.RawJob, org string, ok
 		}
 		return raw, c.OrgName, true
 	}
-	// No structured data: fall back to the text, as long as there is a title.
-	title := firstNonEmpty(meta.H1, meta.Title)
-	if title == "" || text == "" || kind == "" {
-		return raw, "", false
-	}
-	raw = sources.RawJob{SourceID: lastSegment(pageURL), URL: pageURL, ApplyURL: pageURL, Title: title, DescriptionHTML: webfetch.TextToHTML(text)}
-	return raw, "", true
+	return raw, "", false
 }
 
 func joinPlaces(ps []webfetch.PlaceLD) string {
@@ -332,15 +363,6 @@ func lastSegment(u string) string {
 		return u[i+1:]
 	}
 	return u
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func nonEmpty(s ...string) []string {

@@ -39,13 +39,13 @@ type InsightRow struct {
 // companySlug is not empty), newest first seen first.
 func (s *Store) InsightRows(ctx context.Context, companySlug string) ([]InsightRow, error) {
 	q := `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.role_category, j.employment_type, j.city, j.country, j.remote,
-		j.first_seen_at, j.deadline_at, j.closed, j.user_state, j.match_status, COALESCE(j.match_score, 0), j.extraction_status,
+		j.first_seen_at, COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), j.deadline_at), j.closed, j.user_state, j.match_status, COALESCE(j.match_score, 0), j.extraction_status,
 		COALESCE(j.skills_required,''), COALESCE(j.skills_nice,''),
 		COALESCE((SELECT a.status FROM applications a WHERE a.job_id = j.id), '')
-		FROM jobs j`
+		FROM jobs j WHERE j.id NOT IN (SELECT job_id FROM job_merges)`
 	var args []any
 	if companySlug != "" {
-		q += ` WHERE j.company_slug = ?`
+		q += ` AND ` + employerExpr + ` = ?`
 		args = append(args, companySlug)
 	}
 	q += ` ORDER BY j.first_seen_at DESC, j.id DESC`
@@ -177,10 +177,13 @@ type PrepRow struct {
 	UpdatedAt      string
 }
 
-// GetPrep returns the interview prep of a job, or ErrNotFound.
+// GetPrep returns the interview prep of a job or else of a copy merged into
+// it (undoing the merge gives it back), or ErrNotFound.
 func (s *Store) GetPrep(ctx context.Context, jobID int64) (PrepRow, error) {
 	var r PrepRow
-	err := s.db.QueryRowContext(ctx, `SELECT job_id, data, profile_version, created_at, updated_at FROM interview_prep WHERE job_id = ?`, jobID).
+	err := s.db.QueryRowContext(ctx, `SELECT job_id, data, profile_version, created_at, updated_at FROM interview_prep
+		WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)
+		ORDER BY job_id <> ?1, updated_at DESC LIMIT 1`, jobID).
 		Scan(&r.JobID, &r.Data, &r.ProfileVersion, &r.CreatedAt, &r.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
@@ -197,9 +200,10 @@ func (s *Store) PutPrep(ctx context.Context, r PrepRow) error {
 	return err
 }
 
-// DeletePrep removes the prep of a job.
+// DeletePrep removes the prep that GetPrep shows.
 func (s *Store) DeletePrep(ctx context.Context, jobID int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM interview_prep WHERE job_id = ?`, jobID)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM interview_prep
+		WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)`, jobID)
 	return err
 }
 
@@ -219,9 +223,9 @@ type CompanyTransitionRow struct {
 // job_state_history to_state. Jobs without history still carry their current
 // state.
 func (s *Store) CompanyReachedStates(ctx context.Context, slug string) (map[int64][]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_state FROM jobs j WHERE j.company_slug = ?
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_state FROM jobs j WHERE `+employerExpr+` = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		UNION ALL
-		SELECT h.job_id, h.to_state FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE j.company_slug = ?
+		SELECT h.job_id, h.to_state FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE `+employerExpr+` = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY 1, 2`, slug, slug)
 	if err != nil {
 		return nil, err
@@ -261,7 +265,7 @@ func (s *Store) CompanyTransitions(ctx context.Context, slug string, limit int) 
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT h.job_id, j.title, h.from_state, h.to_state, h.at
 		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
-		WHERE j.company_slug = ?
+		WHERE `+employerExpr+` = ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY h.at DESC, h.id DESC LIMIT ?`, slug, limit)
 	if err != nil {
 		return nil, err

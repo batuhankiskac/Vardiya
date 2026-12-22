@@ -56,15 +56,22 @@ export function TagsInput({ value, onChange, placeholder }: { value: string[] | 
 
 /** Number input that keeps "" while empty (so clearing a field is possible). */
 export function NumberInput({ value, onChange, step, min, max, placeholder }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; placeholder?: string }) {
+  // The typed text is kept as is: "3.0" on the way to "3.05" is the number 3, and
+  // writing that back would eat the decimals.
+  const [text, setText] = useState(value ? String(value) : "");
+  useEffect(() => setText((cur) => (Number(cur) === value ? cur : value ? String(value) : "")), [value]);
   return (
     <Input
       type="number"
-      value={value ? String(value) : ""}
+      value={text}
       step={step}
       min={min}
       max={max}
       placeholder={placeholder}
-      onChange={(e) => onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value === "" ? 0 : Number(e.target.value));
+      }}
     />
   );
 }

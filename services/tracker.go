@@ -132,7 +132,7 @@ func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.Calendar
 		label := it.Program.Company + " — " + it.Program.Name
 		conf := ""
 		if w.Confidence != programs.Verified {
-			conf = " (tahmini)"
+			conf = " " + i18n.L("programs.estimated")
 		}
 		addDay := func(uidSuffix, date, summary, desc string) {
 			if date == "" {
@@ -171,7 +171,7 @@ func (s *TrackerService) ExportCalendar(ctx context.Context) (model.CalendarExpo
 	}
 	body := tracker.BuildICS(events, now)
 	dest, err := app.Dialog.SaveFile().
-		SetMessage("Takvimi kaydet").
+		SetMessage(i18n.L("svc.saveCalendar")).
 		SetFilename("vardiya-takvimi-"+now.Format("2006-01-02")+".ics").
 		AddFilter("iCalendar", "*.ics").
 		CanCreateDirectories(true).

@@ -81,7 +81,7 @@ var trt = time.FixedZone("TRT", 3*3600)
 func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
 	var res Result
 	seen := map[int64]bool{}
-	var fresh []int // indexes into res.Jobs worth a detail request
+	var fresh, retry []int // indexes into res.Jobs worth a detail request
 	for _, q := range queriesOr(req.Company, kariyerDefaultQueries...) {
 		body, _ := json.Marshal(map[string]any{
 			"currentPage": 1, "size": max(k.PageSize, 1),
@@ -91,21 +91,32 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 		if _, _, _, err := getJSON(ctx, c, "POST", k.BaseURL+"/search", bytes.NewReader(body), nil, &out); err != nil {
 			return Result{}, err
 		}
+		if out.Data.Jobs.Items == nil {
+			return Result{}, errNoList
+		}
 		for _, it := range out.Data.Jobs.Items {
 			if it.ID == 0 || seen[it.ID] || strings.TrimSpace(it.Title) == "" {
 				continue
 			}
 			seen[it.ID] = true
 			rj := k.raw(it)
-			if !req.Known[rj.SourceID] && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department) {
-				fresh = append(fresh, len(res.Jobs))
+			if known := req.Known[rj.SourceID]; (!known || req.Thin[rj.SourceID]) && MatchKeywords(req.Company.Keywords, rj.Title, rj.Department) {
+				if known {
+					retry = append(retry, len(res.Jobs))
+				} else {
+					fresh = append(fresh, len(res.Jobs))
+				}
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
 	}
-	for n, i := range fresh {
+	// Postings beyond the cap are left out of this run: once stored they count
+	// as known and would never get a description.
+	later := map[int]bool{}
+	for n, i := range withRetries(fresh, retry, k.DetailLimit) {
 		if n >= k.DetailLimit {
-			break
+			later[i] = true
+			continue
 		}
 		var d kariyerDetail
 		u := k.BaseURL + "/job?jobId=" + url.QueryEscape(res.Jobs[i].SourceID)
@@ -115,6 +126,15 @@ func (k *Kariyer) Fetch(ctx context.Context, c Doer, req Request) (Result, error
 		}
 		res.Jobs[i].DescriptionHTML = d.Data.General.QualificationsHTML
 		res.Jobs[i].DeadlineAt = parseTurkishDate(d.Data.General.ClosingDate)
+	}
+	if len(later) > 0 {
+		kept := res.Jobs[:0]
+		for i, rj := range res.Jobs {
+			if !later[i] {
+				kept = append(kept, rj)
+			}
+		}
+		res.Jobs = kept
 	}
 	return res, nil
 }

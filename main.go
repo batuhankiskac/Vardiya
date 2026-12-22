@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -77,17 +78,49 @@ func notificationsSupported() bool {
 	return err == nil && strings.Contains(exe, ".app/Contents/MacOS/")
 }
 
+// singleInstance keeps one copy of the app running on Windows. macOS does this
+// itself, and on Linux Wails would end the app when there is no session bus.
+func singleInstance(goos string, show func()) *application.SingleInstanceOptions {
+	if goos != "windows" {
+		return nil
+	}
+	return &application.SingleInstanceOptions{
+		UniqueID:               "io.github.batuhankiskac.vardiya",
+		OnSecondInstanceLaunch: func(application.SecondInstanceData) { show() },
+	}
+}
+
 func main() {
 	dir, err := dataDir()
 	if err != nil {
 		log.Fatalf("data dir: %v", err)
 	}
+	// Created before the data folder is touched: on Windows a second start ends
+	// here and brings the first window (maybe hidden in the tray) to the front,
+	// instead of a second app fetching, spending and reminding next to it.
+	var showWindow atomic.Pointer[func()]
+	app := application.New(application.Options{
+		Name:        "Vardiya",
+		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
+		},
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
+		},
+		SingleInstance: singleInstance(runtime.GOOS, func() {
+			if show := showWindow.Load(); show != nil {
+				(*show)()
+			}
+		}),
+	})
 	// A restore or reset staged by Settings → Veri is applied before the
 	// database is opened (the open file cannot be swapped in place).
-	if kind, err := backup.ApplyPending(dir); err != nil {
-		log.Printf("apply pending %s: %v", kind, err)
-	} else if kind != "" {
-		log.Printf("applied pending %s", kind)
+	pendingKind, err := backup.ApplyPending(dir)
+	if err != nil {
+		log.Printf("apply pending %s: %v", pendingKind, err)
+	} else if pendingKind != "" {
+		log.Printf("applied pending %s", pendingKind)
 	}
 	st, err := store.Open(filepath.Join(dir, "vardiya.db"))
 	if err != nil {
@@ -124,9 +157,6 @@ func main() {
 		log.Printf("parsed salary of %d jobs", n)
 	}
 
-	// The collector emits progress through the app, which does not exist yet;
-	// the closure reads app at emit time (only after Run starts).
-	var app *application.App
 	registry := sources.DefaultRegistry()
 	declared.Register(registry)
 	collector := collect.New(st, registry, collect.Options{
@@ -169,11 +199,7 @@ func main() {
 	// frontend would pick English from an English OS locale and surprise a
 	// user who has been using the app in Turkish. An existing profile marks
 	// such an install, so pin it to Turkish (the user can still switch).
-	if v, _ := st.GetSetting(context.Background(), i18n.SettingKey); v == "" {
-		if _, err := os.Stat(profFile.Path); err == nil {
-			_ = st.SetSetting(context.Background(), i18n.SettingKey, i18n.TR)
-		}
-	}
+	services.PinOldInstallLanguage(context.Background(), st, profFile, pendingKind == "reset")
 	// Process-wide language for Go text rendered without a request context
 	// (match reasons, autopilot notes, ...); SetUIState keeps it current.
 	i18n.SetCurrent(i18n.FromSettings(context.Background(), st))
@@ -202,6 +228,12 @@ func main() {
 	sourceSvc := services.NewSourceService(st, collector, yt)
 	sourceSvc.Declared = declared
 	sourceSvc.Profile = profFile.Load
+	st.HomeCountry = func() string {
+		if p, err := profFile.Load(); err == nil && p != nil {
+			return p.Basics.Country
+		}
+		return ""
+	}
 	jobSvc := services.NewJobService(st)
 	jobSvc.Profile = profFile.Load
 	sourceSvc.Emit = func(p model.FetchProgress) {
@@ -312,17 +344,9 @@ func main() {
 		svcs = append(svcs, application.NewService(notifier))
 	}
 
-	app = application.New(application.Options{
-		Name:        "Vardiya",
-		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
-		Services:    svcs,
-		Assets: application.AssetOptions{
-			Handler: application.AssetFileServerFS(assets),
-		},
-		Mac: application.MacOptions{
-			ApplicationShouldTerminateAfterLastWindowClosed: true,
-		},
-	})
+	for _, svc := range svcs {
+		app.RegisterService(svc)
+	}
 
 	winOpts := application.WebviewWindowOptions{
 		Title:     "Vardiya",
@@ -344,11 +368,8 @@ func main() {
 		win.Maximise()
 	}
 
-	remindSvc.Show = func() {
-		win.Show()
-		win.Restore()
-		win.Focus()
-	}
+	remindSvc.Show = func() { tray.ShowWindow(win) }
+	showWindow.Store(&remindSvc.Show)
 	remindSvc.Emit = func(o services.RemindOpen) { app.Event.Emit(services.EventRemindOpen, o) }
 	updateSvc.Emit = func(r update.Result) { app.Event.Emit(services.EventUpdateAvailable, r) }
 	updateSvc.OpenURL = func(u string) error { return app.Browser.OpenURL(u) }

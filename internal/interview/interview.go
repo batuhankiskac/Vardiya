@@ -20,10 +20,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/apply"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -143,6 +145,9 @@ type doc struct {
 	Ask         []string   `json:"ask,omitempty"`
 	Language    string     `json:"language,omitempty"`
 	GeneratedBy string     `json:"generatedBy"`
+	// Rev counts regenerations; it is part of the question IDs, so an answer
+	// meant for an old question can never land on a new one.
+	Rev int `json:"rev,omitempty"`
 }
 
 // Engine generates and stores interview preps.
@@ -152,7 +157,16 @@ type Engine struct {
 	LLM     Runner
 	Now     func() time.Time
 
-	mu sync.Mutex // serialises read-modify-write of prep rows
+	locks sync.Map // job ID -> *sync.Mutex; serialises read-modify-write of its prep row
+}
+
+// lock locks the prep of one job (Generate holds it during the model call, which
+// must not block the other jobs) and returns the unlock function.
+func (e *Engine) lock(jobID int64) func() {
+	v, _ := e.locks.LoadOrStore(jobID, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
 }
 
 func (e *Engine) now() time.Time {
@@ -179,7 +193,6 @@ func (e *Engine) loadProfile() (*profile.Profile, error) {
 // ---- facts -----------------------------------------------------------
 
 var bulletSuffix = regexp.MustCompile(`\.b\d+$`)
-var numberRe = regexp.MustCompile(`\d+(?:[.,]\d+)?`)
 
 // factIndex maps fact IDs to text.
 func factIndex(p *profile.Profile) map[string]string {
@@ -200,14 +213,6 @@ func corpusOf(idx map[string]string, ids []string) string {
 		}
 	}
 	return sb.String()
-}
-
-func numbersIn(s string) map[string]bool {
-	out := map[string]bool{}
-	for _, n := range numberRe.FindAllString(s, -1) {
-		out[strings.ReplaceAll(n, ",", ".")] = true
-	}
-	return out
 }
 
 // ---- generation ------------------------------------------------------
@@ -333,8 +338,9 @@ func cleanAsk(in []string) []string {
 // validator builds the semantic check of the questions task: valid kinds and
 // counts, the grounding rules (known fact IDs, no numbers beyond the facts)
 // and no invented numbers in the interviewer questions (allowedAsk is the
-// number set found in the job posting and company context).
-func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawMessage) error {
+// number set found in the job posting and company context). stated are further
+// texts an outline may take numbers from.
+func validator(idx map[string]string, allowedAsk map[string]bool, stated ...string) func(json.RawMessage) error {
 	return func(raw json.RawMessage) error {
 		var r rawQuestions
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -353,7 +359,7 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 				return fmt.Errorf("question %d: empty text", i+1)
 			}
 			for _, id := range q.FactIDs {
-				if _, ok := idx[strings.TrimSpace(id)]; !ok {
+				if _, ok := idx[cleanID(id)]; !ok {
 					return fmt.Errorf("question %d cites unknown fact ID %q: use only IDs from the candidate profile", i+1, id)
 				}
 			}
@@ -365,8 +371,8 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 			if strings.TrimSpace(st.Action) == "" {
 				return fmt.Errorf("question %d cites facts but has no action outline", i+1)
 			}
-			allowed := numbersIn(corpusOf(idx, ids))
-			for n := range numbersIn(q.starText()) {
+			allowed := apply.Numbers(corpusOf(idx, ids)+strings.Join(stated, "\n"), true)
+			for n := range apply.Numbers(q.starText(), false) {
 				if !allowed[n] {
 					return fmt.Errorf("question %d outline contains the number %s which the cited facts do not state", i+1, n)
 				}
@@ -374,7 +380,7 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 		}
 		if allowedAsk != nil {
 			for i, a := range r.Ask {
-				for n := range numbersIn(a) {
+				for n := range apply.Numbers(a, false) {
 					if !allowedAsk[n] {
 						return fmt.Errorf("ask question %d contains the number %s which the job/company context does not state", i+1, n)
 					}
@@ -385,17 +391,27 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 	}
 }
 
+// cleanID drops the brackets of the prompt around a copied fact ID.
+func cleanID(s string) string { return strings.Trim(s, "[] \t\n") }
+
 func dedupe(in []string) []string {
 	seen := map[string]bool{}
 	out := []string{}
 	for _, s := range in {
-		s = strings.TrimSpace(s)
+		s = cleanID(s)
 		if s != "" && !seen[s] {
 			seen[s] = true
 			out = append(out, s)
 		}
 	}
 	return out
+}
+
+func questionID(rev, n int) string {
+	if rev == 0 {
+		return fmt.Sprintf("q%d", n)
+	}
+	return fmt.Sprintf("r%dq%d", rev, n)
 }
 
 func defaultPrepare(lang string) string {
@@ -407,11 +423,11 @@ func defaultPrepare(lang string) string {
 
 // build turns validated model output into questions. Questions without facts
 // lose any outline the model wrote anyway.
-func build(r rawQuestions, lang string) []Question {
+func build(r rawQuestions, lang string, rev int) []Question {
 	out := make([]Question, 0, len(r.Questions))
 	for i, q := range r.Questions {
 		ids := dedupe(q.FactIDs)
-		qq := Question{ID: fmt.Sprintf("q%d", i+1), Kind: q.Kind, Text: strings.TrimSpace(q.Text), Why: q.whyText(),
+		qq := Question{ID: questionID(rev, i+1), Kind: q.Kind, Text: strings.TrimSpace(q.Text), Why: q.whyText(),
 			Skill: strings.TrimSpace(q.Skill), FactIDs: ids, Grounded: len(ids) > 0}
 		if qq.Grounded {
 			st := q.star()
@@ -509,7 +525,7 @@ func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, err
 	if job.CompanySlug != "" {
 		if cs, err := e.Store.Companies(ctx); err == nil {
 			for _, co := range cs {
-				if co.Slug == job.CompanySlug {
+				if !co.ATS.IsFeed() && (co.Slug == job.CompanySlug || store.EmployerSlug(co.Name) == job.EmployerSlug) {
 					if strings.TrimSpace(co.Name) != "" {
 						name = co.Name
 					}
@@ -518,7 +534,7 @@ func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, err
 				}
 			}
 		}
-		n, err := e.Store.CompanyNotes(ctx, job.CompanySlug)
+		n, err := e.Store.CompanyNotes(ctx, job.EmployerSlug)
 		if err != nil {
 			return "", err
 		}
@@ -584,8 +600,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	if err != nil {
 		return nil, err
 	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(jobID)()
 	if !force {
 		if p, err := e.Get(ctx, jobID); err != nil || p != nil {
 			return p, err
@@ -606,11 +621,15 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	}
 	idx := factIndex(prof)
 	jobText := jobPrompt(job)
-	allowedAsk := numbersIn(jobText + "\n" + company)
+	allowedAsk := apply.Numbers(jobText+"\n"+company, true)
 	user := "JOB\n" + jobText + "\n\n" + company + "\nOutput language: " + langName(lang) + " (" + lang + ")\n\nCANDIDATE PROFILE\n" +
 		profile.PromptText(prof, e.now())
-	check := validator(idx, allowedAsk)
-	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check}
+	years := "" // the profile text states the computed total
+	if y := profile.ExperienceYears(prof, e.now()); y > 0 {
+		years = strconv.FormatFloat(y, 'f', -1, 64)
+	}
+	check := validator(idx, allowedAsk, years)
+	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check, Fresh: force}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: questionsSystem, User: user, Schema: questionsSchema, SchemaName: "interview_prep", MaxTokens: 5500})
 	if err != nil {
 		return nil, err
@@ -623,7 +642,13 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	if err := check(resp.JSON); err != nil {
 		return nil, err
 	}
-	d := doc{Questions: build(raw, lang), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
+	rev := 0
+	if row, err := e.Store.GetPrep(ctx, jobID); err == nil {
+		var old doc
+		_ = json.Unmarshal([]byte(row.Data), &old)
+		rev = old.Rev + 1
+	}
+	d := doc{Rev: rev, Questions: build(raw, lang, rev), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
 	if err := e.save(ctx, jobID, d, profile.MatchVersion(prof)); err != nil {
 		return nil, err
 	}
@@ -632,8 +657,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 
 // mutate loads the doc of a job, applies fn to the question and saves.
 func (e *Engine) mutate(ctx context.Context, jobID int64, qid string, fn func(q *Question) error) (*Prep, error) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(jobID)()
 	row, err := e.Store.GetPrep(ctx, jobID)
 	if err != nil {
 		return nil, err
@@ -652,7 +676,7 @@ func (e *Engine) mutate(ctx context.Context, jobID int64, qid string, fn func(q 
 		}
 	}
 	if !found {
-		return nil, fmt.Errorf("bilinmeyen soru %q", qid)
+		return nil, i18n.NewError("interview.unknownQuestion", qid)
 	}
 	if err := e.save(ctx, jobID, d, row.ProfileVersion); err != nil {
 		return nil, err
@@ -679,8 +703,7 @@ func (e *Engine) SaveAnswer(ctx context.Context, jobID int64, qid, text string) 
 
 // Delete removes the prep of a job.
 func (e *Engine) Delete(ctx context.Context, jobID int64) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+	defer e.lock(jobID)()
 	return e.Store.DeletePrep(ctx, jobID)
 }
 
@@ -697,10 +720,10 @@ var feedbackSchema = json.RawMessage(`{
   "rubric":{"type":"object","additionalProperties":false,
    "required":["structure","evidence","result","clarity","structure_note","evidence_note","result_note","clarity_note"],
    "properties":{
-    "structure":{"type":"integer","minimum":1,"maximum":5},
-    "evidence":{"type":"integer","minimum":1,"maximum":5},
-    "result":{"type":"integer","minimum":1,"maximum":5},
-    "clarity":{"type":"integer","minimum":1,"maximum":5},
+    "structure":{"type":"integer"},
+    "evidence":{"type":"integer"},
+    "result":{"type":"integer"},
+    "clarity":{"type":"integer"},
     "structure_note":{"type":"string"},
     "evidence_note":{"type":"string"},
     "result_note":{"type":"string"},
@@ -805,7 +828,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		}
 	}
 	if q == nil {
-		return nil, fmt.Errorf("bilinmeyen soru %q", qid)
+		return nil, i18n.NewError("interview.unknownQuestion", qid)
 	}
 	if strings.TrimSpace(q.Answer) == "" {
 		return nil, i18n.NewError("interview.writeAndSaveYourAnswer")
@@ -839,11 +862,11 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		Rubric: r.rubric(), At: model.FormatTime(e.now())}
 	profNums := map[string]bool{}
 	for _, f := range profile.Facts(prof) {
-		for n := range numbersIn(f.Text) {
+		for n := range apply.Numbers(f.Text, true) {
 			profNums[n] = true
 		}
 	}
-	for n := range numbersIn(q.Answer) {
+	for n := range apply.Numbers(q.Answer, false) {
 		if profNums[n] {
 			continue
 		}

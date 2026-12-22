@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"time"
 
@@ -86,7 +85,7 @@ func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter
 		return 0, err
 	}
 	if len(ids) == 0 {
-		return 0, errors.New("listede ilan yok")
+		return 0, i18n.NewError("svc.emptyList")
 	}
 	return len(ids), s.Start(ctx, ids, false, force)
 }

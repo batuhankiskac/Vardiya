@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
+
+	"golang.org/x/net/html/charset"
 )
 
 // Declarative is the adapter of one YAML-defined source. One instance exists
@@ -51,13 +54,20 @@ func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, e
 	seen := map[string]bool{}
 	rawItems := 0
 	for _, q := range queries {
+		page := map[string]bool{} // postings of this query, to notice repeated pages
 		for i := 0; i < max(d.Request.MaxPages, 1); i++ {
 			target := expandURL(d.Request.URL, first+i, q)
 			body, err := a.get(ctx, c, target)
+			if errors.Is(err, ErrBoardNotFound) && len(page) > 0 {
+				break // past the last page
+			}
 			if err != nil {
 				return Result{}, err
 			}
 			items, err := a.items(body)
+			if errors.As(err, new(nullItems)) && len(page) > 0 {
+				break
+			}
 			if err != nil {
 				return Result{}, fmt.Errorf(i18n.L("sources.decl.targetErr"), target, err)
 			}
@@ -65,12 +75,18 @@ func (a *Declarative) Fetch(ctx context.Context, c Doer, req Request) (Result, e
 			added := 0
 			for _, it := range items {
 				rj, ok := a.mapItem(it, target)
-				if !ok || seen[rj.SourceID] {
+				if !ok {
+					continue
+				}
+				if !page[rj.SourceID] {
+					page[rj.SourceID] = true
+					added++
+				}
+				if seen[rj.SourceID] {
 					continue
 				}
 				seen[rj.SourceID] = true
 				res.Jobs = append(res.Jobs, rj)
-				added++
 				if len(res.Jobs) >= DeclMaxItems {
 					return res, nil
 				}
@@ -145,7 +161,7 @@ func (a *Declarative) mapItem(it declItem, requestURL string) (RawJob, bool) {
 	d := a.Def
 	f := d.Fields
 	title := strings.TrimSpace(it.text(f.Title))
-	link := resolveURL(requestURL, it.text(f.URL))
+	link := resolveURL(requestURL, firstText(it, f.URL))
 	if title == "" || link == "" {
 		return RawJob{}, false
 	}
@@ -187,6 +203,21 @@ func (a *Declarative) mapItem(it declItem, requestURL string) (RawJob, bool) {
 		DeadlineAt:      declTime(it.text(f.Deadline), f.PostedFormat),
 		SalaryText:      strings.TrimSpace(it.text(f.Salary)),
 	}, true
+}
+
+// firstText is the text of the first path with one. An RSS item may hold a
+// <link> and an <atom:link>, which text would join.
+func firstText(it declItem, p Paths) string {
+	for _, path := range p {
+		if r, ok := it.(rssItem); ok {
+			if v := r.values(path); len(v) > 0 {
+				return v[0]
+			}
+		} else if s := it.text(Paths{path}); s != "" {
+			return s
+		}
+	}
+	return ""
 }
 
 // resolveURL resolves raw against the request URL and returns "" unless the
@@ -247,7 +278,7 @@ func declTime(s, layout string) string {
 	if v := timeFrom(s); v != "" {
 		return v
 	}
-	for _, l := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822, "Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02 15:04", "02.01.2006"} {
+	for _, l := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822, "Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02 15:04", "2006-01-02 15:04:05", "2006-01-02T15:04:05Z0700", "02.01.2006"} {
 		if t, err := time.Parse(l, s); err == nil {
 			return model.FormatTime(t)
 		}
@@ -258,6 +289,10 @@ func declTime(s, layout string) string {
 // ---- json ----
 
 type jsonItem struct{ v any }
+
+// nullItems is the error for a list that is null: some servers send it past the
+// last page.
+type nullItems struct{ error }
 
 func jsonItems(body []byte, path string) ([]declItem, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
@@ -273,6 +308,9 @@ func jsonItems(body []byte, path string) ([]declItem, error) {
 			return nil, i18n.Errorf("sources.decl.itemsPathMissing", p)
 		}
 		node = vals[0]
+	}
+	if node == nil {
+		return nil, nullItems{i18n.Errorf("sources.decl.itemsPathNotArray", path)}
 	}
 	arr, ok := node.([]any)
 	if !ok {
@@ -355,8 +393,10 @@ type rssItem struct{ n *xmlNode }
 
 // rssItems parses RSS 2.0 (<item>) and Atom (<entry>) into items.
 func rssItems(body []byte) ([]declItem, error) {
+	body = bytes.TrimPrefix(body, []byte("\xef\xbb\xbf"))
 	dec := xml.NewDecoder(bytes.NewReader(body))
 	dec.Strict = false
+	dec.CharsetReader = charset.NewReaderLabel
 	if t := bytes.TrimSpace(body); len(t) == 0 || t[0] != '<' {
 		return nil, i18n.Errorf("sources.decl.notXml")
 	}
@@ -379,6 +419,8 @@ func rssItems(body []byte) ([]declItem, error) {
 			if len(stack) > 0 {
 				p := stack[len(stack)-1]
 				p.kids = append(p.kids, n)
+			} else if strings.EqualFold(n.name, "html") {
+				return nil, i18n.Errorf("sources.decl.notXml") // an error or maintenance page
 			}
 			stack = append(stack, n)
 		case xml.CharData:
@@ -415,43 +457,47 @@ func insideItem(stack []*xmlNode) bool {
 func (r rssItem) text(p Paths) string {
 	var parts []string
 	for _, path := range p {
-		segs := strings.Split(strings.TrimSpace(path), ".")
-		attr := ""
-		if last := len(segs) - 1; last >= 0 {
-			if i := strings.Index(segs[last], "@"); i >= 0 {
-				attr = segs[last][i+1:]
-				segs[last] = segs[last][:i]
-			}
-		}
-		for i, s := range segs {
-			if j := strings.LastIndex(s, ":"); j >= 0 {
-				segs[i] = s[j+1:]
-			}
-		}
-		nodes := []*xmlNode{r.n}
-		for _, s := range segs {
-			var next []*xmlNode
-			for _, n := range nodes {
-				for _, k := range n.kids {
-					if k.name == s {
-						next = append(next, k)
-					}
-				}
-			}
-			nodes = next
-		}
-		var vals []string
-		for _, n := range nodes {
-			switch {
-			case attr != "":
-				vals = append(vals, n.attrs[attr])
-			case strings.TrimSpace(n.text.String()) != "":
-				vals = append(vals, strings.TrimSpace(n.text.String()))
-			case n.attrs["href"] != "" && (n.attrs["rel"] == "" || n.attrs["rel"] == "alternate"):
-				vals = append(vals, n.attrs["href"])
-			}
-		}
-		parts = append(parts, strings.Join(vals, ", "))
+		parts = append(parts, strings.Join(r.values(path), ", "))
 	}
 	return joinNonEmpty(", ", parts...)
+}
+
+func (r rssItem) values(path string) []string {
+	segs := strings.Split(strings.TrimSpace(path), ".")
+	attr := ""
+	if last := len(segs) - 1; last >= 0 {
+		if i := strings.Index(segs[last], "@"); i >= 0 {
+			attr = segs[last][i+1:]
+			segs[last] = segs[last][:i]
+		}
+	}
+	for i, s := range segs {
+		if j := strings.LastIndex(s, ":"); j >= 0 {
+			segs[i] = s[j+1:]
+		}
+	}
+	nodes := []*xmlNode{r.n}
+	for _, s := range segs {
+		var next []*xmlNode
+		for _, n := range nodes {
+			for _, k := range n.kids {
+				if k.name == s {
+					next = append(next, k)
+				}
+			}
+		}
+		nodes = next
+	}
+	var vals []string
+	for _, n := range nodes {
+		switch {
+		case attr != "":
+			vals = append(vals, n.attrs[attr])
+		case strings.TrimSpace(n.text.String()) != "":
+			vals = append(vals, strings.TrimSpace(n.text.String()))
+		case n.attrs["href"] != "" && (n.attrs["rel"] == "" || n.attrs["rel"] == "alternate"):
+			vals = append(vals, n.attrs["href"])
+		}
+	}
+	return vals
 }

@@ -20,8 +20,10 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/net/html/charset"
+	"golang.org/x/text/encoding/charmap"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -63,6 +65,7 @@ var wordDecoder = &mime.WordDecoder{CharsetReader: func(label string, r io.Reade
 }}
 
 func decodeHeader(s string) string {
+	s = toUTF8([]byte(s), "") // some senders put raw 8-bit letters in headers
 	d, err := wordDecoder.DecodeHeader(s)
 	if err != nil {
 		return s
@@ -144,10 +147,16 @@ func ParseMessage(raw []byte) (Message, error) {
 	if err != nil || !hasMailHeaders(msg.Header) {
 		return pastedBody(raw), nil
 	}
-	if f, err := mail.ParseAddress(decodeHeader(msg.Header.Get("From"))); err == nil {
-		m.From, m.FromName = strings.ToLower(f.Address), f.Name
+	// Parsed before decoding: a decoded name may contain a comma.
+	from := msg.Header.Get("From")
+	f, err := (&mail.AddressParser{WordDecoder: wordDecoder}).Parse(from)
+	if err != nil {
+		f, err = mail.ParseAddress(decodeHeader(from))
+	}
+	if err == nil {
+		m.From, m.FromName = strings.ToLower(f.Address), decodeHeader(f.Name) // some senders quote the encoded name
 	} else {
-		m.From = strings.ToLower(extractAddr(msg.Header.Get("From")))
+		m.From = strings.ToLower(extractAddr(from))
 	}
 	m.Subject = decodeHeader(msg.Header.Get("Subject"))
 	m.MessageID = strings.TrimSpace(msg.Header.Get("Message-Id"))
@@ -175,10 +184,7 @@ var reAddr = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+`)
 func extractAddr(s string) string { return reAddr.FindString(s) }
 
 func pastedBody(raw []byte) Message {
-	s := string(raw)
-	if len(s) > maxPartBytes {
-		s = s[:maxPartBytes]
-	}
+	s := toUTF8(raw[:min(len(raw), maxPartBytes)], "")
 	var m Message
 	low := strings.ToLower(s)
 	if strings.Contains(low, "<a ") || strings.Contains(low, "<html") || strings.Contains(low, "<body") || strings.Contains(low, "<table") {
@@ -266,6 +272,12 @@ func toUTF8(data []byte, label string) string {
 			if out, err := io.ReadAll(cr); err == nil {
 				return string(out)
 			}
+		}
+	}
+	if !utf8.Valid(data) && !strings.EqualFold(label, "utf-8") {
+		// Turkish mail without a charset is nearly always windows-1254.
+		if out, err := charmap.Windows1254.NewDecoder().Bytes(data); err == nil {
+			return string(out)
 		}
 	}
 	return strings.ToValidUTF8(string(data), "�")

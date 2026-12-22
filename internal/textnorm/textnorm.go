@@ -4,8 +4,11 @@
 package textnorm
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 var foldReplacer = strings.NewReplacer(
@@ -14,6 +17,8 @@ var foldReplacer = strings.NewReplacer(
 	"Ö", "o", "ö", "o", "Ü", "u", "ü", "u",
 	"Â", "a", "â", "a", "Î", "i", "î", "i", "Û", "u", "û", "u",
 	"é", "e", "è", "e", "á", "a", "à", "a", "ä", "a", "ó", "o", "ñ", "n",
+	"É", "e", "È", "e", "Á", "a", "À", "a", "Ä", "a", "Ó", "o", "Ñ", "n",
+	"ﬀ", "ff", "ﬁ", "fi", "ﬂ", "fl", "ﬃ", "ffi", "ﬄ", "ffl",
 )
 
 // Fold lower-cases s and maps Turkish (and a few common Latin) letters to
@@ -21,6 +26,10 @@ var foldReplacer = strings.NewReplacer(
 // "Mühendis" and "muhendis". Plain strings.ToLower is wrong for Turkish text:
 // it turns "İ" into "i̇" (two runes) and leaves "ı" alone.
 func Fold(s string) string {
+	// Combining marks (U+0300 to U+036F) start with these bytes: "u" + "̈" is "ü".
+	if strings.IndexByte(s, 0xCC) >= 0 || strings.IndexByte(s, 0xCD) >= 0 {
+		s = norm.NFC.String(s)
+	}
 	return strings.ToLower(foldReplacer.Replace(s))
 }
 
@@ -43,6 +52,45 @@ func Key(s string) string {
 	}
 	return b.String()
 }
+
+// SignedKey is Key that keeps a "+" or "#" run closing a word; in
+// "R+D" the sign separates two words. "C", "C++" and "C#" stay apart.
+func SignedKey(s string) string {
+	rs := []rune(Fold(s))
+	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	sign := func(r rune) bool { return r == '+' || r == '#' }
+	var b strings.Builder
+	space := false
+	for i := 0; i < len(rs); i++ {
+		switch {
+		case word(rs[i]):
+			if space && b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+			space = false
+			b.WriteRune(rs[i])
+		case sign(rs[i]) && i > 0 && word(rs[i-1]):
+			end := i
+			for end < len(rs) && sign(rs[end]) {
+				end++
+			}
+			if end == len(rs) || !word(rs[end]) {
+				b.WriteString(string(rs[i:end]))
+			}
+			space = true
+			i = end - 1
+		default:
+			space = true
+		}
+	}
+	return b.String()
+}
+
+var reNotRemote = regexp.MustCompile(`\b(?:no|not|non)[ -]remote\b|\bremote\s*:\s*no\b|\bnot (?:a )?remote\b|\bremote sensing\b|\buzaktan algilama\w*`)
+
+// StripNotRemote removes phrases of folded text that contain a remote-work
+// word but do not offer remote work ("no remote", "Remote Sensing").
+func StripNotRemote(folded string) string { return reNotRemote.ReplaceAllString(folded, " ") }
 
 // Collapse trims s and collapses every whitespace run into one space.
 func Collapse(s string) string {

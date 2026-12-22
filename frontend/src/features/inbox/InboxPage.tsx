@@ -140,6 +140,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // What "no filters" means right now: the fit preset when "Bana uygun" is on.
   const baseline = useCallback((): model.JobFilter => (fitRef.current ? ({ ...defaultFilter(), ...fitFields(prefsRef.current) } as model.JobFilter) : defaultFilter()), []);
   const [query, setQuery] = useState("");
+  // The filter a jump to one job replaced; back in place when the user searches or resets.
+  const [beforeJump, setBeforeJump] = useState<model.JobFilter | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detailVersion, setDetailVersion] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -164,8 +166,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
       }
       return !o;
     });
-  // Selection requested by the palette; honoured until the list contains it.
-  const wanted = useRef<{ id: number; until: number } | null>(null);
+  // The job of the last jump: it stays open even when the list does not reach it.
+  const jumped = useRef<number | null>(null);
+  const jumping = useRef(false); // the jump is not rendered yet
 
   // Read the profile preferences once; apply the preset if the filter still is the untouched startup one.
   useEffect(() => {
@@ -183,6 +186,17 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     };
   }, [baseline]);
 
+  // Onboarding and the profile screen change the profile while the inbox stays mounted.
+  useEffect(() => {
+    if (!userProfile) return;
+    const old = baseline();
+    prefsRef.current = userProfile;
+    if (!fitRef.current) return;
+    const next = baseline();
+    const startup = { ...defaultFilter(), hideSenior: true } as model.JobFilter;
+    setFilter((f) => (sameFilter(f, old) || sameFilter(f, startup) ? next : f));
+  }, [userProfile, baseline]);
+
   const setFitMode = (on: boolean) => {
     try {
       localStorage.setItem(FIT_KEY, on ? "1" : "0");
@@ -191,19 +205,37 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     }
     fitRef.current = on;
     setFit(on);
+    if (beforeJump) setQuery(beforeJump.query);
+    setBeforeJump(null);
     setFilter((f) => {
-      const next = { ...f } as Record<string, unknown>;
+      const next = { ...(beforeJump ?? f) } as Record<string, unknown>;
       const src = (on ? baseline() : defaultFilter()) as unknown as Record<string, unknown>;
       for (const k of fitKeys) next[k] = src[k];
       return next as unknown as model.JobFilter;
     });
   };
 
-  const toggleIn = (key: "levels" | "places", value: string) =>
+  // Changing a filter after a jump keeps the jump's wide filter: it is no longer the preset.
+  const keepJump = () => {
+    if (!beforeJump) return;
+    setBeforeJump(null);
+    fitRef.current = false;
+    setFit(false);
+  };
+
+  const search = (q: string) => {
+    if (beforeJump) setFilter({ ...beforeJump, query: q } as model.JobFilter);
+    setBeforeJump(null);
+    setQuery(q);
+  };
+
+  const toggleIn = (key: "levels" | "places", value: string) => {
+    keepJump();
     setFilter((f) => {
       const cur = (f[key] ?? []) as string[];
       return { ...f, [key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] } as model.JobFilter;
     });
+  };
 
   useCommand("focus-search", () => {
     searchRef.current?.focus();
@@ -216,16 +248,21 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!viewRequest) return;
     let f = normalizeFilter(viewRequest.filter);
     // "Gelen Kutusu" itself (no saved view) opens in the remembered mode.
-    if (viewRequest.id === null && sameFilter(f, defaultFilter())) f = baseline();
-    else setFit(false);
+    const on = viewRequest.id === null && sameFilter(f, defaultFilter()) && readFitPref();
+    fitRef.current = on;
+    setFit(on);
+    if (on) f = baseline();
+    setBeforeJump(null);
     setQuery(f.query);
     setFilter(f);
   }, [viewRequest, baseline]);
 
-  // Jump to a job picked in the palette: narrow the list to it so it is loaded.
-  useEffect(() => {
-    if (!focusJob) return;
-    wanted.current = { id: focusJob.id, until: Date.now() + 4000 };
+  const current = useRef(filter);
+  current.current = filter;
+  // Narrow the list to one job so that it is loaded, and select it.
+  const showJob = useCallback((id: number, title: string) => {
+    jumped.current = id;
+    jumping.current = true;
     // Override every filter that could hide the job: closed, stale, hidden, any user
     // state and suspicious-flagged postings. Callers (Insights, Today, palette)
     // may not know the job's current state, so all states are listed explicitly.
@@ -234,13 +271,39 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
       hideClosed: false,
       hideSuspicious: false,
       hideStale: false,
-      query: focusJob.title,
+      query: title,
       states: Object.values(model.UserState).filter((v) => v !== ""),
     };
-    setQuery(focusJob.title);
+    setBeforeJump((b) => b ?? current.current);
+    setQuery(title);
     setFilter(f as model.JobFilter);
-    setSelectedId(focusJob.id);
-  }, [focusJob]);
+    setSelectedId(id);
+  }, []);
+
+  // Jump to a job picked in the palette.
+  const hadView = useRef(false);
+  useEffect(() => {
+    if (!focusJob) return;
+    showJob(focusJob.id, focusJob.title);
+    if (!hadView.current) return;
+    // The jump closed a saved view: the way back leads to the plain inbox.
+    const on = readFitPref();
+    fitRef.current = on;
+    setFit(on);
+    setBeforeJump(on ? baseline() : defaultFilter());
+  }, [focusJob, showJob, baseline]);
+  useEffect(() => {
+    hadView.current = activeView !== null;
+  }, [activeView]);
+  // "Inbox" in the navigation ends the jump.
+  const restore = useRef(() => {});
+  restore.current = () => {
+    if (!beforeJump) return;
+    setQuery(beforeJump.query);
+    setFilter(beforeJump);
+    setBeforeJump(null);
+  };
+  useCommand("inbox-home", () => restore.current());
 
   // Debounce free text into the filter.
   useEffect(() => {
@@ -259,6 +322,15 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     reload();
     setDetailVersion((v) => v + 1);
   }, [refreshKey, reload]);
+
+  // The tracker, Today and email replies change jobs too: look again on return.
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  useEffect(() => {
+    if (!active) return;
+    reloadRef.current();
+    setDetailVersion((v) => v + 1);
+  }, [active]);
 
   // Refresh when a fetch run finishes, and every few companies while it runs
   // so new postings show up without waiting for the whole run.
@@ -307,16 +379,11 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // place of a job that left the list (hidden / filtered out).
   const lastIndex = useRef(0);
   useEffect(() => {
-    const want = wanted.current;
-    if (want) {
-      if (items.some((j) => j.id === want.id)) {
-        wanted.current = null;
-        setSelectedId(want.id);
-        return;
-      }
-      if (Date.now() < want.until) return; // the narrowed list is still loading
-      wanted.current = null;
+    if (jumping.current) {
+      if (selectedId !== jumped.current) return setSelectedId(jumped.current);
+      jumping.current = false;
     }
+    if (beforeJump && selectedId === jumped.current && !items.some((j) => j.id === selectedId)) return;
     if (items.length === 0) {
       setSelectedId(null);
       return;
@@ -328,7 +395,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     }
     const next = items[Math.min(lastIndex.current, items.length - 1)];
     setSelectedId(next.id);
-  }, [items, selectedId]);
+  }, [items, selectedId, beforeJump]);
 
   const selectedIndex = useMemo(() => items.findIndex((j) => j.id === selectedId), [items, selectedId]);
   const selected = selectedIndex >= 0 ? items[selectedIndex] : null;
@@ -343,7 +410,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           jobs.patch(id, stays ? { userState: state } : null);
           setDetailVersion((v) => v + 1);
         })
-        .catch((e) => console.error(e));
+        .catch((e) => toast(errText(e), "error"));
     },
     [filter.states, jobs],
   );
@@ -363,6 +430,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // An open dialog covers the list: its keys must not hide, save or open the job below.
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (isTyping(e)) {
         if (e.key === "Escape" || (e.key === "Enter" && e.target === searchRef.current)) {
           (e.target as HTMLElement).blur();
@@ -398,6 +467,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           break;
         case "o":
         case "Enter":
+          // Enter on a focused button or link presses that control.
+          if (e.key === "Enter" && (e.target as HTMLElement).closest?.("button, a, summary, [role=button]")) break;
           if (selected) JobService.GetJob(selected.id).then((j) => openExternal(j.url));
           break;
       }
@@ -407,6 +478,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   }, [active, move, selected, setState]);
 
   const resetFilters = () => {
+    setBeforeJump(null);
     setQuery("");
     setFilter(baseline());
   };
@@ -426,7 +498,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   return (
     <div className="flex min-w-0 flex-1">
-      {filtersOpen && <FilterPanel filter={filter} facets={jobs.facets} onChange={setFilter} onReset={resetFilters} />}
+      {filtersOpen && <FilterPanel filter={filter} facets={jobs.facets} onChange={(f) => { keepJump(); setFilter(f); }} onReset={resetFilters} />}
       <div className="flex w-[clamp(320px,32vw,420px)] shrink-0 flex-col border-r border-grid">
         <div className={cn("flex shrink-0 items-center gap-2 bg-paper px-3", headerClass)} style={dragStyle}>
           <div className="relative flex-1" style={noDragStyle}>
@@ -434,7 +506,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             <Input
               ref={searchRef}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => search(e.target.value)}
               placeholder={t("inbox.page.searchPlaceholder")}
               className="pr-7 pl-7"
               spellCheck={false}
@@ -464,10 +536,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
               <button
                 key={o.label}
                 type="button"
-                aria-pressed={fit === o.on}
+                aria-pressed={!beforeJump && fit === o.on}
                 title={o.title}
-                onClick={() => fit !== o.on && setFitMode(o.on)}
-                className={cn("h-6 cursor-default px-2.5 text-[12px] font-semibold", fit === o.on ? "bg-lacivert text-accent-fg" : "text-muted hover:bg-hover hover:text-ink")}
+                onClick={() => (beforeJump || fit !== o.on) && setFitMode(o.on)}
+                className={cn("h-6 cursor-default px-2.5 text-[12px] font-semibold", !beforeJump && fit === o.on ? "bg-lacivert text-accent-fg" : "text-muted hover:bg-hover hover:text-ink")}
               >
                 {o.label}
               </button>
@@ -501,7 +573,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           <Select
             className="w-[150px]"
             value={filter.sort || "newest"}
-            onValueChange={(v) => setFilter({ ...filter, sort: v } as model.JobFilter)}
+            onValueChange={(v) => {
+              keepJump();
+              setFilter({ ...filter, sort: v } as model.JobFilter);
+            }}
             options={[
               { value: "newest", label: t("inbox.page.sortNewest") },
               { value: "first_seen", label: t("inbox.page.sortFirstSeen") },
@@ -517,17 +592,20 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
               reload();
               setDetailVersion((v) => v + 1);
             }}
-            onAdded={(id) => {
-              setFilter((f) => ({ ...f, sources: [], query: "" }) as model.JobFilter);
-              setQuery("");
-              setSelectedId(id);
+            onAdded={(id, title) => {
+              showJob(id, title);
               reload();
             }}
           />
           <MatchBar
             filter={filter}
-            setFilter={setFilter}
+            setFilter={(f) => {
+              keepJump();
+              setFilter(f);
+            }}
             progress={matching}
+            active={active}
+            profile={userProfile}
             selectedId={selectedId}
             onOpenProfile={onOpenProfile}
             onChanged={() => {
@@ -581,7 +659,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           toast(t("inbox.page.viewSaved", { name: v.name }), "success");
         }}
       />
-      <JobDetail jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
+      <JobDetail active={active} jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
     </div>
   );
 }

@@ -27,6 +27,7 @@ export function QualityPanel({ job, onChanged }: Props) {
   const [info, setInfo] = useState<DuplicateInfo | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -36,18 +37,21 @@ export function QualityPanel({ job, onChanged }: Props) {
     return () => {
       alive = false;
     };
-  }, [job.id, isDup, (job.postings ?? []).length]);
+  }, [job.id, isDup, (job.postings ?? []).length, version]);
 
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
     fn()
-      .then(onChanged)
+      .then(() => {
+        setVersion((v) => v + 1);
+        onChanged();
+      })
       .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
   };
 
-  const others = info?.others ?? [];
+  const others = (info?.others ?? []).filter((o) => o.userState !== model.UserState.StateHidden);
   const merged = info?.merged ?? [];
   if (flags.length === 0 && merged.length === 0) return null;
 

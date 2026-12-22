@@ -35,6 +35,14 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 	profHay := newHay(append(factTextList(p), skillNames(p)...))
 	cvHay := newHay([]string{cvText})
 	texts := factTexts(p)
+	named := map[string]bool{} // skills written in lower case
+	for _, n := range append(skillNames(p), techNames(p)...) {
+		for _, w := range tokenize(n) {
+			if w.text == strings.ToLower(w.text) {
+				named[textnorm.Fold(w.text)] = true
+			}
+		}
+	}
 	var out []Keyword
 	seen := map[string]bool{}
 	add := func(term string, required bool) {
@@ -46,15 +54,18 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 		seen[key] = true
 		k := Keyword{Term: term, Required: required, Status: KWMissing, FactIDs: []string{}}
 		group := lx.groupOf(key)
-		inProfile := hasTechGroup(lx, profHay, group) || containsWords(profHay.folded, key)
+		// "Go" and "Spring" are also everyday words: only the capitalised name
+		// counts, unless the profile itself lists the skill in lower case.
+		words := func(h *hay) bool { return (!ambiguousTech[key] || named[key]) && containsWords(h.folded, key) }
+		inProfile := hasTechGroup(lx, profHay, group) || words(profHay)
 		if inProfile {
 			k.Status = KWHidden
-			if hasTechGroup(lx, cvHay, group) || containsWords(cvHay.folded, key) {
+			if hasTechGroup(lx, cvHay, group) || words(cvHay) {
 				k.Status = KWShown
 			}
 			for id, t := range texts {
 				ft := newHay([]string{t})
-				if hasTechGroup(lx, ft, group) || containsWords(ft.folded, key) {
+				if hasTechGroup(lx, ft, group) || words(ft) {
 					k.FactIDs = append(k.FactIDs, id)
 				}
 			}
@@ -67,6 +78,23 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 	}
 	for _, s := range j.SkillsNice {
 		add(s, false)
+	}
+	return out
+}
+
+// techNames are the technologies listed next to bullets and projects.
+func techNames(p *profile.Profile) []string {
+	var out []string
+	for _, e := range p.Experience {
+		for _, b := range e.Bullets {
+			out = append(out, b.Tech...)
+		}
+	}
+	for _, pr := range p.Projects {
+		out = append(out, pr.Tech...)
+		for _, b := range pr.Bullets {
+			out = append(out, b.Tech...)
+		}
 	}
 	return out
 }

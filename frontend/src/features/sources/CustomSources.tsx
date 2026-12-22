@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, FolderOpen } from "lucide-react";
 import { SourceService } from "../../lib/api";
+import { errText } from "../../lib/errors";
 import type { CustomSourcesInfo } from "../../../bindings/github.com/batuhankiskac/vardiya/services/models";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -19,7 +20,7 @@ export function CustomSources() {
   useEffect(() => {
     SourceService.CustomSources()
       .then(setInfo)
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(errText(e)));
   }, []);
 
   if (!info) return null;
@@ -27,7 +28,7 @@ export function CustomSources() {
   const open = () =>
     SourceService.OpenCustomSourcesFolder()
       .then(() => setError(""))
-      .catch((e) => setError(t("sources.custom.openFailed", { error: String(e) })));
+      .catch((e) => setError(t("sources.custom.openFailed", { error: errText(e) })));
 
   return (
     <section className="border-t border-grid px-6 py-4 text-[13px]">

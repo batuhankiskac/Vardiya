@@ -23,7 +23,7 @@ type CalendarEvent struct {
 // EventsFromJobs builds calendar events for tracked deadlines and next
 // actions. Deadline entries follow the same open-state rule as Items; next
 // actions count for every job that is not hidden or rejected. A timestamp at
-// exactly 00:00 UTC is treated as a date-only deadline.
+// exactly 00:00 UTC, or at model.EndOfDay, is treated as a date-only deadline.
 func EventsFromJobs(jobs []model.TrackedJob) []CalendarEvent {
 	items := Items(jobs)
 	out := make([]CalendarEvent, 0, len(items))
@@ -33,7 +33,8 @@ func EventsFromJobs(jobs []model.TrackedJob) []CalendarEvent {
 			continue
 		}
 		at = at.UTC()
-		allDay := at.Hour() == 0 && at.Minute() == 0 && at.Second() == 0 && at.Nanosecond() == 0
+		allDay := at.Hour() == 0 && at.Minute() == 0 && at.Second() == 0 && at.Nanosecond() == 0 ||
+			it.Kind == "deadline" && model.IsEndOfDay(at)
 		if allDay {
 			at = time.Date(at.Year(), at.Month(), at.Day(), 0, 0, 0, 0, time.UTC)
 		}

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -69,7 +70,7 @@ func NewEmailService(st *store.Store, p *pipeline.Pipeline, f *webfetch.Fetcher,
 type EmailPreview struct {
 	Messages   int                     `json:"messages"` // e-mails read
 	Candidates []emailimport.Candidate `json:"candidates"`
-	Skipped    int                     `json:"skipped"` // e-mails over the size limit (IMAP)
+	Skipped    int                     `json:"skipped"` // files that could not be read
 	More       bool                    `json:"more"`    // IMAP: more new e-mails wait, check again
 	Cancelled  bool                    `json:"cancelled"`
 }
@@ -106,15 +107,18 @@ func (s *EmailService) ParseText(ctx context.Context, text string) (EmailPreview
 func (s *EmailService) ParseFiles(ctx context.Context, filesBase64 []string) (EmailPreview, error) {
 	var all []emailimport.Message
 	var firstErr error
+	unread := 0
 	for _, b64 := range filesBase64 {
 		raw, err := base64.StdEncoding.DecodeString(b64)
 		if err != nil {
 			firstErr = i18n.NewError("svc.couldNotReadTheFile")
+			unread++
 			continue
 		}
 		msgs, err := emailimport.ParseInput(raw)
 		if err != nil {
 			firstErr = err
+			unread++
 			continue
 		}
 		all = append(all, msgs...)
@@ -125,7 +129,9 @@ func (s *EmailService) ParseFiles(ctx context.Context, filesBase64 []string) (Em
 		}
 		return EmailPreview{}, firstErr
 	}
-	return s.preview(ctx, all)
+	pv, err := s.preview(ctx, all)
+	pv.Skipped += unread
+	return pv, err
 }
 
 // PickFiles opens the system file dialog for .eml/.mbox files and parses them.
@@ -148,15 +154,18 @@ func (s *EmailService) PickFiles(ctx context.Context) (EmailPreview, error) {
 	}
 	var all []emailimport.Message
 	var firstErr error
+	unread := 0
 	for _, p := range paths {
 		raw, err := readLimited(p)
 		if err != nil {
 			firstErr = err
+			unread++
 			continue
 		}
 		msgs, err := emailimport.ParseInput(raw)
 		if err != nil {
 			firstErr = err
+			unread++
 			continue
 		}
 		all = append(all, msgs...)
@@ -164,7 +173,9 @@ func (s *EmailService) PickFiles(ctx context.Context) (EmailPreview, error) {
 	if len(all) == 0 {
 		return EmailPreview{}, firstErr
 	}
-	return s.preview(ctx, all)
+	pv, err := s.preview(ctx, all)
+	pv.Skipped += unread
+	return pv, err
 }
 
 func readLimited(path string) ([]byte, error) {
@@ -205,7 +216,7 @@ type EmailAddSummary struct {
 func (s *EmailService) AddCandidates(ctx context.Context, items []emailimport.Candidate) (EmailAddSummary, error) {
 	sum := EmailAddSummary{Items: []EmailAddItem{}}
 	if len(items) > maxAddBatch {
-		return sum, fmt.Errorf("tek seferde en fazla %d ilan eklenebilir", maxAddBatch)
+		return sum, i18n.NewError("svc.tooManyAdded", maxAddBatch)
 	}
 	for _, c := range items {
 		if err := ctx.Err(); err != nil {
@@ -271,6 +282,13 @@ func (s *EmailService) loadIMAP(ctx context.Context) (cfg emailimport.IMAPConfig
 	return cfg, st
 }
 
+// sameMailbox reports whether cfg is still the saved mailbox. When another one
+// was saved during a check, the position reached is not valid for it.
+func (s *EmailService) sameMailbox(ctx context.Context, cfg emailimport.IMAPConfig) bool {
+	now, _ := s.loadIMAP(ctx)
+	return now.Host == cfg.Host && now.Username == cfg.Username && now.Folder == cfg.Folder
+}
+
 // GetIMAP returns the saved IMAP configuration.
 func (s *EmailService) GetIMAP(ctx context.Context) (IMAPSettings, error) {
 	cfg, _ := s.loadIMAP(ctx)
@@ -295,21 +313,13 @@ func (s *EmailService) GetIMAP(ctx context.Context) (IMAPSettings, error) {
 }
 
 // SaveIMAP validates and stores the configuration. password == "" keeps the
-// stored one; clearPassword removes it. Changing server, user or folder
+// stored one; clearPassword removes it. Changing server, user, folder or senders
 // resets the "last seen" position so the next check starts fresh.
 func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig, password string, clearPassword bool) error {
 	if err := cfg.Validate(); err != nil {
 		return err
 	}
 	prev, _ := s.loadIMAP(ctx)
-	if prev.Host != cfg.Host || prev.Username != cfg.Username || prev.Folder != cfg.Folder {
-		if err := s.store.SetSetting(ctx, settingIMAPState, "{}"); err != nil {
-			return err
-		}
-		if err := s.store.SetSetting(ctx, settingIMAPResponseState, "{}"); err != nil {
-			return err
-		}
-	}
 	b, _ := json.Marshal(cfg)
 	if err := s.store.SetSetting(ctx, settingIMAPConfig, string(b)); err != nil {
 		return err
@@ -330,6 +340,19 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 			return errors.Join(kerr, rbErr)
 		}
 		return kerr
+	}
+	// Last, so a failed save keeps the mailbox position too.
+	if prev.Host != cfg.Host || prev.Username != cfg.Username || prev.Folder != cfg.Folder {
+		if err := s.store.SetSetting(ctx, settingIMAPState, "{}"); err != nil {
+			return err
+		}
+		if err := s.store.SetSetting(ctx, settingIMAPResponseState, "{}"); err != nil {
+			return err
+		}
+	}
+	if !slices.Equal(prev.Senders, cfg.Senders) {
+		// Alerts of a new sender may be waiting below the position.
+		return s.store.SetSetting(ctx, settingIMAPState, "{}")
 	}
 	return nil
 }
@@ -364,7 +387,10 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 	if err != nil {
 		return pv, err
 	}
-	pv.Messages, pv.Skipped, pv.More = len(res.Messages), res.Skipped, res.More
+	pv.Messages, pv.More = len(res.Messages), res.More
+	if !s.sameMailbox(ctx, cfg) {
+		return pv, nil
+	}
 	b, _ := json.Marshal(res.State)
 	if err := s.store.SetSetting(ctx, settingIMAPState, string(b)); err != nil {
 		return pv, err
@@ -443,7 +469,7 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 	if err != nil {
 		return sum, err
 	}
-	sum.Skipped, sum.More = res.Skipped, res.More
+	sum.More = res.More
 
 	targets, err := s.store.ListResponseTargets(ctx)
 	if err != nil {
@@ -478,7 +504,7 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		}
 		sum.Detected++
 
-		target, matched, _ := matchResponseTarget(resp, m, targets)
+		target, matched, _ := matchResponseTarget(resp, m, targetsFor(m, targets))
 		rec := model.EmailResponse{
 			MessageID:  mid,
 			Kind:       string(resp.Kind),
@@ -495,6 +521,10 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 			from := current[target.JobID]
 			if from == "" {
 				from = model.UserState(target.State)
+			}
+			// The user may have changed the state since the list was read.
+			if j, err := s.store.GetJob(ctx, target.JobID); err == nil {
+				from = j.UserState
 			}
 			to, changes := nextResponseState(resp.Kind, from)
 			rec.FromState, rec.ToState = string(from), string(to)
@@ -534,6 +564,9 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		}
 	}
 
+	if !s.sameMailbox(ctx, cfg) {
+		return sum, nil
+	}
 	b, _ := json.Marshal(res.State)
 	if err := s.store.SetSetting(ctx, settingIMAPResponseState, string(b)); err != nil {
 		return sum, err
@@ -598,6 +631,18 @@ var jobBoardHosts = map[string]bool{
 	"linkedin.com": true, "indeed.com": true, "glassdoor.com": true, "kariyer.net": true,
 	"youthall.com": true, "greenhouse.io": true, "lever.co": true, "ashbyhq.com": true,
 	"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
+}
+
+// sharedATSHosts serve every customer from a subdomain (acme.bamboohr.com), so
+// the registrable domain says nothing about the company; only the exact host does.
+var sharedATSHosts = map[string]bool{
+	"bamboohr.com": true, "teamtailor.com": true, "personio.com": true, "personio.de": true,
+	"myworkdayjobs.com": true, "myworkday.com": true, "workday.com": true, "breezy.hr": true,
+	"jobvite.com": true, "icims.com": true, "successfactors.com": true, "successfactors.eu": true,
+	"oraclecloud.com": true, "taleo.net": true, "applytojob.com": true, "jazz.co": true,
+	"pinpointhq.com": true, "freshteam.com": true, "zohorecruit.com": true, "zohorecruit.eu": true,
+	"comeet.co": true, "comeet.com": true, "eightfold.ai": true, "avature.net": true, "join.com": true,
+	"jobs.cz": true, "hrpeak.com": true, "rippling.com": true, "hibob.com": true, "factorialhr.com": true,
 }
 
 func hostUnder(host string, domains map[string]bool) bool {
@@ -668,6 +713,21 @@ func compactKey(s string) string {
 // applied/interview jobs. It requires a normalized company match (name, slug
 // or web/email domain) — never a fuzzy match — and returns ambiguous=true
 // when more than one job fits (including after title hints).
+// targetsFor leaves out jobs applied to after m was sent: an old rejection does
+// not answer a new application. A day of slack covers late marking.
+func targetsFor(m emailimport.Message, targets []model.ResponseTarget) []model.ResponseTarget {
+	if m.Date.IsZero() {
+		return targets
+	}
+	out := make([]model.ResponseTarget, 0, len(targets))
+	for _, t := range targets {
+		if at := model.ParseTime(t.AppliedAt); at.IsZero() || !m.Date.Before(at.Add(-24*time.Hour)) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targets []model.ResponseTarget) (model.ResponseTarget, bool, bool) {
 	hints := append([]string(nil), resp.CompanyHints...)
 	if resp.Company != "" {
@@ -728,7 +788,7 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 				if h == "" || hostUnder(h, jobBoardHosts) {
 					continue
 				}
-				if senderHost == h || senderBase == registrable(h) {
+				if senderHost == h || senderBase == registrable(h) && !hostUnder(h, sharedATSHosts) {
 					hit = true
 					break
 				}

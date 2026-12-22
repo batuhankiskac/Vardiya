@@ -176,6 +176,10 @@ type SaveResult struct {
 func (s *ProfileService) save(ctx context.Context, p *profile.Profile) SaveResult {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveLocked(ctx, p)
+}
+
+func (s *ProfileService) saveLocked(ctx context.Context, p *profile.Profile) SaveResult {
 	issues, err := s.file.Save(p)
 	d := doc(p, s.file.Exists())
 	if err != nil {
@@ -271,8 +275,8 @@ func (s *ProfileService) ImportCV(ctx context.Context, cvText string) (profile.I
 // ApplyImport applies the changes the user accepted and saves the profile.
 func (s *ProfileService) ApplyImport(ctx context.Context, accepted []profile.ImportChange) (SaveResult, error) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	cur, err := s.file.Load()
-	s.mu.Unlock()
 	if err != nil {
 		return SaveResult{}, err
 	}
@@ -280,7 +284,7 @@ func (s *ProfileService) ApplyImport(ctx context.Context, accepted []profile.Imp
 	if err != nil {
 		return SaveResult{}, err
 	}
-	return s.save(ctx, next), nil
+	return s.saveLocked(ctx, next), nil
 }
 
 // CVFile is the text read out of a dropped or picked CV file.

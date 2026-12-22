@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, FileUp, Languages, Loader2, Plus, RotateCcw, Save, Trash2, Wand2 } from "lucide-react";
+import { confirmAction } from "../../lib/confirm";
 import { ProfileService, profile, type ProfileDoc, type SaveResult, type YAMLCheck } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -58,7 +59,11 @@ const emptyProfile = (): profile.Profile => ({
   answerBank: [],
 });
 
-export function ProfilePage() {
+let unsaved = false;
+/** Whether the profile screen holds edits that were not saved. */
+export const hasUnsavedProfile = () => unsaved;
+
+export function ProfilePage({ active }: { active: boolean }) {
   const t = useT();
   const locale = useLocale();
   const [draft, setDraft] = useState<profile.Profile | null>(null);
@@ -81,6 +86,9 @@ export function ProfilePage() {
   const [variantError, setVariantError] = useState("");
   const [variantBusy, setVariantBusy] = useState(false);
   const checkSeq = useRef(0);
+  // The matching form keeps typed values while another section is open.
+  const matchingSeen = useRef(false);
+  if (tab === "matching") matchingSeen.current = true;
 
   const adopt = useCallback((doc: ProfileDoc) => {
     checkSeq.current++; // invalidate pending YAML validations of the previous variant
@@ -120,7 +128,15 @@ export function ProfilePage() {
     void loadVariants();
   }, [adopt, loadVariants]);
 
-  const dirty = draft != null && JSON.stringify(draft) !== savedJson;
+  // YAML text that does not parse is not in the draft: it is unsaved work of its own.
+  const yamlBroken = !loadError && tab === "yaml" && !!yamlCheck && !yamlCheck.profile;
+  const dirty = draft != null && (yamlBroken || JSON.stringify(draft) !== savedJson);
+  useEffect(() => {
+    unsaved = dirty;
+    return () => {
+      unsaved = false;
+    };
+  }, [dirty]);
   const hasErrors = issues.some((i) => i.severity === "error");
 
   const activeSlug = variants.find((v) => v.active)?.slug ?? "";
@@ -171,9 +187,9 @@ export function ProfilePage() {
     }
   };
 
-  const switchVariant = (slug: string) => {
+  const switchVariant = async (slug: string) => {
     if (!slug || slug === activeSlug || variantBusy) return;
-    if (dirty && !window.confirm(t("profile.page.confirmSwitch"))) return;
+    if (dirty && !(await confirmAction(t("profile.page.confirmSwitch"), t("common.continue")))) return;
     setVariantBusy(true);
     setMsg("");
     ProfileService.SetActiveVariant(slug)
@@ -212,13 +228,16 @@ export function ProfilePage() {
       .finally(() => setVariantBusy(false));
   };
 
-  const removeVariant = (slug: string) => {
+  const removeVariant = async (slug: string) => {
     if (!slug || slug === "main" || variantBusy) return;
-    if (!window.confirm(t("profile.page.confirmDelete", { slug }))) return;
+    if (!(await confirmAction(t("profile.page.confirmDelete", { slug }), t("common.delete")))) return;
     setVariantBusy(true);
     setMsg("");
     setVariantError("");
-    ProfileService.DeleteVariant(slug)
+    // The active profile cannot be deleted: go back to the main one first.
+    const ready = slug === activeSlug ? ProfileService.SetActiveVariant("main").then(adopt) : Promise.resolve();
+    ready
+      .then(() => ProfileService.DeleteVariant(slug))
       .then(() => {
         setMsg(t("profile.page.variantDeleted", { slug }));
         return loadVariants();
@@ -244,13 +263,20 @@ export function ProfilePage() {
 
   const revert = () => ProfileService.Get().then(adopt).then(() => setMsg(loadError ? "" : t("profile.page.reverted")));
 
-  const loadExample = () =>
+  const loadExample = async () => {
+    if (dirty && !(await confirmAction(t("profile.page.confirmExample"), t("common.continue")))) return;
     ProfileService.Example()
       .then((d) => {
         setDraft(clone(d.profile!));
+        if (tab === "yaml") {
+          checkSeq.current++;
+          setYamlText(d.yaml);
+          setYamlCheck(null);
+        }
         setMsg(t("profile.page.exampleLoaded"));
       })
       .catch((e) => setMsg(errText(e)));
+  };
 
   // YAML tab: render the draft on entry, then validate edits and, when they
   // parse, mirror them into the draft (form and YAML stay one document).
@@ -297,7 +323,7 @@ export function ProfilePage() {
       case "answers":
         return <AnswersSection p={draft} set={set} />;
       case "matching":
-        return <MatchSettings />;
+        return null; // stays mounted below
       case "yaml":
         return (
           <div className="space-y-2">
@@ -350,7 +376,7 @@ export function ProfilePage() {
           <Button
             size="sm"
             variant="ghost"
-            disabled={!activeSlug || activeSlug === "main" || variantBusy}
+            disabled={!activeSlug || activeSlug === "main" || dirty || variantBusy}
             onClick={() => removeVariant(activeSlug)}
             title={activeSlug === "main" ? t("profile.page.cantDeleteMain") : t("profile.page.deleteActiveHint")}
           >
@@ -382,7 +408,7 @@ export function ProfilePage() {
             <button
               key={id}
               type="button"
-              disabled={!!loadError && id !== "yaml"}
+              disabled={(!!loadError || yamlBroken) && id !== "yaml"}
               onClick={() => setTab(id)}
               aria-current={tab === id ? "page" : undefined}
               className={cn("relative h-8 px-4 text-left text-[13px] cursor-default disabled:opacity-40", tab === id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink")}
@@ -422,10 +448,16 @@ export function ProfilePage() {
               </details>
             )}
             {body}
+            {matchingSeen.current && (
+              <div hidden={tab !== "matching"}>
+                <MatchSettings active={active && tab === "matching"} />
+              </div>
+            )}
           </div>
         </ScrollArea>
       </div>
       <TranslateDialog
+        key={`translate-${activeSlug}`}
         open={translateOpen}
         onClose={() => setTranslateOpen(false)}
         onApplied={(res) => {
@@ -434,6 +466,7 @@ export function ProfilePage() {
         }}
       />
       <StrengthenDialog
+        key={activeSlug}
         open={strengthenOpen}
         onClose={() => setStrengthenOpen(false)}
         onApplied={(res) => {
@@ -442,6 +475,7 @@ export function ProfilePage() {
         }}
       />
       <ImportDialog
+        key={`import-${activeSlug}`}
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onApplied={(res) => {

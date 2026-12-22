@@ -69,7 +69,7 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 	}
 	var res Result
 	seen := map[string]bool{}
-	var fresh []int
+	var fresh, retry []int
 	for _, q := range queriesOr(req.Company, iskurDefaultQueries...) {
 		q = strings.TrimSpace(q) // empty = the portal's unfiltered listing
 		vals := cloneFormValues(baseForm)
@@ -80,7 +80,11 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 		if err != nil {
 			return Result{}, err
 		}
-		for _, row := range parseISKURSearch(string(body)) {
+		rows := parseISKURSearch(string(body))
+		if _, ok := parseISKURForm(string(body)); !ok && len(rows) == 0 {
+			return Result{}, errNoList
+		}
+		for _, row := range rows {
 			if seen[row.ID] {
 				continue
 			}
@@ -99,7 +103,7 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 				DeadlineAt:     parseDotDateTRT(row.Deadline),
 			}
 			known := req.Known[rj.SourceID]
-			matches := MatchKeywords(req.Company.Keywords, rj.Title, rj.Company, rj.LocationText)
+			matches := MatchKeywords(req.Company.Keywords, rj.Title) // as the collector does
 			if !known && matches {
 				if len(fresh) >= limit {
 					// Leave beyond-cap new postings unknown until a later run:
@@ -108,11 +112,13 @@ func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 					continue
 				}
 				fresh = append(fresh, len(res.Jobs))
+			} else if matches && req.Thin[rj.SourceID] {
+				retry = append(retry, len(res.Jobs))
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
 	}
-	for n, i := range fresh {
+	for n, i := range withRetries(fresh, retry, limit) {
 		if n >= limit {
 			break
 		}

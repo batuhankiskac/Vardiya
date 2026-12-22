@@ -59,6 +59,9 @@ func (w *Workable) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	if nm {
 		return res, nil
 	}
+	if body.Jobs == nil {
+		return Result{}, errNoList
+	}
 	for _, j := range body.Jobs {
 		var locs []string
 		country := j.Country

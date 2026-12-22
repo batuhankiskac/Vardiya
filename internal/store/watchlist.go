@@ -2,15 +2,31 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // ErrBadWatchlist is returned for invalid watchlist input.
 var ErrBadWatchlist = errors.New("invalid watchlist entry")
+
+// manyEmployers: the jobs of this source carry the source's company slug, not
+// the employer's (Youthall stores the employer's).
+func manyEmployers(a model.ATS) bool { return a.IsFeed() && a != model.ATSYouthall }
+
+// EmployerSlug is the key of an employer in the watchlist, the notes and the
+// company filter: its name without spaces and punctuation. A job's company slug
+// differs by where the job was found ("dreamgames", "kariyer", "manual-acme").
+func EmployerSlug(company string) string {
+	return strings.ReplaceAll(textnorm.Key(company), " ", "")
+}
+
+// employerExpr is EmployerSlug for job j.
+const employerExpr = `COALESCE(NULLIF(vardiya_employer(j.company), ''), j.company_slug)`
 
 func cleanWatchSlug(slug string) (string, error) {
 	slug = strings.TrimSpace(slug)
@@ -28,6 +44,14 @@ func (s *Store) AddWatchedCompany(ctx context.Context, slug, name string) error 
 		return err
 	}
 	name = strings.TrimSpace(name)
+	// Given the company slug of a job, the entry is about that job's employer.
+	var k string
+	switch err := s.db.QueryRowContext(ctx, `SELECT `+employerExpr+` FROM jobs j WHERE j.company_slug = ? AND j.company = ? LIMIT 1`, slug, name).Scan(&k); {
+	case err == nil:
+		slug = k
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
+	}
 	_, err = s.db.ExecContext(ctx, `
 		INSERT INTO watched_companies(company_slug, company_name) VALUES (?, ?)
 		ON CONFLICT(company_slug) DO UPDATE SET
@@ -52,8 +76,10 @@ func (s *Store) RemoveWatchedCompany(ctx context.Context, slug string) error {
 func (s *Store) ListWatchedCompanies(ctx context.Context) ([]model.WatchedCompany, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT w.company_slug, w.company_name, w.created_at,
-			(SELECT COUNT(*) FROM jobs j WHERE j.company_slug = w.company_slug AND j.closed = 0)
+			COALESCE(o.n, 0)
 		FROM watched_companies w
+		LEFT JOIN (SELECT `+employerExpr+` AS slug, COUNT(*) AS n FROM jobs j
+			WHERE j.closed = 0 AND j.id NOT IN (SELECT job_id FROM job_merges) GROUP BY 1) o ON o.slug = w.company_slug
 		ORDER BY CASE WHEN w.company_name <> '' THEN w.company_name ELSE w.company_slug END COLLATE NOCASE, w.company_slug`)
 	if err != nil {
 		return nil, err
@@ -89,8 +115,8 @@ func (s *Store) NewWatchedJobs(ctx context.Context, since string) ([]model.Watch
 		SELECT j.id, j.title, j.company, j.company_slug,
 			COALESCE(NULLIF(w.company_name, ''), j.company)
 		FROM jobs j
-		JOIN watched_companies w ON w.company_slug = j.company_slug
-		WHERE j.closed = 0 AND j.first_seen_at >= ?
+		JOIN watched_companies w ON w.company_slug = `+employerExpr+`
+		WHERE j.closed = 0 AND j.first_seen_at >= ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY j.first_seen_at, j.id`, since)
 	if err != nil {
 		return nil, err

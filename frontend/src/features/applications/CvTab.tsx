@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { ArrowDown, ArrowUp, Loader2, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -18,6 +18,8 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: () => void;
   busy: boolean;
+  /** See LetterTab. */
+  pending: MutableRefObject<(() => Promise<unknown>) | null>;
 }
 
 type Draft = Array<{ factId: string; text: string }>;
@@ -37,7 +39,7 @@ function Diff({ master, text }: { master: string; text: string }) {
   );
 }
 
-export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
+export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => toDraft(view));
   const [images, setImages] = useState<string[]>([]);
@@ -70,7 +72,10 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
   // Save edits (debounced), then re-render the preview from the saved state.
   useEffect(() => {
     const json = JSON.stringify(draft);
+    pending.current = null;
     if (json === baseline.current) return;
+    const flush = () => ApplyService.SaveCV(jobId, draft as apply.BulletEdit[]);
+    pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++saveSeq.current;
       setSaving(true);
@@ -78,6 +83,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .then((v) => {
           if (my !== saveSeq.current || !v) return;
           baseline.current = json;
+          if (pending.current === flush) pending.current = null;
           setError("");
           onView(v);
           refreshPreview();
@@ -86,7 +92,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
         .finally(() => my === saveSeq.current && setSaving(false));
     }, 700);
     return () => clearTimeout(timer);
-  }, [draft, jobId, onView, refreshPreview]);
+  }, [draft, jobId, onView, refreshPreview, pending]);
 
   // First render of the preview (the parent remounts this tab, via key, after a regeneration).
   useEffect(() => {
@@ -154,7 +160,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy }: Props) {
               <div key={d.factId}>
                 {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[12px] font-semibold text-muted">{bv.item}</div>}
                 <div className={cn("rounded-sm border bg-paper p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
-                  <div className="mb-1 flex items-center gap-1.5">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
                     <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
                     {bv?.generated && !bv.edited && <Badge tone="outline">{t("applications.cv.rewritten")}</Badge>}
                     {bv?.edited && <Badge tone="neutral">{t("applications.shared.edited")}</Badge>}

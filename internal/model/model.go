@@ -195,15 +195,18 @@ type Company struct {
 
 // Job is the normalized posting as stored and shown in the detail pane.
 type Job struct {
-	ID              int64          `json:"id"`
-	CanonicalKey    string         `json:"canonicalKey"`
-	Source          ATS            `json:"source"`
-	SourceID        string         `json:"sourceId"`
-	URL             string         `json:"url"`
-	ApplyURL        string         `json:"applyUrl"`
-	Title           string         `json:"title"`
-	Company         string         `json:"company"`
-	CompanySlug     string         `json:"companySlug"`
+	ID           int64  `json:"id"`
+	CanonicalKey string `json:"canonicalKey"`
+	Source       ATS    `json:"source"`
+	SourceID     string `json:"sourceId"`
+	URL          string `json:"url"`
+	ApplyURL     string `json:"applyUrl"`
+	Title        string `json:"title"`
+	Company      string `json:"company"`
+	CompanySlug  string `json:"companySlug"`
+	// EmployerSlug keys the watchlist, card and notes of the employer: its name,
+	// wherever the job was found. Set by GetJob.
+	EmployerSlug    string         `json:"employerSlug"`
 	Department      string         `json:"department"`
 	LocationText    string         `json:"locationText"`
 	City            string         `json:"city"`
@@ -221,7 +224,7 @@ type Job struct {
 	SalaryMin      *float64  `json:"salaryMin"`
 	SalaryMax      *float64  `json:"salaryMax"`
 	SalaryCurrency string    `json:"salaryCurrency"` // TRY | EUR | USD | GBP
-	SalaryPeriod   string    `json:"salaryPeriod"`   // month | year | hour | day
+	SalaryPeriod   string    `json:"salaryPeriod"`   // month | year | hour | day | week
 	SalaryNet      *bool     `json:"salaryNet"`
 	Language       string    `json:"language"` // tr | en | other
 	FirstSeenAt    string    `json:"firstSeenAt"`
@@ -633,3 +636,14 @@ type ApplicationSummary struct {
 	DeadlineAt     string `json:"deadlineAt"`
 	UserState      string `json:"userState"`
 }
+
+// EndOfDay is the stored form of a deadline that names only a date: 23:59:59
+// Turkish time (UTC+3) of t's calendar day. The hand editor writes the same
+// value; 23:59:59 UTC would already be the next day in Turkey.
+func EndOfDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 20, 59, 59, 0, time.UTC)
+}
+
+// IsEndOfDay reports whether t is a date-only deadline made by EndOfDay.
+func IsEndOfDay(t time.Time) bool { return !t.IsZero() && t.Equal(EndOfDay(t.UTC())) }

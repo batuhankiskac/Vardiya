@@ -105,6 +105,82 @@ var suspiciousRules = []rule{
 	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk \d+ ?(tl|dolar|usd).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit|network marketing|multi.?level marketing|\bmlm\b|earn \$?\d+.{0,25}(per|a|each) (day|hour|week).{0,30}(home|online)|work from home and earn|get rich|no experience (needed|required).{0,40}(earn|\$))\b`), "quality.sus.getRich"},
 }
 
+const statePays = `\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilanan|odenen)\b`
+
+// A fee that is mentioned but not asked for: the employer pays it, or the
+// posting says that there is none. Each pattern is tied to the fee itself.
+var (
+	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(covered|paid|reimbursed|sponsored) by (the |our )?(company|employer|us)\b|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
+	// duty: handling money is the work, or the pay is what is transferred.
+	duty = regexp.MustCompile(`para yatirma\W+(ve |veya )?(para )?cekme|para cekme\W+(ve |veya )?(para )?yatirma|depozito\w*( (ve|veya) \w+)? (islem|takib|iade|tahsil)|` +
+		`bitcoin (payments? (platform|product|infrastructure|app|network|system)|wallet|exchange|platform|network|protocol|startup|company)|\b(maas|prim|hakedis|ucretiniz)\w*\b[^,;]*yatiril`)
+	// feeState: "eğitim ücreti devlet tarafından karşılanan", and the same words
+	// right before the fee; elsewhere they are about another payment.
+	feeState       = regexp.MustCompile(statePays)
+	feeStateBefore = regexp.MustCompile(statePays + `\s+(\S+\s+)?$`)
+	feeDenied      = regexp.MustCompile(`\b((talep|kabul) (edilmez|edilmemekte\w*|edilmeyecek\w*|etmez|etmeyiz|etmiyoruz|etmemekte\w*)|istenmez|istenmemekte\w*|istemez|istemeyiz|istemiyoruz|alinmaz|alinmamakta\w*|almiyoruz|almayiz|yoktur|yok|gerekmez|gerekmemekte\w*|(gerekli|zorunlu)\w* degil\w*|(is|are) (not|never) (required|charged|asked|needed|requested))\b`)
+	feeNegated     = regexp.MustCompile(`\b(never|not|no|without|don't|won't|doesn't)\b[^,;]{0,45}$`)
+)
+
+var (
+	// feeRefused: "we never ask for ..." covers the whole list after it.
+	feeRefused = regexp.MustCompile(`\b(never|not|don't|won't|doesn't)( ever)? (ask|charge|request|demand|collect)\b`)
+	feeBut     = regexp.MustCompile(`\b(but|only|just|except)\b`)
+	// feeVerb: the clause has said what happens with the fee.
+	feeVerb = regexp.MustCompile(`\b(alinir|alinacak\w*|alinmaktadir|gerekli\w*|gerekir|gerekmektedir|odenecek\w*|talep edilir|istenir|zorunlu\w*|required)\b`)
+	// feePaid ends the clause before another fee when the candidate is who pays.
+	feeCandidate = regexp.MustCompile(`\baday\w*|\b(sizin|tarafinizdan|tarafinizca)\b`)
+	feePaid      = regexp.MustCompile(`\bodenir\b`)
+	feeNext      = regexp.MustCompile(`^,\s*(\S+\s+){0,3}(ucret|bedel|masraf|depozito|teminat)`)
+	// feeNextDenied: the denial belongs to the next fee ("..., eğitim ücreti alınmaz").
+	feeNextDenied = regexp.MustCompile(`^,[^.!?,;\n]*\b(alinmaz|alinmamakta\w*|yoktur|yok|talep edilmez|istenmez|gerekmez)\b`)
+	// feeOther: someone other than the candidate pays, or the candidate gets it.
+	feeOther = regexp.MustCompile(`\b(calisan(a|lara)|personele|kursiyer(e|lere)|aday(a|lara)|(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan)\b`)
+	// feeToThem: the company is who gets the money.
+	feeToThem = regexp.MustCompile(`hesab(i|ina|imiza)\b|\b(odenmeli|odemeli|odemeniz|odenmesi)`)
+	// feeList starts the next item of a list of fees, or its verb.
+	feeList = regexp.MustCompile(`^,\s*((\S+\s+){0,3}(ucret|bedel|masraf|depozito|odeme|teminat)|(sirket|firma|kurum|isveren|tarafi))`)
+)
+
+// asks reports whether text matches re in a clause that really asks for it.
+func asks(re *regexp.Regexp, text string) bool {
+	for _, loc := range re.FindAllStringIndex(text, -1) {
+		start := strings.LastIndexAny(text[:loc[0]], ".!?\n") + 1
+		end := loc[1]
+		for {
+			i := strings.IndexAny(text[end:], ".!?,;\n")
+			if i < 0 {
+				end = len(text)
+				break
+			}
+			end += i
+			// "kayıt ücreti, eğitim ücreti talep edilmez" is one clause; "kayıt
+			// ücreti 500 TL, eğitim ücreti yok" is not.
+			if !feeList.MatchString(text[end:]) || strings.ContainsAny(text[loc[0]:end], "0123456789") || feeVerb.MatchString(text[loc[0]:end]) ||
+				feePaid.MatchString(text[loc[0]:end]) && feeNext.MatchString(text[end:]) &&
+					(feeCandidate.MatchString(text[loc[0]:end]) || feeNextDenied.MatchString(text[end:]) && !feeOther.MatchString(text[loc[0]:end])) {
+				break
+			}
+			end++
+		}
+		before, clause := text[start:loc[0]], text[loc[0]:end]
+		own := before[strings.LastIndexAny(before, ",;")+1:]
+		refused := false
+		if m := feeRefused.FindAllStringIndex(before, -1); m != nil {
+			refused = !feeBut.MatchString(before[m[len(m)-1][1]:])
+		}
+		employer := !feeToThem.MatchString(own+clause) && (feeEmployer.MatchString(clause) || feeEmployer.MatchString(before+clause) ||
+			feeState.MatchString(clause) || feeStateBefore.MatchString(before))
+		if duty.MatchString(own + text[loc[0]:min(len(text), loc[1]+40)]) {
+			continue
+		}
+		if !employer && !feeDenied.MatchString(clause) && !feeNegated.MatchString(before) && !refused {
+			return true
+		}
+	}
+	return false
+}
+
 var freeMail = regexp.MustCompile(`[a-z0-9._%+\-]+@(gmail|googlemail|hotmail|outlook|live|yahoo|yandex|icloud|me|proton|protonmail|mynet|ymail|msn)\.[a-z.]{2,}`)
 
 func suspicious(j Job) (Flag, bool) {
@@ -114,7 +190,7 @@ func suspicious(j Job) (Flag, bool) {
 	}
 	text := textnorm.Fold(j.Title + "\n" + j.Description)
 	for _, r := range suspiciousRules {
-		if r.re.MatchString(text) {
+		if asks(r.re, text) {
 			reasons = append(reasons, i18n.L(r.reason))
 		}
 	}

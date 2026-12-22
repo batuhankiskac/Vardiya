@@ -216,7 +216,7 @@ export function SkillsSection({ p, set }: SectionProps) {
             </div>
             <div className="space-y-1.5 pb-3 pl-3">
               {(g.items ?? []).map((s, si) => (
-                <div key={s.id || `ns-${si}`} className="flex items-center gap-2">
+                <div key={s.id || `ns-${si}`} className="flex flex-wrap items-center gap-2">
                   <Input className="w-[160px]" value={s.name} placeholder={t("profile.skills.skill")} onChange={(e) => set((d) => void (d.skills![gi].items![si].name = e.target.value))} />
                   <Select
                     className="w-[130px]"
@@ -224,7 +224,7 @@ export function SkillsSection({ p, set }: SectionProps) {
                     onValueChange={(v) => set((d) => void (d.skills![gi].items![si].level = v))}
                     options={Object.entries(skillLevelLabels).map(([value, label]) => ({ value, label }))}
                   />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[140px] flex-1">
                     <TagsInput value={s.aliases} placeholder={t("profile.skills.aliases")} onChange={(a) => set((d) => void (d.skills![gi].items![si].aliases = a))} />
                   </div>
                   <IdTag id={s.id} />
