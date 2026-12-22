@@ -487,6 +487,10 @@
 | CO-21 | collect normalize.go | BND | "6 month contract - Data Analyst" became full time on a board that says so (worse than main) | fixed | zz_bughunt_r18b_test.go |
 | AP-41 | apply validate.go | BND | "2024'ten" was read as the number ten; "1 yıl" was not supported by "one year" | fixed | zz_bughunt_r18b_test.go |
 | QU-15 | quality | BND | Honest postings (cashier, salary to a bank account, Bitcoin company) were flagged | fixed | zz_bughunt_r18b_test.go |
+| FS-1 | internal/profile, internal/backup | CONC | Windows: a file open for reading cannot be replaced, and one being replaced cannot be opened. A profile save or a backup that met another reader failed with a sharing violation (CI run on main) | fixed (medium) | internal/fsx waits up to 2 s for such errors; fsx_test.go, TestBughuntR15BChaos now also checks that every save succeeds |
+| BK-19 | backup.go (Export) | CONC | A letter file or profile variant removed while a backup runs made the whole backup fail | fixed (medium) | internal/backup/zz_bughunt_r19_test.go |
+| TS-1 | services/zz_bughunt_r15b_test.go | RES | "goroutines 2 -> 98" are the test servers and stores of 12 worlds, closed only at the end of the test; no app leak | rejected as an app bug; the test closes each world and asserts <= base+5 | 2 -> 3 |
+| CI-1 | .github/workflows/ci.yml | CONTRACT | linux-core failed on main since internal/e2e tests import services (Wails) without cgo | fixed (medium) | built with -tags server |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -540,6 +544,7 @@
 | Turkish string literals shown in the English UI | 9 | every text shown goes through i18n.L |
 | A wording rule widened for one case catches its neighbours | 11 | every new phrase needs a table of sentences that must not match |
 | Wording rules regress without a labelled corpus | 15 | TestResponseCorpus: 344 labelled mails run on every change |
+| Replace, remove or open of a file another goroutine may hold (Windows) | 5 files | internal/fsx for files of the data folder; plain os only for temp folders and paths the user picked |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -572,6 +577,11 @@
 | 16 | round 15 diff, a whole journey through the app in both languages, fuzz and property tests of the parsers | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers + main |
 | 17 | round 16 diff, upgrade from every schema, backup, IMAP, declarative sources, profile page races; full -race | 30 | 30 | 0 | 0 critical, 5 high | 3 reviewers + main |
 | 18 | round 17 diff, branch against main on about 2,900 hand-written texts, services end to end, tray and window | 35 | 35 | 0 | 0 critical, 8 high | 3 reviewers + main |
+
+### Third hunt (2026-12-22, from 931a1bd)
+| round | units | findings | confirmed | rejected | medium or higher | approx cost |
+|---|---|---|---|---|---|---|
+| 19 | red CI of main: Windows file access, chaos test, linux-core job | 4 | 3 | 1 | 3 medium | main only |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

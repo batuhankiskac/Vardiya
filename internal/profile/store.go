@@ -10,6 +10,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
@@ -62,7 +63,7 @@ func (f File) Load() (*Profile, error) {
 		return nil, err
 	}
 	path := f.variantPath(slug)
-	b, err := os.ReadFile(path)
+	b, err := fsx.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		if slug == DefaultVariant {
 			return New(), nil
@@ -100,8 +101,8 @@ func (f File) Save(p *Profile) ([]Issue, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return issues, err
 	}
-	if old, err := os.ReadFile(path); err == nil {
-		_ = os.WriteFile(path+".bak", old, 0o600)
+	if old, err := fsx.ReadFile(path); err == nil {
+		_ = fsx.WriteFile(path+".bak", old, 0o600)
 	}
 	if err := writeAtomic(path, []byte(text)); err != nil {
 		return issues, err
