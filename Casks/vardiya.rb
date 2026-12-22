@@ -11,8 +11,8 @@
 # - The zip contains `vardiya.app` (lower case, Wails output name); it is
 #   installed as `Vardiya.app` so Spotlight/Launchpad show the product name.
 cask "vardiya" do
-  version "0.9.1"
-  sha256 "82587a2cbb22f75948a085d6d132b783df26b9a888928065e72c634fbba144e5"
+  version "0.9.2"
+  sha256 "0177c95d67d71c36a0303a080e8975051e66ed20ae9571a559d85b3f9c4a4741"
 
   url "https://github.com/batuhankiskac/Vardiya/releases/download/v#{version}/Vardiya-v#{version}-macos.zip"
   name "Vardiya"
