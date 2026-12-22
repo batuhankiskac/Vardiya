@@ -348,13 +348,14 @@ func (c *CLI) runQwen(ctx context.Context, r Request, dir string) (Response, err
 
 func (c *CLI) runGrok(ctx context.Context, r Request, dir string) (Response, error) {
 	// Headless mode does not read stdin, so the prompt goes in a file.
-	// No --always-approve/--yolo; the shell tool is removed outright.
+	// No --always-approve/--yolo. --tools lists what is left; an empty list is
+	// ignored, so the to-do list stays.
 	pf := filepath.Join(dir, "prompt.txt")
 	if err := os.WriteFile(pf, []byte(joinPrompt(r)), 0o600); err != nil {
 		return Response{}, err
 	}
 	args := []string{"--no-auto-update", "--prompt-file", pf, "--output-format", "json", "--cwd", dir,
-		"--disallowed-tools", "run_terminal_cmd"}
+		"--tools", "todo_write", "--disallowed-tools", "run_terminal_cmd", "--no-subagents", "--disable-web-search"}
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}

@@ -135,7 +135,7 @@ var (
 	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
 	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
 	// reContractSure: "contract" alone may be the field of work ("Contract Manager").
-	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract ?([-–—,:)|\]]|$)|^contractor ?[-–—:|]`)
+	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract(or)? ?([-–—,:)|\]]|$)|\b\d+[ -]?(week|month|year)s?[ -]contract\b`)
 )
 
 // ClassifyEmployment decides the employment type. Title keywords win for the
@@ -271,7 +271,7 @@ var knownCities = map[string]cityInfo{
 	"toronto": {"Toronto", "CA"}, "vancouver": {"Vancouver", "CA"}, "montreal": {"Montreal", "CA"},
 	"singapore": {"Singapore", "SG"}, "tokyo": {"Tokyo", "JP"}, "seoul": {"Seoul", "KR"}, "sydney": {"Sydney", "AU"}, "melbourne": {"Melbourne", "AU"},
 	"bangalore": {"Bangalore", "IN"}, "bengaluru": {"Bangalore", "IN"}, "hyderabad": {"Hyderabad", "IN"}, "pune": {"Pune", "IN"},
-	"sao paulo": {"São Paulo", "BR"}, "mexico city": {"Mexico City", "MX"}, "buenos aires": {"Buenos Aires", "AR"},
+	"sao paulo": {"São Paulo", "BR"}, "são paulo": {"São Paulo", "BR"}, "mexico city": {"Mexico City", "MX"}, "buenos aires": {"Buenos Aires", "AR"},
 }
 
 // countryNames maps folded country names / codes to ISO-2.

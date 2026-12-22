@@ -136,7 +136,10 @@ func writeAtomic(path string, data []byte) error {
 }
 
 func fileExists(path string) bool {
-	_, err := os.Stat(path)
+	st, err := fsx.Lstat(path)
+	if err == nil && st.Mode()&os.ModeSymlink != 0 {
+		_, err = os.Stat(path)
+	}
 	return err == nil
 }
 

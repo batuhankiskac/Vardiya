@@ -11,7 +11,7 @@ import (
 // "expected|subject|text". A missed outcome is tolerated up to a limit; a wrong
 // one moves a tracked job to the wrong state and is listed here.
 func TestResponseCorpus(t *testing.T) {
-	const maxMissed = 43 // lower it when a rule gets better
+	const maxMissed = 37 // lower it when a rule gets better
 	knownWrong := []string{
 		"Başvurunuzun durumu değişti: Olumsuz.",
 		"invite you for a 30 minute phone interview",

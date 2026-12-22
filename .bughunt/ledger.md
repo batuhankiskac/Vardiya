@@ -491,6 +491,33 @@
 | BK-19 | backup.go (Export) | CONC | A letter file or profile variant removed while a backup runs made the whole backup fail | fixed (medium) | internal/backup/zz_bughunt_r19_test.go |
 | TS-1 | services/zz_bughunt_r15b_test.go | RES | "goroutines 2 -> 98" are the test servers and stores of 12 worlds, closed only at the end of the test; no app leak | rejected as an app bug; the test closes each world and asserts <= base+5 | 2 -> 3 |
 | CI-1 | .github/workflows/ci.yml | CONTRACT | linux-core failed on main since internal/e2e tests import services (Wails) without cgo | fixed (medium) | built with -tags server |
+| SEC-1 | llm cli.go runOpenCode | SEC | The adapter named no allowed tools | fixed (critical; details in the report to the owner) | internal/llm/zz_bughunt_r20_sec_test.go |
+| SEC-2 | llm cli_more.go runGrok | SEC | The adapter's tool list was incomplete | fixed (medium) | internal/llm/zz_bughunt_r20_sec_test.go |
+| SEC-3 | services/email.go | SEC | The stored mailbox password was sent to whatever server the settings name, also after a change of the server or an imported backup | fixed (medium) | password bound to its host; services/zz_bughunt_r20_sec_test.go |
+| SEC-4 | backup.go StageImport | SEC | An imported backup chose the programs the app runs and the address a stored API key is sent to | fixed (medium) | keepMachine; services/zz_bughunt_r20_sec_test.go |
+| SEC-5 | llm anthropic.go | SEC | X-Api-Key followed a redirect to another host | fixed (low) | internal/llm/zz_bughunt_r20_sec_test.go |
+| SEC-6 | webfetch fetch.go publicHost | SEC | Loopback written in full-width characters passed the address check | fixed (low) | internal/webfetch/zz_bughunt_r20_test.go |
+| SEC-7 | services/settings.go SaveProvider | SEC | A changed base URL with an empty key field keeps the old key (documented behaviour) | open question for the owner (low) | - |
+| SEC-8 | store jobs_csv.go | SEC | "; =" inside a title can start a cell where the list separator is ";"; escaping it breaks the CSV round trip | accepted (low) | - |
+| FS-2 | internal/fsx | CONC | Windows: a file being replaced is missing for a moment, and a missing profile counts as an empty one (CI run of round 19) | fixed (medium) | calls of internal/fsx take turns; TestBughuntR19ReadersAndWriter |
+| EM-70 | emailimport response.go | BND | A sentence with the decision and a later contact was dropped (side effect of round 18) | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-71 | response.go | BND | "Unfortunately we cannot schedule an interview with you" became an interview (side effect of round 18) | fixed (high) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-72 | response.go | BND | An offer or invitation with an "unfortunately" detail became a rejection | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-73 | response.go | BND | "After careful consideration, we have decided ..." was not seen as a decision | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-74 | response.go | BND | A possible rejection counted as one ("if we are not moving forward ...") | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-75 | response.go | BND | "Teklifimizi farklı bir adaya yaptık" became an offer; ordinary rejections were missed | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
+| EM-76 | response.go | BND | An acknowledgement with "unfortunately we cannot answer calls about applications" became a rejection | fixed (medium) | a soft word beside an acknowledgement decides nothing; responses corpus |
+| SA-30 | salary.go isRange | BND | "$120,000 per year and $500 monthly" became the range 500-120,000 (side effect of round 18) | fixed (medium) | internal/salary TestBughuntR19BPayCorpus |
+| SA-31 | salary.go nearestPeriod | BND | The period of another statement was applied to the pay ("70.000 TL + yıllık performans primi") | fixed (medium) | internal/salary TestBughuntR19BPayCorpus |
+| SA-32 | salary.go | BND | Company money, or a perk named before the pay, was read as the pay | fixed (medium, 2 bugs) | internal/salary TestBughuntR19BPayCorpus |
+| SA-33 | salary.go currencyAt | BND | The currency came from the first amount of the text | fixed (medium) | internal/salary TestBughuntR19BPayCorpus |
+| SA-34 | salary.go | BND | "£500 a day", "Saat ücreti", "Weekly stipend" got the wrong period; "50.000 TL'ye varan" read as a figure | fixed (medium, 2 bugs) | internal/salary TestBughuntR19BPayCorpus |
+| SA-35 | salary.go | BND | "33.000 maaş" was not read; "40.000 ve 50.000 TL arası" lost an end | fixed (low, 2 bugs) | internal/salary TestBughuntR19BPayCorpus |
+| QU-20 | quality.go duty | BND | Real fees were hidden by duty words nearby (side effect of round 18) | fixed (medium) | internal/quality TestBughuntR19BFeeCorpus |
+| QU-21 | quality.go | BND | Perks, trades and ordinary duties were flagged (gift card, wire transfer regulations, para yatırma işlemleri); Piramit Otel | fixed (medium 2, low 1) | internal/quality TestBughuntR19BFeeCorpus |
+| CO-30 | collect normalize.go | BND | "Data Analyst (Contractor)" and "6-Month Contract ..." stayed full time | fixed (medium) | internal/collect/zz_bughunt_r19b_test.go |
+| CO-31 | collect normalize.go | BND | "São Paulo" got no city | fixed (low) | internal/collect/zz_bughunt_r19b_test.go |
+| MT-30 | match filters.go | CONTRACT | A city corrected to a district alone ("Kadıköy") does not match the preference İstanbul | rejected: the corrected value is taken as written | - |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -545,6 +572,9 @@
 | A wording rule widened for one case catches its neighbours | 11 | every new phrase needs a table of sentences that must not match |
 | Wording rules regress without a labelled corpus | 15 | TestResponseCorpus: 344 labelled mails run on every change |
 | Replace, remove or open of a file another goroutine may hold (Windows) | 5 files | internal/fsx for files of the data folder; plain os only for temp folders and paths the user picked |
+| Agent CLI started without an explicit list of allowed tools | 2 | every run* adapter names what is allowed |
+| Secret looked up by a fixed id while its destination comes from the database | 2 | bind the secret to its host, or keep the machine's own address on import |
+| Go default sharing on Windows: a replaced file is locked or missing for a moment | 1 more | internal/fsx, also for Lstat |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -582,6 +612,7 @@
 | round | units | findings | confirmed | rejected | medium or higher | approx cost |
 |---|---|---|---|---|---|---|
 | 19 | red CI of main: Windows file access, chaos test, linux-core job | 4 | 3 | 1 | 3 medium | main only |
+| 20 | round 18 diff (mails, pay, fees, titles, store), security of all input boundaries, Windows run of round 19 | 32 | 29 | 1 (2 more open or accepted) | 1 critical, 1 high, 21 medium | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

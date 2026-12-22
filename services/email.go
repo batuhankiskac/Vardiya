@@ -38,6 +38,7 @@ const (
 	settingIMAPResponseState = "email.imap.response_state"
 	settingIMAPResponseLast  = "email.imap.response_last_check"
 	keyIMAPPassword          = "email-imap-password"
+	keyIMAPHost              = "email-imap-password-host" // the server the password was typed for
 
 	maxImportFileBytes = 64 << 20
 	maxAddBatch        = 200
@@ -305,7 +306,7 @@ func (s *EmailService) GetIMAP(ctx context.Context) (IMAPSettings, error) {
 	if cfg.Port == 0 {
 		out.Config.Port = 993
 	}
-	if _, err := s.keys.Get(keyIMAPPassword); err == nil {
+	if _, err := s.imapPassword(cfg.Host); err == nil {
 		out.HasPassword = true
 	}
 	out.LastCheck, _ = s.store.GetSetting(ctx, settingIMAPLast)
@@ -320,6 +321,7 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 		return err
 	}
 	prev, _ := s.loadIMAP(ctx)
+	s.bindPassword(prev.Host)
 	b, _ := json.Marshal(cfg)
 	if err := s.store.SetSetting(ctx, settingIMAPConfig, string(b)); err != nil {
 		return err
@@ -332,7 +334,12 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 	case clearPassword:
 		kerr = s.keys.Delete(keyIMAPPassword)
 	case password != "":
-		kerr = s.keys.Set(keyIMAPPassword, password)
+		old, _ := s.keys.Get(keyIMAPHost)
+		if kerr = s.keys.Set(keyIMAPHost, cfg.Host); kerr == nil {
+			if kerr = s.keys.Set(keyIMAPPassword, password); kerr != nil && old != "" {
+				_ = s.keys.Set(keyIMAPHost, old)
+			}
+		}
 	}
 	if kerr != nil {
 		prevB, _ := json.Marshal(prev)
@@ -369,7 +376,7 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 	if cfg.Host == "" {
 		return EmailPreview{}, i18n.NewError("svc.saveTheImapSettingsFirst")
 	}
-	pw, err := s.keys.Get(keyIMAPPassword)
+	pw, err := s.imapPassword(cfg.Host)
 	if err != nil {
 		return EmailPreview{}, i18n.NewError("svc.noAppPasswordSaved")
 	}
@@ -404,6 +411,8 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 // Job-alert imports still run only when the user presses "Şimdi kontrol et".
 func (s *EmailService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	go func() {
+		cfg, _ := s.loadIMAP(ctx)
+		s.bindPassword(cfg.Host)
 		select {
 		case <-time.After(20 * time.Second):
 		case <-ctx.Done():
@@ -423,12 +432,39 @@ func (s *EmailService) ServiceStartup(ctx context.Context, _ application.Service
 	return nil
 }
 
+// imapPassword returns the stored password only for the server it was typed
+// for: the host comes from the database, which the user or an imported backup
+// can change.
+func (s *EmailService) imapPassword(host string) (string, error) {
+	switch bound, err := s.keys.Get(keyIMAPHost); {
+	case errors.Is(err, llm.ErrNoKey): // saved by an older version
+	case err != nil:
+		return "", err
+	case !strings.EqualFold(bound, host):
+		return "", llm.ErrNoKey
+	}
+	return s.keys.Get(keyIMAPPassword)
+}
+
+// bindPassword records the server of a password saved by an older version.
+func (s *EmailService) bindPassword(host string) {
+	if host == "" {
+		return
+	}
+	if _, err := s.keys.Get(keyIMAPHost); !errors.Is(err, llm.ErrNoKey) {
+		return
+	}
+	if _, err := s.keys.Get(keyIMAPPassword); err == nil {
+		_ = s.keys.Set(keyIMAPHost, host)
+	}
+}
+
 func (s *EmailService) autoCheckResponses(ctx context.Context) {
 	cfg, _ := s.loadIMAP(ctx)
 	if cfg.Host == "" {
 		return
 	}
-	if _, err := s.keys.Get(keyIMAPPassword); err != nil {
+	if _, err := s.imapPassword(cfg.Host); err != nil {
 		return
 	}
 	if _, err := s.CheckResponses(ctx); err != nil && ctx.Err() == nil {
@@ -460,7 +496,7 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 	if cfg.Host == "" {
 		return sum, i18n.NewError("svc.saveTheImapSettingsFirst")
 	}
-	pw, err := s.keys.Get(keyIMAPPassword)
+	pw, err := s.imapPassword(cfg.Host)
 	if err != nil {
 		return sum, i18n.NewError("svc.noAppPasswordSaved")
 	}

@@ -33,7 +33,9 @@ func NewAnthropic(id, baseURL, apiKey string) *Anthropic {
 	// WithAPIKey would send it as an OAuth-style bearer token, and its
 	// credential discovery would also pick up ANTHROPIC_API_KEY from the
 	// environment, which must not decide which key is used.
-	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithHeader("X-Api-Key", apiKey), option.WithMaxRetries(0)}
+	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithHeader("X-Api-Key", apiKey), option.WithMaxRetries(0),
+		// net/http drops Authorization on a redirect to another host, not X-Api-Key.
+		option.WithHTTPClient(&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }})}
 	if baseURL != "" {
 		opts = append(opts, option.WithBaseURL(baseURL))
 	} else {

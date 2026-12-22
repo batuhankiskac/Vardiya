@@ -419,6 +419,9 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 	if err := checkDB(filepath.Join(part, dbName)); err != nil {
 		return m, err
 	}
+	if err := keepMachine(filepath.Join(part, dbName), filepath.Join(dataDir, dbName)); err != nil {
+		return m, err
+	}
 	// The import replaces a reset that was asked for earlier; ApplyPending would
 	// run the reset first and throw the staged data away.
 	if err := fsx.Remove(filepath.Join(dataDir, resetFlag)); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -687,8 +690,65 @@ func copyFile(src, dst string) error {
 	return errors.Join(err, out.Close())
 }
 
+// keepMachine keeps what belongs to this machine in an imported database: the
+// programs the app runs, and the address each stored API key is sent to. The
+// archive may come from somebody else. A program this machine has no path for
+// is detected again.
+func keepMachine(staged, live string) error {
+	open := func(p, mode string) (*sql.DB, error) {
+		return sql.Open("sqlite", "file:"+store.URIPath(p)+"?mode="+mode)
+	}
+	type provider struct{ url, cli string }
+	have, typst := map[string]provider{}, ""
+	if isRegular(live) {
+		db, err := open(live, "ro")
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		// A damaged live database is what the import repairs: go on without it.
+		if rows, err := db.Query(`SELECT id, base_url, cli_path FROM providers`); err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var id string
+				var p provider
+				if rows.Scan(&id, &p.url, &p.cli) == nil {
+					have[id] = p
+				}
+			}
+		}
+		_ = db.QueryRow(`SELECT value FROM settings WHERE key = 'typst.path'`).Scan(&typst)
+	}
+	db, err := open(staged, "rw")
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'settings'`).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		if _, err := db.Exec(`UPDATE settings SET value = ? WHERE key = 'typst.path'`, typst); err != nil {
+			return err
+		}
+	}
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'providers'`).Scan(&n); err != nil || n == 0 {
+		return err // older than the providers
+	}
+	if _, err := db.Exec(`UPDATE providers SET cli_path = ''`); err != nil {
+		return err
+	}
+	for id, p := range have {
+		if _, err := db.Exec(`UPDATE providers SET cli_path = ?, base_url = ? WHERE id = ?`, p.cli, p.url, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func isRegular(p string) bool {
-	st, err := os.Lstat(p)
+	st, err := fsx.Lstat(p)
 	return err == nil && st.Mode().IsRegular()
 }
 
