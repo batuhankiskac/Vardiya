@@ -12,7 +12,7 @@ export interface ProbeResult {
     "internships": number;
 
     /**
-     * first few titles
+     * first few titles, never nil
      */
     "sample": string[] | null;
 }

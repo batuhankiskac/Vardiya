@@ -88,7 +88,7 @@ export function ResponseLog(limit: number): $CancellablePromise<model$0.EmailRes
 
 /**
  * SaveIMAP validates and stores the configuration. password == "" keeps the
- * stored one; clearPassword removes it. Changing server, user or folder
+ * stored one; clearPassword removes it. Changing server, user, folder or senders
  * resets the "last seen" position so the next check starts fresh.
  */
 export function SaveIMAP(cfg: emailimport$0.IMAPConfig, password: string, clearPassword: boolean): $CancellablePromise<void> {

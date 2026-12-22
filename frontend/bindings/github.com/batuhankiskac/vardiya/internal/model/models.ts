@@ -442,7 +442,7 @@ export interface Job {
     "salaryCurrency": string;
 
     /**
-     * month | year | hour | day
+     * month | year | hour | day | week
      */
     "salaryPeriod": string;
     "salaryNet": boolean | null;

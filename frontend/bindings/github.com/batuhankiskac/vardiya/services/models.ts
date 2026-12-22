@@ -152,7 +152,7 @@ export interface EmailPreview {
     "candidates": emailimport$0.Candidate[] | null;
 
     /**
-     * e-mails over the size limit (IMAP)
+     * files that could not be read
      */
     "skipped": number;
 
