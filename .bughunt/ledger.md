@@ -580,7 +580,7 @@
 | IV-6 | interview.go Feedback | CONTRACT | The computed years of experience were reported as not in the profile (class of AP-22) | fixed (low) | internal/interview/zz_bughunt_r26_test.go |
 | LM-13 | llm manager.go RunOn | CONC | The same question asked twice at once was paid twice | fixed (low) | internal/interview/zz_bughunt_r26b_test.go, -race |
 | MT-31 | match filters.go checkLanguages | CONTRACT | One Turkish text in the English UI | fixed (low) | internal/match/zz_bughunt_r26_test.go |
-| SR-26 | sources hackernews.go | BND | A link beside the company name became part of the name, so the job was listed twice or dropped | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
+| SR-26 | sources hackernews.go | BND | A link beside the company name became part of the name, so the job was listed twice or dropped | fixed (medium; a name that is only a link stays, found in the review of this diff) | internal/sources/zz_bughunt_r26_test.go |
 | SR-27 | sources kariyerkapisi.go, secretcv.go, greenhouse.go, recruitee.go, decl_fetch.go | BND | A deadline at midnight closed the job a day early (class of WF-14, WF-16); a date written 20270131 was read as 1970 | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
 | SR-28 | sources greenhouse.go employmentFromLabel, secretcv.go | BND | "Full-time (International)" was read as an internship | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
 | SR-29 | sources hackernews.go, textnorm | BND | "Hybrid (2 days remote)" and "remote not possible" were read as remote | fixed (low) | internal/sources/zz_bughunt_r26_test.go; "Remote (EU) or hybrid" stays remote |

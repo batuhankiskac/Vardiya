@@ -169,3 +169,12 @@ func TestBughuntR26FeedWithoutIDs(t *testing.T) {
 		t.Errorf("source is green, %d of %d jobs open (%v)", s.Open, s.Jobs, err)
 	}
 }
+
+// SR-26: a company given only as a link is kept as it was.
+func TestBughuntR26HNOnlyLink(t *testing.T) {
+	h := r26HN(t, `{"id":7,"text":"https:&#x2F;&#x2F;acme.com | Senior Engineer | Berlin | ONSITE<p>x"}`)
+	res, err := h.Fetch(t.Context(), testClient, sources.Request{})
+	if err != nil || len(res.Jobs) != 1 || res.Jobs[0].Company != "https://acme.com" {
+		t.Errorf("%+v %v", res.Jobs, err)
+	}
+}

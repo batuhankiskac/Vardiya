@@ -123,6 +123,9 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 		parts[i] = strings.TrimSpace(parts[i])
 	}
 	company := strings.TrimSpace(reHNLink.ReplaceAllString(parts[0], " "))
+	if company == "" {
+		company = parts[0]
+	}
 	if company == "" || len(company) > 80 {
 		return RawJob{}, false
 	}
