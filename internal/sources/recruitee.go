@@ -79,7 +79,7 @@ func (r *Recruitee) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 			EmploymentHint:  employmentFromLabel(o.EmploymentTypeCode),
 			DescriptionHTML: o.Description + o.Requirements,
 			PostedAt:        timeFrom(o.PublishedAt),
-			DeadlineAt:      timeFrom(o.CloseAt),
+			DeadlineAt:      timeFrom(wholeDay(o.CloseAt)),
 		}
 		switch {
 		case o.Remote:

@@ -407,7 +407,7 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 			j.PostedAt = t
 			addStructured(j, "posted_at")
 		}
-		if t := timeFrom(d.ValidThrough); t != "" {
+		if t := timeFrom(wholeDay(d.ValidThrough)); t != "" {
 			j.DeadlineAt = t
 			addStructured(j, "deadline")
 		}
@@ -465,7 +465,7 @@ func secretCVDescriptionHTML(s string) string {
 // turkishEmploymentHint extends employmentFromLabel with the Turkish labels
 // the boards publish ("Tam Zamanlı", "Yarı Zamanlı", "Sözleşmeli", "Stajyer").
 func turkishEmploymentHint(s string) model.EmploymentType {
-	k := textnorm.Fold(strings.TrimSpace(s))
+	k := strings.TrimSpace(notIntern.Replace(textnorm.Fold(s)))
 	switch {
 	case k == "":
 		return model.EmploymentUnknown

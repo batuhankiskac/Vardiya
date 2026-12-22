@@ -49,6 +49,9 @@ type Generator struct {
 	Entailment bool
 	// Fresh asks the model again instead of replaying a cached answer.
 	Fresh bool
+	// Edited holds the bullets the user rewrote, by fact id: Rephrase starts
+	// from them instead of the profile's text.
+	Edited map[string]string
 }
 
 func (g *Generator) now() time.Time {
@@ -346,6 +349,9 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 		if !ok || f.IsItem {
 			continue
 		}
+		if t := g.Edited[id]; t != "" {
+			f.Text, f.Evidence = t, "" // the notes may hold what the user took out
+		}
 		ids = append(ids, id)
 		fmt.Fprintf(&sb, "[%s] %s\n   context: %s\n   ALLOWED TERMS: %s\n", id, f.Text, f.Item, strings.Join(allowedTerms(lx, f), ", "))
 		if f.Evidence != "" {
@@ -399,6 +405,9 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 			continue
 		}
 		b := Bullet{FactID: id, Text: f.Text}
+		if t := g.Edited[id]; t != "" {
+			b.Text = t
+		}
 		if t := rewritten[id]; t != "" {
 			b.Text, b.Generated = t, t
 		}
@@ -555,7 +564,11 @@ func availabilityLine(p *profile.Profile, j model.Job, now time.Time) string {
 		parts = append(parts, "notice period: "+pr.NoticePeriod)
 	}
 	if isInternshipJob(j) && p.StudentMode(now) && (pr.InternshipMonthsMin > 0 || pr.InternshipMonthsMax > 0) {
-		parts = append(parts, fmt.Sprintf("internship length: %d-%d months", pr.InternshipMonthsMin, pr.InternshipMonthsMax))
+		if lo, hi := pr.InternshipMonthsMin, pr.InternshipMonthsMax; lo > 0 && hi > 0 && lo != hi {
+			parts = append(parts, fmt.Sprintf("internship length: %d-%d months", lo, hi))
+		} else {
+			parts = append(parts, fmt.Sprintf("internship length: %d months", max(lo, hi)))
+		}
 	}
 	return strings.Join(parts, "; ")
 }

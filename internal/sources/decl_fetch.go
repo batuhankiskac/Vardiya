@@ -200,7 +200,7 @@ func (a *Declarative) mapItem(it declItem, requestURL string) (RawJob, bool) {
 		FilterText:      it.text(f.Tags),
 		DescriptionHTML: it.text(f.Desc),
 		PostedAt:        declTime(it.text(f.Posted), f.PostedFormat),
-		DeadlineAt:      declTime(it.text(f.Deadline), f.PostedFormat),
+		DeadlineAt:      declTime(wholeDay(it.text(f.Deadline)), f.PostedFormat),
 		SalaryText:      strings.TrimSpace(it.text(f.Salary)),
 	}, true
 }
@@ -268,6 +268,9 @@ func declTime(s, layout string) string {
 		if t, err := time.Parse(layout, s); err == nil {
 			return model.FormatTime(t)
 		}
+	}
+	if t, err := time.Parse("20060102", s); err == nil {
+		return model.FormatTime(t)
 	}
 	if n, err := strconv.ParseInt(s, 10, 64); err == nil && n > 0 {
 		if n >= 1e11 {

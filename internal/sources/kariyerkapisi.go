@@ -133,7 +133,7 @@ func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result,
 			FilterText:      turu,
 			DescriptionHTML: kkSummaryHTML(it, turu),
 			PostedAt:        kkTime(it.BasTarih),
-			DeadlineAt:      kkTime(it.BitTarih),
+			DeadlineAt:      kkDeadline(it.BitTarih),
 		}
 		if rj.Title == "" {
 			continue

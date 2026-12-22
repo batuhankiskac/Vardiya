@@ -572,6 +572,27 @@
 | LM-12 | llm cli_more.go gemini | CONTRACT | Gemini CLI refused every request: unattended it does not run in a folder it does not trust, and each request has its own new folder | fixed (medium) | the same test file; real program, 0.41 and current |
 | SEC-16 | llm cli_more.go agy | SEC | The program cannot be installed on the test machine and its reference page was not reachable, so what it offers the model is not checked | open question for the owner | needs a check with an installed agy |
 | R25-a | llm cli.go, cli_more.go claude, opencode, vibe, grok | SEC | The same class was looked for in the other four | rejected | all four are started with a list of what is left; opencode was also run (nothing offered); the other three were only read |
+| PR-5 | profile importcv.go | CONTRACT | CV import checked only the quote of an entry: an employer, certificate, note, issuer or date that is not in the CV could be offered, the note without being shown; words passed as a phone number | fixed (medium) | internal/profile/zz_bughunt_r26_test.go, with a test that real entries stay |
+| AP-42 | apply answers.go isInternshipJob | BND | "International ..." and "Internal ..." jobs were taken for internships in the form answers and the letter | fixed (medium) | internal/apply/zz_bughunt_r26_test.go |
+| AP-43 | apply extras.go LangVariant | STATE | The CV in the other language was written from the profile, not from the bullets the user had edited | fixed (medium) | internal/apply/zz_bughunt_r26_test.go |
+| AP-44 | apply engine.go Generate | STATE | A new package over an old one emptied the letter and the answers when their calls failed | fixed (low) | internal/apply/zz_bughunt_r26_test.go |
+| AP-45 | apply generate.go availabilityLine | BND | "internship length: 3-0 months" in the letter prompt when only one bound is set | fixed (low) | internal/apply/zz_bughunt_r26_test.go |
+| IV-6 | interview.go Feedback | CONTRACT | The computed years of experience were reported as not in the profile (class of AP-22) | fixed (low) | internal/interview/zz_bughunt_r26_test.go |
+| LM-13 | llm manager.go RunOn | CONC | The same question asked twice at once was paid twice | fixed (low) | internal/interview/zz_bughunt_r26b_test.go, -race |
+| MT-31 | match filters.go checkLanguages | CONTRACT | One Turkish text in the English UI | fixed (low) | internal/match/zz_bughunt_r26_test.go |
+| SR-26 | sources hackernews.go | BND | A link beside the company name became part of the name, so the job was listed twice or dropped | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
+| SR-27 | sources kariyerkapisi.go, secretcv.go, greenhouse.go, recruitee.go, decl_fetch.go | BND | A deadline at midnight closed the job a day early (class of WF-14, WF-16); a date written 20270131 was read as 1970 | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
+| SR-28 | sources greenhouse.go employmentFromLabel, secretcv.go | BND | "Full-time (International)" was read as an internship | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
+| SR-29 | sources hackernews.go, textnorm | BND | "Hybrid (2 days remote)" and "remote not possible" were read as remote | fixed (low) | internal/sources/zz_bughunt_r26_test.go; "Remote (EU) or hybrid" stays remote |
+| SR-30 | sources lever.go | BND | Hourly pay was rounded to whole units | fixed (low) | internal/sources/zz_bughunt_r26_test.go |
+| WF-17 | webfetch jsonld.go | BND | HTML entities in JSON-LD values stayed in titles, companies and descriptions | fixed (medium) | internal/youthall/zz_bughunt_r26_test.go |
+| WF-18 | webfetch jsonld.go | BND | A line break inside a JSON-LD string made the whole posting unreadable | fixed (medium) | internal/youthall/zz_bughunt_r26_test.go |
+| YH-6 | youthall.go fetchOne | STATE | One short 404 hid a listed page for good; a page is now given up after the second one | fixed (medium) | internal/youthall/zz_bughunt_r26_test.go |
+| CO-33 | collect.go | ERR | The check for postings that all have the same id left out feeds, which then closed their own jobs | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
+| EM-91 | emailimport mime.go decodeHeader | BND | A header that names UTF-8 and holds other bytes gave invalid text (found by fuzzing) | fixed (low) | internal/emailimport/zz_bughunt_r26_test.go |
+| FE-84 | ExportTab.tsx | STATE | From FE-82: a result that arrived after the CV had changed was still shown | fixed (low) | real app in server mode with a delayed answer |
+| WF-19 | webfetch jsonld.go, decl_fetch.go, collect HTMLToText | BND | Only the first place of a JSON-LD posting is kept and an address in plain text is not read; Atom content of type xhtml is empty; words are joined across hr, main, summary and center | open (low) | reproduced, not fixed |
+| R26-a | autopilot.go syncExtraction | CONC | The daily limit is exceeded through refunds of jobs the autopilot did not queue | rejected | not reachable in the normal flow; only a very short race is left |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -636,6 +657,8 @@
 | A size limit per part of an archive, none for the sum | 2 | Docx headers and footers, PDF pages |
 | A decoder that stops at the first bad byte, its error ignored | 1 | decodeBody; base64 keeps what came before |
 | Agent CLI started with its default tools | 5 (codex, copilot, qwen, gemini, opencode in round 20) | every adapter names what is left or switches all off; a new adapter needs the same test |
+| Looking for "intern" inside a word | 3 (form answers, two label readers) | whole words, or take out international/internal first |
+| A quote that is found proves the whole entry | 4 (school, employer, certificate, licence) | each field that is copied must itself be in the source |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -691,6 +714,12 @@ The third hunt was stopped by the owner after round 21, not by the stop rule: ro
 | 23 | frontend: all screens read once, real app in server mode; round 21 frontend fixes | 5 | 4 | 1 | 1 high, 1 medium | 1 reviewer + main |
 | 24 | CV parsers (DOCX, PDF, text), MIME parsing, quoted history, links in mails | 11 | 10 | 0 (1 open question) | 1 high, 3 medium | 1 reviewer + main |
 | 25 | every LLM provider that runs as a process; codex, copilot, qwen, gemini and opencode with the real programs | 6 | 4 | 1 (1 open question) | 1 high, 2 medium | main only |
+| 26 | diffs of rounds 22 to 25; import by URL, job boards, youthall, CV import, applications, interview, match, llm manager, autopilot; fuzzing of the mail, DOCX and PDF readers | 21 | 19 | 1 (1 more open, low) | 10 medium | 2 reviewers + main |
+
+The fourth hunt ended after its five rounds, as asked, not by the stop rule: round 26 still found medium bugs. For a later hunt:
+- not read: decl_load.go, profile_queries.go, the limiter and scheduler of collect; iskur.go and kariyerkapisi.go only in part
+- open questions for the owner: SEC-7, SEC-16, PR-1; open and low: WF-19 and one mail finding of round 22
+- not checked: macOS, Windows, real accounts of the command-line providers, a real mailbox
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

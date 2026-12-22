@@ -86,7 +86,7 @@ func SignedKey(s string) string {
 	return b.String()
 }
 
-var reNotRemote = regexp.MustCompile(`\b(?:no|not|non)[ -]remote\b|\bremote\s*:\s*no\b|\bnot (?:a )?remote\b|\bremote sensing\b|\buzaktan algilama\w*`)
+var reNotRemote = regexp.MustCompile(`\b(?:no|not|non)[ -]remote\b|\bremote\s*:\s*no\b|\bnot (?:a )?remote\b|\bremote (?:is |work )?not (?:possible|available|an option)\b|\bremote sensing\b|\buzaktan algilama\w*`)
 
 // StripNotRemote removes phrases of folded text that contain a remote-work
 // word but do not offer remote work ("no remote", "Remote Sensing").

@@ -389,7 +389,8 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if progress != nil {
 		progress(i18n.L("apply.progress.letter"), 4, 5)
 	}
-	if l, err := g.Letter(ctx, p, j, lang, bullets, sel, note); err != nil {
+	l, letterErr := g.Letter(ctx, p, j, lang, bullets, sel, note)
+	if err := letterErr; err != nil {
 		warns = append(warns, i18n.L("apply.letterFailed", err.Error()))
 	} else {
 		a.Letter = l
@@ -397,7 +398,8 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if progress != nil {
 		progress(i18n.L("apply.progress.answers"), 5, 5)
 	}
-	if ans, err := g.Answers(ctx, p, j, lang, bullets, sel); err != nil {
+	ans, answersErr := g.Answers(ctx, p, j, lang, bullets, sel)
+	if err := answersErr; err != nil {
 		warns = append(warns, i18n.L("apply.answersFailed", err.Error()))
 		a.Answers = e.fallbackAnswers(p, j, lang)
 	} else {
@@ -421,6 +423,13 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
 		if old, err := rowToApp(row); err == nil {
 			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
+			// What could not be written again stays.
+			if letterErr != nil {
+				a.Letter = old.Letter
+			}
+			if answersErr != nil && len(old.Answers) > 0 {
+				a.Answers = old.Answers
+			}
 		}
 	}
 	if cur, err := e.Store.GetJob(ctx, jobID); err == nil {

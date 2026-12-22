@@ -222,15 +222,35 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		k := textnorm.Key(q)
 		return len(k) >= 4 && strings.Contains(hay, " "+k+" ")
 	}
+	// named: a word of the value stands in the CV, perhaps with an ending. The
+	// quote alone proves nothing about the other fields of an entry.
+	named := func(v string) bool {
+		for _, w := range strings.Fields(textnorm.Key(v)) {
+			if (len([]rune(w)) >= 3 || w == textnorm.Key(v)) && strings.Contains(hay, " "+w) {
+				return true
+			}
+		}
+		return false
+	}
 	str := func(s *string) string {
 		if s == nil {
 			return ""
 		}
 		return strings.TrimSpace(*s)
 	}
+	ifNamed := func(v string) string {
+		if !named(v) {
+			return ""
+		}
+		return v
+	}
+	numbers := digitsRe.FindAllString(cvText, -1)
+	yearInCV := func(v string) bool { // "2022", or "22" in "09/22"
+		return strings.Contains(cvText, v[:4]) || slices.Contains(numbers, v[2:4])
+	}
 	date := func(s *string) string {
 		v := str(s)
-		if v == "" || !datePattern.MatchString(v) {
+		if v == "" || !datePattern.MatchString(v) || !yearInCV(v) {
 			return ""
 		}
 		return v
@@ -260,7 +280,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		okText := inCV(b.val)
 		if b.field == "phone" {
-			okText = digitsOf(cvText) != "" && strings.Contains(digitsOf(cvText), digitsOf(b.val))
+			okText = digitsOf(b.val) != "" && strings.Contains(digitsOf(cvText), digitsOf(b.val))
 		}
 		if b.field == "email" {
 			_, perr := mail.ParseAddress(b.val) // an address Save rejects would block the whole import
@@ -300,11 +320,17 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 
 	for _, e := range res.Education {
-		if e.School == "" || !inCV(e.Quote) {
+		if e.School == "" || !inCV(e.Quote) || !named(e.School) {
 			prop.Dropped++
 			continue
 		}
-		ed := Education{School: strings.TrimSpace(e.School), Degree: str(e.Degree), Field: str(e.Field), Start: date(e.Start), End: endDate(e.Start, e.End), Notes: str(e.Notes)}
+		ed := Education{School: strings.TrimSpace(e.School), Degree: str(e.Degree), Field: ifNamed(str(e.Field)), Start: date(e.Start), End: endDate(e.Start, e.End), Notes: str(e.Notes)}
+		for _, w := range strings.Fields(textnorm.Key(ed.Notes)) {
+			if !strings.Contains(hay, " "+w) {
+				ed.Notes = "" // says more than the CV
+				break
+			}
+		}
 		if e.GPA != nil && *e.GPA > 0 && digitsOK(cvText, *e.GPA) {
 			ed.GPA = *e.GPA
 			if e.GPAScale != nil && *e.GPAScale > 0 {
@@ -327,15 +353,15 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			}
 		}
 		add(ImportChange{Section: "education", Op: OpAdd, Title: ed.School, Duplicate: dup, Quote: clipRunes(e.Quote, 200), Payload: payload(ed),
-			Lines: compact(join(" – ", ed.Field, ed.Degree), span(ed.Start, ed.End), gpaLine(ed))})
+			Lines: compact(join(" – ", ed.Field, ed.Degree), span(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
 	}
 
 	for _, e := range res.Experience {
-		if e.Company == "" || !inCV(e.Quote) {
+		if e.Company == "" || !inCV(e.Quote) || !named(e.Company) {
 			prop.Dropped++
 			continue
 		}
-		ex := Experience{Company: strings.TrimSpace(e.Company), Role: strings.TrimSpace(e.Role), Location: str(e.Location), Start: date(e.Start), End: endDate(e.Start, e.End)}
+		ex := Experience{Company: strings.TrimSpace(e.Company), Role: ifNamed(strings.TrimSpace(e.Role)), Location: ifNamed(str(e.Location)), Start: date(e.Start), End: endDate(e.Start, e.End)}
 		if e.Type != "unknown" {
 			ex.Type = e.Type
 		}
@@ -452,11 +478,11 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 
 	for _, c := range res.Certifications {
-		if c.Name == "" || !inCV(c.Quote) {
+		if c.Name == "" || !inCV(c.Quote) || !named(c.Name) {
 			prop.Dropped++
 			continue
 		}
-		ce := Certification{Name: strings.TrimSpace(c.Name), Issuer: str(c.Issuer), Date: date(c.Date)}
+		ce := Certification{Name: strings.TrimSpace(c.Name), Issuer: ifNamed(str(c.Issuer)), Date: date(c.Date)}
 		dup := false
 		for _, x := range cur.Certifications {
 			if sameName(x.Name, ce.Name) {
@@ -469,7 +495,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 
 	month := func(s *string) string {
 		v := str(s)
-		if v == "" || !monthPattern.MatchString(v) {
+		if v == "" || !monthPattern.MatchString(v) || !yearInCV(v) {
 			return ""
 		}
 		return v
@@ -479,7 +505,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			prop.Dropped++
 			continue
 		}
-		li := Licence{Name: strings.TrimSpace(l.Name), Issuer: str(l.Issuer), Date: month(l.Date), Expires: month(l.Expires)}
+		li := Licence{Name: strings.TrimSpace(l.Name), Issuer: ifNamed(str(l.Issuer)), Date: month(l.Date), Expires: month(l.Expires)}
 		if li.Date != "" && li.Expires < li.Date {
 			li.Expires = ""
 		}

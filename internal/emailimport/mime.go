@@ -71,7 +71,7 @@ func decodeHeader(s string) string {
 	if err != nil {
 		return s
 	}
-	return strings.TrimSpace(d)
+	return strings.ToValidUTF8(strings.TrimSpace(d), "�")
 }
 
 // ParseInput accepts a single RFC 822 message (.eml), an mbox file, or plain
