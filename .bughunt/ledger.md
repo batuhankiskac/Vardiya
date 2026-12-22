@@ -543,6 +543,13 @@
 | EM-80 | response.go verdict | BND | Common plain rejections ("the position has been filled", "kabul edilememiştir") and informal Turkish gave no outcome | fixed (medium; common forms) | TestBughuntR21APlainOutcomes, responses corpus |
 | EM-81 | response.go | BND | Plain invitations and offers without the usual words were missed | fixed (medium; common forms) | TestBughuntR21APlainOutcomes, responses corpus |
 | IM-5 | go-imap v2.0.0-beta.10 (dependency) | CONC | go test -race reports the library's reader and literal reader sharing a buffer when a connection dies inside a message; the mail check still returns an error (older than this hunt) | accepted (low): in the library, CI runs without -race | TestBughuntR17CConnectionLostMidFetch with -race |
+| EM-82 | emailimport response.go verdict | BND | An acknowledgement with "if the position is filled, we will close your application" became a rejection (side effect of round 21) | fixed (medium) | internal/emailimport/zz_bughunt_r22_test.go |
+| EM-83 | response.go reTurnedDown, reStill | BND | "Moving ... with other companies", a hired referral and "Pozisyon kapandı mı?" became rejections (side effect of round 21) | fixed (medium) | internal/emailimport/zz_bughunt_r22_test.go |
+| EM-84 | response.go | BND | "uygun bulmadık", "selected for the next round" and "please book a time for your interview" gave no outcome | fixed (medium) | internal/emailimport/zz_bughunt_r22_test.go |
+| EM-85 | response.go | BND | Still missed on 104 new mails: "You got the job", "put this role on hold", "kontenjanımız dolmuştur", free-form answers ("a closer match"), "phone screen" | open (low): missed, never wrong; no more special cases on purpose | - |
+| SA-42 | salary.go reOther | BND | "2000 kcal" was read as the Czech currency, so the pay beside it was dropped | fixed (low) | internal/salary/zz_bughunt_r22_test.go |
+| SEC-11 | backup.go keepMachine | SEC | The import checks compared names with their case, SQL and the Windows key store do not | fixed (medium) | services/zz_bughunt_r22_test.go |
+| R22-a | quality.go, normalize.go countryIn, filter.go, duplicates.go, autopilot.go extract | BND | Round 21's word check, country rule, search by index, lazy shingles and candidate query: 27 fee texts, 37 pay texts and 30 places tried | rejected: no wrong result beyond SA-42 | - |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -602,6 +609,7 @@
 | Go default sharing on Windows: a replaced file is locked or missing for a moment | 1 more | internal/fsx, also for Lstat |
 | A large alternation run over every job text | 6 rules | a cheap word check first, with a generated test that the check hides nothing |
 | A value that is protected in one place and reachable under another name | 2 | reserve the name; refuse database objects that run by themselves |
+| SQL names compared with their case | 3 | lower() on both sides in keepMachine |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -649,6 +657,11 @@ The third hunt was stopped by the owner after round 21, not by the stop rule: ro
 - concurrency was only checked with -race and the chaos test; performance only on Linux with a warm cache
 - mails: on 100 new mails the rules got 68 right, 19 decisions missed, 12 read as a receipt or the reverse, 1 wrong (before its fix); still missed are free-form rejections, informal invitations and offers. "Unfortunately" is the weakest rule
 - open question for the owner: SEC-7
+
+### Fourth hunt (2026-12-22, from eedd57d)
+| round | units | findings | confirmed | rejected | medium or higher | approx cost |
+|---|---|---|---|---|---|---|
+| 22 | round 21 diff: mails, pay, fees, countries, search, import checks | 7 | 5 | 1 (1 more open, low) | 4 medium | main only |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

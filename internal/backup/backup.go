@@ -731,7 +731,7 @@ func keepMachine(staged, live string) error {
 	} else if n > 0 {
 		return i18n.NewError("backup.theDatabaseInTheBackup2")
 	}
-	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'settings'`).Scan(&n); err != nil {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND lower(name) = 'settings'`).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
@@ -739,9 +739,10 @@ func keepMachine(staged, live string) error {
 			return err
 		}
 	}
-	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'providers'`).Scan(&n); err != nil || n == 0 {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND lower(name) = 'providers'`).Scan(&n); err != nil || n == 0 {
 		return err // older than the providers
 	}
+	// Names in SQL, and the names of keys on Windows, do not tell capitals apart.
 	// The key store keeps the mailbox password under such a name.
 	if _, err := db.Exec(`DELETE FROM providers WHERE id LIKE 'email-imap-%'`); err != nil {
 		return err
@@ -750,7 +751,7 @@ func keepMachine(staged, live string) error {
 		return err
 	}
 	for id, p := range have {
-		if _, err := db.Exec(`UPDATE providers SET cli_path = ?, base_url = ? WHERE id = ?`, p.cli, p.url, id); err != nil {
+		if _, err := db.Exec(`UPDATE providers SET cli_path = ?, base_url = ? WHERE lower(id) = lower(?)`, p.cli, p.url, id); err != nil {
 			return err
 		}
 	}
