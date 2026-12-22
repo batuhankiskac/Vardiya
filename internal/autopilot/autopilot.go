@@ -177,11 +177,11 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 		rep.Notes = append(rep.Notes, i18n.L("autopilot.note.fillProfile"))
 		return nil
 	}
-	// Copies the user merged since they entered the funnel: the kept posting stands for them.
-	if _, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = ?, updated_at = ?
+	// Copies the user merged since they entered the funnel: the kept posting
+	// stands for them. When the merge is undone, discover takes them in again.
+	if _, err := r.Store.DB().ExecContext(ctx, `DELETE FROM autopilot_jobs
 		WHERE stage IN ('new','candidate','extracting','ready','ranked') AND (stage <> 'ranked' OR notified_at = '')
-		AND job_id IN (SELECT job_id FROM job_merges)`,
-		StageSkipped, i18n.L("autopilot.skip.notNew"), model.FormatTime(r.Now())); err != nil {
+		AND job_id IN (SELECT job_id FROM job_merges)`); err != nil {
 		return err
 	}
 	if err := r.discover(ctx, cfg, rep); err != nil {
@@ -546,6 +546,12 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		}
 		spent = min(spent, res.Granted)
 		mres.Aborted = true // the rest of the batch was not judged
+		if ctx.Err() == nil {
+			// The user pressed Stop: the next tick must not start over.
+			r.mu.Lock()
+			r.pausedUntil = r.Now().Add(maxProviderPause)
+			r.mu.Unlock()
+		}
 	}
 	_ = r.budget().Release(context.WithoutCancel(ctx), res, res.Granted-spent)
 	rep.RerankCalls += spent

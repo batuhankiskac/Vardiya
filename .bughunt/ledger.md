@@ -337,6 +337,27 @@
 | FE-75 | Dialog | CONTRACT | A dialog taller than the window could not be scrolled: Save of the source settings was out of reach at 960x600 | fixed | real app in server mode at 960 px, layout audit |
 | FE-76 | MatchBar | STATE | "Only what fits" showed the new threshold while the old one was applied | fixed | by reading |
 | FE-77 | Sources, AddCompanyDialog, useJobs | ERR | Errors were shown with a raw "Error:" prefix and an old one stayed during a retry | fixed | by reading |
+| EM-31 | emailimport response.go | BND | Regression of EM-30: a rejection that mentions the earlier interview or invitation read as a job offer | fixed | zz_bughunt_r14a_test.go |
+| EM-32 | emailimport response.go | BND | Regression of EM-29: "we cannot offer interview feedback" in an acknowledgement read as a rejection | fixed | zz_bughunt_r14a_test.go |
+| EM-33 | emailimport response.go | BND | EM-30 was incomplete: an offer with a limit worded with make, extend or "teklif" read as a rejection | fixed | zz_bughunt_r14a_test.go |
+| SA-15 | salary.go | BND | Regression of SA-13: yearly or hourly pay "paid weekly" read as weekly pay | fixed | zz_bughunt_r14a_test.go |
+| AU-11 | autopilot | STATE | Regression of AU-10: a job whose merge was undone was never scored or announced | fixed | zz_bughunt_r14a_test.go |
+| AU-12 | autopilot | STATE | MT-8 was incomplete: the next tick 30 seconds later started the stopped scoring again | fixed | zz_bughunt_r14a_test.go |
+| MT-9 | match Execute | STATE | Stop during the prefilter spent the daily scoring budget without a call | fixed | zz_bughunt_r14a_test.go |
+| QU-10 | quality.go | BND | Regression of QU-9: a fee paid by İŞKUR or the state next to a denied fee was flagged | fixed | zz_bughunt_r14a_test.go |
+| RM-3 | remind TodayCount | BND | Regression of RM-2: follow-ups due in the quiet hours or later the same day were not counted | fixed | zz_bughunt_r14a_test.go |
+| WF-16 | webfetch Deadline | BND | WF-14 was incomplete: midnight with other offsets than +00 and +03 was the day before | fixed | zz_bughunt_r14a_test.go |
+| PG-7 | programs detect.go | BND | Sibling of WF-14: a programme closed on its last day when the page writes midnight | fixed | zz_bughunt_r14a_test.go |
+| YH-2 | youthall BuildRawJob | ERR | A maintenance page with status 200 was stored as a job and the real posting never read again | fixed | zz_bughunt_r14b_test.go |
+| PG-8 | programs PersonFrom | BND | Without start dates the wrong school decided GPA and field | fixed | zz_bughunt_r14b_test.go |
+| PG-9 | programs StateAt | BND | A programme with only a deadline counted as open for the whole next year | fixed | zz_bughunt_r14b_test.go |
+| PG-10 | programs PersonFrom | BND | Sibling of PF-1: a graduate of this year was neither student nor graduate until January | fixed | zz_bughunt_r14b_test.go |
+| PG-11 | programs Check | CONTRACT | "No class year in the profile" was the answer although it is there | fixed | zz_bughunt_r14b_test.go |
+| PG-12 | programs link.go | BND | "yaz" matched "yazılım": a developer job carried the badge of a summer internship | fixed | zz_bughunt_r14b_test.go |
+| PG-13 | programs youthall.go | BND | A shared link with a query string added the programme twice | fixed | zz_bughunt_r14b_test.go |
+| AP-18 | apply keywords.go | BND | Go, Spring, Express and R counted as shown on the CV because of everyday words | fixed | zz_bughunt_r14b_test.go |
+| IN-3 | insights market.go | BND | "Closing soon" used the UTC day: passed deadlines were listed after midnight | fixed | zz_bughunt_r14b_test.go |
+| MT-10 | match rerank | STATE | Matching again after a profile change with a refused key or no provider deleted the old scores | fixed | zz_bughunt_r14d_test.go; found in the real app |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -384,6 +405,7 @@
 | A fix for one wording breaks its neighbours | 6 | positive and negative table per rule |
 | A 200 answer of the wrong shape counted as an empty source | 6 | an empty result needs positive evidence: list, form, root element or usable items |
 | Controls out of reach in the smallest window | 5 | layout audit of every screen and dialog at 960x600 |
+| A failed or refused run replaces a better older result | 2 | write only when the new result is at least as good |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -411,6 +433,7 @@
 | 11 | round 10 diff, main.go, random store sequences, end-to-end journeys, llm, apply, profile, settings, wizard; full -race | 26 | 26 | 0 | 0 critical, 3 high | 2 reviewers + main |
 | 12 | round 11 diff, random store/apply/profile/reminder models, fuzzing, real app in server mode | 31 | 31 | 0 | 0 critical, 2 high | 3 reviewers + main |
 | 13 | round 12 diff, mutated source fixtures, moving clock, backup/upgrade model, match and autopilot state machines, layout audit | 28 | 28 | 0 | 0 critical, 2 high | 2 reviewers + main |
+| 14 | round 13 diff, youthall, programmes, insights, keywords, services; real app: first-run wizard, learning plan, programme dates, provider errors | 21 | 21 | 0 | 0 critical, 4 high | 2 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

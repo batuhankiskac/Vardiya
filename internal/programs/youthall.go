@@ -102,6 +102,8 @@ func inferType(text string) Type {
 }
 
 func slugOf(u string) string {
+	u, _, _ = strings.Cut(u, "?")
+	u, _, _ = strings.Cut(u, "#")
 	u = strings.TrimRight(u, "/")
 	if i := strings.LastIndex(u, "/"); i >= 0 {
 		return u[i+1:]

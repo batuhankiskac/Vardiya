@@ -21,7 +21,7 @@ func RawFromJobPosting(jp JobPostingLD, pageURL, text string) sources.RawJob {
 	}
 	raw := sources.RawJob{
 		SourceID: id, URL: pageURL, ApplyURL: pageURL, Title: jp.Title,
-		DescriptionHTML: jp.Description, PostedAt: LDTime(jp.DatePosted), DeadlineAt: deadline(jp.ValidThrough),
+		DescriptionHTML: jp.Description, PostedAt: LDTime(jp.DatePosted), DeadlineAt: Deadline(jp.ValidThrough),
 		SalaryText: jp.SalaryText, EmploymentHint: EmploymentHint(jp.Employment),
 	}
 	if strings.TrimSpace(raw.DescriptionHTML) == "" {
@@ -92,11 +92,11 @@ func EmploymentHint(vals []string) model.EmploymentType {
 
 // reWholeDay: midnight, or the last minute without a real zone, stands for a
 // whole day.
-var reWholeDay = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[T ](00:00(:00(\.0+)?)?(Z|\+0[03]:?00)?|23:59(:\d{2}(\.\d+)?)?(Z|\+00:?00)?)$`)
+var reWholeDay = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[T ](00:00(:00(\.0+)?)?(Z|[+-]\d{2}:?\d{2})?|23:59(:\d{2}(\.\d+)?)?(Z|\+00:?00)?)$`)
 
-// deadline is LDTime for the last day of a posting: such a value becomes the
-// bare date, which collect.Normalize moves to the end of that day.
-func deadline(s string) string {
+// Deadline is LDTime for the last day of a posting: such a value becomes the
+// bare date (midnight UTC), which collect.Normalize moves to the end of that day.
+func Deadline(s string) string {
 	if m := reWholeDay.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
 		s = m[1]
 	}

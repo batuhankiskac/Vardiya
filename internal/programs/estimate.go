@@ -117,6 +117,8 @@ func (w Window) StateAt(now time.Time) State {
 	switch {
 	case o.IsZero() && c.IsZero():
 		return StateUnknown
+	case o.IsZero() && w.Confidence == Estimated && !today.After(c):
+		return StateUnknown // last year's deadline moved on: nothing says it has opened
 	case !o.IsZero() && today.Before(o):
 		return StateUpcoming
 	case !c.IsZero() && today.After(c):

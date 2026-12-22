@@ -269,9 +269,9 @@ func (c *Crawler) fetchOne(ctx context.Context, t target, jobID int64) (newJob b
 		_ = c.Store.SaveURLState(ctx, st, err.Error())
 		return false, err
 	}
-	raw, org, ok := BuildRawJob(pg.HTML, t.url, t.kind)
+	raw, org, ok := BuildRawJob(pg.HTML, t.url)
 	if !ok {
-		st.Status = "skipped"
+		st.Status = "error" // read again on the next run
 		_ = c.Store.SaveURLState(ctx, st, "no job data on page")
 		return false, nil
 	}
@@ -298,10 +298,10 @@ func companyFor(org string) model.Company {
 }
 
 // BuildRawJob turns a Youthall page into a RawJob: schema.org JobPosting
-// JSON-LD when present (kind job), else Course JSON-LD (programs), else the
-// page's readable text with the <h1> as title. org is the hiring company.
-func BuildRawJob(page, pageURL, kind string) (raw sources.RawJob, org string, ok bool) {
-	meta, text := webfetch.ReadableText(page)
+// JSON-LD when present, else Course JSON-LD (programs). A page with neither is
+// no posting (a maintenance page). org is the hiring company.
+func BuildRawJob(page, pageURL string) (raw sources.RawJob, org string, ok bool) {
+	_, text := webfetch.ReadableText(page)
 	if jps := webfetch.ParseJobPostings(page); len(jps) > 0 {
 		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true
 	}
@@ -321,13 +321,7 @@ func BuildRawJob(page, pageURL, kind string) (raw sources.RawJob, org string, ok
 		}
 		return raw, c.OrgName, true
 	}
-	// No structured data: fall back to the text, as long as there is a title.
-	title := firstNonEmpty(meta.H1, meta.Title)
-	if title == "" || text == "" || kind == "" {
-		return raw, "", false
-	}
-	raw = sources.RawJob{SourceID: lastSegment(pageURL), URL: pageURL, ApplyURL: pageURL, Title: title, DescriptionHTML: webfetch.TextToHTML(text)}
-	return raw, "", true
+	return raw, "", false
 }
 
 func joinPlaces(ps []webfetch.PlaceLD) string {

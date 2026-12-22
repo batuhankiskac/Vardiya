@@ -156,7 +156,7 @@ func TestTodayCount(t *testing.T) {
 		interviewJob(base.Add(48 * time.Hour)),
 	}
 	jobs[1].ID = 9
-	if n := TodayCount(jobs, base); n != 1 {
+	if n := TodayCount(jobs, base, DefaultConfig()); n != 1 {
 		t.Fatalf("want 1, got %d", n)
 	}
 }

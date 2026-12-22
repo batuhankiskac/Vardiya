@@ -423,6 +423,9 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	// Stage 2: cheap local prefilter.
 	e.publish(func(p *model.MatchProgress) { p.Phase = "prefilter" })
 	res.Method = e.prefilter(ctx, prof, cands, cfg, at, &res)
+	if err := ctx.Err(); err != nil {
+		return res, err // stopped before anything was sent
+	}
 	for _, c := range cands {
 		c.method = res.Method
 	}
@@ -613,7 +616,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					// Keep the prefilter result for a failed rerank.
 					fail := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: pl.At,
 						Reasons: model.MatchReasons{Filter: c.filter, Method: c.method, Prefilter: c.pre}}
-					if !hasRank(c.row, pv) {
+					if !hasRank(c.row) {
 						_ = e.Store.SaveMatch(bg, c.row.Job.ID, fail)
 					}
 				} else {
@@ -653,11 +656,10 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 	e.publish(func(p *model.MatchProgress) { p.Current = "" })
 }
 
-// hasRank reports whether the job already has an LLM score for profile version
-// pv. A failed re-score must not replace it with the weaker prefilter result.
-func hasRank(r store.MatchRow, pv string) bool {
-	return r.Status == string(model.MatchRanked) && r.Profile == pv
-}
+// hasRank reports whether the job already has an LLM score, also one made with
+// an older profile (it stays marked as such). A failed re-score must not
+// replace it with the weaker prefilter result.
+func hasRank(r store.MatchRow) bool { return r.Status == string(model.MatchRanked) }
 
 // keepPrefiltered stores the local prefilter result of every rerank item still
 // pending after a fatal error, so those jobs do not stay unscored just because
@@ -673,7 +675,7 @@ func (e *Engine) keepPrefiltered(ctx context.Context, pv string, res *Result) {
 			continue
 		}
 		rows, err := e.Store.MatchRows(ctx, []int64{pl.JobID})
-		if err != nil || len(rows) == 0 || hasRank(rows[0], pv) {
+		if err != nil || len(rows) == 0 || hasRank(rows[0]) {
 			continue
 		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: pl.Pre, Profile: pv, At: pl.At,
@@ -741,6 +743,10 @@ func (e *Engine) Resume(ctx context.Context) (int, error) {
 
 func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, res *Result) {
 	for _, c := range top {
+		if hasRank(c.row) {
+			res.Skipped++
+			continue
+		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: c.pre, Profile: pv, At: at,
 			Reasons: model.MatchReasons{Filter: c.filter, Method: res.Method, Prefilter: c.pre}}
 		if err := e.Store.SaveMatch(ctx, c.row.Job.ID, rec); err == nil {

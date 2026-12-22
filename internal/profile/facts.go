@@ -201,7 +201,7 @@ func PromptText(p *Profile, now time.Time) string {
 			}
 			sb.WriteString("\n")
 		} else if gy, ok := GraduationYear(p); ok {
-			if e, _ := currentEducation(p, now); studying(e, now) {
+			if e, _ := CurrentEducation(p, now); studying(e, now) {
 				fmt.Fprintf(&sb, "Situation: currently a student, expected graduation %d\n", gy)
 			} else {
 				fmt.Fprintf(&sb, "Situation: graduated %d\n", gy)
@@ -471,9 +471,9 @@ func parseDate(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// studyEnd is the day an education entry is over. A month counts to its last
+// StudyEnd is the day an education entry is over. A month counts to its last
 // day; a bare year ends with the summer, before the next academic year.
-func studyEnd(s string) (time.Time, bool) {
+func StudyEnd(s string) (time.Time, bool) {
 	t, ok := parseDate(s)
 	switch {
 	case !ok:
@@ -490,12 +490,12 @@ func studying(e Education, now time.Time) bool {
 	if e.End == "" {
 		return e.Start != "" || e.ClassYear > 0
 	}
-	end, ok := studyEnd(e.End)
+	end, ok := StudyEnd(e.End)
 	return ok && !end.Before(now.AddDate(0, 0, -1))
 }
 
-// currentEducation is the ongoing (or latest ending) education entry.
-func currentEducation(p *Profile, now time.Time) (Education, bool) {
+// CurrentEducation is the ongoing (or latest ending) education entry.
+func CurrentEducation(p *Profile, now time.Time) (Education, bool) {
 	var best Education
 	var bestKey time.Time
 	found := false
@@ -522,12 +522,12 @@ func currentEducation(p *Profile, now time.Time) (Education, bool) {
 // After the end date there is none; else an explicit class_year wins, otherwise it is derived from the start date
 // assuming a September start (Turkish academic year).
 func ClassYearAt(p *Profile, now time.Time) (int, bool) {
-	e, ok := currentEducation(p, now)
+	e, ok := CurrentEducation(p, now)
 	if !ok {
 		return 0, false
 	}
 	if e.End != "" {
-		if end, ok := studyEnd(e.End); ok && end.Before(now.AddDate(0, 0, -1)) {
+		if end, ok := StudyEnd(e.End); ok && end.Before(now.AddDate(0, 0, -1)) {
 			return 0, false // already graduated
 		}
 	}
@@ -554,7 +554,7 @@ func ClassYearAt(p *Profile, now time.Time) (int, bool) {
 // ProgramYears is the length of the current degree in years (default 4;
 // master's degrees default to 2, an explicit start/end span wins).
 func ProgramYears(p *Profile, now time.Time) int {
-	e, ok := currentEducation(p, now)
+	e, ok := CurrentEducation(p, now)
 	if !ok {
 		return 4
 	}

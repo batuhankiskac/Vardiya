@@ -121,7 +121,7 @@ var (
 	reCurBefore = regexp.MustCompile(`(₺|\$|€|£|\b(tl|try|eur|euro|usd|gbp))\s*$`)
 
 	// rePayRhythm: how often pay is transferred, not the period of the amount.
-	rePayRhythm = regexp.MustCompile(`(paid|payable|payment)\s+(monthly|daily|yearly|annually|hourly)|(monthly|daily)\s+(payments?|instal\w*|paychecks?)|aylik\s+(olarak\s+)?(ode\w*|taksit\w*)`)
+	rePayRhythm = regexp.MustCompile(`(paid|payable|payment)\s+(monthly|weekly|daily|yearly|annually|hourly)|(monthly|daily)\s+(payments?|instal\w*|paychecks?)|aylik\s+(olarak\s+)?(ode\w*|taksit\w*)`)
 	// reAmountNext: the word leads a further amount ("(aylık 100.000 TL)").
 	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*(₺|\$|€|£)?\s*\d+[.,]?\d{3}`)
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign-?\s?on|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
@@ -213,6 +213,9 @@ func Parse(text string) (Result, bool) {
 	if period == "" && (cur == TRY || (lo+hi)/2 < 15000) {
 		// "€400 paid monthly": the rhythm is all there is.
 		period = nearestPeriod(f, first.start, end)
+		if period == Week && cur != TRY && (lo+hi)/2 < 100 {
+			period = "" // "$25 paid weekly" is an hourly rate
+		}
 	}
 	if period == "" {
 		period = guessPeriod(cur, (lo+hi)/2)

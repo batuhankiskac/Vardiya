@@ -99,7 +99,7 @@ func kindMatches(t Type, title string) bool {
 	f := textnorm.Fold(title)
 	switch t {
 	case TypeSummer:
-		return strings.Contains(f, "yaz") || strings.Contains(f, "summer")
+		return strings.Contains(" "+textnorm.Key(title)+" ", " yaz ") || strings.Contains(f, "summer")
 	case TypeLong, TypeTerm:
 		return strings.Contains(f, "uzun") || strings.Contains(f, "long") || strings.Contains(f, "donem")
 	case TypeMT:

@@ -669,7 +669,7 @@ func hasTechGroup(lx *Lexicon, h *hay, group string) bool {
 			continue
 		}
 		for _, sp := range termSpans(h.folded, t) {
-			if ambiguousTech[t] && !originalCapitalised(h.orig, h.folded, sp[0]) {
+			if ambiguousTech[t] && (!originalCapitalised(h.orig, h.folded, sp[0]) || strings.HasPrefix(string([]rune(h.folded)[sp[1]:]), "&")) { // "R&D"
 				continue
 			}
 			return true

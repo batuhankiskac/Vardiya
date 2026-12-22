@@ -220,17 +220,28 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 
 // TodayCount counts today's (local date) deadlines and next steps plus due
 // follow-ups: the "Bugün: N hatırlatma" figure.
-func TodayCount(jobs []model.TrackedJob, now time.Time) int {
+func TodayCount(jobs []model.TrackedJob, now time.Time, cfg Config) int {
 	y, m, d := now.Date()
+	today := func(t time.Time) bool {
+		ty, tm, td := t.In(now.Location()).Date()
+		return ty == y && tm == m && td == d
+	}
 	n := 0
-	for _, f := range tracker.FollowUpNotices(jobs, now) {
-		// "followup:<id>:<appliedAt>:<days>": due today only on the milestone's own date.
-		parts := strings.SplitN(f.Key, ":", 3)
-		i := strings.LastIndex(parts[2], ":")
-		days, _ := strconv.Atoi(parts[2][i+1:])
-		due := model.ParseTime(parts[2][:i]).Add(time.Duration(days) * 24 * time.Hour).In(now.Location())
-		if dy, dm, dd := due.Date(); dy == y && dm == m && dd == d {
-			n++
+	for _, j := range jobs {
+		applied := model.ParseTime(j.AppliedAt)
+		if j.State != model.StateApplied || applied.IsZero() || model.ParseTime(j.NextActionAt).After(now) {
+			continue
+		}
+		for _, days := range []int{tracker.FollowUpFirstDays, tracker.FollowUpSecondDays} {
+			due := applied.Add(time.Duration(days) * 24 * time.Hour).In(now.Location())
+			shown := due // later when it falls into the quiet hours
+			for i := 0; i < 96 && cfg.InQuiet(shown); i++ {
+				shown = shown.Add(15 * time.Minute)
+			}
+			if today(due) || today(shown) {
+				n++
+				break
+			}
 		}
 	}
 	for _, it := range tracker.Items(jobs) {
@@ -271,11 +282,11 @@ func (s *Scheduler) Tick(ctx context.Context) (sent, today int, err error) {
 	if err != nil {
 		return 0, 0, err
 	}
-	today = TodayCount(jobs, now)
 	cfg := DefaultConfig()
 	if s.Config != nil {
 		cfg = s.Config(ctx)
 	}
+	today = TodayCount(jobs, now, cfg)
 	if cfg.InQuiet(now) {
 		return 0, today, nil
 	}

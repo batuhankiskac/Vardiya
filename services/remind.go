@@ -169,7 +169,7 @@ func (s *RemindService) TodayCount(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return remind.TodayCount(jobs, time.Now()), nil
+	return remind.TodayCount(jobs, time.Now(), s.loadConfig(ctx)), nil
 }
 
 // Permission reports the notification permission state.

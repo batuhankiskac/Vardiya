@@ -354,32 +354,52 @@ var (
 func signalText(s string) (norm string, negated bool) {
 	kept := []string{" "}
 	declined := map[int]bool{}
-	for _, sent := range reSentenceEnd.Split(s, -1) {
+	positive := false // a real offer or invitation in this message
+	for i, sent := range reSentenceEnd.Split(s, -1) {
 		n := normWords(sent)
 		w := strings.Fields(n)
 		if len(w) == 0 || isBoilerplate(n, w) {
 			continue
 		}
 		no, offer := declines(w)
-		negated = negated || reNegated.MatchString(n) || no && !offer
-		if no && offer {
+		if reNegated.MatchString(n) {
+			no, offer = true, !strings.Contains(n, " davet ed")
+		}
+		if no && !offer {
+			negated = true
+		} else if no {
 			declined[len(kept)] = true
+		} else {
+			positive = positive || givesNow(n, i == 0)
 		}
 		kept = append(kept, n[1:])
 	}
-	norm = strings.Join(kept, "")
 	if len(declined) > 0 && !negated {
 		// "We are pleased to offer you the job. We cannot offer this role
-		// remotely.": next to an offer or an invitation it is a limit.
-		var rest strings.Builder
-		for i, n := range kept {
-			if !declined[i] {
-				rest.WriteString(n)
+		// remotely.": next to an offer or an invitation it is a limit, and it
+		// must not read as an offer itself.
+		if negated = !positive; positive {
+			for i := range kept {
+				if declined[i] {
+					kept[i] = ""
+				}
 			}
 		}
-		negated = !offerSignal(rest.String(), " ") && !interviewSignal(rest.String())
 	}
-	return norm, negated
+	return strings.Join(kept, ""), negated
+}
+
+// givesNow reports a sentence that makes an offer or an invitation, not one
+// that mentions an earlier one ("thank you for accepting our invitation").
+func givesNow(n string, subject bool) bool {
+	if !offerSignal(n, " ") && !interviewSignal(n) {
+		return false
+	}
+	w := strings.Fields(n)
+	if subject {
+		return !slices.Contains([]string{"re", "fw", "fwd", "ynt", "ilt"}, w[0])
+	}
+	return !hasWord(w, "thank", "tesekkur", "accepting", "attending") && !slices.Contains(w, "were") && !slices.Contains(w, "was")
 }
 
 func isConditional(norm string) bool {
@@ -485,8 +505,8 @@ func ifSelected(w []string) bool {
 
 // declines reports a negated offer or invitation: "we are not able at this
 // time to extend you an offer". Idioms ("couldn't be happier to", "can't wait
-// to") and a new clause end the search. offer: what is declined is named after
-// the verb "offer".
+// to") and a new clause end the search. offer: an offer is declined, which can
+// be a mere limit next to a real one.
 func declines(w []string) (no, offer bool) {
 	near := func(from int, word string) bool {
 		for j := from; j < len(w) && j <= from+5; j++ {
@@ -523,7 +543,7 @@ func declines(w []string) (no, offer bool) {
 				break scan
 			case "extend", "extending", "make", "making":
 				if near(j+1, "offer") {
-					return true, false
+					return true, true
 				}
 			case "offer", "offering":
 				if offersJob(w[j+1:]) {
@@ -556,8 +576,13 @@ func offersJob(w []string) bool {
 			break
 		}
 	}
+	for i, t := range w { // "interview feedback", "another interview time"
+		if t == "interview" && (i+1 == len(w) || !wordHasAny(w[i+1], "feedback", "date", "time", "slot", "expense", "question", "result")) {
+			return true
+		}
+	}
 	return !hasWord(w, "slot", "parking", "car", "visa", "sponsorship", "relocation", "accommodation", "housing") &&
-		hasWord(w, "position", "role", "job", "employment", "contract", "internship", "traineeship", "place", "spot", "seat", "opportunity", "offer", "interview", "consideration", "anything")
+		hasWord(w, "position", "role", "job", "employment", "contract", "internship", "traineeship", "place", "spot", "seat", "opportunity", "offer", "consideration", "anything")
 }
 
 // aboutOthers: the words before a negation make other candidates its subject
