@@ -52,7 +52,7 @@ type cliKind struct {
 	Native bool
 	// StripEnv lists environment variables removed from the child process
 	// because they would switch the CLI from the user's subscription login
-	// to pay-as-you-go API billing (or to another account).
+	// to pay-as-you-go API billing (or to another account), or approve tools.
 	StripEnv []string
 }
 
@@ -67,9 +67,10 @@ var cliKinds = map[Kind]cliKind{
 		StripEnv: []string{"GEMINI_API_KEY", "GOOGLE_API_KEY"}},
 	KindCLIGemini: {Name: "Gemini CLI", Binary: "gemini", Preset: "cli_gemini", Optional: true,
 		Unchecked: "llm.unchecked.notInstalled",
-		StripEnv:  []string{"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS"}},
+		StripEnv:  []string{"GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_APPLICATION_CREDENTIALS", "GEMINI_CLI_TRUST_WORKSPACE"}},
 	KindCLICopilot: {Name: "GitHub Copilot CLI", Binary: "copilot", Preset: "cli_copilot", Optional: true,
-		Unchecked: "llm.unchecked.notInstalled"},
+		Unchecked: "llm.unchecked.notInstalled",
+		StripEnv:  []string{"COPILOT_ALLOW_ALL", "COPILOT_ASSISTED_APPROVAL"}},
 	KindCLIQwen: {Name: "Qwen Code", Binary: "qwen", Preset: "cli_qwen", Optional: true,
 		Unchecked: "llm.unchecked.notInstalled",
 		StripEnv:  []string{"OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL"}},
@@ -312,8 +313,11 @@ func (c *CLI) run(ctx context.Context, dir string, stdin string, args ...string)
 	cmd := procutil.Quiet(exec.CommandContext(ctx, c.Path, args...))
 	cmd.Dir = dir
 	cmd.Env = c.env()
-	if c.K == KindCLIOpenCode {
+	switch c.K {
+	case KindCLIOpenCode:
 		cmd.Env = append(cmd.Env, openCodeConfig)
+	case KindCLIGemini:
+		cmd.Env = append(cmd.Env, geminiTrust)
 	}
 	cmd.WaitDelay = 3 * time.Second
 	if stdin != "" {

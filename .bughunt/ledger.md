@@ -566,6 +566,12 @@
 | DX-6 | doctext.go Docx | RES | The size limit held per page header, not for all of them | fixed (low) | internal/doctext/zz_bughunt_r24_test.go |
 | PT-7 | pdftext.go viaGoContext | RES | A few KB of PDF could unpack to a page that takes gigabytes of memory | fixed (low) | 4 MB per page, 32 MB per file; internal/pdftext/zz_bughunt_r24_test.go |
 | PR-1 | profile importcv.go ProposeFromCV | ERR | A CV is cut at 30,000 characters without telling the user | open question for the owner (low) | - |
+| SEC-13 | llm cli_more.go codex | SEC | Codex was started with more of its tools than the task needs (same class as the 0.9.1 fix) | fixed (high; details in the report to the owner) | internal/llm/zz_bughunt_r25_test.go; checked with the real program, 0.140, 0.154 and 0.179, against a local stand-in for the model |
+| SEC-14 | llm cli_more.go copilot, cli.go StripEnv | SEC | The same for GitHub Copilot CLI, and approval settings of the user's shell reached it | fixed (medium) | the same test file; real program, 1.0.45 and current |
+| SEC-15 | llm cli_more.go gemini, qwen | SEC | The same for Gemini CLI and Qwen Code; their plan mode already limited the damage | fixed (low) | the same test file; real programs, old and current versions |
+| LM-12 | llm cli_more.go gemini | CONTRACT | Gemini CLI refused every request: unattended it does not run in a folder it does not trust, and each request has its own new folder | fixed (medium) | the same test file; real program, 0.41 and current |
+| SEC-16 | llm cli_more.go agy | SEC | The program cannot be installed on the test machine and its reference page was not reachable, so what it offers the model is not checked | open question for the owner | needs a check with an installed agy |
+| R25-a | llm cli.go, cli_more.go claude, opencode, vibe, grok | SEC | The same class was looked for in the other four | rejected | all four are started with a list of what is left; opencode was also run (nothing offered); the other three were only read |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -629,6 +635,7 @@
 | Content trusted because the collector cleaned it, although a backup can bring it in | 1 | clean on read, right before it is rendered |
 | A size limit per part of an archive, none for the sum | 2 | Docx headers and footers, PDF pages |
 | A decoder that stops at the first bad byte, its error ignored | 1 | decodeBody; base64 keeps what came before |
+| Agent CLI started with its default tools | 5 (codex, copilot, qwen, gemini, opencode in round 20) | every adapter names what is left or switches all off; a new adapter needs the same test |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -683,6 +690,7 @@ The third hunt was stopped by the owner after round 21, not by the stop rule: ro
 | 22 | round 21 diff: mails, pay, fees, countries, search, import checks | 7 | 5 | 1 (1 more open, low) | 4 medium | main only |
 | 23 | frontend: all screens read once, real app in server mode; round 21 frontend fixes | 5 | 4 | 1 | 1 high, 1 medium | 1 reviewer + main |
 | 24 | CV parsers (DOCX, PDF, text), MIME parsing, quoted history, links in mails | 11 | 10 | 0 (1 open question) | 1 high, 3 medium | 1 reviewer + main |
+| 25 | every LLM provider that runs as a process; codex, copilot, qwen, gemini and opencode with the real programs | 6 | 4 | 1 (1 open question) | 1 high, 2 medium | main only |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
