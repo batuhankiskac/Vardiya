@@ -97,7 +97,11 @@ var (
 
 	// reOther: currencies we cannot place (CAD, PLN, "CA$" ...): such text is
 	// rejected rather than read as dollars.
-	reOther = regexp.MustCompile(`\b(cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp)\b|\b(ca|au|nz|mx|hk|s|r|us)\$`)
+	reOther = regexp.MustCompile(`\b(cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp)\b|\b(ca|c|au|a|nz|mx|hk|nt|s|r)\$|\d\s*(zl|zł|kc|kč)`)
+	// reForeign, on the unfolded text: any other currency sign, or the code of
+	// any other currency beside a number ("15000 SAR"). Without it the amount
+	// would be read as lira.
+	reForeign = regexp.MustCompile(`[^\P{Sc}$€£₺]|\d ?[kK]?\s?(` + isoOther + `)\b|\b(` + isoOther + `)\s?\d`)
 
 	reNet   = regexp.MustCompile(`\bnet\b|\bnetto\b`)
 	reGross = regexp.MustCompile(`\bbrut\b|\bgross\b`)
@@ -148,7 +152,12 @@ var (
 	rePayBefore = regexp.MustCompile(`\b(maas(i|imiz)?|salary|base( pay)?)(\s+(range|araligi|miktari|is|of|from|net|brut|gross|aylik|yillik))*\s*[:=(]?\s*[₺$€£]?\s*$`)
 	rePayAfter  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b)?\s*base\b`)
 	// reBudget: "$500 home office budget".
-	reBudget = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*([a-z]+\s+){0,3}(budget|credit|reimbursement|butcesi|destegi|yardimi)\b`)
+	reBudget = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(([a-z]+\s+){0,3})(budget|credit|reimbursement|(car|housing|travel|relocation) allowance|bonus\w*|butcesi|destegi|yardimi|ikramiye(si)?)\b`)
+	// reBudgetBefore: "a home office budget of $500", "Bayram ikramiyesi 5.000 TL".
+	reBudgetBefore = regexp.MustCompile(`\b(budget|credit|reimbursement|(car|housing|travel|relocation) allowance|bonus\w*|butcesi|destegi|yardimi|ikramiye(si)?)\s*(of\b|[:=(])?\s*[₺$€£]?\s*$`)
+	// rePayWord between amount and budget: the amount is the pay ("$120,000
+	// salary plus learning budget").
+	rePayWord = regexp.MustCompile(`\b(maas\w*|ucret\w*|salary|base|pay|per|a|an|net|brut|gross|ve|and|with|plus|arti|to|or|ile)\b`)
 	// reApart: what stands behind it is a further statement.
 	reApart   = regexp.MustCompile(`[,;.+\d]|\b(ve|and|with|plus|arti)\b`)
 	reBillion = regexp.MustCompile(`^\s*(b|bn|billion|milyar)\b`)
@@ -157,18 +166,31 @@ var (
 	reCountAfter = regexp.MustCompile(`^\s*(maas|ay|yil|sene|hafta|kisi|adet|saat|gun)\b`)
 )
 
+const isoOther = `AED|AFN|AMD|AZN|BAM|BDT|BHD|BOB|BYN|CLP|CRC|DOP|DZD|ETB|GEL|GHS|GTQ|HKD|IQD|IRR|ISK|JOD|KES|KGS|KWD|KZT|LBP|LKR|LYD|MAD|MDL|MKD|MMK|MYR|NPR|OMR|PAB|PEN|PKR|PYG|QAR|RSD|RUB|SAR|SYP|THB|TJS|TMT|TND|TWD|TZS|UGX|UYU|UZS|VND|XAF|XOF`
+
+// maxText bounds what Parse reads: its cost grows with the square of the length.
+const maxText = 2000
+
 // Parse reads one pay statement. ok is false when no amount can be read.
 func Parse(text string) (Result, bool) {
-	f := textnorm.Fold(strings.TrimSpace(text))
+	text = strings.TrimSpace(text)
+	if len(text) > maxText {
+		text = strings.ToValidUTF8(text[:maxText], "")
+	}
+	f := textnorm.Fold(text)
 	if f == "" {
 		return Result{}, false
 	}
-	if m := reOther.FindStringSubmatch(f); m != nil && m[2] != "us" {
+	f = strings.NewReplacer("us$", "$", "brutto", "brut", "netto", "net").Replace(f)
+	if reOther.MatchString(f) {
 		return Result{}, false
 	}
 	net := netFlag(f)
 
 	cur, hasCur := currency(f)
+	if !hasCur && reForeign.MatchString(text) {
+		return Result{}, false
+	}
 	if hasCur { // "52 500 €": a space between the thousands
 		f = reSpaceNum.ReplaceAllStringFunc(f, func(s string) string { return strings.Join(strings.Fields(s), "") })
 	}
@@ -192,6 +214,9 @@ func Parse(text string) (Result, bool) {
 		return Result{}, false
 	}
 	at := payToken(f, toks, hasCur)
+	if at < 0 {
+		return Result{}, false // only perks: "$2,000 referral bonus"
+	}
 	first := toks[at]
 	if reCapPre.MatchString(f[:first.start]) || reCapPost.MatchString(f[first.end:]) {
 		return Result{}, false // only an upper bound: not a usable figure
@@ -383,7 +408,7 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 	// nothing else in the text can be.
 	// A perk with "included" ("45.000 TL yemek dahil") comes second.
 	var all, pay, incl []int
-	var other []int // everything but a sign-on bonus
+	var other, budget []int // other: everything but a sign-on bonus
 	bonus := -1
 	hasPay, hasIncl := false, false
 	for i, t := range toks {
@@ -399,12 +424,14 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 		other = append(other, i)
 		switch {
 		case rePerkBefore.MatchString(f[:t.start]):
-		case m == nil && !reBudget.MatchString(f[t.end:]):
+		case reBudgetBefore.MatchString(f[:t.start]), m == nil && isBudget(f[t.end:]):
+			budget = append(budget, i)
+		case m == nil:
 			pay = append(pay, i)
 			hasPay = hasPay || large(t) || near(t)
 		case m != nil && reIncluded.MatchString(f[t.end+m[1]:]):
 			incl = append(incl, i)
-			hasIncl = hasIncl || large(t)
+			hasIncl = hasIncl || large(t) || near(t)
 		}
 	}
 	if !hasPay {
@@ -412,7 +439,11 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 		case hasIncl:
 			pay = incl
 		case slices.ContainsFunc(other, func(i int) bool { return near(toks[i]) }):
-			pay = other
+			// "42.000 TL yemek yol" is pay, "4.000 TL yemek kartı" is not.
+			pay = slices.DeleteFunc(other, func(i int) bool { return slices.Contains(budget, i) || !perkPays(f, toks[i]) })
+			if len(pay) == 0 {
+				return -1
+			}
 		default:
 			pay = all
 		}
@@ -436,6 +467,23 @@ func payToken(f string, toks []numTok, hasCur bool) int {
 		at--
 	}
 	return at
+}
+
+// perkPays reports an amount that is large enough for pay although a perk is
+// all it is called: well under the minimum wage, well over any meal card.
+func perkPays(f string, t numTok) bool {
+	cur, least := currencyAt(f, t.start, t.end), 1000.0
+	if cur == TRY {
+		least = 15000
+	}
+	return ToMonthly(t.value, nearestPeriod(f, t.start, t.end, cur, t.value)) >= least
+}
+
+// isBudget reports whether the text after an amount calls it a budget, a
+// bonus or a grant.
+func isBudget(after string) bool {
+	m := reBudget.FindStringSubmatch(after)
+	return m != nil && !rePayWord.MatchString(m[3]) && !reIncluded.MatchString(after[len(m[0]):])
 }
 
 // guessPeriod covers statements without a period word. Turkish pay is

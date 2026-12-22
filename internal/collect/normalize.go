@@ -387,12 +387,16 @@ func countryAfter(location, city string) (name, country string) {
 // rePlacePrefix: words before a city that are no part of its name.
 var rePlacePrefix = regexp.MustCompile(`^(office|greater|central|downtown|remote|hybrid|onsite|near|in|city of|metro|north|south|east|west)\b`)
 
+// reWorkMode: the work mode written before or after a country.
+var reWorkMode = regexp.MustCompile(`^(fully )?(remote|hybrid|uzaktan|hibrit)( (in|within|from))?:?( the)? |,? (remote|hybrid|only|based)$`)
+
 // countryIn finds a country name in folded location text.
 func countryIn(fl string) string {
 	for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
 		return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
 	}) {
-		if cc, ok := countryNames[strings.TrimSpace(part)]; ok && len(strings.TrimSpace(part)) > 2 {
+		// "Remote - US", "US Remote", "Remote in Canada"
+		if cc, ok := countryNames[reWorkMode.ReplaceAllString(strings.TrimSpace(part), "")]; ok {
 			return cc
 		}
 	}

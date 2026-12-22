@@ -242,7 +242,14 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	}
 	words, signed := splitSigned(f.Query)
 	for _, w := range signed {
-		where = append(where, "(instr(vardiya_fold(j.title), ?) > 0 OR instr(vardiya_fold(j.company), ?) > 0 OR instr(vardiya_fold(j.description_text), ?) > 0)")
+		// jobs_fts holds the folded text. Its index leaves only the postings with
+		// the word itself to be read; folding every description takes seconds.
+		word := ""
+		if k := textnorm.Key(w); k != "" {
+			word = "jobs_fts MATCH ? AND "
+			args = append(args, `"`+k+`"`)
+		}
+		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE "+word+"(instr(title, ?) > 0 OR instr(company, ?) > 0 OR instr(description_text, ?) > 0))")
 		args = append(args, w, w, w)
 	}
 	if q := FTSQuery(words); q != "" {
@@ -332,7 +339,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 
 	facet := func(dim, col, labelCol string) ([]model.FacetCount, error) {
 		w, a := buildWhere(f, dim)
-		q := `SELECT ` + col + `, ` + labelCol + `, COUNT(*) FROM jobs j WHERE ` + w + ` AND ` + col + ` <> '' GROUP BY ` + col + ` ORDER BY COUNT(*) DESC, ` + labelCol + ` COLLATE NOCASE`
+		// "+" keeps SQLite off the one-column indexes, which would read every row.
+		q := `SELECT ` + col + `, ` + labelCol + `, COUNT(*) FROM jobs j WHERE ` + w + ` AND ` + col + ` <> '' GROUP BY +` + col + ` ORDER BY COUNT(*) DESC, ` + labelCol + ` COLLATE NOCASE`
 		rows, err := tx.QueryContext(ctx, q, a...)
 		if err != nil {
 			return nil, err

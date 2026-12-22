@@ -89,8 +89,21 @@ const (
 type prepared struct {
 	job     Job
 	title   map[string]bool
-	desc    map[string]bool
 	company []string
+	desc    map[string]bool // see shingles
+	hasDesc bool
+}
+
+// shingles are built when a pair first needs them: keeping them for every
+// posting takes a gigabyte on a large store.
+func (p *prepared) shingles() map[string]bool {
+	if !p.hasDesc {
+		p.hasDesc = true
+		if len(p.job.Description) >= minDescLen {
+			p.desc = shingles(p.job.Description)
+		}
+	}
+	return p.desc
 }
 
 // FindDuplicates groups likely duplicates across sources: same company and
@@ -107,9 +120,6 @@ func FindDuplicates(jobs []Job) map[int64]int64 {
 			continue
 		}
 		p := &prepared{job: j, title: tokenSet(j.Title), company: toks}
-		if len(j.Description) >= minDescLen {
-			p.desc = shingles(j.Description)
-		}
 		buckets[toks[0]] = append(buckets[toks[0]], p)
 	}
 	parent := map[int64]int64{}
@@ -174,7 +184,7 @@ func likelyDuplicate(a, b *prepared) bool {
 	if ts >= titleStrict {
 		return true
 	}
-	return ts >= titleLoose && jaccard(a.desc, b.desc) >= descSimilar
+	return ts >= titleLoose && jaccard(a.shingles(), b.shingles()) >= descSimilar
 }
 
 // DuplicateDetail is the UI explanation of a duplicate flag.

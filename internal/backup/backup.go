@@ -725,6 +725,12 @@ func keepMachine(staged, live string) error {
 	}
 	defer db.Close()
 	var n int
+	// The app creates neither; one in the archive could undo the changes below.
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger', 'view')`).Scan(&n); err != nil {
+		return err
+	} else if n > 0 {
+		return i18n.NewError("backup.theDatabaseInTheBackup2")
+	}
 	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'settings'`).Scan(&n); err != nil {
 		return err
 	}
@@ -735,6 +741,10 @@ func keepMachine(staged, live string) error {
 	}
 	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'providers'`).Scan(&n); err != nil || n == 0 {
 		return err // older than the providers
+	}
+	// The key store keeps the mailbox password under such a name.
+	if _, err := db.Exec(`DELETE FROM providers WHERE id LIKE 'email-imap-%'`); err != nil {
+		return err
 	}
 	if _, err := db.Exec(`UPDATE providers SET cli_path = ''`); err != nil {
 		return err

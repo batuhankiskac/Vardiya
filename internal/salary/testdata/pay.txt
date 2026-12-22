@@ -578,3 +578,441 @@ none|1.000 TL'ye varan yemek kartı
 45000 TRY month|45.000 TL ve 50.000 TL prim
 45000 TRY month|Haftada 6 gün ve 45.000 TL
 120000 USD year|$120,000 per year and $150,000 bonus
+
+# --- Round 21: everyday texts, written before the code was read ---
+42000-48000 TRY month net|42.000 - 48.000 TL net
+38500 TRY month net|38.500 TL net maaş + yol + yemek
+55000 TRY month|55.000 TL maaş
+60000-75000 TRY month|60.000 TL - 75.000 TL
+45000 TRY month net|aylık net 45.000 TL maaş
+28075.5 TRY month net|Asgari ücret
+28075.5 TRY month net|asgari ücret + prim
+28075.5 TRY month net|Asgari ücret + yol + yemek kartı
+65000 TRY month gross|65.000 TL brüt
+80000-100000 TRY month gross|Brüt 80.000 - 100.000 TL/ay
+35000 TRY month|35 bin TL maaş + SGK
+50000-60000 TRY month net|50-60 bin TL net
+40000 TRY month|Maaş: 40.000₺
+47500 TRY month net|Ele geçen net ücret 47.500 TL
+1500 TRY day|Günlük 1.500 TL yevmiye
+1800 TRY day net|günlük net 1800 TL
+200 TRY hour|Saatlik ücret 200 TL
+175-225 TRY hour|saatlik 175-225 TL
+12000 TRY week|Haftalık 12.000 TL
+45000 TRY month|45.000 TL sabit maaş + satış primi
+30000 TRY month|30.000 TL maaş + %5 prim
+none|Prim + maaş
+none|Ücret görüşmede belirlenecektir
+none|Dolgun ücret
+none|Maaş + ticket + yol
+52000 TRY month|Maaş 52.000 TL olup yemek firmamıza aittir
+40000 TRY month|40000 TL + yemek kartı (günlük 300 TL)
+36000 TRY month net|Net 36.000 TL + 6.000 TL yemek kartı
+15000 TRY month|Staj ücreti aylık 15.000 TL
+45000 TRY month|45.000,00 TL
+70000-90000 TRY month|70.000 – 90.000 TRY
+58000 TRY month|58.000 TL / ay
+48000 TRY month net|48.000 TL (net)
+33030 TRY month gross|Brüt 33.030 TL
+43000 TRY month net|Garson: 43.000 TL net maaş + bahşiş
+46000-52000 TRY month|46.000 ile 52.000 TL arasında
+55000 TRY month|55 bin lira maaş
+62000 TRY month|Maaş: 62.000 TL + Özel sağlık sigortası
+41000 TRY month|Aylık 41.000 TL + 2 öğün yemek + servis
+39000 TRY month|haftada 6 gün, 39.000 TL maaş
+35000-40000 TRY month|35-40 bin arası maaş
+120000 TRY month|120.000 TL aylık ücret
+90000 TRY month net|Tır şoförü 90.000 TL net + harcırah
+2500 TRY day|Günlük yevmiye 2500 TL, haftalık ödeme
+180 TRY hour|part time saatlik 180 TL
+250 TRY hour net|Saat ücreti net 250 TL
+48000-60000 TRY month|Maaş aralığı: 48.000-60.000 TL
+75000 TRY month|75.000 TL maaş + şirket aracı
+none|Rekabetçi maaş ve yan haklar
+none|Maaş beklentinizi belirtiniz
+44000 TRY month|44.000 TL maaş, 09:00-18:00 mesai
+37500 TRY month|Maaş 37.500 TL, hafta sonu tatil
+51000 TRY month|51.000 TL + fazla mesai ücreti
+49000 TRY month|Başlangıç ücreti 49.000 TL'dir.
+42500 TRY month net|42.500 net
+33000 TRY month|33.000 TL maaş, SGK, 14 gün yıllık izin
+100000-140000 TRY month gross|100.000-140.000 TL brüt aylık
+45000 TRY month|45.000 TL maaş + 3 ayda bir ikramiye
+38000 TRY month|Kasiyer maaşı 38.000 TL + multinet
+85000 TRY month|85.000₺ maaş
+64000 TRY month|64.000 TL maaş + 8.000 TL yemek + 4.000 TL yol
+32000-36000 TRY month|32.000/36.000 TL
+47000 TRY month|47.000 TL (aylık)
+none|18-35 yaş arası
+none|En az 2 yıl deneyimli
+40000 TRY month|40.000 TL maaş verilecektir, konaklama ücretsizdir.
+72000 TRY month net|Net maaş: 72.000 TL + 13. maaş
+95000 TRY month|95.000 TL (tecrübeye göre)
+53000 TRY month|Vardiyalı çalışma 53.000 TL
+none|20.000 TL'ye varan prim
+none|5.000 TL hoş geldin bonusu
+56000 TRY month|56.000 TL maaş ve 10.000 TL'ye varan prim imkanı
+3000 TRY day|Kurye: günlük 3.000 TL kazanç
+none|Aylık 80.000 TL'ye varan kazanç
+43500 TRY month|43.500 TL maaş + resmi tatil mesaileri
+31000 TRY month|Ücret: 31.000 TL (stajyer)
+60000 TRY month|60.000 TL + prim + araç + telefon + laptop
+10000 TRY month|Aylık 10.000 TL burs
+48000 TRY month|Aşçı yardımcısı 48.000 TL, lojman mevcut
+46000 TRY month|AYLIK 46.000 TL MAAŞ + YEMEK + SERVİS
+59000 TRY month net|59.000 TL NET ÜCRET
+1200000 TRY year gross|Yıllık brüt 1.200.000 TL
+57000 TRY month|57.000 TL maaş, yılda 4 maaş ikramiye
+68000 TRY month|Maaş 68.000 TL - ayda 2 gün evden çalışma
+37000 TRY month|37.000 maaş + yol + yemek
+41500 TRY month net|41.500 TL net ele geçecek
+50000 TRY month|50.000 TL maaş; ödemeler ayın 5'inde yapılır
+38000-42000 TRY month|38.000 TL ila 42.000 TL
+2000-2500 EUR month net|2.000 - 2.500 € net maaş
+1500 USD month|Aylık 1.500 USD
+4000 USD month|4000$ aylık maaş
+120000-160000 USD year|$120K – $160K
+150000-190000 USD year|$150K – $190K • Offers Equity
+95000-115000 EUR year|€95K – €115K
+70000-85000 GBP year|£70K – £85K • 0.1% – 0.25%
+180000-230000 USD year|$180K – $230K • Offers Equity • Offers Bonus
+110000-135000 USD year|$110,000 - $135,000 a year
+22-27 USD hour|$22 - $27 an hour
+18.5 USD hour|$18.50 per hour
+24 USD hour|$24.00/hr
+85000 USD year|$85,000/year
+60000-80000 USD year|60000–80000 USD year
+95000-120000 USD year|95000–120000 USD per-year-salary
+40000-55000 EUR year|40000–55000 EUR year
+3000-4000 EUR month|3000–4000 EUR month
+100000-130000 USD year|USD 100,000 - 130,000
+55000-65000 EUR year|€55,000 - €65,000 per year
+45000 GBP year|£45,000 per annum
+32000-36000 GBP year|£32,000 - £36,000 p.a.
+450-550 GBP day|£450 - £550 per day
+50-70 USD hour|$50-$70/hour
+80000-100000 USD year|$80k-$100k
+80000-100000 USD year|80k - 100k USD
+90000 USD year|90k USD
+none|Competitive salary
+none|DOE
+none|up to $5,000 signing bonus
+130000-170000 USD year|The base salary range for this role is $130,000 - $170,000 per year
+142000-213000 USD year|The annual US base salary range for this full-time position is $142,000-$213,000 + bonus + equity
+105000-125000 USD year|Salary range: $105,000 to $125,000 annually
+35 EUR hour|€35 per hour
+600 EUR day|600€/day
+2800 EUR month gross|€2,800 gross per month
+3500-4500 EUR month gross|3.500 - 4.500 € brutto pro Monat
+52000 EUR year gross|52.000 € brutto/Jahr
+1200 EUR month|Monthly stipend of €1,200
+none|Unpaid
+1000 USD month|Internship stipend: $1,000/month
+30-40 USD hour|$30 – $40 per hour • Offers Bonus
+75000-90000 USD year|$75,000.00 - $90,000.00 per year
+115000 USD year|$115,000 base
+none|$2,000 referral bonus
+65000 USD year|Starting at $65,000 per year
+2500-3500 USD month|$2,500 - $3,500 per month
+1000-2000 USD month|$1000-$2000 monthly
+800 USD week|$800 per week
+1500-1900 USD week|$1,500 - $1,900 weekly
+60-75 EUR hour|60 - 75 EUR per hour
+none|CHF 100,000 - 120,000
+none|₹12,00,000 - ₹18,00,000 a year
+none|PLN 18,000 - 24,000 per month
+none|CA$90K – CA$120K
+40000-60000 USD year|40,000 - 60,000 USD/year
+70000-90000 USD year|$70,000 - $90,000 USD
+125000 USD year|125,000 USD annually
+28-32 USD hour|Pay: $28-$32/hr DOE
+20 USD hour|$20/hr + tips
+17 USD hour|From $17.00 an hour
+48000-52000 USD year|$48K-$52K/yr
+100000-150000 USD year|$100k - $150k + equity
+55000 GBP year|£55k + bonus
+40000-50000 GBP year|£40k - £50k DOE
+90000-120000 EUR year gross|90.000 - 120.000 EUR brutto jährlich
+5000 USD month|$5k/month
+6000-8000 USD month|$6k-$8k/mo
+160000-200000 USD year|Base pay: $160,000–$200,000, plus 15% annual bonus
+98000-131000 USD year|US pay range $98,000—$131,000 USD
+174000-261000 USD year|The pay range for this role is: 174,000 - 261,000 USD per year (Remote - United States)
+45 USD hour|45 USD/hour
+30000 USD year|$30,000 yearly, fully remote
+77000-92000 USD year|$77,000 - $92,000 per year, 401(k) with 4% match
+50000-60000 EUR year|50-60k EUR
+50000-60000 EUR year|€50-60k
+60000-72000 EUR year gross|60.000€ - 72.000€ gross annual salary
+100 USD hour|$100/hr contract, 20 hours per week
+19-21 USD hour|$19.00 - $21.00 per hour, paid weekly
+45000-55000 USD year|Salary: 45,000–55,000 USD, 25 days of PTO
+none|$10B company
+none|Series B, $45M raised
+140000 USD year|Salary: $140,000, 4 weeks vacation
+10000 USD month|$10,000 per month
+50000-60000 TRY month|50.000 TL - 60.000 TL aylık maaş + performans primi
+67000 TRY month|Maaş: 67.000 TL. Yemek: 7.500 TL Sodexo
+29000 TRY month|29.000 TL maaş, yarı zamanlı
+400 TRY hour|Saatlik 400 TL, haftada 10 saat
+45000 TRY month net|SGK + 45.000 TL net maaş + yemek + yol ücreti
+50000 TRY month|50.000 TL maaş + yıllık 1 ikramiye
+61000 TRY month|61000TL
+61500 TRY month|61.500TL+yemek
+43000-45000 TRY month|43.000TL-45.000TL maaş
+110000 TRY month net|Net 110.000 TL ücret, ayda 2 nöbet
+1750 TRY day|1.750 TL günlük, SGK'lı
+88000 TRY month|İşe giriş maaşı 88.000 TL, 3 ay sonra zam
+none|Yıllık 25.000 TL eğitim bütçesi
+none|Aylık 4.000 TL yemek kartı
+34000 TRY month|34.000 TL maaş + part-time ek mesai
+26000-30000 TRY month|26.000 TL - 30.000 TL (yarı zamanlı)
+28075.5 TRY month net|asgari ücret, sgk, servis
+74000 TRY month|Kıdemli usta 74.000 TL
+40000-45000 TRY month|40.000 - 45.000 TL maaş + yemek (aylık 5.000 TL)
+78000 TRY month|78.000 TL maaş + konaklama
+2000 TRY day|2000 TL/gün
+220 TRY hour|220 TL/saat
+105000 USD year|$105k base + 20% bonus
+85000-110000 USD year|Compensation: $85,000 to $110,000 DOE
+23 USD hour|Hourly rate: $23
+2200 EUR month net|2.200 euro net
+33000-38000 EUR year|€33,000 to €38,000 per annum depending on experience
+55000-65000 TRY month|Aylık 55.000 TL ile 65.000 TL arası kazanç
+66000 TRY month|66.000 TL + SSK + AGİ
+44500 TRY month net|44.500 TL net + yol + yemek + SGK
+36500 TRY month|36.500 TL maaş, vardiyalı çalışma
+50000-55000 TRY month net|50.000 TL - 55.000 TL net maaş
+28075.5 TRY month net|Asgari ücret + satış primi + yemek
+28075.5 TRY month net|asgari ücret ve yol yardımı
+70000 TRY month|Aylık ücret: 70.000 TL
+85000-95000 TRY month gross|85.000 - 95.000 TL brüt maaş
+45000-50000 TRY month|45-50 bin TL maaş + yan haklar
+1600 TRY day|Günlük 1.600 TL, haftalık ödeme yapılır
+1400 TRY day net|1.400 TL net yevmiye
+190 TRY hour|Saatlik 190 TL + yemek
+250-300 TRY hour|Saat ücreti 250-300 TL arasındadır
+none|Maaş: Görüşülecek
+none|Yüksek kazanç ve prim fırsatı
+none|Maaş + SGK + prim + yemek kartı
+none|Haftada 5 gün, 09:00 - 18:00
+42000 TRY month net|Net maaş 42.000 TL ve sınırsız prim
+39500 TRY month|39.500 TL maaş + aylık 4.500 TL Ticket
+51500 TRY month|51.500 TL + özel sağlık sigortası + servis
+80000 TRY month|80.000 TL maaş + lojman + araç tahsisi
+17500 TRY month|Zorunlu staj, aylık 17.500 TL
+33500 TRY month|33.500 TL sabit maaş ve ciro primi
+63000 TRY month net|Eline net 63.000 TL geçecek
+47250 TRY month|47.250 TL maaş
+49000-53000 TRY month|49.000 TL ile 53.000 TL arası maaş
+100000 TRY month|100.000 TL maaş (3 yıl deneyimli)
+58000 TRY month|58.000 TL maaş, 6 ayda bir zam
+75000 TRY month|Maaş 75.000 TL, performansa bağlı yıllık bonus
+41000 TRY month net|41.000 TL net, maaşlar ayın 1'inde ödenir
+55000 TRY month|55.000 TL maaş + 5.000 TL kira yardımı
+38000 TRY month|38.000 TL maaş ve 5.000 TL yemek kartı
+12500 TRY week|Haftalık ücret 12.500 TL
+none|Prim: 15.000 TL'ye kadar
+46000 TRY month|46.000 TL + mesai + prim
+1500000 TRY year gross|1.500.000 TL brüt yıllık
+40000 TRY month|40.000 lira maaş + konaklama + 3 öğün yemek
+65000 TRY month|65 bin TL
+43000 TRY month|Maaş 43.000 TL + yıllık 14 gün izin
+none|En az 5 yıl deneyim, dolgun maaş
+52000 TRY month|52.000 TL maaş, 2 maaş bayram ikramiyesi
+48500 TRY month|Garson maaşı 48.500 TL + tip
+60000-70000 TRY month|60.000-70.000 TL + yemek kartı (6.000 TL)
+35000 TRY month|İlk ay 35.000 TL maaş
+2200 TRY day|Moto kurye günlük 2.200 TL
+none|2.500 TL yol yardımı ve yemek kartı
+56500 TRY month|Mağaza müdürü 56.500 TL maaş + ciro primi
+69000 TRY month net|69.000 NET MAAŞ + PRİM
+1800 EUR month net|1.800 € net + konaklama
+3000 USD month|Aylık 3.000 dolar maaş
+45000 TRY month|45.000 TL maaş, saat 08:00-17:00
+130000-155000 USD year|$130K – $155K • Offers Equity
+90000-120000 GBP year|£90K – £120K
+65000-80000 EUR year|€65K – €80K • Offers Bonus
+120000-145000 USD year|$120,000 - $145,000 per year
+23-28 USD hour|$23.00 - $28.00 per hour
+19.75 USD hour|$19.75 an hour
+70000-95000 USD year|70000–95000 USD per-year-salary
+35-50 USD hour|35–50 USD per-hour-wage
+none|250000–350000 PLN year
+none|90000–130000 CAD year
+none|S$5,000 - S$7,000 per month
+none|£ Competitive
+38000 GBP year|£38,000 per year plus pension
+27000-30000 GBP year|£27,000 to £30,000 per annum
+400 GBP day|£400/day outside IR35
+13.5 GBP hour|£13.50 p/h
+150000-185000 USD year|Our salary range for this role is $150,000–$185,000 plus equity and benefits
+165000 USD year|Base salary of $165,000 plus 10% target bonus
+110000-140000 USD year|The expected base pay for this position is $110,000 to $140,000 annually
+none|Compensation depends on experience and location
+none|$3,000 relocation bonus
+95000-125000 USD year|$95,000 - $125,000, 401(k), 20 days PTO
+60 USD hour|$60/hour, 6-month contract
+2000-3000 USD month|$2,000 - $3,000 USD per month
+4500 USD month|$4,500/month, fully remote
+50000-70000 USD year|$50k - $70k DOE
+100000-130000 EUR year|100k-130k EUR per year
+58000 EUR year gross|58.000 € brutto pro Jahr
+42000-48000 EUR year gross|€42.000 - €48.000 gross per year
+2600-3100 EUR month gross|€2,600 – €3,100 gross a month
+15 EUR hour|15 € pro Stunde
+950 EUR month|Internship compensation: €950 per month
+25 USD hour|$25 per hour, up to 30 hours a week
+850 USD week|$850/week plus housing
+16-18 USD hour|$16 - $18/hr plus tips
+200000-240000 USD year|$200k–$240k base + 0.5% equity
+78000 USD year|Annual salary: $78,000
+78500-101500 USD year|$78,500.00 - $101,500.00 annually
+55000 USD year|$55,000 salary with $5,000 sign-on bonus
+80000 USD year|$80,000 a year, 4-day work week
+140000-160000 USD year|USD 140k - 160k
+none|$25M Series A
+30 USD hour|$30 per hour (W2)
+105000 USD year|$105,000 per year + annual bonus
+47000 USD year|$47,000/yr, paid bi-weekly
+90000-110000 USD year|$90,000 to $110,000 depending on location
+1200-1500 USD month|1200-1500 USD monthly, part-time
+72000-88000 USD year|Pay range: $72,000 - $88,000 (exempt)
+45-55 EUR hour|€45-55 per hour, freelance
+125000 USD year|$125,000 base salary and a $20,000 annual bonus
+
+# --- Round 21: perks, budgets, other currencies ---
+50000 TRY month|50.000 TL maaş ve 5.000 TL eğitim desteği
+50000 TRY month|50.000 TL maaş ve eğitim desteği 5.000 TL
+120000 USD year|$120,000 plus home office budget of $500
+120000 USD year|$120,000 salary plus learning budget ($2,000)
+120000 USD year|$120,000 with a yearly learning budget of $2,000
+60000 EUR year|60.000 € plus Weiterbildung budget 1.000 €
+150000 USD year|$150,000 salary with $5,000 education credit
+50000 TRY month|50.000 TL maaş ve aylık yemek desteği 4.000 TL
+45000 TRY month|45.000 TL maaş artı yol yardımı 2.000 TL
+90000-110000 USD year|$90,000 - $110,000 salary and wellness credit of $50 per month
+40000 TRY month|Maaş 40.000 TL, eğitim desteği 5.000 TL
+70000 USD year|$70,000 base salary, $10,000 bonus
+70000 USD year|Base $70,000, OTE $100,000
+42000 TRY month|42.000 TL yemek + servis
+42000 TRY month|42.000 TL yol yemek dahil
+none|3.000 TL yemek kartı + servis
+none|$1,000 annual learning budget
+none|£500 referral bonus
+none|Bayram ikramiyesi 5.000 TL
+none|10.000 TL ikramiye
+none|Evlilik yardımı 10.000 TL
+25000 TRY month|25.000 TL maaş, part time, günde 5 saat
+2500 USD month|$2,500 a month plus commission
+60000 TRY month|Taban maaş 60.000 TL + hakediş
+40000 TRY month|40.000 TL maaş + günlük 350 TL yemek ücreti
+40000 TRY month|40.000 TL maaş, günlük yemek 350 TL
+18 GBP hour|£18 per hour, 37.5 hours a week
+12.21-14 GBP hour|£12.21 - £14.00 per hour
+30000 GBP year|£30,000 a year, 28 days holiday
+40000 GBP year|£40,000 to be reviewed after 6 months
+1100 TRY day|1.100 TL günlük + yemek
+55000 TRY month|Aylık ücret 55.000 TL, yılda bir kez prim
+75000 USD year|$75,000 per year ($36.06 per hour)
+36.06 USD hour|$36.06 per hour ($75,000 per year)
+4000-6000 EUR month gross|4.000 € - 6.000 € brut/ay
+5000 EUR month|5.000 € / Monat
+140000 USD year|$140,000 in base salary
+140000-170000 USD year|$140,000 and $170,000
+60000-80000 TRY month|60-80K TL
+60000-80000 TRY month|60K-80K TL
+45000 TRY month|45K TL
+50000 TRY month|Maaş: 50.000
+40000-60000 EUR year|EUR 40.000 - 60.000 jährlich
+100000 USD year|100000 USD
+100000-200000 USD year|USD 100000 - USD 200000 per year
+125000 USD year|$125,000/yr with 10% bonus and $2,000 education budget
+9500 TRY week|haftalık 9.500 TL ücret
+1000 TRY day|Günlük 1.000 TL + öğle yemeği
+45000 TRY month|45.000 TL maaş + günlük 200 TL yol
+130000-180000 USD year|$130k–$180k base, 0.1–0.5% equity
+130000-180000 USD year|$130,000–$180,000 base + equity, $1,500/year learning stipend
+45000 TRY month|4/A sigorta, 45.000 TL maaş
+45000 TRY month|Maaş 45.000 TL, 1 yıl içinde 2 kez zam
+32.5 USD hour|$32.50 hourly, up to 40 hours per week
+45000 TRY month|45.000 TL ve üzeri
+45000 TRY month|45.000 TL + 3.000 TL devamlılık primi
+45000 TRY month|45.000 TL maaş ve 3.000 TL devamlılık primi
+45000 TRY month|45.000 TL maaş, 3.000 TL devamlılık primi
+38000 TRY month|38.000 maaş 4.000 yemek
+38000 TRY month|38.000 maaş, 4.000 TL yemek
+38000 TRY month|38.000 maaş + 4.000 TL yemek kartı
+38000 TRY month|Maaş 38.000 + yemek kartı 4.000 TL
+38000 TRY month|38.000 + 4.000 TL yol
+38000-42000 TRY month|38.000 - 42.000 maaş, yemek 4.000 TL
+100000 USD year|100,000 base salary, $5,000 bonus
+70000 GBP year|£70,000 + £5,000 car allowance
+70000 GBP year|£70,000 plus £5,000 car allowance
+70000 GBP year|£70,000 and £5,000 car allowance
+none|£5,000 car allowance
+none|Car allowance of £5,000
+70000 GBP year|Car allowance £5,000, salary £70,000
+45000 TRY month|45.000 TL maaş ve 60.000 TL'ye varan prim
+45000 TRY month|45.000 TL ve 60.000 TL prim
+none|₹50,000 per month
+none|¥600,000 per month
+none|12.000 zł brutto
+none|15000–20000 SAR month
+none|90000–120000 THB month
+none|C$90,000 - C$110,000
+none|A$120,000
+none|R$ 8.000 por mês
+none|NT$60,000 per month
+none|20.000 AED
+none|Fr. 100'000
+none|RON 12000
+none|15,000 QAR
+none|₽200,000
+none|60000 Kč
+none|90000–110000 CAD year
+none|S$6,000 - S$8,000
+100000-120000 USD year|US$100,000 - US$120,000
+50000 TRY month|50.000 TL (yaklaşık)
+100000-120000 USD year|$100,000 - $120,000 bonus eligible
+90000 USD year|$90,000 base + bonus
+120000-140000 USD year|Salary and bonus $120,000 - $140,000
+80000 USD year|Bonus + $80,000
+80000 USD year|$80,000 plus annual bonus of $10,000
+80000 USD year|$80,000 bonus potential
+60000 TRY month|60.000 TL ikramiye dahil
+45000 TRY month|45.000 TL maaş, ikramiye, yol
+45000 TRY month|45.000 TL + bonus
+100000-120000 USD year|$100,000-$120,000 salary, bonus, equity
+90000 USD year|$90,000 (bonus not included)
+none|AED 15,000 - 20,000 per month
+none|15.000 AZN
+60000-70000 EUR year gross|60.000 - 70.000 € brutto pro Jahr
+2200 EUR month net|2.200 € netto
+50000 TRY month|50.000 TL maaş ve 1 maaş ikramiye
+47000 TRY month|47.000 TL maaş + kreş yardımı
+47000 TRY month|47.000 TL maaş ve kreş yardımı
+47000 TRY month|47.000 TL aylık + 3.000 TL kira desteği
+47000 TRY month|47.000 TL yemek yol desteği
+47000 TRY month|47.000 TL maaş yol yemek desteği
+47000 TRY month|Kira desteği + 47.000 TL maaş
+47000 TRY month|Yemek ücreti 5.000 TL, yol ücreti 2.500 TL, maaş 47.000 TL
+90000 USD year|$90,000 health insurance, 401k, bonus
+35 USD hour|$35/hr plus $3 shift differential
+35 USD hour|$35/hr + $5,000 retention bonus
+35 USD hour|$5,000 retention bonus, $35/hr
+35 USD hour|$35 per hour and bonus
+800-1000 USD week|Earn $800-$1000 weekly
+150000 USD year|$150k OTE
+75000 USD year|$75k base / $150k OTE
+75000-85000 USD year|$75k-$85k base, $150k-$170k OTE
+70000 USD year|US$70k
+65000 USD year|USD$65,000
+100000 USD year|100,000 USD/yr + relocation bonus
+1300 TRY day|Yevmiye 1300 TL + yemek
+40000-50000 TRY month|40.000-50.000TL arası (deneyime göre) + 2 maaş ikramiye
+52000 TRY month|Maaş+prim ortalama 52.000 TL
+52000 TRY month|Prim dahil 52.000 TL
+52000 TRY month|Prim hariç 52.000 TL
+52000 TRY month|Primlerle birlikte 52.000 TL
+52000 TRY month|52.000 TL + yıllık izin + bayram ikramiyesi
