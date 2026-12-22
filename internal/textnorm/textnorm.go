@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 var foldReplacer = strings.NewReplacer(
@@ -15,6 +17,8 @@ var foldReplacer = strings.NewReplacer(
 	"Ö", "o", "ö", "o", "Ü", "u", "ü", "u",
 	"Â", "a", "â", "a", "Î", "i", "î", "i", "Û", "u", "û", "u",
 	"é", "e", "è", "e", "á", "a", "à", "a", "ä", "a", "ó", "o", "ñ", "n",
+	"É", "e", "È", "e", "Á", "a", "À", "a", "Ä", "a", "Ó", "o", "Ñ", "n",
+	"ﬀ", "ff", "ﬁ", "fi", "ﬂ", "fl", "ﬃ", "ffi", "ﬄ", "ffl",
 )
 
 // Fold lower-cases s and maps Turkish (and a few common Latin) letters to
@@ -22,6 +26,10 @@ var foldReplacer = strings.NewReplacer(
 // "Mühendis" and "muhendis". Plain strings.ToLower is wrong for Turkish text:
 // it turns "İ" into "i̇" (two runes) and leaves "ı" alone.
 func Fold(s string) string {
+	// Combining marks (U+0300 to U+036F) start with these bytes: "u" + "̈" is "ü".
+	if strings.IndexByte(s, 0xCC) >= 0 || strings.IndexByte(s, 0xCD) >= 0 {
+		s = norm.NFC.String(s)
+	}
 	return strings.ToLower(foldReplacer.Replace(s))
 }
 

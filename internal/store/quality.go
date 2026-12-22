@@ -257,7 +257,7 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	switch model.UserState(state) {
 	case model.StateNew, model.StateSaved, model.StateHidden:
 	default:
-		return i18n.NewError("store.thisJobIsTrackedIt", state)
+		return i18n.NewError("store.thisJobIsTrackedIt", i18n.L("state."+state))
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications WHERE job_id = ?`, dupID).Scan(&n); err != nil {
 		return err
@@ -270,7 +270,7 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		return err
 	}
 	if n > 0 {
-		return i18n.NewError("store.thisJobIsTrackedIt", state)
+		return i18n.NewError("store.thisJobHasNotes")
 	}
 	// The target may itself be merged away: follow it to the kept row.
 	var target int64
@@ -286,6 +286,10 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
 		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at`, dupID, intoID, now); err != nil {
+		return err
+	}
+	// Interview preparation goes along unless the other job has its own.
+	if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE interview_prep SET job_id = ? WHERE job_id = ?`, intoID, dupID); err != nil {
 		return err
 	}
 	// A star on the duplicate moves to the job that stays visible.

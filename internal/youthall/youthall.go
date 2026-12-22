@@ -215,8 +215,13 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 			c.Progress(i+1, len(todo))
 		}
 	}
-	// One odd page is no fault; new pages that all lack data are.
-	if fresh > 1 && noData == res.Fetched {
+	// One odd page is no fault; new pages that all lack data are, and so are
+	// old ones as long as no page has ever been read.
+	everRead := false
+	for _, st := range known {
+		everRead = everRead || st.JobID != 0
+	}
+	if noData > 1 && noData == res.Fetched && (fresh > 1 || !everRead) {
 		res.Errors, res.LastError = noData, errNoData.Error()
 	}
 	return res, nil

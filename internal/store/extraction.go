@@ -233,6 +233,14 @@ func (s *Store) SetExtractionStatus(ctx context.Context, id int64, status, errMs
 	return err
 }
 
+// MarkExtractionQueued sets the queued status while the queue item still
+// waits: a worker may have taken it, or finished it, already.
+func (s *Store) MarkExtractionQueued(ctx context.Context, id int64, key string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = '', extraction_provider_failed = 0
+		WHERE id = ? AND EXISTS (SELECT 1 FROM job_queue WHERE kind = 'extract' AND key = ? AND state = 'pending')`, model.ExtractionQueued, id, key)
+	return err
+}
+
 // Values of jobs.extraction_provider_failed.
 const (
 	ProviderRejected = 1 // no provider or key, or the key was refused: nothing was spent

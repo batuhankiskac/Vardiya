@@ -676,7 +676,7 @@ func (e *Engine) mutate(ctx context.Context, jobID int64, qid string, fn func(q 
 		}
 	}
 	if !found {
-		return nil, fmt.Errorf("bilinmeyen soru %q", qid)
+		return nil, i18n.NewError("interview.unknownQuestion", qid)
 	}
 	if err := e.save(ctx, jobID, d, row.ProfileVersion); err != nil {
 		return nil, err
@@ -828,7 +828,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		}
 	}
 	if q == nil {
-		return nil, fmt.Errorf("bilinmeyen soru %q", qid)
+		return nil, i18n.NewError("interview.unknownQuestion", qid)
 	}
 	if strings.TrimSpace(q.Answer) == "" {
 		return nil, i18n.NewError("interview.writeAndSaveYourAnswer")

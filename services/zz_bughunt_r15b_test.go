@@ -690,6 +690,9 @@ func TestBughuntR15BDoubleProfile(t *testing.T) {
 // ---- everything at once ----
 
 func (w *r15World) quiet() bool {
+	if w.ap.Running() { // before the queue is read: it may still add to it
+		return false
+	}
 	pend, run, _, _, err := w.st.QueueCounts(context.Background(), "")
 	return err == nil && pend+run == 0 && !w.eng.Active() && !w.coll.Progress().Running && !w.ap.Running()
 }

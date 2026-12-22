@@ -392,6 +392,36 @@
 | AP-29 | apply Generate | CONC | A job merged away while its package was written: the package stayed on the hidden copy | fixed | services/zz_bughunt_r15b_test.go |
 | EM-37 | services email.go | CONC | The mail check overwrote a state the user had just set | fixed | services/zz_bughunt_r15b_test.go |
 | BK-3 | backup | CONC | A double click on import or reset staged nothing or failed | fixed | services/zz_bughunt_r15b_test.go |
+| ST-28 | store MatchCounts | STATE | "Profile changed: n results are old" counted merged, hidden and closed jobs, so it never went away | fixed | zz_bughunt_r16b_test.go |
+| ST-30 | store MergeJobs | STATE | Interview preparation of the duplicate was hidden by the merge | fixed | zz_bughunt_r16b_test.go |
+| ST-31 | store applications, insights, autopilot today | STATE | Lists showed the posting's deadline although the user had set another | fixed | zz_bughunt_r16b_test.go |
+| ST-32 | store MergeJobs | CONTRACT | The refusal named the raw state in every UI language, and "new" for a job with notes | fixed | zz_bughunt_r16b_test.go |
+| PL-7 | pipeline AddEmailJob; profile, programs, interview | CONTRACT | Turkish texts in the English UI: untitled postings, CV import, label kinds, unknown company, unknown question | fixed | zz_bughunt_r16b_test.go |
+| SV-20 | services AddCompany | CONTRACT | The note "Elle eklendi" was stored in Turkish in every UI language | fixed | zz_bughunt_r16b_test.go |
+| SV-21 | services AddCompany | BND | The same board name in another region, or "a.b" next to "a-b", could not be added | fixed | zz_bughunt_r16b_test.go |
+| EM-38 | emailimport response.go | BND | Regression of EM-35: an offer with a reply deadline ("after Friday we will offer it to another candidate") read as a rejection | fixed | zz_bughunt_r16a_test.go |
+| EM-39 | emailimport response.go | BND | Regression of EM-36: a rejection worded with "every candidate" was left out | fixed | zz_bughunt_r16a_test.go |
+| EM-40 | emailimport response.go | BND | "Başka bir adaya teklif yaptık" read as an offer | fixed | zz_bughunt_r16a_test.go |
+| EM-41 | emailimport response.go | BND | "Tüm adaylara dönüş yapamıyoruz" in an acknowledgement read as a rejection | fixed | zz_bughunt_r16a_test.go |
+| EM-42 | emailimport response.go | BND | "We were delighted to meet you and would like to offer you" read as an earlier offer | fixed | zz_bughunt_r16a_test.go |
+| AP-30 | apply validate.go | BND | Regression of AP-25: number words of two languages joined ("one hundred on-site", "on bin locations") | fixed | zz_bughunt_r16a_test.go |
+| AP-31 | apply validate.go | BND | Regression of AP-21: a year before a dash became a percentage | fixed | zz_bughunt_r16a_test.go |
+| AP-32 | apply validate.go | BND | "40 %", "forty percent", "yüzde kırk" and "15 to 20 percent" did not match "40%" | fixed | zz_bughunt_r16a_test.go, zz_bughunt_r16c_test.go |
+| AP-33 | apply validate.go | BND | 13 to 19 were no number words and "one hundred and twenty" was two numbers | fixed | zz_bughunt_r16c_test.go |
+| AP-34 | apply validate.go | BND | "200ms" in the profile did not support "200 ms" | fixed | zz_bughunt_r16c_test.go |
+| AP-35 | apply validate.go | BND | "expertise" was flagged as inflation although the source has the word | fixed | zz_bughunt_r16c_test.go |
+| IV-5 | interview validator | BND | Regression of IV-4: "50.000TL" and "25kg" neither supported a number nor counted as a claim | fixed | zz_bughunt_r16a_test.go |
+| QU-12 | quality.go | BND | Regression of QU-11: a fee next to "devlet tarafından onaylı" or "karşılanmaz" gave no warning | fixed | zz_bughunt_r16a_test.go |
+| YH-5 | youthall Run | ERR | The second run without any job data was reported as clean | fixed | zz_bughunt_r16a_test.go |
+| PL-8 | pipeline EnqueueExtraction | CONC | A posting finished between queueing and marking stayed "queued" for good | fixed | seen once in 24 chaos runs; no direct reproduction |
+| SA-16 | salary.go | BND | "$120,000/yr - $150,000/yr" lost its upper end | fixed | zz_bughunt_r16c_test.go |
+| MT-13 | match filters.go | BND | Eligible students excluded: "3–4. sınıf", "en az 3. sınıf", "3. sınıftan itibaren" | fixed | zz_bughunt_r16c_test.go |
+| MT-14 | match filters.go | BND | "en erken 2027" and "not before 2027" excluded later graduates | fixed | zz_bughunt_r16c_test.go |
+| MT-15 | match filters.go | BND | Of "Almanca veya İngilizce" only the first language counted | fixed | zz_bughunt_r16c_test.go |
+| TX-1 | textnorm Fold | BND | Decomposed letters, ligatures and É, Ó, Ä did not fold: CV import dropped entries as "not in the CV" | fixed | zz_bughunt_r16c_test.go |
+| CO-17 | collect ResolvePlace | BND | "Dublin, OH, United States" was stored as Ireland, "Porto Alegre, Brazil" as Porto | fixed | zz_bughunt_r16c_test.go |
+| SR-22 | sources decl_fetch.go | BND | "2027-01-15 10:00:00" and a "+0000" offset gave no date | fixed | zz_bughunt_r16c_test.go |
+| DX-3 | doctext docxBody | BND | Word's non-breaking hyphen was dropped ("20192023") and text boxes were read twice | fixed | zz_bughunt_r16c_test.go |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -441,6 +471,8 @@
 | Controls out of reach in the smallest window | 5 | layout audit of every screen and dialog at 960x600 |
 | A failed or refused run replaces a better older result | 2 | write only when the new result is at least as good |
 | Result of a long call stored without checking that its subject is still the same | 6 | re-read title, state, merge and enabled flag right before the write |
+| Lists read jobs.deadline_at without the user's own deadline | 3 | COALESCE with job_tracking.deadline_at |
+| Turkish string literals shown in the English UI | 9 | every text shown goes through i18n.L |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -470,6 +502,7 @@
 | 13 | round 12 diff, mutated source fixtures, moving clock, backup/upgrade model, match and autopilot state machines, layout audit | 28 | 28 | 0 | 0 critical, 2 high | 2 reviewers + main |
 | 14 | round 13 diff, youthall, programmes, insights, keywords, services; real app: first-run wizard, learning plan, programme dates, provider errors | 21 | 21 | 0 | 0 critical, 4 high | 2 reviewers + main |
 | 15 | round 14 diff, services running together, LLM adapters, apply and interview validators, CV import | 34 | 34 | 0 | 0 critical, 4 high | 3 reviewers + main |
+| 16 | round 15 diff, a whole journey through the app in both languages, fuzz and property tests of the parsers | 30 | 30 | 0 | 0 critical, 4 high | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

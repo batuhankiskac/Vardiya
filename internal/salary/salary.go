@@ -402,12 +402,21 @@ func numberTokens(f string) []numTok {
 	return out
 }
 
+var reJoinWord = regexp.MustCompile(`\b(ile|ila|to|and)\b`)
+
 var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true}
 
 // isRangeJoin reports whether the text between two numbers only joins a
 // range ("-", "–", "ile", "to", "TL -", "€ –").
 func isRangeJoin(between string) bool {
-	s := strings.NewReplacer("-", "", "–", "", "—", "", "~", "", "/", "").Replace(between)
+	s := between
+	for _, c := range []*regexp.Regexp{reHour, reDay, reWeek, reMonth, reYear} {
+		s = c.ReplaceAllString(s, "") // "$120,000/yr - $150,000/yr"
+	}
+	if s != between && !strings.ContainsAny(s, "-–—~") && !reJoinWord.MatchString(s) {
+		return false // "50.000 TL/ay 10.000 TL prim"
+	}
+	s = strings.NewReplacer("-", "", "–", "", "—", "", "~", "", "/", "").Replace(s)
 	for _, c := range []*regexp.Regexp{reTRY, reEUR, reUSD, reGBP, reNet, reGross} {
 		s = c.ReplaceAllString(s, "")
 	}

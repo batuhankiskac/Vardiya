@@ -179,7 +179,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	}
 	for _, w := range inflationWords {
 		if strings.Contains(claims, " "+w+" ") || strings.Contains(claims, " "+w) && len(w) >= 6 {
-			if !hasInflation(src.folded, w) && !hasInflation(prof.folded, w) {
+			if !hasInflation(src.folded, w) && !hasInflation(prof.folded, w) && !sameWords(claims, src.folded+" "+prof.folded, w) {
 				add(Flag{FlagInflation, SevWarn, w, i18n.L("apply.flag.inflated", w)})
 			}
 		}
@@ -239,6 +239,20 @@ var inflationSame = [][]string{
 	{"senior", "kidemli"},
 }
 
+// sameWords reports whether every word of claims that starts with prefix is in
+// source as it is ("expertise").
+func sameWords(claims, source, prefix string) bool {
+	have := strings.FieldsFunc(source, notWord)
+	for _, w := range strings.FieldsFunc(claims, notWord) {
+		if strings.HasPrefix(w, prefix) && !slices.Contains(have, w) {
+			return false
+		}
+	}
+	return true
+}
+
+func notWord(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
+
 func hasInflation(folded, w string) bool {
 	words := []string{w}
 	for _, g := range inflationSame {
@@ -276,13 +290,17 @@ type number struct {
 var (
 	numberWords = map[string]int{
 		"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+		"thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
 		"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
 		"hundred": 100, "thousand": 1e3, "million": 1e6,
 		"bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9, "on": 10,
 		"yirmi": 20, "otuz": 30, "kirk": 40, "elli": 50, "altmis": 60, "yetmis": 70, "seksen": 80, "doksan": 90,
 		"yuz": 100, "bin": 1e3, "milyon": 1e6,
 	}
-	weakNumbers = map[string]bool{"one": true, "bir": true, "uc": true, "alti": true, "yedi": true, "on": true, "yuz": true, "bin": true}
+	weakNumbers    = map[string]bool{"one": true, "bir": true, "uc": true, "alti": true, "yedi": true, "on": true, "yuz": true, "bin": true}
+	englishNumbers = map[string]bool{"one": true, "two": true, "three": true, "four": true, "five": true, "six": true, "seven": true, "eight": true,
+		"nine": true, "ten": true, "eleven": true, "twelve": true, "thirteen": true, "fourteen": true, "fifteen": true, "sixteen": true, "seventeen": true, "eighteen": true, "nineteen": true, "twenty": true, "thirty": true, "forty": true, "fifty": true, "sixty": true,
+		"seventy": true, "eighty": true, "ninety": true, "hundred": true, "thousand": true, "million": true}
 	turkishUnit = map[string]bool{"bir": true, "iki": true, "uc": true, "dort": true, "bes": true, "alti": true, "yedi": true, "sekiz": true, "dokuz": true, "bin": true}
 )
 
@@ -291,7 +309,7 @@ var (
 func wordNumbers(s string) (claims, weak []number) {
 	ws := tokenize(s)
 	fold := func(i int) string {
-		if i < len(ws) {
+		if i >= 0 && i < len(ws) {
 			return textnorm.Fold(ws[i].text)
 		}
 		return ""
@@ -301,9 +319,18 @@ func wordNumbers(s string) (claims, weak []number) {
 		for ; j < len(ws); j++ {
 			w := fold(j)
 			v := numberWords[w]
+			prev := fold(j - 1)
+			if next := fold(j + 1); w == "and" && last >= 100 && englishNumbers[prev] && englishNumbers[next] && numberWords[next] < 100 && numberWords[fold(j+2)] < 100 {
+				j++ // "one hundred and twenty"
+				w, v = next, numberWords[next]
+			}
 			ok := v > 0
 			switch {
 			case !ok:
+			case j > i && englishNumbers[w] != englishNumbers[prev]: // "one hundred on-site"
+				ok = false
+			case w == "one" && j > i && fold(j+1) == "on": // "twenty one-on-one"
+				ok = false
 			case w == "on" && !turkishUnit[fold(j+1)] && j > i && last < 100:
 				ok = false
 			case v < 10:
@@ -311,7 +338,7 @@ func wordNumbers(s string) (claims, weak []number) {
 			case v < 100:
 				ok = last == 0 || last >= 100
 			case v == 100:
-				ok = (last == 0 || last < 10 || last >= 1000) && !(w == "yuz" && strings.HasPrefix(fold(j+1), "yuz")) // "yüz yüze"
+				ok = (last < 20 && last != 10 || last >= 1000) && !(w == "yuz" && strings.HasPrefix(fold(j+1), "yuz")) // "yüz yüze"
 			default:
 				ok = last == 0 || last < 1000
 			}
@@ -337,7 +364,13 @@ func wordNumbers(s string) (claims, weak []number) {
 			raw = append(raw, ws[k].text)
 		}
 		n := number{raw: strings.Join(raw, " "), norm: strconv.Itoa(total + cur)}
-		if j == i+1 && weakNumbers[fold(i)] {
+		percent := i > 0 && fold(i-1) == "yuzde" || fold(j) == "percent" || fold(j) == "per" && fold(j+1) == "cent"
+		if percent {
+			n.norm += "%"
+		}
+		// "on bin locations" is English unless the text shows otherwise.
+		onBin := j == i+2 && fold(i) == "on" && fold(i+1) == "bin" && !strings.ContainsAny(s, turkishLetters)
+		if !percent && (onBin || j == i+1 && weakNumbers[fold(i)]) {
 			weak = append(weak, n)
 		} else {
 			claims = append(claims, n)
@@ -347,11 +380,18 @@ func wordNumbers(s string) (claims, weak []number) {
 	return claims, weak
 }
 
+const turkishLetters = "çğışöüİÇĞŞÖÜ"
+
 // groundNumbers are the numbers a text supports.
 func groundNumbers(s string) map[string]bool {
 	out := map[string]bool{}
 	for _, n := range numbersIn(s) {
 		out[n.norm] = true
+	}
+	for _, m := range reGluedUnit.FindAllStringSubmatch(s, -1) { // "200ms"
+		for _, n := range numbersIn(m[2] + " " + m[3]) {
+			out[n.norm] = true
+		}
 	}
 	_, rest := digitNumbers(s)
 	for _, line := range strings.Split(rest, "\n") {
@@ -361,7 +401,7 @@ func groundNumbers(s string) map[string]bool {
 			case "üç", "altı", "yedi", "yüz", "bin":
 				out[n.norm] = true
 			case "on": // not the English preposition
-				if strings.ContainsAny(line, "çğışöüİÇĞŞÖÜ") {
+				if strings.ContainsAny(line, turkishLetters) {
 					out[n.norm] = true
 				}
 			}
@@ -371,9 +411,21 @@ func groundNumbers(s string) map[string]bool {
 }
 
 // Numbers returns the numbers in s without their percent sign. words also
-// counts number words, for a text that other claims rest on.
+// counts number words and the days and months of dates, for a text that other
+// claims rest on. A number written together with its unit ("25kg", "50.000TL")
+// counts here, "3D" does not.
 func Numbers(s string, words bool) map[string]bool {
 	out := map[string]bool{}
+	if words {
+		for _, re := range []*regexp.Regexp{monthYear, numericDate} {
+			for _, d := range re.FindAllString(s, -1) {
+				for _, n := range reDigits.FindAllString(d, -1) {
+					out[strings.TrimLeft(n, "0")] = true
+				}
+			}
+		}
+	}
+	s = reGluedUnit.ReplaceAllString(s, "$1$2 $3")
 	if words {
 		for n := range groundNumbers(s) {
 			out[strings.TrimSuffix(n, "%")] = true
@@ -388,16 +440,28 @@ func Numbers(s string, words bool) map[string]bool {
 }
 
 var (
-	reYuzde   = regexp.MustCompile(`(?i)\by[üu]zde\s+(\d)`)
-	rePercent = regexp.MustCompile(`(?i)(\d)\s*(?:percent|per cent)\b`)
-	reRange   = regexp.MustCompile(`%\s?(\d[\d.,]*)\s?[-–]\s?(\d+)\b%?|\b(\d[\d.,]*)\s?[-–]\s?(\d+(?:[.,]\d+)?)%`)
+	reDigits       = regexp.MustCompile(`\d+`)
+	reYear         = regexp.MustCompile(`^(?:19|20)\d\d$`)
+	reGluedUnit    = regexp.MustCompile(`(^|[\s(~+-])(\d[\d.,]*)(\p{L}{2,})`)
+	reYuzde        = regexp.MustCompile(`(?i)\by[üu]zde\s+(\d)`)
+	rePercent      = regexp.MustCompile(`(?i)(\d)\s*(?:percent|per cent)\b`)
+	reRange        = regexp.MustCompile(`%\s?(\d[\d.,]*)\s?[-–]\s?(\d+)\b%?|\b(\d[\d.,]*)\s?(?:[-–]|to|ila)\s?(\d+(?:[.,]\d+)?)%`)
+	reSpacePercent = regexp.MustCompile(`(\d) %(\D|$)`)
 )
 
 // percentSigns writes every percentage with its sign: "yüzde 40", "40 percent"
 // and both ends of "%15-20".
 func percentSigns(s string) string {
+	s = reSpacePercent.ReplaceAllString(s, "$1%$2")
 	s = rePercent.ReplaceAllString(reYuzde.ReplaceAllString(s, "%$1"), "$1%")
-	return reRange.ReplaceAllString(s, "%$1$3 – %$2$4")
+	return reRange.ReplaceAllStringFunc(s, func(m string) string {
+		g := reRange.FindStringSubmatch(m)
+		from, to := g[1]+g[3], g[2]+g[4]
+		if reYear.MatchString(from) || reYear.MatchString(to) {
+			return m // "In 2023 - 40% fewer errors"
+		}
+		return "%" + from + " – %" + to
+	})
 }
 
 // numbersIn extracts numbers, percentages and number words. Digits glued to

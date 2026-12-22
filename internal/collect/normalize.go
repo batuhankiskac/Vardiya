@@ -329,6 +329,9 @@ func ResolvePlace(location, cityHint, countryHint string) (city, country string)
 		first, _, more := strings.Cut(fl, " / ")
 		if country == "" || more && countryIn(first) == country && !cityRegexp().MatchString(first) {
 			country = ci.country
+			if name, cc := countryAfter(location, m); cc != "" && cc != ci.country { // "Dublin, OH, United States"
+				city, country = name, cc
+			}
 		}
 	} else if h := textnorm.Fold(strings.TrimSpace(cityHint)); h != "" {
 		if ci, ok := knownCities[h]; ok {
@@ -344,6 +347,24 @@ func ResolvePlace(location, cityHint, countryHint string) (city, country string)
 		country = countryIn(fl)
 	}
 	return city, country
+}
+
+// countryAfter returns the country written at the end of the place that names
+// the folded city, with the name of that place: the "Porto" of "Porto Alegre,
+// Brazil" is not the known city.
+func countryAfter(location, city string) (name, country string) {
+	for _, place := range strings.FieldsFunc(strings.ReplaceAll(location, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' }) {
+		parts := strings.Split(place, ",")
+		last := textnorm.Fold(strings.TrimSpace(parts[len(parts)-1]))
+		if len(parts) < 2 || !strings.Contains(textnorm.Fold(place), city) || last == "georgia" { // also a state of the US
+			continue
+		}
+		if cc := countryNames[last]; cc != "" {
+			return titleCase(strings.TrimSpace(parts[0]), cc == "TR"), cc
+		}
+		return "", ""
+	}
+	return "", ""
 }
 
 // countryIn finds a country name in folded location text.

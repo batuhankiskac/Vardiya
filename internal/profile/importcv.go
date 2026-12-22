@@ -372,7 +372,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
-			Lines: []string{"Profilde zaten var"}, Payload: payload(ex)})
+			Lines: []string{i18n.L("profile.import.already")}, Payload: payload(ex)})
 		for i, b := range bl {
 			add(bulletChange("experience", existing.ID, existing.Bullets, b, quotes[i], join(" @ ", ex.Role, ex.Company), payload))
 		}
@@ -402,7 +402,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				Lines: append(compact(strings.Join(pr.Tech, ", ")), bulletLines(bl)...)})
 			continue
 		}
-		add(ImportChange{Section: "projects", Op: OpAdd, Title: pr.Name, Duplicate: true, Quote: clipRunes(e.Quote, 200), Lines: []string{"Profilde zaten var"}, Payload: payload(pr)})
+		add(ImportChange{Section: "projects", Op: OpAdd, Title: pr.Name, Duplicate: true, Quote: clipRunes(e.Quote, 200), Lines: []string{i18n.L("profile.import.already")}, Payload: payload(pr)})
 		for i, b := range bl {
 			add(bulletChange("projects", existing.ID, existing.Bullets, b, quotes[i], pr.Name, payload))
 		}
@@ -425,7 +425,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		k := textnorm.SignedKey(name)
 		group := strings.TrimSpace(deref(s.Group))
 		if group == "" {
-			group = "Beceriler"
+			group = i18n.L("profile.import.skills")
 		}
 		add(ImportChange{Section: "skills", Op: OpAdd, Title: name, Duplicate: haveSkill[k], Quote: clipRunes(s.Quote, 200),
 			Lines: []string{group}, Payload: payload(map[string]any{"group": group, "skill": Skill{Name: name}})})
@@ -524,7 +524,7 @@ func gpaLine(e Education) string {
 	if scale == 0 {
 		scale = 4
 	}
-	return "GNO " + strconv.FormatFloat(e.GPA, 'f', -1, 64) + "/" + strconv.FormatFloat(scale, 'f', -1, 64)
+	return i18n.L("profile.import.gpa") + " " + strconv.FormatFloat(e.GPA, 'f', -1, 64) + "/" + strconv.FormatFloat(scale, 'f', -1, 64)
 }
 
 func bulletLines(bs []Bullet) []string {

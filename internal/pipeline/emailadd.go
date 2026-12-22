@@ -2,7 +2,6 @@ package pipeline
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
@@ -51,7 +50,7 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 
 	title := strings.TrimSpace(c.Title)
 	if title == "" {
-		title = fmt.Sprintf("%s ilanı %s", siteName(link.Site), link.ID)
+		title = i18n.L("pipeline.untitledJob", siteName(link.Site), link.ID)
 	}
 	raw := sources.RawJob{
 		SourceID: link.URL, URL: link.URL, ApplyURL: link.URL,

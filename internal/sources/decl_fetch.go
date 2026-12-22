@@ -256,7 +256,7 @@ func declTime(s, layout string) string {
 	if v := timeFrom(s); v != "" {
 		return v
 	}
-	for _, l := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822, "Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02 15:04", "02.01.2006"} {
+	for _, l := range []string{time.RFC1123Z, time.RFC1123, time.RFC822Z, time.RFC822, "Mon, 2 Jan 2006 15:04:05 -0700", "Mon, 2 Jan 2006 15:04:05 MST", "2006-01-02 15:04", "2006-01-02 15:04:05", "2006-01-02T15:04:05Z0700", "02.01.2006"} {
 		if t, err := time.Parse(l, s); err == nil {
 			return model.FormatTime(t)
 		}

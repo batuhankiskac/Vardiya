@@ -273,7 +273,7 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, force boo
 		}
 		if ok {
 			n++
-			_ = p.Store.SetExtractionStatus(ctx, id, model.ExtractionQueued, "")
+			_ = p.Store.MarkExtractionQueued(ctx, id, fmt.Sprintf("extract:%d", id))
 		}
 	}
 	p.publish(ctx)

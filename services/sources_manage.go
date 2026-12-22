@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -76,7 +77,7 @@ func userCompany(name string, ats model.ATS, board, region string) (model.Compan
 	}
 	slug := "u-" + strings.Trim(regexp.MustCompile(`[^a-z0-9]+`).ReplaceAllString(textnorm.Fold(board), "-"), "-")
 	return model.Company{Slug: slug, Name: name, ATS: ats, Board: board, Region: region, Countries: []string{},
-		Keywords: []string{}, Queries: []string{}, Note: "Elle eklendi", UserAdded: true}, nil
+		Keywords: []string{}, Queries: []string{}, UserAdded: true}, nil
 }
 
 // TestCompany fetches a board once (nothing is stored) so the user can check
@@ -97,13 +98,22 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	if err != nil {
 		return "", err
 	}
+	s.addMu.Lock()
+	defer s.addMu.Unlock()
 	var dup int
 	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE user_added = 1 AND ats = ? AND board = ? AND region = ?`,
 		string(co.ATS), co.Board, co.Region).Scan(&dup); err == nil && dup > 0 {
 		return "", i18n.NewError("svc.boardExists")
 	}
+	taken := func() bool { _, err := s.store.Company(ctx, co.Slug); return err == nil }
 	if have, err := s.store.Company(ctx, co.Slug); err == nil && have.ATS != co.ATS {
 		co.Slug += "-" + string(co.ATS) // the same board name on another platform
+	}
+	if co.Region != "" && taken() {
+		co.Slug += "-" + co.Region
+	}
+	for base, n := co.Slug, 2; n < 10 && taken(); n++ { // "a.b" and "a-b"
+		co.Slug = fmt.Sprintf("%s-%d", base, n)
 	}
 	if err := s.store.AddUserCompany(ctx, co); err != nil {
 		if errors.Is(err, store.ErrBadSource) {

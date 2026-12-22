@@ -39,7 +39,7 @@ type InsightRow struct {
 // companySlug is not empty), newest first seen first.
 func (s *Store) InsightRows(ctx context.Context, companySlug string) ([]InsightRow, error) {
 	q := `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.role_category, j.employment_type, j.city, j.country, j.remote,
-		j.first_seen_at, j.deadline_at, j.closed, j.user_state, j.match_status, COALESCE(j.match_score, 0), j.extraction_status,
+		j.first_seen_at, COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), j.deadline_at), j.closed, j.user_state, j.match_status, COALESCE(j.match_score, 0), j.extraction_status,
 		COALESCE(j.skills_required,''), COALESCE(j.skills_nice,''),
 		COALESCE((SELECT a.status FROM applications a WHERE a.job_id = j.id), '')
 		FROM jobs j WHERE j.id NOT IN (SELECT job_id FROM job_merges)`

@@ -19,6 +19,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
 )
@@ -131,6 +133,13 @@ func docxBody(r io.Reader) (string, error) {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			// A text box is stored twice, for new and for old readers.
+			if t.Name.Local == "Fallback" && t.Name.Space == "http://schemas.openxmlformats.org/markup-compatibility/2006" {
+				if err := dec.Skip(); err != nil {
+					return "", i18n.NewError("doctext.couldNotReadTheDocx")
+				}
+				continue
+			}
 			if t.Name.Space != w {
 				continue
 			}
@@ -139,6 +148,8 @@ func docxBody(r io.Reader) (string, error) {
 				inText = true
 			case "tab":
 				b.WriteByte('\t')
+			case "noBreakHyphen":
+				b.WriteByte('-')
 			case "br", "cr":
 				b.WriteByte('\n')
 			}
@@ -229,6 +240,7 @@ func utf16(b []byte, bigEndian bool) string {
 // clean normalises line endings, trims trailing spaces on each line and
 // collapses runs of more than one blank line.
 func clean(s string) string {
+	s = norm.NFC.String(s) // macOS writes "ü" as two characters
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")
 	lines := strings.Split(s, "\n")

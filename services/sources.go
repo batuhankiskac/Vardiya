@@ -28,6 +28,7 @@ const EventCollectProgress = "collect:progress"
 // the background on the service's lifetime context (cancelled at shutdown);
 // the UI follows them through EventCollectProgress.
 type SourceService struct {
+	addMu     sync.Mutex // a double click must not add a company twice
 	store     *store.Store
 	collector *collect.Collector
 	youthall  *youthall.Crawler

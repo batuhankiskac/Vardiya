@@ -133,9 +133,11 @@ func (s *Store) UpdateMatchScore(ctx context.Context, id int64, score float64, r
 }
 
 // MatchCounts reports how many jobs have a match result and how many of
-// those are stale.
+// those are stale. Closed and hidden jobs are not matched again by default, so
+// they do not count as stale; merged copies do not count at all.
 func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleExpr+`), 0) FROM jobs j WHERE j.match_status <> ''`).Scan(&matched, &stale)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleExpr+` AND j.closed = 0 AND j.user_state <> 'hidden'), 0)
+		FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)`).Scan(&matched, &stale)
 	return
 }
 

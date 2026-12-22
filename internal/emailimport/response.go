@@ -346,15 +346,37 @@ var (
 	reNotEveryone = regexp.MustCompile(` (?:not|unable|cannot|t) (?:\S+ ){0,8}(?:every|each|all)(?: \S+)? (?:applicants?|candidates?) `)
 	// reOfferToOther: the job went to somebody else.
 	reOfferToOther = regexp.MustCompile(` offer(?:ed)?(?: \S+){0,6} to (?:someone else|somebody else|(?:another|a different) (?:\S+ )?(?:candidate|applicant|person)|other (?:candidates|applicants)) `)
+	// reMayOfferOther: it goes to somebody else later ("after Friday we will
+	// offer the role to another candidate").
+	reMayOfferOther = regexp.MustCompile(` (?:will|may|might|would|ll|can|could|have to|need to) (?:\S+ )?offer(?: \S+){0,6} to (?:someone else|somebody else|(?:another|a different) (?:\S+ )?(?:candidate|applicant|person)|other (?:candidates|applicants)) `)
+	// The Turkish forms of the two.
+	reNotEveryoneTR  = regexp.MustCompile(` (?:tum|butun|her) (?:bir )?(?:aday|basvur)\S* (?:\S+ ){0,6}\S*(?:miyoruz|memekteyiz|mamaktayiz|meyecegiz|mayacagiz) `)
+	reOfferToOtherTR = regexp.MustCompile(` (?:baska|diger) (?:bir )?aday\S* (?:\S+ ){0,4}teklif\S* (?:\S+ )?` + offeredTR + ` | teklif\S* (?:\S+ ){0,3}(?:baska|diger) (?:bir )?aday\S* (?:\S+ )?` + offeredTR + ` `)
 	// reGivesNow is an offer or invitation made in this sentence; reGaveBefore
 	// recalls an earlier one.
 	reGivesNow   = regexp.MustCompile(` (?:pleased|delighted|happy|excited|thrilled|glad) to (?:offer|invite|extend|make)| (?:would|d) (?:like|love) to (?:offer|invite|extend|make)| davet etmek ist| teklif\S*(?: \S+)? (?:sunmak|yapmak)`)
-	reGaveBefore = regexp.MustCompile(` (?:was|were)(?: \S+)? (?:pleased|delighted|happy|excited|thrilled|glad) to | (?:we|had) invited you | davet et(?:mis|ti)`)
+	reGaveBefore = regexp.MustCompile(` (?:was|were)(?: \S+)? (?:pleased|delighted|happy|excited|thrilled|glad) to (?:offer|invite|extend|make)| (?:we|had) invited you | davet et(?:mis|ti)`)
 
 	// A negated offer or invitation is a rejection.
 	reNegated = regexp.MustCompile(` teklif\S*(?: \S+){0,2} (?:sun|yap|ver)(?:amiyoruz|emiyoruz|amayacagiz|emeyecegiz|amadik|emedik)` +
 		`| davet ed(?:emiyoruz|emeyecegiz|emedik|ilmediniz|ilmeyeceksiniz)`)
 )
+
+// offeredTR: the offer was made.
+const offeredTR = `(?:yaptik|sunduk|ettik|verdik|ilettik|yapildi|sunuldu|iletildi|yapilmistir|sunulmustur|iletilmistir)`
+
+// notEveryone reports a sentence about applicants in general that is not the
+// decision on this one.
+func notEveryone(n string) bool {
+	if has(n, rejectStrong) {
+		return false
+	}
+	if reNotEveryoneTR.MatchString(n) {
+		return !strings.Contains(n, " teklif")
+	}
+	return reNotEveryone.MatchString(n) && !strings.Contains(n, " you ") && !strings.Contains(n, " your ") &&
+		!(has(n, rejectSoft) && strings.Contains(n, " offer"))
+}
 
 // signalText normalizes a message sentence by sentence and leaves out
 // boilerplate that mentions an outcome without reporting one: fraud warnings,
@@ -363,18 +385,25 @@ var (
 func signalText(s string) (norm string, negated bool) {
 	kept := []string{" "}
 	declined := map[int]bool{}
+	later := false    // the job may go to somebody else after a date
 	positive := false // a real offer or invitation in this message
 	for i, sent := range reSentenceEnd.Split(s, -1) {
 		n := normWords(sent)
 		w := strings.Fields(n)
-		if len(w) == 0 || isBoilerplate(n, w) || reNotEveryone.MatchString(n) && !strings.Contains(n, " you ") && !strings.Contains(n, " your ") {
+		if len(w) == 0 || isBoilerplate(n, w) || notEveryone(n) {
 			continue
 		}
 		no, offer := declines(w)
 		if reNegated.MatchString(n) {
 			no, offer = true, !strings.Contains(n, " davet ed")
 		}
-		if reOfferToOther.MatchString(n) && !isConditional(n) {
+		if reMayOfferOther.MatchString(n) {
+			later = true
+			positive = positive || reGivesNow.MatchString(n) && strings.Contains(n, " offer you ")
+			kept = append(kept, n[1:])
+			continue
+		}
+		if (reOfferToOther.MatchString(n) || reOfferToOtherTR.MatchString(n)) && !isConditional(n) {
 			no, offer = true, false
 		}
 		if no && !offer {
@@ -385,6 +414,9 @@ func signalText(s string) (norm string, negated bool) {
 			positive = positive || givesNow(n, i == 0)
 		}
 		kept = append(kept, n[1:])
+	}
+	if later && !positive {
+		negated = true
 	}
 	if len(declined) > 0 && !negated {
 		// "We are pleased to offer you the job. We cannot offer this role

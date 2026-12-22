@@ -94,7 +94,8 @@ const (
 // given time, best first. onlyNew limits it to untriaged jobs; otherwise every
 // state but hidden counts (the digest also lists what the user already saved).
 func TopMatches(ctx context.Context, st *store.Store, since string, threshold, limit int, onlyNew bool, now time.Time) ([]MatchItem, error) {
-	q := `SELECT id, title, company, city, source, url, match_score, COALESCE(match_reasons, ''), first_seen_at, deadline_at, user_state
+	q := `SELECT id, title, company, city, source, url, match_score, COALESCE(match_reasons, ''), first_seen_at,
+		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), jobs.deadline_at), user_state
 		FROM jobs WHERE match_status = 'ranked' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) AND `
 	if onlyNew {
 		q += `user_state = 'new'`
