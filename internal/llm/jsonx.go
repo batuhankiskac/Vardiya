@@ -24,6 +24,12 @@ func ExtractJSON(text string) (json.RawMessage, error) {
 	if text == "" {
 		return nil, errors.New("empty response")
 	}
+	// Some chat templates open the think block in the prompt.
+	if i := strings.LastIndex(text, "</think>"); i >= 0 {
+		if raw, err := ExtractJSON(text[i+len("</think>"):]); err == nil {
+			return raw, nil
+		}
+	}
 	var candidates []string
 	candidates = append(candidates, text)
 	for _, m := range reFence.FindAllStringSubmatch(text, -1) {

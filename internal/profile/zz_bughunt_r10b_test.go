@@ -60,7 +60,7 @@ func TestBughuntR10BPromotionIsANewJob(t *testing.T) {
 
 func TestBughuntR10BBulletNumberInsideAnother(t *testing.T) {
 	cv := " led a team of 15 people in the warehouse "
-	out, _ := verifiedBullets([]cvBullet{{Text: "Led a team of 5 people", Quote: "Led a team of 15 people"}}, cv, cv)
+	out, _, _ := verifiedBullets([]cvBullet{{Text: "Led a team of 5 people", Quote: "Led a team of 15 people"}}, cv, cv)
 	if len(out) != 0 {
 		t.Errorf("accepted %q for a CV that says 15", out[0].Text)
 	}

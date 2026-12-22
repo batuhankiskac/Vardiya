@@ -358,6 +358,40 @@
 | AP-18 | apply keywords.go | BND | Go, Spring, Express and R counted as shown on the CV because of everyday words | fixed | zz_bughunt_r14b_test.go |
 | IN-3 | insights market.go | BND | "Closing soon" used the UTC day: passed deadlines were listed after midnight | fixed | zz_bughunt_r14b_test.go |
 | MT-10 | match rerank | STATE | Matching again after a profile change with a refused key or no provider deleted the old scores | fixed | zz_bughunt_r14d_test.go; found in the real app |
+| EM-34 | emailimport response.go | BND | Regression of EM-31: an offer or invitation in a sentence with "was", "were" or "thank" was not seen | fixed | zz_bughunt_r15a_test.go |
+| EM-35 | emailimport response.go | BND | "We offered the position to another candidate" and an offer "in the future" read as an offer | fixed | zz_bughunt_r15a_test.go |
+| EM-36 | emailimport response.go | BND | "We cannot invite every applicant" in an acknowledgement read as a rejection | fixed | zz_bughunt_r15a_test.go |
+| AU-13 | autopilot afterRerank | STATE | Regression of MT-10: the kept score of an older profile counted as judged and was announced | fixed | zz_bughunt_r15a_test.go |
+| AP-19 | apply validate.go | BND | Regression of AP-18: "R&D" and "R & D" were flagged as the skill R | fixed | zz_bughunt_r15a_test.go |
+| AP-20 | apply keywords.go | BND | Regression of AP-18: Go, Spring or R named in lower case or only in a tech list counted as missing | fixed | zz_bughunt_r15a_test.go |
+| PG-14 | programs remind.go | STATE | Regression of PG-9: no closing reminder for a programme with only a deadline | fixed | zz_bughunt_r15a_test.go |
+| QU-11 | quality.go | BND | "Eğitim ücreti İŞKUR tarafından karşılanır" was flagged as a fee | fixed | zz_bughunt_r15a_test.go |
+| YH-3 | youthall Run | ERR | A run in which no page carried job data was reported as clean | fixed | zz_bughunt_r15a_test.go |
+| YH-4 | youthall Run | STATE | Pages that fail every time took all slots of the page limit; new postings were never read | fixed | zz_bughunt_r15a_test.go |
+| LM-7 | llm anthropic.go | ERR | A schema the Messages API refuses failed the request for good (interview feedback uses minimum/maximum) | fixed | zz_bughunt_r15c_test.go; simulated 400, not run against the real API |
+| LM-8 | llm openai.go | ERR | A refusal or an answer cut at the token limit was retried as is and shown as "empty completion" | fixed | zz_bughunt_r15c_test.go |
+| LM-9 | llm jsonx.go | BND | Reasoning that ends with a lone </think>: the draft was taken for the answer | fixed | zz_bughunt_r15c_test.go |
+| LM-10 | llm cli.go | ERR | Vibe: an error on stdout with exit 1 was taken for the answer; OpenCode: the reason was lost | fixed | zz_bughunt_r15c_test.go |
+| LM-11 | llm manager.go | STATE | An answer that arrived while the app was closing was thrown away and paid again | fixed | services/zz_bughunt_r15b_test.go |
+| AP-21 | apply validate.go | BND | Percent in words and "%15-20" did not match the profile's figure | fixed | zz_bughunt_r15c_test.go |
+| AP-22 | apply LetterFlags | CONTRACT | Letter: availability, years of experience and the user's own note were flagged as invented | fixed | zz_bughunt_r15c_test.go |
+| AP-23 | apply validate.go | BND | "the rest of the team", "react to" were flagged as technologies | fixed | zz_bughunt_r15c_test.go |
+| AP-24 | apply validate.go | BND | Greetings such as "Sayın Yetkili" were flagged as names | fixed | zz_bughunt_r15c_test.go |
+| AP-25 | apply validate.go | BND | Compound number words ("yirmi beş", "twenty-five") read as separate numbers | fixed | zz_bughunt_r15c_test.go |
+| AP-26 | apply Entail | ERR | Bullets the check did not answer were shown without any warning | fixed | zz_bughunt_r15c_test.go |
+| AP-27 | apply validate.go | BND | "Managed" was inflation although the profile says "yönetti"; so were words of the posting's title | fixed | zz_bughunt_r15c_test.go |
+| AP-28 | apply NormalizeSelection | BND | Fact ids copied with their brackets were dropped; a form question without an answer had no note | fixed | zz_bughunt_r15c_test.go |
+| IV-4 | interview validator | BND | "10 bin" and "10,000" or "iki" and "2" differed: the whole preparation was rejected | fixed | zz_bughunt_r15c_test.go |
+| PF-5 | profile importcv.go | BND | A master's at the bachelor's school was "already in the profile" | fixed | zz_bughunt_r15c_test.go |
+| PF-6 | profile importcv.go | CONTRACT | CV import showed the model's own wording as the quote of a bullet | fixed | zz_bughunt_r15c_test.go |
+| PL-6 | pipeline ExtractJob | CONC | A posting renamed during its extraction kept the summary and skills of the old one | fixed | services/zz_bughunt_r15b_test.go |
+| MT-11 | match drain | CONC | A posting renamed during scoring showed the old posting's score as current | fixed | services/zz_bughunt_r15b_test.go |
+| MT-12 | match Execute | CONC | Switching the profile at the start of a run marked its scores as current for the new profile | fixed | services/zz_bughunt_r15b_test.go |
+| IN-4 | insights SetTaskDone | CONC | Two tasks of a learning plan ticked quickly: one tick was lost (the UI blocks this) | fixed | services/zz_bughunt_r15b_test.go |
+| CO-16 | collect run | CONC | A company removed or switched off while a fetch waited or ran was fetched and stored; nothing closes its jobs | fixed | services/zz_bughunt_r15b_test.go |
+| AP-29 | apply Generate | CONC | A job merged away while its package was written: the package stayed on the hidden copy | fixed | services/zz_bughunt_r15b_test.go |
+| EM-37 | services email.go | CONC | The mail check overwrote a state the user had just set | fixed | services/zz_bughunt_r15b_test.go |
+| BK-3 | backup | CONC | A double click on import or reset staged nothing or failed | fixed | services/zz_bughunt_r15b_test.go |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -406,6 +440,7 @@
 | A 200 answer of the wrong shape counted as an empty source | 6 | an empty result needs positive evidence: list, form, root element or usable items |
 | Controls out of reach in the smallest window | 5 | layout audit of every screen and dialog at 960x600 |
 | A failed or refused run replaces a better older result | 2 | write only when the new result is at least as good |
+| Result of a long call stored without checking that its subject is still the same | 6 | re-read title, state, merge and enabled flag right before the write |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -434,6 +469,7 @@
 | 12 | round 11 diff, random store/apply/profile/reminder models, fuzzing, real app in server mode | 31 | 31 | 0 | 0 critical, 2 high | 3 reviewers + main |
 | 13 | round 12 diff, mutated source fixtures, moving clock, backup/upgrade model, match and autopilot state machines, layout audit | 28 | 28 | 0 | 0 critical, 2 high | 2 reviewers + main |
 | 14 | round 13 diff, youthall, programmes, insights, keywords, services; real app: first-run wizard, learning plan, programme dates, provider errors | 21 | 21 | 0 | 0 critical, 4 high | 2 reviewers + main |
+| 15 | round 14 diff, services running together, LLM adapters, apply and interview validators, CV import | 34 | 34 | 0 | 0 critical, 4 high | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

@@ -416,6 +416,11 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
 		return nil, err
 	}
+	for i := range out { // until the model answers it
+		if asked[out[i].Key] && out[i].Source == SourceEmpty {
+			out[i].Note = i18n.L("apply.note.noGrounds")
+		}
+	}
 	for _, a := range r.Answers {
 		if !asked[a.Key] {
 			continue // the profile-only questions are never the model's to answer
@@ -432,7 +437,7 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 			out[i].Text, out[i].Source = text, SourceGenerated
 			out[i].Note = ""
 			for _, id := range a.FactIDs {
-				if valid[id] {
+				if id = factID(id); valid[id] {
 					out[i].FactIDs = append(out[i].FactIDs, id)
 				}
 			}

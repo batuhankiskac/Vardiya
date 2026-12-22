@@ -281,7 +281,7 @@ func buildRows(r rubricResult, valid map[string]bool) []model.RubricRow {
 		}
 		seen := map[string]bool{}
 		for _, id := range q.FactIDs {
-			id = strings.TrimSpace(id)
+			id = strings.Trim(id, "[] ") // copied with the brackets of the prompt
 			if valid[id] && !seen[id] {
 				seen[id] = true
 				row.FactIDs = append(row.FactIDs, id)

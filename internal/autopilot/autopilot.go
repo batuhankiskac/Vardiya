@@ -561,7 +561,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	bg := context.WithoutCancel(ctx)
 	r.ranked += mres.Ranked
 	for _, id := range batch {
-		if err := r.afterRerank(bg, id, mres); err != nil {
+		if err := r.afterRerank(bg, id, profile.MatchVersion(prof), mres); err != nil {
 			return err
 		}
 	}
@@ -580,14 +580,17 @@ func (r *Runner) stale(ctx context.Context, id int64) bool {
 }
 
 // afterRerank records the outcome of one job of the rerank batch.
-func (r *Runner) afterRerank(ctx context.Context, id int64, res match.Result) error {
-	var status string
-	err := r.Store.DB().QueryRowContext(ctx, `SELECT match_status FROM jobs WHERE id = ?`, id).Scan(&status)
+func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match.Result) error {
+	var status, scoredWith string
+	err := r.Store.DB().QueryRowContext(ctx, `SELECT match_status, match_profile FROM jobs WHERE id = ?`, id).Scan(&status, &scoredWith)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.skip.deleted"), 0)
 	}
 	if err != nil {
 		return err
+	}
+	if status == model.MatchRanked && scoredWith != pv && (res.Failed > 0 || res.Aborted || res.Ranked == 0) {
+		status = "" // the call failed and the score of an older profile stayed
 	}
 	switch status {
 	case model.MatchRanked:

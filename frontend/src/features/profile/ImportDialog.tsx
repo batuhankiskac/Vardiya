@@ -170,7 +170,7 @@ export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabe
                         {l}
                       </span>
                     ))}
-                    {c.quote && c.section !== "basics" && c.section !== "bullet" && (
+                    {c.quote && c.section !== "basics" && !(c.section === "bullet" && (c.lines ?? []).includes(`• ${c.quote}`)) && (
                       <span className="selectable mt-0.5 block text-[12px] text-subtle">
                         {t("profile.import.inCv")} <q>{c.quote}</q>
                       </span>

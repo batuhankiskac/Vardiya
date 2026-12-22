@@ -405,6 +405,17 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// The job may have been merged into another one meanwhile, which then stands
+	// for it. A package the other one already has is not replaced.
+	if kept, err := e.Store.KeptJob(ctx, jobID); err == nil && kept != jobID {
+		if _, err := e.Store.GetApplication(ctx, kept); err == nil {
+			return nil, i18n.NewError("store.theseJobsAreAlreadyMerged")
+		}
+		if j, err = e.Store.GetJob(ctx, kept); err != nil {
+			return nil, err
+		}
+		jobID, a.JobID = kept, kept
+	}
 	// Read after the model calls: the user may have changed them meanwhile.
 	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
 		if old, err := rowToApp(row); err == nil {

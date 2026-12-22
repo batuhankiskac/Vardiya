@@ -19,6 +19,8 @@ import (
 	"github.com/openai/openai-go/v4"
 	"github.com/openai/openai-go/v4/option"
 	"github.com/openai/openai-go/v4/shared"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // OpenAICompat talks to any OpenAI-compatible chat completions endpoint
@@ -165,7 +167,11 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string) (Re
 			CachedIn: int(res.Usage.PromptTokensDetails.CachedTokens),
 		},
 	}
-	if strings.TrimSpace(out.Text) == "" {
+	if refusal := strings.TrimSpace(res.Choices[0].Message.Refusal); refusal != "" && strings.TrimSpace(out.Text) == "" {
+		return out, PermanentItem(i18n.NewError("llm.err.refused", clip(refusal, 300)))
+	}
+	out.Truncated = res.Choices[0].FinishReason == "length"
+	if strings.TrimSpace(out.Text) == "" && !out.Truncated {
 		// DeepSeek JSON mode occasionally returns an empty body: retryable.
 		return out, errors.New("empty completion")
 	}

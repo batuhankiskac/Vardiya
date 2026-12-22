@@ -249,7 +249,8 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 	}
 	if !t.NoCache {
 		if b, err := json.Marshal(resp); err == nil {
-			_ = m.store.CachePut(ctx, key, t.Name, string(b))
+			// The answer is paid for: keep it even when the app is closing.
+			_ = m.store.CachePut(context.WithoutCancel(ctx), key, t.Name, string(b))
 		}
 	}
 	return resp, nil
@@ -271,6 +272,9 @@ func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request)
 		return resp, err
 	}
 	if len(req.Schema) == 0 {
+		if resp.Truncated && strings.TrimSpace(resp.Text) == "" {
+			return resp, PermanentItem(i18n.NewError("llm.err.truncated"))
+		}
 		return resp, nil
 	}
 	raw, verr := m.check(resp.Text, req.Schema, t)
@@ -282,11 +286,20 @@ func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request)
 	repair := send
 	repair.User = send.User + "\n\nYour previous reply was rejected: " + verr.Error() +
 		"\nPrevious reply:\n" + clip(resp.Text, 4000) + "\n\nReply again with ONLY the corrected JSON object."
+	if resp.Truncated { // nothing to correct: it needs more room
+		repair = send
+		if repair.MaxTokens > 0 {
+			repair.MaxTokens *= 2
+		}
+	}
 	resp2, err := m.call(ctx, e, t, repair)
 	if err != nil {
 		return resp2, fmt.Errorf("repair failed: %w (first problem: %v)", err, verr)
 	}
 	raw, verr2 := m.check(resp2.Text, req.Schema, t)
+	if verr2 != nil && resp2.Truncated {
+		return resp2, PermanentItem(i18n.NewError("llm.err.truncated"))
+	}
 	if verr2 != nil {
 		return resp2, PermanentItem(fmt.Errorf("invalid structured output after repair: %w", verr2))
 	}

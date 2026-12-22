@@ -342,6 +342,15 @@ var (
 	reTheirStep = regexp.MustCompile(` if you (?:are|re) (?:still )?(?:interested|available|happy|ok)| if you (?:accept|agree|confirm|would like|d like|wish)|` +
 		` (?:bildir|ilet|onayla|paylas|gonder|iste|dile|yanitla|cevapla|kabul et|teyit et)m[ea]niz (?:halinde|durumunda)`)
 
+	// reNotEveryone: "we are unable to invite every applicant to an interview".
+	reNotEveryone = regexp.MustCompile(` (?:not|unable|cannot|t) (?:\S+ ){0,8}(?:every|each|all)(?: \S+)? (?:applicants?|candidates?) `)
+	// reOfferToOther: the job went to somebody else.
+	reOfferToOther = regexp.MustCompile(` offer(?:ed)?(?: \S+){0,6} to (?:someone else|somebody else|(?:another|a different) (?:\S+ )?(?:candidate|applicant|person)|other (?:candidates|applicants)) `)
+	// reGivesNow is an offer or invitation made in this sentence; reGaveBefore
+	// recalls an earlier one.
+	reGivesNow   = regexp.MustCompile(` (?:pleased|delighted|happy|excited|thrilled|glad) to (?:offer|invite|extend|make)| (?:would|d) (?:like|love) to (?:offer|invite|extend|make)| davet etmek ist| teklif\S*(?: \S+)? (?:sunmak|yapmak)`)
+	reGaveBefore = regexp.MustCompile(` (?:was|were)(?: \S+)? (?:pleased|delighted|happy|excited|thrilled|glad) to | (?:we|had) invited you | davet et(?:mis|ti)`)
+
 	// A negated offer or invitation is a rejection.
 	reNegated = regexp.MustCompile(` teklif\S*(?: \S+){0,2} (?:sun|yap|ver)(?:amiyoruz|emiyoruz|amayacagiz|emeyecegiz|amadik|emedik)` +
 		`| davet ed(?:emiyoruz|emeyecegiz|emedik|ilmediniz|ilmeyeceksiniz)`)
@@ -358,12 +367,15 @@ func signalText(s string) (norm string, negated bool) {
 	for i, sent := range reSentenceEnd.Split(s, -1) {
 		n := normWords(sent)
 		w := strings.Fields(n)
-		if len(w) == 0 || isBoilerplate(n, w) {
+		if len(w) == 0 || isBoilerplate(n, w) || reNotEveryone.MatchString(n) && !strings.Contains(n, " you ") && !strings.Contains(n, " your ") {
 			continue
 		}
 		no, offer := declines(w)
 		if reNegated.MatchString(n) {
 			no, offer = true, !strings.Contains(n, " davet ed")
+		}
+		if reOfferToOther.MatchString(n) && !isConditional(n) {
+			no, offer = true, false
 		}
 		if no && !offer {
 			negated = true
@@ -399,7 +411,13 @@ func givesNow(n string, subject bool) bool {
 	if subject {
 		return !slices.Contains([]string{"re", "fw", "fwd", "ynt", "ilt"}, w[0])
 	}
-	return !hasWord(w, "thank", "tesekkur", "accepting", "attending") && !slices.Contains(w, "were") && !slices.Contains(w, "was")
+	if strings.Contains(n, " future ") {
+		return false
+	}
+	if reGivesNow.MatchString(n) && !reGaveBefore.MatchString(n) {
+		return true // "We were impressed by your CV and would like to invite you"
+	}
+	return !hasWord(w, "thank", "tesekkur", "accepting", "attending") && !slices.Contains(w, "were") && !slices.Contains(w, "was") && !reGaveBefore.MatchString(n)
 }
 
 func isConditional(norm string) bool {

@@ -73,7 +73,8 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 				Body:  i18n.L("programs.theApplicationPeriodMayHave", label, est),
 			})
 		}
-		if state == StateOpen && !cl.IsZero() && !today.After(cl) && cl.Sub(today) <= CloseWarnDays*24*time.Hour {
+		// Unknown: only the deadline is expected, no opening date.
+		if (state == StateOpen || state == StateUnknown) && !cl.IsZero() && !today.After(cl) && cl.Sub(today) <= CloseWarnDays*24*time.Hour {
 			days := int(cl.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 			when := i18n.L("programs.withinDays", days)
 			if days == 0 {

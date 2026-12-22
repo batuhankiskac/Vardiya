@@ -321,7 +321,8 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		dup := false
 		for _, x := range cur.Education {
-			if sameName(x.School, ed.School) {
+			// A master's after a bachelor's at the same school is another entry.
+			if sameName(x.School, ed.School) && (x.Degree == "" || ed.Degree == "" || IsPostgrad(x.Degree) == IsPostgrad(ed.Degree)) {
 				dup = true
 			}
 		}
@@ -362,7 +363,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				existing = x
 			}
 		}
-		bl, dropped := verifiedBullets(e.Bullets, hay, cvText)
+		bl, quotes, dropped := verifiedBullets(e.Bullets, hay, cvText)
 		prop.Dropped += dropped
 		if existing == nil {
 			ex.Bullets = bl
@@ -372,8 +373,8 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
 			Lines: []string{"Profilde zaten var"}, Payload: payload(ex)})
-		for _, b := range bl {
-			add(bulletChange("experience", existing.ID, existing.Bullets, b, join(" @ ", ex.Role, ex.Company), payload))
+		for i, b := range bl {
+			add(bulletChange("experience", existing.ID, existing.Bullets, b, quotes[i], join(" @ ", ex.Role, ex.Company), payload))
 		}
 	}
 
@@ -393,7 +394,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				existing = &cur.Projects[i]
 			}
 		}
-		bl, dropped := verifiedBullets(e.Bullets, hay, cvText)
+		bl, quotes, dropped := verifiedBullets(e.Bullets, hay, cvText)
 		prop.Dropped += dropped
 		if existing == nil {
 			pr.Bullets = bl
@@ -402,8 +403,8 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		add(ImportChange{Section: "projects", Op: OpAdd, Title: pr.Name, Duplicate: true, Quote: clipRunes(e.Quote, 200), Lines: []string{"Profilde zaten var"}, Payload: payload(pr)})
-		for _, b := range bl {
-			add(bulletChange("projects", existing.ID, existing.Bullets, b, pr.Name, payload))
+		for i, b := range bl {
+			add(bulletChange("projects", existing.ID, existing.Bullets, b, quotes[i], pr.Name, payload))
 		}
 	}
 
@@ -598,7 +599,7 @@ func techInCV(tech []string, hay string) []string {
 
 // verifiedBullets keeps bullets whose quote is in the CV, whose text adds no
 // number absent from the quote, and whose technologies occur in the CV.
-func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, dropped int) {
+func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, quotes []string, dropped int) {
 	for _, b := range in {
 		q := textnorm.Key(b.Quote)
 		if len(q) < 4 || !strings.Contains(hay, " "+q+" ") || strings.TrimSpace(b.Text) == "" {
@@ -616,11 +617,12 @@ func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, dropped int) 
 			continue
 		}
 		out = append(out, Bullet{Text: strings.TrimSpace(b.Text), Tech: techInCV(b.Tech, hay)})
+		quotes = append(quotes, clipRunes(strings.TrimSpace(b.Quote), 200))
 	}
-	return out, dropped
+	return out, quotes, dropped
 }
 
-func bulletChange(section, itemID string, have []Bullet, b Bullet, title string, payload func(any) string) ImportChange {
+func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title string, payload func(any) string) ImportChange {
 	dup := false
 	kb := textnorm.Key(b.Text)
 	for _, x := range have {
@@ -628,7 +630,7 @@ func bulletChange(section, itemID string, have []Bullet, b Bullet, title string,
 			dup = true
 		}
 	}
-	return ImportChange{Section: "bullet", Op: OpAdd, Title: title, Duplicate: dup, Lines: []string{"• " + b.Text}, Quote: b.Text,
+	return ImportChange{Section: "bullet", Op: OpAdd, Title: title, Duplicate: dup, Lines: []string{"• " + b.Text}, Quote: quote,
 		Payload: payload(map[string]any{"section": section, "itemId": itemID, "bullet": b})}
 }
 

@@ -389,6 +389,10 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	cfg := LoadSettings(ctx, e.Store)
 	pv := profile.MatchVersion(prof)
 	_ = e.Store.SetSetting(ctx, store.SettingProfileVersion, pv)
+	// The user may have switched the profile since it was read.
+	if cur, err := e.Profile(); err == nil && profile.MatchVersion(cur) != pv {
+		_ = e.Store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(cur))
+	}
 	now := e.Now()
 	at := model.FormatTime(now)
 
@@ -592,7 +596,13 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced, cfg.Scoring)
 				fault := llm.FaultOf(err)
 				if err == nil {
+					rec.Title = c.row.Job.Title // the board may have replaced the posting meanwhile
 					err = e.Store.SaveMatch(ctx, c.row.Job.ID, rec)
+					if errors.Is(err, store.ErrNotFound) {
+						_ = e.Store.CompleteItem(context.WithoutCancel(ctx), it.ID)
+						e.publish(func(p *model.MatchProgress) { p.Reranked++; p.Done++ })
+						continue
+					}
 				}
 				if ctx.Err() != nil && err != nil {
 					return // interrupted: the item stays running and is resumed later

@@ -10,6 +10,7 @@ package collect
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -146,7 +147,7 @@ func (c *Collector) FetchAll(ctx context.Context) (model.FetchProgress, error) {
 		}
 		companies = append(companies, co)
 	}
-	return c.run(ctx, companies)
+	return c.run(ctx, companies, true)
 }
 
 // FetchCompanies fetches the given company slugs.
@@ -159,7 +160,7 @@ func (c *Collector) FetchCompanies(ctx context.Context, slugs ...string) (model.
 		}
 		list = append(list, co)
 	}
-	return c.run(ctx, list)
+	return c.run(ctx, list, false)
 }
 
 func (c *Collector) update(f func(p *model.FetchProgress)) {
@@ -170,7 +171,7 @@ func (c *Collector) update(f func(p *model.FetchProgress)) {
 	c.emit(snap)
 }
 
-func (c *Collector) run(ctx context.Context, companies []model.Company) (model.FetchProgress, error) {
+func (c *Collector) run(ctx context.Context, companies []model.Company, enabledOnly bool) (model.FetchProgress, error) {
 	if !c.running.CompareAndSwap(false, true) {
 		return c.Progress(), ErrBusy
 	}
@@ -187,7 +188,11 @@ func (c *Collector) run(ctx context.Context, companies []model.Company) (model.F
 		go func() {
 			defer wg.Done()
 			for co := range queue {
-				seen, inserted, err := c.fetchOne(ctx, co)
+				var seen, inserted int
+				var err error
+				if c.wanted(ctx, co.Slug, enabledOnly) {
+					seen, inserted, err = c.fetchOne(ctx, co)
+				}
 				c.update(func(p *model.FetchProgress) {
 					p.Done++
 					p.Current = co.Slug
@@ -217,6 +222,17 @@ feed:
 		p.FinishedAt = model.FormatTime(c.now())
 	})
 	return c.Progress(), ctx.Err()
+}
+
+// wanted reports whether the user still has the company, and with enabledOnly
+// has not switched it off: the run may have waited for a long time.
+func (c *Collector) wanted(ctx context.Context, slug string, enabledOnly bool) bool {
+	if enabledOnly {
+		all, err := c.store.Companies(ctx)
+		return err != nil || slices.ContainsFunc(all, func(co model.Company) bool { return co.Slug == slug })
+	}
+	_, err := c.store.Company(ctx, slug)
+	return !errors.Is(err, sql.ErrNoRows)
 }
 
 // fetchOne fetches, normalizes and stores one company and records its health.
@@ -270,6 +286,9 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	res, err := src.Fetch(ctx, c.client, req)
 	if err != nil {
 		return 0, 0, err
+	}
+	if !c.wanted(ctx, co.Slug, false) {
+		return 0, 0, nil // removed during the request
 	}
 	rec.ETag, rec.LastModified = res.ETag, res.LastModified
 	if res.NotModified {

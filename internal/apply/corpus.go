@@ -3,6 +3,7 @@ package apply
 import (
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -89,9 +90,12 @@ func jobTexts(j model.Job) []string {
 // where the person studied, which licence they hold and when they can
 // start), and the posting for employer names.
 func letterCorpus(p *profile.Profile, factIDs []string, j model.Job) Corpus {
-	c := corpusFor(p, append(append([]string{}, factIDs...), letterFactIDs(p)...), basicsTexts(p))
+	now := time.Now()
+	// The model is given the stage and the availability as computed lines.
+	extra := append(basicsTexts(p), stageLine(p, j, now), availabilityLine(p, j, now))
+	c := corpusFor(p, append(append([]string{}, factIDs...), letterFactIDs(p)...), extra)
 	c.Job = jobTexts(j)
-	c.JobCounts = true
+	c.JobCounts, c.JobTitle = true, j.Title
 	c.ContactIsSource = true
 	return c
 }

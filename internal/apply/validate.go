@@ -2,6 +2,7 @@ package apply
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -53,6 +54,7 @@ type Corpus struct {
 	Job     []string
 	// JobCounts says whether Job grounds proper nouns and numbers (letters, answers).
 	JobCounts bool
+	JobTitle  string // title of the posting a letter or answer is for
 	// Contact holds the e-mail, phone and links: grounding for names, never for
 	// quantities. ContactIsSource says the text may name them freely (letters).
 	Contact         []string
@@ -74,17 +76,7 @@ func newHay(parts []string, contact ...string) *hay {
 	for _, w := range tokenize(h.orig) {
 		h.words[stem(textnorm.Fold(w.text))] = true
 	}
-	h.nums = map[string]bool{}
-	for _, n := range numbersIn(strings.Join(parts, "\n")) {
-		h.nums[n.norm] = true
-	}
-	// Only as grounding, never as a claim: "yedi" is also "ate", and "uç" (tip)
-	// folds like "üç".
-	for _, w := range tokenize(h.orig) {
-		if v, ok := map[string]string{"üç": "3", "altı": "6", "yedi": "7"}[strings.ToLowerSpecial(unicode.TurkishCase, w.text)]; ok {
-			h.nums[v] = true
-		}
-	}
+	h.nums = groundNumbers(strings.Join(parts, "\n"))
 	h.months = map[int]bool{}
 	for m := range monthsIn(h.orig) {
 		h.months[m] = true
@@ -178,11 +170,16 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		}
 	}
 
-	// Seniority and leadership inflation.
+	// Seniority and leadership inflation. The title of the posting is quoted,
+	// not claimed.
 	folded := " " + textnorm.Fold(text) + " "
+	claims := folded
+	if t := strings.TrimSpace(textnorm.Fold(c.JobTitle)); t != "" {
+		claims = strings.ReplaceAll(folded, t, " ")
+	}
 	for _, w := range inflationWords {
-		if strings.Contains(folded, " "+w+" ") || strings.Contains(folded, " "+w) && len(w) >= 6 {
-			if len(termSpans(src.folded, w)) == 0 && len(termSpans(prof.folded, w)) == 0 {
+		if strings.Contains(claims, " "+w+" ") || strings.Contains(claims, " "+w) && len(w) >= 6 {
+			if !hasInflation(src.folded, w) && !hasInflation(prof.folded, w) {
 				add(Flag{FlagInflation, SevWarn, w, i18n.L("apply.flag.inflated", w)})
 			}
 		}
@@ -233,6 +230,25 @@ var inflationWords = []string{
 	"uzman", "lider", "yonetti", "yonettim", "sorumlusu", "kidemli", "mimari",
 }
 
+// inflationSame groups the words that say the same thing: "yönetti" on the
+// profile supports "Managed" and "yönettim".
+var inflationSame = [][]string{
+	{"managed", "yonetti", "yonettim"},
+	{"lead", "led", "leader", "leadership", "lider", "liderlik"},
+	{"expert", "uzman"},
+	{"senior", "kidemli"},
+}
+
+func hasInflation(folded, w string) bool {
+	words := []string{w}
+	for _, g := range inflationSame {
+		if slices.Contains(g, w) {
+			words = g
+		}
+	}
+	return slices.ContainsFunc(words, func(x string) bool { return len(termSpans(folded, x)) > 0 })
+}
+
 // stopProper are capitalised words that are not claims: language and
 // nationality names, weekdays, pronouns. Folded.
 var stopProper = map[string]bool{
@@ -244,6 +260,7 @@ var stopProper = map[string]bool{
 	"intern": true, "stajyer": true, "staj": true, "cv": true, "gno": true, "gpa": true, "lisans": true, "bachelor": true, "university": true,
 	"universitesi": true, "hiring": true, "team": true, "manager": true, "recruiter": true, "recruiting": true, "human": true, "resources": true,
 	"talent": true, "department": true, "yetkilisi": true, "insan": true, "kaynaklari": true, "ekibi": true, "yoneticisi": true, "isveren": true, "ekibine": true, "mr": true, "ms": true, "mrs": true, "sn": true, "bay": true, "bayan": true, "ik": true, "hr": true, "ceo": false,
+	"yetkili": true, "yetkililer": true, "ilgili": true, "ilgililer": true, "departmani": true, "mudurlugu": true, "birimi": true, "sir": true, "madam": true, "committee": true,
 }
 
 // ---- numbers ---------------------------------------------------------
@@ -253,16 +270,148 @@ type number struct {
 	norm string
 }
 
-var numberWords = map[string]string{
-	"two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
-	"eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30", "forty": "40", "fifty": "50", "hundred": "100", "thousand": "1000", "million": "1000000", "milyon": "1000000",
-	"iki": "2", "dort": "4", "bes": "5", "sekiz": "8", "dokuz": "9", "yirmi": "20", "otuz": "30", "kirk": "40", "elli": "50",
+// numberWords are the folded number words. Those in weakNumbers are also
+// everyday words ("yedi" is "ate", "on" is English, "uç" folds like "üç"):
+// alone they are never a claim.
+var (
+	numberWords = map[string]int{
+		"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+		"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+		"hundred": 100, "thousand": 1e3, "million": 1e6,
+		"bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9, "on": 10,
+		"yirmi": 20, "otuz": 30, "kirk": 40, "elli": 50, "altmis": 60, "yetmis": 70, "seksen": 80, "doksan": 90,
+		"yuz": 100, "bin": 1e3, "milyon": 1e6,
+	}
+	weakNumbers = map[string]bool{"one": true, "bir": true, "uc": true, "alti": true, "yedi": true, "on": true, "yuz": true, "bin": true}
+	turkishUnit = map[string]bool{"bir": true, "iki": true, "uc": true, "dort": true, "bes": true, "alti": true, "yedi": true, "sekiz": true, "dokuz": true, "bin": true}
+)
+
+// wordNumbers reads number words, compounds included ("yirmi beş",
+// "twenty-five", "iki yüz"). weak holds single words that may not be numbers.
+func wordNumbers(s string) (claims, weak []number) {
+	ws := tokenize(s)
+	fold := func(i int) string {
+		if i < len(ws) {
+			return textnorm.Fold(ws[i].text)
+		}
+		return ""
+	}
+	for i := 0; i < len(ws); {
+		total, cur, last, j := 0, 0, 0, i // last: size of the word before, 0 at the start
+		for ; j < len(ws); j++ {
+			w := fold(j)
+			v := numberWords[w]
+			ok := v > 0
+			switch {
+			case !ok:
+			case w == "on" && !turkishUnit[fold(j+1)] && j > i && last < 100:
+				ok = false
+			case v < 10:
+				ok = last == 0 || last >= 100 || last >= 20 && last < 100 || last == 10 && fold(j-1) == "on" && turkishUnit[w]
+			case v < 100:
+				ok = last == 0 || last >= 100
+			case v == 100:
+				ok = (last == 0 || last < 10 || last >= 1000) && !(w == "yuz" && strings.HasPrefix(fold(j+1), "yuz")) // "yüz yüze"
+			default:
+				ok = last == 0 || last < 1000
+			}
+			if !ok {
+				break
+			}
+			switch {
+			case v < 100:
+				cur += v
+			case v == 100:
+				cur = max(cur, 1) * 100
+			default:
+				total, cur = total+max(cur, 1)*v, 0
+			}
+			last = v
+		}
+		if j == i {
+			i++
+			continue
+		}
+		var raw []string
+		for k := i; k < j; k++ {
+			raw = append(raw, ws[k].text)
+		}
+		n := number{raw: strings.Join(raw, " "), norm: strconv.Itoa(total + cur)}
+		if j == i+1 && weakNumbers[fold(i)] {
+			weak = append(weak, n)
+		} else {
+			claims = append(claims, n)
+		}
+		i = j
+	}
+	return claims, weak
+}
+
+// groundNumbers are the numbers a text supports.
+func groundNumbers(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, n := range numbersIn(s) {
+		out[n.norm] = true
+	}
+	_, rest := digitNumbers(s)
+	for _, line := range strings.Split(rest, "\n") {
+		_, weak := wordNumbers(line)
+		for _, n := range weak {
+			switch strings.ToLowerSpecial(unicode.TurkishCase, n.raw) {
+			case "üç", "altı", "yedi", "yüz", "bin":
+				out[n.norm] = true
+			case "on": // not the English preposition
+				if strings.ContainsAny(line, "çğışöüİÇĞŞÖÜ") {
+					out[n.norm] = true
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Numbers returns the numbers in s without their percent sign. words also
+// counts number words, for a text that other claims rest on.
+func Numbers(s string, words bool) map[string]bool {
+	out := map[string]bool{}
+	if words {
+		for n := range groundNumbers(s) {
+			out[strings.TrimSuffix(n, "%")] = true
+		}
+		return out
+	}
+	digits, _ := digitNumbers(s)
+	for _, n := range digits {
+		out[strings.TrimSuffix(n.norm, "%")] = true
+	}
+	return out
+}
+
+var (
+	reYuzde   = regexp.MustCompile(`(?i)\by[üu]zde\s+(\d)`)
+	rePercent = regexp.MustCompile(`(?i)(\d)\s*(?:percent|per cent)\b`)
+	reRange   = regexp.MustCompile(`%\s?(\d[\d.,]*)\s?[-–]\s?(\d+)\b%?|\b(\d[\d.,]*)\s?[-–]\s?(\d+(?:[.,]\d+)?)%`)
+)
+
+// percentSigns writes every percentage with its sign: "yüzde 40", "40 percent"
+// and both ends of "%15-20".
+func percentSigns(s string) string {
+	s = rePercent.ReplaceAllString(reYuzde.ReplaceAllString(s, "%$1"), "$1%")
+	return reRange.ReplaceAllString(s, "%$1$3 – %$2$4")
 }
 
 // numbersIn extracts numbers, percentages and number words. Digits glued to
 // letters ("C++98", "HTTP/1.1", "3D", "S3") are part of a name, not a claim.
 func numbersIn(s string) []number {
-	var out []number
+	out, rest := digitNumbers(s)
+	words, _ := wordNumbers(rest)
+	return append(out, words...)
+}
+
+// digitNumbers reads the numbers written in digits; rest is s without the
+// scale words that belong to them.
+func digitNumbers(s string) (out []number, rest string) {
+	s = percentSigns(s)
 	// Month and day digits of a date are not quantities ("2025-07" grounds the
 	// year, not a count of 7); months are checked by monthsIn.
 	s = numericDate.ReplaceAllString(monthYear.ReplaceAllString(s, "$1"), "$1")
@@ -331,12 +480,7 @@ func numbersIn(s string) []number {
 		}
 		i = j
 	}
-	for _, w := range tokenize(string(rs)) {
-		if v, ok := numberWords[textnorm.Fold(w.text)]; ok {
-			out = append(out, number{raw: w.text, norm: v})
-		}
-	}
-	return out
+	return out, string(rs)
 }
 
 var (
@@ -599,7 +743,7 @@ func detectTech(lx *Lexicon, text string) []techHit {
 			continue // ordinary professional phrase: synonym matching only
 		}
 		for _, sp := range termSpans(string(masked), t) {
-			if ambiguousTech[t] && !originalCapitalised(text, folded, sp[0]) {
+			if ambiguousTech[t] && everydayUse(text, folded, sp) || everydayTech[t] && !originalCapitalised(text, folded, sp[0]) {
 				continue
 			}
 			for k := sp[0]; k < sp[1]; k++ {
@@ -612,6 +756,18 @@ func detectTech(lx *Lexicon, text string) []techHit {
 		}
 	}
 	return hits
+}
+
+// everydayUse reports that an ambiguous name at sp is not the technology: it is
+// written in lower case, or it is a letter of "R&D", "R & D" or "D&R".
+func everydayUse(orig, folded string, sp [2]int) bool {
+	if !originalCapitalised(orig, folded, sp[0]) {
+		return true
+	}
+	rs := []rune(folded)
+	after := string(rs[sp[1]:min(len(rs), sp[1]+5)])
+	return strings.HasPrefix(after, "&") || sp[0] > 0 && rs[sp[0]-1] == '&' ||
+		strings.HasPrefix(after, " & d") && (len(after) == 4 || !unicode.IsLetter([]rune(after)[4]))
 }
 
 // originalCapitalised tells whether the rune at position pos of the folded
@@ -669,7 +825,7 @@ func hasTechGroup(lx *Lexicon, h *hay, group string) bool {
 			continue
 		}
 		for _, sp := range termSpans(h.folded, t) {
-			if ambiguousTech[t] && (!originalCapitalised(h.orig, h.folded, sp[0]) || strings.HasPrefix(string([]rune(h.folded)[sp[1]:]), "&")) { // "R&D"
+			if ambiguousTech[t] && everydayUse(h.orig, h.folded, sp) {
 				continue
 			}
 			return true

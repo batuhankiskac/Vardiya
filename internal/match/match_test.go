@@ -670,13 +670,10 @@ func TestRerankResumesAfterRestart(t *testing.T) {
 	for e2.eng.Active() && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
-	// The first job finished before the quit and must not be asked again; only
-	// the in-flight second one is repeated (its answer never reached the cache).
-	if got := prov.calls.Load(); got != 3 {
-		t.Fatalf("llm calls = %d, want 3 (2 jobs + 1 interrupted retry)", got)
-	}
-	if prov.users[0] == prov.users[2] || prov.users[1] != prov.users[2] {
-		t.Fatalf("unexpected prompt sequence after resume")
+	// The first job finished before the quit; the answer of the second one
+	// arrived during it and is taken from the cache.
+	if got := prov.calls.Load(); got != 2 {
+		t.Fatalf("llm calls = %d, want 2 (one per job)", got)
 	}
 	for _, id := range jobIDs {
 		j, err := st2.GetJob(context.Background(), id)

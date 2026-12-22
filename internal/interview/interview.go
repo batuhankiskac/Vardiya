@@ -20,10 +20,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/apply"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -191,8 +193,6 @@ func (e *Engine) loadProfile() (*profile.Profile, error) {
 // ---- facts -----------------------------------------------------------
 
 var bulletSuffix = regexp.MustCompile(`\.b\d+$`)
-var numberRe = regexp.MustCompile(`[1-9]\d{0,2}(?:[.,]\d{3})+\b|\d+(?:[.,]\d+)?`)
-var groupedRe = regexp.MustCompile(`^[1-9]\d{0,2}(?:[.,]\d{3})+$`)
 
 // factIndex maps fact IDs to text.
 func factIndex(p *profile.Profile) map[string]string {
@@ -213,18 +213,6 @@ func corpusOf(idx map[string]string, ids []string) string {
 		}
 	}
 	return sb.String()
-}
-
-func numbersIn(s string) map[string]bool {
-	out := map[string]bool{}
-	for _, n := range numberRe.FindAllString(s, -1) {
-		if groupedRe.MatchString(n) { // "12.000" and "12,000" are 12000
-			out[strings.NewReplacer(".", "", ",", "").Replace(n)] = true
-			continue
-		}
-		out[strings.ReplaceAll(n, ",", ".")] = true
-	}
-	return out
 }
 
 // ---- generation ------------------------------------------------------
@@ -350,8 +338,9 @@ func cleanAsk(in []string) []string {
 // validator builds the semantic check of the questions task: valid kinds and
 // counts, the grounding rules (known fact IDs, no numbers beyond the facts)
 // and no invented numbers in the interviewer questions (allowedAsk is the
-// number set found in the job posting and company context).
-func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawMessage) error {
+// number set found in the job posting and company context). stated are further
+// texts an outline may take numbers from.
+func validator(idx map[string]string, allowedAsk map[string]bool, stated ...string) func(json.RawMessage) error {
 	return func(raw json.RawMessage) error {
 		var r rawQuestions
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -370,7 +359,7 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 				return fmt.Errorf("question %d: empty text", i+1)
 			}
 			for _, id := range q.FactIDs {
-				if _, ok := idx[strings.TrimSpace(id)]; !ok {
+				if _, ok := idx[cleanID(id)]; !ok {
 					return fmt.Errorf("question %d cites unknown fact ID %q: use only IDs from the candidate profile", i+1, id)
 				}
 			}
@@ -382,8 +371,8 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 			if strings.TrimSpace(st.Action) == "" {
 				return fmt.Errorf("question %d cites facts but has no action outline", i+1)
 			}
-			allowed := numbersIn(corpusOf(idx, ids))
-			for n := range numbersIn(q.starText()) {
+			allowed := apply.Numbers(corpusOf(idx, ids)+strings.Join(stated, "\n"), true)
+			for n := range apply.Numbers(q.starText(), false) {
 				if !allowed[n] {
 					return fmt.Errorf("question %d outline contains the number %s which the cited facts do not state", i+1, n)
 				}
@@ -391,7 +380,7 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 		}
 		if allowedAsk != nil {
 			for i, a := range r.Ask {
-				for n := range numbersIn(a) {
+				for n := range apply.Numbers(a, false) {
 					if !allowedAsk[n] {
 						return fmt.Errorf("ask question %d contains the number %s which the job/company context does not state", i+1, n)
 					}
@@ -402,11 +391,14 @@ func validator(idx map[string]string, allowedAsk map[string]bool) func(json.RawM
 	}
 }
 
+// cleanID drops the brackets of the prompt around a copied fact ID.
+func cleanID(s string) string { return strings.Trim(s, "[] \t\n") }
+
 func dedupe(in []string) []string {
 	seen := map[string]bool{}
 	out := []string{}
 	for _, s := range in {
-		s = strings.TrimSpace(s)
+		s = cleanID(s)
 		if s != "" && !seen[s] {
 			seen[s] = true
 			out = append(out, s)
@@ -629,10 +621,14 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	}
 	idx := factIndex(prof)
 	jobText := jobPrompt(job)
-	allowedAsk := numbersIn(jobText + "\n" + company)
+	allowedAsk := apply.Numbers(jobText+"\n"+company, true)
 	user := "JOB\n" + jobText + "\n\n" + company + "\nOutput language: " + langName(lang) + " (" + lang + ")\n\nCANDIDATE PROFILE\n" +
 		profile.PromptText(prof, e.now())
-	check := validator(idx, allowedAsk)
+	years := "" // the profile text states the computed total
+	if y := profile.ExperienceYears(prof, e.now()); y > 0 {
+		years = strconv.FormatFloat(y, 'f', -1, 64)
+	}
+	check := validator(idx, allowedAsk, years)
 	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check, Fresh: force}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: questionsSystem, User: user, Schema: questionsSchema, SchemaName: "interview_prep", MaxTokens: 5500})
 	if err != nil {
@@ -724,10 +720,10 @@ var feedbackSchema = json.RawMessage(`{
   "rubric":{"type":"object","additionalProperties":false,
    "required":["structure","evidence","result","clarity","structure_note","evidence_note","result_note","clarity_note"],
    "properties":{
-    "structure":{"type":"integer","minimum":1,"maximum":5},
-    "evidence":{"type":"integer","minimum":1,"maximum":5},
-    "result":{"type":"integer","minimum":1,"maximum":5},
-    "clarity":{"type":"integer","minimum":1,"maximum":5},
+    "structure":{"type":"integer"},
+    "evidence":{"type":"integer"},
+    "result":{"type":"integer"},
+    "clarity":{"type":"integer"},
     "structure_note":{"type":"string"},
     "evidence_note":{"type":"string"},
     "result_note":{"type":"string"},
@@ -866,11 +862,11 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		Rubric: r.rubric(), At: model.FormatTime(e.now())}
 	profNums := map[string]bool{}
 	for _, f := range profile.Facts(prof) {
-		for n := range numbersIn(f.Text) {
+		for n := range apply.Numbers(f.Text, true) {
 			profNums[n] = true
 		}
 	}
-	for n := range numbersIn(q.Answer) {
+	for n := range apply.Numbers(q.Answer, false) {
 		if profNums[n] {
 			continue
 		}

@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -192,9 +193,13 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 	return m, nil
 }
 
+var preMu sync.Mutex
+
 // PreBackup writes an automatic safety archive into <dataDir>/backups and
 // returns its path. reason is a short ASCII tag ("pre-import", "pre-reset").
 func PreBackup(ctx context.Context, db *sql.DB, dataDir, appVersion, reason string) (string, error) {
+	preMu.Lock() // names have one second of resolution
+	defer preMu.Unlock()
 	dir := filepath.Join(dataDir, BackupsDir)
 	if err := os.MkdirAll(dir, dirPerm); err != nil {
 		return "", err
@@ -339,10 +344,15 @@ const (
 	clearedMark = ".variants-cleared" // in pending: the old variants are gone
 )
 
+// stageMu: two imports at once would unpack into each other's folder.
+var stageMu sync.Mutex
+
 // StageImport validates the archive, extracts it into <dataDir>/pending and
 // checks the database copy. Nothing live is touched until ApplyPending runs
 // at the next launch.
 func StageImport(zipPath, dataDir string) (Manifest, error) {
+	stageMu.Lock()
+	defer stageMu.Unlock()
 	zr, err := zip.OpenReader(zipPath)
 	if err != nil {
 		return Manifest{}, fmt.Errorf(i18n.L("backup.couldNotOpenTheZip"), err)
@@ -407,12 +417,16 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 // StageReset schedules a database reset for the next launch (profile and
 // applications are kept; active variant state is cleared on apply).
 func StageReset(dataDir string) error {
+	stageMu.Lock()
+	defer stageMu.Unlock()
 	os.RemoveAll(filepath.Join(dataDir, pendingDir))
 	return os.WriteFile(filepath.Join(dataDir, resetFlag), []byte("1"), filePerm)
 }
 
 // CancelPending drops any staged restore or reset.
 func CancelPending(dataDir string) error {
+	stageMu.Lock()
+	defer stageMu.Unlock()
 	os.Remove(filepath.Join(dataDir, resetFlag))
 	return os.RemoveAll(filepath.Join(dataDir, pendingDir))
 }

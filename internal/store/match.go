@@ -70,17 +70,19 @@ type MatchRecord struct {
 	Profile string
 	Hash    string
 	At      string
+	Title   string // when set, only stored while the job still has this title
 }
 
-// SaveMatch stores a match result on the job.
+// SaveMatch stores a match result on the job. ErrNotFound: the job is gone or
+// no longer has r.Title.
 func (s *Store) SaveMatch(ctx context.Context, id int64, r MatchRecord) error {
 	b, err := json.Marshal(r.Reasons)
 	if err != nil {
 		return err
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE jobs SET match_status = ?, match_score = ?, match_pre = ?, match_reasons = ?,
-		match_profile = ?, match_hash = ?, matched_at = ? WHERE id = ?`,
-		r.Status, r.Score, r.Pre, string(b), r.Profile, r.Hash, r.At, id)
+		match_profile = ?, match_hash = ?, matched_at = ? WHERE id = ? AND (? = '' OR title = ?)`,
+		r.Status, r.Score, r.Pre, string(b), r.Profile, r.Hash, r.At, id, r.Title, r.Title)
 	if err != nil {
 		return err
 	}

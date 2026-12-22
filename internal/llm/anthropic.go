@@ -11,6 +11,8 @@ import (
 
 	anthropic "github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // Anthropic is the native Messages API adapter. Structured output uses
@@ -46,6 +48,20 @@ func (a *Anthropic) Kind() Kind         { return KindAnthropic }
 func (a *Anthropic) NativeSchema() bool { return true }
 
 func (a *Anthropic) Complete(ctx context.Context, r Request) (Response, error) {
+	resp, err := a.complete(ctx, r)
+	var ae *APIError
+	if err != nil && len(r.Schema) > 0 && errors.As(err, &ae) && (ae.Status == 400 || ae.Status == 422) &&
+		(strings.Contains(ae.Message, "schema") || strings.Contains(ae.Message, "output_config")) {
+		// The API does not accept this schema or the model no output format: ask
+		// in the prompt once. The Manager validates the result.
+		r.User += "\n\n" + SchemaInstruction(r.Schema)
+		r.Schema = nil
+		return a.complete(ctx, r)
+	}
+	return resp, err
+}
+
+func (a *Anthropic) complete(ctx context.Context, r Request) (Response, error) {
 	if r.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, r.Timeout)
@@ -96,11 +112,15 @@ func (a *Anthropic) Complete(ctx context.Context, r Request) (Response, error) {
 			sb.WriteString(b.AsText().Text)
 		}
 	}
+	if msg.StopReason == "refusal" {
+		return Response{}, PermanentItem(i18n.NewError("llm.err.refused", clip(strings.TrimSpace(sb.String()), 300)))
+	}
 	return Response{
-		Text:     sb.String(),
-		Provider: a.PID,
-		Model:    firstNonEmpty(string(msg.Model), r.Model),
-		Duration: time.Since(start),
+		Text:      sb.String(),
+		Truncated: msg.StopReason == "max_tokens",
+		Provider:  a.PID,
+		Model:     firstNonEmpty(string(msg.Model), r.Model),
+		Duration:  time.Since(start),
 		Usage: Usage{
 			In: int(msg.Usage.InputTokens), Out: int(msg.Usage.OutputTokens), CachedIn: int(msg.Usage.CacheReadInputTokens),
 		},

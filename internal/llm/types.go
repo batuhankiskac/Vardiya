@@ -83,6 +83,7 @@ type Response struct {
 	Model     string
 	Duration  time.Duration
 	Cached    bool
+	Truncated bool `json:",omitempty"` // the answer was cut at the token limit
 }
 
 // Provider is one configured LLM backend.

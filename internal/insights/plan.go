@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -29,6 +30,8 @@ type Engine struct {
 	Profile func() (*profile.Profile, error)
 	LLM     Runner
 	Now     func() time.Time
+
+	mu sync.Mutex // read and write of a plan's progress
 }
 
 func (e *Engine) now() time.Time {
@@ -328,6 +331,8 @@ func (e *Engine) SetSaved(ctx context.Context, key string, saved bool) (*Plan, e
 
 // SetTaskDone marks one task of a plan finished or open and returns the plan.
 func (e *Engine) SetTaskDone(ctx context.Context, key, taskID string, done bool) (*Plan, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	p, err := e.GetPlan(ctx, key)
 	if err != nil {
 		return nil, err

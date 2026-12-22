@@ -36,9 +36,11 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 	cvHay := newHay([]string{cvText})
 	texts := factTexts(p)
 	named := map[string]bool{} // skills written in lower case
-	for _, n := range skillNames(p) {
-		if n != "" && n == strings.ToLower(n) {
-			named[textnorm.Fold(n)] = true
+	for _, n := range append(skillNames(p), techNames(p)...) {
+		for _, w := range tokenize(n) {
+			if w.text == strings.ToLower(w.text) {
+				named[textnorm.Fold(w.text)] = true
+			}
 		}
 	}
 	var out []Keyword
@@ -76,6 +78,23 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 	}
 	for _, s := range j.SkillsNice {
 		add(s, false)
+	}
+	return out
+}
+
+// techNames are the technologies listed next to bullets and projects.
+func techNames(p *profile.Profile) []string {
+	var out []string
+	for _, e := range p.Experience {
+		for _, b := range e.Bullets {
+			out = append(out, b.Tech...)
+		}
+	}
+	for _, pr := range p.Projects {
+		out = append(out, pr.Tech...)
+		for _, b := range pr.Bullets {
+			out = append(out, b.Tech...)
+		}
 	}
 	return out
 }

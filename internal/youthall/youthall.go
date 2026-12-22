@@ -152,7 +152,15 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 	res.Pending = len(todo)
 	// Jobs before programs, newest lastmod first: what is fresh matters most
 	// and a capped run must not starve it.
+	failedBefore := func(t target) bool {
+		st, ok := known[t.url]
+		return ok && st.Status == "error" && st.Lastmod == t.lastmod
+	}
 	sort.SliceStable(todo, func(i, j int) bool {
+		// A page that failed as it is now must not take the slot of a new one.
+		if a, b := failedBefore(todo[i]), failedBefore(todo[j]); a != b {
+			return b
+		}
 		if todo[i].kind != todo[j].kind {
 			return todo[i].kind == KindJob
 		}
@@ -179,6 +187,7 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		}
 	}
 
+	noData, fresh := 0, 0
 	for i, t := range todo {
 		if ctx.Err() != nil {
 			return res, ctx.Err()
@@ -192,6 +201,11 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 			}
 		case errors.Is(err, webfetch.ErrGone):
 			res.Closed++
+		case errors.Is(err, errNoData): // read again on the next run
+			noData++
+			if !failedBefore(t) {
+				fresh++
+			}
 		default:
 			res.Errors++
 			res.LastError = err.Error()
@@ -200,6 +214,10 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		if c.Progress != nil {
 			c.Progress(i+1, len(todo))
 		}
+	}
+	// One odd page is no fault; new pages that all lack data are.
+	if fresh > 1 && noData == res.Fetched {
+		res.Errors, res.LastError = noData, errNoData.Error()
 	}
 	return res, nil
 }
@@ -252,6 +270,8 @@ func rebase(loc, base string) string {
 	return loc
 }
 
+var errNoData = errors.New("no job data on page")
+
 // fetchOne stores one page; jobID is the job it had so far (0 for a new page).
 func (c *Crawler) fetchOne(ctx context.Context, t target, jobID int64) (newJob bool, err error) {
 	st := store.URLState{URL: t.url, Source: Source, Kind: t.kind, Lastmod: t.lastmod, JobID: jobID, FetchedAt: model.FormatTime(c.now())}
@@ -272,8 +292,8 @@ func (c *Crawler) fetchOne(ctx context.Context, t target, jobID int64) (newJob b
 	raw, org, ok := BuildRawJob(pg.HTML, t.url)
 	if !ok {
 		st.Status = "error" // read again on the next run
-		_ = c.Store.SaveURLState(ctx, st, "no job data on page")
-		return false, nil
+		_ = c.Store.SaveURLState(ctx, st, errNoData.Error())
+		return false, errNoData
 	}
 	job := collect.Normalize(companyFor(org), raw)
 	ids, inserted, err := c.Store.UpsertJobs(ctx, st.FetchedAt, []model.Job{job})
@@ -338,15 +358,6 @@ func lastSegment(u string) string {
 		return u[i+1:]
 	}
 	return u
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func nonEmpty(s ...string) []string {

@@ -517,6 +517,10 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 			if from == "" {
 				from = model.UserState(target.State)
 			}
+			// The user may have changed the state since the list was read.
+			if j, err := s.store.GetJob(ctx, target.JobID); err == nil {
+				from = j.UserState
+			}
 			to, changes := nextResponseState(resp.Kind, from)
 			rec.FromState, rec.ToState = string(from), string(to)
 			if changes {

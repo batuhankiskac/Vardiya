@@ -194,12 +194,23 @@ func (p *Pipeline) handle(ctx context.Context, it store.QueueItem) error {
 // ExtractJob runs the extraction of one job and applies the result. queueID
 // is only used to label progress (0 when called directly).
 func (p *Pipeline) ExtractJob(ctx context.Context, queueID, jobID int64) error {
+	for try := 0; ; try++ {
+		renamed, err := p.extractOnce(ctx, queueID, jobID, try < 2)
+		if !renamed {
+			return err
+		}
+	}
+}
+
+// extractOnce is one attempt. renamed: the board replaced the posting during
+// the call (only checked when check is set) and nothing was stored.
+func (p *Pipeline) extractOnce(ctx context.Context, queueID, jobID int64, check bool) (renamed bool, err error) {
 	in, err := p.Store.ExtractionInputFor(ctx, jobID)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
-			return llm.Permanent(err) // job vanished
+			return false, llm.Permanent(err) // job vanished
 		}
-		return err
+		return false, err
 	}
 	if queueID != 0 {
 		p.mu.Lock()
@@ -212,23 +223,30 @@ func (p *Pipeline) ExtractJob(ctx context.Context, queueID, jobID int64) error {
 		}()
 	}
 	if len(in.Description) < 20 {
-		return llm.Permanent(i18n.NewError("pipeline.thePostingTextIsEmpty"))
+		return false, llm.Permanent(i18n.NewError("pipeline.thePostingTextIsEmpty"))
 	}
 	temp := 0.0
 	resp, err := p.LLM.Run(ctx, llm.Task{Class: llm.ClassBulk, Name: "extract", PromptVersion: ExtractVersion, Validate: validateExtraction},
 		llm.Request{System: systemPrompt, User: BuildPrompt(in), Schema: extractionSchema, SchemaName: "job_extraction", MaxTokens: 1800, Temperature: &temp})
 	if err != nil {
-		return llmError{err}
+		return false, llmError{err}
 	}
 	var e Extraction
 	if err := json.Unmarshal(resp.JSON, &e); err != nil {
-		return llm.Permanent(fmt.Errorf("decode extraction: %w", err))
+		return false, llm.Permanent(fmt.Errorf("decode extraction: %w", err))
 	}
 	patch, dropped := BuildPatch(e, in.Title+"\n"+in.Description, p.Now())
 	if len(dropped) > 0 {
 		slog.Info("extraction dropped unverified fields", "job", jobID, "fields", dropped)
 	}
-	return p.Store.ApplyExtraction(ctx, jobID, patch, model.FormatTime(p.Now()))
+	// The answer is paid for: keep it even when the app is closing.
+	ctx = context.WithoutCancel(ctx)
+	if check {
+		if now, err := p.Store.ExtractionInputFor(ctx, jobID); err == nil && now.Title != in.Title {
+			return true, nil
+		}
+	}
+	return false, p.Store.ApplyExtraction(ctx, jobID, patch, model.FormatTime(p.Now()))
 }
 
 // EnqueueExtraction queues extraction for the given jobs (skipping ones
