@@ -158,6 +158,12 @@ func parseCodexOutput(b []byte) (string, Usage, error) {
 
 // --- Google Antigravity CLI (`agy`) ---
 
+// agySettings denies every tool that has a permission name, for this run only:
+// --sandbox alone lets the model read any file of the user. A deny rule wins
+// over the allow rules of the user's own settings (checked with 1.5.32). Web
+// search has no permission name and stays on.
+const agySettings = `{"allowNonWorkspaceAccess":false,"permissions":{"deny":["read_file(*)","write_file(*)","command(*)","unsandboxed(*)","read_url(*)","execute_url(*)","mcp(*)"]}}`
+
 func (c *CLI) runAgy(ctx context.Context, r Request, dir string) (Response, error) {
 	// The prompt goes in as one stream-json "user" event on stdin (verified
 	// with agy 1.5.32): text-mode print only takes the prompt from argv.
@@ -165,7 +171,7 @@ func (c *CLI) runAgy(ctx context.Context, r Request, dir string) (Response, erro
 	// terminal restrictions; slash commands/skills are off.
 	msg, _ := json.Marshal(map[string]any{"event": "user", "message": map[string]string{"role": "user", "content": joinPrompt(r)}})
 	args := []string{"--input-format", "stream-json", "--output-format", "stream-json",
-		"--disable-slash-commands", "--sandbox", "--print-timeout", fmt.Sprintf("%ds", int(r.Timeout.Seconds()))}
+		"--disable-slash-commands", "--sandbox", "--settings", agySettings, "--print-timeout", fmt.Sprintf("%ds", int(r.Timeout.Seconds()))}
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}

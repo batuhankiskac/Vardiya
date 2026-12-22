@@ -195,6 +195,12 @@ export interface ImportProposal {
      * Dropped counts entries removed because their quote is not in the CV.
      */
     "dropped": number;
+
+    /**
+     * ReadChars is set when the CV was longer than the model gets: only its
+     * first ReadChars characters were read.
+     */
+    "readChars": number;
 }
 
 /**

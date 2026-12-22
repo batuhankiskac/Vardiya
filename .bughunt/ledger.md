@@ -497,7 +497,7 @@
 | SEC-4 | backup.go StageImport | SEC | An imported backup chose the programs the app runs and the address a stored API key is sent to | fixed (medium) | keepMachine; services/zz_bughunt_r20_sec_test.go |
 | SEC-5 | llm anthropic.go | SEC | X-Api-Key followed a redirect to another host | fixed (low) | internal/llm/zz_bughunt_r20_sec_test.go |
 | SEC-6 | webfetch fetch.go publicHost | SEC | Loopback written in full-width characters passed the address check | fixed (low) | internal/webfetch/zz_bughunt_r20_test.go |
-| SEC-7 | services/settings.go SaveProvider | SEC | A changed base URL with an empty key field keeps the old key (documented behaviour) | open question for the owner (low) | - |
+| SEC-7 | services/settings.go SaveProvider | SEC | A changed base URL with an empty key field keeps the old key (documented behaviour) | fixed after round 26 (owner decision): the key is asked for again when the server changes | TestStoredKeyStaysWithItsServer |
 | SEC-8 | store jobs_csv.go | SEC | "; =" inside a title can start a cell where the list separator is ";"; escaping it breaks the CSV round trip | accepted (low) | - |
 | FS-2 | internal/fsx | CONC | Windows: a file being replaced is missing for a moment, and a missing profile counts as an empty one (CI run of round 19) | fixed (medium) | calls of internal/fsx take turns; TestBughuntR19ReadersAndWriter |
 | EM-70 | emailimport response.go | BND | A sentence with the decision and a later contact was dropped (side effect of round 18) | fixed (medium) | internal/emailimport/zz_bughunt_r19a_test.go, responses corpus |
@@ -565,12 +565,12 @@
 | DX-5 | doctext.go docxBody | BND | Text moved with tracked changes appeared twice | fixed (low) | internal/doctext/zz_bughunt_r24_test.go |
 | DX-6 | doctext.go Docx | RES | The size limit held per page header, not for all of them | fixed (low) | internal/doctext/zz_bughunt_r24_test.go |
 | PT-7 | pdftext.go viaGoContext | RES | A few KB of PDF could unpack to a page that takes gigabytes of memory | fixed (low) | 4 MB per page, 32 MB per file; internal/pdftext/zz_bughunt_r24_test.go |
-| PR-1 | profile importcv.go ProposeFromCV | ERR | A CV is cut at 30,000 characters without telling the user | open question for the owner (low) | - |
+| PR-1 | profile importcv.go ProposeFromCV | ERR | A CV is cut at 30,000 characters without telling the user | fixed after round 26 (owner decision): the review says how much was read | TestLongCVSaysHowMuchWasRead |
 | SEC-13 | llm cli_more.go codex | SEC | Codex was started with more of its tools than the task needs (same class as the 0.9.1 fix) | fixed (high; details in the report to the owner) | internal/llm/zz_bughunt_r25_test.go; checked with the real program, 0.140, 0.154 and 0.179, against a local stand-in for the model |
 | SEC-14 | llm cli_more.go copilot, cli.go StripEnv | SEC | The same for GitHub Copilot CLI, and approval settings of the user's shell reached it | fixed (medium) | the same test file; real program, 1.0.45 and current |
 | SEC-15 | llm cli_more.go gemini, qwen | SEC | The same for Gemini CLI and Qwen Code; their plan mode already limited the damage | fixed (low) | the same test file; real programs, old and current versions |
 | LM-12 | llm cli_more.go gemini | CONTRACT | Gemini CLI refused every request: unattended it does not run in a folder it does not trust, and each request has its own new folder | fixed (medium) | the same test file; real program, 0.41 and current |
-| SEC-16 | llm cli_more.go agy | SEC | The program cannot be installed on the test machine and its reference page was not reachable, so what it offers the model is not checked | open question for the owner | needs a check with an installed agy |
+| SEC-16 | llm cli_more.go agy | SEC | The program cannot be installed on the test machine and its reference page was not reachable, so what it offers the model is not checked. Later checked with 1.5.32: file and command tools were usable | fixed after round 26: denied per run; web search stays | TestCLIAgy, live check |
 | R25-a | llm cli.go, cli_more.go claude, opencode, vibe, grok | SEC | The same class was looked for in the other four | rejected | all four are started with a list of what is left; opencode was also run (nothing offered); the other three were only read |
 | PR-5 | profile importcv.go | CONTRACT | CV import checked only the quote of an entry: an employer, certificate, note, issuer or date that is not in the CV could be offered, the note without being shown; words passed as a phone number | fixed (medium) | internal/profile/zz_bughunt_r26_test.go, with a test that real entries stay |
 | AP-42 | apply answers.go isInternshipJob | BND | "International ..." and "Internal ..." jobs were taken for internships in the form answers and the letter | fixed (medium) | internal/apply/zz_bughunt_r26_test.go |
@@ -718,7 +718,7 @@ The third hunt was stopped by the owner after round 21, not by the stop rule: ro
 
 The fourth hunt ended after its five rounds, as asked, not by the stop rule: round 26 still found medium bugs. For a later hunt:
 - not read: decl_load.go, profile_queries.go, the limiter and scheduler of collect; iskur.go and kariyerkapisi.go only in part
-- open questions for the owner: SEC-7, SEC-16, PR-1; open and low: WF-19 and one mail finding of round 22
+- SEC-7, SEC-16 and PR-1 were settled after round 26; open and low: WF-19 and one mail finding of round 22
 - not checked: macOS, Windows, real accounts of the command-line providers, a real mailbox
 
 ## Residual risks (by design, kabul edildi)
