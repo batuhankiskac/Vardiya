@@ -4,6 +4,7 @@
 package textnorm
 
 import (
+	"html"
 	"regexp"
 	"strings"
 	"unicode"
@@ -95,4 +96,12 @@ func StripNotRemote(folded string) string { return reNotRemote.ReplaceAllString(
 // Collapse trims s and collapses every whitespace run into one space.
 func Collapse(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+var reEntity = regexp.MustCompile(`&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);`)
+
+// Plain cleans a one-line field. Some boards send it as HTML ("R&amp;D"); an
+// "&" without the closing ";" is text ("P&LT").
+func Plain(s string) string {
+	return Collapse(reEntity.ReplaceAllStringFunc(s, html.UnescapeString))
 }

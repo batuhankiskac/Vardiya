@@ -120,6 +120,9 @@ func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw 
 		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true, nil
 	}
 	title := firstNonEmpty(meta.H1, meta.Title)
+	if meta.Title != "" && textnorm.Key(title) == textnorm.Key(meta.SiteName) {
+		title = meta.Title // the heading is the logo of the site
+	}
 	if title == "" || len(text) < 80 {
 		return raw, "", false, i18n.NewError("pipeline.noPostingTextFoundOn")
 	}

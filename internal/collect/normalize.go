@@ -69,13 +69,8 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	return j
 }
 
-var reEntity = regexp.MustCompile(`&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);`)
-
-// plainField cleans a one-line field. Some boards send it as HTML ("R&amp;D");
-// an "&" without the closing ";" is text ("P&LT").
-func plainField(s string) string {
-	return textnorm.Collapse(reEntity.ReplaceAllStringFunc(s, html.UnescapeString))
-}
+// plainField cleans a one-line field.
+func plainField(s string) string { return textnorm.Plain(s) }
 
 // endOfDay moves a deadline that is a bare date (00:00 UTC) to the last second
 // of that day, the form extraction and the user interface store too.

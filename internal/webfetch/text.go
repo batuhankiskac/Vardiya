@@ -1,6 +1,7 @@
 package webfetch
 
 import (
+	"slices"
 	"strings"
 
 	"golang.org/x/net/html"
@@ -30,8 +31,11 @@ type PageMeta struct {
 	SiteName string // og:site_name
 }
 
+// minText: a shorter <article> without the heading of the page is a teaser.
+const minText = 80
+
 // ReadableText returns the page's main text (the <main> or <article> element
-// when present, else the body) with navigation, scripts and forms removed,
+// when it has text, else the body) with navigation, scripts and forms removed,
 // block elements separated by newlines.
 func ReadableText(doc string) (PageMeta, string) {
 	var meta PageMeta
@@ -89,20 +93,27 @@ func ReadableText(doc string) (PageMeta, string) {
 		}
 	}
 	find(root)
-	start := main
-	if start == nil {
-		start = article
+	if main != nil {
+		if t := readable(main); t != "" { // short is fine: "This job is closed"
+			return meta, t
+		}
 	}
-	if start == nil {
-		start = body
+	if article != nil {
+		if t := readable(article); len(t) >= minText || t != "" && hasNode(article, func(n *html.Node) bool { return n.Data == "h1" }) {
+			return meta, t
+		}
 	}
-	if start == nil {
+	if body == nil {
 		return meta, ""
 	}
+	return meta, readable(body)
+}
+
+func readable(start *html.Node) string {
 	var sb strings.Builder
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && skipTags[n.Data] {
+		if n.Type == html.ElementNode && skipTags[n.Data] && !(n.Data == "form" && pageForm(n)) {
 			return
 		}
 		if n.Type == html.TextNode {
@@ -121,7 +132,23 @@ func ReadableText(doc string) (PageMeta, string) {
 		}
 	}
 	walk(start)
-	return meta, tidy(sb.String())
+	return tidy(sb.String())
+}
+
+// pageForm: ASP.NET puts the whole page into one form, which has this field.
+func pageForm(n *html.Node) bool {
+	return hasNode(n, func(c *html.Node) bool {
+		return c.Data == "input" && slices.ContainsFunc(c.Attr, func(a html.Attribute) bool { return a.Key == "name" && a.Val == "__VIEWSTATE" })
+	})
+}
+
+func hasNode(n *html.Node, match func(*html.Node) bool) bool {
+	for c := range n.Descendants() {
+		if c.Type == html.ElementNode && match(c) {
+			return true
+		}
+	}
+	return false
 }
 
 func nodeText(n *html.Node) string {

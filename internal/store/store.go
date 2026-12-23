@@ -42,9 +42,10 @@ type Store struct {
 func init() {
 	// vardiya_fold(text) is textnorm.Fold, because LIKE only folds ASCII case.
 	// vardiya_key(text) is textnorm.Key: folded words separated by one space.
+	// vardiya_plain(text) is textnorm.Plain: a one-line field without HTML entities.
 	// vardiya_employer(company) is EmployerSlug, vardiya_feed(ats) is '1' for a
 	// source with postings of many employers under one company slug.
-	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key,
+	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key, "vardiya_plain": textnorm.Plain,
 		"vardiya_employer": EmployerSlug, "vardiya_feed": func(ats string) string {
 			if manyEmployers(model.ATS(ats)) {
 				return "1"
