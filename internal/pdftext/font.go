@@ -1,7 +1,9 @@
 package pdftext
 
 import (
+	"bytes"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"math"
 	"regexp"
@@ -27,13 +29,20 @@ type font struct {
 
 func newFont(v pdf.Value) *font {
 	pf := pdf.Font{V: v}
-	f := &font{enc: pf.Encoder(), two: v.Key("Subtype").Name() == "Type0", em: 1}
+	f := &font{two: v.Key("Subtype").Name() == "Type0", em: 1}
+	if name := v.Key("Encoding"); (name.IsNull() || name.Name() == "Identity-H") && hugeMap(v.Key("ToUnicode")) {
+		f.codes = new([256]string) // no text
+	} else {
+		f.enc = pf.Encoder()
+	}
 	if f.two {
 		f.cid = cidWidths(v)
 		return f
 	}
-	if v.Key("Encoding").Kind() == pdf.Dict {
+	if f.codes == nil && v.Key("Encoding").Kind() == pdf.Dict {
 		f.codes = dictCodes(f.enc, v)
+	} else if own := ownEncoding(v); !own.IsNull() {
+		f.codes = dictCodes((&pdf.Font{V: own}).Encoder(), own)
 	}
 	unit := 0.001
 	if m := v.Key("FontMatrix"); v.Key("Subtype").Name() == "Type3" && m.Len() == 6 {
@@ -47,6 +56,13 @@ func newFont(v pdf.Value) *font {
 		f.widths = append(f.widths, w*unit)
 	}
 	return f
+}
+
+// hugeMap reports a ToUnicode map that would take gigabytes to read.
+func hugeMap(cmap pdf.Value) bool {
+	defer func() { _ = recover() }() // an unknown filter: the encoder copes with it
+	limit := int64(maxPageContent)
+	return !contentFits(cmap, &limit)
 }
 
 func (f *font) decode(raw string) string {
@@ -147,10 +163,15 @@ var (
 )
 
 // toUnicode reads the ToUnicode map of a simple font, nil when there is none.
-func toUnicode(cmap pdf.Value) map[int]string {
+func toUnicode(cmap pdf.Value) (codes map[int]string) {
 	if cmap.Kind() != pdf.Stream {
 		return nil
 	}
+	defer func() {
+		if recover() != nil { // an unknown filter; the glyph names remain
+			codes = nil
+		}
+	}()
 	rc := cmap.Reader()
 	defer rc.Close()
 	data, _ := io.ReadAll(io.LimitReader(rc, 1<<20))
@@ -249,4 +270,37 @@ func cidWidths(font pdf.Value) func(string) float64 {
 		}
 		return sum / 1000
 	}
+}
+
+var reDup = regexp.MustCompile(`dup\s+(\d{1,3})\s*/([A-Za-z0-9._]+)\s+put\b`)
+
+// ownEncoding returns a font dictionary with the encoding that stands in the font
+// program of a Type 1 font, null when the file says how to read the font.
+// LaTeX leaves it at that: "fi", the dash and the bullet have codes of their own.
+func ownEncoding(v pdf.Value) pdf.Value {
+	defer func() { _ = recover() }() // an unknown filter: as if it said nothing
+	file := v.Key("FontDescriptor").Key("FontFile")
+	if v.Key("Subtype").Name() != "Type1" || !v.Key("Encoding").IsNull() || !v.Key("ToUnicode").IsNull() || file.Kind() != pdf.Stream {
+		return pdf.Value{}
+	}
+	rc := file.Reader()
+	defer rc.Close()
+	head, _ := io.ReadAll(io.LimitReader(rc, 1<<16))
+	if i := bytes.Index(head, []byte("eexec")); i >= 0 {
+		head = head[:i]
+	}
+	var diff strings.Builder
+	for _, m := range reDup.FindAllSubmatch(head, -1) {
+		fmt.Fprintf(&diff, " %s /%s", m[1], m[2])
+	}
+	if diff.Len() == 0 {
+		return pdf.Value{}
+	}
+	// The reader knows the glyph names but only takes them from a file.
+	doc := "%PDF-1.4\nxref\n0 0\ntrailer\n<< /Size 1 /Font << /Encoding << /Differences [" + diff.String() + " ] >> >> >>\nstartxref\n9\n%%EOF\n"
+	r, err := pdf.NewReader(strings.NewReader(doc), int64(len(doc)))
+	if err != nil {
+		return pdf.Value{}
+	}
+	return r.Trailer().Key("Font")
 }

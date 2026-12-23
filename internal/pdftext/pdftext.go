@@ -33,6 +33,9 @@ const (
 	// maxExtractPages bounds how many pages viaGo reads. A CV is one or two
 	// pages; the cap keeps a pathological file from occupying the app.
 	maxExtractPages = 1000
+	// maxExtractTime bounds the work on one file, as for pdftotext: a small file
+	// can draw forms in forms without end.
+	maxExtractTime = 30 * time.Second
 )
 
 // Pages returns the number of pages actually present in the page tree. The
@@ -117,7 +120,7 @@ func viaPdftotext(ctx context.Context, bin string, data []byte) (string, error) 
 		return "", err
 	}
 	f.Close()
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, maxExtractTime)
 	defer cancel()
 	out, err := procutil.Quiet(exec.CommandContext(ctx, bin, "-enc", "UTF-8", f.Name(), "-")).Output()
 	return string(out), err
@@ -133,9 +136,17 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 	// The reader panics on malformed input — bad content-stream operators,
 	// unknown filters, out-of-range xref offsets. Contain those panics as
 	// errors so a corrupt file cannot crash the app.
+	parent := ctx
+	ctx, cancel := context.WithTimeout(ctx, maxExtractTime)
+	defer cancel()
 	defer func() {
 		if r := recover(); r != nil {
 			text, err = "", fmt.Errorf("pdftext: malformed PDF: %v", r)
+			if parent.Err() != nil {
+				err = parent.Err()
+			} else if ctx.Err() != nil {
+				err = i18n.NewError("pdftext.couldNotExtractTextFrom")
+			}
 		}
 	}()
 	r, err := pdf.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -153,13 +164,16 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 	budget, forms := int64(maxContent), int64(maxContent) // pages can share one stream
 	for _, pv := range pages {
 		if err := ctx.Err(); err != nil {
-			return "", err
+			panic(err)
 		}
 		if !contentFits(pv.Key("Contents"), &budget) {
 			return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 		}
-		pageText(&sb, pv, &forms)
+		pageText(ctx, &sb, pv, &forms)
 		sb.WriteString("\n")
+	}
+	if err := parent.Err(); err != nil { // it can end inside the last form
+		return "", err
 	}
 	if strings.TrimSpace(sb.String()) == "" {
 		return "", i18n.NewError("pdftext.couldNotExtractTextFrom")

@@ -1,6 +1,7 @@
 package pdftext
 
 import (
+	"context"
 	"io"
 	"math"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/ledongthuc/pdf"
+	"golang.org/x/text/unicode/norm"
 )
 
 // The reader's own Page.Content does not serve for CVs: it drops the spaces of
@@ -37,7 +39,8 @@ type gstate struct {
 }
 
 type walker struct {
-	sb    *strings.Builder
+	ctx   context.Context
+	out   []byte
 	forms *int64 // see contentFits
 	fonts map[string]*font
 
@@ -53,23 +56,36 @@ type walker struct {
 	unknown bool    // the font of the last string has no widths, so x, y is short
 	array   bool    // the last string was in a TJ array
 	moved   bool    // the text position was set anew since then
+	even    spread
+}
+
+// spread is a run of single letters with even gaps: a heading with letter spacing.
+type spread struct {
+	gap    float64 // the first gap, in em
+	spaces []int   // offsets in out of the spaces written for the gaps
+	single bool    // the last string was one letter
 }
 
 // pageText appends the text of a page in drawing order. forms bounds
-// what the forms of the document may unpack to.
-func pageText(sb *strings.Builder, page pdf.Value, forms *int64) {
+// what the forms of the document may unpack to. It panics when ctx ends.
+func pageText(ctx context.Context, sb *strings.Builder, page pdf.Value, forms *int64) {
 	ident := matrix{1, 0, 0, 1, 0, 0}
-	w := &walker{sb: sb, forms: forms, fonts: map[string]*font{}, tm: ident, lm: ident}
+	w := &walker{ctx: ctx, forms: forms, fonts: map[string]*font{}, tm: ident, lm: ident}
 	w.g = gstate{scale: 1, ctm: ident}
 	if page.Key("Contents").IsNull() {
 		return
 	}
 	w.run(page.Key("Contents"), pdf.Page{V: page}.Resources(), "", 0)
+	w.closeRun()
+	sb.Write(norm.NFC.Bytes(w.out))
 }
 
 func (w *walker) run(content, res pdf.Value, path string, depth int) {
 	var saved []gstate
 	do := func(stk *pdf.Stack, op string) {
+		if err := w.ctx.Err(); err != nil {
+			panic(err)
+		}
 		args := make([]pdf.Value, stk.Len())
 		for i := len(args) - 1; i >= 0; i-- {
 			args[i] = stk.Pop()
@@ -282,15 +298,41 @@ func (w *walker) show(raw string, array bool) {
 		}
 		return
 	}
+	single := utf8.RuneCountInString(text) == 1
 	if w.started && em > 0 {
 		dx, dy := trm[4]-w.x, trm[5]-w.y
 		ux, uy := trm[0]/em, trm[1]/em
 		em *= f.em
-		gap, off := math.Abs(dx*ux+dy*uy), math.Abs(dy*ux-dx*uy)
-		first, _ := utf8.DecodeRuneInString(text)
+		along, off := dx*ux+dy*uy, math.Abs(dy*ux-dx*uy)
+		gap := math.Abs(along)
+		first, size := utf8.DecodeRuneInString(text)
+		line := off > max(em*0.4, 1)
+		if !line && single && w.even.single && !w.unknown && along > 0 && along < em*0.3 && !unicode.IsSpace(first) && !unicode.IsSpace(w.last) {
+			if len(w.even.spaces) == 0 {
+				w.even.gap = along / em
+			} else if math.Abs(along/em-w.even.gap) > 0.1 {
+				w.closeRun()
+				w.even.gap = along / em
+			}
+			if gap > em*0.2 {
+				w.even.spaces = append(w.even.spaces, len(w.out))
+			}
+		} else if line || !single || !unicode.IsSpace(first) && !unicode.IsSpace(w.last) {
+			w.closeRun()
+		}
 		switch {
-		case off > max(em*0.4, 1):
-			w.sb.WriteString("\n")
+		case line:
+			w.out = append(w.out, '\n')
+		case along < -em*0.2 && !w.unknown && single && accents[first] != 0 && unicode.IsLetter(w.last):
+			text = string(accents[first]) // drawn over the letter before it
+		case along < -em*0.2 && !w.unknown && accents[w.last] != 0 && unicode.IsLetter(first):
+			// TeX draws the accent, then the letter under it.
+			mark := accents[w.last]
+			w.out = w.out[:len(w.out)-utf8.RuneLen(w.last)]
+			if first == 'ı' && mark != '\u0327' {
+				first = 'i'
+			}
+			text = string(first) + string(mark) + text[size:]
 		case gap <= em*0.2 || unicode.IsSpace(first) || unicode.IsSpace(w.last):
 		case w.unknown && w.moved && !w.array:
 			// No width and one string per line part: the end is not known.
@@ -298,11 +340,35 @@ func (w *walker) show(raw string, array bool) {
 			// Without widths x is where the array began: a comma there follows
 			// the word directly, but ".NET" is a word.
 		default:
-			w.sb.WriteString(" ")
+			w.out = append(w.out, ' ')
 		}
 	}
-	w.sb.WriteString(text)
+	w.out = append(w.out, text...)
 	w.last, _ = utf8.DecodeLastRuneInString(text)
 	w.x, w.y = end[4], end[5]
 	w.started, w.unknown, w.array, w.moved = true, !known, array, false
+	w.even.single = single
+}
+
+// accents are the spacing accents and what combines with the letter below.
+var accents = map[rune]rune{
+	'`': '\u0300', '´': '\u0301', 'ˆ': '\u0302', '˜': '\u0303', '¯': '\u0304', '˘': '\u0306', '˙': '\u0307',
+	'¨': '\u0308', '˚': '\u030A', '˝': '\u030B', 'ˇ': '\u030C', '¸': '\u0327', '˛': '\u0328',
+}
+
+// closeRun ends a run of single letters. When it was long enough to be a heading
+// with letter spacing, the spaces between its letters go.
+func (w *walker) closeRun() {
+	if at := w.even.spaces; len(at) >= 4 {
+		end := at[0]
+		for i, p := range at {
+			next := len(w.out)
+			if i+1 < len(at) {
+				next = at[i+1]
+			}
+			end += copy(w.out[end:], w.out[p+1:next])
+		}
+		w.out = w.out[:end]
+	}
+	w.even.spaces = w.even.spaces[:0]
 }
