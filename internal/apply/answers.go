@@ -321,6 +321,9 @@ func availabilityAnswer(p *profile.Profile, j model.Job, lang string, now time.T
 	switch {
 	case pr.EarliestStart != "":
 		when := formatMonthYear(pr.EarliestStart, lang)
+		if d, err := time.Parse(time.DateOnly, pr.EarliestStart); err == nil && d.Day() > 1 {
+			when = fmt.Sprint(d.Day()) + " " + when // not the whole month
+		}
 		if lang == "tr" {
 			s = when + " tarihinden itibaren başlayabilirim."
 		} else {

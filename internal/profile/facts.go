@@ -603,13 +603,41 @@ func EarlierDegreeYears(p *Profile) []int {
 
 // IsPostgrad reports whether a degree name is a master's or doctorate.
 func IsPostgrad(degree string) bool {
-	d := textnorm.Fold(degree)
-	for _, k := range []string{"yuksek lisans", "master", "msc", "m.sc", "doktora", "phd", "mba"} {
-		if strings.Contains(d, k) {
-			return true
+	return degreeRank(degree) >= rankMaster
+}
+
+const (
+	rankSchool = iota + 1
+	rankAssociate
+	rankBachelor
+	rankMaster
+	rankDoctorate
+)
+
+// degreeRank orders degree names; 0 is a name it does not know.
+func degreeRank(degree string) int {
+	d := " " + textnorm.Key(strings.ReplaceAll(degree, ".", "")) + " " // "Ph.D.", "M.A."
+	has := func(keys ...string) bool {
+		for _, k := range keys {
+			if strings.Contains(d, k) {
+				return true
+			}
 		}
+		return false
 	}
-	return false
+	switch {
+	case has("doktora", "phd", "doctorate", "doctoral", "doctor of philosophy", " dphil ", "sanatta yeterlik"):
+		return rankDoctorate
+	case has("yuksek lisans", "lisansustu", "master", "msc", "mba", " ma ", " ms ", " llm ", " meng ", " mfa ", " mph ", " mphil ", " mres "):
+		return rankMaster
+	case has("on lisans", "onlisans", "associate"):
+		return rankAssociate
+	case has("lisans", "bachelor", "undergraduate", " bsc ", " ba ", " bs ", " beng ", " llb "):
+		return rankBachelor
+	case has(" lise", "high school"):
+		return rankSchool
+	}
+	return 0
 }
 
 // HasPostgrad reports whether any education entry is a master's or doctorate.

@@ -161,6 +161,7 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		}
 		p := pdf.Page{V: pv}
 		phantom := phantomGlyphs(p)
+		shown, widths := shownText(p)
 		var prevY float64
 		first := true
 		runEnd := math.NaN() // x where the last TJ array ended
@@ -168,7 +169,7 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		last := ""
 		texts := p.Content().Text
 		for i, t := range texts {
-			if ph, ok := phantom[t.Font]; ok && t.S == ph {
+			if ph, ok := phantom[t.Font]; shown[i] == endOfArray || ok && t.S == ph {
 				// The reader's phantom glyph; see phantomGlyphs.
 				runEnd = t.X
 				continue
@@ -193,6 +194,9 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 			}
 			width = width || t.W > 0
 			prevY, first, runEnd, last = t.Y, false, math.NaN(), t.S
+			if w, ok := widths[i]; ok || shown[i] == endOfString && t.W > 0 {
+				runEnd = t.X + t.W + w*t.FontSize // table cells have no space between them either
+			}
 		}
 		sb.WriteString("\n")
 	}
@@ -248,7 +252,9 @@ func startsWord(s string) bool {
 // visible so the garbled-text check in apply/ats.go can fire. (Under a
 // multi-byte cmap a genuinely undecodable glyph is indistinguishable from
 // the phantom in the reader's output and is dropped with it.) Fonts whose
-// phantom is not a single rune are left unfiltered.
+// phantom is not a single rune are left unfiltered. In a subset font with its
+// own one-byte codes (LibreOffice) the byte is a letter of the text: there only
+// the position tells the phantom apart, see shownText.
 func phantomGlyphs(p pdf.Page) map[string]string {
 	out := map[string]string{}
 	for _, name := range p.Fonts() {
@@ -257,9 +263,116 @@ func phantomGlyphs(p pdf.Page) map[string]string {
 		if i := strings.Index(base, "+"); i >= 0 { // subset tag, as Content strips it
 			base = base[i+1:]
 		}
-		if ph := f.Encoder().Decode("\n"); ph != "" && utf8.RuneCountInString(ph) == 1 {
+		if ph := f.Encoder().Decode("\n"); utf8.RuneCountInString(ph) == 1 && strings.TrimSpace(strings.Trim(ph, "\uFFFD")) == "" {
 			out[base] = ph
 		}
 	}
 	return out
+}
+
+// Kinds of glyphs in the reader's output, see shownText.
+const (
+	endOfArray  = iota + 1 // the phantom glyph after a TJ array
+	endOfString            // the last glyph of a Tj string
+)
+
+// shownText marks glyphs of p.Content().Text by index: it walks the text
+// operators as Content does and counts the glyphs each one gives. widths has the
+// width in em of a Tj string in a two-byte font, by its last glyph: there the
+// reader knows none and puts all its glyphs at the start.
+func shownText(p pdf.Page) (out map[int]int, widths map[int]float64) {
+	out, widths = map[int]int{}, map[int]float64{}
+	n := 0
+	if p.V.Key("Contents").IsNull() {
+		return out, widths
+	}
+	var enc pdf.TextEncoding
+	var cids func(string) float64
+	fonts := map[string]func(string) float64{}
+	count := func(s string) int {
+		if enc != nil {
+			s = enc.Decode(s)
+		}
+		return utf8.RuneCountInString(s)
+	}
+	pdf.Interpret(p.V.Key("Contents"), func(stk *pdf.Stack, op string) {
+		var args []pdf.Value // the last one first
+		for stk.Len() > 0 {
+			args = append(args, stk.Pop())
+		}
+		if len(args) == 0 {
+			return
+		}
+		switch op {
+		case "Tf":
+			name := args[len(args)-1].Name()
+			f := p.Font(name)
+			enc = f.Encoder()
+			if _, ok := fonts[name]; !ok {
+				fonts[name] = cidWidths(f.V)
+			}
+			cids = fonts[name]
+		case "Tj", "'", "\"":
+			if k := count(args[0].RawString()); k > 0 {
+				n += k
+				out[n-1] = endOfString
+				if cids != nil {
+					widths[n-1] = cids(args[0].RawString())
+				}
+			}
+		case "TJ":
+			for i := 0; i < args[0].Len(); i++ {
+				if x := args[0].Index(i); x.Kind() == pdf.String {
+					n += count(x.RawString())
+				}
+			}
+			for k := count("\n"); k > 0; k-- {
+				out[n] = endOfArray
+				n++
+			}
+		}
+	})
+	return out, widths
+}
+
+// cidWidths returns the function that measures a string of a two-byte
+// Identity-H font in em; nil for other fonts.
+func cidWidths(font pdf.Value) func(string) float64 {
+	desc := font.Key("DescendantFonts").Index(0)
+	if font.Key("Encoding").Name() != "Identity-H" || desc.Kind() != pdf.Dict {
+		return nil
+	}
+	dw := 1000.0
+	if v := desc.Key("DW"); !v.IsNull() {
+		dw = v.Float64()
+	}
+	ws := map[int]float64{}
+	w := desc.Key("W") // "first [w w ...]" or "first last w"
+	left := 1 << 17    // a damaged file can repeat the full range
+	for i := 0; i+1 < w.Len() && left > 0; {
+		first, next := int(w.Index(i).Int64()), w.Index(i+1)
+		if next.Kind() == pdf.Array {
+			for k := 0; k < next.Len(); k++ {
+				ws[first+k] = next.Index(k).Float64()
+			}
+			i += 2
+			continue
+		}
+		for c := first; c <= int(next.Int64()) && c <= 0xFFFF && left > 0; c++ {
+			left--
+			ws[c] = w.Index(i + 2).Float64()
+		}
+		i += 3
+	}
+	return func(s string) float64 {
+		sum := 0.0
+		for i := 0; i+1 < len(s); i += 2 {
+			if v, ok := ws[int(s[i])<<8|int(s[i+1])]; ok {
+				sum += v
+			} else {
+				sum += dw
+			}
+		}
+		return sum / 1000
+	}
 }

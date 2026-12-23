@@ -132,7 +132,8 @@ func docxPart(f *zip.File, limit int64) (string, error) {
 // docxBody walks WordprocessingML tokens. Only the "w" namespace elements
 // matter: t (text), tab, br/cr (line break), p (paragraph end), tc (cell end).
 func docxBody(r io.Reader) (string, error) {
-	const w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+	const transitional = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+	const strict = "http://purl.oclc.org/ooxml/wordprocessingml/main" // "Strict Open XML Document"
 	dec := xml.NewDecoder(r)
 	var b strings.Builder
 	inText := false
@@ -153,17 +154,19 @@ func docxBody(r io.Reader) (string, error) {
 				}
 				continue
 			}
-			if t.Name.Space != w {
+			if t.Name.Space != transitional && t.Name.Space != strict {
 				continue
 			}
 			switch t.Name.Local {
+			case "txbxContent": // a text box stands inside the paragraph it is anchored to
+				b.WriteByte('\n')
 			case "moveFrom": // tracked: the text stands at its new place as well
 				if err := dec.Skip(); err != nil {
 					return "", i18n.NewError("doctext.couldNotReadTheDocx")
 				}
 			case "t":
 				inText = true
-			case "tab":
+			case "tab", "ptab": // ptab: the columns of Word's own page headers
 				b.WriteByte('\t')
 			case "noBreakHyphen":
 				b.WriteByte('-')
@@ -171,7 +174,7 @@ func docxBody(r io.Reader) (string, error) {
 				b.WriteByte('\n')
 			}
 		case xml.EndElement:
-			if t.Name.Space != w {
+			if t.Name.Space != transitional && t.Name.Space != strict {
 				continue
 			}
 			switch t.Name.Local {

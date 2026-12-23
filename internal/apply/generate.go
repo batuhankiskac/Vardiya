@@ -290,6 +290,14 @@ func (g *Generator) Select(ctx context.Context, p *profile.Profile, j model.Job)
 		return kept, err
 	}
 	kept = NormalizeSelection(p, r.FactIDs, r.Skills)
+	if len(order) == 0 && bulletCount(kept) == 0 {
+		// Jobs listed without any bullet: the CV must not lose them all.
+		ids := r.FactIDs
+		for _, e := range p.Experience {
+			ids = append(ids, e.ID)
+		}
+		kept = NormalizeSelection(p, ids, r.Skills)
+	}
 	kept.Rationale = clip(strings.TrimSpace(r.Rationale), 220)
 	return kept, nil
 }

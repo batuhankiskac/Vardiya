@@ -20,6 +20,26 @@ func BuildCV(p *profile.Profile, app Application) typst.CV {
 // one page on its own.
 const maxSummaryRunes = 600
 
+// clipSummary shortens a long summary to its last whole sentence, or to a whole
+// word when that would leave less than half.
+func clipSummary(s string) string {
+	if len([]rune(s)) <= maxSummaryRunes {
+		return s
+	}
+	cut := clip(s, maxSummaryRunes)
+	end := 0
+	for _, stop := range []string{". ", "! ", "? "} {
+		end = max(end, strings.LastIndex(cut+" ", stop)+1)
+	}
+	if end > len(cut)/2 {
+		return cut[:end]
+	}
+	if i := strings.LastIndex(cut, " "); i > 0 {
+		cut = strings.TrimRight(cut[:i], " ,;:-–")
+	}
+	return cut + "…"
+}
+
 // BuildCVAt turns the profile plus the package's bullets into the template
 // data. Profile order is kept for experience (chronology); projects follow
 // the order of their first selected bullet (relevance); skills the model
@@ -37,7 +57,7 @@ func BuildCVAt(p *profile.Profile, app Application, now time.Time) typst.CV {
 	cv := typst.CV{Lang: lang, Template: typst.NormTemplate(app.Template), Name: p.Basics.Name, Contact: contactLine(p), Sections: []typst.Section{}}
 	student := p.StudentMode(now)
 	if !student {
-		cv.Summary = clip(strings.Join(strings.Fields(p.Basics.Summary), " "), maxSummaryRunes)
+		cv.Summary = clipSummary(strings.Join(strings.Fields(p.Basics.Summary), " "))
 	}
 
 	// Bullets by item, in package order.
@@ -367,21 +387,8 @@ func skillGroupLabel(name, lang string) string {
 	return name
 }
 
-var languageNames = map[string][2]string{ // folded Turkish name -> {tr, en}
-	"turkce": {"Türkçe", "Turkish"}, "ingilizce": {"İngilizce", "English"}, "almanca": {"Almanca", "German"},
-	"fransizca": {"Fransızca", "French"}, "ispanyolca": {"İspanyolca", "Spanish"}, "rusca": {"Rusça", "Russian"}, "arapca": {"Arapça", "Arabic"},
-	"turkish": {"Türkçe", "Turkish"}, "english": {"İngilizce", "English"}, "german": {"Almanca", "German"}, "french": {"Fransızca", "French"},
-}
-
 func languageLine(l profile.Language, lang string) string {
-	name := l.Language
-	if n, ok := languageNames[textnorm.Fold(l.Language)]; ok {
-		if lang == "tr" {
-			name = n[0]
-		} else {
-			name = n[1]
-		}
-	}
+	name := profile.LanguageName(l.Language, lang)
 	level := l.Level
 	if strings.EqualFold(level, "native") {
 		level = "Native"

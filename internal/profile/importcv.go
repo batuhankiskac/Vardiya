@@ -214,10 +214,19 @@ func clipRunes(s string, n int) string {
 
 var digitsRe = regexp.MustCompile(`\d+`)
 
+// reLineHyphen is a word divided at the end of a line: a quote has it whole.
+var reLineHyphen = regexp.MustCompile(`(\p{L})[-\x{2010}\x{AD}](?:[ \t]*\r?\n\s*)(\p{Ll})`)
+
+// nativeWords (folded) state a mother tongue.
+var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native", "mother tongue", "mother language", "first language"}
+
 // buildProposal verifies every entry against the CV text and diffs it with
 // the current profile. Entries whose quote is not found verbatim are dropped.
 func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	hay := " " + textnorm.Key(cvText) + " "
+	if joined := reLineHyphen.ReplaceAllString(cvText, "$1$2"); joined != cvText {
+		hay += "| " + textnorm.Key(joined) + " " // a quote never spans both
+	}
 	prop := ImportProposal{Changes: []ImportChange{}}
 	n := 0
 	add := func(c ImportChange) {
@@ -355,8 +364,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		dup := false
 		for _, x := range cur.Education {
-			// A master's after a bachelor's at the same school is another entry.
-			if sameName(x.School, ed.School) && (x.Degree == "" || ed.Degree == "" || IsPostgrad(x.Degree) == IsPostgrad(ed.Degree)) {
+			if sameAny(sameName, ed.School, x.School, x.SchoolEN, x.SchoolTR) && !otherDegree(x, ed) {
 				dup = true
 			}
 		}
@@ -376,12 +384,12 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		var existing *Experience
 		for i := range cur.Experience {
 			x := &cur.Experience[i]
-			if !sameName(x.Company, ex.Company) {
+			if !sameAny(sameName, ex.Company, x.Company, x.CompanyEN, x.CompanyTR) {
 				continue
 			}
 			known := ex.Start != "" && x.Start != ""
 			same := known && (strings.HasPrefix(x.Start, ex.Start) || strings.HasPrefix(ex.Start, x.Start))
-			if textnorm.Key(x.Role) == textnorm.Key(ex.Role) {
+			if sameAny(sameKey, ex.Role, x.Role, x.RoleEN, x.RoleTR) {
 				if same {
 					existing = x
 					break
@@ -393,7 +401,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				continue
 			}
 			// "Senior Accountant" after "Accountant" is a promotion, not the same job.
-			if existing == nil && same && sameName(x.Role, ex.Role) {
+			if existing == nil && same && sameAny(sameName, ex.Role, x.Role, x.RoleEN, x.RoleTR) {
 				existing = x
 			}
 		}
@@ -420,12 +428,13 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		pr := Project{Name: strings.TrimSpace(e.Name), URL: urlInCV(str(e.URL), cvText), Start: date(e.Start), End: endDate(e.Start, e.End), Tech: techInCV(e.Tech, hay)}
 		var existing *Project
 		for i := range cur.Projects {
-			if textnorm.Key(cur.Projects[i].Name) == textnorm.Key(pr.Name) {
-				existing = &cur.Projects[i]
+			x := &cur.Projects[i]
+			if sameAny(sameKey, pr.Name, x.Name, x.NameEN, x.NameTR) {
+				existing = x
 				break
 			}
-			if existing == nil && sameName(cur.Projects[i].Name, pr.Name) {
-				existing = &cur.Projects[i]
+			if existing == nil && sameAny(sameName, pr.Name, x.Name, x.NameEN, x.NameTR) {
+				existing = x
 			}
 		}
 		bl, quotes, dropped := verifiedBullets(e.Bullets, hay, cvText)
@@ -445,7 +454,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	haveSkill := map[string]bool{}
 	for _, g := range cur.Skills {
 		for _, s := range g.Items {
-			haveSkill[textnorm.SignedKey(s.Name)] = true
+			for _, n := range append([]string{s.Name, s.NameEN, s.NameTR}, s.Aliases...) {
+				haveSkill[textnorm.SignedKey(n)] = true
+			}
 		}
 	}
 	for _, s := range res.Skills {
@@ -472,12 +483,18 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		lang := Language{Language: strings.TrimSpace(l.Language)}
-		if lv := strings.TrimSpace(deref(l.Level)); cefr[lv] {
-			lang.Level = lv
+		// Only a level the CV states: "iyi" is no B2.
+		switch lv := strings.TrimSpace(deref(l.Level)); {
+		case strings.EqualFold(lv, "native"):
+			if slices.ContainsFunc(nativeWords, func(w string) bool { return strings.Contains(hay, " "+w) }) {
+				lang.Level = "native"
+			}
+		case cefr[strings.ToUpper(lv)] && strings.Contains(hay, " "+strings.ToLower(lv)+" "):
+			lang.Level = strings.ToUpper(lv)
 		}
 		dup := false
 		for _, x := range cur.Languages {
-			if sameName(x.Language, lang.Language) {
+			if sameName(x.Language, lang.Language) || LanguageName(x.Language, "en") == LanguageName(lang.Language, "en") {
 				dup = true
 			}
 		}
@@ -493,7 +510,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		ce := Certification{Name: strings.TrimSpace(c.Name), Issuer: ifNamed(str(c.Issuer)), Date: date(c.Date)}
 		dup := false
 		for _, x := range cur.Certifications {
-			if sameName(x.Name, ce.Name) {
+			if sameAny(sameName, ce.Name, x.Name, x.NameEN, x.NameTR) {
 				dup = true
 			}
 		}
@@ -523,7 +540,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		dup := false
 		for _, x := range cur.Licences {
-			if sameName(x.Name, li.Name) && strings.EqualFold(x.Class, li.Class) {
+			if sameAny(sameName, li.Name, x.Name, x.NameEN, x.NameTR) && strings.EqualFold(x.Class, li.Class) {
 				dup = true
 			}
 		}
@@ -599,6 +616,25 @@ func sameName(a, b string) bool {
 		return false
 	}
 	return ka == kb || strings.Contains(ka, kb) || strings.Contains(kb, ka)
+}
+
+func sameKey(a, b string) bool { return textnorm.Key(a) == textnorm.Key(b) }
+
+// sameAny compares a name of the CV with a name of the profile and its
+// confirmed translations: a CV in the other language names the same things.
+func sameAny(same func(a, b string) bool, name, base, en, tr string) bool {
+	return same(base, name) || en != "" && same(en, name) || tr != "" && same(tr, name)
+}
+
+// otherDegree reports whether two entries of one school are different studies:
+// an associate degree and a bachelor's, a master's and a doctorate, or two
+// fields begun in different years.
+func otherDegree(x, y Education) bool {
+	if a, b := degreeRank(x.Degree), degreeRank(y.Degree); a != b && a > 0 && b > 0 {
+		return true
+	}
+	return len(x.Start) >= 4 && len(y.Start) >= 4 && x.Start[:4] != y.Start[:4] && x.Field != "" && y.Field != "" &&
+		!sameAny(sameName, y.Field, x.Field, x.FieldEN, x.FieldTR)
 }
 
 func digitsOf(s string) string {

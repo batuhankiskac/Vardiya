@@ -2,6 +2,8 @@ package profile
 
 import (
 	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // Bilingual labels: school, field, degree, role, company, project name,
@@ -202,4 +204,31 @@ func trimLabels(p *Profile) {
 	for _, s := range slots(p) {
 		*s.en, *s.tr = strings.TrimSpace(*s.en), strings.TrimSpace(*s.tr)
 	}
+}
+
+// languageNames are the spoken languages in Turkish and English.
+var languageNames = [][2]string{
+	{"Türkçe", "Turkish"}, {"İngilizce", "English"}, {"Almanca", "German"}, {"Fransızca", "French"}, {"İspanyolca", "Spanish"},
+	{"İtalyanca", "Italian"}, {"Rusça", "Russian"}, {"Arapça", "Arabic"}, {"Farsça", "Persian"}, {"Kürtçe", "Kurdish"},
+	{"Çince", "Chinese"}, {"Japonca", "Japanese"}, {"Korece", "Korean"}, {"Portekizce", "Portuguese"}, {"Felemenkçe", "Dutch"},
+	{"Yunanca", "Greek"}, {"Bulgarca", "Bulgarian"}, {"Romence", "Romanian"}, {"Ukraynaca", "Ukrainian"}, {"Lehçe", "Polish"},
+	{"Azerice", "Azerbaijani"}, {"Gürcüce", "Georgian"}, {"Ermenice", "Armenian"}, {"İbranice", "Hebrew"}, {"İsveççe", "Swedish"},
+	{"Norveççe", "Norwegian"}, {"Danca", "Danish"}, {"Fince", "Finnish"}, {"Macarca", "Hungarian"}, {"Çekçe", "Czech"},
+	{"Sırpça", "Serbian"}, {"Boşnakça", "Bosnian"}, {"Arnavutça", "Albanian"}, {"Hintçe", "Hindi"}, {"Urduca", "Urdu"},
+	{"Türk İşaret Dili", "Turkish Sign Language"},
+}
+
+// LanguageName is the name of a spoken language in lang ("tr" or "en"), or
+// name itself when it is not in the table.
+func LanguageName(name, lang string) string {
+	k := textnorm.Key(name)
+	for _, n := range languageNames {
+		if k == textnorm.Key(n[0]) || k == textnorm.Key(n[1]) {
+			if lang == "tr" {
+				return n[0]
+			}
+			return n[1]
+		}
+	}
+	return name
 }
