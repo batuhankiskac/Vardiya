@@ -363,9 +363,12 @@ export function PreferencesSection({ p, set }: SectionProps) {
           value={pr.careerStage ?? ""}
           onValueChange={(v) =>
             set((d) => {
+              const levels = d.preferences.seniorityLevels ?? [];
+              const before = d.preferences.careerStage ? defaultSeniority(d.preferences.careerStage as never) : [];
               d.preferences.careerStage = v;
               // Keep the wanted levels in step with the stage until the user has chosen their own.
-              if (v && !(d.preferences.seniorityLevels ?? []).length) d.preferences.seniorityLevels = defaultSeniority(v as never);
+              const own = levels.length > 0 && !(levels.length === before.length && before.every((l) => levels.includes(l)));
+              if (v && !own) d.preferences.seniorityLevels = defaultSeniority(v as never);
             })
           }
           options={[{ value: "", label: t("profile.prefs.stageAuto") }, ...Object.entries(careerStageLabels).map(([value, label]) => ({ value, label }))]}

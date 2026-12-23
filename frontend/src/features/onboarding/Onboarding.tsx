@@ -223,6 +223,8 @@ function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
   const [adding, setAdding] = useState("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  // Providers added in this setup by preset: another try edits the same one.
+  const added = useRef<Record<string, string>>({});
 
   const load = useCallback(
     () =>
@@ -307,10 +309,11 @@ function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
         <div className="mt-3">
           <ProviderForm
             key={addPreset.id}
-            provider={null}
+            provider={snap.providers?.find((p) => p.id === added.current[addPreset.id]) ?? null}
             preset={addPreset}
             notice={snap.subscriptionNotice}
             onSaved={async (id, test) => {
+              added.current[addPreset.id] = id;
               const s = await load();
               const p = s.providers?.find((x) => x.id === id);
               setAdding("");
@@ -324,7 +327,7 @@ function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
               if (test) setNote(t(test.ok ? "onboarding.provider.ready" : "onboarding.provider.testFailed", { name: p.name, message: test.message }));
               onChanged(test?.ok ?? true);
             }}
-            onDeleted={() => setAdding("")}
+            onDeleted={() => load().then(() => setAdding(""))}
             onCancel={() => setAdding("")}
           />
         </div>
@@ -665,7 +668,11 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
       try {
         // Re-read so edits made in the previous step are not overwritten.
         const doc = await ProfileService.Get();
-        const p = doc.profile!;
+        const p = doc.profile;
+        if (!p) {
+          setMsg(doc.loadError || t("onboarding.saveFailed"));
+          return false;
+        }
         p.preferences = { ...p.preferences, ...cur };
         const res = await ProfileService.Save(p);
         if (!res.ok) {

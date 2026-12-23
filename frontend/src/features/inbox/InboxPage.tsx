@@ -194,7 +194,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!fitRef.current) return;
     const next = baseline();
     const startup = { ...defaultFilter(), hideSenior: true } as model.JobFilter;
-    setFilter((f) => (sameFilter(f, old) || sameFilter(f, startup) ? next : f));
+    const follow = (f: model.JobFilter) => (sameFilter(f, old) || sameFilter(f, startup) ? next : f);
+    setFilter(follow);
+    setBeforeJump((b) => b && follow(b));
   }, [userProfile, baseline]);
 
   const setFitMode = (on: boolean) => {
@@ -484,6 +486,19 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   };
 
   const noFilters = sameFilter(filter, baseline());
+  // An empty list under "Fits me" does not mean an empty pool.
+  const [poolHasJobs, setPoolHasJobs] = useState(false);
+  const askPool = fit && noFilters && jobs.total === 0 && !jobs.loading;
+  useEffect(() => {
+    if (!askPool) return;
+    let alive = true;
+    JobService.ListJobs(defaultFilter(), { offset: 0, limit: 1 })
+      .then((r) => alive && setPoolHasJobs(r.total > 0))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [askPool]);
   const viewDrifted = activeView !== null && !sameFilter(filter, activeView.filter);
 
   const updateView = () => {
@@ -618,6 +633,12 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         {items.length === 0 && !jobs.loading ? (
           progress.running ? (
             <EmptyState icon={<Loader2 size={20} className="animate-spin" />} title={t("inbox.page.fetchingTitle")} hint={t("inbox.page.fetchingHint")} />
+          ) : askPool && poolHasJobs ? (
+            <EmptyState icon={<SearchX size={22} />} title={t("inbox.page.noMatchTitle")} hint={t("inbox.page.noMatchHint")}>
+              <Button variant="outline" onClick={() => setFitMode(false)}>
+                {t("inbox.page.all")}
+              </Button>
+            </EmptyState>
           ) : noFilters && jobs.total === 0 ? (
             <EmptyState icon={<InboxIcon size={22} />} title={t("inbox.page.emptyTitle")} hint={t("inbox.page.emptyHint")}>
               <Button variant="primary" onClick={() => SourceService.FetchAll().catch((e) => toast(errText(e), "error"))}>

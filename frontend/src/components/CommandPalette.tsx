@@ -154,6 +154,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
                   type="button"
                   data-index={i}
                   onMouseMove={() => setCursor(i)}
+                  onFocus={() => setCursor(i)}
                   onClick={() => runAt(i)}
                   className={cn("relative flex h-8 w-full items-center gap-2.5 px-3 text-left text-[13px] cursor-default", i === cursor ? "bg-selected" : "hover:bg-hover")}
                 >

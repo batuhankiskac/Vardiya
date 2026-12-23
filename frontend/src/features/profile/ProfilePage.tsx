@@ -267,12 +267,8 @@ export function ProfilePage({ active }: { active: boolean }) {
     if (dirty && !(await confirmAction(t("profile.page.confirmExample"), t("common.continue")))) return;
     ProfileService.Example()
       .then((d) => {
-        setDraft(clone(d.profile!));
-        if (tab === "yaml") {
-          checkSeq.current++;
-          setYamlText(d.yaml);
-          setYamlCheck(null);
-        }
+        if (tab === "yaml") onYaml(d.yaml);
+        else setDraft(clone(d.profile!));
         setMsg(t("profile.page.exampleLoaded"));
       })
       .catch((e) => setMsg(errText(e)));
@@ -282,10 +278,16 @@ export function ProfilePage({ active }: { active: boolean }) {
   // parse, mirror them into the draft (form and YAML stay one document).
   useEffect(() => {
     if (tab !== "yaml" || !draft || loadError) return;
-    ProfileService.Render(draft).then((y) => {
-      setYamlText(y);
-      setYamlCheck(null);
-    });
+    setYamlCheck(null);
+    const my = checkSeq.current;
+    ProfileService.Render(draft)
+      .then((y) => {
+        if (my !== checkSeq.current) return;
+        setYamlText(y);
+        // Edits made in a form can be saved from here too: Save needs the check.
+        return ProfileService.CheckYAML(y).then((c) => my === checkSeq.current && setYamlCheck(c));
+      })
+      .catch((e) => setMsg(errText(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
 

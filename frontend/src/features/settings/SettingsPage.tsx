@@ -17,7 +17,7 @@ import { AutopilotSection } from "./AutopilotSection";
 import { RemindersSection } from "./RemindersSection";
 import { UpdateSection } from "./UpdateSection";
 import { LanguageSetting } from "./LanguageSetting";
-import { fmtNumber, t, useT, tDynamic } from "../../i18n";
+import { fmtCurrency, fmtNumber, t, useLocale, useT, tDynamic, whenLocaleSaved } from "../../i18n";
 
 // A function so name/note follow the UI language.
 const customPreset = (): llm.Preset => ({
@@ -110,8 +110,11 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
   );
 }
 
+const usd = (v: number) => fmtCurrency(v, "USD", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
 export function SettingsPage({ active }: { active: boolean }) {
   const t = useT();
+  const locale = useLocale();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [usage, setUsage] = useState<model.UsageSummary[]>([]);
   const [editing, setEditing] = useState<string | null>(null); // provider id, or "new:<preset>"
@@ -130,7 +133,10 @@ export function SettingsPage({ active }: { active: boolean }) {
       .then((u) => setUsage(u ?? []))
       .catch(() => {});
   }, []);
-  useEffect(load, [load]);
+  // Preset names and notes are rendered by Go in the stored UI language: reload after a switch is saved.
+  useEffect(() => {
+    whenLocaleSaved().then(load);
+  }, [load, locale]);
   // Usage grows while the app works.
   useEffect(() => {
     if (active) SettingsService.Usage().then((u) => setUsage(u ?? [])).catch(() => {});
@@ -332,14 +338,14 @@ export function SettingsPage({ active }: { active: boolean }) {
                       <tr key={u.providerId + u.model} className="border-t border-grid">
                         <td className="px-2 py-1.5">{providerName(u.providerId)}</td>
                         <td className="px-2 py-1.5 text-muted">{u.model}</td>
-                        <td className="px-2 py-1.5 text-right">{u.calls}</td>
-                        <td className="px-2 py-1.5 text-right text-muted">{u.cacheHits}</td>
-                        <td className={cn("px-2 py-1.5 text-right", u.errors > 0 ? "text-danger" : "text-muted")}>{u.errors}</td>
+                        <td className="px-2 py-1.5 text-right">{fmtNumber(u.calls)}</td>
+                        <td className="px-2 py-1.5 text-right text-muted">{fmtNumber(u.cacheHits)}</td>
+                        <td className={cn("px-2 py-1.5 text-right", u.errors > 0 ? "text-danger" : "text-muted")}>{fmtNumber(u.errors)}</td>
                         <td className="px-2 py-1.5 text-right text-muted">
                           {fmtNumber(u.tokensIn)} / {fmtNumber(u.tokensOut)}
                         </td>
                         <td className="px-2 py-1.5 text-right">
-                          {u.costKnown ? `$${u.costUsd.toFixed(4)}` : <span className="text-subtle">{t("settings.usage.costUnknown")}</span>}
+                          {u.costKnown ? usd(u.costUsd) : <span className="text-subtle">{t("settings.usage.costUnknown")}</span>}
                         </td>
                       </tr>
                     ))}
@@ -349,7 +355,7 @@ export function SettingsPage({ active }: { active: boolean }) {
                       <td className="px-2 py-1.5 font-semibold" colSpan={6}>
                         {t("settings.usage.total")}
                       </td>
-                      <td className="px-2 py-1.5 text-right font-semibold">${totalCost.toFixed(4)}</td>
+                      <td className="px-2 py-1.5 text-right font-semibold">{usd(totalCost)}</td>
                     </tr>
                   </tfoot>
                 </table>

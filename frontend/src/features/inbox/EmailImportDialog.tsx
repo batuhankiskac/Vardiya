@@ -29,6 +29,17 @@ async function fileToBase64(f: File): Promise<string> {
   return btoa(bin);
 }
 
+/** Adds the jobs of next to prev; a job that both have is listed once. */
+function mergePreviews(prev: EmailPreview, next: EmailPreview): EmailPreview {
+  const have = new Set((prev.candidates ?? []).map((c) => c.key));
+  return {
+    ...next,
+    messages: prev.messages + next.messages,
+    skipped: prev.skipped + next.skipped,
+    candidates: [...(prev.candidates ?? []), ...(next.candidates ?? []).filter((c) => !have.has(c.key))],
+  } as EmailPreview;
+}
+
 /**
  * "Add from email": job-alert e-mails (LinkedIn, Kariyer.net, Youthall,
  * Indeed, Glassdoor) are read from dropped .eml/.mbox files, pasted text or a
@@ -47,9 +58,11 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   // A mailbox check that ended after the dialog was closed: the mailbox position
   // has moved on, so this is the only time these jobs are offered.
   const [late, setLate] = useState<EmailPreview | null>(null);
+  const fromMailbox = useRef(false); // the preview has jobs of a mailbox check
   const run = useRef(0); // ignores the result of a cancelled request
 
   const reset = useCallback(() => {
+    fromMailbox.current = false;
     setPreview(null);
     setPicked(new Set());
     setResult(null);
@@ -64,30 +77,35 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
     onClose();
   };
 
-  const show = (p: EmailPreview) => {
+  const show = (p: EmailPreview, mailbox = false) => {
     if (p.cancelled) return;
-    setPreview(p);
-    setPicked(new Set((p.candidates ?? []).filter((c) => !c.exists).map((c) => c.key)));
+    // The mailbox position has moved on: the next read adds to these jobs.
+    const prev = fromMailbox.current ? preview : null;
+    const have = new Set((prev?.candidates ?? []).map((c) => c.key));
+    const fresh = (p.candidates ?? []).filter((c) => !c.exists && !have.has(c.key)).map((c) => c.key);
+    setPreview(prev ? { ...mergePreviews(prev, p), more: mailbox ? p.more : prev.more } : p);
+    setPicked((cur) => new Set([...(prev ? cur : []), ...fresh]));
+    fromMailbox.current = mailbox || prev !== null;
     setError("");
   };
 
   useEffect(() => {
     if (!open || !late || preview || result || busy) return;
-    show(late);
+    show(late, true);
     setLate(null);
   }, [open, late, preview, result, busy]);
 
   const readMailbox = (job: Promise<EmailPreview>) => {
     const my = run.current + 1; // read's number for this check
-    read(job);
-    job.then((p) => my !== run.current && (p.candidates ?? []).length > 0 && setLate((l) => (l ? ({ ...p, messages: l.messages + p.messages, candidates: [...(l.candidates ?? []), ...(p.candidates ?? [])] } as EmailPreview) : p))).catch(() => {});
+    read(job, true);
+    job.then((p) => my !== run.current && (p.candidates ?? []).length > 0 && setLate((l) => (l ? mergePreviews(l, p) : p))).catch(() => {});
   };
 
-  const read = (job: Promise<EmailPreview>) => {
+  const read = (job: Promise<EmailPreview>, mailbox = false) => {
     const my = ++run.current;
     setBusy("read");
     setError("");
-    job.then((p) => my === run.current && show(p))
+    job.then((p) => my === run.current && show(p, mailbox))
       .catch((e) => my === run.current && setError(errText(e)))
       .finally(() => my === run.current && setBusy(""));
   };
@@ -127,7 +145,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
           />
 
           {tab === "file" ? (
-            <FileTab text={text} setText={setText} busy={busy === "read"} onRead={read} onError={setError} />
+            <FileTab text={text} setText={setText} busy={busy === "read"} onRead={(p) => read(p)} onError={setError} />
           ) : (
             <ImapTab busy={busy === "read"} onRead={readMailbox} onError={setError} />
           )}
