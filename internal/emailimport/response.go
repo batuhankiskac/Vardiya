@@ -25,8 +25,11 @@ type Response struct {
 	Kind         ResponseKind `json:"kind"`
 	Company      string       `json:"company"`
 	CompanyHints []string     `json:"companyHints"`
-	Title        string       `json:"title"`
-	Excerpt      string       `json:"excerpt"`
+	// Mentioned are other names in the text of a company that has its own mail
+	// domain ("an interview at Zara"): a sister brand, a client or just a town.
+	Mentioned []string `json:"-"`
+	Title     string   `json:"title"`
+	Excerpt   string   `json:"excerpt"`
 }
 
 // normWords folds Turkish/English text and keeps only letters, digits and a
@@ -58,8 +61,10 @@ var (
 		"job alert", "job alerts", "alert", "alerts", "is alarmi", "is uyarisi",
 		"is ilani", "is ilanlari", "yeni ilan", "yeni ilanlar", "is firsatlari",
 		"jobs for you", "recommended jobs", "jobs you may be interested in",
-		"newsletter", "bulten", "new jobs", "weekly jobs", "job matches", "kariyer firsatlari",
+		"new jobs", "weekly jobs", "job matches", "kariyer firsatlari",
 	)
+
+	newsletters = phrases("newsletter", "bulten") // not the job of a "Newsletter Editor"
 
 	promoMarkers = phrases(
 		"newsletter", "bulten", "webinar", "discount", "indirim", "kampanya",
@@ -75,7 +80,7 @@ var (
 		"loan", "credit card", "mortgage", "invoice", "your order", "your booking", "next booking", "quotation", "your quote", "dear customer", "policyholder", "valued customer",
 	)
 	jobWords = phrases(
-		"pozisyon", "kadro", "ilan", "mulakat", "aday", "ise al", "is teklif", "is bas", "is gorusme", "insan kaynaklari", "kariyer", "ozgecmis", "cv", "staj", "maas", "ekib", "calisma",
+		"pozisyon", "kadro", "ilan", "mulakat", "aday", "ise al", "is teklif", "is bas", "is gorusme", "insan kaynaklari", "kariyer", "ozgecmis", "cv", "staj", "maas", "uzmanlig", "eleman", "ise bas", "ekib", "calisma",
 		"position", "role", "candidate", "candidacy", "applicant", "interview", "job", "vacanc", "employment", "career", "resume", "internship", "salary", "hiring", "recruit", "team", "post", "start date",
 	)
 	applicationContext = phrases(
@@ -293,7 +298,7 @@ func stubOf(text, html string) bool {
 
 func looksLikeDigest(m Message) bool {
 	subj := normWords(m.Subject)
-	if has(subj, digestSubjects) && !has(subj, ownApplication) {
+	if (has(subj, digestSubjects) || has(subj, newsletters) && !strings.Contains(subj, " edit")) && !has(subj, ownApplication) {
 		return true
 	}
 	// A digest carries several job links; a response e-mail may include one
@@ -330,6 +335,7 @@ func ClassifyResponse(m Message) (Response, bool) {
 	mk := func(kind ResponseKind) (Response, bool) {
 		r := Response{Kind: kind, Excerpt: excerptOf(body)}
 		r.Company, r.CompanyHints = companyHints(m, full)
+		r.Mentioned = mentioned(full, r.CompanyHints)
 		r.Title = titleHint(m.Subject, body)
 		return r, true
 	}
@@ -357,8 +363,8 @@ func ClassifyResponse(m Message) (Response, bool) {
 	// cannot answer calls about applications"), and a wrong rejection would move
 	// the job.
 	if softReject && !receivedExplicit {
-		if sig.meets || sig.mayInvite || sig.asks {
-			return Response{}, false // the signals contradict each other, or it waits for an answer
+		if sig.meets || sig.mayInvite {
+			return Response{}, false // the signals contradict each other
 		}
 		return mk(ResponseRejected)
 	}
@@ -443,6 +449,7 @@ var (
 	reNotRejectedTR = regexp.MustCompile(`^ reddedilme(?:di|mis\S*|z|den) `)
 	reDenied        = regexp.MustCompile(` (?:not|t) (?:(?:been|yet|be) )*reject\S*(?: your application)? $`)
 	reThing         = regexp.MustCompile(` (?:photo|picture|document|file|upload|payment|date|time|claim|(?:leave|holiday) request)(?: for (?:\S+ )?\S+)?(?: (?:you \S+|was|were|has|have|been|is|automatically))*$| (?:fotograf|belge|evrak|dosya|odeme)\S*$`)
+	reWholeFile     = regexp.MustCompile(` your application (?:for|file) | basvuru dosya\S*$`)
 	reWouldBe       = regexp.MustCompile(` (?:will|may|might|can|could|would) be$`)
 	reIfTold        = regexp.MustCompile(` (?:if|whether) `)
 	reThenTold      = regexp.MustCompile(`^.* (?:will|ll) (?:let you know|inform you|tell you|notify you|contact you|be in touch) `)
@@ -507,7 +514,6 @@ type signals struct {
 	mayInvite    bool   // names an invitation to the reader, in whatever words
 	jobGone      bool   // the job itself was cancelled, closed or filled
 	softOwn      bool   // "unfortunately" in a sentence about more than a day or a delay
-	asks         bool   // waits for an answer or a document
 	clash        bool   // the job went another way, yet the reader is asked for a meeting
 }
 
@@ -515,7 +521,7 @@ type signals struct {
 // its negation, the choice of somebody else, or the end of the job. verdict
 // sorts out those that are only possible.
 const (
-	negTR = `(?:[ea]m[iu]yoruz|[ea]m[ea]yece\S*|[ea]m[ea]yaca\S*|[ea]medik|[ea]madik|[ea]m[ea]mekte\S*|[ea]m[ea]makta\S*|[ea]m[ea]mis\S*|m[iu]yoruz|m[ea]yece\S*|m[ea]yaca\S*|m[ea]di\S*|m[ea]mis\S*|m[ea]me(?:ye)? karar\S*)`
+	negTR = `(?:[ea]m[iu]yoruz|[ea]m[ea]yece\S*|[ea]m[ea]yaca\S*|[ea]medik|[ea]madik|[ea]m[ea]mekte\S*|[ea]m[ea]makta\S*|[ea]m[ea]mis\S*|m[iu]yoruz|m[ea]yece\S*|m[ea]yaca\S*|m[ea]di\S*|m[ea]mis\S*|m[ea]m[ea](?:y[ea])? karar\S*)`
 	jobEN = `(?:positions?|role|vacancy|job|opening|post)`
 	jobTR = `(?:pozisyon|kadro)`
 )
@@ -542,8 +548,12 @@ var (
 	reStill = regexp.MustCompile(` (?:mi|mu|henuz|yet|olmadan|eksik\S*|evrak\S*|belge\S*|documents?|missing) `)
 
 	// reOtherOffer: an offer of another employer, or one to another candidate.
-	reOtherOffer = regexp.MustCompile(` (?:other|another|competing) (?:job )?offers? | (?:job )?offer (?:\S+ ){0,3}from (?:the |an)?other (?:company|employer|firm) | (?:baska|diger) (?:bir )?(?:(?:firma|sirket|kurum)\S* (?:\S+ ){0,2})?(?:is )?teklif\S* | adaya (?:\S+ ){0,2}teklif\S* | offer(?:ed)? (?:\S+ ){0,6}to (?:our|the) (?:preferred|first|chosen|top|selected) (?:candidate|applicant|choice) | teklif et(?:mektedir|mekteler|iyor|iyorlar) `)
-	reStillOpen  = regexp.MustCompile(` still (?:in progress|under review|being (?:considered|reviewed)|in the running) `)
+	reOtherOffer = regexp.MustCompile(` (?:other|another|competing|fake) (?:job )?offers? | sahte (?:is )?teklif\S* | (?:job )?offer (?:\S+ ){0,3}from (?:the |an)?other (?:company|employer|firm) | (?:baska|diger) (?:bir )?(?:(?:firma|sirket|kurum)\S* (?:\S+ ){0,2})?(?:is )?teklif\S* | adaya (?:\S+ ){0,2}teklif\S* | offer(?:ed)? (?:\S+ ){0,6}to (?:our|the) (?:preferred|first|chosen|top|selected) (?:candidate|applicant|choice) `)
+	// reTheyOffer: a client of the agency offers ("rekabetçi maaş teklif etmektedir"),
+	// unless it is "size ... teklif etmektedir".
+	reTheyOffer = regexp.MustCompile(` teklif e(?:tmektedir|tmekteler|diyor|diyorlar) `)
+	reToReader  = regexp.MustCompile(` size (?:[^u]|u[^y])| sizi `)
+	reStillOpen = regexp.MustCompile(` still (?:in progress|under review|being (?:considered|reviewed)|in the running) `)
 	// reNoTime: the interview is not arranged yet.
 	reNoTime = regexp.MustCompile(` (?:not|cannot|unable|t) (?:(?:yet|able|to|be|currently) )*(?:confirm|schedule|arrange) (?:\S+ ){0,3}interview `)
 
@@ -554,21 +564,32 @@ var (
 	// reSoftNo: what follows "unfortunately" says no to this applicant, or that
 	// the job is gone. Anything else ("... your interview will be in room 5",
 	// "... our portal is down", "... we saw your mail only now") decides nothing.
-	reSoftNo = regexp.MustCompile(` (?:you|your (?:application|candidacy|profile|cv|resume|background|experience|skills|qualifications|licence|license|\S+ (?:score|result|test))) (?:\S+ ){0,5}?(?:not|t|unsuccessful|below|declined|closed|lacks?) ` +
-		`| (?:not|unable|cannot|t) (?:\S+ ){0,3}?(?:progress|proceed|consider|select|hire|hiring|taking|take you|moving|(?:invite|offer|schedule|arrange) (?:you|an?|any|this|the|interviews?) (?:\S+ ){0,3}?(?:interview|stage|round|admission|place|position|role|job|post|contract|offer|employment)|have (?:an?|any) (?:\S+ )?(?:position|role|job|vacancy|opening)) ` +
-		`| (?:no from us|answer is no|bad news|not positive|no longer (?:hiring|open|available)|hiring plans|not the) ` +
-		`| (?:other|another|others|more|better|stronger|successful|suitable) (?:\S+ ){0,3}?(?:candidates?|applicants?|applications?|person|people) | (?:candidates|applicants) who (?:are|have) | (?:someone|somebody) (?:else|more|with|who|for|better) | found (?:someone|somebody) ` +
-		`| (?:positions?|role|vacancy|job|opening|post|places?) (?:\S+ ){0,5}?(?:filled|closed|gone|went|go to|on hold|cancelled|canceled|withdrawn|(?:requires?|needs?) (?:an?|more|at least|someone|\S+ years)) | clos(?:e|ed|ing) (?:this|the) (?:role|position|vacancy|job|post) ` +
-		`| (?:degerlendir|degerlendirmeye al|ilerle|ilerley|devam ed|cagir|calis|ise al|planlay|olumlu (?:\S+ ){0,2}ver|sonuclandir|kabul ed|alim\S* yap|tercih ed|davet ed|teklif ed|istihdam ed|sec)\S*?` + negTR + ` | alim\S* (?:\S+ )?(?:tamamla|durdur|kapat)\S* ` +
-		`| (?:yeterli|uygun|olumlu|karsila\S*|uy\S*|esles\S*|gec\S*) ?(?:degil\S*|bulunm\S*|gorulm\S*|sonuclanm\S*) | \S*(?:gecem|gecilem|secilem|eslesm|uymu|uymad|karsilam|hak kazanam|basarili olam)\S* | olumsuz\S* | barajin altinda | yer alm?[ia]\S* ` +
-		`| (?:baska|farkli|diger|daha \S+) (?:bir )?(?:aday|arkadas|kisi|isim|birini|biriyle)\S* | (?:pozisyon|kadro|kontenjan|ilan)\S* (?:\S+ ){0,5}(?:doldu\S*|dolmus\S*|kapan\S*|kapat\S*|iptal\S*|durdur\S*) `)
+	reSoftNo = regexp.MustCompile(` (?:regret to|sorry to inform|uzulerek) ` +
+		`| (?:you|your (?:application|candidacy|profile|cv|resume|background|experience|skills|qualifications|licence|license|\S+ (?:score|result|test))) (?:\S+ ){0,5}?(?:not|t|unsuccessful|below|declined|closed|lacks?) ` +
+		`| (?:not|unable|cannot|t) (?:\S+ ){0,3}?(?:progress|proceed|consider|select|hire|hiring|filling|sponsor|taking|take you|take your|move you|moving|interview you|(?:invite|offer|schedule|arrange) (?:you|an?|any|this|the|interviews?) (?:\S+ ){0,3}?(?:interview|stage|round|admission|place|position|role|job|post|contract|offer|employment)|have (?:an?|any) (?:\S+ )?(?:position|role|job|vacancy|opening)) ` +
+		`| (?:no from us|answer is no|(?:is|s) a no|(?:not|t) a yes|bad news|(?:not|t) (?:\S+ ){0,3}?(?:good|better|positive)(?: news| answer)?|no longer (?:hiring|open|available|vacant)|hiring plans|(?:paused|stopped|frozen) hiring|not the|(?:say|saying) no to|turn(?:ed)? down|looking for (?:more|someone|people|an? (?:\S+ )*?(?:candidate|person|with|who))|need (?:an?|someone|people) (?:\S+ )*(?:with|who)|only open to|only (?:candidates|applicants)|overqualified|fully staffed|under ?qualified) ` +
+		`| (?:not|t) (?:\S+ ){0,3}(?:fit|match|work out) | missed out | too (?:low|high|far) (?:for|from) | (?:pass|passed) on your | (?:end|ending|ended) your (?:application|candidacy) | yours (?:was|has|is|did) not ` +
+		`| (?:no|not have any) (?:\S+ ){0,3}?(?:positions|roles|jobs|vacancies|openings) | (?:places|positions) (?:are|have been) (?:\S+ )?(?:taken|filled) | filled (?:all|the|this) ` +
+		`| recruitment (?:\S+ ){0,6}?(?:stopped|cancelled|on hold|paused|closed|ended) | (?:deadline|closing date) (?:\S+ ){0,4}?(?:has|is|was) (?:\S+ )?(?:passed|over) | after the (?:closing date|deadline) ` +
+		`| (?:other|another|others|more|better|stronger|successful|suitable) (?:\S+ ){0,3}?(?:candidates?|applicants?|applications?|person|people) | (?:candidates|applicants) who (?:are|have) | (?:someone|somebody) (?:else|more|with|who|for|better) | (?:offer|giv)\S* (?:\S+ ){0,3}to (?:someone|somebody) | yours (?:\S+ ){0,3}?(?:further|unsuccessful) ` +
+		`| (?:found|chosen|chose|picked|on|appoint|appointed|hire|hired|recruited) (?:someone|somebody|an? (?:\S+ )?(?:candidate|applicant)) | with (?:someone|somebody|an? (?:candidate|applicant)) | (?:have|has) (?:already |now )?(?:just )?(?:appointed|recruited|hired) ` +
+		`| (?:different|another|other|internal) (?:candidate|applicant|finalist|colleague|direction) ` +
+		`| (?:positions?|role|vacancy|job|opening|post|places?) (?:\S+ ){0,5}?(?:filled|closed|taken|gone|given|went|go to|not going ahead|on hold|cancelled|canceled|withdrawn|(?:requires?|needs?) (?:an?|more|at least|someone|\S+ years)) | (?:require|need) \S+ years | clos(?:e|ed|ing) (?:this|the) (?:role|position|vacancy|job|post) ` +
+		`| (?:degerlendir|degerlendirmeye al|ilerle|ilerley|devam ed|cagir|calis|ise al|planlay|olumlu (?:\S+ ){0,2}ver|sonuclandir|kabul ed|alim\S* yap|tercih ed|davet ed|teklif ed|istihdam ed|sec|tasi|dusun|onayla|ise (?:al|baslat)|listeye al|kimseyi al|pozisyona (?:\S+ )?al|sizi (?:\S+ )?al|pozisyon\S* ver|ekibimize kat)\S*?` + negTR + ` | alim\S* (?:\S+ )?(?:tamamla|durdur|kapat)\S* ` +
+		`| (?:yeterli|uygun|basarili|olumlu|karsila\S*|uy\S*|esles\S*|gec\S*) ?(?:degil\S*|olmadi\S*|cikmadi\S*|bulunm\S*|gorulm\S*|gorme\S*|sonuclanm\S*) | \S*(?:gecem|gecilem|secilem|eslesm|uymu|uymad|karsilam|hak kazanam|basarili olam|ortusm|elen(?:di|mis)|yetersiz|basarisiz|askiya al)\S* | olumsuz\S* | ret (?:cevab|karar)\S* | yer kalmadi | (?:tecrube|deneyim|ehliyet)\S* sart\S* | (?:birine|biri|adaya) ihtiyac\S* | barajin altinda | yer alm?[ia]\S* ` +
+		`| (?:deneyim|tecrube|nitelik|sart|kosul|kriter|yetkinlik)\S* (?:\S+ ){0,4}?(?:yok\S*|bulunmu\S*|bulunma\S*|sahip degil\S*|tasimi\S*|tasima\S*|saglami\S*|saglama\S*) | siz (?:degil\S*|olmad\S*) | bu (?:sefer|kez|defa) olmadi ` +
+		`| (?:liste|asama|tur)\S* (?:\S+ )?(?:kal(?:ma|ama)|alinma)di\S* | (?:adayli|surec)\S* (?:\S+ ){0,2}(?:sona er|son bul|tamamlanmis)\S* | (?:acik|bos|uygun) (?:\S+ )?(?:pozisyon|kadro)\S* (?:\S+ )?(?:yok|bulunm)\S* | (?:personel|eleman) ihtiyac\S* (?:yok|bulunm|kalma)\S* ` +
+		`| (?:eleman|personel) (?:\S+ )?(?:aldik|bulduk|alindi) | (?:bir )?baskas\S* | (?:kadro|pozisyon|ilan)\S* (?:\S+ )?(?:dolu|tam|mevcut degil\S*|aktif degil\S*) | (?:tecrubeli|deneyimli|mezun\S*|tecrube|deneyim|birini|eleman|personel) ariyoruz | (?:suresi|tarihi) (?:\S+ )?(?:doldu|dolmus\S*|gecti|gecmis\S*|sona er\S*) ` +
+		`| (?:baska|farkli|diger|daha \S+) (?:bir )?(?:aday|arkadas|kisi|isim|profil|birini|biriyle)\S* | (?:pozisyon|kadro|kontenjan|ilan)\S* (?:\S+ ){0,5}(?:doldu\S*|dolmus\S*|kapan\S*|kapat\S*|iptal\S*|durdur\S*) `)
+	// reFarewell: a message that takes leave says no in whatever words.
+	reFarewell = regexp.MustCompile(` (?:wish you|good luck|best of luck|thank you for (?:your interest|taking the time)|thanks for your interest|(?:keep|retain) your (?:cv|resume|details|application|profile)|on file|future (?:vacancies|roles|positions|opportunities|openings)) ` +
+		`| (?:ilginiz\S* (?:icin )?tesekkur|basarilar|kolay gelsin|yolunuz acik|(?:ozgecmis|cv|basvuru)\S* (?:\S+ ){0,3}(?:sakla|havuz)|ileride acilacak|havuzumuz)`)
+	reQuestion = regexp.MustCompile(`\?(?:\s|$)`)
 	// reDetail: what may carry such words and is still no decision. reSmall:
 	// things around a visit, unless the sentence also names the application.
 	reDetail = regexp.MustCompile(` (?:cv|resume|ozgecmis\S*|dosya\S*|files?|attachments?|documents?|belge\S*|evrak\S*|form\S*) (?:\S+ ){0,8}(?:eksik\S*|missing|blank|corrupt\S*|not (?:be )?(?:open\S*|read|attached|included)|acilm\S*|acilam\S*|okunm\S*|okunam\S*) ` +
-		`| uzaktan calis\S* | not (?:be )?(?:saved|submitted|received|completed?|arrive|reach|remote|finished|been (?:saved|submitted|received|reviewed|completed|processed)) | (?:tell|say|know|confirm) (?:\S+ ){0,2}(?:whether|who) | yet | henuz | you (?:can(?:not| t)|must not) (?:skip|start|change|use|bring) `)
-	reSmall = regexp.MustCompile(` (?:parking|car park|otopark\S*|lift|stairs|(?:cannot|unable to|not be able to|t) (?:join|attend)|katilam(?:ayacak|iyor)|katilamadiniz|we missed you|travel|expenses|masraf\S*|lunch|accommodation|link\S*) `)
-	// reAsks: a message that waits for an answer has not decided.
-	reAsks = regexp.MustCompile(`(?m)\?(?:\s|$)|(?i:\bplease (?:re-?send|send|upload)\b)`)
+		`| references? (?:\S+ ){0,5}(?:answer|answered|respond|responded|replied) | needs? (?:\S+ ){0,3}documents? | i (?:am|m) not the | uzaktan calis\S* | not (?:be )?(?:saved|submitted|received|completed?|arrive|reach|remote|finished|been (?:saved|submitted|received|reviewed|completed|processed)) | (?:tell|say|know|confirm) (?:\S+ ){0,2}(?:whether|who) | yet | henuz | you (?:can(?:not| t)|must not) (?:skip|start|change|use|bring) `)
+	reSmall = regexp.MustCompile(` (?:parking|car park|otopark\S*|lift|stairs|(?:cannot|unable to|not be able to|t) (?:join|attend)|katilam(?:ayacak|iyor)|katilamadiniz|we missed you|travel|expenses|masraf\S*|lunch|baglanti\S*|accommodation|link\S*) `)
 
 	// reMeet: the employer wants to meet or call the reader now.
 	reMeet = regexp.MustCompile(` (?:would like|d like|would love|d love|want|happy|pleased|delighted) to (?:invite you|schedule|arrange|set up|meet you|speak (?:to|with) you|talk (?:to|with) you|chat with you|have you in|move forward with) (?:\S+ ){0,8}?(?:interview|call|chat|conversation|round|assessment (?:centre|center)|discuss) ` +
@@ -593,7 +614,7 @@ var (
 // about: other candidates get it, it depends on a decision, or it is one stage
 // in a list. It moves no job.
 func tentative(n string) bool {
-	return reThird.MatchString(n) && !reReached.MatchString(n) || (reOtherOffer.MatchString(n) || reNoTime.MatchString(n)) && !reGivesNow.MatchString(n) || reWeighs.MatchString(n) ||
+	return reThird.MatchString(n) && !reReached.MatchString(n) || (reOtherOffer.MatchString(n) || reTheyOffer.MatchString(n) && !reToReader.MatchString(n) || reNoTime.MatchString(n)) && !reGivesNow.MatchString(n) || reWeighs.MatchString(n) ||
 		reStages.MatchString(n) && len(reStage.FindAllString(n, 3)) == 3 && !has(n, invitesNow)
 }
 
@@ -638,7 +659,7 @@ func verdict(n string) (decided, passed, open bool) {
 	later := reOfferLater.MatchString(n) && reOtherLater.MatchString(n)
 	check := func(from, to int, found *bool) {
 		before := n[:from]
-		if reDenied.MatchString(n[:to]+" ") || reThing.MatchString(before) && strings.HasPrefix(strings.TrimSpace(n[from:to]), "re") {
+		if reDenied.MatchString(n[:to]+" ") || reThing.MatchString(before) && !reWholeFile.MatchString(before) && strings.HasPrefix(strings.TrimSpace(n[from:to]), "re") {
 			return // "your application has not been rejected", "your photo was rejected"
 		}
 		others := reOthers.FindString(before)
@@ -685,6 +706,7 @@ func signalText(s string) (sig signals) {
 	softTopic := false
 	passedOver, firm := false, false
 	stillOpen, otherOffer := false, false
+	farewell := reFarewell.MatchString(normWords(s)) && !reQuestion.MatchString(s)
 	for i, sent := range reSentenceEnd.Split(s, -1) {
 		n := formal(normWords(sent))
 		w := strings.Fields(n)
@@ -696,7 +718,7 @@ func signalText(s string) (sig signals) {
 		sig.jobGone = sig.jobGone || passed && reJobGone.MatchString(n)
 		vague := tentative(n)
 		stillOpen = stillOpen || reStillOpen.MatchString(n)
-		otherOffer = otherOffer || vague && reOtherOffer.MatchString(n)
+		otherOffer = otherOffer || vague && (reOtherOffer.MatchString(n) || reTheyOffer.MatchString(n))
 		firm = firm || (reGivesNow.MatchString(n) || reFirm.MatchString(n)) && givesNow(n, false) && !hasWord(w, sideWords...)
 		if open {
 			gives := reGivesNow.MatchString(n)
@@ -712,11 +734,13 @@ func signalText(s string) (sig signals) {
 			sig.softLeftOut = sig.softLeftOut || has(n, rejectSoft) && (strings.Contains(n, " olumlu ") || !reReplyAll.MatchString(n))
 			continue
 		}
-		if has(n, rejectSoft) && reSoftNo.MatchString(n) && !reDetail.MatchString(n) {
+		if has(n, rejectSoft) && !reDetail.MatchString(n) {
 			decision, topic := reDecisionWord.MatchString(n), reTopicWord.MatchString(n)
-			sig.softDecision = sig.softDecision || decision
-			sig.softOwn = sig.softOwn || decision || topic || !reDay.MatchString(n) && !reSmall.MatchString(n)
-			softTopic = softTopic || topic
+			if reSoftNo.MatchString(n) || farewell && (topic || decision && !strings.Contains(n, " sizinle ")) {
+				sig.softDecision = sig.softDecision || decision
+				sig.softOwn = sig.softOwn || decision || topic || !reDay.MatchString(n) && !reSmall.MatchString(n)
+				softTopic = softTopic || topic
+			}
 		}
 		no, offer := declines(w)
 		if reNegated.MatchString(n) {
@@ -761,9 +785,6 @@ func signalText(s string) (sig signals) {
 		kept = append(kept, n[1:])
 	}
 	sig.clash = passedOver && !firm && !negated && (sig.meets || stillOpen)
-	if _, text, ok := strings.Cut(s, "\n\n"); ok {
-		sig.asks = reAsks.MatchString(text)
-	}
 	if otherOffer && !inText && len(kept) > 1 {
 		tentativeAt[1] = true // the subject "Teklif" names that offer
 	}
@@ -1276,7 +1297,8 @@ var (
 	reEkibiCompany = regexp.MustCompile(`([\p{Lu}\p{N}][\p{L}\p{N}&.'\-]*(?:\s+[\p{Lu}\p{N}][\p{L}\p{N}&.'\-]*){0,5})\s+(?:ekibimiz(?:e|den)?|firmam[ıi]z|[şŞ][iıİI]rketimiz|ekibinde|ekibine|ekibinden|firmas[ıi](?:nda|na)?|[şŞ][iıİI]rketinde|[şŞ][iıİI]rketine)\b`)
 	// Around such a name: the words that make it the employer of this job.
 	reJobAt      = regexp.MustCompile(`(?i)(?:\b(?:appl\w+|position|role|job|opening|vacancy|interest|internship|opportunity|offer)\b[^.!?\n]{0,60}\b(?:at|with)|\binterview(?:ing)?\s+with)\s+$`)
-	reEarlierJob = regexp.MustCompile(`(?i)\b(?:current|previous|last|former|past|earlier|experience|worked|working|time)\b[^.!?\n]{0,40}$`)
+	reEarlierJob = regexp.MustCompile(`(?i)\b(?:worked|experience|(?:current|previous|last|former|past|earlier) (?:\S+ )?(?:jobs?|roles?|positions?|posts?|work|employers?|company)|(?:you|your|been|are|currently|years) (?:\S+ )?(?:time|working|work|career|internship|background|years|projects?))\b[^.!?\n]{0,40}$`)
+	reEarlierTR  = regexp.MustCompile(`(?i)^[^.!?\n]{0,40}(?:deneyim|tecr[üu]be|edindi|[çc]al[ıi][şs])`)
 	reOurTeam    = regexp.MustCompile(`(?i)(?:m[ıi]z|mize|mizden|ekibine)$`)
 	reJobIn      = regexp.MustCompile(`(?i)^[^.!?\n]{0,60}(?:pozisyon|ba[şs]vur|m[üu]lakat|ilan)`)
 
@@ -1336,6 +1358,30 @@ func companyHints(m Message, full string) (string, []string) {
 		return "", nil
 	}
 	return hints[0], hints
+}
+
+// mentioned returns the names companyHints left out, but for the reader's past.
+func mentioned(full string, hints []string) []string {
+	var out []string
+	add := func(s string) {
+		if i := strings.IndexByte(s, '\n'); i > 0 {
+			s = s[:i]
+		}
+		if s = cleanHint(s); s != "" && !slices.Contains(hints, s) {
+			out = append(out, s)
+		}
+	}
+	for _, loc := range reAtCompany.FindAllStringSubmatchIndex(full, 6) {
+		if !reEarlierJob.MatchString(full[:loc[2]]) {
+			add(full[loc[2]:loc[3]])
+		}
+	}
+	for _, loc := range reEkibiCompany.FindAllStringSubmatchIndex(full, 6) {
+		if !reEarlierTR.MatchString(full[loc[1]:]) {
+			add(full[loc[2]:loc[3]])
+		}
+	}
+	return out
 }
 
 func titleHint(subject, body string) string {

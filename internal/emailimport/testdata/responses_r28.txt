@@ -1,0 +1,434 @@
+# Invented mails of round 28, "expected|subject|text": plain rejections in many
+# wordings beside practical mails with the same "unfortunately".
+rejected|Your application|Hi Dan,\n\nUnfortunately we will not be able to take your application any further. Would you be happy for us to keep your CV on file?
+rejected|Your application|Dear Dan,\n\nThank you for your interest in the Porter role. Unfortunately, we had stronger candidates this time. Can we keep your details for future vacancies?
+rejected|Başvurunuz|Merhaba,\n\nMaalesef bu pozisyon için sizi değerlendiremiyoruz. Özgeçmişinizi ileride açılacak pozisyonlar için saklayabilir miyiz?
+rejected|Your application|Dear Dan,\n\nUnfortunately your application was not successful this time.\n\nWant feedback? Reply to this e-mail.
+rejected|Your application|Dear Dan,\n\nUnfortunately, on this occasion we have not been able to progress your application to the next stage.\n\nQuestions? Visit our help centre.
+rejected|Your application|Dear Dan,\n\nWe regret to inform you that you were not among the candidates chosen for the Cook position.\n\nHow did we do? Take our survey: https://example.com/s
+rejected|Your application|Hello,\n\nUnfortunately, we are unable to consider you for the position of Bricklayer as you do not hold a CSCS card.
+rejected|Your application|Hello,\n\nUnfortunately your experience does not match the requirements of the position.
+rejected|Your application|Hello,\n\nUnfortunately, the role requires a clean driving licence.
+rejected|Your application|Hello,\n\nUnfortunately we decided on someone local for the position.
+rejected|Your application|Hello,\n\nUnfortunately, the position has already been given to an internal applicant.
+rejected|Your application|Hello,\n\nUnfortunately we have already appointed for the position of Head Gardener.
+rejected|Your application|Hello,\n\nUnfortunately we have already recruited for this position.
+rejected|Your application|Hello,\n\nUnfortunately this position is no longer vacant.
+rejected|Your application|Hello,\n\nUnfortunately applications for this position closed last week.
+rejected|Your application|Hello,\n\nUnfortunately the deadline for this position has passed.
+rejected|Your application|Hello,\n\nUnfortunately your application arrived after the closing date.
+rejected|Your application|Hello,\n\nUnfortunately it's a no this time. Thank you for applying for the position and good luck.
+rejected|Your application|Hello,\n\nUnfortunately it is a no for the position.
+rejected|Your application|Dear Dan,\n\nWe regret to inform you that your application was declined.
+rejected|Your application|Dear Dan,\n\nWe are sorry to inform you that your application has been declined.
+rejected|Your application|Dear Dan,\n\nWe regret to inform you that we are unable to offer you a place on the apprenticeship programme. We received over 400 applications.
+rejected|Your application|Dear Dan,\n\nWe regret to inform you that the interview panel did not recommend you for appointment.
+rejected|Your application|Dear Dan,\n\nI regret to inform you that we have appointed another person to the position.
+rejected|Your application|Dear Dan,\n\nI regret to inform you that the post has been offered to another applicant.
+rejected|Your application|Dear Dan,\n\nUnfortunately the panel has decided to appoint an internal candidate.
+rejected|Your application|Dear Dan,\n\nUnfortunately the panel felt that your answers lacked detail, so we will not be offering you the position.
+rejected|Your interview|Hi Dan,\n\nUnfortunately you didn't get the job. The other candidate had more experience.
+rejected|Your interview|Hi Dan,\n\nIt was lovely to meet you. Unfortunately, we went with a candidate with more retail experience.
+rejected|Your interview|Hi Dan,\n\nUnfortunately we're going in a different direction with this position.
+rejected|Your interview|Hi Dan,\n\nUnfortunately I don't have good news about your application.
+rejected|Your interview|Hi Dan,\n\nUnfortunately I don't have better news for you about the position.
+rejected|Your interview|Hi Dan,\n\nUnfortunately, this position isn't the right match for you.
+rejected|Your interview|Hi Dan,\n\nUnfortunately, competition for this position was very strong and you just missed out.
+rejected|Your interview|Hi Dan,\n\nUnfortunately you just missed out on the position.
+rejected|Your application|Dear applicant,\n\nWe received over 300 applications for this position and unfortunately yours was not one of those shortlisted.
+rejected|Your application|Dear applicant,\n\nWe received over 300 applications for this position and unfortunately yours has not been taken forward.
+rejected|Your application|Dear applicant,\n\nUnfortunately we will not be progressing with your application.
+rejected|Your application|Dear applicant,\n\nUnfortunately we won't be inviting you for an interview.
+rejected|Your application|Dear applicant,\n\nUnfortunately we are not in a position to offer you employment at this time.
+rejected|Your application|Dear applicant,\n\nUnfortunately we are not hiring for this position any more.
+rejected|Your application|Dear applicant,\n\nUnfortunately we have no positions available at present.
+rejected|Your application|Dear applicant,\n\nUnfortunately there are no vacancies at the moment. We will keep your application on file.
+rejected|Your application|Dear applicant,\n\nUnfortunately at present there are no suitable positions for you.
+rejected|Your application|Dear applicant,\n\nUnfortunately we do not have any suitable positions for you at the moment.
+rejected|Your application|Dear applicant,\n\nUnfortunately, recruitment for this position has been stopped.
+rejected|Your application|Dear applicant,\n\nUnfortunately recruitment for this position has been put on hold due to budget cuts.
+rejected|Your application|Dear applicant,\n\nUnfortunately due to budget cuts we are not filling this position.
+rejected|Your application|Dear applicant,\n\nUnfortunately, the position is not going ahead.
+rejected|Your application|Dear applicant,\n\nUnfortunately you do not meet the minimum requirements for the position.
+rejected|Your application|Dear applicant,\n\nUnfortunately we require three years' experience for this position.
+rejected|Your application|Dear applicant,\n\nUnfortunately you are overqualified for this position.
+rejected|Your application|Dear applicant,\n\nUnfortunately we do not sponsor visas for this position, so we are ending your application here.
+rejected|Your application|Dear applicant,\n\nUnfortunately we do not offer visa sponsorship and cannot take your application further.
+rejected|Your application|Dear applicant,\n\nUnfortunately your test result was too low for this position.
+rejected|Your application|Dear applicant,\n\nUnfortunately you failed the driving assessment, so the position goes to someone else.
+rejected|Your application|Dear applicant,\n\nWe are sorry to inform you that you have not passed the interview stage.
+rejected|Your application|Dear applicant,\n\nRegretfully we cannot proceed. Unfortunately other applicants were a closer match for the position.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, we've chosen a different candidate.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, we picked somebody else.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, we've gone with someone closer to the site.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately it wasn't a yes this time.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, you weren't selected this time around.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, we aren't able to move you forward.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately this one didn't work out.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, we have decided to pass on your application.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, we have filled all the places.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately all places are taken.
+rejected|Your application|Dear applicant,\n\nThanks for applying for the Waiter position. Unfortunately, we have made the difficult decision to end your candidacy at this point.
+rejected|Your application|Dear applicant,\n\nUnfortunately, your application will not be progressing beyond this stage. You can reapply in six months.
+rejected|Your application|Dear applicant,\n\nUnfortunately, you have not reached the next round of our selection process.
+rejected|Your application|Dear applicant,\n\nUnfortunately, we do not see a fit between your profile and the position.
+rejected|Your application|Dear applicant,\n\nUnfortunately, your application did not make the shortlist.
+rejected|Your application|Dear applicant,\n\nAfter reviewing your application we feel that you are unfortunately not suited to this position.
+rejected|Your application|Dear applicant,\n\nUnfortunately I won't be able to offer you the position; you interviewed well but don't have the night shift experience.
+rejected|Your application|Dear applicant,\n\nUnfortunately, we have decided to look for someone with a nursing degree. Please send us your CV again when you graduate.
+rejected|Your application|Dear applicant,\n\nUnfortunately you have been unsuccessful. If you would like feedback, please send an e-mail to hr@example.com.
+rejected|Your application|Dear applicant,\n\nUnfortunately we have to disappoint you: the position goes to another applicant.
+rejected|Your application|Dear applicant,\n\nUnfortunately we are not yet able to offer you a position, but we will keep your application on file for a year.
+rejected|Your application|Dear applicant,\n\nUnfortunately your application was not among the strongest. Why not look at our other positions? See https://example.com/jobs
+rejected|Your application|Dear Dan,\n\nUnfortunately, we cannot offer you the job. Any questions? Call us on 0113 000 000.
+rejected|Your application|Dear Dan,\n\nUnfortunately you haven't got through to the interview stage. Don't be discouraged, keep applying!
+rejected|Your application|Dear Dan,\n\nUnfortunately we can't tell you who was chosen, but you were not selected.
+rejected|Your application|Dear Dan,\n\nUnfortunately we have received confirmation that the client has cancelled the position.
+rejected|Your application|Dear Dan,\n\nUnfortunately the client has decided not to interview you for the position.
+rejected|Your application|Dear Dan,\n\nThe client has reviewed your CV and unfortunately feels it is not what they are looking for in this role.
+rejected|Your application|Dear Dan,\n\nI put you forward for the Site Manager position but unfortunately the client passed on your CV. Are you open to other roles?
+rejected|Your application|Dear Dan,\n\nUnfortunately the client has filled the position internally. Are you still looking?
+rejected|Your application|Dear Dan,\n\nUnfortunately my client wants somebody with forklift experience for this position. What else are you looking for?
+none|Your application|Dear Dan,\n\nUnfortunately your DBS form was not signed. Please send a signed copy to continue your application.
+none|Your application|Dear Dan,\n\nUnfortunately we can only offer this position as part-time. Would that suit you?
+none|Your application|Dear Dan,\n\nUnfortunately the position you applied for is at our Hull site, not Leeds. Do you still want to go on?
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvurunuz olumsuz sonuçlandı. Özgeçmişinizi havuzumuzda tutmamızı ister misiniz?
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyon için başka bir adayı tercih ettik. Farklı ilanlarımız için size ulaşabilir miyiz?
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef bu pozisyonda sizinle ilerleyemeyeceğiz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef bu pozisyon için sizinle yolumuza devam edemeyeceğiz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nÜzülerek belirtmek isteriz ki başvurunuz bu aşamada olumlu değerlendirilmemiştir.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyonumuz için yeterli deneyiminiz bulunmuyor.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyonun gerektirdiği tecrübeye sahip değilsiniz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyon için aradığımız nitelikleri taşımıyorsunuz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef profiliniz aradığımız kriterlerle örtüşmüyor.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef profiliniz aradığımız pozisyonla örtüşmemektedir.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef özgeçmişiniz pozisyonun gereklilikleri ile örtüşmemektedir. İlginize teşekkür ederiz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef bu pozisyon için sizi düşünmüyoruz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyona bir başkası alındı.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyona eleman aldık.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef garson pozisyonu için eleman bulduk, ilginiz için teşekkürler.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyon için artık alım yapmıyoruz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef şu anda açık pozisyonumuz yok.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef şu anda uygun bir pozisyonumuz bulunmamaktadır.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef şu an için size uygun bir pozisyon bulunmamaktadır, başvurunuz havuzumuza eklenmiştir.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef şu an personel ihtiyacımız yok. Başvurunuzu saklayacağız.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef ilan yayından kaldırıldı, alım yapılmayacak.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef ilanın süresi doldu.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef son başvuru tarihi geçti.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvuru süresi doldu.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef mülakatı geçemediniz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef mülakatınız başarısız sonuçlandı.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef mülakatta başarılı bulunmadınız.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef bir sonraki aşamaya kalamadınız. Başvurunuz için teşekkürler.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef bir sonraki aşamaya geçmeye hak kazanamadınız. Başvurunuz için teşekkürler.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvurunuz elendi.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvurunuz reddedildi.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvurunuza olumlu yanıt veremiyoruz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvurunuza olumlu dönüş yapamıyoruz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvurunuza ret cevabı vermek durumundayız.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef size pozisyonu veremiyoruz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef yönetimimiz pozisyon için daha tecrübeli birini istiyor.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef müşterimiz bu pozisyon için sizi uygun görmedi. Başka pozisyonlar için konuşalım mı?
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef askerliğinizi yapmamış olmanız nedeniyle başvurunuzu kabul edemiyoruz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef askerlik şartını sağlamadığınız için başvurunuz elenmiştir.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef pozisyon için ehliyet şartı aranıyor, sizde yok.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef İngilizce seviyeniz pozisyon için yetersiz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef beklentileriniz pozisyonla örtüşmedi. Kariyerinizde başarılar.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef bu sefer olmadı. Başvurunuz için teşekkür ederiz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef işe alım sürecinizi olumsuz olarak kapatıyoruz. Süreçle ilgili geri bildirim vermek ister misiniz?
+rejected|Başvurunuz hakkında|Merhaba,\n\nNe yazık ki başvurunuz kısa listeye kalmadı.
+rejected|Başvurunuz hakkında|Merhaba,\n\nNe yazık ki pozisyonu kurum içinden kapattık.
+rejected|Başvurunuz hakkında|Merhaba,\n\nNe yazık ki bu pozisyonda ilerlememe kararı aldık.
+rejected|Başvurunuz hakkında|Merhaba,\n\nNe yazık ki pozisyonumuz bütçe nedeniyle askıya alındı.
+rejected|Başvurunuz hakkında|Merhaba,\n\nNe yazık ki aday havuzumuzda sizden daha uygun profiller vardı.
+rejected|Başvurunuz hakkında|Merhaba,\n\nUzun değerlendirmeler sonucunda sizi ekibimize katamayacağımızı üzülerek bildiririz. Başvurunuz için teşekkürler.
+rejected|Başvurunuz hakkında|Merhaba,\n\nÜzgünüz, pozisyon için seçilen aday siz olmadınız.
+rejected|Başvurunuz hakkında|Merhaba,\n\nÜzgünüz, bu pozisyon için aradığımız kişi siz değilsiniz.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef sizi mülakata çağıramayacağız.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef mülakat aşamasına alınmadınız.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef adaylığınız sona ermiştir.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef adaylık süreciniz burada sona eriyor.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef başvuru süreciniz tamamlanmıştır, başka pozisyonlarda görüşmek dileğiyle.
+rejected|Başvurunuz hakkında|Merhaba,\n\nMaalesef bu pozisyonda uzaktan çalışma mümkün olmadığı için sizinle ilerleyemiyoruz.
+none|Başvurunuz hakkında|Merhaba,\n\nMaalesef CV'nizde telefon numaranız yok. Paylaşır mısınız?
+none|Başvurunuz hakkında|Merhaba,\n\nBu pozisyon için maalesef sadece yarı zamanlı çalışabiliyoruz. Düşünür müsünüz?
+rejected|Your application to Globex|Hi Eda,\n\nThank you for giving us the opportunity to consider you for the Nurse role. Unfortunately, we have decided to move ahead with other candidates. Have you considered our bank staff team?
+interview|Interview|Hi Eda,\n\nWe'd like to invite you to an interview on Tuesday at 2pm. Could you please send your certificates before then?
+interview|Mülakat|Merhaba,\n\nSizi salı 14.00'te mülakata davet ediyoruz. Diplomanızın kopyasını gönderir misiniz?
+offer|Offer|Hi Eda,\n\nWe are delighted to offer you the Nurse position. Please send your bank details. When can you start?
+offer|Teklif|Merhaba,\n\nSize satış danışmanı pozisyonu için iş teklifimizi iletiyoruz. Kabul ediyor musunuz?
+offer|Offer|Hi Eda,\n\nWe are delighted to offer you the Loan Officer role at our branch. You will look after customers and invoices.
+offer|Your offer|Dear Eda,\n\nWe are pleased to offer you employment as a mortgage adviser.
+rejected|Kredi tahsis|Merhaba,\n\nKredi tahsis uzmanlığı başvurunuz maalesef olumsuz sonuçlanmıştır.
+rejected|Müşteri temsilcisi|Merhaba,\n\nFatura operasyon uzmanlığı için sizinle ilerleyemiyoruz maalesef.
+interview|Credit card sales|Hi Eda,\n\nWe would like to invite you to an interview for our credit card sales desk on Monday.
+received|Başvurunuz alındı|Merhaba,\n\nKredi uzmanlığı başvurunuz alınmıştır. Teşekkürler.
+received|Thank you for applying|Hi Eda,\n\nThank you for applying to Globex. Questions? See our FAQ.
+rejected|Newsletter editor|Hi Eda,\n\nWe will not be moving forward with your application for Newsletter Editor.
+rejected|Newsletter Editor - application|Hi Eda,\n\nWe have decided to move forward with other candidates.
+interview|Interview invitation: Newsletter Editor|Hi Eda,\n\nWe would like to invite you to an interview.
+rejected|Bülten Editörü pozisyonu|Merhaba,\n\nBaşvurunuz olumsuz sonuçlanmıştır.
+rejected|Your application|Hi Eda,\n\nYour application has been rejected. Not the news you hoped for?
+offer|Offer|Hi Eda,\n\nAnother candidate declined, so we are pleased to offer you the position of Cook.
+offer|Job offer|Hi Eda,\n\nPlease find attached your job offer. We know you have other offers, so take your time.
+offer|Job offer|Hi Eda,\n\nPlease find attached your contract and offer letter for the Cook role. If you have another offer, tell us.
+offer|İş teklifi|Merhaba,\n\nİş teklifimiz ektedir. Diğer tekliflerinizi de değerlendirdiğinizi biliyoruz, cuma gününe kadar dönüşünüzü bekleriz.
+offer|İş teklifi|Merhaba,\n\nEkte iş teklifinizi bulabilirsiniz. Başka teklifiniz varsa lütfen bildirin.
+interview|Interview|Hi Eda,\n\nWe can offer you an interview on Tuesday. We are still not able to confirm the interview room.
+rejected|Your application|Hi Eda,\n\nWe've decided to move forward with other candidates. Your application for the Driver role is still under review.
+rejected|Your document|Hi Eda,\n\nYour application was reviewed by date and has been rejected.
+rejected|Your application|Hi Eda,\n\nAt this time your application has been rejected.
+rejected|Your application|Hi Eda,\n\nWe want to let you know that at this time your application is rejected.
+rejected|Your application|Hi Eda,\n\nAs of today's date your application has been rejected.
+rejected|Belge|Merhaba,\n\nEksik belge nedeniyle başvurunuz reddedildi.
+rejected|Your application|Hi Eda,\n\nDue to a missing document, your application has been rejected.
+rejected|Başvuru|Merhaba,\n\nEksik evrak nedeniyle başvurunuz maalesef reddedilmiştir.
+rejected|Başvuru|Merhaba,\n\nEksik evrak nedeniyle başvurunuzu maalesef değerlendiremiyoruz.
+rejected|Your application|Hi Eda,\n\nYou asked whether we have decided: your application has been rejected. We will let you know about new jobs.
+rejected|Your application|Hi Eda,\n\nWe know you were wondering if you got it. You have not been selected and we will contact you about other roles.
+none|Your interview|Hi Dan,\n\nUnfortunately the train line to our office is closed on Monday, so please allow more time for your interview.
+none|Your interview|Hi Dan,\n\nUnfortunately I will be ten minutes late for our interview today.
+none|Your interview|Hi Dan,\n\nUnfortunately we had to change the room for your interview. It is now room 12.
+none|Your interview|Hi Dan,\n\nUnfortunately the video link for the interview did not work. Here is a new one.
+none|Your application|Hi Dan,\n\nUnfortunately I am not the right person for questions about this position. I have passed your mail to our HR team.
+none|Your application|Hi Dan,\n\nUnfortunately I cannot see your application in our system. Which e-mail address did you use?
+none|Your application|Hi Dan,\n\nUnfortunately we cannot accept applications by e-mail. Please apply for the position on our website.
+none|Your application|Hi Dan,\n\nUnfortunately we do not accept paper applications for this position. Please use our online form.
+none|Your application|Hi Dan,\n\nUnfortunately our reply to your application went to the wrong address, sorry for the wait. We are reading it now.
+none|Your application|Hi Dan,\n\nUnfortunately we can only pay travel costs for the final interview.
+none|Your application|Hi Dan,\n\nUnfortunately the first working week for this position is unpaid training time only for the online part. Let me know what you think.
+none|Your application|Hi Dan,\n\nUnfortunately the hiring manager for this position is on sick leave, so the process will take a while.
+none|Your application|Hi Dan,\n\nUnfortunately the start date for the position has moved to June. Is that still fine for you?
+none|Your application|Hi Dan,\n\nUnfortunately the job advert had a mistake: the position pays 14 pounds an hour, not 16.
+none|Your application|Hi Dan,\n\nUnfortunately I can't give you a date for the interview before Friday.
+none|Your application|Hi Dan,\n\nUnfortunately I missed your call about the position. When can I call you back?
+none|Your application|Hi Dan,\n\nUnfortunately the reference you gave us did not answer. Please send us another name for your application.
+none|Your application|Hi Dan,\n\nUnfortunately, we have no feedback from the client on your interview so far. I will chase them tomorrow.
+none|Your application|Hi Dan,\n\nUnfortunately the client has asked for one more week before they decide on the position.
+none|Your application|Hi Dan,\n\nUnfortunately the client needs one more document for your application: a proof of address.
+none|Your application|Hi Dan,\n\nUnfortunately the position requires night shifts twice a month. Is this a problem for you?
+none|Your application|Hi Dan,\n\nUnfortunately we need more time to make a decision on your application.
+none|Your interview|Hi Dan,\n\nUnfortunately no one from our team is free on Monday for the interview. How about Tuesday?
+none|Your start date|Hi Dan,\n\nUnfortunately your laptop for the new position has not arrived. You can start with a spare one.
+none|Your application|Hi Dan,\n\nUnfortunately some applicants received this mail twice. Please ignore the second one.
+none|Your application|Hi Dan,\n\nUnfortunately someone used our name to send fake job offers. We never ask applicants for money.
+none|Başvurunuz|Merhaba,\n\nMaalesef e-posta ile başvuru kabul etmiyoruz. Pozisyona web sitemizden başvurabilirsiniz.
+none|Başvurunuz|Merhaba,\n\nMaalesef başvurunuzu sistemde göremiyorum. Hangi e-posta adresiyle başvurdunuz?
+none|Başvurunuz|Merhaba,\n\nMaalesef mülakat için size cuma gününden önce tarih veremiyorum.
+none|Başvurunuz|Merhaba,\n\nMaalesef aramanızı kaçırdım, pozisyonla ilgili sizi yarın arayacağım.
+none|Başvurunuz|Merhaba,\n\nMaalesef müşterimizden mülakatınızla ilgili geri dönüş alamadık. Yarın tekrar soracağım.
+none|Başvurunuz|Merhaba,\n\nMaalesef pozisyonun maaşı ilanda yanlış yazılmış, doğrusu 42.000 TL.
+none|Başvurunuz|Merhaba,\n\nMaalesef pozisyonun ilk ayında prim ödemesi yok. Bilginize.
+none|Başvurunuz|Merhaba,\n\nMaalesef mülakat yapılacak binada otopark yok.
+none|Başvurunuz|Merhaba,\n\nMaalesef mülakat bağlantısı çalışmamış, yenisini gönderiyorum.
+none|Başvurunuz|Merhaba,\n\nMaalesef referansınıza ulaşamadık. Başvurunuz için başka bir isim verebilir misiniz?
+none|Başvurunuz|Merhaba,\n\nMaalesef pozisyon için karar bir hafta daha sürecek.
+none|Başvurunuz|Merhaba,\n\nMaalesef yöneticimiz raporlu, mülakatınızı ben yapacağım.
+none|Başvurunuz|Merhaba,\n\nMaalesef işe giriş için adli sicil kaydınız eksik, pozisyona başlamadan önce getiriniz.
+none|Başvurunuz|Merhaba,\n\nMaalesef pozisyonla ilgili sorunuzun muhatabı ben değilim, İK ekibimize ilettim.
+none|Başvurunuz|Merhaba,\n\nMaalesef mülakat salonumuz değişti, 3. kattaki odaya geliniz.
+none|Başvurunuz|Merhaba,\n\nMaalesef pozisyonda cumartesi mesaisi var. Sizin için sorun olur mu?
+none|Başvurunuz|Merhaba,\n\nMaalesef bazı adaylara bu e-posta iki kez gitmiş, ikincisini dikkate almayınız.
+rejected|Outcome of your application|Dear Ms Hall,\n\nThank you for attending the interview for the Midwife post. Unfortunately on this occasion you were not successful.
+rejected|Teaching post|Dear Mr Hall,\n\nThank you for your application. I regret to inform you that you have not been invited to interview.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, the standard of applications was very high and we cannot take yours further.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, due to the high number of applications, yours was unsuccessful.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, we feel your skills would be better suited elsewhere, so we are not progressing your application.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, your application has not made it through to the next stage.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, we have already offered the position to someone.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately the vacancy for Cleaner is now closed.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately all our driver positions are filled at the moment.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately we have paused hiring for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, hiring for this position is on hold until next year.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, there is a hiring freeze and this position will not be filled.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately we are looking for a candidate with a Level 3 qualification.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately we are looking for more experience for this role.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately we need a plumber with a gas certificate for this job.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately we need people who can start this month for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately you live too far from our depot for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately your availability does not match our rota for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately your salary expectations are beyond our budget for this position. We wish you luck.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately I will not be offering you the position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately I can't offer you anything at the moment, but thanks for sending your application.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, this time we can't give you a positive answer about the position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately the team chose the other finalist for the position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, this position has been filled by an internal hire.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately an internal colleague will take the position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately it will not be possible to take you on for the position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately it is not possible to proceed with your application.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately you did not score enough points in the assessment for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately you scored below the pass mark for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately only applicants with EU work permits can be considered for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately this position is only open to EU citizens.
+rejected|Your application|Dear Ms Hall,\n\nWe're sorry to inform you that your application for Barista was turned down.
+rejected|Your application|Dear Ms Hall,\n\nWe're sorry to inform you that we will be going ahead with other people for the position.
+rejected|Your application|Dear Ms Hall,\n\nWe regret to inform you that the board did not approve your application.
+rejected|Your application|Dear Ms Hall,\n\nWe regret to inform you that your candidature has not been retained.
+rejected|Your application|Dear Ms Hall,\n\nWe regret to inform you that your profile was not retained for this position.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, we'll have to say no to your application.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately, we are saying no to your application this time.
+rejected|Your application|Dear Ms Hall,\n\nUnfortunately I have to turn down your application.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başvurunuz kabul edilmedi.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başvurunuz uygun görülmedi.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef öğretmenlik başvurunuz komisyonumuzca uygun bulunmadı.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon için aranan şartları taşımadığınız tespit edilmiştir.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu kez size olumlu bir haber veremiyoruz. Başvurunuz için teşekkürler.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef iyi bir haberim yok, pozisyon için diğer adayı seçtiler.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon için ön lisans mezunu arıyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon için en az 3 yıl tecrübe arıyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyonda erkek/kadın fark etmez ama vardiyalı çalışabilecek birini arıyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef kadromuz dolu, başvurunuz için teşekkür ederiz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef şu an kadromuz tam. Başvurunuzu saklıyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon kapandı, başvurunuz için teşekkür ederiz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef ücret beklentiniz pozisyonun bütçesini aşıyor, bu nedenle ilerleyemiyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef ücret konusunda anlaşamadığımız için başvurunuzu sonlandırıyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef sizi pozisyona alamıyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyona sizi alamayacağız.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef sizi işe başlatamıyoruz, pozisyon için sağlık raporunuz uygun çıkmadı.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef mülakat sonucunuz olumsuz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef mülakat puanınız yeterli olmadı.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef mülakat puanınız yetersiz kaldı.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef yönetim kurulu adaylığınızı onaylamadı.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef müdürümüz başvurunuzu onaylamadı.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu pozisyonda şansınız olmadı. Kolay gelsin.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef teklifi başka adaya yaptık, başvurunuz için teşekkürler.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon artık mevcut değil.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon artık aktif değildir.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef işveren başka bir adayla anlaşma sağlamış. Sizin için başka pozisyonlara bakıyorum.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başvurunuz ön elemeyi geçememiştir.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef mülakat için uygun adaylar arasında yer almıyorsunuz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başvurunuz reddedilmiştir. Neden mi? Yaş şartını sağlamıyorsunuz.
+rejected|Başvurunuz|Sayın Kaya,\n\nBaşvurunuza olumsuz yanıt vermek zorunda kaldığımız için üzgünüz.
+none|Your interview|Dear Ms Hall,\n\nUnfortunately the other interviewer cannot be there, so it is only you and me on Monday.
+none|Your interview|Dear Ms Hall,\n\nUnfortunately our interview ended before you could ask your questions. Feel free to write to me.
+none|Your application|Dear Ms Hall,\n\nUnfortunately our recruiter Tom has left the company. I will take over your application from now on.
+none|Your application|Dear Ms Hall,\n\nUnfortunately we have a lot of applications for the position and need two weeks to read them all.
+none|Your application|Dear Ms Hall,\n\nUnfortunately the assessment link closed too early for all applicants. It is open again now.
+none|Your application|Dear Ms Hall,\n\nUnfortunately the application portal closed your session. Please log in again.
+none|Your application|Dear Ms Hall,\n\nUnfortunately I don't know the salary of the position. I will ask.
+none|Your application|Dear Ms Hall,\n\nUnfortunately I have no news about the position.
+none|Your application|Dear Ms Hall,\n\nUnfortunately the results of the interviews are later than planned.
+none|Your application|Dear Ms Hall,\n\nUnfortunately our office is hard to find, so here is a map for the interview.
+none|Your application|Dear Ms Hall,\n\nUnfortunately the uniform for the position costs 20 pounds; you get it back when you leave.
+none|Your application|Dear Ms Hall,\n\nUnfortunately your surname was wrong on the interview list. It is right now.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef yöneticimizin işi uzadı, mülakatınız yarım saat geç başlayacak.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef mülakat formunuzda imza yok, geldiğinizde imzalayınız.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyonun bulunduğu şubeye toplu taşıma yok, ama servisimiz var.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef işveren mülakat sonucunu henüz bildirmedi.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyonla ilgili sorularınıza telefonda yanıt veremiyoruz, e-posta yazabilirsiniz.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef başvuru sayısı çok fazla, değerlendirme iki hafta sürecek.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef sınav salonunda yer kalmadığı için mülakat ikinci binada yapılacak.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef adınızı mülakat listesine yanlış yazmışız, düzelttik.
+interview|Interview|Dear Ms Hall,\n\nI represent Hillcrest Care. My client would like to invite you to an interview on 4 May at 10:00.
+interview|Interview|Dear Ms Hall,\n\nGood news! The client wants to meet you. Can you do an interview on Monday? We would like to schedule an interview this week.
+interview|Mülakat|Merhaba,\n\nMüşterimiz sizinle görüşmek istiyor. Sizi pazartesi 10.00'da mülakata davet ediyoruz.
+offer|Offer|Dear Ms Hall,\n\nThe client was very impressed and is delighted to offer you the position. Unfortunately they cannot move on the salary.
+received|Your application|Dear Ms Hall,\n\nWe have received your application. Unfortunately we cannot reply to everyone personally.
+received|Başvurunuz|Sayın Kaya,\n\nBaşvurunuz alınmıştır. Maalesef her başvuruya tek tek dönüş yapamıyoruz.
+rejected|Application|Dear Ms Hall,\n\nThank you for applying. We've decided to go with another applicant. Do you have any questions?
+rejected|Application|Dear Ms Hall,\n\nWe will not be moving forward. Please send back your visitor badge.
+offer|Offer|Dear Ms Hall,\n\nWe are happy to offer you the position of Cook, after another candidate withdrew his place.
+rejected|Your application with Fernhill Dental|Dear Priya,\n\nMany thanks for giving up your time to meet us on Thursday. We were very fortunate to meet a number of excellent people and the decision was not an easy one.\n\nUnfortunately on this occasion we have decided to offer the position to a candidate with more surgery experience.\n\nWe wish you every success in your search.\n\nKind regards
+rejected|Job Application - Porter - Ref 2231|Dear Applicant,\n\nFurther to your recent application for the above post, I regret to inform you that you have not been shortlisted on this occasion.\n\nThe Trust is unable to provide feedback at this stage. Thank you for your interest in working with us and we wish you well for the future.
+rejected|Application Update|Hi Marco,\n\nThank you so much for your interest in joining the kitchen team. After careful review, we've decided to pursue other candidates who more closely fit our needs. Please keep an eye on our careers page.
+rejected|Your application for Sales Assistant|Hi Marco,\n\nThanks for your interest in the role. At this time we've decided not to progress. Please don't be disheartened.
+rejected|Application status|Hello,\n\nThe status of your application for Forklift Operator (R-10231) has changed: No longer under consideration.
+rejected|Update regarding your application|Hello,\n\nThank you for your application to the position Junior Buyer. We've reviewed it carefully and regret to let you know that we will not be taking your application to the next step. We'd be glad to see you apply again.
+rejected|Re: Barista|Hi, unfortunately we're fully staffed for this position right now. Cheers, Ana
+rejected|Re: Nanny|Dear Marco, unfortunately we have found a nanny in the meantime, the position is taken.
+rejected|Your candidacy|Dear Marco,\n\nWe are sorry to inform you that following the technical interview, we do not wish to continue the recruitment process with you.
+rejected|Your candidacy|Dear Marco,\n\nAfter thorough consideration, we regret to inform you that the selection committee has opted for a profile that is closer to the needs of the position.
+rejected|Your application|Dear Marco,\n\nUnfortunately this position was very popular, and other applicants matched our criteria more closely.
+rejected|Your application|Dear Marco,\n\nWe have now completed our shortlisting and unfortunately you will not be invited for interview.
+rejected|Your application|Dear Marco,\n\nI am writing regarding your interview on 3 June. Unfortunately, although you interviewed well, another candidate demonstrated more relevant knowledge.
+rejected|İş başvurunuz hakkında|Sayın Mert Bey,\n\nŞirketimize göstermiş olduğunuz ilgi için teşekkür ederiz. Yapılan ön değerlendirme neticesinde, maalesef mevcut pozisyon gereklilikleri ile özgeçmişiniz tam olarak örtüşmemektedir.\n\nBundan sonraki kariyer hayatınızda başarılar dileriz.
+rejected|Başvurunuz hk.|Sayın Aday,\n\nLojistik Uzmanı pozisyonuna yapmış olduğunuz başvuru değerlendirilmiş olup, maalesef bu aşamada olumlu sonuçlandırılamamıştır. Başvurunuz veri tabanımızda 1 yıl süreyle saklanacaktır.
+rejected|Mülakat sonucunuz|Merhaba Mert Bey,\n\nGeçen haftaki görüşmemiz için teşekkür ederiz. Maalesef ekibimiz tercihini başka bir arkadaşımızdan yana kullandı. Yolunuz açık olsun.
+rejected|Re: Garson ilanı|Merhaba ilan için teşekkürler, maalesef yer kalmadı.
+rejected|Re: Şoför|Merhaba, maalesef şoför pozisyonu için 5 yıl tecrübe şartımız var. İyi çalışmalar.
+rejected|Re: Kuaför|Merhaba, maalesef pozisyonu doldurduk. Teşekkürler ilginiz için.
+rejected|Başvuru sonucu|Değerli Adayımız,\n\nStaj başvurunuz değerlendirilmiş, kontenjanımızın dolması nedeniyle maalesef kabul edilememiştir.
+rejected|Başvuru sonucu|Değerli Adayımız,\n\nStaj programımız için kontenjanımız maalesef doldu. Seneye tekrar bekleriz.
+rejected|Süreç hakkında|Merhaba Ece Hanım,\n\nEkiple değerlendirmemizi yaptık. Maalesef bu rolde ilerlemeyeceğiz, ama sizi tanımak güzeldi.
+rejected|KPSS başvurusu|Sayın aday, belge kontrolünde şartları sağlamadığınız anlaşıldığından başvurunuz maalesef geçersiz sayılmıştır.
+none|Your application|Dear Marco,\n\nThank you for your interest in the Driver position. Unfortunately our review is taking longer than expected. We will come back to you next week.
+none|Your application|Dear Marco,\n\nThank you for your interest in the Driver position. Unfortunately the position includes one weekend shift a month. Would that be fine?
+none|Your application|Dear Marco,\n\nThank you for your interest in our jobs. Unfortunately we had a system error and lost your answers. Please fill in the form again.
+none|Your application|Dear Marco,\n\nUnfortunately our manager is away, so no decision on the position before 10 May. Thank you for your patience.
+none|Your interview tomorrow|Dear Marco,\n\nUnfortunately the heating is broken in our office, so please dress warmly for the interview. Good luck!
+none|Interview tomorrow|Dear Marco,\n\nUnfortunately I will not be at the interview myself. My colleague Ana will meet you. Good luck!
+none|Mülakat|Merhaba,\n\nMaalesef ben yarınki mülakatta olamayacağım, Ece Hanım sizinle görüşecek. Başarılar!
+none|Mülakat|Merhaba,\n\nMaalesef yarın elektrik kesintisi olacak, mülakat kafede yapılacak. Kolay gelsin.
+none|Mülakat|Merhaba,\n\nİlginize teşekkür ederiz. Maalesef mülakat takvimimiz bir hafta gecikti, sizi arayacağız.
+none|Başvurunuz|Merhaba,\n\nİlginiz için teşekkür ederiz. Maalesef sistemimiz başvurunuzdaki dosyayı açamadı, tekrar yükler misiniz?
+offer|Congratulations|Dear Marco,\n\nThe board has approved your appointment and we are pleased to offer you the position of Caretaker. Unfortunately the house on site is no longer available. We wish you a good start.
+interview|Invitation|Dear Marco,\n\nThank you for your interest in the Caretaker position. We would like to invite you to an interview on 9 May. Unfortunately parking is limited. Good luck!
+received|Thank you|Dear Marco,\n\nThank you for applying for the Caretaker position. We will review your application and wish you the best.
+none|Test|Dear Marco,\n\nPlease take our online test for the Caretaker position by Sunday. Unfortunately it does not run on phones. Good luck!
+offer|İş teklifi|Merhaba,\n\nŞirketimiz size depo sorumlusu pozisyonunu aylık 45.000 TL net maaşla teklif etmektedir. Yanıtınızı bekliyoruz.
+offer|İş teklifi|Merhaba,\n\nFirmamız size aşçı pozisyonu için 50.000 TL maaş teklif ediyor. Cuma gününe kadar cevabınızı bekleriz.
+offer|Teklif|Merhaba,\n\nFirmamız sizi ekibine katmak istiyor ve satış pozisyonunu teklif ediyor.
+offer|İş teklifimiz|Merhaba,\n\nİş teklifimiz ektedir. Aksi takdirde teklif cuma günü sona erer.
+offer|İş teklifimiz|Merhaba,\n\nİş teklifimiz ektedir. Teklifi cuma gününe kadar imzalayınız, aksi halde pozisyon başka bir adaya teklif edilecektir.
+offer|Offer|Hi Eda,\n\nCongratulations, the job is yours! Our offer letter is attached. Please do not sign another offer before you read it.
+offer|Offer|Hi Eda,\n\nYou are our preferred candidate and we'd like to make you a job offer. Details attached.
+offer|Offer of employment|Dear Eda,\n\nThis is an offer of employment for the post of Cleaner. The offer is made to the selected candidate only.
+offer|Job offer|Dear Eda,\n\nWe have offered the position to our preferred candidate: you! The offer letter is attached.
+offer|Job offer|Dear Eda,\n\nWe understand you have a competing offer. Our revised job offer of £31,000 is attached.
+interview|Interview|Dear Eda,\n\nWe would like to invite you to an interview on Monday. We cannot confirm interview times by phone.
+interview|Interview|Dear Eda,\n\nWe are inviting you to an interview on Monday at 9. If you cannot confirm the interview by Friday, let us know.
+interview|Interview|Dear Eda,\n\nYou have been selected for an interview for the credit card team.
+rejected|Başvuru|Sayın Aday,\n\nBaşvuru dosyanız reddedilmiştir.
+rejected|Başvuru|Sayın Aday,\n\nBaşvuru evrakınızdaki eksiklik nedeniyle adaylığınız reddedilmiştir.
+rejected|Your application|Dear Eda,\n\nYour application file was rejected.
+rejected|Your application|Dear Eda,\n\nYour application for a late start date was rejected.
+rejected|Your application|Dear Eda,\n\nWe can confirm your application for the post of File Clerk has been rejected.
+rejected|Your application|Dear Eda,\n\nYour application for the Document Controller position has been rejected.
+rejected|Your application|Dear Eda,\n\nYour application for Document Controller has been rejected.
+rejected|Your application|Dear Eda,\n\nYour application for full time has been rejected.
+rejected|Your application|Dear Eda,\n\nYour application dated 3 May has been rejected.
+rejected|Your application|Dear Eda,\n\nThe job was offered to a candidate who has more nursing experience.
+rejected|Your application|Dear Eda,\n\nWe have offered the role to a candidate with stronger skills.
+rejected|Your application|Dear Eda,\n\nThe role may have been advertised widely, but it was offered to another candidate.
+rejected|Your application|Dear Eda,\n\nWe have decided to move forward with other candidates. Your other applications are still being reviewed.
+rejected|Your application|Dear Eda,\n\nCandidates without a licence were not selected, and your application was unsuccessful.
+rejected|Your application|Dear Eda,\n\nYour application without a visa cannot be considered and has been rejected.
+rejected|Başvuru|Merhaba,\n\nBaşvurunuz olumsuz olan sonucu ile kapatılmıştır. Başvurunuz reddedilmiştir.
+rejected|Başvuru|Merhaba,\n\nMaalesef olumsuz olan yanıtımızı iletiyoruz. Pozisyon için başarılar.
+none|Your order|Dear customer,\n\nUnfortunately your order is late.
+rejected|Your application|Dear Eda,\n\nWe can't say whether we will offer more posts, but you have not been selected.
+rejected|Your application|Dear Eda,\n\nWe do not know whether we can offer you this position later; for now your application was unsuccessful.
+received|Başvurunuz|Sayın Müşterimiz, mağaza elemanı başvurunuz alınmıştır.
+offer|Teklif|Merhaba,\n\nFatura bölümümüz için size teklifimizi sunuyoruz. İşe başlama tarihiniz 1 Mayıs.
+offer|Offer|Dear Eda,\n\nWe are pleased to offer you a job in our invoice department.
+interview|Interview|Dear Eda,\n\nThank you for your order of priorities in the form, we enjoyed it. We would like to invite you to an interview.
+none|Yeni fırsat|Merhaba,\n\nSize uygun bir pozisyonumuz var. Müşterimiz rekabetçi maaş teklif etmektedir. Görüşelim mi?
+none|Yeni fırsat|Merhaba,\n\nMüşterimiz size uygun olabilecek bir pozisyon için araç ve iyi bir maaş teklif ediyor. Görüşelim mi?
+none|Your photo|Dear Eda,\n\nYour photo for your application was rejected. Please send a new one.
+none|Belge|Merhaba,\n\nBaşvuru belgeniz reddedildi, yenisini yükleyiniz.
+none|Interview|Hi Dan,\n\nUnfortunately the 10am slot is already taken. Please pick another time for the interview.
+none|Interview|Hi Dan,\n\nUnfortunately we are still looking for a room for the interview. I will write tomorrow.
+none|Application|Hi Dan,\n\nUnfortunately our phones are down. If you have a question about your application, write to us.
+none|Application|Hi Dan,\n\nUnfortunately I have been ill, so I have only started to read the applications today.
+none|Application|Hi Dan,\n\nUnfortunately the brochure about the position had old photos. A new one is attached.
+none|Application|Hi Dan,\n\nUnfortunately the position does not include a company phone.
+none|Application|Hi Dan,\n\nUnfortunately the salary for this position is fixed. We cannot go higher than £29,000.
+none|Application|Hi Dan,\n\nUnfortunately the hiring manager wants to add another interview to the process. It will be short.
+none|Mülakat|Merhaba,\n\nMaalesef salı günü takvimimiz dolu, mülakatı çarşambaya koyabilir miyiz?
+none|Mülakat|Merhaba,\n\nMaalesef toplantı odamız dolu, mülakat kantinde olacak.
+none|Mülakat|Merhaba,\n\nMaalesef mülakatı yapacak arkadaş trafikte kaldı, 15 dakika gecikeceğiz.
+none|Başvuru|Merhaba,\n\nMaalesef pozisyonun yan hakları arasında özel sağlık sigortası yok.
+none|Başvuru|Merhaba,\n\nMaalesef bu pozisyon için maaş pazarlığı yapamıyoruz. Ücret 38.000 TL olarak sabittir.
+none|Başvuru|Merhaba,\n\nMaalesef hafta sonu ofisimiz kapalı, başvurunuza pazartesi bakacağız.
+none|Başvuru|Merhaba,\n\nMaalesef telefon numaranıza ulaşamadım. Pozisyonla ilgili uygun olduğunuzda beni arar mısınız?
+none|Başvuru|Merhaba,\n\nMaalesef pozisyonun iş tanımında bir hata vardı, düzeltilmiş hali ektedir.
+none|Sınav|Sayın Aday,\n\nMaalesef sınav salonunuz değişmiştir. Yeni giriş belgenizi alınız. Başarılar dileriz.
+none|Sınav|Sayın Aday,\n\nMaalesef sınav saati öne alınmıştır. Tüm adaylarımıza başarılar dileriz.
+offer|Offer|Hi Dan,\n\nWe'd love to offer you the job of Baker! Unfortunately the previous baker has taken the good mixer. Start date 1 June.
+interview|Interview|Hi Dan,\n\nThe shortlist is done and we would like to invite you to an interview. Unfortunately we need someone who can start in May, is that possible?
+rejected|Application|Hi Dan,\n\nThank you for coming to our open interview day. Unfortunately there were many strong people and only two places, and you were not one of the two.
+rejected|Application|Hi Dan,\n\nUnfortunately the owner has hired his nephew for the position.
+rejected|Application|Hi Dan,\n\nWe regret to inform you that the position will be re-advertised as no candidate met the required standard.
+rejected|Başvuru|Merhaba,\n\nMaalesef mağazamız kapanıyor, bu pozisyon için kimseyi almayacağız.
+rejected|Başvuru|Merhaba,\n\nMaalesef komisyon sizi asıl listeye almadı. Başvurunuz için teşekkürler.
+rejected|Aday süreci|Merhaba,\n\nFirma maalesef adaylığınızı bir sonraki aşamaya taşımama kararı aldı. Yeni fırsatlarda görüşmek üzere.

@@ -762,22 +762,51 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 	if resp.Company != "" {
 		hints = append(hints, resp.Company)
 	}
-	var hintKeys []string
-	seenHint := map[string]bool{}
-	for _, h := range hints {
-		k := textnorm.Key(h)
-		if k == "" || len([]rune(k)) < 2 || seenHint[k] {
-			continue
-		}
-		seenHint[k] = true
-		hintKeys = append(hintKeys, k)
-	}
 	senderHost := hostOf(m.FromDomain())
 	senderBase := registrable(senderHost)
 	if senderHost == "" || hostUnder(senderHost, jobBoardHosts) {
 		senderHost, senderBase = "", ""
 	}
 
+	matched := companyTargets(hints, senderHost, senderBase, targets, false)
+	if len(matched) == 0 {
+		matched = companyTargets(resp.Mentioned, "", "", targets, true)
+	}
+	if len(matched) == 0 {
+		return model.ResponseTarget{}, false, false
+	}
+	if len(matched) > 1 && strings.TrimSpace(resp.Title) != "" {
+		tk := textnorm.Key(resp.Title)
+		var narrowed []model.ResponseTarget
+		for _, t := range matched {
+			jk := textnorm.Key(t.Title)
+			if jk == "" || tk == "" {
+				continue
+			}
+			if jk == tk || strings.HasPrefix(jk, tk+" ") || strings.HasPrefix(tk, jk+" ") {
+				narrowed = append(narrowed, t)
+			}
+		}
+		if len(narrowed) == 1 {
+			return narrowed[0], true, false
+		}
+	}
+	if len(matched) > 1 {
+		return model.ResponseTarget{}, false, true
+	}
+	return matched[0], true, false
+}
+
+// companyTargets returns the open jobs whose company one of the names or the
+// sender's domain gives. whole: a name must hold the whole company name, "Leeds"
+// is not "Leeds City Council".
+func companyTargets(names []string, senderHost, senderBase string, targets []model.ResponseTarget, whole bool) []model.ResponseTarget {
+	var hintKeys []string
+	for _, h := range names {
+		if k := textnorm.Key(h); len([]rune(k)) >= 2 && !slices.Contains(hintKeys, k) {
+			hintKeys = append(hintKeys, k)
+		}
+	}
 	var matched []model.ResponseTarget
 	seenJob := map[int64]bool{}
 	for _, t := range targets {
@@ -802,7 +831,7 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 			case hCompact != "" && (hCompact == slugCompact || hCompact == companyCompact):
 				hit = true
 			case len([]rune(hk)) >= 3 && companyKey != "" &&
-				(strings.HasPrefix(companyKey, hk+" ") || strings.HasPrefix(hk, companyKey+" ")):
+				(!whole && strings.HasPrefix(companyKey, hk+" ") || strings.HasPrefix(hk, companyKey+" ")):
 				// Word-boundary shorter name ("acme" vs "acme teknoloji"); not
 				// a substring/Levenshtein match.
 				hit = true
@@ -828,27 +857,5 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 			matched = append(matched, t)
 		}
 	}
-	if len(matched) == 0 {
-		return model.ResponseTarget{}, false, false
-	}
-	if len(matched) > 1 && strings.TrimSpace(resp.Title) != "" {
-		tk := textnorm.Key(resp.Title)
-		var narrowed []model.ResponseTarget
-		for _, t := range matched {
-			jk := textnorm.Key(t.Title)
-			if jk == "" || tk == "" {
-				continue
-			}
-			if jk == tk || strings.HasPrefix(jk, tk+" ") || strings.HasPrefix(tk, jk+" ") {
-				narrowed = append(narrowed, t)
-			}
-		}
-		if len(narrowed) == 1 {
-			return narrowed[0], true, false
-		}
-	}
-	if len(matched) > 1 {
-		return model.ResponseTarget{}, false, true
-	}
-	return matched[0], true, false
+	return matched
 }
