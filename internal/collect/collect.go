@@ -317,11 +317,11 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		if r.Title == "" || r.URL == "" {
 			continue
 		}
-		if !sources.MatchKeywords(co.Keywords, r.Title, r.Department, r.FilterText) {
+		if !sources.MatchKeywords(co.Keywords, plainField(r.Title), plainField(r.Department), r.FilterText) {
 			continue
 		}
 		j := Normalize(co, r)
-		if len(co.Countries) > 0 && !slices.Contains(co.Countries, j.Country) {
+		if len(co.Countries) > 0 && !inCountries(co.Countries, j) {
 			continue
 		}
 		jobs = append(jobs, j)
@@ -348,6 +348,19 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		return len(res.Jobs), 0, err
 	}
 	return len(res.Jobs), ar.Inserted, nil
+}
+
+// inCountries reports whether j is open in one of the wanted countries. An
+// opening in several places carries the country of the first one only.
+func inCountries(want []string, j model.Job) bool {
+	if slices.Contains(want, j.Country) {
+		return true
+	}
+	places := strings.FieldsFunc(strings.ReplaceAll(j.LocationText, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' })
+	return len(places) > 1 && slices.ContainsFunc(places, func(p string) bool {
+		_, country := ResolvePlace(strings.TrimSpace(p), "", "")
+		return slices.Contains(want, country)
+	})
 }
 
 // alignEmployerKeys makes a feed posting of a curated company share the

@@ -24,8 +24,8 @@ import (
 func Normalize(c model.Company, r sources.RawJob) model.Job {
 	descHTML := SanitizeHTML(r.DescriptionHTML)
 	descText := HTMLToText(descHTML)
-	title := textnorm.Collapse(r.Title)
-	loc := textnorm.Collapse(r.LocationText)
+	title := plainField(r.Title)
+	loc := plainField(r.LocationText)
 
 	j := model.Job{
 		Source:          c.ATS,
@@ -35,7 +35,7 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 		Title:           title,
 		Company:         c.Name,
 		CompanySlug:     c.Slug,
-		Department:      textnorm.Collapse(r.Department),
+		Department:      plainField(r.Department),
 		LocationText:    loc,
 		DescriptionHTML: descHTML,
 		DescriptionText: descText,
@@ -50,7 +50,7 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	j.Language = DetectLanguage(title + " " + descText)
 	j.RoleCategory = roles.FromTitle(title, j.Department)
 	j.FieldSrc = structuredSources(j, r)
-	if emp := textnorm.Collapse(r.Company); emp != "" {
+	if emp := plainField(r.Company); emp != "" {
 		// Aggregator posting: the feed is the source, the employer is the
 		// company. Keying on the employer name lets the same job seen on two
 		// feeds (or a feed and the company's own ATS) merge into one.
@@ -67,6 +67,14 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	}
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
 	return j
+}
+
+var reEntity = regexp.MustCompile(`&(#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);`)
+
+// plainField cleans a one-line field. Some boards send it as HTML ("R&amp;D");
+// an "&" without the closing ";" is text ("P&LT").
+func plainField(s string) string {
+	return textnorm.Collapse(reEntity.ReplaceAllStringFunc(s, html.UnescapeString))
 }
 
 // endOfDay moves a deadline that is a bare date (00:00 UTC) to the last second

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // Recruitee reads GET https://{board}.recruitee.com/api/offers/ (BaseURLPattern
@@ -38,7 +39,8 @@ type recruiteeResponse struct {
 		PublishedAt        string `json:"published_at"`
 		CloseAt            string `json:"close_at"`
 		Locations          []struct {
-			City string `json:"city"`
+			City    string `json:"city"`
+			Country string `json:"country"`
 		} `json:"locations"`
 	} `json:"offers"`
 }
@@ -66,6 +68,12 @@ func (r *Recruitee) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 		// concrete city next to it so city filters still work.
 		if o.City != "" && !strings.Contains(strings.ToLower(loc), strings.ToLower(o.City)) {
 			loc = joinNonEmpty(" · ", o.City, loc)
+		}
+		// location and city name the first place only.
+		for _, l := range o.Locations {
+			if c := textnorm.Key(l.City); c != "" && !strings.Contains(" "+textnorm.Key(loc)+" ", " "+c+" ") {
+				loc = joinNonEmpty(" / ", loc, joinNonEmpty(", ", l.City, l.Country))
+			}
 		}
 		rj := RawJob{
 			SourceID:        strconv.FormatInt(o.ID, 10),

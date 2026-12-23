@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -28,6 +29,9 @@ func (r *RemoteOK) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	var res Result
 	for _, m := range raw {
 		id, _ := m["id"].(string)
+		if n, ok := m["id"].(float64); ok {
+			id = strconv.FormatFloat(n, 'f', -1, 64)
+		}
 		pos, _ := m["position"].(string)
 		if id == "" || pos == "" {
 			continue // the legal notice
@@ -47,6 +51,9 @@ func (r *RemoteOK) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 			u = str("apply_url")
 		}
 		res.Jobs = append(res.Jobs, remoteOKRaw(id, pos, str("company"), str("date"), str("location"), str("description"), u, tags, num("salary_min"), num("salary_max")))
+	}
+	if len(res.Jobs) == 0 {
+		return Result{}, errNoList // the list always holds the recent postings
 	}
 	return res, nil
 }
