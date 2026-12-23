@@ -662,6 +662,43 @@
 | FE-95 | SourcesPage.tsx | ERR | The refresh interval kept the new value when saving failed | fixed (low) | read, not run |
 | FE-96 | ApplicationsPage.tsx | ERR | A load error was shown with an endless spinner | fixed (low) | read, not run |
 | FE-97 | CustomSources.tsx | ERR | The load error of the section was never shown | fixed (low) | read, not run |
+| EM-108 | response.go reFarewell | BND | From EM-99: "unfortunately" about the application plus "Thank you for your interest" or "Good luck!" was a rejection (delays, a new room, a damaged file, exam notices). Only a real farewell counts, and only when nothing is still to come | fixed (high) | internal/emailimport/testdata/responses_r29.txt (204 mails), zz_bughunt_r29A_test.go |
+| EM-109 | response.go reSoftNo, reDetail | BND | From EM-99: "still with a candidate", "yükleme başarısız oldu", "testin süresi doldu", an offer that "could not match the salary" were rejections | fixed (medium) | internal/emailimport/testdata/responses_r29.txt (204 mails), zz_bughunt_r29A_test.go |
+| MT-43 | match filters.go checkLanguages | BND | From MT-32: "ikinci bir yabancı dil (Almanca, Rusça, Arapça)" demanded every language | fixed (medium) | internal/match/zz_bughunt_r29A_test.go |
+| MT-44 | match filters.go langNice | BND | From MT-33: "artıdır", "nice-to-have", "ideally" still excluded; "German plus English" was only an advantage | fixed (medium) | internal/match/zz_bughunt_r29A_test.go |
+| MT-45 | match filters.go checkLanguages | BND | "English (native/fluent)" demanded a native speaker | fixed (low) | internal/match/zz_bughunt_r29A_test.go |
+| MT-46 | match filters.go checkClassYear | BND | "Penultimate or final year" and "Lisans (tercihen yüksek lisans)" excluded eligible students | fixed (medium) | internal/match/zz_bughunt_r29A_test.go |
+| MT-47 | match filters.go, model.go | BND | City "Turkey" was another city; "Remote - DACH" was closed to Austria and Switzerland | fixed (low) | internal/match/zz_bughunt_r29A_test.go |
+| SA-49 | salary.go | BND | From SA-47: "Net 40.000 TL (saat başı mesai: 220 TL)" was still pay per hour | fixed (medium) | internal/salary/zz_bughunt_r29A_test.go |
+| QU-28 | quality.go | BND | From QU-27: "You pay nothing: we cover the training fee" and "We pay the training fee" were flagged | fixed (low) | internal/quality/zz_bughunt_r29A_test.go |
+| LM-14 | llm types.go FaultOf | ERR | An unknown or retired model that comes as HTTP 400 was blamed on the posting: the autopilot dropped each one and used up the limits (class of LM-5) | fixed (medium) | zz_bughunt_r29B_test.go in llm and autopilot; provider texts written from memory |
+| AU-16 | autopilot.go extract | STATE | Postings too old to be scored were still read by a paid call | fixed (medium) | internal/autopilot/zz_bughunt_r29B_test.go |
+| PT-9 | pdftext.go viaGo | BND | CVs made with LibreOffice and read without pdftotext (usual on macOS and Windows) lost one letter per font, so every "t" could be gone. The extra glyph is found by its position now | fixed (high) | internal/pdftext/zz_bughunt_r29C_test.go |
+| PT-10 | pdftext.go viaGo | BND | Table cells and right-aligned text ran together ("İngilizceB2") | fixed (medium) | internal/pdftext/zz_bughunt_r29C_test.go |
+| PT-11 | pdftext.go viaGo | BND | Simple fonts with an Encoding dictionary (Type 3 fonts of Chrome) are read as garbage without pdftotext; needs a decoder of our own | open (low) | seen in a page footer |
+| DX-7 | doctext.go docxBody | BND | Word's header tab and text boxes glued words, so the import lost the name | fixed (medium) | internal/doctext/zz_bughunt_r29C_test.go |
+| DX-8 | doctext.go docxBody | BND | A "Strict Open XML" file gave no text | fixed (low) | internal/doctext/zz_bughunt_r29C_test.go |
+| PR-7 | profile importcv.go | STATE | A second degree at the same school was "already in the profile" | fixed (medium) | internal/profile/zz_bughunt_r29C_test.go |
+| PR-8 | profile facts.go IsPostgrad | BND | "Ph.D.", "M.A.", "Lisansüstü" were no postgraduate degrees | fixed (low) | internal/profile/zz_bughunt_r29C_test.go |
+| PR-9 | profile importcv.go | STATE | The CV in the other language added everything again although translations were confirmed | fixed (medium) | internal/profile/zz_bughunt_r29C_test.go |
+| PR-10 | profile importcv.go | CONTRACT | A language level the CV does not state was accepted | fixed (low) | internal/profile/zz_bughunt_r29C_test.go |
+| PR-11 | profile importcv.go | BND | A bullet with a word divided at the line end was dropped | fixed (low) | internal/profile/zz_bughunt_r29C_test.go |
+| AP-49 | apply cvdata.go | BND | A long summary was printed cut in the middle of a word | fixed (medium) | internal/apply/zz_bughunt_r29C_test.go |
+| AP-50 | apply cvdata.go languageLine | BND | "İtalyanca" on the English CV: only a few languages were translated | fixed (low) | internal/apply/zz_bughunt_r29C_test.go |
+| AP-51 | apply generate.go Select | ERR | A profile whose jobs have no bullets could get a CV without any job | fixed (low) | internal/apply/zz_bughunt_r29C_test.go |
+| AP-52 | apply answers.go | BND | Earliest start 29 June became "from June" | fixed (low) | internal/apply/zz_bughunt_r29C_test.go |
+| FE-98 | EmailImportDialog.tsx | STATE | A second mailbox check replaced the found jobs, which are never offered again | fixed (medium) | real app in server mode, before and after |
+| FE-99 | ProfilePage.tsx | STATE | Save stayed disabled on the YAML tab after an edit in a form | fixed (medium) | real app in server mode, before and after |
+| FE-100 | profile sections.tsx | STATE | Career stage changed to experienced, wanted levels stayed intern and junior | fixed (medium) | real app in server mode, before and after |
+| FE-101 | TranslateDialog.tsx | STATE | Escape dropped the paid translations and the edits | fixed (medium) | real app in server mode, before and after |
+| FE-102 | InboxPage.tsx | STATE | The filter kept for the way back did not follow the profile | fixed (low) | real app in server mode, before and after |
+| FE-103 | InboxPage.tsx | ERR | "No jobs yet" was shown when "Fits me" hid all of them | fixed (low) | real app in server mode, before and after |
+| FE-104 | SettingsPage, AutopilotSection, TypstSection | STATE | Texts made by Go stayed in the old language after a switch | fixed (low) | real app in server mode, before and after |
+| FE-105 | Onboarding.tsx ProviderSetup | STATE | A second try after a failed test made a second provider | fixed (low) | real app in server mode, before and after |
+| FE-106 | Onboarding.tsx PrefsStep | ERR | An unreadable profile gave "Cannot read properties of null" | fixed (low) | real app in server mode, before and after |
+| FE-107 | CommandPalette.tsx | STATE | Tab and Enter ran another item than the focused one | fixed (low) | real app in server mode, before and after |
+| FE-108 | DataSection.tsx | ERR | A failed backup's error was shown in the reset dialog | fixed (low) | real app in server mode, before and after |
+| FE-109 | SettingsPage.tsx, ProgramDetail.tsx | BND | Costs and grades without the number format of the language | fixed (low) | real app in server mode, before and after |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -802,6 +839,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 |---|---|---|---|---|---|---|
 | 27 | diffs of round 26 and PR 4; collect limiter and scheduler, declarative sources, iskur, kariyerkapisi, profile queries; mail, pay and fee rules on 235 mails, 115 pay and 42 fee texts; WF-19 | 26 | 25 (WF-19 included) | 1 | 2 high, 13 medium | 3 reviewers + main |
 | 28 | round 27 diff (460 mails, 67 pay and 60 fee texts against main), import, extraction, match filters and engine, mail plumbing, store upsert and merge; today, applications, insights, tracker, saved and sources screens | 45 | 44 | 1 | 2 high (both from round 27), 19 medium | 4 reviewers + main |
+| 29 | round 28 diff (231 mails, 175 filter strings, 60 pay and 48 fee texts against main and round 27), autopilot, llm, backup, remind, main.go; CV import, PDF and DOCX readers, apply, interview, programs; inbox, profile, settings, programs, wizard, palette | 37 | 36 | 0 (1 open, low) | 2 high (1 from round 28), 16 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
