@@ -38,8 +38,8 @@ var (
 // given up (its queue item was purged or the provider never answered).
 const extractingTimeout = 24 * time.Hour
 
-// readyTimeout is how long an extracted job may wait for rerank budget before
-// it stops being "new" enough to bother the user with.
+// readyTimeout is how long after its discovery a job may still be extracted and
+// scored; later it is not "new" enough to bother the user with.
 const readyTimeout = 7 * 24 * time.Hour
 
 // maxDiscover bounds the jobs taken into the funnel by one run.
@@ -416,7 +416,7 @@ func (r *Runner) preOf(ctx context.Context, id int64) float64 {
 func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) error {
 	// Only the states are read: more postings can wait for the daily budget than
 	// it ever covers, and this runs every tick.
-	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.pre, j.closed, j.user_state, j.extraction_status, j.extraction_provider_failed
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.pre, j.closed, j.user_state, j.extraction_status, j.extraction_provider_failed, a.discovered_at
 		FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id WHERE a.stage = ? ORDER BY a.pre DESC, a.job_id`, StageCandidate)
 	if err != nil {
 		return err
@@ -426,11 +426,12 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 		pre           float64
 		closed, fault int
 		state, status string
+		found         string
 	}
 	var items []item
 	for rows.Next() {
 		var it item
-		if err := rows.Scan(&it.id, &it.pre, &it.closed, &it.state, &it.status, &it.fault); err != nil {
+		if err := rows.Scan(&it.id, &it.pre, &it.closed, &it.state, &it.status, &it.fault, &it.found); err != nil {
 			rows.Close()
 			return err
 		}
@@ -451,6 +452,8 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 			err = r.setStage(ctx, it.id, StageExtracting, "", it.pre) // someone else's call, not ours to count
 		case it.status == model.ExtractionFailed && it.fault == 0:
 			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), it.pre)
+		case r.tooOld(it.found): // rerank would drop it, after the call was paid
+			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.waitedTooLong"), it.pre)
 		default:
 			need = append(need, it.id) // ordered by pre desc
 		}
@@ -591,6 +594,11 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 func (r *Runner) stale(ctx context.Context, id int64) bool {
 	var at string
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT discovered_at FROM autopilot_jobs WHERE job_id = ?`, id).Scan(&at)
+	return r.tooOld(at)
+}
+
+// tooOld reports whether a job discovered at the given time is not worth scoring any more.
+func (r *Runner) tooOld(at string) bool {
 	t := model.ParseTime(at)
 	return !t.IsZero() && r.Now().Sub(t) > readyTimeout
 }
