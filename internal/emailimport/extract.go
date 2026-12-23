@@ -186,6 +186,9 @@ var lineEl = map[string]bool{"p": true, "div": true, "br": true, "td": true, "th
 // reStars is the rating behind an employer's name ("Acme 4.1 ★").
 var reStars = regexp.MustCompile(`\s+\d([.,]\d)?\s*★$`)
 
+// reTitleGoesOn: a line break inside a title ("Nurse<br>(m/f/d)", "Nurse -<br>Night Shift").
+var reTitleGoesOn = regexp.MustCompile(`^[^\n]*(?:[-–&/]\n|\n\()`)
+
 // cardLines returns the text of a link: one line, or title, company, place and
 // so on when the link holds a whole job card. A card that starts with the
 // employer has the rating next to its name.
@@ -196,6 +199,9 @@ func cardLines(s string) []string {
 			all = append(all, l)
 		}
 	}
+	if len(all) > 1 && reTitleGoesOn.MatchString(all[0]+"\n"+all[1]) && !reNoWords.MatchString(all[1]) && !isNoise(all[0]) {
+		all = append([]string{all[0] + " " + all[1]}, all[2:]...)
+	}
 	for _, l := range all {
 		if !isNoise(l) {
 			lines = append(lines, l)
@@ -204,7 +210,7 @@ func cardLines(s string) []string {
 	if len(lines) == 0 {
 		return []string{clean(s)}
 	}
-	if len(lines) > 1 && lines[0] == all[0] && (reStars.MatchString(all[0]) || reNoWords.MatchString(all[1])) {
+	if len(lines) > 1 && lines[0] == all[0] && (reStars.MatchString(all[0]) || reNoWords.MatchString(all[1]) && strings.ContainsAny(all[1], "0123456789★")) {
 		lines[0], lines[1] = lines[1], reStars.ReplaceAllString(lines[0], "")
 	}
 	return lines
@@ -282,8 +288,8 @@ func fromItems(m Message, items []item, plain bool) []Candidate {
 			if block := previousTexts(items, i, maxBlock+1); plain && len(block) <= maxBlock {
 				// More lines may follow the place ("This company is actively
 				// hiring"): the posting starts after the blank line.
-				for len(block) > 3 && strings.HasSuffix(block[0], ":") {
-					block = block[1:] // "New jobs for you:"
+				for len(block) > 3 && strings.ContainsAny(block[0][len(block[0])-1:], ":,.!?") {
+					block = block[1:] // "New jobs for you:", "Hi Sam,"
 				}
 				prev = block
 			}
