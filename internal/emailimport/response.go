@@ -568,11 +568,11 @@ var (
 		`| (?:you|your (?:application|candidacy|profile|cv|resume|background|experience|skills|qualifications|licence|license|\S+ (?:score|result|test))) (?:\S+ ){0,5}?(?:not|t|unsuccessful|below|declined|closed|lacks?) ` +
 		`| (?:not|unable|cannot|t) (?:\S+ ){0,3}?(?:progress|proceed|consider|select|hire|hiring|filling|sponsor|taking|take you|take your|move you|moving|interview you|(?:invite|offer|schedule|arrange) (?:you|an?|any|this|the|interviews?) (?:\S+ ){0,3}?(?:interview|stage|round|admission|place|position|role|job|post|contract|offer|employment)|have (?:an?|any) (?:\S+ )?(?:position|role|job|vacancy|opening)) ` +
 		`| (?:no from us|answer is no|(?:is|s) a no|(?:not|t) a yes|bad news|(?:not|t) (?:\S+ ){0,3}?(?:good|better|positive)(?: news| answer)?|no longer (?:hiring|open|available|vacant)|hiring plans|(?:paused|stopped|frozen) hiring|not the|(?:say|saying) no to|turn(?:ed)? down|looking for (?:more|someone|people|an? (?:\S+ )*?(?:candidate|person|with|who))|need (?:an?|someone|people) (?:\S+ )*(?:with|who)|only open to|only (?:candidates|applicants)|overqualified|fully staffed|under ?qualified) ` +
-		`| (?:not|t) (?:\S+ ){0,3}(?:fit|match|work out) | missed out | too (?:low|high|far) (?:for|from) | (?:pass|passed) on your | (?:end|ending|ended) your (?:application|candidacy) | yours (?:was|has|is|did) not ` +
+		`| (?:not|t) (?:\S+ ){0,3}(?:fit|match (?:for|with|our|what|this|the (?:role|job|position|profile|requirements|criteria))|work out) | missed out | too (?:low|high|far) (?:for|from) | (?:pass|passed) on your | (?:end|ending|ended) your (?:application|candidacy) | yours (?:was|has|is|did) not ` +
 		`| (?:no|not have any) (?:\S+ ){0,3}?(?:positions|roles|jobs|vacancies|openings) | (?:places|positions) (?:are|have been) (?:\S+ )?(?:taken|filled) | filled (?:all|the|this) ` +
 		`| recruitment (?:\S+ ){0,6}?(?:stopped|cancelled|on hold|paused|closed|ended) | (?:deadline|closing date) (?:\S+ ){0,4}?(?:has|is|was) (?:\S+ )?(?:passed|over) | after the (?:closing date|deadline) ` +
 		`| (?:other|another|others|more|better|stronger|successful|suitable) (?:\S+ ){0,3}?(?:candidates?|applicants?|applications?|person|people) | (?:candidates|applicants) who (?:are|have) | (?:someone|somebody) (?:else|more|with|who|for|better) | (?:offer|giv)\S* (?:\S+ ){0,3}to (?:someone|somebody) | yours (?:\S+ ){0,3}?(?:further|unsuccessful) ` +
-		`| (?:found|chosen|chose|picked|on|appoint|appointed|hire|hired|recruited) (?:someone|somebody|an? (?:\S+ )?(?:candidate|applicant)) | with (?:someone|somebody|an? (?:candidate|applicant)) | (?:have|has) (?:already |now )?(?:just )?(?:appointed|recruited|hired) ` +
+		`| (?:found|chosen|chose|picked|on|appoint|appointed|hire|hired|recruited) (?:someone|somebody|an? (?:\S+ )?(?:candidate|applicant)) | (?:go|going|went|gone|ahead|forward|proceed\S*|continu\S*|progress\S*) with (?:someone|somebody|an? (?:candidate|applicant)) | (?:have|has) (?:already |now )?(?:just )?(?:appointed|recruited|hired) ` +
 		`| (?:different|another|other|internal) (?:candidate|applicant|finalist|colleague|direction) ` +
 		`| (?:positions?|role|vacancy|job|opening|post|places?) (?:\S+ ){0,5}?(?:filled|closed|taken|gone|given|went|go to|not going ahead|on hold|cancelled|canceled|withdrawn|(?:requires?|needs?) (?:an?|more|at least|someone|\S+ years)) | (?:require|need) \S+ years | clos(?:e|ed|ing) (?:this|the) (?:role|position|vacancy|job|post) ` +
 		`| (?:degerlendir|degerlendirmeye al|ilerle|ilerley|devam ed|cagir|calis|ise al|planlay|olumlu (?:\S+ ){0,2}ver|sonuclandir|kabul ed|alim\S* yap|tercih ed|davet ed|teklif ed|istihdam ed|sec|tasi|dusun|onayla|ise (?:al|baslat)|listeye al|kimseyi al|pozisyona (?:\S+ )?al|sizi (?:\S+ )?al|pozisyon\S* ver|ekibimize kat)\S*?` + negTR + ` | alim\S* (?:\S+ )?(?:tamamla|durdur|kapat)\S* ` +
@@ -581,14 +581,20 @@ var (
 		`| (?:liste|asama|tur)\S* (?:\S+ )?(?:kal(?:ma|ama)|alinma)di\S* | (?:adayli|surec)\S* (?:\S+ ){0,2}(?:sona er|son bul|tamamlanmis)\S* | (?:acik|bos|uygun) (?:\S+ )?(?:pozisyon|kadro)\S* (?:\S+ )?(?:yok|bulunm)\S* | (?:personel|eleman) ihtiyac\S* (?:yok|bulunm|kalma)\S* ` +
 		`| (?:eleman|personel) (?:\S+ )?(?:aldik|bulduk|alindi) | (?:bir )?baskas\S* | (?:kadro|pozisyon|ilan)\S* (?:\S+ )?(?:dolu|tam|mevcut degil\S*|aktif degil\S*) | (?:tecrubeli|deneyimli|mezun\S*|tecrube|deneyim|birini|eleman|personel) ariyoruz | (?:suresi|tarihi) (?:\S+ )?(?:doldu|dolmus\S*|gecti|gecmis\S*|sona er\S*) ` +
 		`| (?:baska|farkli|diger|daha \S+) (?:bir )?(?:aday|arkadas|kisi|isim|profil|birini|biriyle)\S* | (?:pozisyon|kadro|kontenjan|ilan)\S* (?:\S+ ){0,5}(?:doldu\S*|dolmus\S*|kapan\S*|kapat\S*|iptal\S*|durdur\S*) `)
-	// reFarewell: a message that takes leave says no in whatever words.
-	reFarewell = regexp.MustCompile(` (?:wish you|good luck|best of luck|thank you for (?:your interest|taking the time)|thanks for your interest|(?:keep|retain) your (?:cv|resume|details|application|profile)|on file|future (?:vacancies|roles|positions|opportunities|openings)) ` +
-		`| (?:ilginiz\S* (?:icin )?tesekkur|basarilar|kolay gelsin|yolunuz acik|(?:ozgecmis|cv|basvuru)\S* (?:\S+ ){0,3}(?:sakla|havuz)|ileride acilacak|havuzumuz)`)
+	// reFarewell: a message that takes leave says no in whatever words, unless
+	// something is still to come (reGoesOn). "Thank you for your interest" and
+	// a plain "Good luck!" also end mails about a delay, a test or a document.
+	reFarewell = regexp.MustCompile(` (?:wish you (?:\S+ ){0,4}(?:best|luck|success|well)|best of luck|good luck (?:with|in|for) (?:your|the) (?:\S+ )?(?:search|hunt|career|future|applications)|(?:will|ll) (?:keep|retain) your|on file|future (?:vacancies|roles|positions|opportunities|openings)) ` +
+		`| (?:basarilar|kolay gelsin|yolunuz acik|(?:ozgecmis|cv|basvuru)\S* (?:\S+ ){0,3}(?:sakla|havuz)|ileride acilacak|havuzumuz)`)
+	reGoesOn = regexp.MustCompile(` please (?:\S+ )?(?:send|complete|bring|use|add|upload|write|call|reply|confirm|wait) | https? | (?:we|i|he|she|they|you) (?:will|ll) (?:\S+ )?(?:send|write|come|get|call|ring|meet|wait|hear|know|receive) | (?:will|ll) have it | still (?:yours|open) | instead | until then | (?:with|to) your application | takes over ` +
+		`| (?:donecegiz|bildirecegiz|yazacagiz|iletecegiz|arayacagiz|\S+(?:m[ae]niz[ia]?|[ae]bilirsiniz)|misiniz|bekliyoruz) (?:\S+ ){0,3}$`)
+	// reEvent: a test, a visit or a first day is still ahead.
+	reEvent    = regexp.MustCompile(` (?:tests?|exam|interviews?|assessment|starts?|sinav\S*|mulakat\S*|baslangic|dosya\S*) `)
 	reQuestion = regexp.MustCompile(`\?(?:\s|$)`)
 	// reDetail: what may carry such words and is still no decision. reSmall:
 	// things around a visit, unless the sentence also names the application.
 	reDetail = regexp.MustCompile(` (?:cv|resume|ozgecmis\S*|dosya\S*|files?|attachments?|documents?|belge\S*|evrak\S*|form\S*) (?:\S+ ){0,8}(?:eksik\S*|missing|blank|corrupt\S*|not (?:be )?(?:open\S*|read|attached|included)|acilm\S*|acilam\S*|okunm\S*|okunam\S*) ` +
-		`| references? (?:\S+ ){0,5}(?:answer|answered|respond|responded|replied) | needs? (?:\S+ ){0,3}documents? | i (?:am|m) not the | uzaktan calis\S* | not (?:be )?(?:saved|submitted|received|completed?|arrive|reach|remote|finished|been (?:saved|submitted|received|reviewed|completed|processed)) | (?:tell|say|know|confirm) (?:\S+ ){0,2}(?:whether|who) | yet | henuz | you (?:can(?:not| t)|must not) (?:skip|start|change|use|bring) `)
+		`| slot | running late | saat \d+ | not (?:include|contain) | you (?:did not|didn t) (?:turn up|show up|attend|come) (?:\S+ ){0,6}$| (?:yukle|kayd|kayit)\S* (?:\S+ )?(?:basarisiz|yetersiz) | (?:test|sinav|baglanti)\S* (?:\S+ )?sure\S* | references? (?:\S+ ){0,5}(?:answer|answered|respond|responded|replied) | needs? (?:\S+ ){0,3}documents? | i (?:am|m) not the | uzaktan calis\S* | not (?:be )?(?:saved|submitted|received|completed?|arrive|reach|remote|finished|been (?:saved|submitted|received|reviewed|completed|processed)) | (?:tell|say|know|confirm) (?:\S+ ){0,2}(?:whether|who) | yet | henuz | you (?:can(?:not| t)|must not) (?:skip|start|change|use|bring) `)
 	reSmall = regexp.MustCompile(` (?:parking|car park|otopark\S*|lift|stairs|(?:cannot|unable to|not be able to|t) (?:join|attend)|katilam(?:ayacak|iyor)|katilamadiniz|we missed you|travel|expenses|masraf\S*|lunch|baglanti\S*|accommodation|link\S*) `)
 
 	// reMeet: the employer wants to meet or call the reader now.
@@ -706,7 +712,7 @@ func signalText(s string) (sig signals) {
 	softTopic := false
 	passedOver, firm := false, false
 	stillOpen, otherOffer := false, false
-	farewell := reFarewell.MatchString(normWords(s)) && !reQuestion.MatchString(s)
+	farewell := reFarewell.MatchString(normWords(s)) && !reGoesOn.MatchString(normWords(s)) && !reQuestion.MatchString(s)
 	for i, sent := range reSentenceEnd.Split(s, -1) {
 		n := formal(normWords(sent))
 		w := strings.Fields(n)
@@ -736,7 +742,7 @@ func signalText(s string) (sig signals) {
 		}
 		if has(n, rejectSoft) && !reDetail.MatchString(n) {
 			decision, topic := reDecisionWord.MatchString(n), reTopicWord.MatchString(n)
-			if reSoftNo.MatchString(n) || farewell && (topic || decision && !strings.Contains(n, " sizinle ")) {
+			if reSoftNo.MatchString(n) || farewell && !reEvent.MatchString(n) && !reSmall.MatchString(n) && (topic || decision && !strings.Contains(n, " sizinle ")) {
 				sig.softDecision = sig.softDecision || decision
 				sig.softOwn = sig.softOwn || decision || topic || !reDay.MatchString(n) && !reSmall.MatchString(n)
 				softTopic = softTopic || topic

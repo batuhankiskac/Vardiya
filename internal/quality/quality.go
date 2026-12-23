@@ -126,7 +126,7 @@ const statePays = `\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafi
 // A fee that is mentioned but not asked for: the employer pays it, or the
 // posting says that there is none. Each pattern is tied to the fee itself.
 var (
-	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(firma|sirket|isveren|kurum|tarafimiz)\w*\s+aittir|\bwe( will|'ll)?( also)? (cover|reimburse)\b|\b(covered|paid|reimbursed|sponsored) by (the |our )?(company|employer|us|hospital|school|trust)\b|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
+	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(firma|sirket|isveren|kurum|tarafimiz)\w*\s+aittir|\bwe( will|'ll)?( also)? (cover|reimburse)\b|\b(we|company|employer)( will|'ll)?( also)? (pays?|covers?) (for )?(the|your|all|any)\b|\b(covered|paid|reimbursed|sponsored) by (the |our )?(company|employer|us|hospital|school|trust)\b|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
 	// duty, matched from the money word on: handling it is the work.
 	duty = regexp.MustCompile(`^(para yatirma\W+(ve |veya )?(para )?cekme|para yatirma (islemleri|talepleri)|depozito\w*( (ve|veya) \w+)? (islem|takib|iade(si|ler)|tahsil))`)
 	// dutyBefore, matched on the words before it: the second half of such a duty,
@@ -165,7 +165,7 @@ var (
 	// feeOther: someone other than the candidate pays, or the candidate gets it.
 	feeOther = regexp.MustCompile(`\b(calisan(a|lara)|personele|kursiyer(e|lere)|aday(a|lara)|(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan)\b`)
 	// feeToThem: the company is who gets the money.
-	feeToThem = regexp.MustCompile(`hesab(i|ina|imiza)\b|\b(odenmeli|odemeli|odemeniz|odenmesi)|\byou( must| will)? pay\b`)
+	feeToThem = regexp.MustCompile(`hesab(i|ina|imiza)\b|\b(odenmeli|odemeli|odemeniz|odenmesi)|\byou( must| will)? pay (it|for|the|this|a|an|your|\W?\d+)\b`)
 	// feeList starts the next item of a list of fees, or its verb.
 	feeList = regexp.MustCompile(`^,\s*((\S+\s+){0,3}(ucret|bedel|masraf|depozito|odeme|teminat)|(sirket|firma|kurum|isveren|tarafi))`)
 )

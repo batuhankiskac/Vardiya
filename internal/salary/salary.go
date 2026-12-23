@@ -133,7 +133,7 @@ var (
 	rePayRhythm = regexp.MustCompile(`(paid|payable|payment)\s+(monthly|weekly|daily|yearly|annually|hourly)|(monthly|daily)\s+(payments?|instal\w*|paychecks?)|aylik\s+(olarak\s+)?(ode\w*|taksit\w*)`)
 	// reAmountNext: the word leads a further amount ("(aylık 100.000 TL)",
 	// "saat başı mesai ücreti 250 TL").
-	reAmountNext = regexp.MustCompile(`^\s*((fazla\s+)?mesai\w*\s+(ucret\w*\s*)?|overtime\s+)?(net|brut|gross)?\s*[:=~]?\s*((₺|\$|€|£)?\s*\d+[.,]?\d{3}|([a-z]+\s+){0,2}(₺|\$|€|£)\s*\d|\d+\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b))`)
+	reAmountNext = regexp.MustCompile(`^\s*(((fazla|ek)\s+)?mesai\w*\s*(ucret\w*)?|overtime)\s*[:=~]?\s*\d{3}|^\s*(((fazla|ek)\s+)?mesai\w*\s*(ucret\w*)?|overtime)?\s*(net|brut|gross)?\s*[:=~]?\s*((₺|\$|€|£)?\s*\d+[.,]?\d{3}|([a-z]+\s+){0,2}(₺|\$|€|£)\s*\d|\d+\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b))`)
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign(-?\s?on|ing)|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
 	reSignOnNext = regexp.MustCompile(`^\D{0,8}sign(-?\s?on|ing)(\s+(bonus|ikramiye)\w*)?[\s:=~₺$€£]*\d`)

@@ -200,7 +200,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 }
 
 // nationwide holds folded "cities" that stand for the whole country.
-var nationwide = map[string]bool{"turkiye": true, "turkiye geneli": true, "tum turkiye": true, "yurt geneli": true, "tum iller": true,
+var nationwide = map[string]bool{"turkiye": true, "turkey": true, "turkiye geneli": true, "tum turkiye": true, "yurt geneli": true, "tum iller": true,
 	"81 il": true, "tum sehirler": true, "cesitli sehirler": true, "birden fazla sehir": true, "nationwide": true,
 	"multiple locations": true, "various locations": true, "deutschlandweit": true, "bundesweit": true}
 
@@ -260,10 +260,10 @@ func remoteRestrictedAbroad(j model.Job, home string) bool {
 var (
 	classNumRe = regexp.MustCompile(`((?:\d+\s*\.?\s*(?:-|/|,|&|ve|veya|ya da)?\s*)+)\.?\s*sinif(\s*(?:ve|ya da)\s*(?:uzeri|ustu|ustu|sonrasi))?`)
 	classRange = regexp.MustCompile(`(\d)\s*\.?\s*(?:sinif\S*\s+)?(?:ila|ile)\s+(\d)`)
-	// "son 2 sınıf", "son iki sınıf"
-	lastYears = regexp.MustCompile(`\bson\s+(\d|iki|uc)\s+sinif\S*`)
+	// "son 2 sınıf", "son iki sınıf", "penultimate or final year"
+	lastYears = regexp.MustCompile(`\bson\s+(\d|iki|uc)\s+sinif\S*|\bpenultimate\b`)
 	// "lisans veya yüksek lisans" (with "yüksek lisans" read as "master")
-	undergradToo = regexp.MustCompile(`\b(?:lisans|bachelor\S*|undergraduate\S*|bsc)(?:\s+(?:ogrenci|student|degree)\S*)?\s*(?:,|/|&|\b(?:veya|ya da|ve|or|and)\b)|(?:,|/|&|\b(?:veya|ya da|ve|or|and))\s*(?:lisans\b|bachelor|undergraduate|bsc\b)`)
+	undergradToo = regexp.MustCompile(`\b(?:lisans|universite|bachelor\S*|undergraduate\S*|bsc)(?:\s+(?:ogrenci|student|degree)\S*)?\s*(?:,|/|&|\(|\b(?:veya|ya da|ve|or|and)\b)|(?:,|/|&|\b(?:veya|ya da|ve|or|and))\s*(?:lisans\b|bachelor|undergraduate|bsc\b)`)
 	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren", "3. sınıfı tamamlamış"
 	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)|sinif\S*\s+(?:tamamla|bitir)`)
 	digitRe      = regexp.MustCompile(`\d+`)
@@ -347,7 +347,7 @@ func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 	last := 0
 	if m := lastYears.FindStringSubmatch(textnorm.Fold(req)); m != nil {
 		if last, _ = strconv.Atoi(m[1]); last == 0 {
-			last = map[string]int{"iki": 2, "uc": 3}[m[1]]
+			last = map[string]int{"": 2, "iki": 2, "uc": 3}[m[1]]
 		}
 	}
 	if !ok && last == 0 {
@@ -491,11 +491,12 @@ var (
 	langOr   = regexp.MustCompile(`\b(?:veya|ya da|or)\b|/`)
 	langList = regexp.MustCompile(`[,;]`)
 	langAlt  = regexp.MustCompile(langOr.String() + `|[,;]`)
-	langAnd  = regexp.MustCompile(`[,;&]|\b(?:ve|and)\b`)
-	// "İngilizce, Almanca, Rusça dillerinden en az biri"
-	langAny = regexp.MustCompile(`\ben az bir|\bherhangi bir|\bbiri(?:ni|ne|si|sini)?\b|\bat least one\b|\b(?:one|any) of\b`)
+	langAnd  = regexp.MustCompile(`[,;&]|\s\+\s|\b(?:ve|and|plus)\b`)
+	langEach = regexp.MustCompile(langAlt.String() + `|` + langAnd.String())
+	// "İngilizce, Almanca, Rusça dillerinden en az biri", "ikinci yabancı dil (Almanca, Rusça)"
+	langAny = regexp.MustCompile(`\b(?:ikinci|baska|diger|second|another|other|additional) (?:\S+ ){0,2}(?:dil|language)|\bbir yabanci dil|\ba foreign language|\b(?:gibi|vb|such as|etc)\b|\ben az bir|\bherhangi bir|\bbiri(?:ni|ne|si|sini)?\b|\bat least one\b|\b(?:one|any) of\b`)
 	// what is only an advantage excludes nobody
-	langNice = regexp.MustCompile(`tercih|avantaj|\barti\b|\bplus\b|\bprefer|nice to have|advantage|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu) degil|not required|optional|opsiyonel`)
+	langNice = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu) degil|not required|optional|opsiyonel`)
 	// "B2/C1": the lower level is enough
 	levelSpan = regexp.MustCompile(`\b([abc][12])\s*(?:/|-|–|veya|or)\s*[abc][12]\b`)
 )
@@ -526,10 +527,19 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 			f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), langNice.MatchString), ",")
 		}
 		// "Almanca veya İngilizce": one is enough. "Almanca, İngilizce": both.
-		either := langOr.MatchString(f) || langAny.MatchString(f)
+		anyOf := langAny.MatchString(f)
+		either := anyOf || langOr.MatchString(f)
 		alts := langAnd.Split(f, -1)
-		if either {
+		if anyOf {
+			alts = langEach.Split(f, -1)
+		} else if either {
 			alts = langAlt.Split(f, -1)
+		}
+		single, lowest := len(langsIn(f)) == 1, 0 // "native/fluent": the lower level is enough
+		for _, alt := range alts {
+			if r := levelRank(alt); r > 0 && (lowest == 0 || r < lowest) {
+				lowest = r
+			}
 		}
 		why, met := "", false
 		for _, alt := range alts {
@@ -540,7 +550,9 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 			decided = true
 			lvl, ok := have[k]
 			need := levelRank(alt)
-			if need == 0 && (either || len(langsIn(f)) == 1) {
+			if single && either {
+				need = lowest
+			} else if need == 0 && (either || single) {
 				need = levelRank(f)
 			}
 			switch {

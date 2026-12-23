@@ -403,7 +403,7 @@ func HomeCountryOr(cc string) string {
 // them is open to someone living there. Unknown codes fall back to the code.
 var homeCountryTerms = map[string][]string{
 	"TR": {"turkey", "turkiye", "istanbul"},
-	"DE": {"germany", "deutschland", "berlin"},
+	"DE": {"germany", "deutschland", "berlin", "dach"},
 	"GB": {"united kingdom", "england", "london", "great britain", "uk"},
 	"NL": {"netherlands", "holland", "amsterdam"},
 	"FR": {"france", "paris"},
@@ -411,7 +411,7 @@ var homeCountryTerms = map[string][]string{
 	"AZ": {"azerbaijan", "azerbaycan", "baku"},
 	"CY": {"cyprus", "kibris"},
 	"IT": {"italy", "italia"}, "ES": {"spain", "espana"}, "PL": {"poland", "polska"}, "PT": {"portugal"}, "BE": {"belgium"},
-	"AT": {"austria", "osterreich"}, "CH": {"switzerland", "schweiz"}, "SE": {"sweden"}, "DK": {"denmark"}, "NO": {"norway"},
+	"AT": {"austria", "osterreich", "dach"}, "CH": {"switzerland", "schweiz", "dach"}, "SE": {"sweden"}, "DK": {"denmark"}, "NO": {"norway"},
 	"FI": {"finland"}, "IE": {"ireland"}, "GR": {"greece"}, "RO": {"romania"}, "BG": {"bulgaria"}, "HU": {"hungary"},
 	"CZ": {"czech republic", "czechia"}, "UA": {"ukraine"}, "RS": {"serbia"}, "CA": {"canada"}, "AU": {"australia"}, "IN": {"india"},
 }
