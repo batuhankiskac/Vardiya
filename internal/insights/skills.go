@@ -298,6 +298,8 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
 			add(s.Name, s.ID)
+			add(s.NameEN, s.ID)
+			add(s.NameTR, s.ID)
 			for _, a := range s.Aliases {
 				add(a, s.ID)
 			}
@@ -308,6 +310,7 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 		if l.NameEN != "" {
 			add(l.NameEN, l.ID)
 		}
+		add(l.NameTR, l.ID)
 		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) {
 			// "Sürücü belgesi" class "B" proves "B sınıfı ehliyet".
 			add(l.Class+" sınıfı ehliyet", l.ID)
@@ -345,13 +348,13 @@ func isDrivingName(name string) bool {
 }
 
 // ProfileGroups lists the user's own alias groups (skill name first, then its
-// aliases) for NewNormalizer.
+// translations and aliases) for NewNormalizer.
 func ProfileGroups(p *profile.Profile) [][]string {
 	var out [][]string
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
-			if len(s.Aliases) > 0 {
-				out = append(out, append([]string{s.Name}, s.Aliases...))
+			if len(s.Aliases) > 0 || s.NameEN != "" || s.NameTR != "" {
+				out = append(out, append([]string{s.Name, s.NameEN, s.NameTR}, s.Aliases...))
 			}
 		}
 	}

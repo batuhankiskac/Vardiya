@@ -233,7 +233,7 @@ var inflationWords = []string{
 // inflationSame groups the words that say the same thing: "yönetti" on the
 // profile supports "Managed" and "yönettim".
 var inflationSame = [][]string{
-	{"managed", "yonetti", "yonettim"},
+	{"managed", "manage", "managing", "manages", "yonetti", "yonettim", "yonettig", "yonetiyor"},
 	{"lead", "led", "leader", "leadership", "lider", "liderlik"},
 	{"expert", "uzman"},
 	{"senior", "kidemli"},
@@ -257,6 +257,10 @@ func sameWords(claims, source, prefix string) bool {
 
 func notWord(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
 
+// inflationSuffixed are the Turkish words that stand in a source with any
+// ending ("Satış Uzmanı", "Takım Lideri", "yönetiyorum").
+var inflationSuffixed = map[string]bool{"lider": true, "uzman": true, "yonettig": true, "yonetiyor": true}
+
 func hasInflation(folded, w string) bool {
 	words := []string{w}
 	for _, g := range inflationSame {
@@ -264,7 +268,12 @@ func hasInflation(folded, w string) bool {
 			words = g
 		}
 	}
-	return slices.ContainsFunc(words, func(x string) bool { return len(termSpans(folded, x)) > 0 })
+	return slices.ContainsFunc(words, func(x string) bool {
+		if inflationSuffixed[x] {
+			return hasKeyword(folded, []string{x})
+		}
+		return len(termSpans(folded, x)) > 0
+	})
 }
 
 // stopProper are capitalised words that are not claims: language and

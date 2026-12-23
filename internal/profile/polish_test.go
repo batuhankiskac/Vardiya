@@ -88,7 +88,7 @@ func TestProposeAndSetLabels(t *testing.T) {
 	 {"key":"projects[0].name","text":"Development with AI agent tools"},
 	 {"key":"skills[0].name","text":"Tools and areas"},
 	 {"key":"skills[0].items[1].name","text":"AI coding agents 2"}]}`}}
-	props, err := ProposeLabels(context.Background(), r, p, "en")
+	props, err := ProposeLabels(context.Background(), r, p, "en", func(s string) bool { return s == "Python" })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -117,13 +117,15 @@ func mk(cat, pattern string) rule {
 // Add a title to roles_test.go for every change.
 var rules = []rule{
 	// --- narrow overrides ---
-	mk(Engineering, `is sagligi\w*|is guvenligi|isg|hse|ehs|osha|yapi denetim\w*|quantity surveyor|metraj\w*`),
-	mk(Other, `guvenlik gorevlisi|security guard|ozel guvenlik\w*`),
+	mk(Engineering, `is sagligi\w*|is guvenli[gk]\w*|isg|hse|ehs|osha|yapi denetim\w*|quantity surveyor|metraj\w*`),
+	mk(Security, `siber guvenlik (personeli|elemani|amiri|sefi)`),
+	mk(Other, `guvenlik (gorevlisi|personeli|elemani|amiri|sefi)|sila(hli|hsiz) guvenlik|security guard|^security officer|ozel guvenlik\w*`),
 	mk(HRAdmin, `veri giris\w*|data entry|veri kayit\w*`),
 	mk(SalesMarket, `tibbi mumessil\w*|ilac mumessil\w*|urun mumessil\w*|tibbi satis|medical (sales|representative|rep)`),
-	mk(Education, `ogretmen\w*|teacher|ogretim (gorevlisi|uyesi)|akademisyen|lecturer|professor|profesor|docent|egitmen\w*|instructor|trainer|tutor|arastirma gorevlisi|teaching assistant|research assistant|antrenor\w*`),
-	mk(Healthcare, `hemsire\w*|nurse|nursing|doktor\w*|doctor|hekim\w*|physician|eczaci\w*|eczane\w*|pharmac\w*|ebe|midwife|fizyoterapist\w*|physiotherap\w*|laborant\w*|laboratuvar\w*|lab (technician|assistant)|hasta bakic\w*|hasta bakim\w*|yasli bakim\w*|caregiver|bakici\w*|saglik\w*|health ?care|tibbi|dis teknisyen\w*|dentist\w*|dental|diyetisyen\w*|dietitian|veteriner\w*|veterinar\w*|radyoloji\w*|radiolog\w*|anestezi\w*|paramedi\w*|ameliyathane|odyolog\w*|optisyen\w*|klinik|clinical|hastane\w*|hospital`),
-	mk(Hospitality, `asci\w*|chef|cook|mutfak\w*|kitchen|garson\w*|waiter|waitress|komi|barista\w*|barmen|bartender|pastaci\w*|pasta ustasi|firinci\w*|baker|kabin (memuru|ekibi)|cabin crew|hostes|flight attendant|housekeeping|kat gorevlisi`),
+	mk(CustomerSvc, `customer care`),
+	mk(Education, `ogretmen\w*|usta ogretici\w*|nursery (assistant|nurse|practitioner)|teacher|ogretim (gorevlisi|uyesi)|akademisyen|lecturer|professor|profesor|docent|egitmen\w*|instructor|trainer|tutor|arastirma gorevlisi|teaching assistant|research assistant|antrenor\w*`),
+	mk(Healthcare, `hemsire\w*|nurse|nursing|doktor\w*|doctor|hekim\w*|physician|eczaci\w*|eczane\w*|pharmac\w*|ebe|midwife|fizyoterapist\w*|physiotherap\w*|laborant\w*|laboratuvar\w*|lab (technician|assistant)|hasta\w*|acil tip|diyaliz\w*|care (assistant|worker)|^support worker|yasli bakim\w*|caregiver|bakici\w*|saglik\w*|health ?care|tibbi|dis teknisyen\w*|dentist\w*|dental|diyetisyen\w*|dietitian|veteriner\w*|veterinar\w*|radyoloji\w*|radiolog\w*|anestezi\w*|paramedi\w*|ameliyathane|odyolog\w*|optisyen\w*|klinik|clinical|hospital`),
+	mk(Hospitality, `asci\w*|chef|cook|mutfak\w*|kitchen|garson\w*|waiter|waitress|komi|barista\w*|barmen|bartender|pastaci\w*|pasta ustasi|firinci\w*|baker|kabin (memuru|ekibi)|cabin crew|hostes|flight attendant|housekeeping|kat gorevlisi|(shop|customer) assistant`),
 	mk(Security, `security|siber|cyber|guvenlik|pentest|penetration|infosec|soc analyst|appsec|malware|kriptografi|cryptograph\w*`),
 	mk(DevOps, `it support|it destek\w*|bilgi islem|helpdesk|help desk|teknik destek|technical support|it technician|it uzman\w*|it specialist|desktop support|son kullanici destek\w*`),
 	mk(CustomerSvc, `cagri merkez\w*|call cent(er|re)|contact cent(er|re)`),
@@ -134,13 +136,14 @@ var rules = []rule{
 	mk(DevOps, `devops|devsecops|sre|site reliability|cloud|bulut|platform engineer\w*|infrastructure|altyapi|sysadmin|system administrator|system admin|sistem yonetici\w*|sistem muhendis\w*|network|ag muhendis\w*|kubernetes|mlops|dba|database administrator|veritabani yonetici\w*`),
 	mk(Data, `data|veri|machine learning|makine ogrenme\w*|ml|ai|yapay zeka|analytics|analitik|bi|business intelligence|nlp|computer vision|goruntu isleme|deep learning|derin ogrenme|llm|istatistik|statistic\w*|quant\w*|scientist|etl`),
 	mk(Product, `product manager|product owner|product management|urun yonetici\w*|urun muduru|urun sahibi|product analyst|designer|design|tasarim\w*|ux|ui|grafik|graphic|creative|yaratici|animator|animasyon|illustrator|art director|3d artist|game design\w*|oyun tasarim\w*|product (specialist|operations?|marketing|owner|ops|associate|lead|support)|urun (uzmani|operasyon\w*|pazarlama\w*)`),
-	mk(Software, `software|yazilim\w*|developer|gelistirici|programmer|programlama|programci|backend|back-end|frontend|front-end|full ?stack|web|mobile|mobil uygulama\w*|android|ios|flutter|react|java|python|golang|node|dotnet|c\+\+|c#|qa|sdet|test engineer|test muhendis\w*|quality assurance|game programmer|gameplay|unity|unreal|sde|swe|bilgisayar muhendis\w*|computer engineer\w*|product engineer\w*`),
+	mk(Software, `software|yazilim\w*|developer|gelistirici|programmer|programlama|programci|backend|back-end|frontend|front-end|full ?stack|web|mobile|mobil uygulama\w*|android|ios|flutter|react|java|python|golang|node|dotnet|c\+\+|c#|qa|sdet|test engineer|test muhendis\w*|quality assurance|game programmer|gameplay|unity|unreal|sde|swe|bilgisayar muhendis\w*|computer engineer\w*|product engineer\w*|solutions? architect|cozum mimar\w*`),
 
 	// --- profession categories, specific → broad ---
 	mk(Legal, `avukat\w*|hukuk\w*|lawyer|attorney|legal|paralegal|compliance|uyum|mevzuat\w*|noter\w*|kvkk|regulatory|patent\w*|marka vekili`),
+	mk(SalesMarket, `(emlak|gayrimenkul) danisman\w*`),
 	mk(SalesMarket, `market research\w*|pazar arastirma\w*`),
 	mk(Education, `egitim\w*|education|training|okul\w*|school|anaokul\w*|kres|kindergarten|preschool|akademi\w*|academic|arastirmaci|researcher`),
-	mk(CustomerSvc, `musteri (hizmet\w*|temsilci\w*|iliskileri|destek\w*|deneyim\w*)|customer (service|support|care|experience|relations)|resepsiyon\w*|receptionist|front desk|front office|on buro|danisma|canli destek|live support|cagri`),
+	mk(CustomerSvc, `musteri (hizmet\w*|temsilci\w*|danisman\w*|iliskileri|destek\w*|deneyim\w*)|customer (service|support|care|experience|relations)|resepsiyon\w*|receptionist|front desk|front office|on buro|danisma|canli destek|live support|cagri`),
 	mk(Finance, `muhasebe\w*|accountant\w*|accounting|finans\w*|finance|financial|banka\w*|bank|banker|banking|bankacilik|denetci\w*|denetim\w*|auditor|audit\w*|sigorta\w*|insurance|underwriter|aktuer\w*|actuar\w*|kredi\w*|credit|loan|vergi\w*|tax|smmm|ymm|mali (musavir\w*|isler|analist\w*)|hazine|treasury|yatirim\w*|investment|portfoy\w*|portfolio|borsa|controller|controlling|butce\w*|budget\w*|gise|veznedar|teller|tahsilat\w*|risk|ekonomist|economist`),
 	mk(Public, `kamu|public sector|public policy|public administration|belediye\w*|municipal\w*|sosyal hizmet\w*|social work\w*|sosyal calisma\w*|psikolog\w*|psycholog\w*|psikolojik danisman\w*|ngo|stk|dernek\w*|vakif|charity|humanitarian|insani yardim|gonullu\w*|volunteer\w*|bakanlik\w*|ministry|valilik|government|devlet|memur\w*|civil servant|cocuk gelisim\w*|child development|aile danisman\w*`),
 	mk(Media, `gazeteci\w*|journalist|muhabir\w*|reporter|correspondent|editor\w*|editoryal|broadcast\w*|fotograf\w*|photograph\w*|kameraman|cameraman|videographer|video\w*|kurgu\w*|muzik\w*|music\w*|muzisyen|musician|oyuncu\w*|actor|actress|sanat\w*|artist|ressam|seslendirme\w*|voice over|podcast\w*|yonetmen\w*|senarist|screenwriter|yazar\w*|writer|copywriter|metin yazar\w*|cevirmen\w*|translator|tercuman\w*|interpreter|redaktor\w*|dublaj|tiyatro|theatre|theater|sinema|film|produksiyon|yapimci|producer|radyo|radio|televizyon|television`),

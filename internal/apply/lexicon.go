@@ -368,14 +368,14 @@ func profileTerms(p *profile.Profile) []string {
 	return append(out, profile.SkillTerms(p)...)
 }
 
-// IsBuiltinTech reports whether name is a well-known technology name from the
-// built-in list (it reads the same in every language).
+// IsBuiltinTech reports whether name is a well-known technology or product name
+// from the built-in lists (it reads the same in every language).
 func IsBuiltinTech(name string) bool {
 	f := textnorm.Fold(strings.TrimSpace(name))
-	for _, t := range builtinTech {
-		if textnorm.Fold(t) == f {
-			return true
-		}
+	switch f {
+	case "isg", "ohs", "e-fatura", "e-defter", "e-arsiv": // these have a translation
+		return false
 	}
-	return false
+	same := func(t string) bool { return textnorm.Fold(t) == f }
+	return slices.ContainsFunc(builtinTech, same) || slices.ContainsFunc(builtinProfessional, same)
 }

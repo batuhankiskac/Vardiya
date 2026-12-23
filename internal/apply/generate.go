@@ -565,10 +565,15 @@ func (g *Generator) letterFacts(p *profile.Profile, bullets []Bullet, sel Select
 func availabilityLine(p *profile.Profile, j model.Job, now time.Time) string {
 	pr := p.Preferences
 	var parts []string
-	if pr.EarliestStart != "" {
+	notice := pr.NoticePeriod != "" && !p.StudentMode(now)
+	switch {
+	case pr.EarliestStart == "":
+	case !startPassed(pr.EarliestStart, now):
 		parts = append(parts, "earliest start: "+pr.EarliestStart)
+	case !notice:
+		parts = append(parts, "earliest start: immediately")
 	}
-	if pr.NoticePeriod != "" && !p.StudentMode(now) {
+	if notice {
 		parts = append(parts, "notice period: "+pr.NoticePeriod)
 	}
 	if isInternshipJob(j) && p.StudentMode(now) && (pr.InternshipMonthsMin > 0 || pr.InternshipMonthsMax > 0) {

@@ -39,13 +39,15 @@ Rules:
 // ProposeLabels asks the quality model for translations of the labels that
 // have no variant for lang ("en" or "tr"). Only labels are sent. Proposals
 // equal to the original, with changed digits or implausibly long are dropped.
-func ProposeLabels(ctx context.Context, r Runner, p *Profile, lang string) ([]LabelProposal, error) {
+// isTech tells the technology names, which read the same in every language and
+// are not sent; "Muhasebe" and "Bordro" are ASCII words too, but no names.
+func ProposeLabels(ctx context.Context, r Runner, p *Profile, lang string, isTech func(string) bool) ([]LabelProposal, error) {
 	if lang != "en" && lang != "tr" {
 		return nil, fmt.Errorf("desteklenmeyen dil: %q", lang)
 	}
 	var todo []Label
 	for _, l := range MissingLabels(p, lang) {
-		if l.Kind == "Beceri" && isPlainTech(l.Base) {
+		if l.Kind == "Beceri" && isTech(l.Base) {
 			continue
 		}
 		todo = append(todo, l)
@@ -125,20 +127,6 @@ func ProposeLabels(ctx context.Context, r Runner, p *Profile, lang string) ([]La
 // labelKinds maps the kinds of slots (part of the prompt) to message keys.
 var labelKinds = map[string]string{"Okul": "school", "Bölüm": "field", "Derece": "degree", "Rol": "role", "Şirket": "company", "Proje": "project",
 	"Beceri grubu": "group", "Beceri": "skill", "Sertifika": "cert", "Ehliyet/lisans": "licence"}
-
-// isPlainTech: a single ASCII word such as "Python" or "Docker" reads the
-// same in every language, so it is not sent to the model.
-func isPlainTech(s string) bool {
-	if len(strings.Fields(s)) != 1 {
-		return false
-	}
-	for _, r := range s {
-		if r > unicode.MaxASCII {
-			return false
-		}
-	}
-	return true
-}
 
 // sameDigits reports whether a and b contain the same digit sequence: a
 // translation must not change a number.

@@ -536,7 +536,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		// The class must literally appear in the quote ("B sınıfı", "Class C").
 		if cl := str(l.Class); cl != "" && strings.Contains(" "+textnorm.Key(l.Quote)+" ", " "+textnorm.Key(cl)+" ") {
-			li.Class = cl
+			li.Class = licenceClass(cl)
 		}
 		dup := false
 		for _, x := range cur.Licences {
