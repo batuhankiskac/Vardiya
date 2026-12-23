@@ -77,7 +77,7 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
                   {stateLabels[j.state]}
                 </Badge>
               </td>
-              <td className={cn("py-2 pr-3", isOverdue(j.deadline) ? "font-semibold text-risk" : "text-muted")}>{whenLabel(j.deadline)}</td>
+              <td className={cn("py-2 pr-3", isOverdue(j.deadline) && (j.state === "saved" || j.state === "preparing") ? "font-semibold text-risk" : "text-muted")}>{whenLabel(j.deadline)}</td>
               <td className={cn("py-2 pr-3", isOverdue(j.nextActionAt) ? "font-semibold text-risk" : "text-muted")}>
                 {j.nextActionAt && (
                   <span className="flex gap-2">

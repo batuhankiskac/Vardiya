@@ -71,7 +71,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
       <ScrollArea className="flex-1">
         <div className="max-w-[1040px] px-6 pb-12">
           {error && <p className="selectable mt-3 text-[13px] text-risk">{t("applications.list.loadError", { error })}</p>}
-          {rows === null && (
+          {rows === null && !error && (
             <div className="flex items-center gap-2 py-8 text-[13px] text-subtle">
               <Loader2 size={14} className="animate-spin" />
               {t("common.loading")}

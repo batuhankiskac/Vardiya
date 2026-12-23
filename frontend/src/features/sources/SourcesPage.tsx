@@ -57,9 +57,13 @@ export function SourcesPage({ progress, active }: Props) {
   }, []);
 
   const changeHours = (v: string) => {
+    const before = hours;
     const n = Number(v);
     setHours(n);
-    SourceService.SetAutoRefreshHours(n).catch((e) => setError(errText(e)));
+    SourceService.SetAutoRefreshHours(n).catch((e) => {
+      setHours(before);
+      setError(errText(e));
+    });
   };
 
   const toggle = (slug: string, enabled: boolean) =>
