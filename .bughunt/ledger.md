@@ -618,6 +618,50 @@
 | SA-46 | salary.go | BND | Fortnightly pay became monthly; "2 asgari ücret" and "%20 fazlası" one minimum wage | fixed (low) | internal/salary/testdata/pay.txt |
 | QU-26 | quality.go | BND | Honest postings (the employer pays the fee, a starter kit is given, cashier duties) were flagged as suspicious | fixed (medium) | internal/quality/zz_bughunt_r27d_test.go |
 | R27-a | iskur.go, collect limiter, youthall, tracker, remind, update, typst, insights plan and salary, services onboarding, data, programs | STATE, CONC | Read completely; a user YAML that panics, limiter races, partial results that close jobs, a 429 that blocks other sources were looked for | rejected: nothing found | - |
+| EM-99 | response.go reSoftNo | BND | From EM-92: "unfortunately" counted only with a narrow list of wordings, so many plain rejections gave nothing ("no longer vacant", "başvurunuz elendi"). More kinds of wording; a mail that takes leave and asks nothing is a no (reFarewell) | fixed (high) | internal/emailimport/testdata/responses_r28.txt (about 430 mails), zz_bughunt_r28A_test.go |
+| EM-100 | response.go reAsks | BND | From round 27: any question ("May we keep your CV?") cancelled a clear rejection. The rule is gone | fixed (high) | internal/emailimport/testdata/responses_r28.txt (about 430 mails), zz_bughunt_r28A_test.go |
+| EM-101 | response.go companyHints, services email.go | STATE | From EM-98: a mail of an agency or parent company about a job elsewhere no longer found that job. Mentioned names count when nothing else matches, as whole names only | fixed (medium) | services/zz_bughunt_r28A_test.go |
+| EM-102 | response.go reOtherOffer | BND | From EM-94: "Şirketimiz size ... teklif etmektedir" was somebody else's offer | fixed (medium) | internal/emailimport/testdata/responses_r28.txt (about 430 mails), zz_bughunt_r28A_test.go |
+| EM-103 | response.go reThing | BND | From EM-95: "Başvuru dosyanız reddedilmiştir" gave nothing | fixed (medium) | internal/emailimport/testdata/responses_r28.txt (about 430 mails), zz_bughunt_r28A_test.go |
+| EM-104 | response.go | BND | From EM-96: mails about loan officer and newsletter editor jobs were dropped as customer letters | fixed (low) | internal/emailimport/testdata/responses_r28.txt (about 430 mails), zz_bughunt_r28A_test.go |
+| EM-105 | extract.go isNoise | BND | Turkish buttons with a capital İ or I ("İlanı İncele", "HIZLI BAŞVUR") became the job title of an alert mail; (?i) does not fold them | fixed (medium) | internal/emailimport/zz_bughunt_r28C_test.go |
+| EM-106 | mime.go walkEntity | BND | One broken Content-Type parameter made the part text/plain: markup or PDF bytes became the mail text | fixed (low) | internal/emailimport/zz_bughunt_r28C_test.go |
+| EM-107 | services email.go CheckIMAP | CONC | Senders saved during an import check: the old check stored its position over the reset one | fixed (low) | services/zz_bughunt_r28C_test.go; not reproduced in the UI |
+| SA-47 | salary.go | BND | From SA-43: "38.000 TL, saat başı mesai ücreti 250 TL" became 38,000 per hour | fixed (medium) | internal/salary/zz_bughunt_r28A_test.go |
+| SA-48 | salary.go numberTokens | BND | From SA-44: "$45 per visit, 5-7 visits a day" became 5 to 7 USD a day | fixed (low) | internal/salary/zz_bughunt_r28A_test.go |
+| QU-27 | quality.go | BND | From QU-26: fees asked of the reader ("Eğitim ücreti tarafınıza aittir", "Pay $99 for your starter kit") were no longer flagged | fixed (medium) | internal/quality/zz_bughunt_r28A_test.go |
+| CO-37 | store migration 1237 | STATE | From CO-36: a call that shared a job before the upgrade came back without its text for one run | fixed (medium) | internal/collect/zz_bughunt_r28C_test.go |
+| MT-32 | match filters.go checkLanguages | BND | "İngilizce, Almanca veya Rusça" excluded speakers of one of them; "Almanca, İngilizce" checked only one | fixed (medium) | internal/match/zz_bughunt_r28B_test.go |
+| MT-33 | match filters.go checkLanguages | BND | A language named only as an advantage excluded the job | fixed (medium) | internal/match/zz_bughunt_r28B_test.go |
+| MT-34 | match filters.go checkLanguages | BND | "B2/C1 İngilizce" demanded C1; "English/İngilizce" in the profile was not recognised | fixed (low) | internal/match/zz_bughunt_r28B_test.go |
+| MT-35 | match filters.go checkLanguages | CONTRACT | Only Turkish was exempt as an unlisted own language: a user in the UK lost every "English (fluent)" job | fixed (medium) | internal/match/zz_bughunt_r28B_test.go |
+| MT-36 | match filters.go checkClassYear | BND | Eligible students were excluded: "son 2 sınıf", "2. sınıfı tamamlamış", "lisans veya yüksek lisans", school grades | fixed (medium) | internal/match/zz_bughunt_r28B_test.go |
+| MT-37 | match filters.go checkGraduation, profile facts.go | BND | A finished bachelor's degree did not count for somebody in a master's programme; "2026 itibarıyla" excluded earlier graduates | fixed (low) | internal/match/zz_bughunt_r28B_test.go |
+| MT-38 | match filters.go checkLocation | BND | "Türkiye Geneli" was another city | fixed (low) | internal/match/zz_bughunt_r28B_test.go |
+| MT-39 | match filters.go checkLocation | BND | "Köln" did not match "Cologne" (about 30 cities) | fixed (low) | internal/match/zz_bughunt_r28B_test.go |
+| MT-40 | model RemoteOpenTerms | BND | Remote postings that name the user's country among others (AT, US, GB, CA) were excluded | fixed (medium) | internal/match/zz_bughunt_r28B_test.go |
+| MT-41 | match engine.go, store match.go | STATE | From MT-17: a "score anyway" result was replaced by "filtered out" in the next run | fixed (low) | internal/store/zz_bughunt_r28B_test.go |
+| MT-42 | match engine.go, store match.go | STATE | A job read by the AI after its score kept the score although the reading excludes it | fixed (low) | internal/store/zz_bughunt_r28B_test.go |
+| ST-43 | store filter.go remoteOpenSQL | BND | Two-letter place terms matched inside words ("at" in "United States") | fixed (low) | internal/store/zz_bughunt_r28B_test.go |
+| PL-10 | pipeline extract.go, services jobs.go | CONTRACT | Country "UK" was stored beside "GB" | fixed (low) | zz_bughunt_r28B_test.go in pipeline and services |
+| PL-11 | pipeline manual.go AddByURL | STATE | Two pages of one site with the same title became one job, and the second overwrote the first (class of CO-7) | fixed (medium) | internal/pipeline/zz_bughunt_r28B_test.go |
+| AP-47 | apply engine.go Regenerate | STATE | A cleared motivation note was used again on a rewrite | fixed (medium) | internal/apply/zz_bughunt_r28f_test.go |
+| AP-48 | apply engine.go, CvTab.tsx | STATE | Removed or reordered bullets were lost by a regeneration without the question | fixed (medium) | internal/apply/zz_bughunt_r28f_test.go |
+| IN-6 | insights plan.go | CONC | Two requests for one learning plan made two paid calls | fixed (medium) | internal/insights/zz_bughunt_r28f_test.go |
+| AU-15 | autopilot today.go, TodayPage.tsx | BND | The number of new matches stopped at 12 | fixed (medium) | internal/autopilot/zz_bughunt_r28f_test.go |
+| FE-85 | ExportTab.tsx | STATE | A letter edit cleared the plain-text CV and a running paid CV in the other language | fixed (medium) | real app in server mode, before and after |
+| FE-86 | PackageScreen.tsx, InterviewDialog.tsx | STATE | A generation that failed after its screen was left was never told | fixed (medium) | real app in server mode, before and after |
+| FE-87 | LetterTab.tsx, CvTab.tsx, AnswersTab.tsx | CONC | A text changed back during a save stayed stored in its middle form | fixed (low) | real app in server mode, before and after (letter tab) |
+| FE-88 | CvTab.tsx, AtsTab.tsx | STATE | The preview was not made again after a visit to the profile | fixed (low) | real app in server mode, before and after |
+| FE-89 | lib/salary.ts | BND | Hourly pay was shown without cents | fixed (low) | real app in server mode, before and after |
+| FE-90 | lib/format.ts | BND | A bare date was shown one day early west of UTC | fixed (low) | real app in server mode, before and after |
+| FE-91 | MarketTab.tsx, charts.tsx | BND | Market numbers without digit grouping | fixed (low) | real app in server mode, before and after |
+| FE-92 | EmailResponsesPanel.tsx | STATE | A load error stayed after a good load | fixed (low) | real app in server mode, before and after |
+| FE-93 | ViewDialogs.tsx | STATE | The error of one deletion was shown in the dialog of the next | fixed (low) | read, not run |
+| FE-94 | TableView.tsx | CONTRACT | A passed deadline was red for jobs already applied to; the board shows it only before the application | fixed (low) | read, not run |
+| FE-95 | SourcesPage.tsx | ERR | The refresh interval kept the new value when saving failed | fixed (low) | read, not run |
+| FE-96 | ApplicationsPage.tsx | ERR | A load error was shown with an endless spinner | fixed (low) | read, not run |
+| FE-97 | CustomSources.tsx | ERR | The load error of the section was never shown | fixed (low) | read, not run |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -688,6 +732,9 @@
 | "Last run" in the future counts as recent | 5 | a negative age is not recent |
 | A check by "a word of three letters" drops names made of short words | 1 | fall back to the whole phrase |
 | A soft word ("unfortunately") plus a topic word taken for a decision | 1 rule inverted | the sentence must say no by itself; testdata/responses_r27.txt |
+| `(?i)` on text with Turkish "İ" or "I", which it does not fold | 1 (extract.go); the other patterns name both letters or are header words nobody capitalises | test the text also in Turkish lower case |
+| A rule made narrower to stop false hits loses the plain cases it had | 5 in round 28 (mail, pay, fee rules) | compare old and new rule on a fresh corpus before a commit; testdata/responses_r28.txt |
+| A list of alternatives in one requirement read as one value | 6 (match filters: languages, class years, degrees, countries) | internal/match/zz_bughunt_r28B_test.go |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -754,6 +801,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | round | units | findings | confirmed | rejected | medium or higher | approx cost |
 |---|---|---|---|---|---|---|
 | 27 | diffs of round 26 and PR 4; collect limiter and scheduler, declarative sources, iskur, kariyerkapisi, profile queries; mail, pay and fee rules on 235 mails, 115 pay and 42 fee texts; WF-19 | 26 | 25 (WF-19 included) | 1 | 2 high, 13 medium | 3 reviewers + main |
+| 28 | round 27 diff (460 mails, 67 pay and 60 fee texts against main), import, extraction, match filters and engine, mail plumbing, store upsert and merge; today, applications, insights, tracker, saved and sources screens | 45 | 44 | 1 | 2 high (both from round 27), 19 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
