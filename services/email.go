@@ -395,7 +395,8 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 		return pv, err
 	}
 	pv.Messages, pv.More = len(res.Messages), res.More
-	if !s.sameMailbox(ctx, cfg) {
+	// Alerts of a sender added during the check may wait below the position.
+	if now, _ := s.loadIMAP(ctx); !s.sameMailbox(ctx, cfg) || !slices.Equal(now.Senders, cfg.Senders) {
 		return pv, nil
 	}
 	b, _ := json.Marshal(res.State)

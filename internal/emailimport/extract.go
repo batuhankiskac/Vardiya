@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	xhtml "golang.org/x/net/html"
@@ -94,7 +96,10 @@ var noiseText = regexp.MustCompile(`(?i)^(easy apply|be an early applicant|activ
 var genericLinkText = regexp.MustCompile(`(?i)^(view job|view jobs?|apply( now)?|see job|view details|ilana git|ilanı görüntüle|ilanı gör\w*|başvur\w*|detayları gör\w*|incele|ilanı incele|show job|job details|click here|here|buraya tıkla\w*|learn more|see details)[\s:>»→.]*$`)
 
 func isNoise(s string) bool {
-	return noiseText.MatchString(s) || genericLinkText.MatchString(s)
+	// (?i) knows no Turkish "İ" and "I": "İlana Git", "HIZLI BAŞVUR".
+	return slices.ContainsFunc([]string{s, strings.ToLowerSpecial(unicode.TurkishCase, s)}, func(s string) bool {
+		return noiseText.MatchString(s) || genericLinkText.MatchString(s)
+	})
 }
 
 func clean(s string) string {
