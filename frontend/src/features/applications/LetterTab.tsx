@@ -30,16 +30,18 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy, pending }: 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const baseline = useRef(view.letter?.text ?? "");
+  const sent = useRef(baseline.current); // the newest text given to the server, maybe not stored yet
   const seq = useRef(0);
 
   // Regeneration remounts this tab (key), so the initial state is enough; saves keep the draft.
   useEffect(() => {
     pending.current = null;
-    if (text === baseline.current) return;
+    if (text === baseline.current && text === sent.current) return;
     const flush = () => ApplyService.SaveLetter(jobId, text);
     pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++seq.current;
+      sent.current = text;
       setSaving(true);
       ApplyService.SaveLetter(jobId, text)
         .then((v) => {

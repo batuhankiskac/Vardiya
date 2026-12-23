@@ -8,6 +8,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { TextArea } from "../profile/fields";
 import { CopyButton } from "../../components/CopyButton";
 import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
 import { cn } from "../../lib/cn";
 import { localeNames, tDynamic, useT } from "../../i18n";
 
@@ -250,6 +251,12 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
   const [error, setError] = useState("");
   const [practice, setPractice] = useState(false);
   const drafts = draftsOf(jobId);
+  // The questions take minutes: a failure after the dialog was closed is still told.
+  const visible = useRef(open);
+  useEffect(() => {
+    visible.current = open;
+    return () => void (visible.current = false);
+  }, [open]);
   const [lang, setLang] = useState<Lang>(language === "tr" ? "tr" : "en");
 
   useEffect(() => {
@@ -278,10 +285,13 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
           drafts.current = {}; // they belong to the replaced questions
           setPrep(p);
         })
-        .catch((e) => setError(errText(e)))
+        .catch((e) => {
+          setError(errText(e));
+          if (!visible.current) toast(t("insights.interview.title", { title }) + ": " + errText(e), "error");
+        })
         .finally(() => setBusy(false));
     },
-    [jobId, lang, t, drafts],
+    [jobId, lang, t, drafts, title],
   );
 
   const remove = useCallback(async () => {

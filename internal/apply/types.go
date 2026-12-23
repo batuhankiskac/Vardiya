@@ -38,6 +38,7 @@ type Selection struct {
 	Skills    []string `json:"skills"`    // skill IDs to list first
 	Rationale string   `json:"rationale"` // one Turkish sentence
 	Dropped   []string `json:"dropped"`   // IDs the model returned that were invalid or over the caps
+	Edited    bool     `json:"edited"`    // the user added, removed or reordered bullets since the generation
 }
 
 // Entailment is the cached verdict of the optional LLM faithfulness check.

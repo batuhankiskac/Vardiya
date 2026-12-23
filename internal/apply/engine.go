@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -475,9 +476,6 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		a.Selection, a.Bullets, warns = sel, bullets, w
 		a.ProfileVersion = profile.MatchVersion(p)
 	case "letter":
-		if note == "" {
-			note = a.Letter.Note
-		}
 		l, err := g.Letter(ctx, p, j, a.Lang, a.Bullets, a.Selection, note)
 		if err != nil {
 			return nil, fmt.Errorf(i18n.L("apply.couldNotGenerateTheCover"), err)
@@ -578,6 +576,9 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 			b.Edited = old[ed.FactID].Edited || text != old[ed.FactID].Text
 		}
 		next = append(next, b)
+	}
+	if !slices.EqualFunc(a.Bullets, next, func(x, y Bullet) bool { return x.FactID == y.FactID }) {
+		a.Selection.Edited = true
 	}
 	a.Bullets = next
 	// Keep the selection in step: bullets in editor order, certifications and bare items kept.

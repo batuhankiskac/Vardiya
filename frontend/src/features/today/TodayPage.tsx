@@ -11,7 +11,7 @@ import { label, sourceLabels, stateLabels } from "../../lib/labels";
 import { MatchEdge } from "../../components/MatchMeter";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
-import { fmtDate, useT } from "../../i18n";
+import { fmtDate, fmtNumber, useT } from "../../i18n";
 import { whenLabel } from "../tracker/time";
 import { ProgramsService, type ProgramView } from "../programs/api";
 
@@ -358,7 +358,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
   };
 
   const triage = (m: autopilot.MatchItem, state: string) => {
-    setData((d) => (d ? { ...d, matches: (d.matches ?? []).filter((x) => x.id !== m.id) } : d));
+    setData((d) => (d ? { ...d, matchTotal: d.matchTotal - 1, matches: (d.matches ?? []).filter((x) => x.id !== m.id) } : d));
     JobService.SetUserState(m.id, state as never)
       .catch((e) => toast(errText(e), "error"))
       .finally(load);
@@ -413,7 +413,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
           {/* The day's one big figure. */}
           <div className="flex flex-wrap items-end gap-x-10 gap-y-3 pt-6">
             <div className="flex items-end gap-3">
-              <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? matches.length : "–"}</span>
+              <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? fmtNumber(data.matchTotal) : "–"}</span>
               <span className="pb-1 text-[15px] font-semibold">{t("today.hero.label")}</span>
             </div>
             {data && (

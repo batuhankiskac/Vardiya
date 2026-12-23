@@ -18,6 +18,8 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: () => void;
   busy: boolean;
+  /** Changes when the screen is opened again. */
+  visit: number;
   /** See LetterTab. */
   pending: MutableRefObject<(() => Promise<unknown>) | null>;
 }
@@ -39,7 +41,7 @@ function Diff({ master, text }: { master: string; text: string }) {
   );
 }
 
-export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
+export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending }: Props) {
   const t = useT();
   const [draft, setDraft] = useState<Draft>(() => toDraft(view));
   const [images, setImages] = useState<string[]>([]);
@@ -52,6 +54,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Prop
   const saveSeq = useRef(0);
   const previewSeq = useRef(0);
   const baseline = useRef(JSON.stringify(toDraft(view)));
+  const sent = useRef(baseline.current); // see LetterTab
   const [adding, setAdding] = useState("");
 
   const refreshPreview = useCallback(() => {
@@ -73,11 +76,12 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Prop
   useEffect(() => {
     const json = JSON.stringify(draft);
     pending.current = null;
-    if (json === baseline.current) return;
+    if (json === baseline.current && json === sent.current) return;
     const flush = () => ApplyService.SaveCV(jobId, draft as apply.BulletEdit[]);
     pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++saveSeq.current;
+      sent.current = json;
       setSaving(true);
       ApplyService.SaveCV(jobId, draft as apply.BulletEdit[])
         .then((v) => {
@@ -94,11 +98,12 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Prop
     return () => clearTimeout(timer);
   }, [draft, jobId, onView, refreshPreview, pending]);
 
-  // First render of the preview (the parent remounts this tab, via key, after a regeneration).
+  // First render of the preview (the parent remounts this tab, via key, after a regeneration),
+  // and again on the way back from the profile or the settings.
   useEffect(() => {
     const timer = setTimeout(refreshPreview, 150);
     return () => clearTimeout(timer);
-  }, [refreshPreview]);
+  }, [refreshPreview, visit]);
 
   const bvById = new Map((view.bulletViews ?? []).map((b) => [b.factId, b]));
   const setText = (i: number, text: string) => setDraft((d) => d.map((b, k) => (k === i ? { ...b, text } : b)));
@@ -112,7 +117,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, pending }: Prop
     });
   const remove = (i: number) => setDraft((d) => d.filter((_, k) => k !== i));
   const addable = (view.addable ?? []).filter((a) => !draft.some((d) => d.factId === a.factId));
-  const anyEdited = (view.bulletViews ?? []).some((b) => b.edited);
+  const anyEdited = !!view.selection?.edited || (view.bulletViews ?? []).some((b) => b.edited) || JSON.stringify(draft) !== baseline.current;
 
   return (
     <div className="flex min-h-0 flex-1 gap-0">

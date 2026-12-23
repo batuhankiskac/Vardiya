@@ -67,7 +67,8 @@ type Today struct {
 	GeneratedAt string               `json:"generatedAt"`
 	Threshold   int                  `json:"threshold"`
 	Matches     []MatchItem          `json:"matches"`
-	Deadlines   model.DeadlineGroups `json:"deadlines"` // overdue, today, next 7 days; "later" is left empty
+	MatchTotal  int                  `json:"matchTotal"` // all of them; Matches holds the best matchLimit
+	Deadlines   model.DeadlineGroups `json:"deadlines"`  // overdue, today, next 7 days; "later" is left empty
 	// ProgramsAvailable is false until the programs lane is merged (see ProgramItem).
 	ProgramsAvailable bool          `json:"programsAvailable"`
 	Programs          []ProgramItem `json:"programs"`
@@ -90,18 +91,22 @@ const (
 	sinceWindow = 24 * time.Hour
 )
 
+// topMatchWhere selects the jobs of TopMatches; its arguments are the threshold and since.
+func topMatchWhere(onlyNew bool) string {
+	w := `match_status = 'ranked' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) AND `
+	if onlyNew {
+		return w + `user_state = 'new'`
+	}
+	return w + `user_state <> 'hidden'`
+}
+
 // TopMatches returns ranked jobs at or above threshold first seen since the
 // given time, best first. onlyNew limits it to untriaged jobs; otherwise every
 // state but hidden counts (the digest also lists what the user already saved).
 func TopMatches(ctx context.Context, st *store.Store, since string, threshold, limit int, onlyNew bool, now time.Time) ([]MatchItem, error) {
 	q := `SELECT id, title, company, city, source, url, match_score, COALESCE(match_reasons, ''), first_seen_at,
 		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), jobs.deadline_at), user_state
-		FROM jobs WHERE match_status = 'ranked' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) AND `
-	if onlyNew {
-		q += `user_state = 'new'`
-	} else {
-		q += `user_state <> 'hidden'`
-	}
+		FROM jobs WHERE ` + topMatchWhere(onlyNew)
 	q += ` ORDER BY match_score DESC, id LIMIT ?`
 	rows, err := st.DB().QueryContext(ctx, q, threshold, since, limit)
 	if err != nil {
@@ -180,7 +185,11 @@ func DueSoon(ctx context.Context, st *store.Store, now time.Time) (model.Deadlin
 func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, status Status, now time.Time) (Today, error) {
 	t := Today{GeneratedAt: model.FormatTime(now), Threshold: status.Threshold, Autopilot: status, Programs: []ProgramItem{}}
 	var err error
-	if t.Matches, err = TopMatches(ctx, st, model.FormatTime(now.Add(-matchWindow)), status.Threshold, matchLimit, true, now); err != nil {
+	since := model.FormatTime(now.Add(-matchWindow))
+	if t.Matches, err = TopMatches(ctx, st, since, status.Threshold, matchLimit, true, now); err != nil {
+		return t, err
+	}
+	if err = st.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+topMatchWhere(true), status.Threshold, since).Scan(&t.MatchTotal); err != nil {
 		return t, err
 	}
 	if t.Deadlines, err = DueSoon(ctx, st, now); err != nil {

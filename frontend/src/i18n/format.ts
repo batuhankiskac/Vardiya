@@ -38,11 +38,12 @@ export function fmtPercent(ratio: number, maxFraction = 0): string {
 const currencySymbols: Record<string, string> = { TRY: "₺", EUR: "€", USD: "$", GBP: "£" };
 
 /**
- * Whole amount with a currency symbol: "35.000 ₺" (tr, symbol after) /
- * "₺35,000" (en, symbol before). Unknown codes are written out ("35.000 CHF").
+ * Amount with a currency symbol: "35.000 ₺" (tr, symbol after) / "₺35,000"
+ * (en, symbol before), whole unless `opts` says otherwise. Unknown codes are
+ * written out ("35.000 CHF").
  */
-export function fmtCurrency(amount: number, currency: string): string {
-  const num = fmtNumber(amount, { maximumFractionDigits: 0 });
+export function fmtCurrency(amount: number, currency: string, opts: Intl.NumberFormatOptions = { maximumFractionDigits: 0 }): string {
+  const num = fmtNumber(amount, opts);
   const sym = currencySymbols[currency];
   if (!sym) return `${num} ${currency}`;
   return getLocale() === "tr" ? `${num} ${sym}` : `${sym}${num}`;

@@ -31,6 +31,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy, pending }:
   const t = useT();
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries((view.answers ?? []).map((a) => [a.key, a.text])));
   const baseline = useRef(JSON.stringify(texts));
+  const sent = useRef(baseline.current); // see LetterTab
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const seq = useRef(0);
@@ -38,12 +39,13 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy, pending }:
   useEffect(() => {
     const json = JSON.stringify(texts);
     pending.current = null;
-    if (json === baseline.current) return;
+    if (json === baseline.current && json === sent.current) return;
     const edits = Object.entries(texts).map(([key, text]) => ({ key, text }));
     const flush = () => ApplyService.SaveAnswers(jobId, edits);
     pending.current = flush;
     const timer = setTimeout(() => {
       const my = ++seq.current;
+      sent.current = json;
       setSaving(true);
       ApplyService.SaveAnswers(jobId, edits)
         .then((v) => {
