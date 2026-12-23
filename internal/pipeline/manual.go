@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
@@ -72,6 +73,9 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	return res, nil
 }
 
+// visitParams say where a visitor came from, not which page is shown.
+var visitParams = []string{"gclid", "fbclid", "msclkid", "trk", "trackingid", "refid", "gh_src", "lever-source"}
+
 // pageKey names one page: its address without the fragment and the parameters
 // that only say where the visitor came from.
 func pageKey(pageURL string) string {
@@ -82,7 +86,7 @@ func pageKey(pageURL string) string {
 	q := u.Query()
 	for k := range q {
 		switch l := strings.ToLower(k); {
-		case strings.HasPrefix(l, "utm_"), l == "gclid", l == "fbclid":
+		case strings.HasPrefix(l, "utm_"), slices.Contains(visitParams, l):
 			q.Del(k)
 		}
 	}
