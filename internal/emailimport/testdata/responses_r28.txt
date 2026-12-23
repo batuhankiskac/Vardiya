@@ -290,7 +290,7 @@ rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef mülakat puanınız yeterli olmad�
 rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef mülakat puanınız yetersiz kaldı.
 rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef yönetim kurulu adaylığınızı onaylamadı.
 rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef müdürümüz başvurunuzu onaylamadı.
-rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu pozisyonda şansınız olmadı. Kolay gelsin.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu pozisyonda şansınız olmadı. Yolunuz açık olsun.
 rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef teklifi başka adaya yaptık, başvurunuz için teşekkürler.
 rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon artık mevcut değil.
 rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef pozisyon artık aktif değildir.

@@ -112,7 +112,7 @@ var suspiciousRules = []rule{
 		[]string{"kayit ucreti", "kayit bedeli", "kayit masrafi", "basvuru ucreti", "basvuru bedeli", "dosya masrafi", "depozito", "on odeme", "teminat yatir", "teminat bedeli", "teminat ucreti", "kargo ucreti"}},
 	{regexp.MustCompile(`\b(para yatir\w*|odeme yapmaniz|banka hesabina yatir\w*|iban.{0,40}yatir\w*|kit satin al\w*|baslangic paketi (satin|al)\w*)\b`), "quality.sus.deposit",
 		[]string{"yatir", "odeme yapmaniz", "kit satin al", "baslangic paketi"}},
-	{regexp.MustCompile(`\b(registration fee|training fee|application fee|processing fee|admin fee|security deposit|(buy|buying|purchase|pay for|order|(pay|deposit|fee) (\S+ )?for) (a |the |your |our )?(\S+ )?starter kit|starter kit (fee|cost|deposit|is required|required)|pay for (your )?(own )?training|pay a (small )?fee|upfront (payment|fee|cost)|investment required|send us money|buy (your |your own )(equipment|laptop|kit))\b`), "quality.sus.upfront",
+	{regexp.MustCompile(`\b(registration fee|training fee|application fee|processing fee|admin fee|security deposit|(buy|buying|purchase|pay for|order|(pay|deposit|fee) (\S+ ){0,2}for) (a |the |your |our )?(\S+ )?starter kit|starter kit (fee|cost|deposit|is required|required)|pay for (your )?(own )?training|pay a (small )?fee|upfront (payment|fee|cost)|investment required|send us money|buy (your |your own )(equipment|laptop|kit))\b`), "quality.sus.upfront",
 		[]string{"registration fee", "training fee", "application fee", "processing fee", "admin fee", "security deposit", "starter kit", "pay for ", "pay a ", "upfront ", "investment required", "send us money", "buy "}},
 	// The words alone are a trade or a perk ("a holiday gift card").
 	{regexp.MustCompile(`\b(send|sending|buy|buying|purchase|forward|deposit)\b[^.!?,;\n]{0,60}\b(bitcoin|gift cards?|wire transfer|western union|moneygram)\b|\b(pay|paid|payment)\b[^.!?,;\n]{0,40}\b(by|in|with|via|through|using|as) (an? )?(\S+ )?(bitcoin|gift cards?|wire transfer|western union|moneygram)\b|\b(bitcoin|gift cards?|wire transfer|western union|moneygram)\b[^.!?\n]{0,60}\b(send|forward|codes)\b|\b(western union|moneygram) (ile|uzerinden)\b[^.!?\n]{0,40}\b(gonderin|gondermeniz|yatir\w*|odeyin|odemeniz)\b`), "quality.sus.upfront",
@@ -126,7 +126,12 @@ const statePays = `\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafi
 // A fee that is mentioned but not asked for: the employer pays it, or the
 // posting says that there is none. Each pattern is tied to the fee itself.
 var (
-	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(firma|sirket|isveren|kurum|tarafimiz)\w*\s+aittir|\bwe( will|'ll)?( also)? (cover|reimburse)\b|\b(we|company|employer)( will|'ll)?( also)? (pays?|covers?) (for )?(the|your|all|any)\b|\b(covered|paid|reimbursed|sponsored) by (the |our )?(company|employer|us|hospital|school|trust)\b|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
+	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(firma|sirket|isveren|kurum|tarafimiz)\w*\s+aittir|\b(covered|paid|reimbursed|sponsored) by (the |our )?(company|employer|us|hospital|school|trust)\b|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
+	// feeWePay, matched up to the name of the fee: "we pay for your ...", "we
+	// cover travel, uniform and ...". What else the employer pays says nothing.
+	feeWePay = regexp.MustCompile(`\b(we|company|employer)( will|'ll)?( also)? ((covers?|reimburses?)|pays?( for)? (the|your|all|any))( the (full )?costs? of)?( [^\s;,]+(,| and))*( [^\s;,]+){0,4}$`)
+	// feeWeCover, matched from the fee on: "the training fee, which we cover".
+	feeWeCover = regexp.MustCompile(`\bwe( will|'ll)?( also)? (cover|reimburse)\b`)
 	// duty, matched from the money word on: handling it is the work.
 	duty = regexp.MustCompile(`^(para yatirma\W+(ve |veya )?(para )?cekme|para yatirma (islemleri|talepleri)|depozito\w*( (ve|veya) \w+)? (islem|takib|iade(si|ler)|tahsil))`)
 	// dutyBefore, matched on the words before it: the second half of such a duty,
@@ -198,6 +203,7 @@ func asks(re *regexp.Regexp, text string) bool {
 			refused = !feeBut.MatchString(before[m[len(m)-1][1]:])
 		}
 		employer := !feeToThem.MatchString(own+clause) && (feeEmployer.MatchString(clause) || feeEmployer.MatchString(before+clause) ||
+			feeWePay.MatchString(text[start:loc[1]]) && !feeBut.MatchString(before) || feeWeCover.MatchString(clause) ||
 			feeState.MatchString(clause) || feeStateBefore.MatchString(before))
 		if duty.MatchString(text[loc[0]:]) || dutyBefore.MatchString(own) || rePaid.MatchString(text[loc[0]:loc[1]]) && payPaid.MatchString(own) {
 			continue
