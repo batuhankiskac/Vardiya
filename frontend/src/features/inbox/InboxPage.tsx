@@ -410,6 +410,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           const visibleStates = filter.states?.length ? filter.states : null;
           const stays = visibleStates ? visibleStates.includes(state) : state !== "hidden";
           jobs.patch(id, stays ? { userState: state } : null);
+          // The counts of the filters and of the saved views follow the list.
+          jobs.recount();
+          emitCommand("saved-searches-changed");
           setDetailVersion((v) => v + 1);
         })
         .catch((e) => toast(errText(e), "error"));

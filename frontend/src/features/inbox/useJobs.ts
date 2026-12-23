@@ -18,6 +18,8 @@ export interface JobsState {
   reload: () => void;
   /** Optimistically patch or drop rows after a user-state change. */
   patch: (id: number, change: Partial<model.JobSummary> | null) => void;
+  /** Fetch only the counts beside the list again. */
+  recount: () => void;
 }
 
 /**
@@ -96,5 +98,14 @@ export function useJobs(filter: model.JobFilter): JobsState {
     if (change === null) setTotal((t) => Math.max(0, t - 1));
   }, []);
 
-  return { items, total, facets, loading, error, loadMore, reload, patch };
+  const counting = useRef(0);
+  const recount = useCallback(() => {
+    const my = seq.current;
+    const mine = ++counting.current;
+    JobService.ListJobs(filter, { offset: 0, limit: 1 })
+      .then((res) => my === seq.current && mine === counting.current && setFacets(res.facets))
+      .catch(() => {});
+  }, [filter]);
+
+  return { items, total, facets, loading, error, loadMore, reload, patch, recount };
 }

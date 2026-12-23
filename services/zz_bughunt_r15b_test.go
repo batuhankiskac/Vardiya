@@ -843,9 +843,14 @@ func TestBughuntR15BChaos(t *testing.T) {
 			_, err = w.saved.List(bg)
 			check("views", err)
 			check("del", w.saved.Delete(bg, v.ID))
+			merged := func() (n int) {
+				_ = w.st.DB().QueryRow(`SELECT COUNT(*) FROM job_merges`).Scan(&n)
+				return n
+			}
+			hidden := merged() // merged copies are not in the CSV
 			n, err := w.st.JobsCSV(bg, io.Discard)
 			check("csv", err)
-			if err == nil && n < 40 {
+			if err == nil && n+hidden+merged() < 40 {
 				t.Errorf("seed %d: csv %d rows", seed, n)
 			}
 			if r.Intn(5) == 0 {

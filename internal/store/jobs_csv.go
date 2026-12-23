@@ -31,7 +31,8 @@ func csvSafe(v string) string {
 // csvBatchSize bounds how many export rows are held in memory at once.
 const csvBatchSize = 500
 
-// JobsCSV writes every job as UTF-8 CSV with an Excel-friendly BOM, a header
+// JobsCSV writes every job (a merged copy is shown through the job it was
+// merged into) as UTF-8 CSV with an Excel-friendly BOM, a header
 // row and encoding/csv quoting. Untrusted string cells are formula-safe.
 // Rows are ordered by id so exports are deterministic.
 //
@@ -78,9 +79,9 @@ func (s *Store) JobsCSV(ctx context.Context, w io.Writer) (int, error) {
 func (s *Store) jobsCSVBatch(ctx context.Context, after int64) (recs [][]string, lastID int64, err error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, title, company, company_slug, source, url, apply_url,
 		city, country, remote, employment_type, seniority, role_category, language,
-		posted_at, deadline_at, first_seen_at, last_seen_at, closed, user_state,
-		COALESCE(match_score, 0), match_status, notes
-		FROM jobs WHERE id > ? ORDER BY id LIMIT ?`, after, csvBatchSize)
+		posted_at, COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), deadline_at),
+		first_seen_at, last_seen_at, closed, user_state, COALESCE(match_score, 0), match_status, notes
+		FROM jobs WHERE id > ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY id LIMIT ?`, after, csvBatchSize)
 	if err != nil {
 		return nil, 0, err
 	}

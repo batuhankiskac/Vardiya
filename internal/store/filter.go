@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -31,22 +34,30 @@ const (
 
 // FTSQuery turns free user text into a safe FTS5 MATCH expression: every
 // word is folded, quoted (so FTS operators in user input are inert) and
-// prefix-matched; words are ANDed. Returns "" when there is nothing to match.
+// prefix-matched; words are ANDed. Letters joined by "&" ("H&M", "R&D") are
+// one phrase: apart they would match nearly every posting. Returns "" when
+// there is nothing to match.
 func FTSQuery(q string) string {
-	words := strings.Fields(textnorm.Key(q))
-	if len(words) == 0 {
-		return ""
-	}
-	parts := make([]string, 0, len(words))
-	for _, w := range words {
-		parts = append(parts, `"`+strings.ReplaceAll(w, `"`, `""`)+`"*`)
+	var parts []string
+	for _, w := range strings.Fields(q) {
+		words := strings.Fields(textnorm.Key(w))
+		if strings.Contains(w, "&") && slices.ContainsFunc(words, func(s string) bool { return utf8.RuneCountInString(s) == 1 }) {
+			words = []string{strings.Join(words, " ")}
+		}
+		for _, k := range words {
+			parts = append(parts, `"`+k+`"*`)
+		}
 	}
 	return strings.Join(parts, " ")
 }
 
+// reInitials finds "H & M": two single letters around a spaced "&".
+var reInitials = regexp.MustCompile(`(^|\s)(\pL)\s+&\s+(\pL)(\s|$)`)
+
 // splitSigned takes the words that end in "+" or "#" ("C++", "C#") out of a
 // query. The full-text index drops these signs, so they are matched as text.
 func splitSigned(q string) (words string, signed []string) {
+	q = reInitials.ReplaceAllString(q, "$1$2&$3$4")
 	var rest, signs []string
 	for _, w := range strings.FieldsFunc(textnorm.Fold(q), func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("/,;|", r) }) {
 		if !strings.ContainsFunc(w, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
