@@ -675,7 +675,7 @@
 | AU-16 | autopilot.go extract | STATE | Postings too old to be scored were still read by a paid call | fixed (medium) | internal/autopilot/zz_bughunt_r29B_test.go |
 | PT-9 | pdftext.go viaGo | BND | CVs made with LibreOffice and read without pdftotext (usual on macOS and Windows) lost one letter per font, so every "t" could be gone. The extra glyph is found by its position now | fixed (high) | internal/pdftext/zz_bughunt_r29C_test.go |
 | PT-10 | pdftext.go viaGo | BND | Table cells and right-aligned text ran together ("İngilizceB2") | fixed (medium) | internal/pdftext/zz_bughunt_r29C_test.go |
-| PT-11 | pdftext.go viaGo | BND | Simple fonts with an Encoding dictionary (Type 3 fonts of Chrome) are read as garbage without pdftotext; needs a decoder of our own | open (low) | seen in a page footer |
+| PT-11 | pdftext.go viaGo | BND | Simple fonts with an Encoding dictionary (Type 3 fonts of Chrome) are read as garbage without pdftotext; needs a decoder of our own | fixed in round 30 (high) | the whole text of CVs that Chrome saves with web fonts; internal/pdftext/zz_bughunt_r30B_test.go |
 | DX-7 | doctext.go docxBody | BND | Word's header tab and text boxes glued words, so the import lost the name | fixed (medium) | internal/doctext/zz_bughunt_r29C_test.go |
 | DX-8 | doctext.go docxBody | BND | A "Strict Open XML" file gave no text | fixed (low) | internal/doctext/zz_bughunt_r29C_test.go |
 | PR-7 | profile importcv.go | STATE | A second degree at the same school was "already in the profile" | fixed (medium) | internal/profile/zz_bughunt_r29C_test.go |
@@ -699,6 +699,28 @@
 | FE-107 | CommandPalette.tsx | STATE | Tab and Enter ran another item than the focused one | fixed (low) | real app in server mode, before and after |
 | FE-108 | DataSection.tsx | ERR | A failed backup's error was shown in the reset dialog | fixed (low) | real app in server mode, before and after |
 | FE-109 | SettingsPage.tsx, ProgramDetail.tsx | BND | Costs and grades without the number format of the language | fixed (low) | real app in server mode, before and after |
+| SR-36 | sources himalayas.go, feed.go | BND | The pay period of Himalayas was ignored: monthly pay was read as yearly, weekly as monthly | fixed (medium) | internal/sources/zz_bughunt_r30C_test.go; period names other than "annual" assumed |
+| CO-38 | collect.go fetchOne | BND | With a country filter only the first place of an opening counted: "Singapore / Ankara, Türkiye" was dropped on every run | fixed (medium) | internal/collect/zz_bughunt_r30C_test.go |
+| SR-37 | sources recruitee.go | CONTRACT | Further cities of an offer were never shown, so the city filter hid it | fixed (medium) | internal/sources/zz_bughunt_r30C_test.go |
+| SR-38 | sources remoteok.go | ERR | An answer without postings counted as a good empty fetch (class of SR-17) | fixed (low) | internal/sources/zz_bughunt_r30C_test.go |
+| CO-39 | collect normalize.go | BND | HTML entities stayed in title, company and place ("R&#038;D"), missed keywords and made a second job (class of WF-17) | fixed (low) | internal/collect/zz_bughunt_r30C_test.go |
+| SR-39 | sources wholeday.go | BND | A midnight deadline with a space before the offset ended a day early (rest of SR-27) | fixed (low) | internal/sources/zz_bughunt_r30C_test.go |
+| SV-25 | services sources_manage.go AddCompany | CONTRACT | A board of the curated list could be added again, so every job came twice | fixed (low) | services/zz_bughunt_r30C_test.go |
+| EM-110 | response.go reDetail, reSoftNo, reGoesOn | BND | From EM-109 and EM-99: plain rejections gave nothing beside a detail ("saat 14.00 mülakatınızın sonucu olumsuzdur", "does not include the certificate, so we cannot consider you", a farewell with a link). A plain no to the reader wins over a detail (reAnyway) | fixed (high) | internal/emailimport/testdata/responses_r30.txt, zz_bughunt_r30A_test.go |
+| EM-111 | response.go reSoftNo, reDetail | BND | From EM-99: delays ("more applications than expected", "until we receive your documents") were rejections | fixed (medium) | internal/emailimport/testdata/responses_r30.txt, zz_bughunt_r30A_test.go |
+| EM-112 | response.go reFarewell | BND | From EM-99: "Kolay gelsin" at the end of a practical mail made a rejection | fixed (medium) | internal/emailimport/testdata/responses_r30.txt, zz_bughunt_r30A_test.go |
+| QU-29 | quality.go feeEmployer | BND | From QU-28: a fee warning was lost when the employer pays something else in the same sentence | fixed (medium) | internal/quality/zz_bughunt_r30A_test.go |
+| PT-12 | pdftext.go | BND | CVs of pdfLaTeX have no space glyphs: without pdftotext all words ran together. The new walker (walk.go, font.go) keeps the pen position itself | fixed (high) | internal/pdftext/zz_bughunt_r30B_test.go; about 40 PDFs of 12 makers compared with pdftotext |
+| PT-13 | pdftext.go | BND | Letters in a second font were split off ("Ayş e Yı ldı rı m"); partly from PT-10 | fixed (medium) | internal/pdftext/zz_bughunt_r30B_test.go; about 40 PDFs of 12 makers compared with pdftotext |
+| PT-14 | pdftext.go | BND | Text in form XObjects (opacity in Chrome, MuPDF) was not read | fixed (medium) | internal/pdftext/zz_bughunt_r30B_test.go; about 40 PDFs of 12 makers compared with pdftotext |
+| PT-15 | pdftext.go | BND | ActualText was ignored, so "+90" and "10:56" in the font Inter became private-use characters | fixed (low) | internal/pdftext/zz_bughunt_r30B_test.go; about 40 PDFs of 12 makers compared with pdftotext |
+| PT-16 | pdftext.go | BND | Content streams without a final newline misplaced the text after them | fixed (low) | internal/pdftext/zz_bughunt_r30B_test.go; about 40 PDFs of 12 makers compared with pdftotext |
+| FE-110 | profile sections.tsx | STATE | Career stage back to automatic kept the wanted levels of the old stage | fixed (low) | read, not run |
+| TR-2 | tracker ics.go | BND | A time that is midnight UTC (16:00 in Los Angeles) was exported as an all-day event, on the next day in the US; a date without a time became an event at 00:00 | fixed (medium) | internal/tracker/zz_bughunt_r30D_test.go |
+| ST-44 | store jobs_csv.go | STATE | The CSV had the posting's deadline although the user had set another (class of ST-31) | fixed (low) | internal/store/zz_bughunt_r30D_test.go |
+| ST-45 | store jobs_csv.go | STATE | Merged copies were exported as separate jobs (class of ST-3) | fixed (low) | internal/store/zz_bughunt_r30D_test.go |
+| ST-46 | store filter.go FTSQuery | BND | A search for "H&M" or "R&D" matched nearly every posting | fixed (low) | internal/store/zz_bughunt_r30D_test.go |
+| FE-111 | inbox useJobs.ts, InboxPage.tsx | STATE | Filter counts and saved views kept the old numbers after jobs were hidden | fixed (low) | real app in server mode, before and after |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -772,6 +794,7 @@
 | `(?i)` on text with Turkish "İ" or "I", which it does not fold | 1 (extract.go); the other patterns name both letters or are header words nobody capitalises | test the text also in Turkish lower case |
 | A rule made narrower to stop false hits loses the plain cases it had | 5 in round 28 (mail, pay, fee rules) | compare old and new rule on a fresh corpus before a commit; testdata/responses_r28.txt |
 | A list of alternatives in one requirement read as one value | 6 (match filters: languages, class years, degrees, countries) | internal/match/zz_bughunt_r28B_test.go |
+| Letters taken for something else by their value instead of their position (phantom glyph of the PDF reader) | reader replaced | internal/pdftext/walk.go; compare with pdftotext on files of real makers |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -840,6 +863,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 27 | diffs of round 26 and PR 4; collect limiter and scheduler, declarative sources, iskur, kariyerkapisi, profile queries; mail, pay and fee rules on 235 mails, 115 pay and 42 fee texts; WF-19 | 26 | 25 (WF-19 included) | 1 | 2 high, 13 medium | 3 reviewers + main |
 | 28 | round 27 diff (460 mails, 67 pay and 60 fee texts against main), import, extraction, match filters and engine, mail plumbing, store upsert and merge; today, applications, insights, tracker, saved and sources screens | 45 | 44 | 1 | 2 high (both from round 27), 19 medium | 4 reviewers + main |
 | 29 | round 28 diff (231 mails, 175 filter strings, 60 pay and 48 fee texts against main and round 27), autopilot, llm, backup, remind, main.go; CV import, PDF and DOCX readers, apply, interview, programs; inbox, profile, settings, programs, wizard, palette | 37 | 36 | 0 (1 open, low) | 2 high (1 from round 28), 16 medium | 4 reviewers + main |
+| 30 | round 29 diff (261 mails, 136 filter strings, 40 pay and 46 fee texts; about 40 PDFs), all source adapters, collect, youthall, programme list; store lists, insights, quality scan, tracker, update; whole journeys in the real app; PT-11 | 23 | 23 | 0 | 3 high (1 from rounds 28 and 29), 9 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
