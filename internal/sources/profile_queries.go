@@ -16,21 +16,21 @@ const (
 // deterministic.
 //
 //   - With roles and at most two cities each role is searched per city
-//     ("hemşire İstanbul"); with more cities the roles are searched alone
-//     (the city is applied later by the matcher).
+//     ("hemşire İstanbul"); with more cities, or more phrases than the cap,
+//     the roles are searched alone (the city is applied later by the matcher).
 //   - With only cities each city is searched alone (newest postings there).
 //   - With neither it returns nil, so the adapter's generic default applies.
 //
 // Duplicates (case/diacritic-insensitive) and blanks are dropped and the
 // result is capped at maxProfileQueries to keep a run polite.
 func QueriesFromProfile(targetRoles, cities []string) []string {
-	roles, cities := cleanList(targetRoles), cleanList(cities)
+	roles, cities := dedupeFolded(cleanList(targetRoles)), dedupeFolded(cleanList(cities))
 	if len(cities) > maxProfileCities {
 		cities = cities[:maxProfileCities]
 	}
 	var out []string
 	switch {
-	case len(roles) > 0 && len(cities) > 0 && len(cities) <= 2:
+	case len(roles) > 0 && (len(cities) == 1 || len(cities) == 2 && 2*len(roles) <= maxProfileQueries):
 		for _, r := range roles {
 			for _, c := range cities {
 				out = append(out, r+" "+c)

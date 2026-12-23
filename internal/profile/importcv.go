@@ -232,12 +232,13 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	// named: a word of the value stands in the CV, perhaps with an ending. The
 	// quote alone proves nothing about the other fields of an entry.
 	named := func(v string) bool {
-		for _, w := range strings.Fields(textnorm.Key(v)) {
-			if (len([]rune(w)) >= 3 || w == textnorm.Key(v)) && strings.Contains(hay, " "+w) {
+		k := textnorm.Key(v)
+		for _, w := range strings.Fields(k) {
+			if len([]rune(w)) >= 3 && strings.Contains(hay, " "+w) {
 				return true
 			}
 		}
-		return false
+		return k != "" && strings.Contains(hay, " "+k) // "3M", "H&M", "UX/UI"
 	}
 	str := func(s *string) string {
 		if s == nil {

@@ -55,7 +55,7 @@ func (s *UpdateService) ServiceStartup(ctx context.Context, _ application.Servic
 			return
 		}
 		if v, err := s.store.GetSetting(ctx, settingUpdateLast); err == nil {
-			if t, err := time.Parse(time.RFC3339, v); err == nil && time.Since(t) < updateInterval {
+			if t, err := time.Parse(time.RFC3339, v); err == nil && time.Since(t).Abs() < updateInterval {
 				return
 			}
 		}

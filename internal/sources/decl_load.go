@@ -32,6 +32,23 @@ type DeclEntry struct {
 	Name   string `json:"name"`
 	Error  string `json:"error"`
 	Def    *Def   `json:"-"`
+
+	raw    []byte // of a file that could not be parsed
+	reason error  // any other error
+}
+
+// message is Error in the current language: the files are read before the
+// language is known, and the user can change it.
+func (e DeclEntry) message() string {
+	if e.reason != nil {
+		return e.reason.Error()
+	}
+	if e.Error != "" {
+		if _, err := ParseDef(e.raw); err != nil {
+			return err.Error()
+		}
+	}
+	return e.Error
 }
 
 // DeclCatalog is everything found at startup. A broken file never stops the
@@ -60,7 +77,9 @@ func LoadDeclared(bundled fs.FS, userDir string) *DeclCatalog {
 		var d *Def
 		err := readErr
 		if err == nil {
-			d, err = ParseDef(b)
+			if d, err = ParseDef(b); err != nil {
+				e.raw = b
+			}
 		}
 		if err == nil {
 			if prev, dup := seen[d.ID]; dup {
@@ -69,6 +88,9 @@ func LoadDeclared(bundled fs.FS, userDir string) *DeclCatalog {
 		}
 		if err != nil {
 			e.Error = err.Error()
+			if e.raw == nil {
+				e.reason = err
+			}
 		} else {
 			e.Def, e.ID, e.Name = d, d.ID, d.Name
 			seen[d.ID] = file
@@ -156,4 +178,13 @@ func (c *DeclCatalog) Lookup(slug string) (DeclEntry, bool) {
 		}
 	}
 	return DeclEntry{}, false
+}
+
+// List returns the entries with their errors in the current UI language.
+func (c *DeclCatalog) List() []DeclEntry {
+	out := append([]DeclEntry{}, c.Entries...)
+	for i := range out {
+		out[i].Error = out[i].message()
+	}
+	return out
 }

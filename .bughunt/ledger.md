@@ -591,8 +591,33 @@
 | CO-33 | collect.go | ERR | The check for postings that all have the same id left out feeds, which then closed their own jobs | fixed (medium) | internal/sources/zz_bughunt_r26_test.go |
 | EM-91 | emailimport mime.go decodeHeader | BND | A header that names UTF-8 and holds other bytes gave invalid text (found by fuzzing) | fixed (low) | internal/emailimport/zz_bughunt_r26_test.go |
 | FE-84 | ExportTab.tsx | STATE | From FE-82: a result that arrived after the CV had changed was still shown | fixed (low) | real app in server mode with a delayed answer |
-| WF-19 | webfetch jsonld.go, decl_fetch.go, collect HTMLToText | BND | Only the first place of a JSON-LD posting is kept and an address in plain text is not read; Atom content of type xhtml is empty; words are joined across hr, main, summary and center | open (low) | reproduced, not fixed |
+| WF-19 | webfetch jsonld.go, decl_fetch.go, collect HTMLToText | BND | Only the first place of a JSON-LD posting is kept and an address in plain text is not read; Atom content of type xhtml is empty; words are joined across hr, main, summary and center | fixed (low) | zz_bughunt_r27a_test.go in webfetch and collect, zz_bughunt_r27a2_test.go in sources |
 | R26-a | autopilot.go syncExtraction | CONC | The daily limit is exceeded through refunds of jobs the autopilot did not queue | rejected | not reachable in the normal flow; only a very short race is left |
+| PR-6 | profile importcv.go named | BND | Import dropped every employer whose name has no word of three letters (H&M, D&R, AT&T), and such roles (from PR-5 of round 26) | fixed (medium) | internal/profile/zz_bughunt_r27a_test.go |
+| AP-46 | apply engine.go Generate | STATE | From AP-44: a package made again in the other language kept the old letter and answers when their calls failed | fixed (low) | internal/apply/zz_bughunt_r27a_test.go |
+| WF-20 | webfetch jsonld.go | BND | Missed siblings of WF-17: places, course and organiser names kept their HTML entities ("&#304;stanbul"), so the city was unknown | fixed (medium) | internal/webfetch/zz_bughunt_r27a_test.go |
+| SR-31 | sources lever.go | BND | A pay range with one end ("50000–0") was not read at all | fixed (low) | internal/sources/zz_bughunt_r27a_test.go |
+| CO-34 | collect scheduler.go | STATE | The refresh interval was measured on the monotonic clock, which stops while the computer sleeps: a refresh due overnight came hours late | fixed (medium) | internal/collect/zz_bughunt_r27b_test.go; sleep simulated, not run on a Mac |
+| CO-35 | collect scheduler.go, collect.go, services data.go, update.go, onboarding.go | STATE | A "last run" saved while the clock was wrong (in the future) stopped refresh, Remotive, backup and update checks until that date | fixed (low) | zz_bughunt_r27b_test.go in collect and services; update.go and onboarding.go without a test of their own |
+| SR-32 | sources profile_queries.go | BND | With two cities the fourth and later target roles were never searched | fixed (medium) | internal/sources/zz_bughunt_r27b_test.go |
+| SR-33 | sources decl_load.go, services sources_custom.go | STATE | Errors of broken source files were always shown in Turkish | fixed (low) | internal/sources/zz_bughunt_r27b_test.go |
+| WF-21 | webfetch robots.go | CONTRACT | Only the first of several groups for the same agent counted, so a Disallow in the second was ignored | fixed (low) | internal/webfetch/zz_bughunt_r27b_test.go |
+| CO-36 | collect normalize.go, store migration 1237 | STATE | All calls of one public body with the same general title were one job on Kariyer Kapısı: a new call inherited "hidden" or "applied" (class of CO-7) | fixed (medium) | internal/collect and internal/store zz_bughunt_r27C_test.go |
+| SR-34 | sources kariyerkapisi.go | BND | Table cells and list items ran together; a midnight deadline showed "00:00" in the summary | fixed (low) | internal/sources/zz_bughunt_r27C_test.go; hand-written BBCode |
+| SR-35 | sources greenhouse.go, secretcv.go, collect normalize.go | BND | "Kısmi süreli", "Tam süreli", and on label-only sources every Turkish job type, were unknown | fixed (low) | internal/sources/zz_bughunt_r27C_test.go |
+| EM-92 | response.go | BND | "Unfortunately" about something practical (a room, a postcode, an attachment, an out-of-office reply) marked the job rejected. The sentence itself must now say no (reSoftNo) | fixed (high) | internal/emailimport/testdata/responses_r27.txt (202 lines), zz_bughunt_r27d_test.go |
+| EM-93 | response.go | BND | An offer with "otherwise the position will be offered to another candidate" marked the job rejected | fixed (high) | internal/emailimport/testdata/responses_r27.txt (202 lines), zz_bughunt_r27d_test.go |
+| EM-94 | response.go | BND | Somebody else's offer became an offer to the reader | fixed (medium) | internal/emailimport/testdata/responses_r27.txt (202 lines), zz_bughunt_r27d_test.go |
+| EM-95 | response.go | BND | "Has not been rejected", "your photo was rejected", "if you are not selected we will let you know" and similar were rejections | fixed (medium) | internal/emailimport/testdata/responses_r27.txt (202 lines), zz_bughunt_r27d_test.go |
+| EM-96 | response.go | BND | Letters of a bank, shop or operator to its customer, and career newsletters, moved the job | fixed (medium) | internal/emailimport/testdata/responses_r27.txt (202 lines), zz_bughunt_r27d_test.go |
+| EM-97 | response.go | BND | "Not yet able to confirm your second interview" became an interview | fixed (low) | internal/emailimport/testdata/responses_r27.txt (202 lines), zz_bughunt_r27d_test.go |
+| EM-98 | response.go companyHints, services email.go | STATE | A mail of company A moved the job of company B that its text only mentioned | fixed (medium) | services/zz_bughunt_r27d_test.go |
+| SA-43 | salary.go | BND | Hourly and daily pay in other words ("saat başı", "günde", "pd") was read as monthly | fixed (medium) | internal/salary/testdata/pay.txt; migration 1238 reads stored texts again |
+| SA-44 | salary.go | BND | Pay per piece (parcel, visit, mile) became monthly or hourly pay | fixed (medium) | internal/salary/testdata/pay.txt |
+| SA-45 | salary.go | BND | "47 bin 500 TL" was read as 500 TL | fixed (medium) | internal/salary/testdata/pay.txt |
+| SA-46 | salary.go | BND | Fortnightly pay became monthly; "2 asgari ücret" and "%20 fazlası" one minimum wage | fixed (low) | internal/salary/testdata/pay.txt |
+| QU-26 | quality.go | BND | Honest postings (the employer pays the fee, a starter kit is given, cashier duties) were flagged as suspicious | fixed (medium) | internal/quality/zz_bughunt_r27d_test.go |
+| R27-a | iskur.go, collect limiter, youthall, tracker, remind, update, typst, insights plan and salary, services onboarding, data, programs | STATE, CONC | Read completely; a user YAML that panics, limiter races, partial results that close jobs, a 429 that blocks other sources were looked for | rejected: nothing found | - |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -659,6 +684,10 @@
 | Agent CLI started with its default tools | 5 (codex, copilot, qwen, gemini, opencode in round 20) | every adapter names what is left or switches all off; a new adapter needs the same test |
 | Looking for "intern" inside a word | 3 (form answers, two label readers) | whole words, or take out international/internal first |
 | A quote that is found proves the whole entry | 4 (school, employer, certificate, licence) | each field that is copied must itself be in the source |
+| Duration taken with the monotonic clock over a possible sleep | 1 | compare times after Round(0), or times read from the database |
+| "Last run" in the future counts as recent | 5 | a negative age is not recent |
+| A check by "a word of three letters" drops names made of short words | 1 | fall back to the whole phrase |
+| A soft word ("unfortunately") plus a topic word taken for a decision | 1 rule inverted | the sentence must say no by itself; testdata/responses_r27.txt |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -720,6 +749,11 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 - not read: decl_load.go, profile_queries.go, the limiter and scheduler of collect; iskur.go and kariyerkapisi.go only in part
 - SEC-7, SEC-16 and PR-1 were settled after round 26; open and low: WF-19 and one mail finding of round 22
 - not checked: macOS, Windows, real accounts of the command-line providers, a real mailbox
+
+### Fifth hunt (2026-12-23, from c1ed93b)
+| round | units | findings | confirmed | rejected | medium or higher | approx cost |
+|---|---|---|---|---|---|---|
+| 27 | diffs of round 26 and PR 4; collect limiter and scheduler, declarative sources, iskur, kariyerkapisi, profile queries; mail, pay and fee rules on 235 mails, 115 pay and 42 fee texts; WF-19 | 26 | 25 (WF-19 included) | 1 | 2 high, 13 medium | 3 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

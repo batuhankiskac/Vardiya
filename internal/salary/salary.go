@@ -106,8 +106,8 @@ var (
 	reNet   = regexp.MustCompile(`\bnet\b|\bnetto\b`)
 	reGross = regexp.MustCompile(`\bbrut\b|\bgross\b`)
 
-	reHour  = regexp.MustCompile(`saatlik|\bsaat ucreti|\bsaati\s+(net\s+)?\d[\d.,-]*\s*(tl|₺|lira)|/\s*(hr|h|hour|saat)\b|per hour|an hour|hourly|\bph\b`)
-	reDay   = regexp.MustCompile(`gunluk|/\s*(day|gun)\b|per day|\ba day\b|\bday rate|daily|yevmiye`)
+	reHour  = regexp.MustCompile(`saatlik|\bsaat(i|lik)? ucreti|\bsaat basi(na)?\b|\bsaatine\b|/\s*ders saati\b|\bsaati\s+(net\s+)?\d[\d.,-]*\s*(tl|₺|lira)|/\s*(hr|h|hour|saat)\b|per hour|an hour|hourly|\bph\b`)
+	reDay   = regexp.MustCompile(`gunluk|/\s*(day|gun)\b|per day|\ba day\b|\bday rate|daily|yevmiye|\bp/?d\b|\bgun basi(na)?\b|\bgunlugu\b|\bgunde\s+(net\s+)?\d[\d.,]*\s*(tl|₺|lira)`)
 	reYear  = regexp.MustCompile(`yillik|/\s*(yr|year|yil)\b|per year|\ba year\b|annual|annum|yearly|yilda|\bp\.?a\.?\b`)
 	reWeek  = regexp.MustCompile(`haftalik|/\s*(week|wk|w|hafta)\b|per week|a week|weekly|\bp/?w\b`)
 	reMonth = regexp.MustCompile(`aylik|/\s*(mo|month|ay)\b|per month|monthly|a month`)
@@ -144,7 +144,19 @@ var (
 	// reDirect: only a currency or net/gross stands between amount and word.
 	reDirect = regexp.MustCompile(`^\s*((₺|\$|€|£|tl|try|lira|eur|euro|usd|gbp|net|brut|gross)\s*)*$`)
 
-	reAsgari  = regexp.MustCompile(`asgari`)
+	// rePieceAfter, rePieceBefore: pay per piece ("paket başı 60 TL", "$0.65 per
+	// mile") says nothing about a month or an hour.
+	rePieceAfter  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(((per|an?|each)\s+|/\s*)(mile|visit|session|article|word|piece|delivery|drop|lesson|class|shift|unit|parcel)\b|/?\s*(paket|parca|teslimat|sefer|seans|siparis|kargo) bas)`)
+	rePieceBefore = regexp.MustCompile(`\b(paket|parca|teslimat|sefer|seans|siparis|kargo) basi(na)?\s*(ucret\w*|kazanc\w*)?\s*[:=]?\s*(net\s+)?₺?\s*$`)
+	// reBinRest: "47 bin 500 TL" is one number.
+	reBinRest = regexp.MustCompile(`\b(\d{1,3}) ?bin (\d{3})\b`)
+	// reTwoWeeks: a period we do not know.
+	reTwoWeeks = regexp.MustCompile(`\bbi-?\s?weekly|\bfortnight|every (two|2|other) weeks?`)
+
+	reAsgari = regexp.MustCompile(`asgari`)
+	// reAbove: "asgari ücretin %20 fazlası"; reWages: "2 asgari ücret".
+	reAbove   = regexp.MustCompile(`asgari ucret\w*\s+(?:yuzde\s+|%\s?)(\d{1,2})\s*(?:fazla|ust|uzeri)`)
+	reWages   = regexp.MustCompile(`(?:^|\s)(\d(?:[.,]5)?)\s+(?:net\s+)?asgari ucret`)
 	reKat     = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(?:kat\w*|x\b)`)
 	reCapPre  = regexp.MustCompile(`(up to|en fazla|maksimum|max\.?|maximum)\W{0,3}$`)
 	reCapPost = regexp.MustCompile(`^\W{0,6}(tl|₺|try|usd|eur|\$|€)?\W{0,3}(ye|ya|e|a)?\W{0,2}(kadar|varan)\b`)
@@ -195,12 +207,22 @@ func Parse(text string) (Result, bool) {
 		f = reSpaceNum.ReplaceAllStringFunc(f, func(s string) string { return strings.Join(strings.Fields(s), "") })
 	}
 
+	f = reBinRest.ReplaceAllString(f, "$1$2")
+
 	// "asgari ücret" (minimum wage), optionally "2 kat". Only when the text
 	// carries no explicit currency amount of its own.
 	if reAsgari.MatchString(f) && !hasCur {
 		factor := 1.0
 		if m := reKat.FindStringSubmatch(f); m != nil {
 			if v, ok := parseNum(m[1]); ok && v > 0 && v <= 10 {
+				factor = v
+			}
+		} else if m := reAbove.FindStringSubmatch(f); m != nil {
+			if v, ok := parseNum(m[1]); ok {
+				factor = 1 + v/100
+			}
+		} else if m := reWages.FindStringSubmatch(f); m != nil {
+			if v, ok := parseNum(m[1]); ok && v > 0 {
 				factor = v
 			}
 		}
@@ -263,6 +285,9 @@ func Parse(text string) (Result, bool) {
 	}
 	if period == "" {
 		period = guessPeriod(cur, (lo+hi)/2)
+		if period == Month && cur != TRY && reTwoWeeks.MatchString(f) {
+			return Result{}, false // "$2,885 bi-weekly"
+		}
 	}
 	return Result{Min: round2(lo), Max: round2(hi), Currency: cur, Period: period, Net: net}, true
 }
@@ -511,6 +536,7 @@ type numTok struct {
 
 func numberTokens(f, cur string) []numTok {
 	var out []numTok
+	piece := -1 // the end of the last amount that is paid per piece
 	for _, m := range reNum.FindAllStringSubmatchIndex(f, -1) {
 		raw, ok := parseNum(f[m[2]:m[3]])
 		if !ok {
@@ -532,6 +558,17 @@ func numberTokens(f, cur string) []numTok {
 			if t.mult == 1e6 && (cur != TRY || t.value >= 5e7) {
 				continue // funding, a budget or a turnover: "$30 million"
 			}
+		}
+		if rePieceBefore.MatchString(f[:t.start]) || piece >= 0 && isRangeJoin(f[piece:t.start]) {
+			piece = t.end
+			continue
+		}
+		if rePieceAfter.MatchString(f[t.end:]) {
+			piece = t.end
+			if n := len(out); n > 0 && isRangeJoin(f[out[n-1].end:t.start]) {
+				out = out[:n-1] // "£40 - £60 per visit"
+			}
+			continue
 		}
 		out = append(out, t)
 	}

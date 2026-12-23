@@ -44,7 +44,7 @@ func AutoBackupDue(last string, hours int, now time.Time) bool {
 		return false
 	}
 	t := model.ParseTime(last)
-	if t.IsZero() {
+	if t.IsZero() || t.After(now) { // in the future: saved while the clock was wrong
 		return true
 	}
 	return !now.Before(t.Add(time.Duration(hours) * time.Hour))

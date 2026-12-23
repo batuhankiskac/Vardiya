@@ -471,9 +471,9 @@ func turkishEmploymentHint(s string) model.EmploymentType {
 		return model.EmploymentUnknown
 	case strings.Contains(k, "staj") || strings.Contains(k, "intern") || strings.Contains(k, "trainee"):
 		return model.EmploymentInternship
-	case strings.Contains(k, "tam zamanli") || strings.Contains(k, "full time") || strings.Contains(k, "fulltime"):
+	case strings.Contains(k, "tam zamanli") || strings.Contains(k, "tam sureli") || strings.Contains(k, "full time") || strings.Contains(k, "fulltime"):
 		return model.EmploymentFullTime
-	case strings.Contains(k, "yari zamanli") || strings.Contains(k, "part time") || strings.Contains(k, "parttime"):
+	case strings.Contains(k, "yari zamanli") || strings.Contains(k, "kismi zamanli") || strings.Contains(k, "kismi sureli") || strings.Contains(k, "part time") || strings.Contains(k, "parttime"):
 		return model.EmploymentPartTime
 	case strings.Contains(k, "sozlesmeli") || strings.Contains(k, "contract") || strings.Contains(k, "temporary") || strings.Contains(k, "gecici"):
 		return model.EmploymentContract

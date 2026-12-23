@@ -140,8 +140,10 @@ func (c *Collector) FetchAll(ctx context.Context) (model.FetchProgress, error) {
 	for _, co := range all {
 		if gap := sources.MinGap(co.ATS); gap > 0 {
 			if last, _ := c.store.LastSuccess(ctx, co.Slug); last != "" {
-				if t, err := time.Parse(model.TimeFormat, last); err == nil && c.now().Sub(t) < gap {
-					continue
+				if t, err := time.Parse(model.TimeFormat, last); err == nil {
+					if ago := c.now().Sub(t); ago >= 0 && ago < gap { // below 0: saved while the clock was wrong
+						continue
+					}
 				}
 			}
 		}

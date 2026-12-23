@@ -423,11 +423,11 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
 		if old, err := rowToApp(row); err == nil {
 			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
-			// What could not be written again stays.
-			if letterErr != nil {
+			// What could not be written again stays, unless it is in another language.
+			if letterErr != nil && old.Lang == lang {
 				a.Letter = old.Letter
 			}
-			if answersErr != nil && len(old.Answers) > 0 {
+			if answersErr != nil && old.Lang == lang && len(old.Answers) > 0 {
 				a.Answers = old.Answers
 			}
 		}

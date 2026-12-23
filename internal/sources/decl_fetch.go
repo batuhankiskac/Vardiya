@@ -7,9 +7,11 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -404,6 +406,7 @@ func rssItems(body []byte) ([]declItem, error) {
 		return nil, i18n.Errorf("sources.decl.notXml")
 	}
 	var stack []*xmlNode
+	var markup *xmlNode // the open element of type "xhtml": its children are its text
 	var items []declItem
 	for {
 		tok, err := dec.Token()
@@ -426,8 +429,15 @@ func rssItems(body []byte) ([]declItem, error) {
 				return nil, i18n.Errorf("sources.decl.notXml") // an error or maintenance page
 			}
 			stack = append(stack, n)
+			if markup != nil {
+				markup.text.WriteString(openTag(n))
+			} else if n.attrs["type"] == "xhtml" {
+				markup = n
+			}
 		case xml.CharData:
-			if len(stack) > 0 {
+			if markup != nil {
+				markup.text.WriteString(html.EscapeString(string(t)))
+			} else if len(stack) > 0 {
 				stack[len(stack)-1].text.Write(t)
 			}
 		case xml.EndElement:
@@ -436,12 +446,31 @@ func rssItems(body []byte) ([]declItem, error) {
 			}
 			n := stack[len(stack)-1]
 			stack = stack[:len(stack)-1]
+			if n == markup {
+				markup = nil
+				if n.name == "title" {
+					t := html.UnescapeString(reAnyTag.ReplaceAllString(n.text.String(), " "))
+					n.text.Reset()
+					n.text.WriteString(strings.Join(strings.Fields(t), " "))
+				}
+			} else if markup != nil {
+				markup.text.WriteString("</" + n.name + ">")
+			}
 			if (n.name == "item" || n.name == "entry") && !insideItem(stack) {
 				items = append(items, rssItem{n})
 			}
 		}
 	}
 	return items, nil
+}
+
+var reAnyTag = regexp.MustCompile(`<[^>]*>`)
+
+func openTag(n *xmlNode) string {
+	if h := n.attrs["href"]; h != "" {
+		return "<" + n.name + ` href="` + html.EscapeString(h) + `">`
+	}
+	return "<" + n.name + ">"
 }
 
 func insideItem(stack []*xmlNode) bool {

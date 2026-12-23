@@ -91,7 +91,15 @@ func (l *Lever) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 			PostedAt:        timeFromMillis(p.CreatedAt),
 		}
 		if s := p.SalaryRange; s != nil && (s.Min > 0 || s.Max > 0) {
-			rj.SalaryText = strings.TrimSpace(fmt.Sprintf("%s–%s %s %s", strconv.FormatFloat(s.Min, 'f', -1, 64), strconv.FormatFloat(s.Max, 'f', -1, 64), s.Currency, PayInterval(s.Interval)))
+			amount := func(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
+			pay := amount(s.Min) + "–" + amount(s.Max)
+			switch { // one end only
+			case s.Max <= 0:
+				pay = amount(s.Min)
+			case s.Min <= 0:
+				pay = "max. " + amount(s.Max)
+			}
+			rj.SalaryText = strings.TrimSpace(fmt.Sprintf("%s %s %s", pay, s.Currency, PayInterval(s.Interval)))
 		}
 		res.Jobs = append(res.Jobs, rj)
 	}

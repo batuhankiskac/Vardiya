@@ -221,7 +221,11 @@ func kkSummaryHTML(it kkIlan, turu string) string {
 	line("Birim", it.BirimAdi)
 	line("İlan türü", turu)
 	if t, err := time.ParseInLocation("2006-01-02T15:04:05", strings.TrimSpace(it.BitTarih), trt); err == nil {
-		line("Son başvuru", t.Format("02.01.2006 15:04"))
+		layout := "02.01.2006 15:04"
+		if len(wholeDay(it.BitTarih)) == 10 {
+			layout = "02.01.2006" // midnight means the whole day, see kkDeadline
+		}
+		line("Son başvuru", t.Format(layout))
 	}
 	if it.IlanTipi == kkTypeLinkOut {
 		line("Başvuru", strings.TrimSpace(it.BasvuruLinki))
@@ -230,13 +234,18 @@ func kkSummaryHTML(it kkIlan, turu string) string {
 }
 
 var (
-	reBBTag = regexp.MustCompile(`(?i)\[(/?)(b|i|u|s|justify|center|left|right|size|color|font|url|table|tr|td|th|list|li|\*|sub|sup|quote|img|hr|indent)(=[^\]]*)?\]`)
-	reBlank = regexp.MustCompile(`(<br>\s*){3,}`)
+	reBBTag = regexp.MustCompile(`(?i)\[(/?)(b|i|u|s|justify|center|left|right|size|color|font|url|table|tr|td|th|list|ul|ol|li|\*|sub|sup|quote|img|hr|indent)(=[^\]]*)?\]`)
+	// The end of a table cell, of a row or list item, and the start of a [*]
+	// item part words that would run together without their tags.
+	reBBCell = regexp.MustCompile(`(?i)\[/t[dh]\]`)
+	reBBRow  = regexp.MustCompile(`(?i)\[/(tr|li)\][ \t]*\n?|\n?\[\*\]`)
+	reBlank  = regexp.MustCompile(`(<br>\s*){3,}`)
 )
 
 // bbcodeToHTML renders the BBCode-like call text of the portal as plain
 // paragraphs: text is escaped first, bold/italic/underline survive, every
-// other known tag is dropped and newlines become <br>. The collector sanitizes
+// other known tag is dropped, table rows and list items get their own line and
+// newlines become <br>. The collector sanitizes
 // the result again.
 func bbcodeToHTML(s string) string {
 	s = strings.TrimSpace(strings.ReplaceAll(s, "\r\n", "\n"))
@@ -244,6 +253,7 @@ func bbcodeToHTML(s string) string {
 		return ""
 	}
 	s = htmlEscape(s)
+	s = reBBRow.ReplaceAllString(reBBCell.ReplaceAllString(s, " "), "\n")
 	s = reBBTag.ReplaceAllStringFunc(s, func(m string) string {
 		sub := reBBTag.FindStringSubmatch(m)
 		switch strings.ToLower(sub[2]) {

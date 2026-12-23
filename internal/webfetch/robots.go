@@ -3,6 +3,7 @@ package webfetch
 import (
 	"bufio"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -17,7 +18,8 @@ type robotsRule struct {
 }
 
 // parseRobots extracts the rules of the group matching agent (a lowercase
-// product token such as "vardiya"), falling back to the "*" group.
+// product token such as "vardiya"), falling back to the "*" group. Several
+// groups of the same agent count as one (RFC 9309).
 func parseRobots(body, agent string) robotsRules {
 	type group struct {
 		agents []string
@@ -60,14 +62,16 @@ func parseRobots(body, agent string) robotsRules {
 		}
 	}
 	pick := func(match func(a string) bool) *group {
+		var out *group
 		for _, g := range groups {
-			for _, a := range g.agents {
-				if match(a) {
-					return g
+			if slices.ContainsFunc(g.agents, match) {
+				if out == nil {
+					out = &group{}
 				}
+				out.rules = append(out.rules, g.rules...)
 			}
 		}
-		return nil
+		return out
 	}
 	g := pick(func(a string) bool { return a != "*" && a != "" && strings.Contains(agent, a) })
 	if g == nil {

@@ -56,8 +56,10 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 		// feeds (or a feed and the company's own ATS) merge into one.
 		j.Company = emp
 		j.CanonicalKey = CanonicalKey(emp, title, j.City)
-		if c.ATS == model.ATSISKUR {
-			// İŞKUR hides the employer: equal titles are different jobs.
+		if c.ATS == model.ATSISKUR || c.ATS == model.ATSKariyerKapisi {
+			// İŞKUR hides the employer: equal titles are different jobs. A
+			// public body names all its calls alike ("Sözleşmeli personel alım
+			// ilanı"); each has its own positions and deadline.
 			j.CanonicalKey += "|" + r.SourceID
 		}
 	} else {
@@ -132,7 +134,7 @@ var (
 	// (ClassifySeniority → "junior"), not an employment type: a junior
 	// accountant job is a regular full-time job open to anyone.
 	reNewGrad  = regexp.MustCompile(`\b(new grad|new graduate|new graduates|recent graduate|graduate program|graduate programme|graduate scheme|graduate engineer|graduate software|yeni mezun\w*|early career|early careers|early-career|management trainee|trainee|trainee program|mt program|yetenek programi|kariyer programi|genc yetenek)\b`)
-	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
+	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli|kismi zamanli|kismi sureli)\b`)
 	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
 	// reContractSure: "contract" alone may be the field of work ("Contract Manager").
 	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract(or)? ?([-–—,:)|\]]|$)|\b\d+[ -]?(week|month|year)s?[ -]contract\b`)
@@ -486,13 +488,16 @@ func descriptionPolicy() *bluemonday.Policy {
 
 // SanitizeHTML returns description HTML that is safe to inject in the UI.
 func SanitizeHTML(raw string) string {
-	return strings.TrimSpace(descriptionPolicy().Sanitize(raw))
+	return strings.TrimSpace(descriptionPolicy().Sanitize(reOtherBlocks.ReplaceAllString(raw, "<${1}div>")))
 }
 
 var (
-	strip       = bluemonday.StrictPolicy()
-	reBlockTags = regexp.MustCompile(`(?i)</?(p|br|li|h[1-6]|div|tr|ul|ol|blockquote|pre|dl|dt|dd|section|article)[^>]*>`)
-	reCellTags  = regexp.MustCompile(`(?i)</?t[dh][^>]*>`)
+	strip = bluemonday.StrictPolicy()
+	// reOtherBlocks: blocks the policy does not know; without them the words of
+	// two blocks would be joined.
+	reOtherBlocks = regexp.MustCompile(`(?i)<(/?)(?:main|summary|details|center|header|footer|aside|nav|figure|figcaption|address|form|fieldset|legend|caption)(?:\s[^>]*)?>`)
+	reBlockTags   = regexp.MustCompile(`(?i)</?(p|br|hr|table|li|h[1-6]|div|tr|ul|ol|blockquote|pre|dl|dt|dd|section|article)[^>]*>`)
+	reCellTags    = regexp.MustCompile(`(?i)</?t[dh][^>]*>`)
 )
 
 // HTMLToText renders sanitized HTML as plain text with paragraph breaks.
