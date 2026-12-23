@@ -15,6 +15,7 @@ package match
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -186,14 +187,49 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		hay = textnorm.Key(j.City) // corrected
 	}
 	for _, c := range cities {
-		if k := textnorm.Key(c); k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
-			return pass, ""
+		for _, k := range cityNames(textnorm.Key(c)) {
+			if k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
+				return pass, ""
+			}
 		}
 	}
-	if j.City == "" {
+	if j.City == "" || nationwide[textnorm.Key(j.City)] && !abroad(j, p.Basics.Country) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
 	return fail, i18n.L("match.filter.cityFail", j.City)
+}
+
+// nationwide holds folded "cities" that stand for the whole country.
+var nationwide = map[string]bool{"turkiye": true, "turkiye geneli": true, "tum turkiye": true, "yurt geneli": true, "tum iller": true,
+	"81 il": true, "tum sehirler": true, "cesitli sehirler": true, "birden fazla sehir": true, "nationwide": true,
+	"multiple locations": true, "various locations": true, "deutschlandweit": true, "bundesweit": true}
+
+// cityAliases are the folded names of one city in Turkish, English and the
+// local language: the board writes "Cologne", the user "Köln".
+var cityAliases = [][]string{
+	{"cologne", "koln"}, {"munich", "munchen", "munih"}, {"nuremberg", "nurnberg"}, {"vienna", "wien", "viyana"},
+	{"london", "londra"}, {"rome", "roma"}, {"milan", "milano"}, {"florence", "firenze", "floransa"}, {"athens", "atina"},
+	{"thessaloniki", "selanik"}, {"brussels", "bruksel", "bruxelles"}, {"antwerp", "antwerpen", "anvers"},
+	{"the hague", "den haag", "lahey"}, {"geneva", "geneve", "genf", "cenevre"}, {"zurich", "zurih"},
+	{"warsaw", "warszawa", "varsova"}, {"krakow", "cracow", "krakov"}, {"prague", "praha", "prag"}, {"budapest", "budapeste"},
+	{"bucharest", "bucuresti", "bukres"}, {"belgrade", "beograd", "belgrad"}, {"sofia", "sofya"},
+	{"copenhagen", "kopenhag"}, {"stockholm", "stokholm"}, {"lisbon", "lisboa", "lizbon"}, {"barcelona", "barselona"},
+	{"moscow", "moskova"}, {"nicosia", "lefkosa"}, {"baku", "baki"}, {"cairo", "kahire"}, {"riyadh", "riyad"},
+}
+
+// cityNames returns k with its names in other languages.
+func cityNames(k string) []string {
+	for _, names := range cityAliases {
+		if slices.Contains(names, k) {
+			return names
+		}
+	}
+	return []string{k}
+}
+
+// abroad reports a posting in another country than the profile's.
+func abroad(j model.Job, home string) bool {
+	return j.Country != "" && model.HomeCountryOr(j.Country) != model.HomeCountryOr(home)
 }
 
 // timezoneRemoteRe marks remote postings phrased by time zone rather than a
@@ -209,7 +245,7 @@ var timezoneRemoteRe = regexp.MustCompile(`\b(utc|gmt|cet|timezone)\b`)
 // "remote" place filter).
 func remoteRestrictedAbroad(j model.Job, home string) bool {
 	home = model.HomeCountryOr(home)
-	if j.Country == "" || strings.EqualFold(j.Country, home) {
+	if !abroad(j, home) {
 		return false
 	}
 	loc := " " + textnorm.Key(j.LocationText) + " "
@@ -222,18 +258,22 @@ func remoteRestrictedAbroad(j model.Job, home string) bool {
 }
 
 var (
-	classNumRe = regexp.MustCompile(`((?:\d\s*\.?\s*(?:-|/|,|&|ve|veya|ya da)?\s*)+)\.?\s*sinif(\s*(?:ve|ya da)\s*(?:uzeri|ustu|ustu|sonrasi))?`)
+	classNumRe = regexp.MustCompile(`((?:\d+\s*\.?\s*(?:-|/|,|&|ve|veya|ya da)?\s*)+)\.?\s*sinif(\s*(?:ve|ya da)\s*(?:uzeri|ustu|ustu|sonrasi))?`)
 	classRange = regexp.MustCompile(`(\d)\s*\.?\s*(?:sinif\S*\s+)?(?:ila|ile)\s+(\d)`)
-	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren"
-	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)`)
-	digitRe      = regexp.MustCompile(`\d`)
+	// "son 2 sınıf", "son iki sınıf"
+	lastYears = regexp.MustCompile(`\bson\s+(\d|iki|uc)\s+sinif\S*`)
+	// "lisans veya yüksek lisans" (with "yüksek lisans" read as "master")
+	undergradToo = regexp.MustCompile(`\b(?:lisans|bachelor\S*|undergraduate\S*|bsc)(?:\s+(?:ogrenci|student|degree)\S*)?\s*(?:,|/|&|\b(?:veya|ya da|ve|or|and)\b)|(?:,|/|&|\b(?:veya|ya da|ve|or|and))\s*(?:lisans\b|bachelor|undergraduate|bsc\b)`)
+	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren", "3. sınıfı tamamlamış"
+	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)|sinif\S*\s+(?:tamamla|bitir)`)
+	digitRe      = regexp.MustCompile(`\d+`)
 	yearRe       = regexp.MustCompile(`\b(20\d\d)\b`)
 	postgradReq  = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
 	// "2027 ve sonrası" and "en geç 2027" name one end of the window only.
 	gradOpenEnd   = regexp.MustCompile(`en erken|\bustu\b|no earlier than|not before|sonra(si(nda|ndan)?)?\b|uzeri|itibaren|(or|and) (later|after)\b|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
 	gradNotBefore = regexp.MustCompile(`not before|no earlier than`)
 	gradNotAfter  = regexp.MustCompile(`not (?:after|later than)`)
-	gradOpenStart = regexp.MustCompile(`not (?:after|later than)|once(si)?\b|en gec|kadar\b|or earlier|\bbefore\b|\bby\b|no later than`)
+	gradOpenStart = regexp.MustCompile(`not (?:after|later than)|once(si)?\b|en gec|kadar\b|itibari|or earlier|\bbefore\b|\bby\b|no later than`)
 	finalYearReq  = regexp.MustCompile(`son sinif|final year|final-year`)
 )
 
@@ -243,6 +283,7 @@ var (
 func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	f := strings.NewReplacer("–", "-", "—", "-").Replace(textnorm.Fold(s))
 	f = classRange.ReplaceAllString(f, "$1-$2")
+	f = lastYears.ReplaceAllString(f, " ") // depends on the programme, see checkClassYear
 	years = map[int]bool{}
 	if strings.Contains(f, "mezun") && !strings.Contains(f, "sinif") {
 		return nil, false, false, false
@@ -252,6 +293,9 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 		var ns []int
 		for _, d := range digits {
 			n, _ := strconv.Atoi(d)
+			if n > 7 && n <= 12 { // "12. sınıf" is a school grade
+				return nil, false, false, false
+			}
 			if n >= 1 && n <= 7 {
 				ns = append(ns, n)
 			}
@@ -276,6 +320,9 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	}
 	final = finalYearReq.MatchString(f)
 	postgrad = postgradReq.MatchString(f)
+	if g := strings.NewReplacer("yuksek lisans", "master", "lisans ustu", "master").Replace(f); postgrad && len(years) == 0 && !final && undergradToo.MatchString(g) {
+		postgrad = false // open to undergraduates of any year
+	}
 	ok = len(years) > 0 || final || postgrad
 	// "3. sınıf veya yeni mezun": graduates are eligible too, so class year
 	// cannot exclude a graduate; it still excludes a 1st-year student only
@@ -297,14 +344,28 @@ func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 		return unknown, i18n.L("match.filter.classUnknown")
 	}
 	years, final, postgrad, ok := ParseClassYears(req)
-	if !ok {
+	last := 0
+	if m := lastYears.FindStringSubmatch(textnorm.Fold(req)); m != nil {
+		if last, _ = strconv.Atoi(m[1]); last == 0 {
+			last = map[string]int{"iki": 2, "uc": 3}[m[1]]
+		}
+	}
+	if !ok && last == 0 {
 		return unknown, i18n.L("match.filter.classUnparsed", req)
 	}
 	cy, student := profile.ClassYearAt(p, now)
-	if postgrad && len(years) == 0 && !final {
-		if profile.HasPostgrad(p) {
+	if postgrad && profile.HasPostgrad(p) {
+		return pass, ""
+	}
+	if last > 0 && student {
+		if cy > profile.ProgramYears(p, now)-last {
 			return pass, ""
 		}
+		if len(years) == 0 && !final {
+			return fail, i18n.L("match.filter.classFail", req, cy)
+		}
+	}
+	if postgrad && len(years) == 0 && !final {
 		return fail, i18n.L("match.filter.postgrad")
 	}
 	if !student {
@@ -320,6 +381,9 @@ func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 	}
 	if len(years) == 0 || years[cy] {
 		return pass, ""
+	}
+	if e, _ := profile.CurrentEducation(p, now); years[7] && profile.IsPostgrad(e.Degree) {
+		return pass, "" // "3. sınıf ve üzeri" counts the years of a first degree
 	}
 	return fail, i18n.L("match.filter.classFail", req, cy)
 }
@@ -359,8 +423,10 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 	if !ok {
 		return unknown, i18n.L("match.filter.noGradYear")
 	}
-	if gy >= lo && gy <= hi {
-		return pass, ""
+	for _, y := range append(profile.EarlierDegreeYears(p), gy) {
+		if y >= lo && y <= hi {
+			return pass, ""
+		}
 	}
 	return fail, i18n.L("match.filter.gradFail", req, gy)
 }
@@ -387,14 +453,28 @@ var levelWords = []struct {
 	{[]string{"a1", "baslangic", "beginner"}, 1},
 }
 
-func langKey(f string) string {
-	for _, w := range strings.Fields(f) {
+// langsIn returns the languages named in s.
+func langsIn(s string) []string {
+	var out []string
+	for _, w := range strings.Fields(textnorm.Key(s)) {
 		if k, ok := langKeys[w]; ok {
-			return k
+			out = append(out, k)
 		}
+	}
+	return out
+}
+
+func langKey(s string) string {
+	if l := langsIn(s); len(l) > 0 {
+		return l[0]
 	}
 	return ""
 }
+
+// homeLangs is the language of a country (other than Turkey, whose language
+// is never held against anybody).
+var homeLangs = map[string]string{"GB": "en", "IE": "en", "US": "en", "CA": "en", "AU": "en", "NZ": "en", "DE": "de", "AT": "de",
+	"FR": "fr", "ES": "es", "IT": "it", "NL": "nl", "PT": "pt", "RU": "ru", "JP": "ja"}
 
 func levelRank(f string) int {
 	for _, lw := range levelWords {
@@ -407,7 +487,18 @@ func levelRank(f string) int {
 	return 0
 }
 
-var langOr = regexp.MustCompile(`\b(?:veya|ya da|or)\b|/`)
+var (
+	langOr   = regexp.MustCompile(`\b(?:veya|ya da|or)\b|/`)
+	langList = regexp.MustCompile(`[,;]`)
+	langAlt  = regexp.MustCompile(langOr.String() + `|[,;]`)
+	langAnd  = regexp.MustCompile(`[,;&]|\b(?:ve|and)\b`)
+	// "İngilizce, Almanca, Rusça dillerinden en az biri"
+	langAny = regexp.MustCompile(`\ben az bir|\bherhangi bir|\bbiri(?:ni|ne|si|sini)?\b|\bat least one\b|\b(?:one|any) of\b`)
+	// what is only an advantage excludes nobody
+	langNice = regexp.MustCompile(`tercih|avantaj|\barti\b|\bplus\b|\bprefer|nice to have|advantage|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu) degil|not required|optional|opsiyonel`)
+	// "B2/C1": the lower level is enough
+	levelSpan = regexp.MustCompile(`\b([abc][12])\s*(?:/|-|–|veya|or)\s*[abc][12]\b`)
+)
 
 func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 	if len(j.Requirements.Languages) == 0 {
@@ -418,15 +509,30 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 	}
 	have := map[string]int{}
 	for _, l := range p.Languages {
-		if k := langKey(textnorm.Fold(l.Language)); k != "" {
-			have[k] = profile.LanguageRank(l.Level)
+		for _, k := range langsIn(l.Language) {
+			have[k] = max(have[k], profile.LanguageRank(l.Level))
+		}
+	}
+	own := homeLangs[model.HomeCountryOr(p.Basics.Country)]
+	for _, l := range p.Languages {
+		if profile.LanguageRank(l.Level) == 7 {
+			own = "" // the user did list the native language
 		}
 	}
 	decided := false
 	for _, req := range j.Requirements.Languages {
-		f := textnorm.Fold(req)
+		f := levelSpan.ReplaceAllString(textnorm.Fold(req), "$1")
+		if langNice.MatchString(f) {
+			f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), langNice.MatchString), ",")
+		}
+		// "Almanca veya İngilizce": one is enough. "Almanca, İngilizce": both.
+		either := langOr.MatchString(f) || langAny.MatchString(f)
+		alts := langAnd.Split(f, -1)
+		if either {
+			alts = langAlt.Split(f, -1)
+		}
 		why, met := "", false
-		for _, alt := range langOr.Split(f, -1) { // "Almanca veya İngilizce": one is enough
+		for _, alt := range alts {
 			k := langKey(alt)
 			if k == "" {
 				continue
@@ -434,11 +540,11 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 			decided = true
 			lvl, ok := have[k]
 			need := levelRank(alt)
-			if need == 0 {
+			if need == 0 && (either || len(langsIn(f)) == 1) {
 				need = levelRank(f)
 			}
 			switch {
-			case !ok && k != "tr": // the user's own language is rarely listed
+			case !ok && k != "tr" && k != own: // the user's own language is rarely listed
 				if why == "" {
 					why = i18n.L("match.filter.langMissing", req)
 				}
@@ -448,7 +554,7 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 				met = true
 			}
 		}
-		if why != "" && !met {
+		if why != "" && !(either && met) {
 			return fail, why
 		}
 	}

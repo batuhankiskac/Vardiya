@@ -582,6 +582,25 @@ func GraduationYear(p *Profile) (int, bool) {
 	return best, best > 0
 }
 
+// EarlierDegreeYears are the years of the finished first degrees of somebody in
+// (or after) a postgraduate programme; schools before university do not count.
+func EarlierDegreeYears(p *Profile) []int {
+	var out []int
+	if !HasPostgrad(p) {
+		return nil
+	}
+	for _, e := range p.Education {
+		f := " " + textnorm.Key(e.Degree+" "+e.School) + " "
+		if IsPostgrad(e.Degree) || strings.Contains(f, " lise") || strings.Contains(f, " high school ") {
+			continue
+		}
+		if t, ok := parseDate(e.End); ok {
+			out = append(out, t.Year())
+		}
+	}
+	return out
+}
+
 // IsPostgrad reports whether a degree name is a master's or doctorate.
 func IsPostgrad(degree string) bool {
 	d := textnorm.Fold(degree)

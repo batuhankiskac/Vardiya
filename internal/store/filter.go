@@ -77,6 +77,11 @@ func remoteOpenSQL(home string, args *[]any) string {
 	ors := []string{"j.country IN ('', ?)"}
 	*args = append(*args, home)
 	for _, t := range model.RemoteOpenTerms(home) {
+		if len(t) <= 3 { // "us" is also inside "Austria"
+			ors = append(ors, "(j.location_text LIKE ? AND ' ' || vardiya_key(j.location_text) || ' ' LIKE ?)")
+			*args = append(*args, "%"+t+"%", "% "+t+" %")
+			continue
+		}
 		ors = append(ors, "j.location_text LIKE ?")
 		*args = append(*args, "%"+t+"%")
 	}

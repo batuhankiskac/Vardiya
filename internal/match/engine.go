@@ -418,7 +418,7 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	for _, r := range rows {
 		hash := hashOf(pv, hashOf(jobPromptText(r.Job)), PromptVersion)
 		if !req.Force && r.Status == model.MatchRanked && r.Hash == hash && r.Profile == pv &&
-			(req.Selected || !editedByUser(r.Job) || HardFilters(prof, r.Job, now).Passed) { // the hash does not cover corrected fields
+			(req.Selected || r.Forced || !(editedByUser(r.Job) || r.Reread) || HardFilters(prof, r.Job, now).Passed) { // the hash does not cover every field the filters read
 			res.Skipped++
 			continue
 		}

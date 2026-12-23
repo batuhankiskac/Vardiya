@@ -251,7 +251,7 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 		p.City = c
 	}
 	if cc := strings.ToUpper(strings.TrimSpace(deref(e.Country))); len(cc) == 2 {
-		p.Country = cc
+		p.Country = model.CountryCode(cc)
 	}
 	if d := deref(e.Deadline); d != "" {
 		if t, err := time.ParseInLocation("2006-01-02", d, trTZ); err == nil && t.Year() >= now.Year()-1 && t.Year() <= now.Year()+2 && need("deadline") {

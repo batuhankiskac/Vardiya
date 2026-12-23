@@ -83,7 +83,7 @@ func (s *JobService) SetUserField(ctx context.Context, id int64, field, value st
 			return i18n.NewError("svc.invalidRoleCategory", value)
 		}
 	case "country":
-		value = strings.ToUpper(value)
+		value = model.CountryCode(value)
 		if value != "" && len(value) != 2 {
 			return i18n.NewError("svc.countryMustBeATwo")
 		}

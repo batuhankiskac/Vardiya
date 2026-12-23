@@ -28,6 +28,8 @@ type MatchRow struct {
 	Status  string
 	Profile string // profile version of the stored result
 	Hash    string // match_hash of the stored result
+	Forced  bool   // scored on request although a hard filter excludes the job
+	Reread  bool   // the AI read the posting (again) after the stored result
 }
 
 // MatchRows loads jobs for matching (no HTML) in the order of ids. Missing
@@ -42,11 +44,13 @@ func (s *Store) MatchRows(ctx context.Context, ids []int64) ([]MatchRow, error) 
 		err := s.db.QueryRowContext(ctx, `SELECT id, source, url, title, company, department, location_text, city, country, remote,
 			employment_type, seniority, description_text, deadline_at, language, closed, user_state, role_category, summary,
 			COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''), extraction_status, field_src,
-			match_status, match_profile, match_hash FROM jobs WHERE id = ?`, id).Scan(
+			match_status, match_profile, match_hash,
+			COALESCE(CASE WHEN json_valid(match_reasons) THEN json_extract(match_reasons, '$.forced') END, 0),
+			COALESCE(extracted_at, '') > COALESCE(matched_at, '') FROM jobs WHERE id = ?`, id).Scan(
 			&j.ID, &src, &j.URL, &j.Title, &j.Company, &j.Department, &j.LocationText, &j.City, &j.Country, &remote,
 			&et, &j.Seniority, &j.DescriptionText, &j.DeadlineAt, &j.Language, &closed, &state, &j.RoleCategory, &j.Summary,
 			&skillsReq, &skillsNice, &reqs, &j.ExtractionStatus, &fieldSrc,
-			&r.Status, &r.Profile, &r.Hash)
+			&r.Status, &r.Profile, &r.Hash, &r.Forced, &r.Reread)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}

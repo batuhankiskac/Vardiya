@@ -381,10 +381,19 @@ type JobFilter struct {
 // DefaultHomeCountry is the home country when the profile names none.
 const DefaultHomeCountry = "TR"
 
-// HomeCountryOr returns cc upper-cased, or DefaultHomeCountry when empty.
+// CountryCode upper-cases an ISO-2 code; "UK", which is no ISO code but often
+// written, is GB.
+func CountryCode(cc string) string {
+	if cc = strings.ToUpper(cc); cc == "UK" {
+		return "GB"
+	}
+	return cc
+}
+
+// HomeCountryOr returns the code of cc, or DefaultHomeCountry when empty.
 func HomeCountryOr(cc string) string {
 	if len(cc) == 2 {
-		return strings.ToUpper(cc)
+		return CountryCode(cc)
 	}
 	return DefaultHomeCountry
 }
@@ -395,12 +404,16 @@ func HomeCountryOr(cc string) string {
 var homeCountryTerms = map[string][]string{
 	"TR": {"turkey", "turkiye", "istanbul"},
 	"DE": {"germany", "deutschland", "berlin"},
-	"GB": {"united kingdom", "england", "london"},
+	"GB": {"united kingdom", "england", "london", "great britain", "uk"},
 	"NL": {"netherlands", "holland", "amsterdam"},
 	"FR": {"france", "paris"},
-	"US": {"united states"},
+	"US": {"united states", "usa", "us"},
 	"AZ": {"azerbaijan", "azerbaycan", "baku"},
 	"CY": {"cyprus", "kibris"},
+	"IT": {"italy", "italia"}, "ES": {"spain", "espana"}, "PL": {"poland", "polska"}, "PT": {"portugal"}, "BE": {"belgium"},
+	"AT": {"austria", "osterreich"}, "CH": {"switzerland", "schweiz"}, "SE": {"sweden"}, "DK": {"denmark"}, "NO": {"norway"},
+	"FI": {"finland"}, "IE": {"ireland"}, "GR": {"greece"}, "RO": {"romania"}, "BG": {"bulgaria"}, "HU": {"hungary"},
+	"CZ": {"czech republic", "czechia"}, "UA": {"ukraine"}, "RS": {"serbia"}, "CA": {"canada"}, "AU": {"australia"}, "IN": {"india"},
 }
 
 // europeanHome marks home countries covered by "Europe"/"EMEA" remote postings.

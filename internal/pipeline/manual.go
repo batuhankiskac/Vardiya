@@ -50,6 +50,7 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	}
 	slug := strings.ReplaceAll(textnorm.Key(org), " ", "-")
 	job := collect.Normalize(model.Company{Slug: "manual-" + slug, Name: org, ATS: model.ATSManual}, raw)
+	job.CanonicalKey += "|" + pageKey(pageURL) // two branches of a hospital both look for a "Nurse"
 	ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
 	if err != nil {
 		return res, err
@@ -69,6 +70,23 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 		res.Queued = n > 0
 	}
 	return res, nil
+}
+
+// pageKey names one page: its address without the fragment and the parameters
+// that only say where the visitor came from.
+func pageKey(pageURL string) string {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return textnorm.Key(pageURL)
+	}
+	q := u.Query()
+	for k := range q {
+		switch l := strings.ToLower(k); {
+		case strings.HasPrefix(l, "utm_"), l == "gclid", l == "fbclid":
+			q.Del(k)
+		}
+	}
+	return textnorm.Key(strings.TrimPrefix(u.Host, "www.") + u.Path + " " + q.Encode())
 }
 
 func firstNonEmpty(s ...string) string {
