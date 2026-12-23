@@ -872,6 +872,8 @@ function FirstJobsStep({
   const fetchState = phase === "fetch" ? "run" : neverStarted ? "wait" : "ok";
   const scoreState = phase === "score" ? "run" : phase === "done" && topN > 0 ? "ok" : topN === 0 && !neverStarted ? "skip" : "wait";
   const toRerank = matching.toRerank || topN;
+  // Nothing to look forward to after a fetch-only run or when every call failed.
+  const scoredAny = topN > 0 && !(matching.failed > 0 && matching.failed >= matching.reranked);
 
   return (
     <div>
@@ -943,7 +945,7 @@ function FirstJobsStep({
       </div>
       {phase === "done" && (
         <div className="mt-3 flex items-center gap-1.5 text-[13px] text-ok">
-          <Check size={13} /> {st?.message || t("onboarding.first.ready")} {t("onboarding.first.waitingToday")}
+          <Check size={13} /> {st?.message || t("onboarding.first.ready")} {scoredAny && t("onboarding.first.waitingToday")}
         </div>
       )}
       {phase === "cancelled" && (

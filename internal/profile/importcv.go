@@ -369,7 +369,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			}
 		}
 		add(ImportChange{Section: "education", Op: OpAdd, Title: ed.School, Duplicate: dup, Quote: clipRunes(e.Quote, 200), Payload: payload(ed),
-			Lines: compact(join(" – ", ed.Field, ed.Degree), span(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
+			Lines: compact(join(" – ", ed.Field, ed.Degree), shownSpan(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
 	}
 
 	for _, e := range res.Experience {
@@ -410,7 +410,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		if existing == nil {
 			ex.Bullets = bl
 			add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Quote: clipRunes(e.Quote, 200), Payload: payload(ex),
-				Lines: append(compact(span(ex.Start, ex.End)), bulletLines(bl)...)})
+				Lines: append(compact(shownSpan(ex.Start, ex.End)), bulletLines(bl)...)})
 			continue
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
@@ -565,6 +565,14 @@ func compact(s ...string) []string {
 		}
 	}
 	return out
+}
+
+// shownSpan is span in the UI language (facts keep one fixed wording).
+func shownSpan(start, end string) string {
+	if start != "" && end == "" {
+		return start + "–" + i18n.L("profile.import.ongoing")
+	}
+	return span(start, end)
 }
 
 func gpaLine(e Education) string {

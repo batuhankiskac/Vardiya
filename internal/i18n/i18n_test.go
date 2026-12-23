@@ -157,7 +157,7 @@ func TestCurrentLanguageAndLazyError(t *testing.T) {
 	if Current() != EN || err.Error() != "autopilot is off" {
 		t.Errorf("current=%q err=%q", Current(), err.Error())
 	}
-	if got := L("match.summary.total", 3); got != "3 jobs processed" {
+	if got := LN("match.summary.total", 3, 3); got != "3 jobs processed" {
 		t.Errorf("L = %q", got)
 	}
 	SetCurrent("tr")

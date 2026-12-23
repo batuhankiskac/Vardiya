@@ -58,7 +58,7 @@ export default {
     lastTry: "Son deneme",
     lastSuccess: "Son başarılı çekim",
     none: "Hiç yok",
-    errorHelp: "Önceki ilanlar korunur; bir sonraki çekimde yeniden denenir. Sürerse kaynağın Ayarlar'ından adresi kontrol et.",
+    errorHelp: "Önceki ilanlar korunur; bir sonraki çekimde yeniden denenir. Sürerse kaynağın sayfası taşınmış ya da kapanmış olabilir; kaynağı kapatabilirsin.",
   },
   custom: {
     title: "Özel kaynaklar",

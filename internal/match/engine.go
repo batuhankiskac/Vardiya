@@ -321,7 +321,7 @@ func (e *Engine) Cancel() {
 
 // Summary is the one-line outcome in the UI language of the run.
 func (r Result) Summary() string {
-	parts := []string{i18n.L("match.summary.total", r.Total)}
+	parts := []string{i18n.LN("match.summary.total", r.Total, r.Total)}
 	if r.Ranked > 0 {
 		parts = append(parts, i18n.L("match.summary.ranked", r.Ranked))
 	}
@@ -335,7 +335,7 @@ func (r Result) Summary() string {
 		parts = append(parts, i18n.L("match.summary.skipped", r.Skipped))
 	}
 	if r.Failed > 0 {
-		parts = append(parts, i18n.L("match.summary.failed", r.Failed))
+		parts = append(parts, i18n.LN("match.summary.failed", r.Failed, r.Failed))
 	}
 	return strings.Join(parts, " · ")
 }

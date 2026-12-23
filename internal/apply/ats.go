@@ -116,7 +116,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		}
 		at += i + len(squash(p))
 	}
-	add(i18n.L("apply.ats.entries"), probeOK, firstNonEmpty(bad, i18n.L("apply.entries", len(probes))))
+	add(i18n.L("apply.ats.entries"), probeOK, firstNonEmpty(bad, i18n.LN("apply.entries", len(probes), len(probes))))
 
 	// Turkish letters must survive extraction.
 	want := map[rune]bool{}

@@ -228,7 +228,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	}
 	v.FolderPath = e.folder(j)
 	if n := untranslated(p, a.Lang); n > 0 {
-		v.Warnings = append(v.Warnings, i18n.L("apply.profileLabelsSchoolDepartmentRole", n, LangName(a.Lang)))
+		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, LangName(a.Lang)))
 	}
 	return v
 }

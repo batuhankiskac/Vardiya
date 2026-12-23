@@ -108,16 +108,16 @@ func (p RunReport) empty() bool {
 func (p RunReport) Summary() string {
 	var parts []string
 	if p.NewJobs > 0 {
-		parts = append(parts, i18n.L("autopilot.summary.newJobs", p.NewJobs, p.Plausible, p.Skipped))
+		parts = append(parts, i18n.LN("autopilot.summary.newJobs", p.NewJobs, p.NewJobs, p.Plausible, p.Skipped))
 	}
 	if p.ExtractCalls > 0 {
-		parts = append(parts, i18n.L("autopilot.summary.extract", p.ExtractCalls))
+		parts = append(parts, i18n.LN("autopilot.summary.extract", p.ExtractCalls, p.ExtractCalls))
 	}
 	if p.RerankCalls > 0 {
 		parts = append(parts, i18n.L("autopilot.summary.rerank", p.RerankCalls))
 	}
 	if p.Notified > 0 {
-		parts = append(parts, i18n.L("autopilot.summary.notified", p.Notified))
+		parts = append(parts, i18n.LN("autopilot.summary.notified", p.Notified, p.Notified))
 	}
 	parts = append(parts, p.Notes...)
 	return strings.Join(parts, " · ")
