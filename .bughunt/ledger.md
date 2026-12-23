@@ -721,6 +721,27 @@
 | ST-45 | store jobs_csv.go | STATE | Merged copies were exported as separate jobs (class of ST-3) | fixed (low) | internal/store/zz_bughunt_r30D_test.go |
 | ST-46 | store filter.go FTSQuery | BND | A search for "H&M" or "R&D" matched nearly every posting | fixed (low) | internal/store/zz_bughunt_r30D_test.go |
 | FE-111 | inbox useJobs.ts, InboxPage.tsx | STATE | Filter counts and saved views kept the old numbers after jobs were hidden | fixed (low) | real app in server mode, before and after |
+| EM-113 | response.go rejectContextWords | BND | "Unfortunately" counted only in mails with a word of an old list that lacked role, vacancy, hiring, eleman and kadro | fixed (medium) | internal/emailimport/testdata/responses_r31.txt, zz_bughunt_r31A_test.go |
+| EM-114 | response.go reSoftNo | BND | "Maalesef pozisyon tam zamanlı, sizin için uygun mu?" was a rejection | fixed (medium) | internal/emailimport/testdata/responses_r31.txt, zz_bughunt_r31A_test.go |
+| EM-115 | urls.go | CONTRACT | Youthall links in the form of the site (/tr/Employer/title_1330/) were not recognised | fixed (medium) | internal/emailimport/zz_bughunt_r31C_test.go |
+| EM-116 | extract.go | BND | Plain-text alerts with a note under the place: every field was shifted by one line | fixed (medium) | internal/emailimport/zz_bughunt_r31C_test.go |
+| EM-117 | extract.go | BND | HTML alerts: separators, ratings, cards inside one link and "Hemen Başvur" gave wrong titles, employers and places | fixed (medium) | internal/emailimport/zz_bughunt_r31C_test.go; samples written by hand |
+| EM-118 | extract.go | BND | Quoted forwards kept "> "; Outlook links in plain text lost the title | fixed (low) | internal/emailimport/zz_bughunt_r31C_test.go |
+| WF-22 | webfetch text.go | BND | ASP.NET pages are one form: "no posting text found" | fixed (medium) | internal/webfetch/zz_bughunt_r31C_test.go |
+| WF-23 | webfetch text.go | BND | An empty <main> or a teaser <article> hid the posting | fixed (low) | internal/webfetch/zz_bughunt_r31C_test.go |
+| PL-12 | pipeline manual.go | BND | The site logo in the first h1 became the title of every job | fixed (low) | internal/pipeline/zz_bughunt_r31C_test.go |
+| ST-47 | store migration 1239 | STATE | From CO-39: at the first refresh after an update, jobs stored with entities ("R&amp;amp;D") lost score and reading, employers lost notes and watchlist entries | fixed (medium) | internal/store/zz_bughunt_r31C_test.go; upgrade from v0.9.2 compared |
+| PT-17 | pdftext font.go | BND | LaTeX fonts without Encoding and ToUnicode: "O�ce", wrong dashes and bullets | fixed (medium) | internal/pdftext/zz_bughunt_r31B_test.go |
+| PT-18 | pdftext walk.go | BND | LaTeX without T1 fonts draws accents apart: Turkish names were unreadable | fixed (medium) | internal/pdftext/zz_bughunt_r31B_test.go |
+| PT-19 | pdftext walk.go | BND | Headings with letter spacing came out as single letters | fixed (medium) | internal/pdftext/zz_bughunt_r31B_test.go |
+| PT-20 | pdftext font.go | RES | A small file with a huge ToUnicode map took 3.3 GB | fixed (low) | internal/pdftext/zz_bughunt_r31B_test.go |
+| PT-21 | pdftext walk.go | RES | From PT-14: a form that draws itself many times did not end; cancel was checked only between pages | fixed (low) | internal/pdftext/zz_bughunt_r31B_test.go |
+| PT-22 | pdftext font.go | BND | From PT-11: a ToUnicode map with an unknown filter made the whole file unreadable | fixed (low) | internal/pdftext/zz_bughunt_r31B_test.go |
+| FE-112 | i18n rich.tsx | CONTRACT | "Saved: … ({count} page)" on the export tab | fixed (low) | real app in server mode, before and after |
+| FE-113 | Onboarding.tsx FirstJobsStep | STATE | "Your ranked jobs are waiting" although nothing was scored | fixed (low) | real app in server mode, before and after |
+| FE-114 | i18n settings, sources, tracker | CONTRACT | Hints that contradict the app: which tasks use which model, an address field that does not exist, a button name | fixed (low) | real app in server mode, before and after |
+| SV-26 | internal/i18n; match, autopilot, apply, programs | BND | English plural for one: "1 jobs processed", "1 pages" for every one-page CV | fixed (low) | zz_bughunt_r31D_test.go in match and autopilot, internal/i18n/zz_bughunt_r31m_test.go |
+| PR-12 | profile importcv.go | BND | The import review said "devam" in the English interface | fixed (low) | internal/profile/zz_bughunt_r31D_test.go |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -795,6 +816,7 @@
 | A rule made narrower to stop false hits loses the plain cases it had | 5 in round 28 (mail, pay, fee rules) | compare old and new rule on a fresh corpus before a commit; testdata/responses_r28.txt |
 | A list of alternatives in one requirement read as one value | 6 (match filters: languages, class years, degrees, countries) | internal/match/zz_bughunt_r28B_test.go |
 | Letters taken for something else by their value instead of their position (phantom glyph of the PDF reader) | reader replaced | internal/pdftext/walk.go; compare with pdftotext on files of real makers |
+| Count put into a fixed plural text (English) | 9 keys | keys with .one and .other and i18n.LN; the keys left cannot be 1 or are rare |
 
 ## Yield
 | round | units | findings | confirmed | rejected | critical | approx cost |
@@ -864,6 +886,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 28 | round 27 diff (460 mails, 67 pay and 60 fee texts against main), import, extraction, match filters and engine, mail plumbing, store upsert and merge; today, applications, insights, tracker, saved and sources screens | 45 | 44 | 1 | 2 high (both from round 27), 19 medium | 4 reviewers + main |
 | 29 | round 28 diff (231 mails, 175 filter strings, 60 pay and 48 fee texts against main and round 27), autopilot, llm, backup, remind, main.go; CV import, PDF and DOCX readers, apply, interview, programs; inbox, profile, settings, programs, wizard, palette | 37 | 36 | 0 (1 open, low) | 2 high (1 from round 28), 16 medium | 4 reviewers + main |
 | 30 | round 29 diff (261 mails, 136 filter strings, 40 pay and 46 fee texts; about 40 PDFs), all source adapters, collect, youthall, programme list; store lists, insights, quality scan, tracker, update; whole journeys in the real app; PT-11 | 23 | 23 | 0 | 3 high (1 from rounds 28 and 29), 9 medium | 4 reviewers + main |
+| 31 | round 30 diff (mail rules on 400 fresh mails, 100 of them blind: 0 wrong states; PDF walker with 25 new files and fuzzing), alert mails, import by link, upgrade from v0.9.2, macOS and Windows code read; 13 whole journeys in the real app with a fake provider and mailbox | 21 | 21 | 0 | 0 high, 10 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

@@ -70,7 +70,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 	}
 
 	add(i18n.L("apply.ats.textExtractable"), len([]rune(strings.TrimSpace(text))) >= 150, i18n.L("apply.ats.chars", len([]rune(text)), method))
-	add(i18n.L("apply.ats.pageCount"), pages <= 1, i18n.L("apply.ats.pages", pages))
+	add(i18n.L("apply.ats.pageCount"), pages <= 1, i18n.LN("apply.ats.pages", pages, pages))
 	add(i18n.L("apply.ats.nameRead"), cv.Name == "" || strings.Contains(sq, squash(cv.Name)), cv.Name)
 	for _, c := range cv.Contact {
 		if strings.Contains(c.Text, "@") {
@@ -142,7 +142,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 			lostSkills = append(lostSkills, s)
 		}
 	}
-	add(i18n.L("apply.ats.skills"), len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), i18n.L("apply.ats.skillCount", len(keySkills))))
+	add(i18n.L("apply.ats.skills"), len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), i18n.LN("apply.ats.skillCount", len(keySkills), len(keySkills))))
 
 	r.OK = true
 	for _, c := range r.Checks {
