@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
@@ -11,12 +11,22 @@ interface DialogProps {
   className?: string;
 }
 
+/** The modal on top, if any. Dialogs of a screen that is hidden right now stay mounted and do not count. */
+export function topDialog(): Element | undefined {
+  return [...document.querySelectorAll('[aria-modal="true"]')].filter((d) => d.getClientRects().length > 0).pop();
+}
+
 /** Minimal modal: backdrop click and Escape close it. */
 export function Dialog({ open, title, onClose, children, className }: DialogProps) {
   const t = useT();
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || topDialog() !== panel.current) return;
+      e.preventDefault(); // one press closes one dialog
+      onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
@@ -28,6 +38,7 @@ export function Dialog({ open, title, onClose, children, className }: DialogProp
       onMouseDown={(e) => e.clientX < e.currentTarget.clientWidth && onClose()}
     >
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}

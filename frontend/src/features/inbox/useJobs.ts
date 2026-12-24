@@ -10,6 +10,8 @@ const emptyFacets: model.Facets = { types: [], remote: [], cities: [], countries
 
 export interface JobsState {
   items: model.JobSummary[];
+  /** The filter the items belong to; null before the first answer. */
+  itemsFilter: model.JobFilter | null;
   total: number;
   facets: model.Facets;
   loading: boolean;
@@ -41,6 +43,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
   // Changes loadMore when a page was thrown away, so that the list asks again.
   const [discarded, setDiscarded] = useState(0);
   const loadedFilter = useRef<model.JobFilter | null>(null);
+  const [itemsFilter, setItemsFilter] = useState<model.JobFilter | null>(null);
 
   const reload = useCallback(() => {
     const my = ++seq.current;
@@ -60,6 +63,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
         if (my !== seq.current) return;
         loadedFilter.current = filter;
         setItems(res.items);
+        setItemsFilter(filter);
         setTotal(res.total);
         setFacets(res.facets);
         setError("");
@@ -107,5 +111,5 @@ export function useJobs(filter: model.JobFilter): JobsState {
       .catch(() => {});
   }, [filter]);
 
-  return { items, total, facets, loading, error, loadMore, reload, patch, recount };
+  return { items, itemsFilter, total, facets, loading, error, loadMore, reload, patch, recount };
 }

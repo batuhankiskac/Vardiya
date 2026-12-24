@@ -243,6 +243,9 @@ function draftsOf(jobId: number) {
   return d;
 }
 
+/** Generations in progress by job ID: they take minutes, so another job or screen must not hide them. */
+const generating = new Map<number, Promise<interview.Prep | null>>();
+
 /** Interview prep of one job: questions, grounded outlines, practice. */
 export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, language }: Props) {
   const t = useT();
@@ -259,6 +262,13 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
   }, [open]);
   const [lang, setLang] = useState<Lang>(language === "tr" ? "tr" : "en");
 
+  const follow = useCallback((p: Promise<interview.Prep | null>) => {
+    setBusy(true);
+    p.then(setPrep)
+      .catch((e) => setError(errText(e)))
+      .finally(() => setBusy(false));
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     setPrep(undefined);
@@ -273,25 +283,26 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
         setPrep(null);
         setError(errText(e));
       });
-  }, [open, jobId, language]);
+    const running = generating.get(jobId);
+    if (running) follow(running);
+  }, [open, jobId, language, follow]);
 
   const generate = useCallback(
     async (force: boolean) => {
       if (force && !(await confirmAction(t("insights.interview.confirmRegenerate"), t("common.continue")))) return;
-      setBusy(true);
+      if (generating.has(jobId)) return;
       setError("");
-      InsightsService.GenerateInterview(jobId, force, lang)
-        .then((p) => {
+      const p = Promise.resolve(InsightsService.GenerateInterview(jobId, force, lang))
+        .then((r) => {
           drafts.current = {}; // they belong to the replaced questions
-          setPrep(p);
+          return r;
         })
-        .catch((e) => {
-          setError(errText(e));
-          if (!visible.current) toast(t("insights.interview.title", { title }) + ": " + errText(e), "error");
-        })
-        .finally(() => setBusy(false));
+        .finally(() => generating.delete(jobId));
+      p.catch((e) => !visible.current && toast(t("insights.interview.title", { title }) + ": " + errText(e), "error"));
+      generating.set(jobId, p);
+      follow(p);
     },
-    [jobId, lang, t, drafts, title],
+    [jobId, lang, t, drafts, title, follow],
   );
 
   const remove = useCallback(async () => {

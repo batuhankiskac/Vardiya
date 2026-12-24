@@ -7,6 +7,7 @@ import { DateTimeSelect } from "./DateFields";
 import { Select } from "../../components/ui/select";
 import { stateLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
 import { formatDeadlineDate, formatDateTime } from "../../lib/format";
 import { JobService, TrackerService, type TrackingInfo } from "./api";
 import { fromLocalInput, toLocalInput } from "./time";
@@ -45,6 +46,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
   // Edit counter and the count the server has: a reload never replaces unsaved text.
   const rev = useRef(0);
   const savedRev = useRef(0);
+  const sentRev = useRef(0); // the count of the last save, finished or not
   // Fields the user changed here: only these are written, the rest keep the stored value.
   const edited = useRef(new Set<Field>());
 
@@ -89,9 +91,11 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
     setSaved(false);
   };
 
+  const gone = useRef(false);
   const save = () => {
     if (!dirty) return;
     const at = rev.current;
+    sentRev.current = at;
     const has = (f: Field) => edited.current.has(f);
     const [n, a, c] = [has("notes"), has("nextAction"), has("contact")];
     const [aa, d] = [has("nextActionAt"), has("deadlineAt")];
@@ -115,8 +119,23 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
         onChanged?.();
         window.dispatchEvent(new CustomEvent(CHANGED, { detail: jobId }));
       })
-      .catch((e) => setError(errText(e)));
+      .catch((e) => {
+        sentRev.current = savedRev.current;
+        if (gone.current) toast(errText(e), "error");
+        else setError(errText(e));
+      });
   };
+
+  // The box can go away while the user types (a reload dropped the job): no blur comes then.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (rev.current !== savedRev.current && rev.current !== sentRev.current) saveRef.current();
+    };
+  }, []);
 
   const setState = (state: string) =>
     JobService.SetUserState(jobId, state as never)

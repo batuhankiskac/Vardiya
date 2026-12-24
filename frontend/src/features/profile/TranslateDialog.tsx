@@ -33,10 +33,11 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
     if (!open) return;
     // Closing by accident must not throw the proposals and edits away.
     setProps((cur) => (cur?.length ? cur : null));
-    setError("");
     ProfileService.LabelStatus()
       .then(setStatus)
       .catch((e) => setError(errText(e)));
+    // Cleared on close, not on open: a call that fails while the dialog is closed is told on return.
+    return () => setError("");
   }, [open]);
 
   const propose = () => {

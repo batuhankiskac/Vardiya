@@ -390,7 +390,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
   const isAggregator = aggregatorSources.includes(job.source) || isCustomSource(job.source);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-bg">
+    <div data-job-detail className="flex min-w-0 flex-1 flex-col bg-bg">
       {header}
       <ScrollArea ref={scrollRef} className="flex-1">
         <div className="max-w-[820px] px-8 pb-12">
