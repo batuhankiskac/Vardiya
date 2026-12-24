@@ -15,3 +15,8 @@ var SeniorityLevels = []string{"intern", "junior", "mid", "senior", "lead", "man
 // be a batch every consumer can chew. The user-visible error texts name the
 // same number.
 const MaxJobBatch = 2000
+
+// MinPostingText is the length below which a posting text says too little to
+// be extracted or scored. store.UnscoredIDs leaves such jobs out because the
+// extraction and the rerank refuse them.
+const MinPostingText = 20

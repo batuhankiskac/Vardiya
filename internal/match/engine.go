@@ -55,7 +55,7 @@ func LoadSettings(ctx context.Context, st *store.Store) Settings {
 	if s.Threshold < 0 || s.Threshold > 100 {
 		s.Threshold = 60
 	}
-	if s.RerankClass != llm.ClassQuality {
+	if !llm.ValidClass(s.RerankClass) {
 		s.RerankClass = llm.ClassBulk
 	}
 	if s.Embedding.Mode == "" {
@@ -73,7 +73,7 @@ func SaveSettings(ctx context.Context, st *store.Store, s Settings) error {
 	if s.Threshold < 0 || s.Threshold > 100 {
 		return i18n.NewError("match.err.threshold")
 	}
-	if s.RerankClass != llm.ClassBulk && s.RerankClass != llm.ClassQuality {
+	if !llm.ValidClass(s.RerankClass) {
 		return i18n.NewError("match.err.rerankClass")
 	}
 	switch s.Embedding.Mode {
@@ -804,7 +804,7 @@ func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, r
 
 func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool, scoring ScoringConfig) (store.MatchRecord, error) {
 	j := c.row.Job
-	if len(strings.TrimSpace(j.DescriptionText)) < 20 {
+	if len(strings.TrimSpace(j.DescriptionText)) < contract.MinPostingText {
 		return store.MatchRecord{}, llm.PermanentItem(i18n.NewError("match.err.emptyJob", j.Title))
 	}
 	temp := 0.0

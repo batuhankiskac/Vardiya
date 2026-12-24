@@ -206,14 +206,14 @@ func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 	return r, nil
 }
 
-// validClass reports whether class is a known task class. Every writer of a
+// ValidClass reports whether class is a known task class. Every writer of a
 // routing key validates through it, so no caller can store a key SetRoute
 // would refuse.
-func validClass(class string) bool { return slices.Contains(Classes, class) }
+func ValidClass(class string) bool { return slices.Contains(Classes, class) }
 
 // SetRoute stores the routing choice of a class.
 func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {
-	if !validClass(class) {
+	if !ValidClass(class) {
 		return fmt.Errorf("unknown task class %q", class)
 	}
 	b, _ := json.Marshal(r)
@@ -223,7 +223,7 @@ func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {
 // ClearRoute removes the routing choice of a class ("" = no route). It
 // validates the class like SetRoute and writes the same key SetRoute writes.
 func (m *Manager) ClearRoute(ctx context.Context, class string) error {
-	if !validClass(class) {
+	if !ValidClass(class) {
 		return fmt.Errorf("unknown task class %q", class)
 	}
 	return m.config.SetSetting(ctx, model.SettingRoutingKey(class), "")

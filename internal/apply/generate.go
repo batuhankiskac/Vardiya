@@ -73,10 +73,10 @@ func LangName(lang string) string {
 
 // DefaultLang picks the application language from the posting language.
 func DefaultLang(j model.Job) string {
-	if j.Language == "tr" {
-		return "tr"
+	if j.Language == model.LanguageTR {
+		return model.LanguageTR
 	}
-	return "en"
+	return model.LanguageEN
 }
 
 // ---- fact index ------------------------------------------------------

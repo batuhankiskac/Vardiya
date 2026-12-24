@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -235,7 +236,7 @@ func (p *Pipeline) extractOnce(ctx context.Context, queueID, jobID int64, check 
 			p.mu.Unlock()
 		}()
 	}
-	if len(in.Description) < 20 {
+	if len(in.Description) < contract.MinPostingText {
 		return false, llm.Permanent(i18n.NewError("pipeline.thePostingTextIsEmpty"))
 	}
 	temp := 0.0

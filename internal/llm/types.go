@@ -55,7 +55,7 @@ const (
 )
 
 // Classes lists every known task class. Iteration sites range over it so a
-// future class cannot be missed; validClass validates against it.
+// future class cannot be missed; ValidClass validates against it.
 var Classes = []string{ClassBulk, ClassQuality}
 
 // Request is one completion. Schema (a JSON Schema document) asks for a JSON
