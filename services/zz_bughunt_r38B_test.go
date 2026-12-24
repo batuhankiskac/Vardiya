@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/match"
@@ -373,7 +372,7 @@ func TestBughuntR38BMatchModel(t *testing.T) {
 				n++
 			}
 		}
-		_, eligible, err := autopilot.UnscoredEligible(ctx, st, x.p, r38BNow)
+		_, eligible, err := match.UnscoredEligible(ctx, st, x.p, r38BNow)
 		if err != nil || len(eligible) != n {
 			t.Errorf("seed %d: Today offers %d jobs, %d pass %v", seed, len(eligible), n, err)
 		}

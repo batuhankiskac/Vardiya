@@ -89,7 +89,7 @@ func (s *JobService) SetUserField(ctx context.Context, id int64, field, value st
 			return i18n.NewError("svc.countryMustBeATwo")
 		}
 	case "language":
-		if value != "" && value != "tr" && value != "en" && value != "other" {
+		if value != "" && value != model.LanguageTR && value != model.LanguageEN && value != model.LanguageOther {
 			return i18n.NewError("svc.invalidLanguage", value)
 		}
 	case "deadline":

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -39,7 +40,7 @@ func TestUnscoredEligible(t *testing.T) {
 	prof := &profile.Profile{Skills: []profile.SkillGroup{{Name: "lang", Items: []profile.Skill{{Name: "Go"}}}}}
 	prof.Preferences.EmploymentTypes = []string{"internship"}
 
-	total, eligible, err := UnscoredEligible(ctx, st, prof, now)
+	total, eligible, err := match.UnscoredEligible(ctx, st, prof, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +48,7 @@ func TestUnscoredEligible(t *testing.T) {
 		t.Errorf("total=%d eligible=%v, want 2 and [%d]", total, eligible, ids[0])
 	}
 	// No profile: the pool is counted but nothing is offered for scoring.
-	total, eligible, err = UnscoredEligible(ctx, st, nil, now)
+	total, eligible, err = match.UnscoredEligible(ctx, st, nil, now)
 	if err != nil || total != 2 || len(eligible) != 0 {
 		t.Errorf("nil profile: total=%d eligible=%v err=%v", total, eligible, err)
 	}

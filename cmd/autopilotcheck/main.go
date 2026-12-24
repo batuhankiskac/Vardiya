@@ -65,7 +65,7 @@ func main() {
 	// Provider and routing live in the copy only.
 	must(st.SaveProvider(ctx, model.ProviderConfig{ID: "cli_claude", Name: "Claude Code (abonelik)", Kind: string(llm.KindCLIClaude), Preset: "cli_claude", Model: *mdl, MaxConcurrency: 2}))
 	mgr := llm.NewManager(llm.NewDeps(st), memKeys{})
-	for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
+	for _, class := range llm.Classes {
 		must(mgr.SetRoute(ctx, class, llm.Route{ProviderID: "cli_claude", Model: *mdl}))
 	}
 	// Enabled long ago so the copy's existing jobs count as "new since enabling".

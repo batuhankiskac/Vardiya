@@ -102,6 +102,17 @@ func (s *Store) Company(ctx context.Context, slug string) (model.Company, error)
 	return c, err
 }
 
+// CompanyBoardTaken reports whether a company on the same ATS, board
+// (case-insensitive) and region already exists as user-added or enabled for
+// all countries. A listed company would give every job twice; one that is
+// listed for some countries only may be added as a whole.
+func (s *Store) CompanyBoardTaken(ctx context.Context, ats, board, region string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE (user_added = 1 OR enabled = 1 AND countries = '') AND ats = ? AND lower(board) = lower(?) AND region = ?`,
+		ats, board, region).Scan(&n)
+	return n > 0, err
+}
+
 // Validators returns the HTTP validators saved from the last successful fetch.
 func (s *Store) Validators(ctx context.Context, slug string) (etag, lastModified string, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT etag, last_modified FROM companies WHERE slug = ?`, slug).Scan(&etag, &lastModified)

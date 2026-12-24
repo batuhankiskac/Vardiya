@@ -122,7 +122,7 @@ func TestCheckProseUsesJobText(t *testing.T) {
 	}
 	// The same text as a CV bullet (job text does not ground) is an error.
 	c.JobCounts = false
-	if f := Check(lx, "Worked with Kubernetes.", c); !HasErrors(f) {
+	if f := Check(lx, "Worked with Kubernetes.", c); !hasErrors(f) {
 		t.Fatalf("a CV bullet must not claim the posting's technology: %v", kinds(f))
 	}
 }
@@ -189,7 +189,7 @@ func TestCheckTranslatedTerms(t *testing.T) {
 	}
 	for _, tc := range cases {
 		fs := Check(lx, tc.text, c)
-		if HasErrors(fs) != tc.wantErr {
+		if hasErrors(fs) != tc.wantErr {
 			t.Errorf("%s: %q -> %s (wantErr=%v)", tc.name, tc.text, kinds(fs), tc.wantErr)
 		}
 	}

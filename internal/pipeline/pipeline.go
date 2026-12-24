@@ -24,10 +24,6 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
-// Queue kinds. KindExtract aliases the store constant (see
-// store/llmstore.go), the single owner of the job_queue vocabulary.
-const KindExtract = store.KindExtract
-
 // SettingAutoExtract is the settings key of the "auto-extract new jobs" toggle.
 const SettingAutoExtract = "extraction.auto"
 
@@ -138,7 +134,7 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 		p.mu.Lock()
 		p.errs = err.Error()
 		p.mu.Unlock()
-		if final && it.Kind == KindExtract {
+		if final && it.Kind == store.KindExtract {
 			var pl extractPayload
 			if json.Unmarshal([]byte(it.Payload), &pl) == nil {
 				if code := providerFault(err); code != 0 {
@@ -198,7 +194,7 @@ type extractPayload struct {
 
 func (p *Pipeline) handle(ctx context.Context, it store.QueueItem) error {
 	switch it.Kind {
-	case KindExtract:
+	case store.KindExtract:
 		var pl extractPayload
 		if err := json.Unmarshal([]byte(it.Payload), &pl); err != nil {
 			return llm.Permanent(err)
@@ -285,21 +281,21 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 	if _, err := p.LLM.Route(ctx, llm.ClassBulk); err != nil {
 		return 0, err // no provider chosen: tell the user instead of queueing doomed work
 	}
-	if pend, run, _, _, err := p.Store.QueueCounts(ctx, KindExtract); err == nil && pend+run == 0 {
+	if pend, run, _, _, err := p.Store.QueueCounts(ctx, store.KindExtract); err == nil && pend+run == 0 {
 		// New batch: counters start from zero.
-		_ = p.Store.PurgeFinished(ctx, KindExtract)
-		_ = p.Store.PurgeFailed(ctx, KindExtract)
+		_ = p.Store.PurgeFinished(ctx, store.KindExtract)
+		_ = p.Store.PurgeFailed(ctx, store.KindExtract)
 	}
 	n := 0
 	for _, id := range ids {
 		payload, _ := json.Marshal(extractPayload{JobID: id})
-		ok, err := p.Store.Enqueue(ctx, KindExtract, store.QueueKey(KindExtract, id), string(payload), priority)
+		ok, err := p.Store.Enqueue(ctx, store.KindExtract, store.QueueKey(store.KindExtract, id), string(payload), priority)
 		if err != nil {
 			return n, err
 		}
 		if ok {
 			n++
-			_ = p.Store.MarkExtractionQueued(ctx, id, store.QueueKey(KindExtract, id))
+			_ = p.Store.MarkExtractionQueued(ctx, id, store.QueueKey(store.KindExtract, id))
 		}
 	}
 	p.publish(ctx)
@@ -333,7 +329,7 @@ func (p *Pipeline) SetAutoExtract(ctx context.Context, on bool) error {
 
 // Progress returns the current queue snapshot.
 func (p *Pipeline) Progress(ctx context.Context) model.PipelineProgress {
-	pend, run, done, failed, err := p.Store.QueueCounts(ctx, KindExtract)
+	pend, run, done, failed, err := p.Store.QueueCounts(ctx, store.KindExtract)
 	if err != nil {
 		return model.PipelineProgress{}
 	}

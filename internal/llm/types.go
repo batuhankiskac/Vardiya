@@ -54,6 +54,10 @@ const (
 	ClassQuality = "quality" // CV / cover letters: few and important
 )
 
+// Classes lists every known task class. Iteration sites range over it so a
+// future class cannot be missed; validClass validates against it.
+var Classes = []string{ClassBulk, ClassQuality}
+
 // Request is one completion. Schema (a JSON Schema document) asks for a JSON
 // object; leave it nil for free text.
 type Request struct {

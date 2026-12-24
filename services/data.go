@@ -255,7 +255,7 @@ func (s *DataService) ExportBackup(ctx context.Context) (ExportResult, error) {
 	if dest == "" {
 		return ExportResult{}, nil
 	}
-	if filepath.Ext(dest) != ".zip" {
+	if !strings.EqualFold(filepath.Ext(dest), ".zip") {
 		dest += ".zip"
 	}
 	m, err := backup.Export(ctx, s.store.DB(), s.dataDir, s.version, dest)

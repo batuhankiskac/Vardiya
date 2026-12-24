@@ -100,7 +100,7 @@ func TestConcurrentFetchExtractMatch(t *testing.T) {
 		t.Error(err)
 	}
 	waitFor(t, 20*time.Second, "queue drained", func() bool {
-		p, r, _, _, _ := w.st.QueueCounts(ctx, pipeline.KindExtract)
+		p, r, _, _, _ := w.st.QueueCounts(ctx, store.KindExtract)
 		return p+r == 0
 	})
 	// Every job that was queued ended up extracted, none stuck in "queued".
@@ -109,7 +109,7 @@ func TestConcurrentFetchExtractMatch(t *testing.T) {
 			t.Errorf("%q stuck in queued", it.Title)
 		}
 	}
-	if _, _, _, failed, _ := w.st.QueueCounts(ctx, pipeline.KindExtract); failed != 0 {
+	if _, _, _, failed, _ := w.st.QueueCounts(ctx, store.KindExtract); failed != 0 {
 		t.Errorf("%d queue items failed", failed)
 	}
 }
@@ -135,7 +135,7 @@ func TestQueueRestartResumes(t *testing.T) {
 	waitFor(t, 5*time.Second, "some work started", func() bool { return started.Load() >= 3 })
 	kill() // "crash": workers stop, claimed items stay running
 	time.Sleep(200 * time.Millisecond)
-	p, r, d, _, _ := w.st.QueueCounts(ctx, pipeline.KindExtract)
+	p, r, d, _, _ := w.st.QueueCounts(ctx, store.KindExtract)
 	if p+r+d != len(ids) {
 		t.Fatalf("queue lost items: pending=%d running=%d done=%d", p, r, d)
 	}
@@ -153,7 +153,7 @@ func TestQueueRestartResumes(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, 15*time.Second, "resumed queue drained", func() bool {
-		p, r, _, _, _ := w.st.QueueCounts(ctx, pipeline.KindExtract)
+		p, r, _, _, _ := w.st.QueueCounts(ctx, store.KindExtract)
 		return p+r == 0
 	})
 	for _, it := range w.list(model.JobFilter{}).Items {

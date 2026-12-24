@@ -380,24 +380,116 @@ func (s *SourceService) start(run func(context.Context) error) error {
 		return ErrFetchRunning
 	}
 	ctx := s.lifetime()
-	go func() {
-		since := model.FormatTime(time.Now())
-		s.watchRunStarts(since)
-		err := run(ctx)
-		// A failed or cancelled run may still have committed new jobs, so scan
-		// regardless; the scan uses a non-cancelled context for its store work.
-		s.watchRunEnds(context.WithoutCancel(ctx), since)
-		if s.AfterRun != nil {
-			s.AfterRun(since)
-		}
+	s.runTracked(ctx, func(string) error { return run(ctx) }, func(err error) {
 		if err != nil && !errors.Is(err, context.Canceled) {
 			if errors.Is(err, collect.ErrBusy) {
 				return
 			}
 			slog.Error("fetch failed", "err", err)
 		}
-	}()
+	})
 	return nil
+}
+
+// runTracked runs run in a background goroutine under the tracking every
+// fetch run shares: it stamps since, brackets the run with
+// watchRunStarts/watchRunEnds and fires AfterRun at the end, then hands the
+// run's error to onEnd (nil skips it). The scan uses a non-cancelled context:
+// a failed or cancelled run may still have committed new jobs.
+func (s *SourceService) runTracked(ctx context.Context, run func(since string) error, onEnd func(err error)) {
+	go func() {
+		since := model.FormatTime(time.Now())
+		s.watchRunStarts(since)
+		err := run(since)
+		s.watchRunEnds(context.WithoutCancel(ctx), since)
+		if s.AfterRun != nil {
+			s.AfterRun(since)
+		}
+		if onEnd != nil {
+			onEnd(err)
+		}
+	}()
+}
+
+// startCancellable is start with a done channel and a run that also stops
+// when ctx (the caller's run) is cancelled.
+func (s *SourceService) startCancellable(ctx context.Context, run func(context.Context) error) (<-chan struct{}, error) {
+	done := make(chan struct{})
+	err := s.start(func(life context.Context) error {
+		defer close(done)
+		rctx, stop := context.WithCancel(life)
+		defer stop()
+		unhook := context.AfterFunc(ctx, stop)
+		defer unhook()
+		return run(rctx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return done, nil
+}
+
+// StartFullFetch runs a full fetch in the background for the onboarding: it
+// applies the pack defaults first, reports completion on the returned channel
+// and stops when ctx ends, so the onboarding can cancel its own run instead
+// of the service lifetime.
+func (s *SourceService) StartFullFetch(ctx context.Context) (<-chan struct{}, error) {
+	if err := s.ApplyPackDefaults(ctx); err != nil {
+		slog.Warn("pack defaults", "err", err)
+	}
+	return s.startCancellable(ctx, func(rctx context.Context) error {
+		p, err := s.collector.FetchAll(rctx)
+		if err == nil && !allFailed(p) {
+			_ = s.store.SetSetting(context.WithoutCancel(rctx), settingLastFullFetch, model.FormatTime(time.Now()))
+		}
+		return err
+	})
+}
+
+// enabledSlugs lists the sources a full fetch would include.
+func (s *SourceService) enabledSlugs(ctx context.Context) (map[string]bool, error) {
+	list, err := s.store.Companies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, co := range list {
+		if !co.Disabled {
+			out[co.Slug] = true
+		}
+	}
+	return out, nil
+}
+
+// FetchPackDelta fetches, in the background, the sources the pack defaults
+// newly switched on for the saved profile: it diffs the enabled slugs around
+// ApplyPackDefaults and fetches only the added ones. The returned done is nil
+// when no source switched on. The run stops when ctx ends.
+func (s *SourceService) FetchPackDelta(ctx context.Context) (<-chan struct{}, error) {
+	before, err := s.enabledSlugs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ApplyPackDefaults(ctx); err != nil {
+		return nil, err
+	}
+	after, err := s.enabledSlugs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var added []string
+	for slug := range after {
+		if !before[slug] {
+			added = append(added, slug)
+		}
+	}
+	if len(added) == 0 {
+		return nil, nil
+	}
+	return s.startCancellable(ctx, func(rctx context.Context) error {
+		_, err := s.collector.FetchCompanies(rctx, added...)
+		return err
+	})
 }
 
 // YouthallInfo is the status card of the Youthall source.
@@ -425,15 +517,7 @@ func (s *SourceService) FetchYouthall() error {
 		return ErrFetchRunning
 	}
 	ctx := s.lifetime()
-	go func() {
-		defer s.ytRunning.Store(false)
-		since := model.FormatTime(time.Now())
-		s.watchRunStarts(since)
-		defer func() {
-			if s.AfterRun != nil {
-				s.AfterRun(since)
-			}
-		}()
+	s.runTracked(ctx, func(since string) error {
 		emit := func(p model.FetchProgress) {
 			if s.Emit != nil {
 				s.Emit(p)
@@ -455,8 +539,7 @@ func (s *SourceService) FetchYouthall() error {
 			prog.LastError = res.LastError
 		}
 		emit(prog)
-		// Even a failed/cancelled crawl can have stored new jobs before failing.
-		s.watchRunEnds(context.WithoutCancel(ctx), since)
-	}()
+		return err
+	}, func(error) { s.ytRunning.Store(false) })
 	return nil
 }

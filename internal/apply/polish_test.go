@@ -81,7 +81,7 @@ func TestConfirmedTranslationIsTheSameFact(t *testing.T) {
 	// are still accepted (terms.go) but a real invention stays an error.
 	q := bilingual(t)
 	q.Education[0].SchoolEN, q.Experience[0].CompanyEN, q.Experience[0].RoleEN, q.Education[0].FieldEN = "", "", "", ""
-	if !HasErrors(Check(NewLexicon(q), "Worked at Trendyol as a Freelance Web Developer.", corpusFor(q, []string{"exp.a.b1"}, nil))) {
+	if !hasErrors(Check(NewLexicon(q), "Worked at Trendyol as a Freelance Web Developer.", corpusFor(q, []string{"exp.a.b1"}, nil))) {
 		t.Error("unconfirmed names must still be flagged")
 	}
 	// Skill name variants are synonyms for the tech detector.
@@ -126,12 +126,12 @@ func TestLinkedInGrounded(t *testing.T) {
 	if len(res.FactIDs) != 2 {
 		t.Fatalf("unknown fact ids must be dropped: %v", res.FactIDs)
 	}
-	if HasErrors(res.Flags) {
+	if hasErrors(res.Flags) {
 		t.Fatalf("grounded text flagged: %+v", res.Flags)
 	}
 	bad := res
 	bad.About += " I increased revenue by 45% using Kubernetes."
-	if !HasErrors(LinkedInFlags(p, bad, res.FactIDs)) {
+	if !hasErrors(LinkedInFlags(p, bad, res.FactIDs)) {
 		t.Fatal("invented number / employer / tech must be flagged")
 	}
 	if !strings.Contains(r.users["apply_linkedin"], "[exp.a.b1] Built client sites") {
@@ -142,10 +142,10 @@ func TestLinkedInGrounded(t *testing.T) {
 func TestCheckFromAnswers(t *testing.T) {
 	p := bilingual(t)
 	ev := "Ölçek? → 4 müşteri sitesi | Sonuç? → sayfa hızı 90 puana çıktı"
-	if fl := CheckFromAnswers(p, "exp.a.b1", "4 müşteri sitesini Next.js ile kurdu; sayfa hızını 90 puana çıkardı.", ev); HasErrors(fl) {
+	if fl := CheckFromAnswers(p, "exp.a.b1", "4 müşteri sitesini Next.js ile kurdu; sayfa hızını 90 puana çıkardı.", ev); hasErrors(fl) {
 		t.Fatalf("answers should ground the numbers: %+v", fl)
 	}
-	if fl := CheckFromAnswers(p, "exp.a.b1", "4 müşteri sitesini kurdu ve trafiği %300 artırdı.", ev); !HasErrors(fl) {
+	if fl := CheckFromAnswers(p, "exp.a.b1", "4 müşteri sitesini kurdu ve trafiği %300 artırdı.", ev); !hasErrors(fl) {
 		t.Fatal("a number outside the answers must be an error")
 	}
 }

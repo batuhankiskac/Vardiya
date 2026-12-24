@@ -222,8 +222,8 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		})
 	}
 	for _, n := range tracker.FollowUpNotices(jobs, now) {
-		var id int64
-		if _, err := fmt.Sscanf(n.Key, "followup:%d:", &id); err != nil {
+		id, ok := JobIDFromKey(n.Key)
+		if !ok {
 			continue
 		}
 		j := byID[id]
@@ -236,6 +236,52 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		out = append(out, Candidate{Key: n.Key, Kind: KindFollowUp, JobID: id, Title: title, Body: body, State: j.State, JobTitle: j.Title})
 	}
 	return out
+}
+
+// JobIDFromKey extracts the job id from a notification key: "remind:<kind>:<id>:..."
+// produced here, or "followup:<id>:..." produced by tracker. It is the single
+// parser of both key formats and lives in this package because remind already
+// imports tracker (tracker must not import remind back). ok is false for any
+// other key, e.g. the "remind:test:<n>" self-test id, which carries no job.
+func JobIDFromKey(key string) (id int64, ok bool) {
+	var rest string
+	switch {
+	case strings.HasPrefix(key, "followup:"):
+		rest = key[len("followup:"):]
+	case strings.HasPrefix(key, "remind:"):
+		rest = key[len("remind:"):]
+		// The kind segment is lowercase letters (deadline, interview).
+		i := strings.IndexByte(rest, ':')
+		if i <= 0 || !lowerLetters(rest[:i]) {
+			return 0, false
+		}
+		rest = rest[i+1:]
+	default:
+		return 0, false
+	}
+	i := strings.IndexByte(rest, ':')
+	if i <= 0 {
+		return 0, false
+	}
+	for _, c := range rest[:i] {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.ParseInt(rest[:i], 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return n, true
+}
+
+func lowerLetters(s string) bool {
+	for _, c := range s {
+		if c < 'a' || c > 'z' {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 // TodayCount counts today's (local date) deadlines and next steps plus due
@@ -252,7 +298,7 @@ func TodayCount(jobs []model.TrackedJob, now time.Time, cfg Config) int {
 		if j.State != model.StateApplied || applied.IsZero() || model.ParseTime(j.NextActionAt).After(now) {
 			continue
 		}
-		for _, days := range []int{tracker.FollowUpFirstDays, tracker.FollowUpSecondDays} {
+		for _, days := range tracker.FollowUpMilestones {
 			due := applied.Add(time.Duration(days) * 24 * time.Hour).In(now.Location())
 			shown := due // later when it falls into the quiet hours
 			for i := 0; i < 96 && cfg.InQuiet(shown); i++ {

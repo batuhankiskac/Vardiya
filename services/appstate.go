@@ -50,7 +50,7 @@ func (s *AppService) Onboarding(ctx context.Context) (OnboardingState, error) {
 		o.Done = true
 	}
 	o.HasProfile = s.profile.Exists()
-	for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
+	for _, class := range llm.Classes {
 		if r, err := s.llm.Route(ctx, class); err == nil && r.ProviderID != "" {
 			o.HasProvider = true
 		}

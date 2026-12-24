@@ -143,7 +143,7 @@ func TestBughuntR11BTurkishNumberWordsGroundTranslation(t *testing.T) {
 		{"Altı kişilik ekipte REST servisi yazdı.", "Wrote a REST service in a team of six."},
 		{"Yedi kişilik ekipte REST servisi yazdı.", "Wrote a REST service in a team of seven."},
 	} {
-		if fs := Check(lx, c[1], Corpus{Source: []string{c[0]}, Profile: []string{c[0]}}); HasErrors(fs) {
+		if fs := Check(lx, c[1], Corpus{Source: []string{c[0]}, Profile: []string{c[0]}}); hasErrors(fs) {
 			t.Errorf("faithful translation of %q flagged as invented: %+v", c[0], fs)
 		}
 	}

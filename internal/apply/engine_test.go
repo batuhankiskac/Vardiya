@@ -96,7 +96,7 @@ func TestEngineLifecycle(t *testing.T) {
 	if v.BulletViews[0].FactID != "proj.webserv.b1" || !v.BulletViews[0].Edited || len(v.BulletViews) != 2 {
 		t.Fatalf("edit order/flags: %+v", v.BulletViews[0])
 	}
-	if HasErrors(v.BulletViews[1].Flags) {
+	if hasErrors(v.BulletViews[1].Flags) {
 		t.Fatalf("fixed bullet should no longer have errors: %v", kinds(v.BulletViews[1].Flags))
 	}
 	// Regenerating the letter must not touch the edited CV.
@@ -188,13 +188,13 @@ func TestProperFlagsSoftenWhenEntailmentSupports(t *testing.T) {
 	}
 	b.Entail = &Entailment{Hash: TextHash(b.Text), Verdict: "supported"}
 	fl := BulletFlags(p, lx, b)
-	if HasErrors(fl) || !strings.Contains(kinds(fl), "warn:proper:Capacitated") {
+	if hasErrors(fl) || !strings.Contains(kinds(fl), "warn:proper:Capacitated") {
 		t.Fatalf("supported verdict softens name flags to warnings: %v", kinds(fl))
 	}
 	// A technology the profile lacks stays an error whatever the model says.
 	b.Text = "Wrote an HTTP/1.1 server in C++98 on Kubernetes."
 	b.Entail = &Entailment{Hash: TextHash(b.Text), Verdict: "supported"}
-	if fl := BulletFlags(p, lx, b); !HasErrors(fl) {
+	if fl := BulletFlags(p, lx, b); !hasErrors(fl) {
 		t.Fatalf("invented technology must stay an error: %v", kinds(fl))
 	}
 }

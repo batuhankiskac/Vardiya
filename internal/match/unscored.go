@@ -1,11 +1,10 @@
-package autopilot
+package match
 
 import (
 	"context"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
-	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -26,7 +25,7 @@ func UnscoredEligible(ctx context.Context, st *store.Store, prof *profile.Profil
 		return total, nil, err
 	}
 	for _, r := range rows {
-		if match.HardFilters(prof, r.Job, now).Passed {
+		if HardFilters(prof, r.Job, now).Passed {
 			eligible = append(eligible, r.Job.ID)
 		}
 	}

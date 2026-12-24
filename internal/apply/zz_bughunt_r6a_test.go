@@ -9,7 +9,7 @@ func TestBughuntR6ABinSuffix(t *testing.T) {
 	p, lx := fixtureProfile(t)
 	p.Experience[0].Bullets[0].Text = "Günde 10 bin kullanıcıya hizmet veren ekranları tasarladı."
 	for _, s := range []string{"Günde 10 binden fazla kullanıcıya hizmet veren ekranları tasarladı.", "Günde 10 bine yakın kullanıcıya hizmet veren ekranları tasarladı."} {
-		if fl := Check(lx, s, bulletCorpus(p, "exp.atolye.b1")); HasErrors(fl) {
+		if fl := Check(lx, s, bulletCorpus(p, "exp.atolye.b1")); hasErrors(fl) {
 			t.Errorf("%q rejected: %+v", s, fl)
 		}
 	}

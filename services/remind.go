@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"strconv"
 	"sync"
 	"time"
@@ -222,8 +221,6 @@ func (s *RemindService) SendTest() error {
 	})
 }
 
-var keyJobID = regexp.MustCompile(`^(?:remind:[a-z]+|followup):(\d+):`)
-
 // HandleResponse is called when the user clicks a notification: focus the
 // window and open the job the reminder is about.
 //
@@ -267,8 +264,7 @@ func jobIDFromResponse(r notifications.NotificationResponse) int64 {
 			}
 		}
 	}
-	if m := keyJobID.FindStringSubmatch(r.ID); m != nil {
-		id, _ := strconv.ParseInt(m[1], 10, 64)
+	if id, ok := remind.JobIDFromKey(r.ID); ok {
 		return id
 	}
 	return 0

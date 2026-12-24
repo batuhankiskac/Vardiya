@@ -261,7 +261,7 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 			p.DeadlineAt = model.FormatTime(model.EndOfDay(t))
 		}
 	}
-	if e.Language == "tr" || e.Language == "en" {
+	if e.Language == model.LanguageTR || e.Language == model.LanguageEN {
 		p.Language = e.Language
 	}
 	if roles.Valid(e.RoleCategory) {

@@ -14,11 +14,11 @@ import (
 func TestBughuntAP2(t *testing.T) {
 	p, lx := fixtureProfile(t)
 	p.Experience[0].Bullets[0].Text = "Sayfa yükleme süresini %40 azalttı."
-	if fl := Check(lx, "Reduced page load time by 40%.", bulletCorpus(p, "exp.atolye.b1")); HasErrors(fl) {
+	if fl := Check(lx, "Reduced page load time by 40%.", bulletCorpus(p, "exp.atolye.b1")); hasErrors(fl) {
 		t.Errorf("true percentage rejected: %v", kinds(fl))
 	}
 	p.Experience[0].Bullets[0].Text = "40 ekran tasarladı."
-	if fl := Check(lx, "Ekran hatalarını %40 azalttı.", bulletCorpus(p, "exp.atolye.b1")); !HasErrors(fl) {
+	if fl := Check(lx, "Ekran hatalarını %40 azalttı.", bulletCorpus(p, "exp.atolye.b1")); !hasErrors(fl) {
 		t.Errorf("invented percentage passed: %v", kinds(fl))
 	}
 }
@@ -118,7 +118,7 @@ func TestBughuntAP6(t *testing.T) {
 func TestBughuntAP7(t *testing.T) {
 	p, lx := fixtureProfile(t)
 	p.Experience[0].Bullets[0].Text = "1,5 milyon kayıtlık veri tabanını taşıdı."
-	if fl := Check(lx, "Migrated a database of 1.5 million records.", bulletCorpus(p, "exp.atolye.b1")); HasErrors(fl) {
+	if fl := Check(lx, "Migrated a database of 1.5 million records.", bulletCorpus(p, "exp.atolye.b1")); hasErrors(fl) {
 		t.Errorf("true figure rejected: %v", kinds(fl))
 	}
 }

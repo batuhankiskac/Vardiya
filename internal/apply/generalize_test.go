@@ -86,7 +86,7 @@ func TestNonTechRephraseNotFlagged(t *testing.T) {
 		{"exp.ornektip.b1", "Handled patient admission, discharge education and nursing records in a 30-bed internal medicine ward."},
 	}
 	for _, c := range ok {
-		if fl := Check(lx, c.text, corpusFor(nurse, []string{c.id}, nil)); HasErrors(fl) {
+		if fl := Check(lx, c.text, corpusFor(nurse, []string{c.id}, nil)); hasErrors(fl) {
 			t.Errorf("%s flagged: %s", c.id, kinds(fl))
 		}
 	}
@@ -96,7 +96,7 @@ func TestNonTechRephraseNotFlagged(t *testing.T) {
 
 	acc := exampleProfile(t, "accountant")
 	lx = NewLexicon(acc)
-	if fl := Check(lx, "Performed the monthly close and trial balance checks for 3 companies in Logo Tiger and Microsoft Excel.", corpusFor(acc, []string{"exp.ornekgida.b1"}, nil)); HasErrors(fl) {
+	if fl := Check(lx, "Performed the monthly close and trial balance checks for 3 companies in Logo Tiger and Microsoft Excel.", corpusFor(acc, []string{"exp.ornekgida.b1"}, nil)); hasErrors(fl) {
 		t.Errorf("accountant rephrase flagged: %s", kinds(fl))
 	}
 	if fl := Check(lx, "Processed invoices in Netsis for over 40 clients.", corpusFor(acc, []string{"exp.ornekmusavirlik.b1"}, nil)); !strings.Contains(kinds(fl), "error:tech:Netsis") {

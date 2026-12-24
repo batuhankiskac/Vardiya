@@ -333,7 +333,7 @@ func (w *world) runQueue(timeout time.Duration) {
 		w.t.Fatal(err)
 	}
 	waitFor(w.t, timeout, "queue drained", func() bool {
-		p, r, _, _, err := w.st.QueueCounts(ctx, pipeline.KindExtract)
+		p, r, _, _, err := w.st.QueueCounts(ctx, store.KindExtract)
 		return err == nil && p+r == 0
 	})
 }

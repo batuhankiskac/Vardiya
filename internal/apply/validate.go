@@ -228,8 +228,8 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	return flags
 }
 
-// HasErrors reports whether any flag is an error.
-func HasErrors(fs []Flag) bool {
+// hasErrors reports whether any flag is an error.
+func hasErrors(fs []Flag) bool {
 	for _, f := range fs {
 		if f.Severity == SevError {
 			return true

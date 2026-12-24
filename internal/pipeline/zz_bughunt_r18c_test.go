@@ -7,6 +7,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
 func TestR18CFailedRereadKeepsDone(t *testing.T) {
@@ -39,7 +40,7 @@ func TestR18CFailedRereadKeepsDone(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "queue", func() bool {
-		a, b, _, _, _ := st.QueueCounts(ctx, KindExtract)
+		a, b, _, _, _ := st.QueueCounts(ctx, store.KindExtract)
 		return a+b == 0
 	})
 	j, _ := st.GetJob(ctx, id)

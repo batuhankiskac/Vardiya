@@ -163,13 +163,8 @@ func (s *Store) CloseGuarded(ctx context.Context, cands []CloseCandidate, flagCo
 	return closed, nil
 }
 
-// JobFlags returns the stored flags of one job.
-func (s *Store) JobFlags(ctx context.Context, id int64) ([]model.JobFlag, error) {
-	return queryJobFlags(ctx, s.db, id)
-}
-
-// queryJobFlags is JobFlags on an arbitrary querier, so callers that hold a
-// transaction can read the flags inside it.
+// queryJobFlags reads the stored flags of one job on an arbitrary querier, so
+// callers that hold a transaction can read the flags inside it.
 func queryJobFlags(ctx context.Context, q querier, id int64) ([]model.JobFlag, error) {
 	rows, err := q.QueryContext(ctx, `SELECT code, detail, ref FROM job_flags WHERE job_id = ? ORDER BY code`, id)
 	if err != nil {

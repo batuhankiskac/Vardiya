@@ -311,7 +311,7 @@ func TestQueueResumesAfterRestart(t *testing.T) {
 	if _, ok, _ := st.ClaimNext(ctx, time.Now()); ok {
 		t.Fatal("a running item must not be claimed again")
 	}
-	pend, run, _, _, _ := st.QueueCounts(ctx, KindExtract)
+	pend, run, _, _, _ := st.QueueCounts(ctx, store.KindExtract)
 	if pend != 0 || run != 1 {
 		t.Fatalf("before restart pending=%d running=%d", pend, run)
 	}

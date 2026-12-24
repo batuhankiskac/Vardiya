@@ -7,7 +7,6 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
@@ -156,7 +155,7 @@ func (s *MatchService) StartUnscoredTop(ctx context.Context, topN int) (int, err
 	if err != nil || prof.Empty() {
 		return 0, i18n.NewError("match.err.noProfileFirst")
 	}
-	_, ids, err := autopilot.UnscoredEligible(ctx, s.store, prof, time.Now())
+	_, ids, err := match.UnscoredEligible(ctx, s.store, prof, time.Now())
 	if err != nil {
 		return 0, err
 	}

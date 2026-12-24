@@ -9,7 +9,6 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
-	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
 // DefaultFirstJobsTopN is how many jobs the onboarding sends to the provider
@@ -70,100 +69,28 @@ type OnboardingService struct {
 	scored bool // this run started the current scoring run (Cancel stops it)
 }
 
-// NewOnboardingService wires the orchestrator to the real services.
+// NewOnboardingService wires the orchestrator to the real services, through
+// their public methods only.
 func NewOnboardingService(src *SourceService, m *MatchService) *OnboardingService {
 	return &OnboardingService{poll: 500 * time.Millisecond, deps: firstJobsDeps{
-		fetchRunning: func() bool { return src.collector.Progress().Running },
+		fetchRunning: func() bool { return src.Progress().Running },
 		lastFullFetch: func(ctx context.Context) time.Time {
-			v, err := src.store.GetSetting(ctx, settingLastFullFetch)
-			if err != nil {
-				return time.Time{}
-			}
-			t, _ := time.Parse(model.TimeFormat, v)
+			t, _ := src.LastFullFetch(ctx)
 			return t
 		},
-		startFullFetch: func(ctx context.Context) (<-chan struct{}, error) {
-			if err := src.ApplyPackDefaults(ctx); err != nil {
-				slog.Warn("pack defaults", "err", err)
-			}
-			return src.startCancellable(ctx, func(rctx context.Context) error {
-				p, err := src.collector.FetchAll(rctx)
-				if err == nil && !allFailed(p) {
-					_ = src.store.SetSetting(context.WithoutCancel(rctx), settingLastFullFetch, model.FormatTime(time.Now()))
-				}
-				return err
-			})
-		},
-		fetchNewPackSources: func(ctx context.Context) (<-chan struct{}, error) {
-			before, err := enabledSlugs(ctx, src)
-			if err != nil {
-				return nil, err
-			}
-			if err := src.ApplyPackDefaults(ctx); err != nil {
-				return nil, err
-			}
-			after, err := enabledSlugs(ctx, src)
-			if err != nil {
-				return nil, err
-			}
-			var added []string
-			for slug := range after {
-				if !before[slug] {
-					added = append(added, slug)
-				}
-			}
-			if len(added) == 0 {
-				return nil, nil
-			}
-			return src.startCancellable(ctx, func(rctx context.Context) error {
-				_, err := src.collector.FetchCompanies(rctx, added...)
-				return err
-			})
-		},
+		startFullFetch:      src.StartFullFetch,
+		fetchNewPackSources: src.FetchPackDelta,
 		fetchError: func() string {
-			if p := src.collector.Progress(); allFailed(p) {
+			if p := src.Progress(); allFailed(p) {
 				return p.LastError
 			}
 			return ""
 		},
 		startScoring:   m.StartUnscoredTop,
-		scoringActive:  m.engine.Active,
-		cancelScoring:  m.engine.Cancel,
-		scoringSummary: func() string { return m.engine.Progress().Summary },
+		scoringActive:  func() bool { return m.Progress().Active },
+		cancelScoring:  m.Cancel,
+		scoringSummary: func() string { return m.Progress().Summary },
 	}}
-}
-
-// enabledSlugs lists the sources a full fetch would include.
-func enabledSlugs(ctx context.Context, src *SourceService) (map[string]bool, error) {
-	list, err := src.store.Companies(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for _, co := range list {
-		if !co.Disabled {
-			out[co.Slug] = true
-		}
-	}
-	return out, nil
-}
-
-// startCancellable is SourceService.start with a done channel and a run that
-// also stops when ctx (the onboarding run) is cancelled.
-func (s *SourceService) startCancellable(ctx context.Context, run func(context.Context) error) (<-chan struct{}, error) {
-	done := make(chan struct{})
-	err := s.start(func(life context.Context) error {
-		defer close(done)
-		rctx, stop := context.WithCancel(life)
-		defer stop()
-		unhook := context.AfterFunc(ctx, stop)
-		defer unhook()
-		return run(rctx)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return done, nil
 }
 
 // StartFirstJobs fetches (or waits for / reuses a recent fetch) and then

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -199,7 +200,7 @@ func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, sta
 		return t, err
 	}
 	var eligible []int64
-	t.Unscored, eligible, err = UnscoredEligible(ctx, st, prof, now)
+	t.Unscored, eligible, err = match.UnscoredEligible(ctx, st, prof, now)
 	t.UnscoredEligible = len(eligible)
 	t.HasProfile = prof != nil && !prof.Empty()
 	t.StudentMode = t.HasProfile && prof.StudentMode(now)

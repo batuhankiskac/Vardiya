@@ -116,6 +116,14 @@ const (
 	RemoteUnknown Remote = "unknown"
 )
 
+// Job posting languages (Job.Language): the extraction schema's enum. Untyped
+// so they compare with the plain string fields directly.
+const (
+	LanguageTR    = "tr"
+	LanguageEN    = "en"
+	LanguageOther = "other"
+)
+
 // EmploymentType is the normalized contract type of a job.
 type EmploymentType string
 
@@ -232,7 +240,7 @@ type Job struct {
 	SalaryCurrency string    `json:"salaryCurrency"` // TRY | EUR | USD | GBP
 	SalaryPeriod   string    `json:"salaryPeriod"`   // month | year | hour | day | week
 	SalaryNet      *bool     `json:"salaryNet"`
-	Language       string    `json:"language"` // tr | en | other
+	Language       string    `json:"language"` // LanguageTR | LanguageEN | LanguageOther
 	FirstSeenAt    string    `json:"firstSeenAt"`
 	LastSeenAt     string    `json:"lastSeenAt"`
 	Closed         bool      `json:"closed"`

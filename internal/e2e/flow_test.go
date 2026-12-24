@@ -14,7 +14,6 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/backup"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
@@ -328,7 +327,6 @@ func checkBackupRoundTrip(t *testing.T, w *world, jobID int64) {
 	if v := schemaVersion(t, st2); v == 0 {
 		t.Error("schema version missing")
 	}
-	_ = pipeline.KindExtract
 }
 
 func titles(l model.JobList) []string {

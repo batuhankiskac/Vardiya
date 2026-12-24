@@ -13,7 +13,6 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -473,7 +472,7 @@ func TestBusyAndForeignQueueDeferWork(t *testing.T) {
 	e.run.Busy = nil
 
 	// Someone else's extraction batch is running: wait for it.
-	if _, err := e.st.Enqueue(ctx, pipeline.KindExtract, store.QueueKey(pipeline.KindExtract, 999), `{"jobId":999}`, 0); err != nil {
+	if _, err := e.st.Enqueue(ctx, store.KindExtract, store.QueueKey(store.KindExtract, 999), `{"jobId":999}`, 0); err != nil {
 		t.Fatal(err)
 	}
 	if rep := e.mustRun("tick"); rep.ExtractCalls != 0 || e.ext.total() != 0 {

@@ -35,7 +35,7 @@ func TestBughuntR7BRejectedKeyDropsExtraction(t *testing.T) {
 	e.seed("2026-12-16T06:30:00Z", standardJobs()...)
 	e.mustRun("fetch")
 	for i := 0; ; i++ {
-		pend, run, _, failed, err := e.st.QueueCounts(ctx, pipeline.KindExtract)
+		pend, run, _, failed, err := e.st.QueueCounts(ctx, store.KindExtract)
 		if err == nil && pend+run == 0 && failed == 2 {
 			break
 		}
@@ -64,7 +64,7 @@ func TestBughuntR7BQueuedOverWeekendDropped(t *testing.T) {
 	e.mustRun("fetch")
 	e.clock = e.clock.Add(48 * time.Hour)
 	e.mustRun("start")
-	pend, _, _, _, _ := e.st.QueueCounts(ctx, pipeline.KindExtract)
+	pend, _, _, _, _ := e.st.QueueCounts(ctx, store.KindExtract)
 	if got := e.stage("Backend Developer Intern"); got == StageSkipped {
 		t.Errorf("stage = %s although its extraction is still queued (pending=%d)", got, pend)
 	}

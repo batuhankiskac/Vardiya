@@ -14,6 +14,10 @@ const (
 	FollowUpSecondDays = 14
 )
 
+// FollowUpMilestones lists the follow-up milestones in days, ascending. It is
+// the single source for iteration sites; per-milestone guards stay local.
+var FollowUpMilestones = []int{FollowUpFirstDays, FollowUpSecondDays}
+
 // FollowUpNotices returns follow-up reminders for jobs still in "applied" at
 // 7 and 14 days after AppliedAt. Only the highest reached milestone is emitted
 // so a missed earlier check never wakes the user with two stale reminders at
@@ -36,7 +40,7 @@ func FollowUpNotices(jobs []model.TrackedJob, now time.Time) []Notice {
 			continue
 		}
 		milestone := 0
-		for _, days := range []int{FollowUpFirstDays, FollowUpSecondDays} {
+		for _, days := range FollowUpMilestones {
 			if elapsed >= time.Duration(days)*24*time.Hour {
 				milestone = days
 			}

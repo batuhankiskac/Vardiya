@@ -45,12 +45,12 @@ func TestBughuntR15CPercentWords(t *testing.T) {
 		{"Hata oranını yüzde 40 azalttı.", "Hata oranını %40 azalttı."},
 		{"Hata oranını %15-20 azalttı.", "Reduced the error rate by 15-20%."},
 	} {
-		if fl := r15cBullet(t, c[0], c[1]); HasErrors(fl) {
+		if fl := r15cBullet(t, c[0], c[1]); hasErrors(fl) {
 			t.Errorf("%q -> %q: %+v", c[0], c[1], fl)
 		}
 	}
 	// control
-	if fl := r15cBullet(t, "Hata oranını %40 azalttı.", "Reduced the error rate by 40%."); HasErrors(fl) {
+	if fl := r15cBullet(t, "Hata oranını %40 azalttı.", "Reduced the error rate by 40%."); hasErrors(fl) {
 		t.Errorf("control: %+v", fl)
 	}
 }
@@ -63,7 +63,7 @@ func TestBughuntR15CNumberWords(t *testing.T) {
 		{"Günde 25 sevkiyat hazırladı.", "Prepared twenty-five shipments a day."},
 		{"Günde yüz sevkiyat hazırladı.", "Prepared 100 shipments a day."},
 	} {
-		if fl := r15cBullet(t, c[0], c[1]); HasErrors(fl) {
+		if fl := r15cBullet(t, c[0], c[1]); hasErrors(fl) {
 			t.Errorf("%q -> %q: %+v", c[0], c[1], fl)
 		}
 	}
@@ -110,7 +110,7 @@ func TestBughuntR15CLetterAvailability(t *testing.T) {
 		t.Fatalf("setup: %q", line)
 	}
 	fl := LetterFlags(p, r15cJob, Letter{Text: "June 2027 is my earliest start and I am available for 3-6 months.", FactIDs: []string{"exp.x.b1"}})
-	if HasErrors(fl) {
+	if hasErrors(fl) {
 		t.Errorf("prompt gave %q, letter flagged: %+v", line, fl)
 	}
 }
@@ -123,7 +123,7 @@ func TestBughuntR15CLetterExperienceYears(t *testing.T) {
 		t.Fatalf("setup: %q", line)
 	}
 	fl := LetterFlags(p, model.Job{Title: "Depo Elemanı", Company: "Acme"}, Letter{Text: "I have about 4 years of work experience.", FactIDs: []string{"exp.x.b1"}})
-	if HasErrors(fl) {
+	if hasErrors(fl) {
 		t.Errorf("prompt gave %q, letter flagged: %+v", line, fl)
 	}
 }
@@ -131,7 +131,7 @@ func TestBughuntR15CLetterExperienceYears(t *testing.T) {
 func TestBughuntR15CLetterNote(t *testing.T) {
 	p := r15cProfile(t, "Sevkiyat hazırladı.", "")
 	l := Letter{Note: "Geçen yıl Bursa'daki 3 şubenizi gezdim.", Text: "Geçen yıl Bursa'daki 3 şubenizi gezdim.", FactIDs: []string{"exp.x.b1"}}
-	if fl := LetterFlags(p, r15cJob, l); HasErrors(fl) {
+	if fl := LetterFlags(p, r15cJob, l); hasErrors(fl) {
 		t.Errorf("the user's own note is called invented: %+v", fl)
 	}
 }
@@ -139,7 +139,7 @@ func TestBughuntR15CLetterNote(t *testing.T) {
 func TestBughuntR15CGreetings(t *testing.T) {
 	p := r15cProfile(t, "Sevkiyat hazırladı.", "")
 	for _, g := range []string{"Sayın Yetkili,", "Dear Sir or Madam,", "Sayın İnsan Kaynakları Departmanı,", "Sayın İlgili,"} {
-		if fl := LetterFlags(p, r15cJob, Letter{Text: g, FactIDs: []string{"exp.x.b1"}}); HasErrors(fl) {
+		if fl := LetterFlags(p, r15cJob, Letter{Text: g, FactIDs: []string{"exp.x.b1"}}); hasErrors(fl) {
 			t.Errorf("%q: %+v", g, fl)
 		}
 	}

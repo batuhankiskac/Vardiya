@@ -187,7 +187,7 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 	if prevErr == nil && prev.Model != cfg.Model {
 		// Choosing a provider for a task copies its model: the copy follows, or the
 		// tasks would go on asking for the replaced one.
-		for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
+		for _, class := range llm.Classes {
 			if r, err := s.llm.Route(ctx, class); err == nil && r.ProviderID == cfg.ID && r.Model == prev.Model {
 				r.Model = cfg.Model
 				if err := s.llm.SetRoute(ctx, class, r); err != nil {
@@ -240,7 +240,7 @@ func (s *SettingsService) DeleteProvider(ctx context.Context, id string) error {
 	}
 	s.llm.Invalidate(id)
 	var errs []error
-	for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
+	for _, class := range llm.Classes {
 		if r, err := s.llm.Route(ctx, class); err == nil && r.ProviderID == id {
 			// ClearRoute validates the class and writes the same key
 			// SetRoute writes; going through the manager keeps the routing

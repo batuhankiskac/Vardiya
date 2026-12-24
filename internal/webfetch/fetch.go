@@ -24,8 +24,11 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
-// ErrDisallowed means robots.txt forbids fetching the URL.
-var ErrDisallowed = errors.New("robots.txt bu adresi taramaya izin vermiyor")
+// ErrDisallowed means robots.txt forbids fetching the URL. It is an i18n
+// sentinel: the text resolves in the current UI language when Error() is
+// called, and errors.Is identity keeps working because NewError returns a
+// pointer (compared by webfetch_test and callers via errors.Is).
+var ErrDisallowed = i18n.NewError("webfetch.robotsDisallowed")
 
 // ErrGone means the page no longer exists (404/410).
 var ErrGone = errors.New("page gone")

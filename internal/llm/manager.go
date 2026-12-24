@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -208,7 +209,7 @@ func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 // validClass reports whether class is a known task class. Every writer of a
 // routing key validates through it, so no caller can store a key SetRoute
 // would refuse.
-func validClass(class string) bool { return class == ClassBulk || class == ClassQuality }
+func validClass(class string) bool { return slices.Contains(Classes, class) }
 
 // SetRoute stores the routing choice of a class.
 func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {

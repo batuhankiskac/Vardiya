@@ -137,7 +137,7 @@ func TestLetterRulesAndFlags(t *testing.T) {
 	if len(l.FactIDs) != 1 || l.FactIDs[0] != "exp.atolye.b1" {
 		t.Fatalf("invalid cited ids must be dropped: %v", l.FactIDs)
 	}
-	if fl := LetterFlags(p, j, l); HasErrors(fl) {
+	if fl := LetterFlags(p, j, l); hasErrors(fl) {
 		t.Fatalf("clean letter flagged: %v", kinds(fl))
 	}
 	l.Text += " I also shipped it on Kubernetes with a 30% speedup."

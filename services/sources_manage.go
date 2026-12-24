@@ -102,9 +102,7 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	defer s.addMu.Unlock()
 	// A listed company would give every job twice; one that is listed for some
 	// countries only may be added as a whole.
-	var dup int
-	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE (user_added = 1 OR enabled = 1 AND countries = '') AND ats = ? AND lower(board) = lower(?) AND region = ?`,
-		string(co.ATS), co.Board, co.Region).Scan(&dup); err == nil && dup > 0 {
+	if taken, err := s.store.CompanyBoardTaken(ctx, string(co.ATS), co.Board, co.Region); err == nil && taken {
 		return "", i18n.NewError("svc.boardExists")
 	}
 	taken := func() bool { _, err := s.store.Company(ctx, co.Slug); return err == nil }
@@ -159,6 +157,18 @@ func (s *SourceService) SetAutoRefreshHours(ctx context.Context, hours int) erro
 // restart continues the interval instead of restarting it.
 const settingLastFullFetch = "sources.last_full_fetch"
 
+// LastFullFetch returns the end time of the last finished full fetch and
+// whether it was stored and parseable. It is the single reader of
+// settingLastFullFetch, so the parse lives in one place.
+func (s *SourceService) LastFullFetch(ctx context.Context) (time.Time, bool) {
+	v, err := s.store.GetSetting(ctx, settingLastFullFetch)
+	if err != nil {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(model.TimeFormat, v)
+	return t, err == nil
+}
+
 // refreshHooks are the steps of one scheduled/full refresh pass. They are
 // injected so tests can cover ordering and error continuation without sleep
 // or network calls.
@@ -205,18 +215,11 @@ func scheduleRefresh(ctx context.Context, h refreshHooks) error {
 // (unit tested with a fake clock).
 func (s *SourceService) newScheduler() *collect.Scheduler {
 	return collect.NewScheduler(collect.Scheduler{
-		Now:   time.Now,
-		Hours: s.AutoRefreshHours,
-		LastRun: func(ctx context.Context) (time.Time, bool) {
-			v, err := s.store.GetSetting(ctx, settingLastFullFetch)
-			if err != nil {
-				return time.Time{}, false
-			}
-			t, err := time.Parse(model.TimeFormat, v)
-			return t, err == nil
-		},
-		Busy: func() bool { return s.collector.Progress().Running || s.ytRunning.Load() },
-		Run:  s.runScheduledRefresh,
+		Now:     time.Now,
+		Hours:   s.AutoRefreshHours,
+		LastRun: s.LastFullFetch,
+		Busy:    func() bool { return s.collector.Progress().Running || s.ytRunning.Load() },
+		Run:     s.runScheduledRefresh,
 	})
 }
 

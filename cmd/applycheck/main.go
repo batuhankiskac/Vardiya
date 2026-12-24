@@ -86,8 +86,9 @@ func main() {
 	}
 	// Quality (selection, rephrase, letter, answers) on sonnet; the bulk
 	// faithfulness check on haiku. Only the COPY's routing is touched.
-	for class, m := range map[string]string{llm.ClassQuality: "sonnet", llm.ClassBulk: "haiku"} {
-		if err := mgr.SetRoute(ctx, class, llm.Route{ProviderID: "cli_claude", Model: m}); err != nil {
+	models := map[string]string{llm.ClassQuality: "sonnet", llm.ClassBulk: "haiku"}
+	for _, class := range llm.Classes {
+		if err := mgr.SetRoute(ctx, class, llm.Route{ProviderID: "cli_claude", Model: models[class]}); err != nil {
 			log.Fatal(err)
 		}
 	}
