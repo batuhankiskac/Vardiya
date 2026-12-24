@@ -36,7 +36,7 @@ func TestR18CLinkedInRewriteAsksAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	fp := &r18cProv{}
-	m := llm.NewManager(e.Store, &llm.MemoryKeys{})
+	m := llm.NewManager(llm.NewDeps(e.Store), &llm.MemoryKeys{})
 	m.Sleep = func(context.Context, time.Duration) error { return nil }
 	m.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return fp, nil }
 	for _, c := range []string{llm.ClassBulk, llm.ClassQuality} {

@@ -21,7 +21,7 @@ func r7bSettings() Settings {
 func TestBughuntR7BRejectedKeyDropsExtraction(t *testing.T) {
 	e := newEnv(t)
 	bad := &badProv{}
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Factory = fakeFactory(bad)
 	p := pipeline.New(e.st, mgr)
 	p.Workers = 1
@@ -56,7 +56,7 @@ func TestBughuntR7BRejectedKeyDropsExtraction(t *testing.T) {
 // App closed for a weekend with extractions still queued.
 func TestBughuntR7BQueuedOverWeekendDropped(t *testing.T) {
 	e := newEnv(t)
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Factory = fakeFactory(e.prov)
 	e.run.Extract = pipeline.New(e.st, mgr) // workers not started: the app was quit
 	e.enable(r7bSettings())
@@ -133,7 +133,7 @@ func TestBughuntR7BQuitRefundsResumedCalls(t *testing.T) {
 	}
 	life, quit := context.WithCancel(ctx)
 	prov := &quitProv{quit: quit}
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Factory = fakeFactory(prov)
 	e.eng.LLM = mgr
 	_, _ = e.run.Run(life, "tick")

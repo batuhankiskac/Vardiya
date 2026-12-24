@@ -341,7 +341,7 @@ func newEnvOn(t *testing.T, st *store.Store, prov *fakeProv, seed bool) *env {
 			t.Fatal(err)
 		}
 	}
-	mgr := llm.NewManager(st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{})
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	mgr.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return prov, nil }
 	if seed {

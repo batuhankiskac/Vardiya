@@ -63,7 +63,7 @@ func TestBughuntR20Restore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	m := llm.NewManager(st, &llm.MemoryKeys{})
+	m := llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{})
 	m.TestConnection(ctx, "c", "m")
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("executable named by the backup was run")

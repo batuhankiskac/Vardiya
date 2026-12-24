@@ -59,7 +59,7 @@ func newTestManager(t *testing.T, fp *fakeProvider, concurrency int) (*Manager, 
 	if err := st.SaveProvider(ctx, model.ProviderConfig{ID: fp.id, Name: "Fake", Kind: "openai", Preset: "openai", Model: "gpt-4o-mini", MaxConcurrency: concurrency}); err != nil {
 		t.Fatal(err)
 	}
-	m := NewManager(st, &MemoryKeys{})
+	m := NewManager(NewDeps(st), &MemoryKeys{})
 	m.Sleep = func(context.Context, time.Duration) error { return nil }
 	m.Factory = func(model.ProviderConfig, string) (Provider, error) { return fp, nil }
 	if err := m.SetRoute(ctx, ClassBulk, Route{ProviderID: fp.id, Model: "gpt-4o-mini"}); err != nil {
@@ -216,7 +216,7 @@ func TestManager_ConcurrencyLimit(t *testing.T) {
 func TestManager_RoutingErrorsAndKeys(t *testing.T) {
 	st, _ := store.Open(":memory:")
 	defer st.Close()
-	m := NewManager(st, &MemoryKeys{})
+	m := NewManager(NewDeps(st), &MemoryKeys{})
 	if _, err := m.Run(context.Background(), Task{Class: ClassBulk, Name: "x"}, Request{User: "x"}); err == nil {
 		t.Fatal("missing routing must error")
 	}

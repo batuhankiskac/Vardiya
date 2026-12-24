@@ -78,7 +78,7 @@ func OpenCodeGoUsage(ctx context.Context, hc *http.Client, key string) (string, 
 // (currently OpenCode Go); "" when not applicable or on any error, because
 // it is only extra information next to a connection test.
 func (m *Manager) QuotaInfo(ctx context.Context, providerID string) string {
-	cfg, err := m.store.Provider(ctx, providerID)
+	cfg, err := m.providers.Provider(ctx, providerID)
 	if err != nil || cfg.Preset != "opencode_go" {
 		return ""
 	}

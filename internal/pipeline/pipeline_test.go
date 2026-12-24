@@ -130,7 +130,7 @@ func setup(t *testing.T, fp *fakeLLM) (*Pipeline, *store.Store) {
 	t.Cleanup(func() { st.Close() })
 	ctx := context.Background()
 	_ = st.SaveProvider(ctx, model.ProviderConfig{ID: "fake", Name: "Fake", Kind: "openai", Preset: "openai", Model: "m"})
-	m := llm.NewManager(st, &llm.MemoryKeys{})
+	m := llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{})
 	m.Sleep = func(context.Context, time.Duration) error { return nil }
 	m.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return fp, nil }
 	_ = m.SetRoute(ctx, llm.ClassBulk, llm.Route{ProviderID: "fake", Model: "m"})
@@ -269,7 +269,7 @@ func TestPipeline_RetryThenFail(t *testing.T) {
 func TestPipeline_NoProviderConfigured(t *testing.T) {
 	st, _ := store.Open(":memory:")
 	defer st.Close()
-	p := New(st, llm.NewManager(st, &llm.MemoryKeys{}))
+	p := New(st, llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{}))
 	_, err := p.EnqueueExtraction(context.Background(), []int64{1}, false, 0)
 	if err == nil || !llm.IsPermanent(err) {
 		t.Fatalf("err = %v", err)

@@ -1,7 +1,9 @@
 // Package llm is the provider-independent LLM layer: one Provider interface,
 // adapters (OpenAI-compatible, Anthropic, CLI wrappers), and a Manager that
-// adds routing, retries, concurrency limits, structured-output repair, an
-// SQLite cache and usage logging.
+// adds routing, retries, concurrency limits, structured-output repair, a
+// response cache and usage logging. Persistence sits behind the small ports
+// of deps.go (Deps); the production adapter is *store.Store, but this package
+// never imports internal/store, so store schema changes cannot break it.
 //
 // Invariants:
 //   - API keys come from the OS keychain (KeyStore) and are never logged,

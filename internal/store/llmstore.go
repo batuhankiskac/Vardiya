@@ -9,8 +9,10 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
-// ErrNoSetting is returned by GetSetting for a missing key.
-var ErrNoSetting = errors.New("setting not set")
+// ErrNoSetting is returned by GetSetting for a missing key. It aliases the
+// model sentinel (see model/errors.go) so the llm port and store callers share
+// one error identity.
+var ErrNoSetting = model.ErrNoSetting
 
 // GetSetting reads one settings value.
 func (s *Store) GetSetting(ctx context.Context, key string) (string, error) {

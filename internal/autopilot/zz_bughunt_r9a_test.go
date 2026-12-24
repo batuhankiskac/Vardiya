@@ -69,7 +69,7 @@ func r9aRerank(t *testing.T, err error) (*env, *r8aProv, func(llm.Provider)) {
 	e.mustRun("fetch")
 	e.ext.complete(t, e.ids["Backend Developer Intern"], e.ids["Go Engineer Intern"])
 	use := func(p llm.Provider) {
-		mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+		mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 		mgr.Factory = fakeFactory(p)
 		mgr.Sleep = func(context.Context, time.Duration) error {
 			return nil

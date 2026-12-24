@@ -56,7 +56,7 @@ func TestBughuntR21MailPasswordIsNoProviderKey(t *testing.T) {
 	}
 	keys := &llm.MemoryKeys{}
 	keys.Set(keyIMAPPassword, "app-pw")
-	llm.NewManager(st, keys).TestConnection(ctx, keyIMAPPassword, "m")
+	llm.NewManager(llm.NewDeps(st), keys).TestConnection(ctx, keyIMAPPassword, "m")
 	if got != "" {
 		t.Errorf("mailbox password sent to a provider: %q", got)
 	}

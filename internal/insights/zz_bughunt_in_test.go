@@ -35,7 +35,7 @@ func TestBughuntIN1(t *testing.T) {
 		t.Fatal(err)
 	}
 	prov := &bhProv{}
-	mgr := llm.NewManager(st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{})
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	mgr.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return prov, nil }
 	if err := mgr.SetRoute(ctx, llm.ClassQuality, llm.Route{ProviderID: "fake", Model: "m"}); err != nil {

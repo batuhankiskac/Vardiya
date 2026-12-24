@@ -18,7 +18,7 @@ func TestBughuntR40DTasksFollowTheModelOfAnEditedProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	m := llm.NewManager(st, &llm.MemoryKeys{})
+	m := llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{})
 	s := NewSettingsService(st, m)
 	cfg, err := s.SaveProvider(ctx, model.ProviderConfig{Name: "x", Kind: "openai", BaseURL: "https://api.good.test/v1", Model: "old"}, "key")
 	if err != nil {

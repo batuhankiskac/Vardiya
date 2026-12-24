@@ -28,7 +28,7 @@ func TestLiveFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	mgr := llm.NewManager(st, llm.Keychain{})
+	mgr := llm.NewManager(llm.NewDeps(st), llm.Keychain{})
 	if err := mgr.SetRoute(ctx, llm.ClassQuality, llm.Route{ProviderID: "cli_claude", Model: "sonnet"}); err != nil {
 		t.Fatal(err)
 	}

@@ -34,7 +34,7 @@ func TestStoredKeyStaysWithItsServer(t *testing.T) {
 			}
 			defer st.Close()
 			keys := &llm.MemoryKeys{}
-			s := NewSettingsService(st, llm.NewManager(st, keys))
+			s := NewSettingsService(st, llm.NewManager(llm.NewDeps(st), keys))
 			cfg, err := s.SaveProvider(ctx, model.ProviderConfig{Name: "x", Kind: c.kind, BaseURL: c.from}, c.stored)
 			if err != nil {
 				t.Fatal(err)

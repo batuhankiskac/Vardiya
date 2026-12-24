@@ -26,7 +26,7 @@ func (p *r8aProv) Complete(context.Context, llm.Request) (llm.Response, error) {
 // lets the extraction queue finish in between.
 func r8aTicks(t *testing.T, e *env, p *r8aProv, n int) {
 	t.Helper()
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Factory = fakeFactory(p)
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	pl := pipeline.New(e.st, mgr)

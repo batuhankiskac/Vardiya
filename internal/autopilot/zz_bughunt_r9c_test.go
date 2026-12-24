@@ -33,7 +33,7 @@ func r9cStatus(t *testing.T, code int) {
 	e.seed("2026-12-16T06:30:00Z", standardJobs()...)
 	e.mustRun("fetch")
 	e.ext.complete(t, e.ids["Backend Developer Intern"], e.ids["Go Engineer Intern"])
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	p, err := llm.NewOpenAICompat("fake", "", srv.URL, "revoked", llm.StructSchema)
 	if err != nil {

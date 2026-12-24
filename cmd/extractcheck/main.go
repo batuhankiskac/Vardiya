@@ -62,7 +62,7 @@ func main() {
 
 	if *nExtract > 0 {
 		keys := &llm.MemoryKeys{}
-		mgr := llm.NewManager(st, keys)
+		mgr := llm.NewManager(llm.NewDeps(st), keys)
 		mgr.Factory = func(cfg model.ProviderConfig, key string) (llm.Provider, error) {
 			p, err := llm.NewCLI(cfg.ID, llm.Kind(cfg.Kind), cfg.CLIPath)
 			if err != nil {

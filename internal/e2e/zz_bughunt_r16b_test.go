@@ -223,7 +223,7 @@ func TestBughuntR16BJourneyServices(t *testing.T) {
 				if w.st, err = store.Open(filepath.Join(w.dir, "vardiya.db")); err != nil {
 					t.Fatal(err)
 				}
-				w.llm = llm.NewManager(w.st, w.keys)
+				w.llm = llm.NewManager(llm.NewDeps(w.st), w.keys)
 			}
 			reopen("reset")
 			if err := w.st.SyncCompanies(ctx, companies()); err != nil {

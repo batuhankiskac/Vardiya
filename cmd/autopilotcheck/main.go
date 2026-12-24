@@ -64,7 +64,7 @@ func main() {
 
 	// Provider and routing live in the copy only.
 	must(st.SaveProvider(ctx, model.ProviderConfig{ID: "cli_claude", Name: "Claude Code (abonelik)", Kind: string(llm.KindCLIClaude), Preset: "cli_claude", Model: *mdl, MaxConcurrency: 2}))
-	mgr := llm.NewManager(st, memKeys{})
+	mgr := llm.NewManager(llm.NewDeps(st), memKeys{})
 	for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
 		must(mgr.SetRoute(ctx, class, llm.Route{ProviderID: "cli_claude", Model: *mdl}))
 	}

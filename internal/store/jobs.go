@@ -13,8 +13,10 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
-// ErrNotFound is returned when a job id does not exist.
-var ErrNotFound = errors.New("not found")
+// ErrNotFound is returned when a requested row does not exist. It aliases the
+// model sentinel so port consumers (e.g. internal/llm) and store callers share
+// one error identity without store importing them.
+var ErrNotFound = model.ErrNotFound
 
 // ApplyResult summarizes one ApplyFetch call.
 type ApplyResult struct {

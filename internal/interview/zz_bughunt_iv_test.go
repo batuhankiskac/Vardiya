@@ -34,7 +34,7 @@ func TestBughuntIV1(t *testing.T) {
 	if err := e.Store.SaveProvider(ctx, model.ProviderConfig{ID: "p", Name: "Fake", Kind: "openai", Preset: "openai", Model: "gpt-4o-mini"}); err != nil {
 		t.Fatal(err)
 	}
-	m := llm.NewManager(e.Store, &llm.MemoryKeys{})
+	m := llm.NewManager(llm.NewDeps(e.Store), &llm.MemoryKeys{})
 	m.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return fp, nil }
 	if err := m.SetRoute(ctx, llm.ClassQuality, llm.Route{ProviderID: "p", Model: "gpt-4o-mini"}); err != nil {
 		t.Fatal(err)

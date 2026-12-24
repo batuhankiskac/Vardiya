@@ -15,7 +15,6 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
 // Route is the provider+model chosen for a task class.
@@ -48,10 +47,14 @@ type entry struct {
 
 // Manager routes tasks to providers and wraps every call with the shared
 // policies: cache, per-provider concurrency, retries with backoff, timeouts,
-// structured-output validation + repair, and usage logging.
+// structured-output validation + repair, and usage logging. Persistence goes
+// through the small ports of deps.go; the Manager never sees the store schema.
 type Manager struct {
-	store *store.Store
-	keys  KeyStore
+	providers ProviderStore
+	config    ConfigStore
+	cache     Cache
+	usage     UsageLog
+	keys      KeyStore
 
 	// Factory builds a provider from its config and API key. Tests replace it.
 	Factory func(cfg model.ProviderConfig, apiKey string) (Provider, error)
@@ -66,9 +69,11 @@ type Manager struct {
 	running map[string]chan struct{} // cache keys being asked for; closed when done
 }
 
-// NewManager builds a manager over the store and key store.
-func NewManager(st *store.Store, keys KeyStore) *Manager {
-	return &Manager{store: st, keys: keys, MaxAttempts: 3, entries: map[string]*entry{}, running: map[string]chan struct{}{}, Sleep: sleepCtx}
+// NewManager builds a manager over the given persistence ports and key store.
+// The production wiring is NewDeps(st) with st = *store.Store at the
+// composition root; tests can pass fakes per port.
+func NewManager(deps Deps, keys KeyStore) *Manager {
+	return &Manager{providers: deps.Providers, config: deps.Config, cache: deps.Cache, usage: deps.Usage, keys: keys, MaxAttempts: 3, entries: map[string]*entry{}, running: map[string]chan struct{}{}, Sleep: sleepCtx}
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) error {
@@ -118,8 +123,8 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	}
 	gen := m.gen
 	m.mu.Unlock()
-	cfg, err := m.store.Provider(ctx, id)
-	if err != nil && !errors.Is(err, store.ErrNotFound) {
+	cfg, err := m.providers.Provider(ctx, id)
+	if err != nil && !errors.Is(err, model.ErrNotFound) {
 		return nil, err // the database could not be read, or the app is closing
 	}
 	if err != nil {
@@ -182,9 +187,9 @@ func (m *Manager) build(cfg model.ProviderConfig, key string) (Provider, error) 
 // Route returns the provider+model configured for a class.
 func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 	var r Route
-	v, err := m.store.GetSetting(ctx, "routing."+class)
+	v, err := m.config.GetSetting(ctx, "routing."+class)
 	if err != nil {
-		if errors.Is(err, store.ErrNoSetting) {
+		if errors.Is(err, model.ErrNoSetting) {
 			return r, Permanent(i18n.NewError("llm.err.noRoute", class))
 		}
 		return r, err
@@ -204,7 +209,7 @@ func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {
 		return fmt.Errorf("unknown task class %q", class)
 	}
 	b, _ := json.Marshal(r)
-	return m.store.SetSetting(ctx, "routing."+class, string(b))
+	return m.config.SetSetting(ctx, "routing."+class, string(b))
 }
 
 // CacheKey is sha256(task|prompt_version|provider|model|input), hex.
@@ -251,11 +256,11 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 			return Response{}, err
 		}
 		defer done()
-		if body, ok, err := m.store.CacheGet(ctx, key); err == nil && ok {
+		if body, ok, err := m.cache.CacheGet(ctx, key); err == nil && ok {
 			var cached Response
 			if json.Unmarshal([]byte(body), &cached) == nil {
 				cached.Cached = true
-				_ = m.store.LogUsage(ctx, model.UsageRecord{ProviderID: providerID, Model: contract.FirstNonBlank(cached.Model, req.Model), Task: t.Name, OK: true, CacheHit: true})
+				_ = m.usage.LogUsage(ctx, model.UsageRecord{ProviderID: providerID, Model: contract.FirstNonBlank(cached.Model, req.Model), Task: t.Name, OK: true, CacheHit: true})
 				return cached, nil
 			}
 		}
@@ -268,7 +273,7 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 	if !t.NoCache {
 		if b, err := json.Marshal(resp); err == nil {
 			// The answer is paid for: keep it even when the app is closing.
-			_ = m.store.CachePut(context.WithoutCancel(ctx), key, t.Name, string(b))
+			_ = m.cache.CachePut(context.WithoutCancel(ctx), key, t.Name, string(b))
 		}
 	}
 	return resp, nil
@@ -442,7 +447,7 @@ func (m *Manager) logCall(ctx context.Context, e *entry, t Task, req Request, re
 	if err != nil {
 		rec.Error = contract.Clip(strings.TrimSpace(err.Error()), 500)
 	}
-	_ = m.store.LogUsage(context.WithoutCancel(ctx), rec)
+	_ = m.usage.LogUsage(context.WithoutCancel(ctx), rec)
 }
 
 // TestConnection sends a tiny prompt to a provider (not cached) and returns

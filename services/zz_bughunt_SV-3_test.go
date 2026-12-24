@@ -55,7 +55,7 @@ func TestBughuntSV3(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	keys := &bughuntSV3Keys{}
-	m := llm.NewManager(st, keys)
+	m := llm.NewManager(llm.NewDeps(st), keys)
 	s := NewSettingsService(st, m)
 
 	base := model.ProviderConfig{Name: "Prov", Kind: string(llm.KindOpenAI), BaseURL: "https://api.example.com/v1", Model: "model-v1"}

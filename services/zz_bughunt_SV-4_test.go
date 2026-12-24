@@ -39,7 +39,7 @@ func TestBughuntSV4(t *testing.T) {
 	}
 	t.Cleanup(func() { st.Close() })
 	keys := &bughuntSV4Keys{}
-	m := llm.NewManager(st, keys)
+	m := llm.NewManager(llm.NewDeps(st), keys)
 	s := NewSettingsService(st, m)
 
 	saved, err := s.SaveProvider(ctx, model.ProviderConfig{

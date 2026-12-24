@@ -28,7 +28,7 @@ func TestBughuntR11BAccountProblemHTTP400(t *testing.T) {
 			e.seed("2026-12-16T06:30:00Z", standardJobs()...)
 			e.mustRun("fetch")
 			e.ext.complete(t, e.ids["Backend Developer Intern"], e.ids["Go Engineer Intern"])
-			mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+			mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 			mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 			var p llm.Provider = llm.NewAnthropic("fake", srv.URL, "k")
 			if name != "anthropic" {

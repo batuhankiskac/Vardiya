@@ -23,7 +23,7 @@ func newEmailService(t *testing.T) (*EmailService, *store.Store, *llm.MemoryKeys
 	}
 	t.Cleanup(func() { st.Close() })
 	keys := &llm.MemoryKeys{}
-	pipe := pipeline.New(st, llm.NewManager(st, keys))
+	pipe := pipeline.New(st, llm.NewManager(llm.NewDeps(st), keys))
 	// A nil-client fetcher must never be used: LinkedIn pages are not fetched.
 	return NewEmailService(st, pipe, webfetch.New(nil), keys), st, keys
 }

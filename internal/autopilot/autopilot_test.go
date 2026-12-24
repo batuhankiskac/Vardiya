@@ -121,7 +121,7 @@ func newEnv(t *testing.T) *env {
 	if err := st.SaveProvider(ctx, model.ProviderConfig{ID: "fake", Name: "Fake", Kind: "openai", Preset: "openai", Model: "m"}); err != nil {
 		t.Fatal(err)
 	}
-	mgr := llm.NewManager(st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{})
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	mgr.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return prov, nil }
 	if err := mgr.SetRoute(ctx, llm.ClassBulk, llm.Route{ProviderID: "fake", Model: "m"}); err != nil {

@@ -30,7 +30,7 @@ func TestBughuntR10APoisonRerankHasNoLimit(t *testing.T) {
 	e.mustRun("fetch")
 	e.ext.complete(t, e.ids["Backend Developer Intern"], e.ids["Go Engineer Intern"])
 	p := &r10aProv{}
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Factory = fakeFactory(p)
 	mgr.MaxAttempts = 1
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }

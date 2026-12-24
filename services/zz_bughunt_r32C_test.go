@@ -80,7 +80,7 @@ func (w *r32World) open() {
 	}
 	b, _ := json.Marshal(emailimport.IMAPConfig{Host: "imap.example.com", Port: 993, Username: "u@example.com", Folder: "INBOX", Security: emailimport.SecurityTLS, Senders: []string{"x@example.com"}})
 	_ = w.st.SetSetting(bg, settingIMAPConfig, string(b))
-	w.app = NewAppService(w.st, w.file, llm.NewManager(w.st, keys))
+	w.app = NewAppService(w.st, w.file, llm.NewManager(llm.NewDeps(w.st), keys))
 	if _, err := w.src.AddCompany(bg, "Postane", model.ATSLever, "postane", ""); err != nil && !strings.Contains(err.Error(), i18n.L("svc.boardExists")) {
 		w.t.Fatal(err)
 	}
@@ -585,7 +585,7 @@ func TestBughuntR32CDatabaseBusyDuringWork(t *testing.T) {
 // A question to the database that fails is not "the provider does not exist".
 func TestBughuntR32CProviderNotReadIsNotMissing(t *testing.T) {
 	w, _, _ := r15Setup(t, 1, 1)
-	m := llm.NewManager(w.st, w.keys)
+	m := llm.NewManager(llm.NewDeps(w.st), w.keys)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := m.RunOn(ctx, "fake", llm.Task{Name: "x"}, llm.Request{User: "x"}); llm.IsPermanent(err) || !errors.Is(err, context.Canceled) {

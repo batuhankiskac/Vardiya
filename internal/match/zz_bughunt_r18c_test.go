@@ -73,7 +73,7 @@ func TestR18CMissingEmbedderWarns(t *testing.T) {
 	if err := SaveSettings(ctx, e.st, cfg); err != nil {
 		t.Fatal(err)
 	}
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	e.eng.Embedder = func(ctx context.Context, c EmbeddingConfig) (Embedder, error) {
 		return ResolveEmbedder(ctx, c, mgr.Provider)
 	}

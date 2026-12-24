@@ -32,7 +32,7 @@ func TestBughuntR12ALargePostingBlocksAutopilot(t *testing.T) {
 		e.mustRun("fetch")
 		e.ext.complete(t, e.ids[big], e.ids[other])
 		prov := &r12aProv{fakeProv: e.prov, big: big}
-		mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+		mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 		mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 		mgr.Factory = fakeFactory(prov)
 		if err := mgr.SetRoute(ctx, llm.ClassBulk, llm.Route{ProviderID: "fake", Model: "m"}); err != nil {

@@ -98,7 +98,7 @@ func r39Weeks(t *testing.T, seed int64) {
 	Zone = time.FixedZone("TRT", 3*3600)
 	e := newEnv(t)
 	prov := &r39Prov{paid: map[string]int{}, perID: map[string]int{}}
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	mgr.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return prov, nil }
 	e.eng.LLM = mgr

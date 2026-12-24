@@ -16,7 +16,7 @@ func TestBughuntAU1(t *testing.T) {
 	e.mustRun("fetch")
 	e.ext.complete(t, e.ids["Backend Developer Intern"], e.ids["Go Engineer Intern"])
 	// The provider rejects the key: a permanent error that is not the jobs' fault.
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	bad := &badProv{}
 	mgr.Factory = fakeFactory(bad)
 	if err := mgr.SetRoute(ctx, llm.ClassBulk, llm.Route{ProviderID: "fake", Model: "m"}); err != nil {

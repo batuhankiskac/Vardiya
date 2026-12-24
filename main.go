@@ -183,7 +183,7 @@ func main() {
 	yt := &youthall.Crawler{Store: st, Fetcher: fetcher}
 
 	// API keys live in the OS keychain only.
-	llmMgr := llm.NewManager(st, llm.Keychain{})
+	llmMgr := llm.NewManager(llm.NewDeps(st), llm.Keychain{})
 	pipe := pipeline.New(st, llmMgr)
 	pipe.Emit = func(p model.PipelineProgress) {
 		if app != nil {

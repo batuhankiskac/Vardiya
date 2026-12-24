@@ -43,7 +43,7 @@ func TestBughuntR9CClearedKeyStaysInUse(t *testing.T) {
 	}
 	defer st.Close()
 	keys := &r9cKeys{}
-	m := llm.NewManager(st, keys)
+	m := llm.NewManager(llm.NewDeps(st), keys)
 	m.Factory = func(_ model.ProviderConfig, key string) (llm.Provider, error) { return r9cProv{key}, nil }
 	s := NewSettingsService(st, m)
 	cfg, err := s.SaveProvider(ctx, model.ProviderConfig{Name: "x", Kind: "openai", BaseURL: "https://example.com"}, "old-key")

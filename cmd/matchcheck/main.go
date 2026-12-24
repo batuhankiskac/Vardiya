@@ -65,7 +65,7 @@ func main() {
 	fmt.Printf("profile: %d facts, version %s\n", len(profile.Facts(prof)), profile.MatchVersion(prof))
 
 	var calls atomic.Int32
-	mgr := llm.NewManager(st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(st), &llm.MemoryKeys{})
 	mgr.Factory = func(cfg model.ProviderConfig, _ string) (llm.Provider, error) {
 		p, err := llm.NewCLI(cfg.ID, llm.Kind(cfg.Kind), cfg.CLIPath)
 		if err != nil {

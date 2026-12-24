@@ -253,7 +253,7 @@ func newWorld(t *testing.T) *world {
 		t.Fatal(err)
 	}
 	w.keys.Set("fake", "sk-test-SECRET-KEY-123")
-	w.llm = llm.NewManager(st, w.keys)
+	w.llm = llm.NewManager(llm.NewDeps(st), w.keys)
 	w.llm.Sleep = func(context.Context, time.Duration) error { return nil }
 	w.llm.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return w.prov, nil }
 	for _, c := range []string{llm.ClassBulk, llm.ClassQuality} {

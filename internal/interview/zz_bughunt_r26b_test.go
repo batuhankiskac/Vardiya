@@ -35,7 +35,7 @@ func TestBughuntR26FeedbackPaidTwice(t *testing.T) {
 	}
 	fp := &r26Prov{}
 	_ = e.Store.SaveProvider(ctx, model.ProviderConfig{ID: "p", Name: "F", Kind: "openai", Preset: "openai", Model: "m", MaxConcurrency: 3})
-	m := llm.NewManager(e.Store, &llm.MemoryKeys{})
+	m := llm.NewManager(llm.NewDeps(e.Store), &llm.MemoryKeys{})
 	m.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return fp, nil }
 	_ = m.SetRoute(ctx, llm.ClassQuality, llm.Route{ProviderID: "p", Model: "m"})
 	e.LLM = m

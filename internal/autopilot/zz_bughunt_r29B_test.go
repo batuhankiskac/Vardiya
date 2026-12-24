@@ -61,7 +61,7 @@ func TestBughuntR29BRetiredModelKeepsJobs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr := llm.NewManager(e.st, &llm.MemoryKeys{})
+	mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 	mgr.Sleep = func(context.Context, time.Duration) error { return nil }
 	mgr.Factory = fakeFactory(p)
 	e.eng.LLM = mgr

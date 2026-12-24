@@ -191,7 +191,7 @@ func r15Open(t testing.TB, dir string, srv *httptest.Server, prov *r15Prov, comp
 	}
 	w.coll = collect.New(st, sources.Registry{model.ATSLever: &sources.Lever{BaseURL: srv.URL}}, collect.Options{Workers: 4, Client: srv.Client()})
 	_ = w.keys.Set("fake", "k")
-	m := llm.NewManager(st, w.keys)
+	m := llm.NewManager(llm.NewDeps(st), w.keys)
 	m.Sleep = func(context.Context, time.Duration) error { return nil }
 	m.Factory = func(model.ProviderConfig, string) (llm.Provider, error) { return prov, nil }
 	if _, err := st.Provider(bg, "fake"); err != nil {
