@@ -769,6 +769,32 @@
 | ST-49 | store llmstore.go claim | STATE | A retry saved while the clock was ahead waited until that date | fixed (low) | zz_bughunt_r32C_test.go in internal/store |
 | PG-16 | programs check.go Run | STATE | A check saved with a future date stopped further checks (class of CO-35) | fixed (low) | zz_bughunt_r32C_test.go in internal/programs |
 | LM-15 | llm manager.go get | ERR | Any failed database read was "provider not found", a permanent error | fixed (low) | zz_bughunt_r32C_test.go in services |
+| AP-61 | apply answers.go isDrivingLicence | BND | From AP-57: an operator or forklift licence with a class letter answered "Yes, I hold a driving licence" | fixed (medium) | zz_bughunt_r33A_test.go in internal/apply |
+| EM-123 | extract.go fromItems | BND | From EM-121: a title ending in a stop or "!" ("Satış Müdür Yrd.") was dropped as a greeting | fixed (medium) | zz_bughunt_r33A_test.go in internal/emailimport |
+| EM-124 | response.go reSoftNo | BND | From EM-122: "kadromuz için tam aradığımız" counted as fully staffed; "Kadrolarımız tam" and "bulmamaktayız" no longer | fixed (medium) | zz_bughunt_r33A_test.go in internal/emailimport |
+| AP-62 | apply answers.go matchBank | BND | From AP-55: a question about the days per week and the start lost its bank entry | fixed (low) | zz_bughunt_r33A_test.go in internal/apply |
+| AP-63 | apply answers.go englishQuestion | BND | AP-56 was incomplete: "İş için ..." counted as English, "Salary expectation" as Turkish | fixed (medium) | zz_bughunt_r33A_test.go in internal/apply |
+| MT-49 | roles.go | BND | From MT-48: "customer care" came before the profession; support workers with a word in front stayed manufacturing | fixed (low) | zz_bughunt_r33A_test.go in internal/roles |
+| LM-16 | llm cli.go run | ERR | Started from Finder, programs that are scripts for node (npm, Homebrew) failed at every call: PATH without node | fixed (medium) | zz_bughunt_r33B_test.go in internal/llm; fake scripts, no Mac |
+| LM-17 | llm cli.go runClaude, cli_more.go runAgy | CONTRACT | Windows with an npm .cmd: cmd.exe cut the prompt and the schema | fixed (medium) | zz_bughunt_r33B_test.go in internal/llm; cmd.exe itself not run |
+| LM-18 | llm openai.go | ERR | Reasoning models behind Azure or a gateway refuse max_tokens or a temperature: every request failed | fixed (medium) | zz_bughunt_r33B_test.go in internal/llm; provider texts from memory |
+| SEC-17 | llm openai.go | SEC | OPENAI_ORG_ID, OPENAI_PROJECT_ID and OPENAI_CUSTOM_HEADERS of the environment were sent to every provider | fixed (low) | zz_bughunt_r33B_test.go in internal/llm |
+| LM-19 | llm presets.go | CONTRACT | Estimated cost of newer Claude models up to 8 times too high; ":free" models had a cost | fixed (low) | zz_bughunt_r33B_test.go in internal/llm |
+| LM-20 | llm cli.go, cli_more.go | CONTRACT | With two models in one run a random one was stored as the author | fixed (low) | zz_bughunt_r33B_test.go in internal/llm |
+| SEC-18 | webfetch fetch.go publicHost | SEC | Hex forms of an address passed the check for private hosts | fixed (low) | zz_bughunt_r33B_test.go in internal/webfetch |
+| WF-24 | webfetch text.go tidy | BND | A long page was cut inside a letter | fixed (low) | zz_bughunt_r33B_test.go in internal/webfetch |
+| CO-40 | collect normalize.go countryIn | BND | "Remote · USA" had no country and passed the filter for foreign remote jobs (rest of CO-32) | fixed (medium) | zz_bughunt_r33C_test.go in internal/collect |
+| CO-41 | collect collect.go Dedup | STATE | An opening listed once per town kept only the first town | fixed (medium) | zz_bughunt_r33C_test.go in internal/collect |
+| SA-50 | salary.go joinsWithPeriods | BND | "$16.90/hr. - $19.50/hr." lost the upper end | fixed (medium) | zz_bughunt_r33C_test.go in internal/salary |
+| SA-51 | salary.go isRange | BND | "Net 42.000 TL / Brüt 55.000 TL" became a range | fixed (low) | zz_bughunt_r33C_test.go in internal/salary; 3,335 texts compared |
+| SR-40 | sources lever.go, feed.go, webfetch jsonld.go | CONTRACT | Hourly pay with three decimals was read as thousands | fixed (low) | zz_bughunt_r33C_test.go in internal/sources and internal/webfetch |
+| CO-42 | collect normalize.go countryAfter | BND | "Dublin, OH" and "London, ON" were Ireland and Great Britain | fixed (low) | zz_bughunt_r33C_test.go in internal/collect |
+| SR-41 | sources decl_fetch.go | BND | "Home office" was on site | fixed (low) | zz_bughunt_r33C_test.go in internal/sources |
+| PR-14 | profile normalize.go, validate.go | STATE | Data loss: a project, language, certificate or licence whose name was cleared was deleted at "Saved" with all its bullets | fixed (high) | zz_bughunt_r33D_test.go in internal/profile |
+| PR-15 | services profile.go, profile i18n.go | STATE | After a label changed, its confirmed translation stayed: the English CV showed the old job title | fixed (medium) | zz_bughunt_r33D_test.go in services and internal/profile |
+| EM-125 | imap.go | RES | A server silent after its STARTTLS greeting held the mail check without end | fixed (low) | zz_bughunt_r33D_test.go in internal/emailimport |
+| AP-64 | apply extras.go LangVariant | CONTRACT | The export tab counted technology names as labels without translation | fixed (low) | zz_bughunt_r33D_test.go in internal/apply |
+| FE-121 | EmailImportDialog.tsx | ERR | A decimal port gave a raw JSON error (missed in FE-118) | fixed (low) | real app in server mode, before and after |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -915,6 +941,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 30 | round 29 diff (261 mails, 136 filter strings, 40 pay and 46 fee texts; about 40 PDFs), all source adapters, collect, youthall, programme list; store lists, insights, quality scan, tracker, update; whole journeys in the real app; PT-11 | 23 | 23 | 0 | 3 high (1 from rounds 28 and 29), 9 medium | 4 reviewers + main |
 | 31 | round 30 diff (mail rules on 400 fresh mails, 100 of them blind: 0 wrong states; PDF walker with 25 new files and fuzzing), alert mails, import by link, upgrade from v0.9.2, macOS and Windows code read; 13 whole journeys in the real app with a fake provider and mailbox | 21 | 21 | 0 | 0 high, 10 medium | 4 reviewers + main |
 | 32 | round 31 diff (109 response mails, 32 alerts, 147 PDFs, old against new); application answers, validator, roles, insights, interview, programmes; concurrency, restarts, broken database, 20,000 and 50,000 jobs; screens in Turkish in three time zones | 27 | 27 | 0 | 1 high, 13 medium | 4 reviewers + main |
+| 33 | round 32 diff (530 titles, 600 mail texts, generated profiles, old against new); providers and CLI programs, backup, files, page fetch; all sources, collect, pay, market; profile editors, translations, plans, mail account, settings in the real app | 26 | 26 | 0 | 1 high (data loss by clearing a name), 11 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
