@@ -1,6 +1,9 @@
 // Package qualityscan runs the quality rules (internal/quality) over the
-// whole job pool and stores the result in job_flags. It lives apart from
-// internal/quality because the store imports that package for its types.
+// whole job pool and stores the result in job_flags. It is the orchestration
+// layer between the pure rules and the store: the store serves plain job rows
+// and flag-table access, and every rule decision (stale age, duplicate
+// grouping, suspicious text, which candidates are old enough to close) is
+// made here, outside the store.
 package qualityscan
 
 import (
@@ -22,16 +25,32 @@ type Result struct {
 
 var mu sync.Mutex // one scan at a time; a second caller waits for the first
 
+// ruleJobs maps the store's plain rows onto the rule input type. The mapping
+// is pure plumbing; every rule decision stays in internal/quality.
+func ruleJobs(rows []store.QualityJobRow) []quality.Job {
+	jobs := make([]quality.Job, len(rows))
+	for i, r := range rows {
+		jobs[i] = quality.Job{
+			ID: r.ID, Source: r.Source, Title: r.Title, Company: r.Company, CompanySlug: r.CompanySlug,
+			City: r.City, URL: r.URL, ApplyURL: r.ApplyURL, Description: r.Description,
+			PostedAt: r.PostedAt, LastSeenAt: r.LastSeenAt, Closed: r.Closed,
+			CompanyLastSuccess: r.CompanyLastSuccess,
+		}
+	}
+	return jobs
+}
+
 // Run recomputes every flag and replaces the stored set. It is cheap
 // (pure Go over ~10^4 rows) and safe to call after any import or fetch.
 func Run(ctx context.Context, st *store.Store, now time.Time) (Result, error) {
 	mu.Lock()
 	defer mu.Unlock()
 	res := Result{Counts: map[string]int{}}
-	jobs, err := st.QualityJobs(ctx)
+	rows, err := st.QualityJobRows(ctx)
 	if err != nil {
 		return res, err
 	}
+	jobs := ruleJobs(rows)
 	res.Jobs = len(jobs)
 	groups := quality.FindDuplicates(jobs)
 	members := map[int64]int{}
@@ -55,7 +74,31 @@ func Run(ctx context.Context, st *store.Store, now time.Time) (Result, error) {
 	if err := st.ReplaceFlags(ctx, out); err != nil {
 		return res, err
 	}
-	closed, err := st.CloseOldStaleJobs(ctx, now)
+	closed, err := CloseOldStale(ctx, st, now)
 	res.Closed = closed
 	return res, err
+}
+
+// StaleDue keeps the candidates whose posted_at is known and older than
+// quality.StaleAfter: jobs merely missing from a board scan (posted recently
+// or with an unknown date) stay open.
+func StaleDue(cands []store.CloseCandidate, now time.Time) []store.CloseCandidate {
+	var due []store.CloseCandidate
+	for _, c := range cands {
+		if p := model.ParseTime(c.PostedAt); !p.IsZero() && now.Sub(p) > quality.StaleAfter {
+			due = append(due, c)
+		}
+	}
+	return due
+}
+
+// CloseOldStale marks as closed the jobs that are old, stale and untouched by
+// the user. Saved/tracked/applied rows are left alone (the store re-checks
+// them in the guarded update). Returns the number of jobs newly closed.
+func CloseOldStale(ctx context.Context, st *store.Store, now time.Time) (int, error) {
+	cands, err := st.CloseCandidates(ctx, quality.CodeStale)
+	if err != nil {
+		return 0, err
+	}
+	return st.CloseGuarded(ctx, StaleDue(cands, now), quality.CodeStale)
 }

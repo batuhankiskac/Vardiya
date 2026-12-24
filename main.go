@@ -32,6 +32,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/qualityscan"
 	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/startup"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 	"github.com/batuhankiskac/vardiya/internal/tray"
@@ -129,6 +130,12 @@ func main() {
 		log.Fatalf("open db: %v", err)
 	}
 	defer st.Close()
+	// Go-side startup steps that used to run inside store.Open / on the store
+	// itself (FAZ 6C: the store must not import domain packages). Same order
+	// as before: legacy views first, then the backfills.
+	if err := startup.MigrateLegacySavedSearches(context.Background(), st); err != nil {
+		log.Printf("migrate saved searches: %v", err)
+	}
 
 	companies, err := data.Companies()
 	if err != nil {
@@ -147,13 +154,13 @@ func main() {
 		log.Fatalf("sync companies: %v", err)
 	}
 
-	if n, err := st.BackfillRoleCategory(context.Background()); err != nil {
+	if n, err := startup.BackfillRoleCategories(context.Background(), st); err != nil {
 		log.Printf("role backfill: %v", err)
 	} else if n > 0 {
 		log.Printf("classified %d jobs by title", n)
 	}
 
-	if n, err := st.BackfillSalary(context.Background()); err != nil {
+	if n, err := startup.BackfillSalaries(context.Background(), st); err != nil {
 		log.Printf("salary backfill: %v", err)
 	} else if n > 0 {
 		log.Printf("parsed salary of %d jobs", n)

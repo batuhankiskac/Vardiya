@@ -70,34 +70,24 @@ func TestMergeExtractionRules(t *testing.T) {
 			t.Errorf("job = %+v", j)
 		}
 	})
-	t.Run("invalid role category ignored", func(t *testing.T) {
-		j, _ := MergeExtraction(base(), Patch{RoleCategory: "wizard"})
-		if j.RoleCategory != "other" {
-			t.Errorf("role = %q", j.RoleCategory)
-		}
-	})
+	// Note: the "invalid role category ignored" case moved to the pipeline
+	// tests (FAZ 6C): validating the category is the calling layer's job
+	// (pipeline checks roles.Valid before building the patch), not the store's.
 }
 
-func TestRoleFilterAndBackfill(t *testing.T) {
+// Store-side role filter and facet behaviour. The backfill half of the old
+// TestRoleFilterAndBackfill moved to internal/startup (TestRoleBackfill,
+// FAZ 6C): classifying titles is a domain rule, not store work.
+func TestRoleFilterAndFacets(t *testing.T) {
 	s := openTest(t)
 	a := job("acme", "Backend Intern", "Ankara", model.EmploymentInternship, model.RemoteUnknown, "a")
 	a.RoleCategory = "software"
 	b := job("acme", "Marketing Intern", "Ankara", model.EmploymentInternship, model.RemoteUnknown, "b")
-	b.RoleCategory = "business"
-	c := job("acme", "Veri Analisti", "Ankara", model.EmploymentInternship, model.RemoteUnknown, "c") // no category yet
+	b.RoleCategory = "sales-marketing"
+	c := job("acme", "Veri Analisti", "Ankara", model.EmploymentInternship, model.RemoteUnknown, "c")
+	c.RoleCategory = "data"
 	if _, _, err := s.UpsertJobs(ctx, "2026-12-16T10:00:00Z", []model.Job{a, b, c}); err != nil {
 		t.Fatal(err)
-	}
-	// c (unclassified) and b (legacy "business") are re-guessed.
-	n, err := s.BackfillRoleCategory(ctx)
-	if err != nil || n != 2 {
-		t.Fatalf("backfill = %d %v", n, err)
-	}
-	if j, _ := s.GetJob(ctx, 2); j.RoleCategory != "sales-marketing" {
-		t.Errorf("legacy business job = %q", j.RoleCategory)
-	}
-	if n, _ := s.BackfillRoleCategory(ctx); n != 0 {
-		t.Errorf("backfill is not idempotent: %d", n)
 	}
 	list, err := s.ListJobs(ctx, model.JobFilter{RoleCategories: []string{"software", "data"}}, model.Page{})
 	if err != nil || list.Total != 2 {

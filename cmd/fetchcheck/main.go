@@ -20,6 +20,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/startup"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
@@ -47,6 +48,10 @@ func main() {
 		fail(err)
 	}
 	defer st.Close()
+	// Ran inside store.Open before FAZ 6C; see internal/startup.
+	if err := startup.MigrateLegacySavedSearches(context.Background(), st); err != nil {
+		fail(err)
+	}
 	companies, err := data.Companies()
 	if err != nil {
 		fail(err)

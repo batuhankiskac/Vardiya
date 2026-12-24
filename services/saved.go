@@ -24,7 +24,7 @@ func (s *SavedSearchService) List(ctx context.Context) ([]model.SavedSearch, err
 
 // Create saves the filter under a name. The view starts as viewed.
 func (s *SavedSearchService) Create(ctx context.Context, name string, filter model.JobFilter) (model.SavedSearch, error) {
-	return s.store.CreateSavedSearch(ctx, name, filter)
+	return s.store.CreateSavedSearch(ctx, name, expandLegacyRoles(filter))
 }
 
 // Rename changes a view's name.
@@ -34,7 +34,7 @@ func (s *SavedSearchService) Rename(ctx context.Context, id int64, name string) 
 
 // UpdateFilter replaces a view's filter with the current one.
 func (s *SavedSearchService) UpdateFilter(ctx context.Context, id int64, filter model.JobFilter) error {
-	return s.store.UpdateSavedSearchFilter(ctx, id, filter)
+	return s.store.UpdateSavedSearchFilter(ctx, id, expandLegacyRoles(filter))
 }
 
 // MarkViewed clears the "new" badge of a view.

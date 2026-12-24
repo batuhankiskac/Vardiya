@@ -203,3 +203,24 @@ func TestDedup(t *testing.T) {
 		t.Errorf("different city must stay separate: %+v", out[1])
 	}
 }
+
+// FAZ 6C: the structured salary is parsed at ingestion (salary.ApplyToJob
+// inside Normalize), so the store only writes columns. This covers the
+// end-to-end "pay text becomes structured columns" behaviour that the store
+// used to do itself.
+func TestNormalizeParsesSalary(t *testing.T) {
+	co := model.Company{Slug: "acme", Name: "Acme", ATS: model.ATSLever}
+	j := Normalize(co, sources.RawJob{SourceID: "s1", Title: "Muhasebe Uzmanı", SalaryText: "35.000 - 45.000 TL net"})
+	if j.SalaryMin == nil || *j.SalaryMin != 35000 || *j.SalaryMax != 45000 ||
+		j.SalaryCurrency != "TRY" || j.SalaryPeriod != "month" || j.SalaryNet == nil || !*j.SalaryNet {
+		t.Errorf("parsed salary: %+v", j)
+	}
+	// An unreadable text stays text only: the structured fields are cleared.
+	j = Normalize(co, sources.RawJob{SourceID: "s2", Title: "Kasiyer", SalaryText: "Maaş + prim"})
+	if j.SalaryMin != nil || j.SalaryMax != nil || j.SalaryCurrency != "" || j.SalaryPeriod != "" || j.SalaryNet != nil {
+		t.Errorf("unreadable text must leave no structured salary: %+v", j)
+	}
+	if j.SalaryText != "Maaş + prim" {
+		t.Errorf("text kept: %q", j.SalaryText)
+	}
+}

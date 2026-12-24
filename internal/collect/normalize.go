@@ -11,6 +11,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
+	"github.com/batuhankiskac/vardiya/internal/salary"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -64,6 +65,9 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 		j.CanonicalKey = CanonicalKey(c.Slug, title, j.City)
 	}
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
+	// The structured salary is parsed here, at ingestion, so the store only
+	// writes columns (FAZ 6C: no domain rules inside the store).
+	salary.ApplyToJob(&j)
 	return j
 }
 

@@ -46,13 +46,13 @@ func (s *PipelineService) ExtractJobs(ctx context.Context, ids []int64, force bo
 
 // ExtractFiltered queues extraction for every job matching the inbox filter.
 func (s *PipelineService) ExtractFiltered(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
-	return s.pipe.EnqueueFiltered(ctx, filter, force, maxBatch)
+	return s.pipe.EnqueueFiltered(ctx, expandLegacyRoles(filter), force, maxBatch)
 }
 
 // CountExtractable says how many jobs of the filter an "Ayrıştır" would queue
 // (for the confirmation text), capped at maxBatch.
 func (s *PipelineService) CountExtractable(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
-	ids, err := s.pipe.Store.ExtractionTargets(ctx, filter, force, maxBatch)
+	ids, err := s.pipe.Store.ExtractionTargets(ctx, expandLegacyRoles(filter), force, maxBatch)
 	return len(ids), err
 }
 

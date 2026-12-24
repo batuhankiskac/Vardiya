@@ -26,6 +26,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/startup"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
@@ -55,6 +56,10 @@ func main() {
 	st, err := store.Open(*dbPath)
 	if err != nil {
 		log.Fatal(err)
+	}
+	// Ran inside store.Open before FAZ 6C; see internal/startup.
+	if err := startup.MigrateLegacySavedSearches(ctx, st); err != nil {
+		log.Printf("migrate saved searches: %v", err)
 	}
 	defer st.Close()
 

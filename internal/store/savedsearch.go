@@ -9,15 +9,17 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/roles"
 )
 
 // ErrSavedSearchName is returned for an empty saved-search name.
 var ErrSavedSearchName = i18n.NewError("store.theViewNameCannotBe")
 
-// normalizeFilter makes every slice non-nil so the UI never sees null arrays
-// from a filter that was stored by an older or hand-written payload.
-func normalizeFilter(f model.JobFilter) model.JobFilter {
+// NormalizeFilter makes every slice non-nil so the UI never sees null arrays
+// from a filter that was stored by an older or hand-written payload. Legacy
+// role categories ("business") are NOT expanded here: that expansion is a
+// domain rule and happens in the calling layer (services expands filters at
+// every entry point and rewrites stored views at startup, FAZ 6C).
+func NormalizeFilter(f model.JobFilter) model.JobFilter {
 	if f.Types == nil {
 		f.Types = []model.EmploymentType{}
 	}
@@ -42,56 +44,54 @@ func normalizeFilter(f model.JobFilter) model.JobFilter {
 	if f.RoleCategories == nil {
 		f.RoleCategories = []string{}
 	}
-	// Views saved before v0.8 may name the legacy "business" category.
-	f.RoleCategories = roles.ExpandLegacy(f.RoleCategories)
 	if f.Seniority == nil {
 		f.Seniority = []string{}
 	}
 	return f
 }
 
-// migrateLegacySavedSearches rewrites stored filters that still name the
-// legacy "business" role category (v0.8: expanded to the six office
-// categories, roles.LegacyBusinessExpansion). Idempotent and cheap: only rows
-// whose JSON mentions "business" are touched. Runs from Open after the SQL
-// migrations, because the expansion lives in Go (internal/roles).
-func (s *Store) migrateLegacySavedSearches(ctx context.Context) error {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, filter FROM saved_searches WHERE filter LIKE '%"business"%'`)
-	if err != nil {
-		return err
-	}
-	type row struct {
-		id  int64
-		raw string
-	}
-	var todo []row
-	for rows.Next() {
-		var r row
-		if err := rows.Scan(&r.id, &r.raw); err != nil {
-			rows.Close()
-			return err
-		}
-		todo = append(todo, r)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	for _, r := range todo {
-		var f model.JobFilter
-		if json.Unmarshal([]byte(r.raw), &f) != nil {
-			continue // corrupt rows are shown as "match all" by savedSearches
-		}
-		b, err := json.Marshal(normalizeFilter(f))
-		if err != nil {
-			return err
-		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE saved_searches SET filter = ? WHERE id = ?`, string(b), r.id); err != nil {
-			return err
-		}
-	}
-	return nil
+// SavedSearchFilterRow is one stored view's raw filter JSON, for the startup
+// legacy rewrite (services.MigrateLegacySavedSearches).
+type SavedSearchFilterRow struct {
+	ID     int64
+	Filter string
 }
+
+// SavedSearchFiltersLike returns the id and raw filter JSON of every saved
+// search whose stored filter matches the LIKE pattern. Pattern choice is the
+// caller's; the store only reads rows.
+func (s *Store) SavedSearchFiltersLike(ctx context.Context, pattern string) ([]SavedSearchFilterRow, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, filter FROM saved_searches WHERE filter LIKE ?`, pattern)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []SavedSearchFilterRow
+	for rows.Next() {
+		var r SavedSearchFilterRow
+		if err := rows.Scan(&r.ID, &r.Filter); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// RewriteSavedSearchFilter replaces the raw filter JSON of a saved search
+// without touching its name or viewed marks. Used by the startup legacy
+// rewrite, which marshals the expanded filter itself.
+func (s *Store) RewriteSavedSearchFilter(ctx context.Context, id int64, raw string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE saved_searches SET filter = ? WHERE id = ?`, raw, id)
+	return err
+}
+
+// migrateLegacySavedSearches used to rewrite stored filters naming the legacy
+// "business" category here, inside Open. FAZ 6C moved it out of the store:
+// services.MigrateLegacySavedSearches runs it at startup (main.go and the cmd
+// tools call it right after Open), because the expansion is a domain rule
+// (internal/roles) the store must not import. The raw read/rewrite data
+// methods it needs are SavedSearchFiltersLike and RewriteSavedSearchFilter
+// above.
 
 // CreateSavedSearch stores a filter under a name. The view starts as "viewed
 // now", so it opens with no "new" badge.
@@ -100,7 +100,7 @@ func (s *Store) CreateSavedSearch(ctx context.Context, name string, f model.JobF
 	if name == "" {
 		return model.SavedSearch{}, ErrSavedSearchName
 	}
-	b, err := json.Marshal(normalizeFilter(f))
+	b, err := json.Marshal(NormalizeFilter(f))
 	if err != nil {
 		return model.SavedSearch{}, err
 	}
@@ -166,7 +166,7 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 			// A corrupt filter should not hide the other views; show it as "match all".
 			ss.Filter = model.JobFilter{HideClosed: true, HideStale: true}
 		}
-		ss.Filter = normalizeFilter(ss.Filter)
+		ss.Filter = NormalizeFilter(ss.Filter)
 		out = append(out, ss)
 		viewedID = append(viewedID, last)
 	}
@@ -204,7 +204,7 @@ func (s *Store) RenameSavedSearch(ctx context.Context, id int64, name string) er
 // UpdateSavedSearchFilter replaces the filter of a saved search ("güncelle").
 // It also marks the view as viewed: the user is looking at that result set.
 func (s *Store) UpdateSavedSearchFilter(ctx context.Context, id int64, f model.JobFilter) error {
-	b, err := json.Marshal(normalizeFilter(f))
+	b, err := json.Marshal(NormalizeFilter(f))
 	if err != nil {
 		return err
 	}

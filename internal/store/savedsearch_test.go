@@ -2,11 +2,14 @@ package store
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
+
+// The legacy "business" saved-view rewrite test moved to internal/startup
+// (TestSavedSearchLegacyBusinessMigrated, FAZ 6C): the rewrite ran inside
+// store.Open before, and now runs as a startup step outside the store.
 
 func seedJobs(t *testing.T, s *Store, seenAt string, jobs ...model.Job) {
 	t.Helper()
@@ -134,35 +137,5 @@ func TestSavedSearchCorruptFallbackAndOldFilter(t *testing.T) {
 	}
 	if byName["Eski"].HideStale {
 		t.Errorf("old saved filter gained hideStale: %+v", byName["Eski"])
-	}
-}
-
-// v0.8: stored views naming the legacy "business" category are rewritten on
-// open, and a filter sent with it still works.
-func TestSavedSearchLegacyBusinessMigrated(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "v.db")
-	s, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.DB().ExecContext(ctx, `INSERT INTO saved_searches(name, filter, created_at, last_viewed_at, sort)
-		VALUES ('eski', '{"roleCategories":["software","business"],"cities":["Ankara"]}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 0)`); err != nil {
-		t.Fatal(err)
-	}
-	s.Close()
-	s, err = Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	var raw string
-	if err := s.DB().QueryRowContext(ctx, `SELECT filter FROM saved_searches`).Scan(&raw); err != nil {
-		t.Fatal(err)
-	}
-	list, _ := s.ListSavedSearches(ctx)
-	got := list[0].Filter.RoleCategories
-	want := []string{"software", "finance-accounting", "sales-marketing", "hr-admin", "operations-logistics", "customer-service", "legal"}
-	if strings.Contains(raw, `"business"`) || strings.Join(got, ",") != strings.Join(want, ",") || list[0].Filter.Cities[0] != "Ankara" {
-		t.Fatalf("raw %s, roles %v", raw, got)
 	}
 }

@@ -11,7 +11,6 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/roles"
 )
 
 func decodeList(s string) []string {
@@ -78,6 +77,16 @@ type Patch struct {
 	// SalaryText is a verbatim pay statement the posting made that the board
 	// data lacked; it is only used when the job has no salary_text yet.
 	SalaryText string
+	// Structured salary parsed from SalaryText by the calling layer
+	// (internal/pipeline runs internal/salary.Parse and only accepts texts it
+	// can read). The store writes these columns as given; nil/"" means the
+	// text states no readable amount and clears them, as the old in-store
+	// parse did. MergeExtraction copies them together with SalaryText.
+	SalaryMin      *float64
+	SalaryMax      *float64
+	SalaryCurrency string
+	SalaryPeriod   string
+	SalaryNet      *bool
 }
 
 // rank orders field sources; a patch from "llm" may only replace values
@@ -140,7 +149,10 @@ func MergeExtraction(j model.Job, p Patch) (model.Job, map[string]string) {
 	if (p.Language == "tr" || p.Language == "en") && can("language", false, j.Language == "" || j.Language == "other") {
 		j.Language, src["language"] = p.Language, SrcLLM
 	}
-	if roles.Valid(p.RoleCategory) && can("role_category", true, j.RoleCategory == "") {
+	// RoleCategory arrives validated: the pipeline checks roles.Valid before
+	// building the patch (FAZ 6C — the store must not import domain packages),
+	// so an empty value is the only "not said" marker left to honor here.
+	if p.RoleCategory != "" && can("role_category", true, j.RoleCategory == "") {
 		j.RoleCategory, src["role_category"] = p.RoleCategory, SrcLLM
 	}
 	if p.Seniority != "" && p.Seniority != "unknown" && can("seniority", true, j.Seniority == "") {
@@ -148,6 +160,8 @@ func MergeExtraction(j model.Job, p Patch) (model.Job, map[string]string) {
 	}
 	if p.SalaryText != "" && can("salary_text", false, j.SalaryText == "") {
 		j.SalaryText, src["salary_text"] = p.SalaryText, SrcLLM
+		j.SalaryMin, j.SalaryMax = p.SalaryMin, p.SalaryMax
+		j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet = p.SalaryCurrency, p.SalaryPeriod, p.SalaryNet
 	}
 	j.SkillsRequired = nonNil(p.SkillsRequired)
 	j.SkillsNice = nonNil(p.SkillsNice)
@@ -210,7 +224,10 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = ? WHERE id = ?`, nj.SalaryText, id); err != nil {
 			return err
 		}
-		if _, err := writeSalary(ctx, tx, id, nj.SalaryText); err != nil {
+		// The structured columns arrive parsed with the patch (the pipeline
+		// only accepts pay text the parser can read); nil fields clear, as
+		// the old in-store parse did for unreadable text.
+		if err := writeSalaryFields(ctx, tx, id, nj.SalaryMin, nj.SalaryMax, nj.SalaryCurrency, nj.SalaryPeriod, nj.SalaryNet); err != nil {
 			return err
 		}
 	}
@@ -377,36 +394,53 @@ func (s *Store) ExtractionTargets(ctx context.Context, f model.JobFilter, force 
 	return ids, rows.Err()
 }
 
-// BackfillRoleCategory classifies jobs that have no category yet, or a value
-// no longer in roles.All (the legacy "business", from a restored backup or
-// an older build), from their titles. Idempotent; returns how many rows were
-// updated. Migration 1101 resets legacy values so this picks them up.
-func (s *Store) BackfillRoleCategory(ctx context.Context) (int, error) {
-	ph := make([]string, len(roles.All))
-	args := make([]any, len(roles.All))
-	for i, c := range roles.All {
+// RoleBackfillRow is one job whose role category needs a fresh guess: pure
+// column data for the startup backfill (services.BackfillRoleCategories),
+// which runs the title rules outside the store.
+type RoleBackfillRow struct {
+	ID         int64
+	Title      string
+	Department string
+}
+
+// RoleCategoryCandidates returns the jobs that have no category yet, or a
+// value no longer in valid (the legacy "business", from a restored backup or
+// an older build). valid is the caller's closed category list (roles.All);
+// which titles map to which category is the caller's rule, not the store's.
+func (s *Store) RoleCategoryCandidates(ctx context.Context, valid []string) ([]RoleBackfillRow, error) {
+	ph := make([]string, len(valid))
+	args := make([]any, len(valid))
+	for i, c := range valid {
 		ph[i], args[i] = "?", c
 	}
 	rows, err := s.db.QueryContext(ctx, `SELECT id, title, department FROM jobs
 		WHERE role_category = '' OR role_category NOT IN (`+strings.Join(ph, ",")+`)`, args...)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	type row struct {
-		id          int64
-		title, dept string
-	}
-	var todo []row
+	defer rows.Close()
+	var out []RoleBackfillRow
 	for rows.Next() {
-		var r row
-		if err := rows.Scan(&r.id, &r.title, &r.dept); err != nil {
-			rows.Close()
-			return 0, err
+		var r RoleBackfillRow
+		if err := rows.Scan(&r.ID, &r.Title, &r.Department); err != nil {
+			return nil, err
 		}
-		todo = append(todo, r)
+		out = append(out, r)
 	}
-	rows.Close()
-	if len(todo) == 0 {
+	return out, rows.Err()
+}
+
+// RoleCategoryValue is one classified job to store.
+type RoleCategoryValue struct {
+	ID       int64
+	Category string
+}
+
+// WriteRoleCategories stores the given role categories in one transaction and
+// returns how many rows were updated. The categories arrive classified from
+// the calling layer (roles.FromTitle); the store only writes columns.
+func (s *Store) WriteRoleCategories(ctx context.Context, updates []RoleCategoryValue) (int, error) {
+	if len(updates) == 0 {
 		return 0, nil
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -414,12 +448,15 @@ func (s *Store) BackfillRoleCategory(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	defer tx.Rollback()
-	for _, r := range todo {
-		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET role_category = ? WHERE id = ?`, roles.FromTitle(r.title, r.dept), r.id); err != nil {
+	for _, u := range updates {
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET role_category = ? WHERE id = ?`, u.Category, u.ID); err != nil {
 			return 0, err
 		}
 	}
-	return len(todo), tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return len(updates), nil
 }
 
 // ExtractionTargetsSince returns open, not-yet-extracted jobs first seen at

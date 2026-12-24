@@ -238,7 +238,7 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = '', field_src = ? WHERE id = ?`, encodeFieldSrc(src), id); err != nil {
 			return err
 		}
-		if _, err := writeSalary(ctx, tx, id, ""); err != nil {
+		if err := clearSalary(ctx, tx, id); err != nil {
 			return err
 		}
 	}
@@ -368,7 +368,10 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		}
 		id, err = r.LastInsertId()
 		if err == nil && j.SalaryText != "" {
-			_, err = writeSalary(ctx, tx, id, j.SalaryText)
+			// The structured columns arrive parsed from the calling layer
+			// (collect.Normalize runs salary.ApplyToJob); an unreadable text
+			// left them nil, which clears, as the old in-store parse did.
+			err = writeSalaryFields(ctx, tx, id, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet)
 		}
 		return id, true, err
 	case err != nil:
@@ -473,7 +476,7 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		j.SalaryText, j.SalaryText, j.Language, seenAt, j.RoleCategory, encodeFieldSrc(src), id)
 	if err == nil && j.SalaryText != "" {
 		// A board that drops its pay text keeps what we knew (see the CASE above).
-		_, err = writeSalary(ctx, tx, id, j.SalaryText)
+		err = writeSalaryFields(ctx, tx, id, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet)
 	}
 	return id, false, err
 }
@@ -531,7 +534,7 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = '' WHERE id = ?`, id); err != nil {
 			return nil, err
 		}
-		if _, err := writeSalary(ctx, tx, id, ""); err != nil {
+		if err := clearSalary(ctx, tx, id); err != nil {
 			return nil, err
 		}
 	}

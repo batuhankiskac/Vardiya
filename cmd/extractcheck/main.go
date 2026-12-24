@@ -23,6 +23,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
+	"github.com/batuhankiskac/vardiya/internal/startup"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 	"github.com/batuhankiskac/vardiya/internal/youthall"
@@ -43,6 +44,10 @@ func main() {
 		log.Fatal(err)
 	}
 	defer st.Close()
+	// Ran inside store.Open before FAZ 6C; see internal/startup.
+	if err := startup.MigrateLegacySavedSearches(ctx, st); err != nil {
+		log.Printf("migrate saved searches: %v", err)
+	}
 
 	if *ytPages > 0 {
 		// NewPoliteClient is the production client (rate limit, User-Agent,
@@ -55,7 +60,7 @@ func main() {
 		start := time.Now()
 		res, err := cr.Run(ctx)
 		fmt.Printf("youthall: %+v err=%v (%.0fs)\n", res, err, time.Since(start).Seconds())
-		if n, err := st.BackfillRoleCategory(ctx); err == nil {
+		if n, err := startup.BackfillRoleCategories(ctx, st); err == nil {
 			fmt.Printf("role backfill: %d\n", n)
 		}
 	}

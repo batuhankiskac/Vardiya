@@ -3,8 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-
-	"github.com/batuhankiskac/vardiya/internal/salary"
 )
 
 // execer is the part of *sql.DB / *sql.Tx the salary writers need.
@@ -12,68 +10,89 @@ type execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
-// writeSalary stores the structured salary parsed from text on job id, or
-// clears the structured columns when the text cannot be read. Returns whether
-// an amount was stored.
-func writeSalary(ctx context.Context, x execer, id int64, text string) (bool, error) {
-	r, ok := salary.Parse(text)
-	if !ok {
-		_, err := x.ExecContext(ctx, `UPDATE jobs SET salary_min = NULL, salary_max = NULL, salary_currency = '', salary_period = '', salary_net = NULL WHERE id = ?`, id)
-		return false, err
+// salaryNetArg maps the parsed net/gross flag to its column value: NULL when
+// unknown, 0 for gross, 1 for net.
+func salaryNetArg(net *bool) any {
+	if net == nil {
+		return nil
 	}
-	var net any
-	if r.Net != nil {
-		net = 0
-		if *r.Net {
-			net = 1
-		}
+	if *net {
+		return 1
 	}
-	_, err := x.ExecContext(ctx, `UPDATE jobs SET salary_min = ?, salary_max = ?, salary_currency = ?, salary_period = ?, salary_net = ? WHERE id = ?`,
-		r.Min, r.Max, r.Currency, r.Period, net, id)
-	return true, err
+	return 0
 }
 
-// BackfillSalary parses salary_text of jobs that have text but no structured
-// amount yet. Idempotent (unreadable texts are simply retried, which is
-// cheap); returns how many jobs got an amount.
-func (s *Store) BackfillSalary(ctx context.Context) (int, error) {
+// writeSalaryFields stores the structured salary the calling layer parsed
+// from the pay text on job id. Nil min/max clear the columns, exactly like
+// the old in-store parse did for unreadable text; the parse itself happens
+// outside the store (internal/salary, via the caller).
+func writeSalaryFields(ctx context.Context, x execer, id int64, min, max *float64, currency, period string, net *bool) error {
+	_, err := x.ExecContext(ctx, `UPDATE jobs SET salary_min = ?, salary_max = ?, salary_currency = ?, salary_period = ?, salary_net = ? WHERE id = ?`,
+		min, max, currency, period, salaryNetArg(net), id)
+	return err
+}
+
+// clearSalary clears the structured salary columns of job id, for the paths
+// that drop the pay text itself (a retitle, an unquoted LLM reading).
+func clearSalary(ctx context.Context, x execer, id int64) error {
+	_, err := x.ExecContext(ctx, `UPDATE jobs SET salary_min = NULL, salary_max = NULL, salary_currency = '', salary_period = '', salary_net = NULL WHERE id = ?`, id)
+	return err
+}
+
+// SalaryTextRow is one job whose pay text still has no structured amount.
+type SalaryTextRow struct {
+	ID   int64
+	Text string
+}
+
+// PendingSalaryTexts returns the jobs that have a pay text but no structured
+// amount yet: the input of the startup salary backfill, which parses them
+// outside the store (services.BackfillSalaries). Unreadable texts stay
+// pending and are simply retried at the next start, which is cheap.
+func (s *Store) PendingSalaryTexts(ctx context.Context) ([]SalaryTextRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, salary_text FROM jobs WHERE salary_text <> '' AND salary_min IS NULL`)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	type row struct {
-		id   int64
-		text string
-	}
-	var todo []row
+	defer rows.Close()
+	var out []SalaryTextRow
 	for rows.Next() {
-		var r row
-		if err := rows.Scan(&r.id, &r.text); err != nil {
-			rows.Close()
-			return 0, err
+		var r SalaryTextRow
+		if err := rows.Scan(&r.ID, &r.Text); err != nil {
+			return nil, err
 		}
-		todo = append(todo, r)
+		out = append(out, r)
 	}
-	rows.Close()
-	if len(todo) == 0 {
-		return 0, nil
+	return out, rows.Err()
+}
+
+// SalaryValue is one parsed pay statement to store on a job.
+type SalaryValue struct {
+	ID       int64
+	Min, Max *float64
+	Currency string
+	Period   string
+	Net      *bool
+}
+
+// WriteSalaryValues stores parsed salaries in one transaction, so a failure
+// rolls the whole backfill back. The values arrive parsed from the calling
+// layer; the store only writes columns.
+func (s *Store) WriteSalaryValues(ctx context.Context, vals []SalaryValue) error {
+	if len(vals) == 0 {
+		return nil
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, err
+		return err
 	}
 	defer tx.Rollback()
-	n := 0
-	for _, r := range todo {
-		if _, ok := salary.Parse(r.text); !ok {
-			continue
+	for _, v := range vals {
+		if err := writeSalaryFields(ctx, tx, v.ID, v.Min, v.Max, v.Currency, v.Period, v.Net); err != nil {
+			return err
 		}
-		if _, err := writeSalary(ctx, tx, r.id, r.text); err != nil {
-			return 0, err
-		}
-		n++
 	}
-	return n, tx.Commit()
+	return tx.Commit()
 }
 
 // SalaryRow is one job with a parsed salary, plus what the insights need to

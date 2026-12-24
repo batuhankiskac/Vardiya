@@ -10,7 +10,6 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -232,7 +231,11 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		}
 	}
 	if skip != dimRoles {
-		inClause("j.role_category", roles.ExpandLegacy(f.RoleCategories), &where, &args)
+		// Legacy values ("business") are expanded by the calling layer before
+		// the filter reaches the store (services expands them at every entry
+		// point; stored views are rewritten at startup), so the store matches
+		// the categories as given (FAZ 6C).
+		inClause("j.role_category", f.RoleCategories, &where, &args)
 	}
 	// Rows the user merged into another job are shown through that job.
 	where = append(where, "j.id NOT IN (SELECT job_id FROM job_merges)")

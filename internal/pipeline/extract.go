@@ -286,10 +286,15 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 	p.Summary = clip(strings.TrimSpace(e.Summary), 200)
 	// Pay is kept only when the quote occurs in the posting and the parser
 	// can read an amount from it; the parser, not the model, is the authority.
+	// The parsed amounts travel with the patch: the store writes them as
+	// given and never parses (FAZ 6C).
 	if q := strings.TrimSpace(deref(e.SalaryText)); q != "" && len(q) <= 200 &&
 		strings.Contains(" "+haystack+" ", " "+textnorm.Key(q)+" ") { // whole words: "5.000 TL" is not in "35.000 TL"
-		if _, ok := salary.Parse(q); ok {
+		if r, ok := salary.Parse(q); ok {
 			p.SalaryText = q
+			min, max := r.Min, r.Max
+			p.SalaryMin, p.SalaryMax = &min, &max
+			p.SalaryCurrency, p.SalaryPeriod, p.SalaryNet = r.Currency, r.Period, r.Net
 		}
 	}
 

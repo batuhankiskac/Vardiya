@@ -84,6 +84,11 @@ func URIPath(p string) string {
 
 // Open opens (creating if needed) the database at path and migrates it.
 // Use ":memory:" for tests.
+//
+// Open runs the SQL migrations only. The Go-side startup steps that used to
+// run here — the legacy saved-search rewrite — moved out of the store in FAZ
+// 6C (they need domain packages the store must not import); main.go and the
+// cmd tools call services.MigrateLegacySavedSearches right after Open.
 func Open(path string) (*Store, error) {
 	dsn := "file:" + URIPath(path) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	if path != ":memory:" {
@@ -98,10 +103,6 @@ func Open(path string) (*Store, error) {
 	if err := s.migrate(context.Background()); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)
-	}
-	if err := s.migrateLegacySavedSearches(context.Background()); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("migrate saved searches: %w", err)
 	}
 	return s, nil
 }
@@ -123,6 +124,28 @@ type migration struct {
 	version int
 	name    string
 	sql     string
+}
+
+// Migration is one schema migration, exposed read-only for tools and tests
+// that rebuild old databases (the e2e upgrade tests, the startup backfill
+// tests in services).
+type Migration struct {
+	Version int
+	Name    string
+	SQL     string
+}
+
+// Migrations returns every known schema migration in version order.
+func Migrations() ([]Migration, error) {
+	migs, err := loadMigrations()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Migration, len(migs))
+	for i, m := range migs {
+		out[i] = Migration{Version: m.version, Name: m.name, SQL: m.sql}
+	}
+	return out, nil
 }
 
 func loadMigrations() ([]migration, error) {

@@ -431,7 +431,12 @@ func Dedup(jobs []model.Job) []model.Job {
 			p.ApplyURL = j.ApplyURL
 		}
 		if p.SalaryText == "" {
+			// The text and the amounts parsed from it travel together
+			// (FAZ 6C: the parse happens here at ingestion, not in the store),
+			// so the merged job keeps text and structured salary consistent.
 			p.SalaryText = j.SalaryText
+			p.SalaryMin, p.SalaryMax = j.SalaryMin, j.SalaryMax
+			p.SalaryCurrency, p.SalaryPeriod, p.SalaryNet = j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet
 		}
 		p.DeadlineAt = max(p.DeadlineAt, j.DeadlineAt) // open until the last one is over
 		if p.Remote == model.RemoteUnknown {

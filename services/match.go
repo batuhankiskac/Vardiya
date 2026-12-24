@@ -80,6 +80,7 @@ func (s *MatchService) Start(_ context.Context, ids []int64, selected, force boo
 // StartFiltered matches every job of the inbox filter (max 2000) and returns
 // how many jobs it will look at.
 func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
+	filter = expandLegacyRoles(filter)
 	ids, err := s.store.JobIDs(ctx, filter, maxMatchBatch)
 	if err != nil {
 		return 0, err
@@ -105,6 +106,7 @@ func (s *MatchService) StartStale(ctx context.Context) (int, error) {
 
 // CountFiltered says how many jobs "Eşleştir" would look at for the filter.
 func (s *MatchService) CountFiltered(ctx context.Context, filter model.JobFilter) (int, error) {
+	filter = expandLegacyRoles(filter)
 	ids, err := s.store.JobIDs(ctx, filter, maxMatchBatch)
 	return len(ids), err
 }

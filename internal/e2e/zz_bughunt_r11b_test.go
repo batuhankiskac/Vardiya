@@ -17,6 +17,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/startup"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
@@ -272,10 +273,15 @@ func TestBughuntR11BUpgradeFromV07(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if _, err := st.BackfillRoleCategory(ctx); err != nil {
+	// The startup steps that ran inside store.Open / on the store before
+	// FAZ 6C now live in internal/startup; main.go runs them in this order.
+	if err := startup.MigrateLegacySavedSearches(ctx, st); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.BackfillSalary(ctx); err != nil {
+	if _, err := startup.BackfillRoleCategories(ctx, st); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := startup.BackfillSalaries(ctx, st); err != nil {
 		t.Fatal(err)
 	}
 	j, err := st.GetJob(ctx, 1)

@@ -31,6 +31,7 @@ func NewJobService(st *store.Store) *JobService { return &JobService{store: st} 
 
 // ListJobs returns one page of jobs matching the filter plus facet counts.
 func (s *JobService) ListJobs(ctx context.Context, filter model.JobFilter, page model.Page) (model.JobList, error) {
+	filter = expandLegacyRoles(filter)
 	if filter.HomeCountry == "" && s.Profile != nil {
 		if p, err := s.Profile(); err == nil && p != nil {
 			filter.HomeCountry = p.Basics.Country

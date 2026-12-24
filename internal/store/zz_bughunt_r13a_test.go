@@ -48,7 +48,11 @@ func TestBughuntR13ARetitleKeepsOldPay(t *testing.T) {
 	if _, err := st.ApplyFetch(ctx, "acme", "2026-12-10T00:00:00Z", []model.Job{a}); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.ApplyExtraction(ctx, 1, Patch{SalaryText: "30.000 TL"}, "2026-12-10T01:00:00Z"); err != nil {
+	// The patch carries the amounts the caller parsed (FAZ 6C: the store
+	// never parses); 30.000 TL = 30000 TRY a month.
+	min := 30000.0
+	net := true
+	if err := st.ApplyExtraction(ctx, 1, Patch{SalaryText: "30.000 TL", SalaryMin: &min, SalaryMax: &min, SalaryCurrency: "TRY", SalaryPeriod: "month", SalaryNet: &net}, "2026-12-10T01:00:00Z"); err != nil {
 		t.Fatal(err)
 	}
 	b := r11dJob(model.ATSGreenhouse, "acme", "1", "acme|senior engineer|izmir", "Senior Engineer")
@@ -96,7 +100,8 @@ func TestBughuntR13AOldEmptyPayText(t *testing.T) {
 	r13Migrate(t, st)
 	a.SalaryText = ""
 	st.UpsertJobs(ctx, "2026-12-11T00:00:00Z", []model.Job{a})
-	if err := st.ApplyExtraction(ctx, 1, Patch{SalaryText: "30.000 TL"}, "2026-12-11T01:00:00Z"); err != nil {
+	min := 30000.0
+	if err := st.ApplyExtraction(ctx, 1, Patch{SalaryText: "30.000 TL", SalaryMin: &min, SalaryMax: &min, SalaryCurrency: "TRY", SalaryPeriod: "month"}, "2026-12-11T01:00:00Z"); err != nil {
 		t.Fatal(err)
 	}
 	if j, _ := st.GetJob(ctx, 1); j.SalaryText != "30.000 TL" {
@@ -104,23 +109,6 @@ func TestBughuntR13AOldEmptyPayText(t *testing.T) {
 	}
 }
 
-// Amounts parsed by an older version are never parsed again.
-func TestBughuntR13AOldAmountsStay(t *testing.T) {
-	ctx := context.Background()
-	st := r9bStore(t)
-	st.UpsertJobs(ctx, "2026-12-10T00:00:00Z", []model.Job{r11dJob(model.ATSManual, "manual-acme", "1", "acme|cook|izmir", "Cook")})
-	if err := st.ApplyExtraction(ctx, 1, Patch{SalaryText: "52 500 EUR per year"}, "2026-12-10T01:00:00Z"); err != nil {
-		t.Fatal(err)
-	}
-	// what the parser of round 11 stored for this text
-	if _, err := st.db.Exec(`UPDATE jobs SET salary_min = 52, salary_max = 500`); err != nil {
-		t.Fatal(err)
-	}
-	r13Migrate(t, st)
-	if _, err := st.BackfillSalary(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if j, _ := st.GetJob(ctx, 1); *j.SalaryMin != 52500 {
-		t.Errorf("%q shown as %v to %v", j.SalaryText, *j.SalaryMin, *j.SalaryMax)
-	}
-}
+// Amounts parsed by an older version are re-parsed at startup by
+// startup.BackfillSalaries; that test moved to internal/startup with the
+// backfill itself (TestBughuntR13AOldAmountsStay, FAZ 6C).

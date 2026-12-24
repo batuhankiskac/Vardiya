@@ -30,6 +30,24 @@ func goodAnswer() string {
 	            {"field":"gpa_min","quote":"en az 2.50"},{"field":"remote","quote":"hybrid work from anywhere"}]}`
 }
 
+// Moved here from the store's TestMergeExtractionRules (FAZ 6C): validating
+// the LLM's role category is the calling layer's job — BuildPatch drops
+// values outside roles.All, so the store never sees an invalid category.
+func TestBuildPatchRoleCategoryValidated(t *testing.T) {
+	now := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	var e Extraction
+	e.RoleCategory = "wizard"
+	p, _ := BuildPatch(e, posting, now)
+	if p.RoleCategory != "" {
+		t.Errorf("invalid role category accepted: %q", p.RoleCategory)
+	}
+	e.RoleCategory = "software"
+	p, _ = BuildPatch(e, posting, now)
+	if p.RoleCategory != "software" {
+		t.Errorf("valid role category dropped: %q", p.RoleCategory)
+	}
+}
+
 func TestBuildPatch_EvidenceRules(t *testing.T) {
 	var e Extraction
 	if err := json.Unmarshal([]byte(goodAnswer()), &e); err != nil {

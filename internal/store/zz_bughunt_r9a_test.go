@@ -2,10 +2,8 @@ package store
 
 import (
 	"testing"
-	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/quality"
 )
 
 func r9aMerged(t *testing.T) (s *Store, ida, idb int64) {
@@ -40,28 +38,5 @@ func TestBughuntR9AUnmergeLeavesClosedJobOpen(t *testing.T) {
 	}
 	if j, _ := s.GetJob(ctx, ida); !j.Closed {
 		t.Errorf("job without an active posting is open after the merge was undone: %+v", j.Postings)
-	}
-}
-
-// The copy was seen in the last fetch, so the kept job is not stale.
-func TestBughuntR9AKeptOpenJobIsStale(t *testing.T) {
-	s, ida, _ := r9aMerged(t)
-	if _, err := s.DB().Exec(`INSERT INTO companies(slug, name, ats, board, last_success_at) VALUES ('acme','Acme','lever','acme','2026-12-08T00:00:00Z')
-		ON CONFLICT(slug) DO UPDATE SET last_success_at = excluded.last_success_at`); err != nil {
-		t.Fatal(err)
-	}
-	jobs, err := s.QualityJobs(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, j := range jobs {
-		if j.ID != ida {
-			continue
-		}
-		for _, f := range quality.Assess(j, time.Date(2026, 12, 8, 1, 0, 0, 0, time.UTC)) {
-			if f.Code == quality.CodeStale {
-				t.Errorf("open job with a posting seen today flagged stale: %q (last seen %s)", f.Detail, j.LastSeenAt)
-			}
-		}
 	}
 }

@@ -4,20 +4,39 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/quality"
 )
 
 // qualityDescLimit bounds the description text loaded per job for the scan.
 const qualityDescLimit = 6000
 
-// QualityJobs loads every visible (not merged away) job in the shape the
-// quality rules need. A job whose merged copy is online has no board to be
+// QualityJobRow is one job row as the quality scan reads it: pure column
+// data, no rule. The scan orchestrator (internal/qualityscan) maps these rows
+// onto the rule input type and applies the quality rules outside the store.
+type QualityJobRow struct {
+	ID          int64
+	Source      string
+	Title       string
+	Company     string
+	CompanySlug string
+	City        string
+	URL         string
+	ApplyURL    string
+	Description string
+	PostedAt    string
+	LastSeenAt  string
+	Closed      bool
+	// CompanyLastSuccess is the time of the last successful fetch of the
+	// job's board ("" for jobs that have no board: manual, e-mail).
+	CompanyLastSuccess string
+}
+
+// QualityJobRows loads every visible (not merged away) job in the shape the
+// quality scan needs. A job whose merged copy is online has no board to be
 // missing from.
-func (s *Store) QualityJobs(ctx context.Context) ([]quality.Job, error) {
+func (s *Store) QualityJobRows(ctx context.Context) ([]QualityJobRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.title, j.company, j.company_slug, j.city,
 		j.url, j.apply_url, substr(j.description_text, 1, ?), j.posted_at, j.last_seen_at, j.closed,
 		CASE WHEN EXISTS (SELECT 1 FROM job_merges m JOIN job_sources s ON s.job_id = m.job_id WHERE m.into_id = j.id AND s.active = 1)
@@ -28,9 +47,9 @@ func (s *Store) QualityJobs(ctx context.Context) ([]quality.Job, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []quality.Job
+	var out []QualityJobRow
 	for rows.Next() {
-		var j quality.Job
+		var j QualityJobRow
 		var closed int
 		if err := rows.Scan(&j.ID, &j.Source, &j.Title, &j.Company, &j.CompanySlug, &j.City,
 			&j.URL, &j.ApplyURL, &j.Description, &j.PostedAt, &j.LastSeenAt, &closed, &j.CompanyLastSuccess); err != nil {
@@ -70,55 +89,48 @@ func (s *Store) ReplaceFlags(ctx context.Context, flags map[int64][]model.JobFla
 	return tx.Commit()
 }
 
-// CloseOldStaleJobs marks as closed the jobs that are old, stale and
-// untouched by the user. Only rows whose posted_at is known and older than
-// quality.StaleAfter qualify: jobs merely missing from a board scan (posted
-// recently or with an unknown date) stay open. Saved/tracked/applied rows are
-// left alone. Returns the number of jobs newly closed.
-func (s *Store) CloseOldStaleJobs(ctx context.Context, now time.Time) (int, error) {
-	return s.closeOldStaleJobs(ctx, now, nil)
+// CloseCandidate is one job the scan may close: it carries the flag code and
+// was new, open, dated, untracked and unapplied when read. PostedAt is the
+// stored posted_at, re-checked by CloseGuarded so a concurrent refresh that
+// changed the date wins.
+type CloseCandidate struct {
+	ID       int64
+	PostedAt string
 }
 
-type staleCandidate struct {
-	id       int64
-	postedAt string
-}
-
-// closeOldStaleJobs selects candidates with a Go timestamp parse and then
-// re-checks every mutable condition (state, closed, flag, posted_at, tracking,
-// application) inside the guarded UPDATE. between, when set, runs between the
-// two phases so tests can reproduce a concurrent user save.
-func (s *Store) closeOldStaleJobs(ctx context.Context, now time.Time, between func() error) (int, error) {
+// CloseCandidates returns the jobs carrying flagCode that are candidates for
+// an automatic close: user_state 'new', not closed, posted_at known, no
+// tracking row and no application. Which of them are actually old enough is
+// the caller's rule, not the store's.
+func (s *Store) CloseCandidates(ctx context.Context, flagCode string) ([]CloseCandidate, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.posted_at
 		FROM jobs j
 		JOIN job_flags f ON f.job_id = j.id AND f.code = ?
 		WHERE j.user_state = 'new' AND j.closed = 0 AND j.posted_at <> ''
 			AND NOT EXISTS (SELECT 1 FROM job_tracking t WHERE t.job_id = j.id)
-			AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id)`, quality.CodeStale)
+			AND NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id)`, flagCode)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	var candidates []staleCandidate
+	defer rows.Close()
+	var out []CloseCandidate
 	for rows.Next() {
-		var c staleCandidate
-		if err := rows.Scan(&c.id, &c.postedAt); err != nil {
-			rows.Close()
-			return 0, err
+		var c CloseCandidate
+		if err := rows.Scan(&c.ID, &c.PostedAt); err != nil {
+			return nil, err
 		}
-		if p := model.ParseTime(c.postedAt); !p.IsZero() && now.Sub(p) > quality.StaleAfter {
-			candidates = append(candidates, c)
-		}
+		out = append(out, c)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
-	if between != nil {
-		if err := between(); err != nil {
-			return 0, err
-		}
-	}
-	if len(candidates) == 0 {
+	return out, rows.Err()
+}
+
+// CloseGuarded marks the candidate jobs as closed inside one transaction,
+// re-checking every mutable condition (state, closed, flag, posted_at,
+// tracking, application) in the guarded UPDATE, so a user save that landed
+// between CloseCandidates and this call wins. Returns the number of jobs
+// newly closed.
+func (s *Store) CloseGuarded(ctx context.Context, cands []CloseCandidate, flagCode string) (int, error) {
+	if len(cands) == 0 {
 		return 0, nil
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -136,8 +148,8 @@ func (s *Store) closeOldStaleJobs(ctx context.Context, now time.Time, between fu
 	}
 	defer stmt.Close()
 	closed := 0
-	for _, c := range candidates {
-		res, err := stmt.ExecContext(ctx, c.id, c.postedAt, c.id, quality.CodeStale, c.id, c.id)
+	for _, c := range cands {
+		res, err := stmt.ExecContext(ctx, c.ID, c.PostedAt, c.ID, flagCode, c.ID, c.ID)
 		if err != nil {
 			return 0, err
 		}
