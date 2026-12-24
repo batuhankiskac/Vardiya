@@ -163,7 +163,7 @@ func (s *Store) withHome(f model.JobFilter) model.JobFilter {
 	if f.HomeCountry == "" && s.HomeCountry != nil {
 		f.HomeCountry = s.HomeCountry()
 	}
-	if s.PlaceKeys != nil && len(f.Places) > 0 {
+	if len(f.Places) > 0 {
 		var places, countries []string
 		for _, p := range f.Places {
 			if p == PlaceRemote || p == PlaceUnknown {
@@ -171,10 +171,8 @@ func (s *Store) withHome(f model.JobFilter) model.JobFilter {
 				continue
 			}
 			places = append(places, textnorm.Key(p))
-			places = append(places, s.PlaceKeys(p, f.HomeCountry)...)
-			if s.PlaceCountry != nil {
-				countries = append(countries, unknownIn+s.PlaceCountry(p, f.HomeCountry))
-			}
+			places = append(places, contract.PlaceKeys(p, f.HomeCountry)...)
+			countries = append(countries, unknownIn+contract.PlaceCountry(p, f.HomeCountry))
 		}
 		// Without a city, a country none of the places is in excludes a posting.
 		if i := slices.Index(places, PlaceUnknown); i >= 0 && len(countries) > 0 && !slices.Contains(countries, unknownIn) {

@@ -47,7 +47,6 @@ func TestBughuntR38DListFindsTheSameCities(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	st.PlaceKeys = PlaceKeys
 	jobs := []model.Job{}
 	for _, c := range []string{"Cologne", "İstanbul", "Şanlıurfa", "Berlin", "Vancouver"} {
 		jobs = append(jobs, model.Job{Source: "lever", CanonicalKey: c, SourceID: c, Company: "Acme", CompanySlug: "acme", Title: "Nurse " + c,

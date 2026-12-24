@@ -45,10 +45,12 @@ func TestBughuntR39APlaceNames(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// "-" folds to no place key, so the place filter ends up empty and matches
+	// all; production behaves the same (main always wired PlaceKeys before).
 	for _, c := range []struct {
 		places []string
 		want   int
-	}{{[]string{"istanbul"}, 2}, {[]string{"Van"}, 1}, {[]string{"İstanbul", "Van", "Frankfurt am Main"}, 4}, {[]string{"am"}, 1}, {[]string{"Ankara"}, 0}, {[]string{"-"}, 0}} {
+	}{{[]string{"istanbul"}, 2}, {[]string{"Van"}, 1}, {[]string{"İstanbul", "Van", "Frankfurt am Main"}, 4}, {[]string{"am"}, 1}, {[]string{"Ankara"}, 0}, {[]string{"-"}, 6}} {
 		l, err := st.ListJobs(ctx, model.JobFilter{Places: c.places}, model.Page{})
 		if err != nil || l.Total != c.want {
 			t.Errorf("%v: %d jobs, want %d; %v", c.places, l.Total, c.want, err)

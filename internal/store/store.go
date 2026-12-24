@@ -37,11 +37,6 @@ type Store struct {
 	// HomeCountry returns the profile's country for filters that name none (set
 	// by main; nil in tests). It must not use the database.
 	HomeCountry func() string
-	// PlaceKeys returns the folded names a posting in a place of a filter may
-	// carry (match.PlaceKeys, set by main; nil in tests: the name as written).
-	PlaceKeys func(place, home string) []string
-	// PlaceCountry returns the country of a place, "" when unknown (match.PlaceCountry).
-	PlaceCountry func(place, home string) string
 }
 
 func init() {

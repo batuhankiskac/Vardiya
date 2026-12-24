@@ -238,7 +238,7 @@ func (x r38BPerson) placeFits(j r38BJob) bool {
 		return pr.RemoteOK && (wanted || pl.remote == "world" || pl.remote == "europe" || pl.remote == x.home)
 	}
 	if pl.in == nil && pl.cc != "" { // no known city, but the country: it must be that of a wanted one
-		if slices.ContainsFunc(pr.Cities, func(c string) bool { return match.PlaceCountry(c, x.p.Basics.Country) == "" }) {
+		if slices.ContainsFunc(pr.Cities, func(c string) bool { return contract.PlaceCountry(c, x.p.Basics.Country) == "" }) {
 			return true // "İzmit": the app does not know where that is
 		}
 		return slices.ContainsFunc(r38BPlaces, func(o r38BPlace) bool {
@@ -276,7 +276,6 @@ func r38BStore(t *testing.T, x r38BPerson) *store.Store {
 		t.Fatal(err)
 	}
 	st.HomeCountry = func() string { return x.p.Basics.Country } // as main.go does
-	st.PlaceKeys, st.PlaceCountry = match.PlaceKeys, match.PlaceCountry
 	return st
 }
 

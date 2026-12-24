@@ -194,7 +194,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		hay = textnorm.Key(j.LocationText) // restricted abroad: only what the posting says
 	}
 	for _, c := range cities {
-		for _, k := range PlaceKeys(c, p.Basics.Country) {
+		for _, k := range contract.PlaceKeys(c, p.Basics.Country) {
 			if strings.Contains(" "+hay+" ", " "+k+" ") {
 				return pass, "" // also remote work tied to a wanted city abroad
 			}
@@ -216,97 +216,11 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 // its own city ("Stuttgart, Germany") need not be a known one then.
 func otherCountry(cities []string, home string, j model.Job) bool {
 	for _, c := range cities {
-		if country := PlaceCountry(c, home); country == "" || !remoteRestrictedAbroad(j, country) {
+		if country := contract.PlaceCountry(c, home); country == "" || !remoteRestrictedAbroad(j, country) {
 			return false
 		}
 	}
 	return true
-}
-
-// PlaceCountry returns the country of a preferred city, "" when unknown or when
-// the home country has a town of that name.
-func PlaceCountry(c, home string) string {
-	if contract.IsNamesake(c, model.HomeCountryOr(home)) {
-		return ""
-	}
-	_, country := contract.ResolvePlace(c, "", "")
-	return country
-}
-
-// PlaceKeys returns the folded names a posting in the preferred city c may
-// carry: the places c names, each in its other spellings. The inbox filter
-// uses it too (store.Store.PlaceKeys), so that both find the same jobs.
-func PlaceKeys(c, home string) []string {
-	var out []string
-	for _, part := range cityParts(c, home) {
-		if k := textnorm.Key(part); k != "" {
-			out = append(out, cityNames(k)...)
-		}
-	}
-	return out
-}
-
-// cityParts returns a preferred city and, when it is written like an address
-// ("Kadıköy / İstanbul", "İzmir, Türkiye", as CVs do), the places it names
-// without the country. A Turkish address ends with the city, others with the
-// region: "Austin, Texas" does not ask for the jobs in Houston.
-func cityParts(c, home string) []string {
-	out := []string{c}
-	city, country := contract.ResolvePlace(c, "", "")
-	turkish := country == "TR" || country == "" && model.HomeCountryOr(home) == "TR"
-	if city != "" { // "Kadıköy İstanbul", "Berlin or remote"
-		out = append(out, city)
-	}
-	seps := ",/()|;"
-	if turkish {
-		seps += "-–"
-	}
-	parts := strings.FieldsFunc(c, func(r rune) bool { return strings.ContainsRune(seps, r) })
-	if len(parts) < 2 {
-		return out
-	}
-	// What follows the city is no other wanted place: a region, or a note in
-	// brackets ("İstanbul (hibrit)"). A list ("İstanbul, Yalova") is.
-	region := !strings.ContainsAny(c, "/;|") && (!turkish || city != "" && strings.Contains(c, "("))
-	first := true
-	for _, p := range parts {
-		name, country := contract.ResolvePlace(p, "", "")
-		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && (country != "" || contract.ClassifyRemote("", p, "") != model.RemoteUnknown) {
-			continue // "DE", the centre of any province, a country, "hibrit"
-		}
-		if first || name != "" || !region {
-			out = append(out, p)
-		}
-		first = false
-	}
-	return out
-}
-
-// cityAliases are the folded names of one city in Turkish, English and the
-// local language: the board writes "Cologne", the user "Köln".
-var cityAliases = [][]string{
-	{"cologne", "koln"}, {"munich", "munchen", "munih"}, {"nuremberg", "nurnberg"}, {"vienna", "wien", "viyana"},
-	{"london", "londra"}, {"rome", "roma"}, {"milan", "milano"}, {"florence", "firenze", "floransa"}, {"athens", "atina"},
-	{"thessaloniki", "selanik"}, {"brussels", "bruksel", "bruxelles"}, {"antwerp", "antwerpen", "anvers"},
-	{"the hague", "den haag", "lahey"}, {"geneva", "geneve", "genf", "cenevre"}, {"zurich", "zurih"},
-	{"warsaw", "warszawa", "varsova"}, {"krakow", "cracow", "krakov"}, {"prague", "praha", "prag"}, {"budapest", "budapeste"},
-	{"bucharest", "bucuresti", "bukres"}, {"belgrade", "beograd", "belgrad"}, {"sofia", "sofya"},
-	{"copenhagen", "kopenhag"}, {"stockholm", "stokholm"}, {"lisbon", "lisboa", "lizbon"}, {"barcelona", "barselona"},
-	{"moscow", "moskova"}, {"nicosia", "lefkosa"}, {"baku", "baki"}, {"cairo", "kahire"}, {"riyadh", "riyad"},
-	{"frankfurt", "frankfurt am main"},
-	// everyday and official names; a centre and its province
-	{"sanliurfa", "urfa"}, {"gaziantep", "antep"}, {"kahramanmaras", "maras"}, {"afyonkarahisar", "afyon"},
-	{"kocaeli", "izmit"}, {"sakarya", "adapazari"}, {"hatay", "antakya"},
-}
-
-// cityNames returns k with its names in other languages.
-func cityNames(k string) []string {
-	for _, names := range cityAliases {
-		if slices.Contains(names, k) {
-			return names
-		}
-	}
-	return []string{k}
 }
 
 // abroad reports a posting in another country than the profile's.

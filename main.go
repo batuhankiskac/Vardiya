@@ -242,7 +242,6 @@ func main() {
 		}
 		return ""
 	}
-	st.PlaceKeys, st.PlaceCountry = match.PlaceKeys, match.PlaceCountry
 	jobSvc := services.NewJobService(st)
 	jobSvc.Profile = profFile.Load
 	sourceSvc.Emit = func(p model.FetchProgress) {
