@@ -921,7 +921,7 @@
 | PL-17 | pipeline extract.go BuildPatch | BND | A city "Remote" or "Hibrit" of the model was stored as a place | fixed (low) | zz_bughunt_r39B_test.go in internal/pipeline |
 | AU-19 | autopilot.go | STATE | A waiting job whose board once answered with nothing was skipped or not announced for good | fixed (medium) | zz_bughunt_r39C_test.go in internal/autopilot (weeks with a fake clock) |
 | CO-48 | collect scheduler.go | STATE | A scheduled refresh without network counted as done: offline each morning meant no refresh at all | fixed (medium) | zz_bughunt_r39C_test.go in internal/collect |
-| PG-18 | programs check.go notifyOpen | STATE | A second opening in the same year was never announced | fixed (medium) | zz_bughunt_r39C_test.go in internal/programs |
+| PG-18 | programs check.go notifyOpen | STATE | A second opening in the same year is not announced: the same as PG-15 | reverted after round 39: the owner decides (PG-15) | zz_bughunt_r39C_test.go in internal/programs covers one opening a year |
 | SV-32 | services sources.go ServiceStartup | STATE | The first fetch cut short: with a schedule no full refresh ever followed | fixed (low) | zz_bughunt_r39C_test.go in services |
 | SV-33 | services update.go | ERR | A start without network used up the update check of the day | fixed (low) | zz_bughunt_r39C_test.go in services |
 | SV-34 | services sources.go | CONC | Two overlapping fetches and the app closed: jobs of watched employers were not announced | fixed (low) | zz_bughunt_r39C_test.go in services |
@@ -931,6 +931,22 @@
 | FE-143 | SavedViewsNav.tsx | STATE | The keyboard focus was lost after renaming or deleting a view | fixed (low) | real app |
 | FE-144 | PlansTab.tsx | STATE | Ticking a task lost the keyboard focus | fixed (low) | real app |
 | SV-35 | services sources.go watch notices | STATE | A new job of a watched employer first seen in quiet hours, gone at their end and back later is not announced (three rare things together) | open (low) | by reading |
+| QU-36 | quality.go | BND | From QU-35: fees before the start ("Eğitim ücreti alınır, sonra işe başlamak") counted as duties and were no longer suspicious | fixed (medium) | zz_bughunt_r40A_test.go in internal/quality |
+| CO-50 | collect normalize.go | BND | From CO-47: "Member of Technical Staff, Software Engineer" was senior | fixed (medium) | zz_bughunt_r40A_test.go in internal/collect |
+| QU-37 | quality duplicates.go | BND | From QU-33: copies that differ by the city of the job or a remark in the middle were no longer duplicates | fixed (low) | zz_bughunt_r40A_test.go in internal/quality |
+| EM-141 | services email.go longerNames | STATE | One employer under a short and a long legal name: a job at the short name was moved although the mail names the title kept at the long one | fixed (high) | zz_bughunt_r40B_test.go in services; model of 17,000 mails |
+| SR-44 | sources secretcv.go | STATE | A posting in a town outside the built-in list lost its town at the second fetch: openings in two towns became one and the other was closed | fixed (high) | zz_bughunt_r40C_test.go in internal/collect (fake boards) |
+| SR-45 | sources secretcv.go | BND | A line break inside a JSON-LD string made the whole detail page unreadable | fixed (medium) | zz_bughunt_r40C_test.go in internal/sources |
+| SV-36 | services settings.go SaveProvider | STATE | Tasks went on asking for the old model after the model of their provider was edited | fixed (medium) | zz_bughunt_r40D_test.go in services |
+| LM-23 | llm cli.go claudeError | ERR | Reached limits and an empty balance of Claude Code were passing errors: three tries for every job; a short throttle stopped the run | fixed (medium) | zz_bughunt_r40D_test.go in internal/llm |
+| LM-24 | llm openai.go | ERR | An empty OpenAI balance (429) was handled as a rate limit | fixed (medium) | zz_bughunt_r40D_test.go in internal/llm; the code of the error is from memory |
+| LM-25 | llm openai.go, anthropic.go | SEC | A key repeated in the error of a server was shown and stored | fixed (low) | zz_bughunt_r40D_test.go in internal/llm |
+| LM-26 | llm anthropic.go, manager.go | CONTRACT | A refused answer was missing in the usage table although it is billed | fixed (low) | zz_bughunt_r40D_test.go in internal/llm |
+| MT-61 | match engine.go keepPrefiltered | STATE | Jobs that keep their older score after a refused key were missing in the counts | fixed (low) | zz_bughunt_r40D_test.go in internal/match |
+| FE-145 | InboxPage.tsx toggleIn | STATE | In a saved view with a city and "unknown", switching the city off and on loses "unknown": postings without a city are missing | open (low) | by reading, from FE-142 |
+| PG-20 | programs estimate.go NextWindow | STATE | A stated window of the autumn of next year hides the estimate of this year; a stated closing date alone counts as open from January | open (low) | seen in a sweep, from PG-19 |
+| AP-82 | apply validate.go languageLands | BND | "Japanese", "Romanian", "Serbian customers" are invented although the profile names the country | open (low) | reproduced, not fixed |
+| EM-142 | services email.go matching | STATE | Mails that name no job of the list, or fit two, can still move a job (about 335 of 17,000 in a model with guessed weights): mostly a job never entered in the same field, or a title without its town | open (medium) | TestBughuntR40BModel; needs one score per application and a clear winner instead of the chain of rules |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -1083,7 +1099,18 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 36 | round 35 diff (56,000 place texts, old against new); property and model tests (filters, collect, profile, insights, reminders, autopilot, backup, score); upgrade from v0.9.2 and a year of use; 67 random walks through the real app (no bug of their own) | 16 | 16 | 0 | 0 high, 4 medium | 4 reviewers + main |
 | 37 | round 36 diff (457,000 pay texts, 42,000 places, old against new); model of a mailbox and its applications; security of untrusted input and users outside Turkey; code never read completely (services, insights, build and release files, docs) | 18 | 18 | 0 | 3 high, 7 medium | 4 reviewers + main |
 | 38 | round 37 diff (mailbox model with places and legal names); model of people and postings, 25 days of a job pool; model of CVs and packages; whole journeys in the real app, keyboard only | 31 | 30 | 0 | 4 high, 14 medium | 4 reviewers + main |
-| 39 | round 38 diff (two reviewers, old against new); model of reading, fraud signals and duplicates; weeks of background work with a fake clock; screens not driven before | 25 | 24 | 0 | 0 high, 10 medium | 4 reviewers + main |
+| 39 | round 38 diff (two reviewers, old against new); model of reading, fraud signals and duplicates; weeks of background work with a fake clock; screens not driven before | 24 | 23 | 0 | 0 high, 9 medium (PG-18 taken back) | 4 reviewers + main |
+| 40 | round 39 diff; model of mails with natural weights; model of 17 job boards; model of providers and scoring (cut short, the hunt ended) | 16 | 12 | 0 | 2 high, 6 medium | 4 reviewers + main |
+
+The fifth hunt ended after round 40 at the request of the owner, NOT by the stop condition (two full rounds in a row with fewer than three confirmed bugs each and none critical): the smallest rounds brought 12 and 16. 347 bugs were fixed in 14 rounds (23 high, 151 medium, none critical). Round 40 was cut short; its reviewers handed back what was confirmed by then. For a later hunt:
+- Reviewed: the diff of round 39 (one reviewer; importcv, languages in letters, fetchOne, scheduler, watch runs and update check by reading only, its frontend part neither run nor type-checked by the reviewer). NOT reviewed by a second reviewer: the diff of round 40 (email.go longerNames, secretcv.go, llm, settings.go, quality, duplicates, seniority); it was read once by the main session, and the full gate passes.
+- Most productive: model tests with a known truth (rounds 36 to 40, the `*Model*`, `*Pool*`, `*Weeks*` and `*Boards*` tests; more seeds with R38B_RUNS, R39C_RUNS, R40B_RUNS, R40C_RUNS). Fixes caused new bugs in every round, most in the matching of mails (services/email.go), the pay and mail wording rules and the fraud signals.
+- Without a model: Youthall, Hacker News, internal/webfetch, the mail check with two mailboxes, digest, backups before an import, command line providers, embeddings.
+- Not driven in the real app: the settings screens (add, test, edit and delete providers, routing, usage, match settings), the country field of the wizard by itself, "strengthen bullets".
+- Read only in part or not at all: internal/apply lexicon.go, wails_tools.nsh, the AppImage build script.
+- Suspected, not confirmed: SmartRecruiters may miss a posting when the list moves between two pages; two presses of "regenerate" at once may pay twice; a stop in the middle of a run paid twice for one answer in 3 of 150 runs; project.nsi removes the whole install folder.
+- TestRenderAndExtract (internal/typst) fails when both typst and pdftotext are installed, also before this hunt; without typst it is skipped.
+- Not checked: macOS and Windows beyond the builds of CI, a real mailbox, real providers and job sites.
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
