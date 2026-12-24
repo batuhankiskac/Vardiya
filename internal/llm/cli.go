@@ -482,8 +482,12 @@ func claudeError(res claudeResult) error {
 	e := fmt.Errorf("claude: %s", msg)
 	l := strings.ToLower(msg)
 	// Auth / limit problems will not fix themselves within the retry window.
-	if strings.Contains(l, "not logged in") || strings.Contains(l, "login") || strings.Contains(l, "usage limit") || strings.Contains(l, "limit reached") {
-		return Permanent(e)
+	// Texts: https://code.claude.com/docs/en/errors ("not your usage limit" is a
+	// short throttle).
+	for _, k := range []string{"login", "limit reached", "hit your", "credit balance", "selected model", "has been disabled", "has disabled"} {
+		if strings.Contains(l, k) {
+			return Permanent(e)
+		}
 	}
 	return e
 }

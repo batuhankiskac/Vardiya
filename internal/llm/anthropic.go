@@ -104,6 +104,7 @@ func (a *Anthropic) complete(ctx context.Context, r Request) (Response, error) {
 			if out.Message == "" {
 				out.Message = ae.Error()
 			}
+			out.Message = withoutKey(out.Message, a.APIKey)
 			return Response{}, out
 		}
 		return Response{}, err
@@ -114,10 +115,7 @@ func (a *Anthropic) complete(ctx context.Context, r Request) (Response, error) {
 			sb.WriteString(b.AsText().Text)
 		}
 	}
-	if msg.StopReason == "refusal" {
-		return Response{}, PermanentItem(i18n.NewError("llm.err.refused", clip(strings.TrimSpace(sb.String()), 300)))
-	}
-	return Response{
+	out := Response{
 		Text:      sb.String(),
 		Truncated: msg.StopReason == "max_tokens",
 		Provider:  a.PID,
@@ -126,7 +124,11 @@ func (a *Anthropic) complete(ctx context.Context, r Request) (Response, error) {
 		Usage: Usage{
 			In: int(msg.Usage.InputTokens), Out: int(msg.Usage.OutputTokens), CachedIn: int(msg.Usage.CacheReadInputTokens),
 		},
-	}, nil
+	}
+	if msg.StopReason == "refusal" {
+		return out, PermanentItem(i18n.NewError("llm.err.refused", clip(strings.TrimSpace(out.Text), 300)))
+	}
+	return out, nil
 }
 
 func (a *Anthropic) Embed(context.Context, string, []string) ([][]float32, error) {

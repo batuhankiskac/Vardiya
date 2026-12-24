@@ -196,6 +196,9 @@ func FaultOf(err error) Fault {
 	if err == nil || IsItemError(err) {
 		return FaultItem
 	}
+	if IsPermanent(err) {
+		return FaultRejected
+	}
 	var api *APIError
 	if errors.As(err, &api) {
 		switch api.Status {
@@ -209,10 +212,6 @@ func FaultOf(err error) Fault {
 		case 401, 402, 403:
 			return FaultRejected
 		}
-		return FaultDown
-	}
-	if IsPermanent(err) {
-		return FaultRejected
 	}
 	return FaultDown
 }

@@ -716,7 +716,12 @@ func (e *Engine) keepPrefiltered(ctx context.Context, pv string, res *Result) {
 			continue
 		}
 		rows, err := e.Store.MatchRows(ctx, []int64{pl.JobID})
-		if err != nil || len(rows) == 0 || hasRank(rows[0]) {
+		if err != nil || len(rows) == 0 {
+			continue
+		}
+		if hasRank(rows[0]) { // the older score is kept
+			res.Skipped++
+			e.publish(func(p *model.MatchProgress) { p.Done++ })
 			continue
 		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: pl.Pre, Profile: pv, At: pl.At,

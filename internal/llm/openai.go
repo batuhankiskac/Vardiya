@@ -201,7 +201,7 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rul
 	}
 	res, err := a.chat.Completions.New(ctx, p, opts...)
 	if err != nil {
-		return Response{}, wrapSDKError(err)
+		return Response{}, a.apiError(err)
 	}
 	if len(res.Choices) == 0 {
 		return Response{}, errors.New("empty choices in response")
@@ -234,7 +234,7 @@ func (a *OpenAICompat) Embed(ctx context.Context, model string, in []string) ([]
 		Input: openai.EmbeddingNewParamsInputUnion{OfArrayOfStrings: in},
 	})
 	if err != nil {
-		return nil, wrapSDKError(err)
+		return nil, a.apiError(err)
 	}
 	out := make([][]float32, len(res.Data))
 	for i, d := range res.Data {
@@ -257,9 +257,9 @@ func newSessionID() string {
 	return "vardiya-" + hex.EncodeToString(b[:])
 }
 
-// wrapSDKError converts SDK errors into APIError (status + Retry-After) and
+// apiError converts SDK errors into APIError (status + Retry-After) and
 // leaves other errors (network, context) untouched.
-func wrapSDKError(err error) error {
+func (a *OpenAICompat) apiError(err error) error {
 	var oe *openai.Error
 	if errors.As(err, &oe) {
 		ae := &APIError{Status: oe.StatusCode, Message: oe.Message}
@@ -271,6 +271,10 @@ func wrapSDKError(err error) error {
 		if oe.Response != nil {
 			ae.RetryAfter = parseRetryAfter(oe.Response.Header)
 		}
+		ae.Message = withoutKey(ae.Message, a.APIKey)
+		if a.Preset == "openai" && oe.Code == "insufficient_quota" {
+			return Permanent(ae) // no credit left; sent as 429 like a rate limit
+		}
 		return ae
 	}
 	var ne net.Error
@@ -278,6 +282,15 @@ func wrapSDKError(err error) error {
 		return fmt.Errorf("timeout: %w", err)
 	}
 	return err
+}
+
+// withoutKey removes the API key from a provider's message: some servers repeat
+// the key they refuse, and the message is shown and stored with the usage.
+func withoutKey(msg, key string) string {
+	if len(key) < 8 { // "ollama", "none": a word, not a secret
+		return msg
+	}
+	return strings.ReplaceAll(msg, key, "***")
 }
 
 func parseRetryAfter(h http.Header) time.Duration {

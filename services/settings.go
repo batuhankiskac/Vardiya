@@ -184,6 +184,18 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 		}
 	}
 	s.llm.Invalidate(cfg.ID)
+	if prevErr == nil && prev.Model != cfg.Model {
+		// Choosing a provider for a task copies its model: the copy follows, or the
+		// tasks would go on asking for the replaced one.
+		for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
+			if r, err := s.llm.Route(ctx, class); err == nil && r.ProviderID == cfg.ID && r.Model == prev.Model {
+				r.Model = cfg.Model
+				if err := s.llm.SetRoute(ctx, class, r); err != nil {
+					return cfg, err
+				}
+			}
+		}
+	}
 	return cfg, nil
 }
 
