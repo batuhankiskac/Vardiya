@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { useModalFocus } from "../../lib/modalFocus";
 import { useT } from "../../i18n";
 
 interface DialogProps {
@@ -20,6 +21,7 @@ export function topDialog(): Element | undefined {
 export function Dialog({ open, title, onClose, children, className }: DialogProps) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(panel, open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -39,10 +41,11 @@ export function Dialog({ open, title, onClose, children, className }: DialogProp
     >
       <div
         ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cn("anim-pop w-[520px] max-w-[92vw] rounded-lg border border-grid bg-sheet shadow-pop", className)}
+        className={cn("anim-pop w-[520px] max-w-[92vw] rounded-lg border border-grid bg-sheet shadow-pop focus-visible:outline-none", className)}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex h-11 items-center justify-between border-b border-grid pr-2 pl-4">

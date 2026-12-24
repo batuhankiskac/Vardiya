@@ -39,7 +39,9 @@ export function useBackgroundToasts(fetch: model.FetchProgress, pipeline: model.
     if (prev === true && !matching.active) {
       // The summary is built in Go (wave 2 localises it); fall back to our own text.
       const text = matching.summary || t("common.toast.matchDone");
-      toast(text, matching.failed > 0 ? "error" : "success");
+      // "2 errors" alone does not say what to do (no provider chosen, wrong key).
+      const why = matching.failed > 0 && matching.lastError && !text.includes(matching.lastError) ? `: ${matching.lastError}` : "";
+      toast(text + why, matching.failed > 0 ? "error" : "success");
     }
-  }, [matching.active, matching.summary, matching.failed]);
+  }, [matching.active, matching.summary, matching.failed, matching.lastError]);
 }

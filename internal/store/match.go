@@ -232,11 +232,12 @@ func decodeVec(b []byte) []float32 {
 	return v
 }
 
-// UnscoredIDs returns the ids of open, untriaged jobs that were never matched
-// (match_status is empty), newest first. total is the full count; ids is capped at
+// UnscoredIDs returns the ids of open, untriaged jobs without a score, newest
+// first: never matched, or only pre-filtered because the run stopped before
+// them or the provider gave no answer. Those without a text cannot be scored. total is the full count; ids is capped at
 // limit so callers can bound the work they do per id.
 func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
-	const where = `closed = 0 AND user_state = 'new' AND match_status = '' AND id NOT IN (SELECT job_id FROM job_merges)`
+	const where = `closed = 0 AND user_state = 'new' AND (match_status = '' OR match_status = 'prefiltered' AND length(description_text) >= 20) AND id NOT IN (SELECT job_id FROM job_merges)`
 	// The total and the id page are one logical read; run both in a single
 	// short transaction so a concurrent commit cannot tear them.
 	tx, err := s.db.BeginTx(ctx, nil)

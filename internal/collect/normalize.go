@@ -257,7 +257,7 @@ var knownCities = map[string]cityInfo{
 	"samsun": {"Samsun", "TR"}, "diyarbakir": {"Diyarbakır", "TR"}, "edirne": {"Edirne", "TR"},
 	"london": {"London", "GB"}, "manchester": {"Manchester", "GB"}, "edinburgh": {"Edinburgh", "GB"},
 	"dublin": {"Dublin", "IE"}, "berlin": {"Berlin", "DE"}, "munich": {"Munich", "DE"}, "munchen": {"Munich", "DE"},
-	"hamburg": {"Hamburg", "DE"}, "frankfurt": {"Frankfurt", "DE"}, "cologne": {"Cologne", "DE"}, "dusseldorf": {"Düsseldorf", "DE"},
+	"hamburg": {"Hamburg", "DE"}, "frankfurt": {"Frankfurt", "DE"}, "cologne": {"Cologne", "DE"}, "koln": {"Cologne", "DE"}, "dusseldorf": {"Düsseldorf", "DE"},
 	"amsterdam": {"Amsterdam", "NL"}, "rotterdam": {"Rotterdam", "NL"}, "utrecht": {"Utrecht", "NL"},
 	"paris": {"Paris", "FR"}, "lyon": {"Lyon", "FR"}, "brussels": {"Brussels", "BE"},
 	"barcelona": {"Barcelona", "ES"}, "madrid": {"Madrid", "ES"}, "valencia": {"Valencia", "ES"},

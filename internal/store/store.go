@@ -40,6 +40,8 @@ type Store struct {
 	// PlaceKeys returns the folded names a posting in a place of a filter may
 	// carry (match.PlaceKeys, set by main; nil in tests: the name as written).
 	PlaceKeys func(place, home string) []string
+	// PlaceCountry returns the country of a place, "" when unknown (match.PlaceCountry).
+	PlaceCountry func(place string) string
 }
 
 func init() {

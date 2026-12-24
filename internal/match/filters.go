@@ -13,6 +13,7 @@
 package match
 
 import (
+	"cmp"
 	"math"
 	"regexp"
 	"slices"
@@ -202,10 +203,30 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	if j.Remote == model.RemoteRemote {
 		return fail, i18n.L("match.filter.remoteAbroad", j.Country)
 	}
+	if j.City == "" && otherCountry(cities, j) {
+		return fail, i18n.L("match.filter.cityFail", cmp.Or(j.LocationText, j.Country))
+	}
 	if j.City == "" || slices.Contains(model.Nationwide, textnorm.Key(j.City)) && !abroad(j, p.Basics.Country) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
 	return fail, i18n.L("match.filter.cityFail", j.City)
+}
+
+// otherCountry reports a posting in a country none of the wanted cities is in:
+// its own city ("Stuttgart, Germany") need not be a known one then.
+func otherCountry(cities []string, j model.Job) bool {
+	for _, c := range cities {
+		if country := PlaceCountry(c); country == "" || !remoteRestrictedAbroad(j, country) {
+			return false
+		}
+	}
+	return true
+}
+
+// PlaceCountry returns the country of a preferred city, "" when unknown.
+func PlaceCountry(c string) string {
+	_, country := collect.ResolvePlace(c, "", "")
+	return country
 }
 
 // PlaceKeys returns the folded names a posting in the preferred city c may

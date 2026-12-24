@@ -454,7 +454,7 @@ export default function App() {
         }}
       />
       <ConfirmHost />
-      <Toaster />
+      <Toaster atTop={wizardOpen} />
     </div>
   );
 }

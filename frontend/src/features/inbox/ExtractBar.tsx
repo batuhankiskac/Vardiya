@@ -89,7 +89,11 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
     const close = (e: MouseEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (menuRef.current?.contains(document.activeElement)) menuRef.current.querySelector("button")?.focus();
+      setMenu(false);
+    };
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", esc);
     return () => {
@@ -98,6 +102,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
     };
   }, [menu]);
   const pick = (fn: () => void) => {
+    menuRef.current?.querySelector("button")?.focus(); // the item goes away; the dialog gives the focus back here
     setMenu(false);
     fn();
   };

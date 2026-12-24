@@ -71,7 +71,12 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
               className={cn("cursor-default border-b border-grid hover:bg-hover", j.id === selectedId && "bg-selected")}
             >
               <td className="py-2 pr-3">{j.company}</td>
-              <td className="py-2 pr-3 font-semibold">{j.title}</td>
+              <td className="py-2 pr-3 font-semibold">
+                {/* The row's click opens the job; the button is for the keyboard. */}
+                <button type="button" className="cursor-default rounded-sm text-left">
+                  {j.title}
+                </button>
+              </td>
               <td className="py-1.5 pr-3">
                 <Badge tone={j.state === "offer" ? "success" : j.state === "rejected" ? "danger" : j.state === "interview" ? "accent" : "neutral"}>
                   {stateLabels[j.state]}

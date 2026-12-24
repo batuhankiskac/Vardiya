@@ -56,7 +56,7 @@ var r38BPlaces = []r38BPlace{
 	{"İstanbul(Asya)", "", "", []string{"istanbul"}, "TR", ""}, {"Kadıköy, İstanbul, Türkiye", "", "", []string{"istanbul"}, "TR", ""},
 	{"İstanbul / Ankara", "", "", []string{"istanbul", "ankara"}, "TR", ""}, {"İzmir, Türkiye (Hibrit)", "", "", []string{"izmir"}, "TR", "hybrid"},
 	{"Muğla, Türkiye", "Muğla", "Türkiye", []string{"mugla"}, "TR", ""}, {"Gebze, Kocaeli", "", "", []string{"kocaeli"}, "TR", ""},
-	{"Türkiye", "", "", nil, "TR", ""}, {"", "", "", nil, "", ""},
+	{"Türkiye", "", "", nil, "TR", ""}, {"Stuttgart, Germany", "", "", nil, "DE", ""}, {"", "", "", nil, "", ""},
 	{"Remote", "", "", nil, "", "world"}, {"Uzaktan", "", "", nil, "", "world"}, {"Remote - Europe", "", "", nil, "", "europe"},
 	{"Remote - Turkey", "", "", nil, "TR", "TR"}, {"İstanbul (Uzaktan)", "", "", []string{"istanbul"}, "TR", "TR"},
 	{"Remote - Germany", "", "", nil, "DE", "DE"}, {"Berlin, Germany (Remote)", "", "", []string{"berlin"}, "DE", "DE"},
@@ -236,6 +236,14 @@ func (x r38BPerson) placeFits(j r38BJob) bool {
 	case pl.remote != "" && pl.remote != "hybrid":
 		return pr.RemoteOK && (wanted || pl.remote == "world" || pl.remote == "europe" || pl.remote == x.home)
 	}
+	if pl.in == nil && pl.cc != "" { // no known city, but the country: it must be that of a wanted one
+		if slices.ContainsFunc(pr.Cities, func(c string) bool { return match.PlaceCountry(c) == "" }) {
+			return true // "İzmit": the app does not know where that is
+		}
+		return slices.ContainsFunc(r38BPlaces, func(o r38BPlace) bool {
+			return o.cc == pl.cc && slices.ContainsFunc(o.in, func(c string) bool { return slices.Contains(x.in, c) })
+		})
+	}
 	return wanted || pl.in == nil
 }
 
@@ -267,7 +275,7 @@ func r38BStore(t *testing.T, x r38BPerson) *store.Store {
 		t.Fatal(err)
 	}
 	st.HomeCountry = func() string { return x.p.Basics.Country } // as main.go does
-	st.PlaceKeys = match.PlaceKeys
+	st.PlaceKeys, st.PlaceCountry = match.PlaceKeys, match.PlaceCountry
 	return st
 }
 

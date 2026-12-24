@@ -191,7 +191,11 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
     const away = (e: globalThis.MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (ref.current?.contains(document.activeElement)) ref.current.querySelector("button")?.focus();
+      setOpen(false);
+    };
     window.addEventListener("mousedown", away);
     window.addEventListener("keydown", esc);
     return () => {
@@ -215,6 +219,7 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
               title={it.title}
               className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover"
               onClick={() => {
+                ref.current?.querySelector("button")?.focus(); // the item goes away; a dialog gives the focus back here
                 setOpen(false);
                 it.onClick();
               }}

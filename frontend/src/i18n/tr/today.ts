@@ -41,8 +41,8 @@ export default {
     stopAria: "Puanlamayı durdur",
     scoreBest: "En iyi adayları puanla",
     confirm: {
-      one: "{count} ilan yerelde elenir (ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanır (kota/maliyet kullanır).",
-      other: "{count} ilan yerelde elenir (ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanır (kota/maliyet kullanır).",
+      one: "{count} ilan yerelde ön elemeden geçirilir (ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanır (kota/maliyet kullanır).",
+      other: "{count} ilan yerelde ön elemeden geçirilir (ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanır (kota/maliyet kullanır).",
     },
     confirmButton: "Onayla",
     autopilotOff: "Otomatik pilot kapalı, yeni ilanlar kendiliğinden puanlanmaz.",

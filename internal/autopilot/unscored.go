@@ -13,7 +13,7 @@ import (
 // filters (one DB read per job). It equals the largest batch "Eşleştir" accepts.
 const UnscoredScanCap = 2000
 
-// UnscoredEligible finds open, untriaged jobs that were never matched and
+// UnscoredEligible finds open, untriaged jobs that have no score yet and
 // returns how many exist in total and the ids (newest first, at most
 // UnscoredScanCap) that pass the user's hard filters. Hard filters run in code
 // and never call an LLM. A nil or empty profile yields no eligible ids: without

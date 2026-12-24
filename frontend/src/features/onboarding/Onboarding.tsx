@@ -23,6 +23,7 @@ import { RolePicker } from "../../components/RolePicker";
 import { careerStageHints, careerStageLabels, seniorityLabels, seniorityOrder, typeLabels } from "../../lib/labels";
 import { defaultSeniority, type Stage } from "../../lib/stage";
 import { dragStyle, isMac } from "../../lib/platform";
+import { useModalFocus } from "../../lib/modalFocus";
 import { useMatchProgress } from "../../lib/useMatchProgress";
 import { ProviderForm } from "../settings/ProviderForm";
 import { ImportReview, MIN_CV_CHARS } from "../profile/ImportDialog";
@@ -82,6 +83,8 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   const [readingCv, setReadingCv] = useState(false);
   // Preferences picked but not saved yet: going back a step keeps them.
   const prefsDraft = useRef<PrefsDraft>({});
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(panel, open);
 
   useEffect(() => {
     if (open) {
@@ -122,7 +125,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   };
 
   return (
-    <div className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet">
+    <div ref={panel} tabIndex={-1} className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet focus-visible:shadow-none focus-visible:outline-none">
       <div className={cn("flex shrink-0 items-center justify-between px-5", isMac ? "h-12 pt-3" : "h-10")} style={dragStyle}>
         <div className="text-[15px] font-[750] tracking-tight">{t("onboarding.title")}</div>
         <button
