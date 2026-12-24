@@ -312,16 +312,22 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		// The id field is gone: the postings would overwrite and close each other.
 		return 0, 0, i18n.Errorf("sources.decl.noUsableItems")
 	}
+	// The filter chooses new jobs. One the user works on is still on the board:
+	// leaving it out would call it closed.
+	tracked, err := c.store.TrackedSourceIDs(ctx, co.ATS, co.Slug)
+	if err != nil {
+		return 0, 0, err
+	}
 	jobs := make([]model.Job, 0, len(res.Jobs))
 	for _, r := range res.Jobs {
 		if r.Title == "" || r.URL == "" {
 			continue
 		}
-		if !sources.MatchKeywords(co.Keywords, plainField(r.Title), plainField(r.Department), r.FilterText) {
+		if !tracked[r.SourceID] && !sources.MatchKeywords(co.Keywords, plainField(r.Title), plainField(r.Department), r.FilterText) {
 			continue
 		}
 		j := Normalize(co, r)
-		if len(co.Countries) > 0 && !inCountries(co.Countries, j) {
+		if !tracked[r.SourceID] && len(co.Countries) > 0 && !inCountries(co.Countries, j) {
 			continue
 		}
 		jobs = append(jobs, j)

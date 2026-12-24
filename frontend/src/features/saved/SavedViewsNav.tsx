@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { Bookmark, Pencil, Trash2 } from "lucide-react";
 import { SavedSearchService, model } from "../../lib/api";
 import { cn } from "../../lib/cn";
@@ -18,6 +18,8 @@ export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
   const t = useT();
   const [renaming, setRenaming] = useState<model.SavedSearch | null>(null);
   const [deleting, setDeleting] = useState<model.SavedSearch | null>(null);
+  // The two buttons hide when the focus leaves the row; a dialog gives the focus back to the view.
+  const focusRow = (e: MouseEvent<HTMLElement>) => e.currentTarget.closest(".group")?.querySelector("button")?.focus();
   if (views.length === 0) return null;
 
   return (
@@ -37,10 +39,10 @@ export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
               <span className="min-w-0 flex-1 truncate">{v.name}</span>
             </button>
             <span className="hidden shrink-0 items-center group-focus-within:flex group-hover:flex">
-              <button type="button" aria-label={t("saved.nav.rename")} className="cursor-default rounded-sm p-0.5 text-subtle hover:text-ink" onClick={() => setRenaming(v)}>
+              <button type="button" aria-label={t("saved.nav.rename")} className="cursor-default rounded-sm p-0.5 text-subtle hover:text-ink" onClick={(e) => (focusRow(e), setRenaming(v))}>
                 <Pencil size={11} />
               </button>
-              <button type="button" aria-label={t("common.delete")} className="cursor-default rounded-sm p-0.5 text-subtle hover:text-risk" onClick={() => setDeleting(v)}>
+              <button type="button" aria-label={t("common.delete")} className="cursor-default rounded-sm p-0.5 text-subtle hover:text-risk" onClick={(e) => (focusRow(e), setDeleting(v))}>
                 <Trash2 size={11} />
               </button>
             </span>

@@ -74,8 +74,9 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
                   type="checkbox"
                   className="mt-0.5"
                   checked={done.has(task.id)}
-                  disabled={!plan.saved || busy}
-                  onChange={(e) => onToggle(task.id, e.target.checked)}
+                  disabled={!plan.saved}
+                  // Not disabled while busy: that would take the keyboard focus away.
+                  onChange={(e) => !busy && onToggle(task.id, e.target.checked)}
                   title={plan.saved ? "" : t("insights.plans.saveToTrack")}
                 />
                 <span className={cn("selectable", done.has(task.id) && "text-subtle line-through")}>{task.text}</span>

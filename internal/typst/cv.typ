@@ -83,7 +83,7 @@
   #heading(level: 1)[#sec.heading]
   #for e in arr(sec.entries) [
     #block(above: entry-gap, below: 0.15em)[
-      #text(weight: "bold")[#e.title]#if e.subtitle != "" [, #e.subtitle]#" "#h(1fr)#e.dates
+      #text(weight: "bold")[#e.title]#if e.subtitle != "" [, #e.subtitle]#" "#h(1fr)#box(e.dates) // boxed: after a right-to-left name the year would move
       #if e.meta != "" [
         #linebreak()
         #emph[#e.meta]

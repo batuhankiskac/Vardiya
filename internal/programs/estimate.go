@@ -70,16 +70,17 @@ func (w Window) end(loc *time.Location) time.Time {
 // NextWindow returns the window that is current or next relative to now: this
 // year's unless it already closed, then next year's. A window with only an
 // open date has no known end, so it stays until the next one is near. The zero Window means
-// nothing is known.
+// nothing is known. A date somebody stated comes before an estimate.
 func NextWindow(p Program, now time.Time) Window {
 	loc := now.Location()
 	today := dayStart(now)
 	w := Resolve(p, now.Year(), loc)
 	if c := parseDate(w.Close, loc); w.Open == "" && w.Close == "" || !c.IsZero() && c.Before(today) {
 		w = Resolve(p, now.Year()+1, loc)
+	} else if next := Resolve(p, now.Year()+1, loc); w.Confidence != Verified && next.Confidence == Verified {
+		w = next // "opens in October" as a rule, but this time in January
 	} else if o := parseDate(w.Open, loc); w.Close == "" && today.Sub(o) > 180*24*time.Hour {
 		// Opened long ago and the next one is near: that is the one to wait for.
-		next := Resolve(p, now.Year()+1, loc)
 		if no := parseDate(next.Open, loc); !no.IsZero() && no.Sub(today) <= 90*24*time.Hour {
 			w = next
 		}
@@ -88,7 +89,7 @@ func NextWindow(p Program, now time.Time) Window {
 	if w.Open == "" && w.Close == "" {
 		return w
 	}
-	if lastYear := Resolve(p, now.Year()-1, loc); lastYear.Close != "" {
+	if lastYear := Resolve(p, now.Year()-1, loc); lastYear.Close != "" && (lastYear.Confidence == Verified || w.Confidence != Verified) {
 		if e := lastYear.end(loc); !e.Before(today) {
 			if o := parseDate(lastYear.Open, loc); !o.After(today) {
 				return lastYear
