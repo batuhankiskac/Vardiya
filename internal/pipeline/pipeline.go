@@ -236,7 +236,7 @@ func (p *Pipeline) extractOnce(ctx context.Context, queueID, jobID int64, check 
 			p.mu.Unlock()
 		}()
 	}
-	if len(in.Description) < contract.MinPostingText {
+	if !contract.HasPostingText(in.Description) {
 		return false, llm.Permanent(i18n.NewError("pipeline.thePostingTextIsEmpty"))
 	}
 	temp := 0.0

@@ -238,7 +238,7 @@ func decodeVec(b []byte) []float32 {
 // them or the provider gave no answer. Those without a text cannot be scored. total is the full count; ids is capped at
 // limit so callers can bound the work they do per id.
 func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
-	where := `closed = 0 AND user_state = 'new' AND (match_status = '' OR match_status = 'prefiltered' AND length(description_text) >= ` + strconv.Itoa(contract.MinPostingText) + `) AND id NOT IN (SELECT job_id FROM job_merges)`
+	where := `closed = 0 AND user_state = 'new' AND (match_status = '' OR match_status = 'prefiltered' AND length(trim(description_text)) >= ` + strconv.Itoa(contract.MinPostingText) + `) AND id NOT IN (SELECT job_id FROM job_merges)`
 	// The total and the id page are one logical read; run both in a single
 	// short transaction so a concurrent commit cannot tear them.
 	tx, err := s.db.BeginTx(ctx, nil)

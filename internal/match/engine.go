@@ -225,31 +225,26 @@ func (e *Engine) publish(f func(p *model.MatchProgress)) {
 	}
 }
 
-// Start runs matching in the background. It fails when a run is active.
-func (e *Engine) Start(ctx context.Context, req RunRequest) error {
+// begin claims the engine for one run and resets the progress to prog; ok is
+// false while another run is active. The caller must call end with the run's
+// outcome, which publishes the final progress and frees the engine.
+func (e *Engine) begin(ctx context.Context, prog model.MatchProgress) (rctx context.Context, end func(Result, error), ok bool) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
 	if e.running {
-		e.mu.Unlock()
-		return ErrBusy
+		return nil, nil, false
 	}
 	e.running = true
 	e.userCancelled = false
 	rctx, cancel := context.WithCancel(ctx)
 	e.cancel = cancel
-	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
-	e.mu.Unlock()
-	go func() {
-		defer func() {
-			cancel()
-			e.mu.Lock()
-			e.running = false
-			e.mu.Unlock()
-		}()
-		res, err := e.Execute(rctx, req)
+	prog.Active = true
+	e.prog = prog
+	return rctx, func(res Result, err error) {
 		e.publish(func(p *model.MatchProgress) {
 			p.Active, p.Phase, p.Current = false, "done", ""
 			switch {
-			case err != nil && errors.Is(err, context.Canceled):
+			case errors.Is(err, context.Canceled):
 				p.Summary = i18n.L("match.progress.stopped")
 			case err != nil:
 				p.LastError, p.Summary = err.Error(), i18n.L("match.progress.failed", err.Error())
@@ -260,7 +255,20 @@ func (e *Engine) Start(ctx context.Context, req RunRequest) error {
 				}
 			}
 		})
-	}()
+		cancel()
+		e.mu.Lock()
+		e.running = false
+		e.mu.Unlock()
+	}, true
+}
+
+// Start runs matching in the background. It fails when a run is active.
+func (e *Engine) Start(ctx context.Context, req RunRequest) error {
+	rctx, end, ok := e.begin(ctx, model.MatchProgress{Phase: "filter", Total: len(req.IDs)})
+	if !ok {
+		return ErrBusy
+	}
+	go func() { end(e.Execute(rctx, req)) }()
 	return nil
 }
 
@@ -268,34 +276,12 @@ func (e *Engine) Start(ctx context.Context, req RunRequest) error {
 // active (Start or another RunExclusive); it fails otherwise. Background
 // callers such as the autopilot use it so they never overlap a user's run.
 func (e *Engine) RunExclusive(ctx context.Context, req RunRequest) (Result, error) {
-	e.mu.Lock()
-	if e.running {
-		e.mu.Unlock()
+	rctx, end, ok := e.begin(ctx, model.MatchProgress{Phase: "filter", Total: len(req.IDs)})
+	if !ok {
 		return Result{}, ErrBusy
 	}
-	e.running = true
-	e.userCancelled = false
-	ctx, cancel := context.WithCancel(ctx)
-	e.cancel = cancel
-	e.prog = model.MatchProgress{Active: true, Phase: "filter", Total: len(req.IDs)}
-	e.mu.Unlock()
-	defer func() {
-		cancel()
-		e.mu.Lock()
-		e.running = false
-		e.mu.Unlock()
-	}()
-	res, err := e.Execute(ctx, req)
-	e.publish(func(p *model.MatchProgress) {
-		p.Active, p.Phase, p.Current = false, "done", ""
-		if errors.Is(err, context.Canceled) {
-			p.Summary = i18n.L("match.progress.stopped")
-		} else if err != nil {
-			p.LastError, p.Summary = err.Error(), i18n.L("match.progress.failed", err.Error())
-		} else {
-			p.Summary = res.Summary()
-		}
-	})
+	res, err := e.Execute(rctx, req)
+	end(res, err)
 	return res, err
 }
 
@@ -755,35 +741,15 @@ func (e *Engine) Resume(ctx context.Context) (int, error) {
 	if err != nil || prof.Empty() || e.LLM == nil {
 		return 0, nil // nothing to resume with; items wait for the next run
 	}
-	e.mu.Lock()
-	if e.running {
-		e.mu.Unlock()
+	rctx, end, ok := e.begin(ctx, model.MatchProgress{Phase: "rerank", Total: pend, ToRerank: pend})
+	if !ok {
 		return 0, nil
 	}
-	e.running = true
-	e.userCancelled = false
-	rctx, cancel := context.WithCancel(ctx)
-	e.cancel = cancel
-	e.prog = model.MatchProgress{Active: true, Phase: "rerank", Total: pend, ToRerank: pend}
-	e.mu.Unlock()
 	go func() {
-		defer func() {
-			cancel()
-			e.mu.Lock()
-			e.running = false
-			e.mu.Unlock()
-		}()
 		var res Result
-		cfg := LoadSettings(rctx, e.Store)
-		e.drain(rctx, prof, cfg, profile.MatchVersion(prof), &res)
+		e.drain(rctx, prof, LoadSettings(rctx, e.Store), profile.MatchVersion(prof), &res)
 		res.Total = res.Ranked + res.Failed
-		e.publish(func(p *model.MatchProgress) {
-			p.Active, p.Phase, p.Current = false, "done", ""
-			p.Summary = res.Summary()
-			if res.Warning != "" {
-				p.LastError = res.Warning
-			}
-		})
+		end(res, nil)
 	}()
 	return pend, nil
 }
@@ -804,7 +770,7 @@ func (e *Engine) saveUnranked(ctx context.Context, top []*cand, pv, at string, r
 
 func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, valid map[string]bool, c *cand, pv, at string, forced bool, scoring ScoringConfig) (store.MatchRecord, error) {
 	j := c.row.Job
-	if len(strings.TrimSpace(j.DescriptionText)) < contract.MinPostingText {
+	if !contract.HasPostingText(j.DescriptionText) {
 		return store.MatchRecord{}, llm.PermanentItem(i18n.NewError("match.err.emptyJob", j.Title))
 	}
 	temp := 0.0

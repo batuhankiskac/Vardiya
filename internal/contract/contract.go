@@ -4,6 +4,11 @@
 // without cycles; domain packages must not redefine these values themselves.
 package contract
 
+import (
+	"strings"
+	"unicode/utf8"
+)
+
 // SeniorityLevels is the closed seniority set, best to worst. Profile
 // preferences, extraction, filters and the UI all use this one list.
 var SeniorityLevels = []string{"intern", "junior", "mid", "senior", "lead", "manager", "director"}
@@ -16,7 +21,11 @@ var SeniorityLevels = []string{"intern", "junior", "mid", "senior", "lead", "man
 // same number.
 const MaxJobBatch = 2000
 
-// MinPostingText is the length below which a posting text says too little to
-// be extracted or scored. store.UnscoredIDs leaves such jobs out because the
-// extraction and the rerank refuse them.
+// MinPostingText is the length in characters below which a posting text says
+// too little to be extracted or scored. store.UnscoredIDs applies it in SQL.
 const MinPostingText = 20
+
+// HasPostingText reports whether text is long enough to be extracted or scored.
+func HasPostingText(text string) bool {
+	return utf8.RuneCountInString(strings.TrimSpace(text)) >= MinPostingText
+}
