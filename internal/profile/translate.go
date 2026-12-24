@@ -117,7 +117,7 @@ func ProposeLabels(ctx context.Context, r Runner, p *Profile, lang string, isTec
 		}
 		seen[it.Key] = true
 		if k := labelKinds[l.Kind]; k != "" {
-			l.Kind = i18n.L("profile.kind." + k) // shown to the user
+			l.Kind = i18n.L(i18n.KeyProfileKind(k)) // shown to the user
 		}
 		out = append(out, LabelProposal{Label: l, Text: text})
 	}

@@ -26,7 +26,7 @@ func TestBughuntR6AForceKeepsScores(t *testing.T) {
 	}
 	before := n()
 	for _, c := range []string{llm.ClassBulk, llm.ClassQuality} {
-		_ = e.st.SetSetting(ctx, "routing."+c, "")
+		_ = e.st.SetSetting(ctx, model.SettingRoutingKey(c), "")
 	}
 	if _, err := e.eng.Execute(ctx, RunRequest{IDs: e.ids[:3], Selected: true, Force: true}); err != nil {
 		t.Fatal(err)

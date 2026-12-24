@@ -5,18 +5,16 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
+	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 )
 
 // EventPipelineProgress carries model.PipelineProgress while the queue works.
 const EventPipelineProgress = "pipeline:progress"
-
-// maxBatch bounds one "Ayrıştır" request so a click on a huge list cannot
-// queue an unbounded amount of paid work by accident.
-const maxBatch = 2000
 
 // PipelineService serves extraction, the queue status and "URL ile ekle".
 type PipelineService struct {
@@ -36,23 +34,25 @@ func (s *PipelineService) ServiceStartup(ctx context.Context, _ application.Serv
 }
 
 // ExtractJobs queues extraction for the given jobs. force re-runs jobs that
-// are already done (served from the LLM cache when nothing changed).
+// are already done (served from the LLM cache when nothing changed). One
+// request is capped at contract.MaxJobBatch so a click on a huge list cannot
+// queue an unbounded amount of paid work by accident.
 func (s *PipelineService) ExtractJobs(ctx context.Context, ids []int64, force bool) (int, error) {
-	if len(ids) > maxBatch {
+	if len(ids) > contract.MaxJobBatch {
 		return 0, i18n.NewError("svc.atMost2000JobsCan")
 	}
-	return s.pipe.EnqueueExtraction(ctx, ids, force, 5)
+	return s.pipe.EnqueueExtraction(ctx, ids, force, store.PriorityUserBatch)
 }
 
 // ExtractFiltered queues extraction for every job matching the inbox filter.
 func (s *PipelineService) ExtractFiltered(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
-	return s.pipe.EnqueueFiltered(ctx, expandLegacyRoles(filter), force, maxBatch)
+	return s.pipe.EnqueueFiltered(ctx, expandLegacyRoles(filter), force, contract.MaxJobBatch)
 }
 
 // CountExtractable says how many jobs of the filter an "Ayrıştır" would queue
-// (for the confirmation text), capped at maxBatch.
+// (for the confirmation text), capped at contract.MaxJobBatch.
 func (s *PipelineService) CountExtractable(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
-	ids, err := s.pipe.Store.ExtractionTargets(ctx, expandLegacyRoles(filter), force, maxBatch)
+	ids, err := s.pipe.Store.ExtractionTargets(ctx, expandLegacyRoles(filter), force, contract.MaxJobBatch)
 	return len(ids), err
 }
 
@@ -87,5 +87,5 @@ func (s *PipelineService) ExtractNewSince(ctx context.Context, since string) {
 	if err != nil || len(ids) == 0 {
 		return
 	}
-	_, _ = s.pipe.EnqueueExtraction(ctx, ids, false, 0)
+	_, _ = s.pipe.EnqueueExtraction(ctx, ids, false, store.PriorityBackground)
 }

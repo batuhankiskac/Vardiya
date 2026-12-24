@@ -76,7 +76,7 @@ type Today struct {
 	Since             Since         `json:"since"`
 	// Unscored counts open, untriaged jobs never matched; UnscoredEligible is
 	// how many of them pass the hard filters (checked on the newest
-	// UnscoredScanCap). HasProfile false means matching cannot start yet.
+	// contract.MaxJobBatch). HasProfile false means matching cannot start yet.
 	Unscored         int  `json:"unscored"`
 	UnscoredEligible int  `json:"unscoredEligible"`
 	HasProfile       bool `json:"hasProfile"`
@@ -93,11 +93,11 @@ const (
 
 // topMatchWhere selects the jobs of TopMatches; its arguments are the threshold and since.
 func topMatchWhere(onlyNew bool) string {
-	w := `match_status = 'ranked' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) AND `
+	w := `match_status = '` + model.MatchRanked + `' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) AND `
 	if onlyNew {
-		return w + `user_state = 'new'`
+		return w + `user_state = '` + string(model.StateNew) + `'`
 	}
-	return w + `user_state <> 'hidden'`
+	return w + `user_state <> '` + string(model.StateHidden) + `'`
 }
 
 // TopMatches returns ranked jobs at or above threshold first seen since the
@@ -154,7 +154,7 @@ func SinceYesterday(ctx context.Context, st *store.Store, now time.Time) (Since,
 	}
 	rows.Close()
 	crows, err := st.DB().QueryContext(ctx, `SELECT id, title, company, user_state FROM jobs
-		WHERE closed = 1 AND user_state IN ('saved','preparing') AND last_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY last_seen_at DESC LIMIT 20`,
+		WHERE closed = 1 AND user_state IN ('`+string(model.StateSaved)+`','`+string(model.StatePreparing)+`') AND last_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY last_seen_at DESC LIMIT 20`,
 		model.FormatTime(now.Add(-3*24*time.Hour)))
 	if err != nil {
 		return s, err

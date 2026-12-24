@@ -242,7 +242,10 @@ func (s *SettingsService) DeleteProvider(ctx context.Context, id string) error {
 	var errs []error
 	for _, class := range []string{llm.ClassBulk, llm.ClassQuality} {
 		if r, err := s.llm.Route(ctx, class); err == nil && r.ProviderID == id {
-			if err := s.store.SetSetting(ctx, "routing."+class, ""); err != nil {
+			// ClearRoute validates the class and writes the same key
+			// SetRoute writes; going through the manager keeps the routing
+			// key format and its validation in one place.
+			if err := s.llm.ClearRoute(ctx, class); err != nil {
 				errs = append(errs, err)
 			}
 		}

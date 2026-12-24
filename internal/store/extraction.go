@@ -271,7 +271,7 @@ func (s *Store) keepExtracted(ctx context.Context, id int64) (bool, error) {
 // waits: a worker may have taken it, or finished it, already.
 func (s *Store) MarkExtractionQueued(ctx context.Context, id int64, key string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = '', extraction_provider_failed = 0
-		WHERE id = ? AND EXISTS (SELECT 1 FROM job_queue WHERE kind = 'extract' AND key = ? AND state = 'pending')`, model.ExtractionQueued, id, key)
+		WHERE id = ? AND EXISTS (SELECT 1 FROM job_queue WHERE kind = '`+KindExtract+`' AND key = ? AND state = '`+QueuePending+`')`, model.ExtractionQueued, id, key)
 	return err
 }
 

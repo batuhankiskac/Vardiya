@@ -12,14 +12,13 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
-// SettingProfileVersion is the settings key holding the current profile
-// match-version (profile.MatchVersion). Rows whose match_profile differs are
-// reported as stale.
-const SettingProfileVersion = "profile.version"
+// SettingProfileVersion aliases the model constant (see model/settings.go)
+// for this package's existing callers; the literal has one owner.
+const SettingProfileVersion = model.SettingProfileVersion
 
 // staleExpr is a SQL expression (over jobs aliased j) that is 1 when the
 // row has a match result computed against an older profile version.
-const staleExpr = `(j.match_status <> '' AND j.match_profile <> COALESCE((SELECT value FROM settings WHERE key = 'profile.version'), ''))`
+const staleExpr = `(j.match_status <> '' AND j.match_profile <> COALESCE((SELECT value FROM settings WHERE key = '` + model.SettingProfileVersion + `'), ''))`
 
 // MatchRow is a job as the matcher needs it, with the bookkeeping of its
 // previous match result.

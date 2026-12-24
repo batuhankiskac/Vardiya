@@ -16,6 +16,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/doctext"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -41,7 +42,7 @@ func NewProfileService(file profile.File, st *store.Store, r profile.Runner) *Pr
 func (s *ProfileService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	if s.file.Exists() {
 		if p, err := s.file.Load(); err == nil {
-			_ = s.store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(p))
+			_ = s.store.SetSetting(ctx, model.SettingProfileVersion, profile.MatchVersion(p))
 		}
 	}
 	return nil
@@ -88,7 +89,7 @@ func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
 	}
 	d := doc(p, s.file.Exists())
 	if d.Exists && s.store != nil {
-		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, d.Version)
+		_ = s.store.SetSetting(ctx, model.SettingProfileVersion, d.Version)
 	}
 	return d, nil
 }
@@ -140,7 +141,7 @@ func (s *ProfileService) CreateVariant(ctx context.Context, slug string) (Profil
 		return ProfileDoc{}, cleanup(err)
 	}
 	if s.store != nil {
-		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(p))
+		_ = s.store.SetSetting(ctx, model.SettingProfileVersion, profile.MatchVersion(p))
 	}
 	return doc(p, s.file.Exists()), nil
 }
@@ -160,7 +161,7 @@ func (s *ProfileService) SetActiveVariant(ctx context.Context, slug string) (Pro
 		return ProfileDoc{}, err
 	}
 	if s.store != nil {
-		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(p))
+		_ = s.store.SetSetting(ctx, model.SettingProfileVersion, profile.MatchVersion(p))
 	}
 	return doc(p, s.file.Exists()), nil
 }
@@ -197,7 +198,7 @@ func (s *ProfileService) saveLocked(ctx context.Context, p *profile.Profile) Sav
 		return SaveResult{OK: false, Error: err.Error(), Issues: nonNilIssues(issues), Doc: d}
 	}
 	// Match results computed against another version are now stale.
-	_ = s.store.SetSetting(ctx, store.SettingProfileVersion, d.Version)
+	_ = s.store.SetSetting(ctx, model.SettingProfileVersion, d.Version)
 	return SaveResult{OK: true, Issues: nonNilIssues(issues), Doc: d}
 }
 

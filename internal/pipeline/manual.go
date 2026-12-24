@@ -14,6 +14,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 )
@@ -62,7 +63,7 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 		return res, err
 	}
 
-	n, qerr := p.EnqueueExtraction(ctx, []int64{res.JobID}, false, 10)
+	n, qerr := p.EnqueueExtraction(ctx, []int64{res.JobID}, false, store.PriorityUserSingle)
 	switch {
 	case qerr != nil && llm.IsPermanent(qerr):
 		res.Warning = i18n.L("pipeline.addedNoProvider")

@@ -8,6 +8,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/internal/autopilot"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -17,9 +18,6 @@ import (
 
 // EventMatchProgress carries model.MatchProgress while a matching run works.
 const EventMatchProgress = "match:progress"
-
-// maxMatchBatch bounds one "Eşleştir" request.
-const maxMatchBatch = 2000
 
 // MatchService serves matching: starting runs, progress, settings, status.
 type MatchService struct {
@@ -70,18 +68,18 @@ func (s *MatchService) Start(_ context.Context, ids []int64, selected, force boo
 	if len(ids) == 0 {
 		return i18n.NewError("match.err.noJobs")
 	}
-	if len(ids) > maxMatchBatch {
+	if len(ids) > contract.MaxJobBatch {
 		return i18n.NewError("match.err.tooManyJobs")
 	}
 	// The run outlives the request that started it.
 	return s.engine.Start(context.Background(), match.RunRequest{IDs: ids, Selected: selected, Force: force})
 }
 
-// StartFiltered matches every job of the inbox filter (max 2000) and returns
-// how many jobs it will look at.
+// StartFiltered matches every job of the inbox filter (max contract.MaxJobBatch)
+// and returns how many jobs it will look at.
 func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
 	filter = expandLegacyRoles(filter)
-	ids, err := s.store.JobIDs(ctx, filter, maxMatchBatch)
+	ids, err := s.store.JobIDs(ctx, filter, contract.MaxJobBatch)
 	if err != nil {
 		return 0, err
 	}
@@ -91,10 +89,11 @@ func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter
 	return len(ids), s.Start(ctx, ids, false, force)
 }
 
-// StartStale matches again every result the status counts as stale (max 2000),
-// whatever the inbox filter shows, and returns how many jobs it will look at.
+// StartStale matches again every result the status counts as stale (max
+// contract.MaxJobBatch), whatever the inbox filter shows, and returns how many
+// jobs it will look at.
 func (s *MatchService) StartStale(ctx context.Context) (int, error) {
-	ids, err := s.store.StaleMatchIDs(ctx, maxMatchBatch)
+	ids, err := s.store.StaleMatchIDs(ctx, contract.MaxJobBatch)
 	if err != nil {
 		return 0, err
 	}
@@ -107,7 +106,7 @@ func (s *MatchService) StartStale(ctx context.Context) (int, error) {
 // CountFiltered says how many jobs "Eşleştir" would look at for the filter.
 func (s *MatchService) CountFiltered(ctx context.Context, filter model.JobFilter) (int, error) {
 	filter = expandLegacyRoles(filter)
-	ids, err := s.store.JobIDs(ctx, filter, maxMatchBatch)
+	ids, err := s.store.JobIDs(ctx, filter, contract.MaxJobBatch)
 	return len(ids), err
 }
 
@@ -164,8 +163,8 @@ func (s *MatchService) StartUnscoredTop(ctx context.Context, topN int) (int, err
 	if len(ids) == 0 {
 		return 0, ErrNoUnscored
 	}
-	if len(ids) > maxMatchBatch {
-		ids = ids[:maxMatchBatch]
+	if len(ids) > contract.MaxJobBatch {
+		ids = ids[:contract.MaxJobBatch]
 	}
 	if topN > maxUnscoredTop {
 		topN = maxUnscoredTop

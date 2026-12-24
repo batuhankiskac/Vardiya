@@ -10,6 +10,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
+	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/webfetch"
 )
@@ -98,7 +99,7 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 
 	if res.Fetched {
 		// Only pages with real text are worth an LLM call.
-		if _, qerr := p.EnqueueExtraction(ctx, []int64{res.JobID}, false, 10); qerr != nil && !llm.IsPermanent(qerr) {
+		if _, qerr := p.EnqueueExtraction(ctx, []int64{res.JobID}, false, store.PriorityUserSingle); qerr != nil && !llm.IsPermanent(qerr) {
 			return res, qerr
 		}
 	}

@@ -25,9 +25,9 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/typst"
 )
 
-// Settings keys.
+// Settings keys. The typst path key lives in the bottom package as
+// model.SettingTypstPath, the single owner of the shared settings keys.
 const (
-	SettingTypstPath  = "typst.path"       // custom typst binary, "" = detect
 	SettingEntailment = "apply.entailment" // "0" turns the LLM faithfulness check off (default on)
 )
 
@@ -229,7 +229,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	}
 	v.FolderPath = e.folder(j)
 	if n := toTranslate(p, a.Lang); n > 0 {
-		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L("apply.langName."+a.Lang)))
+		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L(i18n.KeyLangName(a.Lang))))
 	}
 	return v
 }
@@ -705,7 +705,7 @@ func (e *Engine) Delete(ctx context.Context, jobID int64) error {
 
 // Binary locates typst (custom path from settings, else detection).
 func (e *Engine) Binary(ctx context.Context) (typst.Binary, error) {
-	custom, _ := e.Store.GetSetting(ctx, SettingTypstPath)
+	custom, _ := e.Store.GetSetting(ctx, model.SettingTypstPath)
 	return typst.Find(custom)
 }
 

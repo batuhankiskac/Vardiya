@@ -49,6 +49,12 @@ type ProgramLink struct {
 	Status    string `json:"status"` // programs.Status*
 }
 
+// ProgramCheckInterval is how often the program tick loop runs (reminders and
+// tracked-page checks). It is its own constant (not the tracker's): the loops
+// are independent and must not change rhythm together. How often one program's
+// page is actually re-fetched is a separate limit, programs.CheckEvery.
+const ProgramCheckInterval = time.Hour
+
 // ProgramsService serves the Programlar screen, the daily "Açıldı mı?" check
 // and the program reminders.
 type ProgramsService struct {
@@ -85,7 +91,7 @@ func (s *ProgramsService) ServiceStartup(ctx context.Context, _ application.Serv
 		case <-ctx.Done():
 			return
 		}
-		tick := time.NewTicker(CheckInterval)
+		tick := time.NewTicker(ProgramCheckInterval)
 		defer tick.Stop()
 		for {
 			s.tick(ctx)

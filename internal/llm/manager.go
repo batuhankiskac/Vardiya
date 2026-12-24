@@ -113,7 +113,9 @@ func (m *Manager) Invalidate(id string) {
 
 // reservedKey: the key store also holds the mailbox password, and a provider of
 // an imported backup may carry its name. Windows ignores the case.
-func reservedKey(id string) bool { return strings.HasPrefix(strings.ToLower(id), "email-imap-") }
+func reservedKey(id string) bool {
+	return strings.HasPrefix(strings.ToLower(id), model.KeyEmailIMAPPrefix)
+}
 
 func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	m.mu.Lock()
@@ -187,7 +189,7 @@ func (m *Manager) build(cfg model.ProviderConfig, key string) (Provider, error) 
 // Route returns the provider+model configured for a class.
 func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 	var r Route
-	v, err := m.config.GetSetting(ctx, "routing."+class)
+	v, err := m.config.GetSetting(ctx, model.SettingRoutingKey(class))
 	if err != nil {
 		if errors.Is(err, model.ErrNoSetting) {
 			return r, Permanent(i18n.NewError("llm.err.noRoute", class))
@@ -203,13 +205,27 @@ func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 	return r, nil
 }
 
+// validClass reports whether class is a known task class. Every writer of a
+// routing key validates through it, so no caller can store a key SetRoute
+// would refuse.
+func validClass(class string) bool { return class == ClassBulk || class == ClassQuality }
+
 // SetRoute stores the routing choice of a class.
 func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {
-	if class != ClassBulk && class != ClassQuality {
+	if !validClass(class) {
 		return fmt.Errorf("unknown task class %q", class)
 	}
 	b, _ := json.Marshal(r)
-	return m.config.SetSetting(ctx, "routing."+class, string(b))
+	return m.config.SetSetting(ctx, model.SettingRoutingKey(class), string(b))
+}
+
+// ClearRoute removes the routing choice of a class ("" = no route). It
+// validates the class like SetRoute and writes the same key SetRoute writes.
+func (m *Manager) ClearRoute(ctx context.Context, class string) error {
+	if !validClass(class) {
+		return fmt.Errorf("unknown task class %q", class)
+	}
+	return m.config.SetSetting(ctx, model.SettingRoutingKey(class), "")
 }
 
 // CacheKey is sha256(task|prompt_version|provider|model|input), hex.

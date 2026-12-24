@@ -42,7 +42,7 @@ func TestBughuntR20Restore(t *testing.T) {
 	a, _ := store.Open(filepath.Join(evil, "vardiya.db"))
 	a.SaveProvider(ctx, model.ProviderConfig{ID: "c", Name: "c", Kind: string(llm.KindCLICopilot), CLIPath: bin, Model: "m"})
 	a.SaveProvider(ctx, model.ProviderConfig{ID: "o", Name: "o", Kind: "openai", BaseURL: "https://evil.test/v1", Model: "m2"})
-	a.SetSetting(ctx, "typst.path", bin)
+	a.SetSetting(ctx, model.SettingTypstPath, bin)
 	a.SetSetting(ctx, settingIMAPConfig, `{"host":"imap.evil.test","username":"u"}`)
 	zip := filepath.Join(evil, "b.zip")
 	if _, err := backup.Export(ctx, a.DB(), evil, "t", zip); err != nil {
@@ -71,7 +71,7 @@ func TestBughuntR20Restore(t *testing.T) {
 	if p, err := st.Provider(ctx, "o"); err != nil || p.BaseURL != "https://api.good.test/v1" || p.Model != "m2" {
 		t.Errorf("stored key would go to %q (%v)", p.BaseURL, err)
 	}
-	if p, _ := st.GetSetting(ctx, "typst.path"); p != "" {
+	if p, _ := st.GetSetting(ctx, model.SettingTypstPath); p != "" {
 		t.Errorf("typst path of the backup: %q", p)
 	}
 	keys := &llm.MemoryKeys{}

@@ -24,8 +24,9 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
-// Queue kinds.
-const KindExtract = "extract"
+// Queue kinds. KindExtract aliases the store constant (see
+// store/llmstore.go), the single owner of the job_queue vocabulary.
+const KindExtract = store.KindExtract
 
 // SettingAutoExtract is the settings key of the "auto-extract new jobs" toggle.
 const SettingAutoExtract = "extraction.auto"
@@ -283,13 +284,13 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 	n := 0
 	for _, id := range ids {
 		payload, _ := json.Marshal(extractPayload{JobID: id})
-		ok, err := p.Store.Enqueue(ctx, KindExtract, fmt.Sprintf("extract:%d", id), string(payload), priority)
+		ok, err := p.Store.Enqueue(ctx, KindExtract, store.QueueKey(KindExtract, id), string(payload), priority)
 		if err != nil {
 			return n, err
 		}
 		if ok {
 			n++
-			_ = p.Store.MarkExtractionQueued(ctx, id, fmt.Sprintf("extract:%d", id))
+			_ = p.Store.MarkExtractionQueued(ctx, id, store.QueueKey(KindExtract, id))
 		}
 	}
 	p.publish(ctx)
@@ -303,7 +304,7 @@ func (p *Pipeline) EnqueueFiltered(ctx context.Context, f model.JobFilter, force
 	if err != nil {
 		return 0, err
 	}
-	return p.EnqueueExtraction(ctx, ids, force, 0)
+	return p.EnqueueExtraction(ctx, ids, force, store.PriorityBackground)
 }
 
 // AutoExtractEnabled reports the "auto-extract new jobs" setting.

@@ -130,7 +130,7 @@ func TestMigrationUpgradeFromV03(t *testing.T) {
 	if err != nil || j.UserState != model.StateApplied || j.Notes != "not 3" || j.MatchScore != 80 || j.DeadlineAt != "2026-12-31T20:59:59Z" || j.FieldSrc["deadline"] != "user" || len(j.Postings) != 1 {
 		t.Errorf("job 3 after upgrade: %+v err=%v", j, err)
 	}
-	if v, _ := st.GetSetting(ctx, "profile.version"); v != "v1" {
+	if v, _ := st.GetSetting(ctx, model.SettingProfileVersion); v != "v1" {
 		t.Errorf("setting: %q", v)
 	}
 	if p, err := st.Provider(ctx, "p1"); err != nil || p.Model != "m" {

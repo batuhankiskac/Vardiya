@@ -79,7 +79,7 @@ func r26Typst(t *testing.T, e *Engine) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'typst 0.14.0'; exit 0; fi\nfor a; do last=$a; done\necho x > \"$last\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Store.SetSetting(context.Background(), SettingTypstPath, bin); err != nil {
+	if err := e.Store.SetSetting(context.Background(), model.SettingTypstPath, bin); err != nil {
 		t.Fatal(err)
 	}
 }

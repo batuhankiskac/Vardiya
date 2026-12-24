@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
 func TestBughuntAP2(t *testing.T) {
@@ -93,7 +94,7 @@ func TestBughuntAP6(t *testing.T) {
 	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Store.SetSetting(ctx, SettingTypstPath, fake); err != nil {
+	if err := e.Store.SetSetting(ctx, model.SettingTypstPath, fake); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Generate(ctx, id, "en", "", nil); err != nil {

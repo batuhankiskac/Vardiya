@@ -119,7 +119,7 @@ func checkEmployment(p *profile.Profile, j model.Job) (verdict, string) {
 			return pass, ""
 		}
 	}
-	return fail, i18n.L("match.filter.employmentFail", i18n.L("match.employment."+string(j.EmploymentType)))
+	return fail, i18n.L("match.filter.employmentFail", i18n.L(i18n.KeyEmployment(string(j.EmploymentType))))
 }
 
 // legacySeniority maps seniority values stored before v0.8 to the closed set.
@@ -150,7 +150,7 @@ func checkSeniority(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 			return pass, ""
 		}
 	}
-	return fail, i18n.L("match.filter.seniorityFail", i18n.L("match.seniority."+sen))
+	return fail, i18n.L("match.filter.seniorityFail", i18n.L(i18n.KeySeniority(sen)))
 }
 
 func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
@@ -168,8 +168,8 @@ func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
 		}
 	}
 	name := j.RoleCategory
-	if i18n.Has("match.role." + name) {
-		name = i18n.L("match.role." + name)
+	if k := i18n.KeyRole(name); i18n.Has(k) {
+		name = i18n.L(k)
 	}
 	return fail, i18n.L("match.filter.roleFail", name)
 }

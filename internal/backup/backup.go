@@ -39,6 +39,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -792,7 +793,7 @@ func keepMachine(staged, live string) error {
 				}
 			}
 		}
-		_ = db.QueryRow(`SELECT value FROM settings WHERE key = 'typst.path'`).Scan(&typst)
+		_ = db.QueryRow(`SELECT value FROM settings WHERE key = '` + model.SettingTypstPath + `'`).Scan(&typst)
 	}
 	db, err := open(staged, "rw")
 	if err != nil {
@@ -810,7 +811,7 @@ func keepMachine(staged, live string) error {
 		return err
 	}
 	if n > 0 {
-		if _, err := db.Exec(`UPDATE settings SET value = ? WHERE key = 'typst.path'`, typst); err != nil {
+		if _, err := db.Exec(`UPDATE settings SET value = ? WHERE key = '`+model.SettingTypstPath+`'`, typst); err != nil {
 			return err
 		}
 	}
@@ -819,7 +820,7 @@ func keepMachine(staged, live string) error {
 	}
 	// Names in SQL, and the names of keys on Windows, do not tell capitals apart.
 	// The key store keeps the mailbox password under such a name.
-	if _, err := db.Exec(`DELETE FROM providers WHERE id LIKE 'email-imap-%'`); err != nil {
+	if _, err := db.Exec(`DELETE FROM providers WHERE id LIKE '` + model.KeyEmailIMAPPrefix + `%'`); err != nil {
 		return err
 	}
 	if _, err := db.Exec(`UPDATE providers SET cli_path = ''`); err != nil {

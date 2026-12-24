@@ -174,7 +174,7 @@ func TestEngineRenderAndFiles(t *testing.T) {
 		}
 	}
 	// Typst missing: Turkish error with install hint.
-	e.Store.SetSetting(ctx, SettingTypstPath, "/no/such/typst")
+	e.Store.SetSetting(ctx, model.SettingTypstPath, "/no/such/typst")
 	if _, err := e.Preview(ctx, jobID); err == nil || !strings.Contains(err.Error(), "brew install typst") {
 		t.Fatalf("missing typst error = %v", err)
 	}

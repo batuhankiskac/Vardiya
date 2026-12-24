@@ -7,6 +7,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -67,9 +68,10 @@ func (s *AppService) SetOnboardingDone(ctx context.Context, done bool) error {
 	return s.store.SetSetting(ctx, SettingOnboardingDone, v)
 }
 
-// GetUIState reads a UI preference ("" when unset). Keys start with "ui.".
+// GetUIState reads a UI preference ("" when unset). Keys start with the UI
+// prefix (model.SettingUIPrefix).
 func (s *AppService) GetUIState(ctx context.Context, key string) (string, error) {
-	if !strings.HasPrefix(key, "ui.") {
+	if !strings.HasPrefix(key, model.SettingUIPrefix) {
 		return "", i18n.Errorf("err.invalidKey")
 	}
 	v, err := s.store.GetSetting(ctx, key)
@@ -79,10 +81,10 @@ func (s *AppService) GetUIState(ctx context.Context, key string) (string, error)
 	return v, err
 }
 
-// SetUIState stores a UI preference. Keys start with "ui."; the window
-// geometry key is written only by the Go side.
+// SetUIState stores a UI preference. Keys start with the UI prefix; the
+// window geometry key is written only by the Go side.
 func (s *AppService) SetUIState(ctx context.Context, key, value string) error {
-	if !strings.HasPrefix(key, "ui.") || key == "ui.window" || len(value) > 4096 {
+	if !strings.HasPrefix(key, model.SettingUIPrefix) || key == model.SettingUIWindow || len(value) > 4096 {
 		return i18n.Errorf("err.invalidKey")
 	}
 	if key == i18n.SettingKey && !i18n.Valid(value) {

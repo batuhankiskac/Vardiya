@@ -36,8 +36,13 @@ const (
 	settingIMAPLast          = "email.imap.last_check"
 	settingIMAPResponseState = "email.imap.response_state"
 	settingIMAPResponseLast  = "email.imap.response_last_check"
-	keyIMAPPassword          = "email-imap-password"
-	keyIMAPHost              = "email-imap-password-host" // the server the password was typed for
+	keyIMAPPassword          = model.KeyEmailIMAPPrefix + "password"
+	keyIMAPHost              = model.KeyEmailIMAPPrefix + "password-host" // the server the password was typed for
+
+	// EmailResponseCheckInterval is how often the IMAP response scan loop
+	// runs. It is its own constant (not the tracker's): the two loops are
+	// independent and must not change rhythm together.
+	EmailResponseCheckInterval = time.Hour
 
 	maxImportFileBytes = 64 << 20
 	maxAddBatch        = 200
@@ -419,7 +424,7 @@ func (s *EmailService) ServiceStartup(ctx context.Context, _ application.Service
 		case <-ctx.Done():
 			return
 		}
-		tick := time.NewTicker(CheckInterval)
+		tick := time.NewTicker(EmailResponseCheckInterval)
 		defer tick.Stop()
 		for {
 			s.autoCheckResponses(ctx)

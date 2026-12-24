@@ -13,7 +13,6 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -225,7 +224,7 @@ func (r *Runner) busyReason(ctx context.Context) string {
 			return s
 		}
 	}
-	pend, run, _, _, err := r.Store.QueueCounts(ctx, pipeline.KindExtract)
+	pend, run, _, _, err := r.Store.QueueCounts(ctx, store.KindExtract)
 	if err != nil {
 		return ""
 	}
@@ -248,7 +247,7 @@ func (r *Runner) setStage(ctx context.Context, id int64, stage, reason string, p
 // because they were closed, hidden or saved, and are open and new again: a
 // board that answered with nothing or a part once, or a click taken back.
 const cameBack = `(stage = 'skipped' AND reason IN (?, ?) OR notified_at = '` + goneNotified + `') AND discovered_at >= ?
-	AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_id AND j.closed = 0 AND j.user_state = 'new') AND job_id NOT IN (SELECT job_id FROM job_merges)`
+	AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_id AND j.closed = 0 AND j.user_state = '` + string(model.StateNew) + `') AND job_id NOT IN (SELECT job_id FROM job_merges)`
 
 func (r *Runner) cameBackArgs() []any {
 	return []any{i18n.T(i18n.TR, "autopilot.skip.notNew"), i18n.T(i18n.EN, "autopilot.skip.notNew"), model.FormatTime(r.Now().Add(-readyTimeout))}
@@ -266,7 +265,7 @@ func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) err
 		return err
 	}
 	res, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_jobs(job_id, stage, discovered_at, updated_at)
-		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = '`+string(model.StateNew)+`' AND j.first_seen_at >= ?
 		AND j.id NOT IN (SELECT job_id FROM job_merges)
 		AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id)
 		ORDER BY j.first_seen_at DESC, j.id DESC LIMIT ?`, StageNew, now, now, cfg.EnabledAt, maxDiscover)
@@ -386,7 +385,7 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		case model.ExtractionNone:
 			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id)) // queue entry was purged: ask again
 		default:
-			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout && !r.queued(ctx, fmt.Sprintf("extract:%d", it.id)) {
+			if t := model.ParseTime(it.updated); !t.IsZero() && r.Now().Sub(t) > extractingTimeout && !r.queued(ctx, store.QueueKey(store.KindExtract, it.id)) {
 				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractTimeout"), 0)
 			}
 		}
@@ -426,9 +425,8 @@ func (r *Runner) providerPause() (until time.Time, failures int) {
 // queued reports whether a queue entry still waits or runs (the app may have
 // been closed since it was made).
 func (r *Runner) queued(ctx context.Context, key string) bool {
-	var n int
-	_ = r.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM job_queue WHERE key = ? AND state IN ('pending', 'running')`, key).Scan(&n)
-	return n > 0
+	active, err := r.Store.QueueActive(ctx, key)
+	return err == nil && active
 }
 
 func (r *Runner) preOf(ctx context.Context, id int64) float64 {
@@ -507,7 +505,7 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 		return nil
 	}
 	batch := need[:res.Granted]
-	queued, err := r.Extract.EnqueueExtraction(ctx, batch, false, 3)
+	queued, err := r.Extract.EnqueueExtraction(ctx, batch, false, store.PriorityAutopilot)
 	_ = r.budget().Release(context.WithoutCancel(ctx), res, res.Granted-queued)
 	rep.ExtractCalls += queued
 	if err != nil && queued == 0 {
@@ -585,7 +583,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	if errors.Is(merr, context.Canceled) {
 		// Quitting leaves the open reranks in the queue; the next start runs them.
 		for _, id := range batch {
-			if r.queued(context.WithoutCancel(ctx), fmt.Sprintf("rerank:%d", id)) {
+			if r.queued(context.WithoutCancel(ctx), store.QueueKey(store.KindRerank, id)) {
 				spent++
 			}
 		}
@@ -798,7 +796,7 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 	var n int
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT
 		(SELECT COUNT(*) FROM autopilot_jobs WHERE stage IN ('new','candidate','extracting','ready') OR (stage = 'ranked' AND notified_at = ''))
-		+ (SELECT COUNT(*) FROM jobs j WHERE ? <> '' AND j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
+		+ (SELECT COUNT(*) FROM jobs j WHERE ? <> '' AND j.closed = 0 AND j.user_state = '`+string(model.StateNew)+`' AND j.first_seen_at >= ?
 		   AND j.id NOT IN (SELECT job_id FROM job_merges)
 		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))
 		+ (SELECT COUNT(*) FROM autopilot_jobs WHERE `+cameBack+`)`, append([]any{cfg.EnabledAt, cfg.EnabledAt}, r.cameBackArgs()...)...).Scan(&n)

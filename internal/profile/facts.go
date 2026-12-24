@@ -30,7 +30,7 @@ func Facts(p *Profile) []Fact { return factsIn(p, func(tr, _ string) string { re
 // ("devam", "staj") in the interface language: Facts goes into prompts and
 // checks, this one is shown to the user.
 func DisplayFacts(p *Profile) []Fact {
-	return factsIn(p, func(_, key string) string { return i18n.L("profile.fact." + key) })
+	return factsIn(p, func(_, key string) string { return i18n.L(i18n.KeyProfileFact(key)) })
 }
 
 func factsIn(p *Profile, word factWord) []Fact {

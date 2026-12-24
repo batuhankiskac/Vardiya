@@ -21,8 +21,10 @@ import (
 // SettingBackground is the settings key of "Arka planda çalış" ("1" = on).
 const SettingBackground = "app.background"
 
-// CheckInterval is how often deadlines and next actions are re-checked.
-const CheckInterval = time.Hour
+// TrackerCheckInterval is how often deadlines and next actions are re-checked.
+// Each background loop has its own interval constant so changing one loop's
+// rhythm never silently changes another's.
+const TrackerCheckInterval = time.Hour
 
 // TrackerService serves the Takip screen, the inbox tracking box and the
 // notification loop.
@@ -45,7 +47,7 @@ func (s *TrackerService) ServiceStartup(ctx context.Context, _ application.Servi
 		case <-ctx.Done():
 			return
 		}
-		tick := time.NewTicker(CheckInterval)
+		tick := time.NewTicker(TrackerCheckInterval)
 		defer tick.Stop()
 		for {
 			s.check(ctx)

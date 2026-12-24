@@ -279,7 +279,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 		}
 		bullets, err := g.Rephrase(ctx, p, j, lang, sel)
 		if err != nil {
-			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), i18n.L("apply.langName."+lang), err)
+			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), i18n.L(i18n.KeyLangName(lang)), err)
 		}
 		b2.Lang, b2.Bullets = lang, bullets
 	}

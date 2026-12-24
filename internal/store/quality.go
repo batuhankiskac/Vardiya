@@ -269,7 +269,7 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	switch model.UserState(state) {
 	case model.StateNew, model.StateSaved, model.StateHidden:
 	default:
-		return i18n.NewError("store.thisJobIsTrackedIt", i18n.L("state."+state))
+		return i18n.NewError("store.thisJobIsTrackedIt", i18n.L(i18n.KeyState(state)))
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM applications WHERE job_id = ?`, dupID).Scan(&n); err != nil {
 		return err

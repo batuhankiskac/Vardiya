@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -159,6 +160,31 @@ type QueueItem struct {
 	MaxAttempts int
 }
 
+// Queue priorities. claim drains job_queue ORDER BY priority DESC, so a
+// higher value is worked first. The numbers are persisted in existing
+// databases: never renumber a level, only append new ones.
+//
+// The levels name who asked for the work:
+const (
+	// PriorityBackground is automatic work nobody waits on directly:
+	// the auto-extract toggle, filtered batches and match reranks.
+	PriorityBackground = 0
+	// PriorityAutopilot is extraction queued by the autopilot funnel.
+	PriorityAutopilot = 3
+	// PriorityUserBatch is a batch the user queued by hand ("Ayrıştır").
+	PriorityUserBatch = 5
+	// PriorityUserSingle is one job the user just added ("URL ile ekle",
+	// an alert e-mail): it jumps ahead of every batch.
+	PriorityUserSingle = 10
+)
+
+// QueueKey builds the job_queue key of a per-job work item: "<kind>:<id>"
+// ("extract:42", "rerank:42"). Every writer and reader of queue keys goes
+// through this helper so the format has one owner: Enqueue stores exactly
+// what callers built with it, and the store's own SQL matches the same
+// shape (see MarkExtractionQueued).
+func QueueKey(kind string, id int64) string { return kind + ":" + strconv.FormatInt(id, 10) }
+
 // Enqueue adds a unit of work. A key that is already pending or running is
 // left alone (returns false); a done or failed key is reset to pending.
 func (s *Store) Enqueue(ctx context.Context, kind, key, payload string, priority int) (bool, error) {
@@ -189,10 +215,17 @@ func (s *Store) Enqueue(ctx context.Context, kind, key, payload string, priority
 	return true, tx.Commit()
 }
 
-// KindRerank is the queue kind of match reranking. It is claimed only by
-// match.Engine (ClaimNextKind); ClaimNext never hands it to the generic
-// pipeline workers.
-const KindRerank = "rerank"
+// Queue kinds. A job_queue row is claimed per kind, and the kind is part
+// of the queue key (see QueueKey).
+const (
+	// KindExtract is the queue kind of posting extraction, claimed by the
+	// generic pipeline workers (ClaimNext).
+	KindExtract = "extract"
+	// KindRerank is the queue kind of match reranking. It is claimed only by
+	// match.Engine (ClaimNextKind); ClaimNext never hands it to the generic
+	// pipeline workers.
+	KindRerank = "rerank"
+)
 
 // ClaimNext atomically moves the best runnable pending item of any kind
 // except KindRerank to running. It returns (zero, false) when nothing is
@@ -332,6 +365,17 @@ func (s *Store) QueueCounts(ctx context.Context, kind string) (pending, running,
 	}
 	err = rows.Err()
 	return
+}
+
+// QueueActive reports whether the key still waits or runs (pending or
+// running). It is the reader side of Enqueue's de-duplication: a key that
+// is already active is not queued again, and a caller waiting on its work
+// can tell whether the queue still holds it.
+func (s *Store) QueueActive(ctx context.Context, key string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM job_queue WHERE key = ? AND state IN (?, ?)`,
+		key, QueuePending, QueueRunning).Scan(&n)
+	return n > 0, err
 }
 
 // PurgeFinished deletes done items so the "done" counter starts from zero

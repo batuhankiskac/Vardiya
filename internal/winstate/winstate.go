@@ -3,10 +3,15 @@
 // without a window system.
 package winstate
 
-import "encoding/json"
+import (
+	"encoding/json"
 
-// Key is the settings key the geometry is stored under.
-const Key = "ui.window"
+	"github.com/batuhankiskac/vardiya/internal/model"
+)
+
+// Key is the settings key the geometry is stored under. It aliases the model
+// constant (see model/settings.go) so the literal has one owner.
+const Key = model.SettingUIWindow
 
 // Minimum window size; mirrors the Wails MinWidth/MinHeight in main.go.
 const (

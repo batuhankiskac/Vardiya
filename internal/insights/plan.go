@@ -249,7 +249,7 @@ func (e *Engine) fromRow(ctx context.Context, r store.PlanRow) *Plan {
 	if p.Done == nil {
 		p.Done = []string{}
 	}
-	cur, _ := e.Store.GetSetting(ctx, store.SettingProfileVersion)
+	cur, _ := e.Store.GetSetting(ctx, model.SettingProfileVersion)
 	p.Stale = r.ProfileVersion != "" && cur != "" && r.ProfileVersion != cur
 	return &p
 }

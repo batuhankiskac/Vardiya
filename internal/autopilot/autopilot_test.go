@@ -473,7 +473,7 @@ func TestBusyAndForeignQueueDeferWork(t *testing.T) {
 	e.run.Busy = nil
 
 	// Someone else's extraction batch is running: wait for it.
-	if _, err := e.st.Enqueue(ctx, pipeline.KindExtract, "extract:999", `{"jobId":999}`, 0); err != nil {
+	if _, err := e.st.Enqueue(ctx, pipeline.KindExtract, store.QueueKey(pipeline.KindExtract, 999), `{"jobId":999}`, 0); err != nil {
 		t.Fatal(err)
 	}
 	if rep := e.mustRun("tick"); rep.ExtractCalls != 0 || e.ext.total() != 0 {

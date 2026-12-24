@@ -207,7 +207,7 @@ func LocalizedPresetGroups() []PresetGroup {
 	out := make([]PresetGroup, len(PresetGroups))
 	for i, g := range PresetGroups {
 		out[i] = g
-		if k := "preset.group." + g.ID; i18n.Has(k) {
+		if k := i18n.KeyPresetGroup(g.ID); i18n.Has(k) {
 			out[i].Label = i18n.L(k)
 		}
 	}
@@ -222,10 +222,10 @@ func LocalizedPresets() []Preset {
 	out := make([]Preset, len(Presets))
 	copy(out, Presets)
 	for i := range out {
-		if k := "preset." + out[i].ID + ".name"; i18n.Has(k) {
+		if k := i18n.KeyPresetName(out[i].ID); i18n.Has(k) {
 			out[i].Name = i18n.L(k)
 		}
-		if k := "preset." + out[i].ID + ".note"; i18n.Has(k) {
+		if k := i18n.KeyPresetNote(out[i].ID); i18n.Has(k) {
 			out[i].Note = i18n.L(k)
 		}
 	}

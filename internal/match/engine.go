@@ -399,10 +399,10 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	}
 	cfg := LoadSettings(ctx, e.Store)
 	pv := profile.MatchVersion(prof)
-	_ = e.Store.SetSetting(ctx, store.SettingProfileVersion, pv)
+	_ = e.Store.SetSetting(ctx, model.SettingProfileVersion, pv)
 	// The user may have switched the profile since it was read.
 	if cur, err := e.Profile(); err == nil && profile.MatchVersion(cur) != pv {
-		_ = e.Store.SetSetting(ctx, store.SettingProfileVersion, profile.MatchVersion(cur))
+		_ = e.Store.SetSetting(ctx, model.SettingProfileVersion, profile.MatchVersion(cur))
 	}
 	now := e.Now()
 	at := model.FormatTime(now)
@@ -564,7 +564,7 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 	for _, c := range top {
 		pl, _ := json.Marshal(rerankPayload{JobID: c.row.Job.ID, Hash: c.hash, Pre: c.pre, Method: res.Method,
 			Filter: c.filter, Forced: selected, Profile: pv, At: at})
-		if _, err := e.Store.Enqueue(ctx, store.KindRerank, fmt.Sprintf("rerank:%d", c.row.Job.ID), string(pl), 0); err != nil {
+		if _, err := e.Store.Enqueue(ctx, store.KindRerank, store.QueueKey(store.KindRerank, c.row.Job.ID), string(pl), store.PriorityBackground); err != nil {
 			slog.Warn("enqueue rerank", "job", c.row.Job.ID, "err", err)
 			res.Failed++
 		}

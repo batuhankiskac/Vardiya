@@ -69,10 +69,10 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 			return d, err
 		}
 		switch {
-		case e.State == "applied" && !seenApplied[e.JobID]:
+		case e.State == string(model.StateApplied) && !seenApplied[e.JobID]:
 			seenApplied[e.JobID] = true
 			d.Applied = append(d.Applied, e)
-		case (e.State == "interview" || e.State == "offer" || e.State == "rejected") && (from == "applied" || from == "interview"):
+		case (e.State == string(model.StateInterview) || e.State == string(model.StateOffer) || e.State == string(model.StateRejected)) && (from == string(model.StateApplied) || from == string(model.StateInterview)):
 			k := fmt.Sprintf("%d:%s", e.JobID, e.State)
 			if !seenResp[k] {
 				seenResp[k] = true
@@ -98,14 +98,18 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 }
 
 // stateLabel is the digest wording of an application state in the UI language.
+// A state without a message yields "": Has is the key-echo test (by
+// TestMessagesParity every language carries the same key set, so "L(key) != key"
+// and "Has(key)" agree), and the lookup itself runs once.
 func stateLabel(state string) string {
 	if state == "" {
 		return ""
 	}
-	if s := i18n.L("state." + state); s != "state."+state {
-		return s
+	key := i18n.KeyState(state)
+	if !i18n.Has(key) {
+		return ""
 	}
-	return ""
+	return i18n.L(key)
 }
 
 func local(iso string) string {

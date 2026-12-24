@@ -60,7 +60,7 @@ type ApplyStatus struct {
 // Status reports typst, profile and settings.
 func (s *ApplyService) Status(ctx context.Context) ApplyStatus {
 	st := ApplyStatus{InstallHint: typst.InstallHint(), Entailment: true}
-	st.CustomPath, _ = s.store.GetSetting(ctx, apply.SettingTypstPath)
+	st.CustomPath, _ = s.store.GetSetting(ctx, model.SettingTypstPath)
 	if v, err := s.store.GetSetting(ctx, apply.SettingEntailment); err == nil && v == "0" {
 		st.Entailment = false
 	}
@@ -78,7 +78,7 @@ func (s *ApplyService) Status(ctx context.Context) ApplyStatus {
 // SetTypstPath stores a custom typst binary path ("" = detect on PATH) and
 // returns the resulting status.
 func (s *ApplyService) SetTypstPath(ctx context.Context, path string) (ApplyStatus, error) {
-	if err := s.store.SetSetting(ctx, apply.SettingTypstPath, path); err != nil {
+	if err := s.store.SetSetting(ctx, model.SettingTypstPath, path); err != nil {
 		return ApplyStatus{}, err
 	}
 	return s.Status(ctx), nil

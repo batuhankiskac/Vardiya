@@ -58,7 +58,7 @@ func TestBughuntMT2(t *testing.T) {
 	e := newEnv(t)
 	e.eng.Workers = 1
 	for _, c := range []string{llm.ClassBulk, llm.ClassQuality} {
-		if err := e.st.SetSetting(context.Background(), "routing."+c, ""); err != nil {
+		if err := e.st.SetSetting(context.Background(), model.SettingRoutingKey(c), ""); err != nil {
 			t.Fatal(err)
 		}
 	}
