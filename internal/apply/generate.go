@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -428,9 +429,15 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 // factID cleans an id the model copied together with the prompt's brackets.
 func factID(s string) string { return strings.Trim(s, "[] \t\n") }
 
+// noBold drops the Markdown bold marks some models put around names and numbers:
+// the CV and the letter are plain text.
+func noBold(s string) string { return reBold.ReplaceAllString(s, "$1") }
+
+var reBold = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
+
 // cleanLine trims bullet markers and whitespace.
 func cleanLine(s string) string {
-	s = strings.TrimSpace(s)
+	s = strings.TrimSpace(noBold(s))
 	s = strings.TrimLeft(s, "-•*– \t")
 	return strings.Join(strings.Fields(s), " ")
 }
@@ -653,7 +660,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
 		return Letter{}, err
 	}
-	l := Letter{Text: strings.TrimSpace(r.Text), FactIDs: []string{}, Note: note}
+	l := Letter{Text: strings.TrimSpace(noBold(r.Text)), FactIDs: []string{}, Note: note}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
 		id = factID(id)

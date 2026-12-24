@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -59,6 +60,8 @@ type Corpus struct {
 	// quantities. ContactIsSource says the text may name them freely (letters).
 	Contact         []string
 	ContactIsSource bool
+	// Stated knows the right lengths of time ("for seven years").
+	Stated Stated
 }
 
 type hay struct {
@@ -84,6 +87,14 @@ func newHay(parts []string, contact ...string) *hay {
 	return h
 }
 
+// hasLanguage reports whether the hay names the language, or its country or
+// people in Turkish ("Alman müşteriler" is translated as "German customers").
+func (h *hay) hasLanguage(tr, en string) bool {
+	root := []rune(textnorm.Fold(tr))
+	root = root[:min(5, len(root)-2)] // without "-ca"
+	return hasKeyword(h.folded, []string{string(root), textnorm.Fold(en)})
+}
+
 // Check validates one generated text against the corpus. Pure function: no I/O.
 func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	src, prof, job := newHay(c.Source), newHay(c.Profile, c.Contact...), newHay(c.Job)
@@ -101,7 +112,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	}
 
 	// Numbers, percentages, years.
-	for _, n := range numbersIn(withoutContact(text, c.Contact)) {
+	for _, n := range numbersIn(c.Stated.WithoutYears(withoutContact(text, c.Contact))) {
 		switch {
 		case src.nums[n.norm]:
 		case prof.nums[n.norm]:
@@ -145,11 +156,24 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 
 	// Capitalised names and acronyms that are not technologies.
 	for _, w := range tokenize(text) {
-		if !w.proper || w.sentenceStart && !w.acronym && !w.suffixed {
+		if !w.proper {
 			continue
 		}
 		f := textnorm.Fold(w.text)
 		st := stem(f)
+		if tr, en, ok := profile.SpokenLanguage(w.text); ok && !(w.sentenceStart && f == "polish") { // the verb
+			if en != "Turkish" && !src.hasLanguage(tr, en) && !prof.hasLanguage(tr, en) {
+				sev, msg := SevError, "apply.flag.unknownName"
+				if c.JobCounts && job.hasLanguage(tr, en) {
+					sev, msg = SevWarn, "apply.isNotInYourProfile"
+				}
+				add(Flag{FlagProper, sev, w.text, i18n.L(msg, w.text)})
+			}
+			continue
+		}
+		if w.sentenceStart && !w.acronym && !w.suffixed {
+			continue
+		}
 		if techSpans[st] || stopProper[f] || len([]rune(f)) < 2 {
 			continue
 		}
@@ -287,7 +311,7 @@ var stopProper = map[string]bool{
 	"intern": true, "stajyer": true, "staj": true, "cv": true, "gno": true, "gpa": true, "lisans": true, "bachelor": true, "university": true,
 	"universitesi": true, "hiring": true, "team": true, "manager": true, "recruiter": true, "recruiting": true, "human": true, "resources": true,
 	"talent": true, "department": true, "yetkilisi": true, "insan": true, "kaynaklari": true, "ekibi": true, "yoneticisi": true, "isveren": true, "ekibine": true, "mr": true, "ms": true, "mrs": true, "sn": true, "bay": true, "bayan": true, "ik": true, "hr": true, "ceo": false,
-	"yetkili": true, "yetkililer": true, "ilgili": true, "ilgililer": true, "departmani": true, "mudurlugu": true, "birimi": true, "sir": true, "madam": true, "committee": true,
+	"yetkili": true, "yetkililer": true, "yetkilileri": true, "ilgili": true, "ilgililer": true, "departmani": true, "mudurlugu": true, "birimi": true, "sir": true, "madam": true, "committee": true,
 }
 
 // ---- numbers ---------------------------------------------------------

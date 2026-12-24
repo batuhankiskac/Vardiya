@@ -161,6 +161,12 @@ func isDrivingLicence(l profile.Licence) bool {
 	return drivingClass(l.ClassCode())
 }
 
+// expired reports whether the validity of a licence (through the stated month or
+// year) is over.
+func expired(l profile.Licence, now time.Time) bool {
+	return l.Expires != "" && l.Expires < now.Format("2006-01")[:min(7, len(l.Expires))]
+}
+
 func drivingClass(s string) bool {
 	switch strings.ToUpper(strings.TrimSpace(s)) {
 	case "A", "A1", "A2", "B", "B1", "BE", "C", "C1", "C1E", "CE", "D", "D1", "D1E", "DE", "F", "G", "M":
@@ -297,7 +303,12 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 		}
 		item := AnswerItem{Key: pq.Key, Question: pq.text(lang), Source: SourceEmpty, FactIDs: []string{}}
 		if !bank(pq.questionDef, &item) {
-			t, note := profileAnswerFor(p, pq.Key, lang)
+			valid := *p
+			valid.Licences = slices.DeleteFunc(slices.Clone(p.Licences), func(l profile.Licence) bool { return expired(l, now) })
+			t, note := profileAnswerFor(&valid, pq.Key, lang)
+			if i := slices.IndexFunc(p.Licences, func(l profile.Licence) bool { return isDrivingLicence(l) && expired(l, now) }); i >= 0 && t == "" && pq.Key == QDrivingLicence {
+				note = i18n.L("apply.note.licenceExpired", p.Licences[i].Expires)
+			}
 			if t != "" {
 				item.Text, item.Source = t, SourceProfile
 			}
@@ -483,7 +494,7 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 			if out[i].Key != a.Key || out[i].Source != SourceEmpty {
 				continue
 			}
-			text := strings.TrimSpace(a.Text)
+			text := strings.TrimSpace(noBold(a.Text))
 			if text == "" {
 				out[i].Note = i18n.L("apply.note.noGrounds")
 				break

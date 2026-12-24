@@ -247,17 +247,27 @@ var languageNames = [][2]string{
 	{"Türk İşaret Dili", "Turkish Sign Language"},
 }
 
+// SpokenLanguage finds the spoken language a word names, in Turkish or English,
+// and returns both names of it.
+func SpokenLanguage(word string) (tr, en string, ok bool) {
+	k := textnorm.Key(word)
+	for _, n := range languageNames {
+		if k == textnorm.Key(n[0]) || k == textnorm.Key(n[1]) {
+			return n[0], n[1], true
+		}
+	}
+	return "", "", false
+}
+
 // LanguageName is the name of a spoken language in lang ("tr" or "en"), or
 // name itself when it is not in the table.
 func LanguageName(name, lang string) string {
-	k := textnorm.Key(name)
-	for _, n := range languageNames {
-		if k == textnorm.Key(n[0]) || k == textnorm.Key(n[1]) {
-			if lang == "tr" {
-				return n[0]
-			}
-			return n[1]
-		}
+	tr, en, ok := SpokenLanguage(name)
+	switch {
+	case !ok:
+		return name
+	case lang == "tr":
+		return tr
 	}
-	return name
+	return en
 }

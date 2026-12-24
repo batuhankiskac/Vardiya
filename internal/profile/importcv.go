@@ -236,7 +236,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 	inCV := func(q string) bool {
 		k := textnorm.Key(q)
-		return len(k) >= 4 && strings.Contains(hay, " "+k+" ")
+		return len(k) >= 3 && strings.Contains(hay, " "+k+" ") // "Van", "PMP"
 	}
 	// named: a word of the value stands in the CV, perhaps with an ending. The
 	// quote alone proves nothing about the other fields of an entry.
@@ -266,9 +266,12 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		return strings.Contains(cvText, v[:4]) || slices.Contains(numbers, v[2:4])
 	}
 	date := func(s *string) string {
-		v := str(s)
-		if v == "" || !datePattern.MatchString(v) || !yearInCV(v) {
+		v := isoDate(str(s))
+		if v == "" || !yearInCV(v) {
 			return ""
+		}
+		if len(v) > 4 && !monthInCV(v, cvText) {
+			return v[:4] // "2018" in the CV, "2018-01" from the model
 		}
 		return v
 	}
@@ -281,6 +284,14 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		return e
 	}
 	payload := func(v any) string { b, _ := json.Marshal(v); return string(b) }
+	// ended offers the end date of an entry that the profile has as ongoing: the
+	// CV of somebody who left the job since. Both must begin in the same year.
+	ended := func(section, id, title, start, have, cvStart, end, quote string) {
+		if have == "" && end != "" && len(start) >= 4 && strings.HasPrefix(cvStart, start[:4]) && !endsBefore(start, end) {
+			add(ImportChange{Section: section, Op: OpFill, Title: title, Lines: []string{shownSpan(start, end)}, Quote: clipRunes(quote, 200),
+				Payload: payload(itemEnd{id, end})})
+		}
+	}
 
 	// Basics: each value must itself occur in the CV text.
 	basics := []struct{ field, label, val, old string }{
@@ -362,13 +373,16 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				ed.GPA = 0 // out of 5 or out of 10: unknown
 			}
 		}
-		dup := false
-		for _, x := range cur.Education {
+		var dup *Education
+		for i, x := range cur.Education {
 			if sameAny(sameName, ed.School, x.School, x.SchoolEN, x.SchoolTR) && !otherDegree(x, ed) {
-				dup = true
+				dup = &cur.Education[i]
 			}
 		}
-		add(ImportChange{Section: "education", Op: OpAdd, Title: ed.School, Duplicate: dup, Quote: clipRunes(e.Quote, 200), Payload: payload(ed),
+		if dup != nil {
+			ended("education", dup.ID, ed.School, dup.Start, dup.End, ed.Start, ed.End, e.Quote)
+		}
+		add(ImportChange{Section: "education", Op: OpAdd, Title: ed.School, Duplicate: dup != nil, Quote: clipRunes(e.Quote, 200), Payload: payload(ed),
 			Lines: compact(join(" – ", ed.Field, ed.Degree), shownSpan(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
 	}
 
@@ -415,6 +429,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
 			Lines: []string{i18n.L("profile.import.already")}, Payload: payload(ex)})
+		ended("experience", existing.ID, join(" @ ", ex.Role, ex.Company), existing.Start, existing.End, ex.Start, ex.End, e.Quote)
 		for i, b := range bl {
 			add(bulletChange("experience", existing.ID, existing.Bullets, b, quotes[i], join(" @ ", ex.Role, ex.Company), payload))
 		}
@@ -519,11 +534,8 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 
 	month := func(s *string) string {
-		v := str(s)
-		if v == "" || !monthPattern.MatchString(v) || !yearInCV(v) {
-			return ""
-		}
-		return v
+		v := date(s)
+		return v[:min(len(v), 7)] // licence dates carry no day
 	}
 	for _, l := range res.Licences {
 		if l.Name == "" || !inCV(l.Quote) {
@@ -548,6 +560,64 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			Lines: compact(join(", ", li.Issuer, li.Date, li.Expires)), Payload: payload(li)})
 	}
 	return prop
+}
+
+var (
+	reISODate  = regexp.MustCompile(`^(\d{4})[-./](\d{1,2})(?:[-./]\d{1,2})?$`)
+	reDateYear = regexp.MustCompile(`^(?:\d{1,2}[-./])?(\d{1,2})[-./](\d{4})$`)
+	reNameYear = regexp.MustCompile(`^(?:\d{1,2}\.? )?(\p{L}+)[.,]? (\d{4})$`)
+	reOneYear  = regexp.MustCompile(`\b(?:19|20)\d\d\b`)
+)
+
+// monthStems start the month names, folded, in Turkish, English and a few other
+// languages of CVs.
+var monthStems = [12][]string{{"oca", "jan", "ene"}, {"sub", "feb", "fev"}, {"mar"}, {"nis", "apr", "avr", "abr"}, {"may", "mai"}, {"haz", "jun", "juin"},
+	{"tem", "jul", "juil"}, {"agu", "aug", "aou", "ago"}, {"eyl", "sep"}, {"eki", "oct", "okt"}, {"kas", "nov"}, {"ara", "dec", "dez", "dic"}}
+
+// isoDate reads the date forms models answer with instead of YYYY-MM
+// ("03/2019", "Mart 2019"); of any other text with one year the year is left.
+// "" is no date: "Present".
+func isoDate(v string) string {
+	v = strings.TrimSpace(v)
+	if datePattern.MatchString(v) {
+		return v
+	}
+	ym := func(y, m string) string {
+		if n, _ := strconv.Atoi(m); n >= 1 && n <= 12 {
+			return fmt.Sprintf("%s-%02d", y, n)
+		}
+		return y
+	}
+	if g := reISODate.FindStringSubmatch(v); g != nil {
+		return ym(g[1], g[2])
+	}
+	if g := reDateYear.FindStringSubmatch(v); g != nil {
+		return ym(g[2], g[1])
+	}
+	if g := reNameYear.FindStringSubmatch(v); g != nil {
+		for i, stems := range monthStems {
+			if slices.ContainsFunc(stems, func(s string) bool { return strings.HasPrefix(textnorm.Fold(g[1]), s) }) {
+				return ym(g[2], strconv.Itoa(i+1))
+			}
+		}
+	}
+	if ys := reOneYear.FindAllString(v, -1); len(ys) == 1 {
+		return ys[0]
+	}
+	return ""
+}
+
+// monthInCV reports whether the CV may state the month of date v: by its number
+// next to a year, by its name anywhere, or by an unknown word before that year (a
+// name in another language). In "2018 - 2022" there is none.
+func monthInCV(v, cvText string) bool {
+	n, _ := strconv.Atoi(v[5:7])
+	m := strconv.Itoa(n)
+	if regexp.MustCompile(`(?:^|\D)0?` + m + `\s*[-./'’]\s*\d{2}|\d{4}\s*[-./]\s*0?` + m + `(?:\D|$)|\p{L}\.?[ \t]*` + v[:4]).MatchString(cvText) {
+		return true
+	}
+	words := " " + textnorm.Key(cvText)
+	return slices.ContainsFunc(monthStems[n-1], func(s string) bool { return strings.Contains(words, " "+s) })
 }
 
 func deref(s *string) string {
@@ -746,6 +816,27 @@ func placed[T any](list []T, v T, of func(T) (id, start, end string)) []T {
 	return slices.Insert(slices.Clone(list), at, v)
 }
 
+// itemEnd is the payload that closes an ongoing job or school of the profile.
+type itemEnd struct {
+	ItemID string `json:"itemId"`
+	End    string `json:"end"`
+}
+
+// closed sets the end date of c on its entry in a copy of list.
+func closed[T any](c ImportChange, list []T, set func(e *T, v itemEnd) bool) (out []T, err error) {
+	var v itemEnd
+	if err := json.Unmarshal([]byte(c.Payload), &v); err != nil {
+		return nil, err
+	}
+	out = slices.Clone(list)
+	for i := range out {
+		if set(&out[i], v) {
+			return out, nil
+		}
+	}
+	return nil, i18n.NewError("profile.noRecordFoundForThe", v.ItemID)
+}
+
 // ApplyImport applies the accepted changes to p (a copy is modified) and
 // normalizes it so new entries get IDs. The caller validates and saves.
 func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
@@ -780,11 +871,29 @@ func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
 				}
 			}
 		case "education":
+			if c.Op == OpFill {
+				out.Education, err = closed(c, out.Education, func(e *Education, v itemEnd) bool {
+					if e.ID == v.ItemID {
+						e.End = v.End
+					}
+					return e.ID == v.ItemID
+				})
+				break
+			}
 			var v Education
 			if err = json.Unmarshal([]byte(c.Payload), &v); err == nil {
 				out.Education = placed(out.Education, v, func(e Education) (string, string, string) { return e.ID, e.Start, e.End })
 			}
 		case "experience":
+			if c.Op == OpFill {
+				out.Experience, err = closed(c, out.Experience, func(e *Experience, v itemEnd) bool {
+					if e.ID == v.ItemID {
+						e.End = v.End
+					}
+					return e.ID == v.ItemID
+				})
+				break
+			}
 			var v Experience
 			if err = json.Unmarshal([]byte(c.Payload), &v); err == nil {
 				out.Experience = placed(out.Experience, v, func(e Experience) (string, string, string) { return e.ID, e.Start, e.End })

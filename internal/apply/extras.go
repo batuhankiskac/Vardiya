@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -175,7 +176,7 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
 		return LinkedInResult{}, err
 	}
-	out := LinkedInResult{Lang: lang, Headline: strings.TrimSpace(r.Headline), About: strings.TrimSpace(r.About), FactIDs: []string{}}
+	out := LinkedInResult{Lang: lang, Headline: strings.TrimSpace(noBold(r.Headline)), About: strings.TrimSpace(noBold(r.About)), FactIDs: []string{}}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
 		id = factID(id)
@@ -197,7 +198,7 @@ func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Fla
 		cited = append(cited, r.FactIDs...)
 	}
 	c := corpusFor(p, cited, basicsTexts(p))
-	c.ContactIsSource = true
+	c.ContactIsSource, c.Stated = true, StatedBy(p, time.Now())
 	fl := Check(lx, r.Headline+"\n"+r.About, c)
 	// The facts are Turkish and the text may be English (or the reverse):
 	// capitalised words such as "Student" or a translated field name look like
