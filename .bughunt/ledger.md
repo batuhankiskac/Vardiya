@@ -857,6 +857,24 @@
 | FE-133 | ProgramsPage.tsx | STATE | A late deletion closed the panel of another programme | fixed (low) | real app in server mode, before and after |
 | FE-134 | ProgramsPage.tsx | ERR | "Loading" stayed beside the error | fixed (low) | real app in server mode, before and after |
 | FE-135 | ExtractBar.tsx, MatchBar.tsx | STATE | The timer of an old message cleared a newer one | fixed (low) | real app in server mode, before and after |
+| AP-72 | apply validate.go numbersIn | BND | "Bilkent'ten mezun oldum": the Turkish suffix was read as the English number ten and flagged as invented | fixed (medium) | zz_bughunt_r37A_test.go in internal/apply |
+| MT-57 | match filters.go cityParts | BND | From MT-56: a work mode behind a preferred city ("İstanbul - hibrit") counted as a place and let hybrid jobs of other cities through | fixed (low) | zz_bughunt_r37A_test.go in internal/match; 42,000 place texts compared |
+| QU-32 | quality.go getRich | BND | From QU-31: "earn $20 per hour online" (a tutor) became suspicious | fixed (low) | zz_bughunt_r37A_test.go in internal/quality |
+| EM-131 | services email.go, store email_responses.go | STATE | A mail about a job that already had its answer moved another open job of that employer | fixed (high) | zz_bughunt_r37B_test.go in services (model of 5 to 40 applications and 10 to 70 mails, 700 seeds) |
+| EM-132 | services email.go companyTargets | STATE | Namesakes: a mail of "Globex Foods" moved the job at "Globex" | fixed (high) | zz_bughunt_r37B_test.go in services (model of 5 to 40 applications and 10 to 70 mails, 700 seeds) |
+| EM-133 | services email.go otherWork | STATE | A rejection for a job never entered rejected the only open job of the employer, in another field of work | fixed (high) | zz_bughunt_r37B_test.go in services (model of 5 to 40 applications and 10 to 70 mails, 700 seeds) |
+| EM-134 | services email.go checkResponsesOnce | STATE | Own sent mails in a folder with all mails moved the job to interview or offer | fixed (medium) | zz_bughunt_r37B_test.go in services (model of 5 to 40 applications and 10 to 70 mails, 700 seeds) |
+| EM-135 | emailimport response.go JobBoardDomains, services email.go | CONTRACT | A link on a public portal (trac.jobs, kariyerkapisi.gov.tr) made mails of other employers there match the job | fixed (medium) | zz_bughunt_r37B_test.go in services (model of 5 to 40 applications and 10 to 70 mails, 700 seeds) |
+| PL-16 | pipeline emailadd.go AddEmailJob | STATE | Two alert postings with one employer and title but an unknown place became one job; the second replaced link and text of the first | fixed (medium) | zz_bughunt_r37B_test.go in services (model of 5 to 40 applications and 10 to 70 mails, 700 seeds) |
+| EM-136 | emailimport response.go companyHints | BND | A subject that ends in a title ran into the name of the employer in the first line | fixed (low) | zz_bughunt_r37B_test.go in services (model of 5 to 40 applications and 10 to 70 mails, 700 seeds) |
+| TR-6 | model.go DeadlineIn; tracker, remind, filters, market, digest, time.ts, TodayPage | BND | A deadline without a time was the end of the day in Turkey in every time zone: a day late in Baku, passed in the afternoon in New York | fixed (medium) | zz_bughunt_r37C_test.go in five packages |
+| PR-22 | services profile.go suggestPrefs, Onboarding.tsx | CONTRACT | The first run never asked for the home country: everybody lived in Turkey, remote jobs of the own country were excluded | fixed (medium) | zz_bughunt_r37C_test.go in services; the field in the wizard was type-checked only |
+| LM-22 | llm cli.go Complete | SEC | Model names given to a batch file (Windows) were not checked | fixed (medium) | zz_bughunt_r37C_test.go in internal/llm; not tried on Windows |
+| SV-31 | main.go dataDir, fsx PrivateDir | SEC | The data folder was readable for other users of the computer | fixed (low) | zz_bughunt_r37C_test.go in internal/fsx |
+| ST-53 | store filter.go remoteOpenSQL | CONTRACT | Country names were found inside words ("India" in "Indiana") | fixed (low) | zz_bughunt_r37C_test.go in internal/store |
+| AP-73 | services apply.go RevealFolder | CONTRACT | Windows: "Show in folder" with a space in the path quoted the whole argument | fixed (low) | zz_bughunt_r37D_test.go in internal/procutil; the effect in Explorer not tried |
+| IN-7 | insights company.go, interview.go | STATE | A company whose source is switched off lost its website on the card and in the interview preparation | fixed (low) | zz_bughunt_r37D_test.go in internal/insights and internal/interview |
+| DX-9 | README.md | CONTRACT | The privacy text left out the update check and the mailbox | fixed (low) | docs |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -1007,6 +1025,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 34 | round 33 diff (4,600 pay lines, 2,600 mail lines, old against new); CV and letter from profile to rendered page; autopilot, reminders, notifications, matching, start of the app; five people of different professions from the wizard to an answer in the real app | 26 | 26 | 0 | 1 high, 13 medium | 4 reviewers + main |
 | 35 | round 34 diff (5,000 profiles, 21,000 pay lines, old against new); the path of a posting through the model, scoring, cache; which job a mail belongs to, CV import, exports, quality rules; state handling of nearly all frontend files | 20 | 20 | 0 | 2 high, 7 medium | 4 reviewers + main |
 | 36 | round 35 diff (56,000 place texts, old against new); property and model tests (filters, collect, profile, insights, reminders, autopilot, backup, score); upgrade from v0.9.2 and a year of use; 67 random walks through the real app (no bug of their own) | 16 | 16 | 0 | 0 high, 4 medium | 4 reviewers + main |
+| 37 | round 36 diff (457,000 pay texts, 42,000 places, old against new); model of a mailbox and its applications; security of untrusted input and users outside Turkey; code never read completely (services, insights, build and release files, docs) | 18 | 18 | 0 | 3 high, 7 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
