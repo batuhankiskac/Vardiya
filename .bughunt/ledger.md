@@ -742,6 +742,33 @@
 | FE-114 | i18n settings, sources, tracker | CONTRACT | Hints that contradict the app: which tasks use which model, an address field that does not exist, a button name | fixed (low) | real app in server mode, before and after |
 | SV-26 | internal/i18n; match, autopilot, apply, programs | BND | English plural for one: "1 jobs processed", "1 pages" for every one-page CV | fixed (low) | zz_bughunt_r31D_test.go in match and autopilot, internal/i18n/zz_bughunt_r31m_test.go |
 | PR-12 | profile importcv.go | BND | The import review said "devam" in the English interface | fixed (low) | internal/profile/zz_bughunt_r31D_test.go |
+| EM-119 | response.go rawBody | BND | From EM-117: a response mail that is one large link (or has an <a> never closed) was read only up to its first line | fixed (high) | internal/emailimport/zz_bughunt_r32A_test.go |
+| EM-120 | extract.go cardLines | BND | From EM-117: "Nurse<br>(m/f/d)" split into title and employer; separators in their own cell swapped the fields | fixed (medium) | internal/emailimport/zz_bughunt_r32A_test.go |
+| EM-121 | extract.go fromItems | BND | From EM-116: a greeting right above the posting became its title | fixed (low) | internal/emailimport/zz_bughunt_r32A_test.go |
+| EM-122 | response.go reSoftNo | BND | From EM-113 and EM-114: "kadrolu tam zamanlı değil ... uygun mu?" was a rejection, "feedback was not good" none | fixed (medium) | internal/emailimport/zz_bughunt_r32A_test.go |
+| AP-53 | apply answers.go | BND | "Seyahat engeliniz var mı?" -> "Hayır" was used as the answer to "can you travel?" (also shifts, relocation) | fixed (medium) | zz_bughunt_r32B_test.go in internal/apply |
+| AP-54 | apply answers.go | BND | The last or present salary was given as the expected one | fixed (medium) | zz_bughunt_r32B_test.go in internal/apply |
+| AP-55 | apply answers.go | BND | "Haftada kaç gün müsaitsiniz?" and interview times got the start date answer | fixed (low) | zz_bughunt_r32B_test.go in internal/apply |
+| AP-56 | apply answers.go matchBank | CONTRACT | With both languages in the answer bank an English form could get the Turkish answer | fixed (medium) | zz_bughunt_r32B_test.go in internal/apply |
+| AP-57 | apply answers.go, profile normalize.go | BND | A forklift licence alone answered "Yes, I hold a driving licence"; "B sınıfı sınıfı" | fixed (medium) | zz_bughunt_r32B_test.go in internal/apply and internal/profile |
+| AP-58 | apply answers.go, generate.go | STATE | A start date in the past was still offered in forms and letters | fixed (medium) | zz_bughunt_r32B_test.go in internal/apply |
+| AP-59 | apply validate.go hasInflation | BND | "Satış Uzmanı" and "yönetiyorum" did not support "expert" and "Managed" | fixed (low) | zz_bughunt_r32B_test.go in internal/apply |
+| PR-13 | profile translate.go | CONTRACT | One-word skills ("Muhasebe") counted as technology names: never offered for translation, Turkish on the English CV | fixed (medium) | zz_bughunt_r32B_test.go in internal/profile |
+| AP-60 | apply lexicon.go IsBuiltinTech | CONTRACT | "Excel" and "SAP" always counted as not translated | fixed (low) | zz_bughunt_r32B_test.go in internal/apply |
+| IS-2 | insights skills.go | CONTRACT | A skill with a translation was "missing" for postings in the other language | fixed (medium) | zz_bughunt_r32B_test.go in internal/insights |
+| MT-48 | roles.go | BND | Common titles in a wrong category (Güvenlik Personeli, Acil Tıp Teknisyeni, Müşteri Danışmanı, Shop Assistant ...), so the role filter hid them | fixed (medium) | zz_bughunt_r32B_test.go in internal/roles; 531 titles compared |
+| IV-7 | interview.go Feedback | BND | "In 5 years" was an unsupported number in the answer to a question about 5 years | fixed (low) | zz_bughunt_r32B_test.go in internal/interview |
+| FE-115 | lib/stage.ts | STATE | The interface derived the career stage in another way than profile.Stage: new graduates had no programmes screen, some employed people the student one | fixed (medium) | real app in server mode, before and after; 8 profiles |
+| FE-116 | lib/format.ts, JobDetail, ApplicationsPage, TrackingBox | BND | East of Turkey a deadline without a time was shown one day late | fixed (low) | real app in server mode, before and after |
+| FE-117 | lib/format.ts relativeTime | BND | "dün" for the day before yesterday: rounded periods of 24 hours | fixed (low) | real app in server mode, before and after |
+| FE-118 | fields.tsx NumberInput, MatchSettings, AutopilotSection, ProviderForm | ERR | A decimal in a whole-number field: save refused with a raw JSON error | fixed (low) | real app in server mode, before and after; autopilot and provider form by reading |
+| FE-119 | fields.tsx TagsInput | STATE | Save stayed disabled until the list field lost focus | fixed (low) | real app in server mode, before and after |
+| FE-120 | CommandPalette.tsx | BND | Arrow down while jobs were loading left no row selected | fixed (low) | real app in server mode, before and after |
+| ST-48 | store migrations 1239, 1240 | STATE | From ST-47: 1239 cleaned the names but not the search index, "R&D" and "H&M" found none of the older jobs | fixed (medium) | zz_bughunt_r32C_test.go in internal/store |
+| PL-13 | pipeline.go process, match engine.go rerank | ERR | Database locked by another program when an answer arrived: the item stayed "running", progress never ended and the autopilot waited until a restart | fixed (medium) | zz_bughunt_r32C_test.go in services |
+| ST-49 | store llmstore.go claim | STATE | A retry saved while the clock was ahead waited until that date | fixed (low) | zz_bughunt_r32C_test.go in internal/store |
+| PG-16 | programs check.go Run | STATE | A check saved with a future date stopped further checks (class of CO-35) | fixed (low) | zz_bughunt_r32C_test.go in internal/programs |
+| LM-15 | llm manager.go get | ERR | Any failed database read was "provider not found", a permanent error | fixed (low) | zz_bughunt_r32C_test.go in services |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -887,6 +914,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 29 | round 28 diff (231 mails, 175 filter strings, 60 pay and 48 fee texts against main and round 27), autopilot, llm, backup, remind, main.go; CV import, PDF and DOCX readers, apply, interview, programs; inbox, profile, settings, programs, wizard, palette | 37 | 36 | 0 (1 open, low) | 2 high (1 from round 28), 16 medium | 4 reviewers + main |
 | 30 | round 29 diff (261 mails, 136 filter strings, 40 pay and 46 fee texts; about 40 PDFs), all source adapters, collect, youthall, programme list; store lists, insights, quality scan, tracker, update; whole journeys in the real app; PT-11 | 23 | 23 | 0 | 3 high (1 from rounds 28 and 29), 9 medium | 4 reviewers + main |
 | 31 | round 30 diff (mail rules on 400 fresh mails, 100 of them blind: 0 wrong states; PDF walker with 25 new files and fuzzing), alert mails, import by link, upgrade from v0.9.2, macOS and Windows code read; 13 whole journeys in the real app with a fake provider and mailbox | 21 | 21 | 0 | 0 high, 10 medium | 4 reviewers + main |
+| 32 | round 31 diff (109 response mails, 32 alerts, 147 PDFs, old against new); application answers, validator, roles, insights, interview, programmes; concurrency, restarts, broken database, 20,000 and 50,000 jobs; screens in Turkish in three time zones | 27 | 27 | 0 | 1 high, 13 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.

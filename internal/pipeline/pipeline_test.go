@@ -204,6 +204,8 @@ func TestPipeline_ExtractsAndAppliesWithoutOverwritingUserEdits(t *testing.T) {
 	if j.FieldSrc["employment_type"] != "llm" {
 		t.Errorf("fieldSrc = %v", j.FieldSrc)
 	}
+	// The job is saved before the queue item is closed and the last event is sent.
+	waitFor(t, "last progress event", func() bool { mu.Lock(); defer mu.Unlock(); return len(events) > 0 && !events[len(events)-1].Active })
 	mu.Lock()
 	snapshot := append([]model.PipelineProgress(nil), events...)
 	mu.Unlock()

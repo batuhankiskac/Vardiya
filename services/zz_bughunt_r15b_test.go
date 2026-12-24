@@ -770,6 +770,7 @@ func TestBughuntR15BChaos(t *testing.T) {
 		notes := make([]string, 41)
 		states := make([]model.UserState, 41)
 		var opsN atomic.Int64
+		var merging sync.Mutex // a merge undone during the export would look like a lost row
 		actor := func(id int, f func(r *rand.Rand)) {
 			r := rand.New(rand.NewSource(rnd.Int63()))
 			wg.Add(1)
@@ -810,6 +811,8 @@ func TestBughuntR15BChaos(t *testing.T) {
 		}
 		actor(3, func(r *rand.Rand) {
 			a, c := int64(21+r.Intn(20)), int64(21+r.Intn(20))
+			merging.Lock()
+			defer merging.Unlock()
 			if r.Intn(2) == 0 {
 				check("merge", w.qual.Merge(bg, a, c))
 			} else {
@@ -847,11 +850,13 @@ func TestBughuntR15BChaos(t *testing.T) {
 				_ = w.st.DB().QueryRow(`SELECT COUNT(*) FROM job_merges`).Scan(&n)
 				return n
 			}
+			merging.Lock()
 			hidden := merged() // merged copies are not in the CSV
 			n, err := w.st.JobsCSV(bg, io.Discard)
+			merging.Unlock()
 			check("csv", err)
-			if err == nil && n+hidden+merged() < 40 {
-				t.Errorf("seed %d: csv %d rows", seed, n)
+			if err == nil && n+hidden < 40 {
+				t.Errorf("seed %d: csv %d rows, %d merged", seed, n, hidden)
 			}
 			if r.Intn(5) == 0 {
 				_, err = backup.Export(bg, w.st.DB(), w.dir, "t", filepath.Join(w.dir, "x.zip"))
