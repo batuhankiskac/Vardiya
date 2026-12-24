@@ -390,8 +390,6 @@ func (m *Manager) check(text string, schema json.RawMessage, t Task) (json.RawMe
 	return raw, nil
 }
 
-// clip shortens s to at most n runes.
-
 // call performs one logical provider call with concurrency limiting,
 // retries and usage logging. Every attempt is logged.
 func (m *Manager) call(ctx context.Context, e *entry, t Task, req Request) (Response, error) {

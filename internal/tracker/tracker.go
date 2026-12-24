@@ -34,8 +34,6 @@ func ItemTime(it model.DeadlineItem, loc *time.Location) time.Time {
 	return at.In(loc)
 }
 
-// dayStart returns local midnight of t's calendar day.
-
 // Items builds the deadline/next-action entries for tracked jobs. Deadlines
 // only matter while the application is still open (new/saved/preparing);
 // next actions count for every job that is not hidden or rejected.

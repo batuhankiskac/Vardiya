@@ -68,17 +68,14 @@ import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/
 
 `)
 
-	// contract.SeniorityLevels — the closed seniority set, best to worst.
 	w.WriteString("/** contract.SeniorityLevels (internal/contract/contract.go), best to worst. */\n")
 	fmt.Fprintf(w, "export const seniorityOrder = %s as const;\n", tsStrings(contract.SeniorityLevels))
 	w.WriteString("export type SeniorityLevel = (typeof seniorityOrder)[number];\n\n")
 
-	// roles.All — the valid role categories.
 	w.WriteString("/** roles.All (internal/roles/roles.go): the valid role categories (legacy \"business\" excluded). */\n")
 	fmt.Fprintf(w, "export const roleCategories = %s as const;\n", tsStrings(roles.All))
 	w.WriteString("export type RoleCategory = (typeof roleCategories)[number];\n\n")
 
-	// Aggregator sources: every ATS const whose Kind() is KindAggregator.
 	aggregators, err := aggregatorATSValues()
 	if err != nil {
 		return err
@@ -86,11 +83,9 @@ import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/
 	w.WriteString("/** model.ATS values whose Kind() is KindAggregator (internal/model/model.go); declarative \"x-\" ids are dynamic and not listed. */\n")
 	fmt.Fprintf(w, "export const aggregatorSources: readonly string[] = %s;\n\n", tsStrings(aggregators))
 
-	// model.DeclPrefix — the prefix of declarative (YAML-defined) source ids.
 	w.WriteString("/** model.DeclPrefix: the prefix of every declarative (YAML-defined) source id. */\n")
 	fmt.Fprintf(w, "export const declPrefix = %s;\n\n", strconv.Quote(model.DeclPrefix))
 
-	// model.EndOfDay's time-of-day suffix in model.TimeFormat, computed from Go.
 	stamp := model.FormatTime(model.EndOfDay(time.Date(2000, 1, 2, 12, 0, 0, 0, time.UTC)))
 	if len(stamp) <= len("2000-01-02") || stamp[:len("2000-01-02")] != "2000-01-02" {
 		return fmt.Errorf("unexpected model.EndOfDay output %q", stamp)
@@ -98,8 +93,6 @@ import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/
 	w.WriteString("/** The time-of-day suffix of a date-only deadline stored by model.EndOfDay (23:59:59 Turkish time) in model.TimeFormat. */\n")
 	fmt.Fprintf(w, "export const endOfDaySuffix = %s;\n\n", strconv.Quote(stamp[len("2000-01-02"):]))
 
-	// profile.WantedSeniority's per-stage defaults, by running the Go rule on
-	// synthetic profiles whose only fact is the explicit career stage.
 	w.WriteString("/** profile.WantedSeniority's default per career stage, computed by executing the Go rule (internal/profile/stage.go). */\n")
 	w.WriteString("export const stageSeniorityDefaults: Record<string, readonly string[]> = {\n")
 	for _, stage := range []string{profile.StageStudent, profile.StageNewGrad, profile.StageExperienced, profile.StageCareerChange} {
@@ -109,7 +102,6 @@ import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/
 	}
 	w.WriteString("};\n\n")
 
-	// model.JobFilter: every field with its Go zero value, by reflection.
 	fields, err := jobFilterFields()
 	if err != nil {
 		return err

@@ -104,8 +104,6 @@ type Tracking struct {
 // program starts reminding.
 const DefaultLeadDays = 14
 
-// dayStart returns local midnight of t's calendar day.
-
 // parseDate parses a window date in loc; "" or garbage yields the zero time.
 func parseDate(s string, loc *time.Location) time.Time {
 	t, err := time.ParseInLocation(DateLayout, s, loc)

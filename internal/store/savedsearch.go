@@ -51,7 +51,7 @@ func NormalizeFilter(f model.JobFilter) model.JobFilter {
 }
 
 // SavedSearchFilterRow is one stored view's raw filter JSON, for the startup
-// legacy rewrite (services.MigrateLegacySavedSearches).
+// legacy rewrite (startup.MigrateLegacySavedSearches).
 type SavedSearchFilterRow struct {
 	ID     int64
 	Filter string
@@ -84,14 +84,6 @@ func (s *Store) RewriteSavedSearchFilter(ctx context.Context, id int64, raw stri
 	_, err := s.db.ExecContext(ctx, `UPDATE saved_searches SET filter = ? WHERE id = ?`, raw, id)
 	return err
 }
-
-// migrateLegacySavedSearches used to rewrite stored filters naming the legacy
-// "business" category here, inside Open. FAZ 6C moved it out of the store:
-// services.MigrateLegacySavedSearches runs it at startup (main.go and the cmd
-// tools call it right after Open), because the expansion is a domain rule
-// (internal/roles) the store must not import. The raw read/rewrite data
-// methods it needs are SavedSearchFiltersLike and RewriteSavedSearchFilter
-// above.
 
 // CreateSavedSearch stores a filter under a name. The view starts as "viewed
 // now", so it opens with no "new" badge.

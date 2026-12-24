@@ -88,7 +88,7 @@ func URIPath(p string) string {
 // Open runs the SQL migrations only. The Go-side startup steps that used to
 // run here — the legacy saved-search rewrite — moved out of the store in FAZ
 // 6C (they need domain packages the store must not import); main.go and the
-// cmd tools call services.MigrateLegacySavedSearches right after Open.
+// cmd tools call startup.MigrateLegacySavedSearches right after Open.
 func Open(path string) (*Store, error) {
 	dsn := "file:" + URIPath(path) + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)"
 	if path != ":memory:" {
