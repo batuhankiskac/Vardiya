@@ -225,7 +225,9 @@ func cityParts(c, home string) []string {
 	if len(parts) < 2 {
 		return out
 	}
-	region := !strings.Contains(c, "/") && (city != "" || !turkish) // what follows the city by a comma
+	// What follows the city is no other wanted place: a region, or a note in
+	// brackets ("İstanbul (hibrit)"). A list ("İstanbul, Yalova") is.
+	region := !strings.ContainsAny(c, "/;|") && (!turkish || city != "" && strings.Contains(c, "("))
 	first := true
 	for _, p := range parts {
 		name, country := collect.ResolvePlace(p, "", "")
