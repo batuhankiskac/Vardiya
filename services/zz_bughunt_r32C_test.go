@@ -501,7 +501,7 @@ func r32Life(t *testing.T, seed int64) {
 			// phone and the active variant survive too.
 			w.is = r32State{phone: w.is.phone, variant: w.is.variant}.clone()
 		case "idle":
-			r15Wait(t, 30*time.Second, fmt.Sprintf("seed %d idle", seed), w.quiet)
+			w.settle(t, 30*time.Second, fmt.Sprintf("seed %d idle", seed))
 			time.Sleep(60 * time.Millisecond)
 			w.verify(fmt.Sprintf("start %d idle", start))
 			w.cancel()
@@ -515,7 +515,7 @@ func r32Life(t *testing.T, seed int64) {
 		w.open()
 		if end != "reset" {
 			w.start(t)
-			r15Wait(t, 30*time.Second, fmt.Sprintf("seed %d idle after %s", seed, end), w.quiet)
+			w.settle(t, 30*time.Second, fmt.Sprintf("seed %d idle after %s", seed, end))
 			time.Sleep(60 * time.Millisecond)
 			w.verify(fmt.Sprintf("start %d after %s", start, end))
 			w.cancel()

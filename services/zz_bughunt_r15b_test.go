@@ -697,6 +697,20 @@ func (w *r15World) quiet() bool {
 	return err == nil && pend+run == 0 && !w.eng.Active() && !w.coll.Progress().Running && !w.ap.Running()
 }
 
+// settle waits until nothing has run for a while. One quiet moment is not the
+// end: when a fetch run is over, AfterRun still starts the autopilot, which
+// queues new work. A stuck item is never quiet and runs into the timeout.
+func (w *r15World) settle(t testing.TB, d time.Duration, what string) bool {
+	t.Helper()
+	busy := time.Now()
+	return r15Wait(t, d, what, func() bool {
+		if !w.quiet() {
+			busy = time.Now()
+		}
+		return time.Since(busy) > 250*time.Millisecond
+	})
+}
+
 func (w *r15World) invariants(t testing.TB, seed int64) {
 	bg := context.Background()
 	q := func(s string, a ...any) (n int) {
@@ -906,11 +920,10 @@ func TestBughuntR15BChaos(t *testing.T) {
 			w = w2
 			t.Cleanup(func() { w2.cancel(); w2.st.Close() })
 		}
-		if !r15Wait(t, 30*time.Second, fmt.Sprintf("seed %d: idle", seed), w.quiet) {
+		if !w.settle(t, 30*time.Second, fmt.Sprintf("seed %d: idle", seed)) {
 			p, r, d, f, _ := w.st.QueueCounts(bg, "")
 			t.Logf("queue %d %d %d %d active=%v", p, r, d, f, w.eng.Active())
 		}
-		time.Sleep(60 * time.Millisecond)
 		for id := 1; id <= 20; id++ {
 			j, err := w.jobs.GetJob(bg, int64(id))
 			if err != nil {
@@ -976,8 +989,7 @@ func TestBughuntR15BSettingsDuringWork(t *testing.T) {
 			if err := change(w); err != nil {
 				t.Fatal(err)
 			}
-			r15Wait(t, 20*time.Second, "idle", w.quiet)
-			time.Sleep(30 * time.Millisecond)
+			w.settle(t, 20*time.Second, "idle")
 			w.invariants(t, 0)
 			p := w.pipeSvc.Progress(bg)
 			t.Logf("%s: %+v; answers %d/%d", name, p, w.prov.count("job_extraction"), w.prov.count("job_match"))
@@ -1048,8 +1060,7 @@ func TestBughuntR15BRandomQuit(t *testing.T) {
 			w = r15Open(t, w.dir, srv, w.prov, 2)
 			w.start(t)
 		}
-		r15Wait(t, 20*time.Second, fmt.Sprintf("seed %d idle", seed), w.quiet)
-		time.Sleep(30 * time.Millisecond)
+		w.settle(t, 20*time.Second, fmt.Sprintf("seed %d idle", seed))
 		w.invariants(t, seed)
 		var done int
 		_ = w.st.DB().QueryRow(`SELECT COUNT(*) FROM jobs WHERE extraction_status='done'`).Scan(&done)
@@ -1109,19 +1120,19 @@ func TestBughuntR15BDoubleCalls(t *testing.T) {
 	}
 	ids := []int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
 	twice("extract", func() error { _, err := w.pipeSvc.ExtractJobs(bg, ids, false); return err })
-	r15Wait(t, 10*time.Second, "idle", w.quiet)
+	w.settle(t, 10*time.Second, "idle")
 	if n := w.prov.count("job_extraction"); n != 10 {
 		t.Errorf("10 jobs, %d extraction answers", n)
 	}
 	twice("match", func() error { return w.matchSvc.Start(bg, ids, true, false) })
-	r15Wait(t, 10*time.Second, "idle", w.quiet)
+	w.settle(t, 10*time.Second, "idle")
 	if n := w.prov.count("job_match"); n != 10 {
 		t.Errorf("10 jobs, %d match answers", n)
 	}
 	twice("fetch", w.src.FetchAll)
-	r15Wait(t, 10*time.Second, "idle", w.quiet)
+	w.settle(t, 10*time.Second, "idle")
 	twice("fetch company", func() error { return w.src.FetchCompany("co0") })
-	r15Wait(t, 10*time.Second, "idle", w.quiet)
+	w.settle(t, 10*time.Second, "idle")
 	if n := twice("add company", func() error { _, err := w.src.AddCompany(bg, "Örnek Ltd", model.ATSLever, "ornekltd", ""); return err }); n != 1 {
 		t.Errorf("company added %d times", n)
 	}
