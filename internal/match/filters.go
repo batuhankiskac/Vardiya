@@ -231,8 +231,8 @@ func cityParts(c, home string) []string {
 	first := true
 	for _, p := range parts {
 		name, country := collect.ResolvePlace(p, "", "")
-		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && country != "" {
-			continue // "DE", the centre of any province, a country
+		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && (country != "" || collect.ClassifyRemote("", p, "") != model.RemoteUnknown) {
+			continue // "DE", the centre of any province, a country, "hibrit"
 		}
 		if first || name != "" || !region {
 			out = append(out, p)

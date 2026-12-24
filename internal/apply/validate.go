@@ -463,7 +463,7 @@ var (
 	// "3PL", "2FA", "1on1" and "2nd" are no quantities; "50TL" is one.
 	reNameSuffix   = regexp.MustCompile(`^(?:\p{Lu}{2,3}|on|st|nd|rd|th)$`)
 	reUnit         = regexp.MustCompile(`(?i)^(?:tl|try|usd|eur|gbp|kg|gr|mg|lt|ml|km|cm|mm|m2|gb|mb|tb|kb|ms|sn|dk|kw|kwh|mw|db|hz|khz|mhz|ghz|adet|bin|milyon)$`)
-	reDigitSuffix  = regexp.MustCompile(`(\d)['’]\p{L}+`) // "2024'ten"
+	reNameEnding   = regexp.MustCompile(`([\p{L}\d])['’]\p{L}+`) // "2024'ten", "Bilkent'ten"
 	reGluedUnit    = regexp.MustCompile(`(^|[\s(~+-])(\d[\d.,]*)(\p{L}{2,})`)
 	reYuzde        = regexp.MustCompile(`(?i)\by[üu]zde\s+(\d)`)
 	rePercent      = regexp.MustCompile(`(?i)(\d)\s*(?:percent|per cent)\b`)
@@ -490,7 +490,7 @@ func percentSigns(s string) string {
 // letters ("C++98", "HTTP/1.1", "3D", "S3") are part of a name, not a claim.
 func numbersIn(s string) []number {
 	out, rest := digitNumbers(s)
-	words, _ := wordNumbers(reDigitSuffix.ReplaceAllString(rest, "$1"))
+	words, _ := wordNumbers(reNameEnding.ReplaceAllString(rest, "$1"))
 	return append(out, words...)
 }
 
