@@ -449,7 +449,7 @@ func r32Life(t *testing.T, seed int64) {
 		})
 		actor(func(r *rand.Rand) {
 			_, err := w.ap.Run(w.ctx, "tick")
-			if w.ctx.Err() == nil {
+			if w.ctx.Err() == nil && !errors.Is(err, context.Canceled) { // the match actor cancels its scoring now and then; Loop ignores that too
 				w.check("autopilot", err)
 			}
 		})

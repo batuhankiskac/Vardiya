@@ -23,7 +23,7 @@ func TestCalendarEventsJobsAndPrograms(t *testing.T) {
 
 	now := time.Now()
 	id := serviceJob(t, st, "acme", "Acme", "Stajyer", model.StateSaved)
-	deadline := model.FormatTime(time.Date(now.Year(), now.Month(), now.Day()+2, 0, 0, 0, 0, time.UTC))
+	deadline := model.FormatTime(time.Date(now.Year(), now.Month(), now.Day()+2, 0, 0, 0, 0, time.Local)) // midnight on the user's clock = a date without a time
 	actionAt := model.FormatTime(now.Add(5 * time.Hour))
 	if err := st.SaveTracking(ctx, id, model.TrackingUpdate{
 		NextAction: "Mülakat", NextActionAt: actionAt, DeadlineAt: deadline,
