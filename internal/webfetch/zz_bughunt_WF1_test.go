@@ -7,16 +7,27 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/batuhankiskac/vardiya/internal/collect"
 )
+
+// wf1Client is a minimal sources.Doer that accepts a redirect policy, the
+// same contract collect.PoliteClient implements. The test deliberately does
+// NOT build the client through collect.NewPoliteClient: this file is an
+// in-package webfetch test, and importing collect here would make collect
+// unable to import webfetch (test import cycle) — the cycle FAZ 6A broke at
+// the root. The production wiring (polite client + this policy + the dial
+// guard, all installed inside collect now) is covered by collect's WF-5 test.
+type wf1Client struct{ *http.Client }
+
+func (c *wf1Client) SetRedirectPolicy(p func(*http.Request, []*http.Request) error) {
+	c.CheckRedirect = p
+}
 
 // WF-1: a page whose robots.txt allows fetching must not be able to 302 the
 // production client to a different host whose robots.txt disallows everything
 // (or which is an internal address). The redirect target's robots.txt must be
 // re-checked (or the cross-host redirect refused) before its content is
-// returned. Uses the exact production wiring from main.go:
-// collect.NewPoliteClient -> webfetch.New.
+// returned. Exercises the production wiring shape: a client that accepts a
+// redirect policy -> webfetch.New installs the per-hop policy on it.
 func TestBughuntWF1(t *testing.T) {
 	// "Internal" host: robots.txt disallows everything; /secret holds data that
 	// must never reach the app.
@@ -46,7 +57,7 @@ func TestBughuntWF1(t *testing.T) {
 	}))
 	defer public.Close()
 
-	client := collect.NewPoliteClient(time.Millisecond, nil, 5*time.Second)
+	client := &wf1Client{&http.Client{Timeout: 5 * time.Second}}
 	f := New(client)
 
 	pg, err := f.FetchPage(context.Background(), public.URL+"/page")

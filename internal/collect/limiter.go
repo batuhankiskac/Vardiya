@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/webfetch"
 )
 
 // maxRetryAfter caps how long one request waits for a 429 Retry-After. A
@@ -138,33 +140,53 @@ func parseRetryAfter(v string, now time.Time) (time.Duration, bool) {
 	return 0, false
 }
 
-// NewPoliteClient returns the production HTTP client: per-host rate limit
-// (perHost overrides minInterval) and the Vardiya User-Agent on every request.
-func NewPoliteClient(minInterval time.Duration, perHost map[string]time.Duration, timeout time.Duration) *PoliteClient {
-	return &PoliteClient{
-		http:      &http.Client{Timeout: timeout},
+// newPoliteClient builds the HTTP client collect fetches with: per-host rate
+// limit (perHost overrides minInterval), the Vardiya User-Agent on every
+// request and 429 backoff. Unless allowNonPublic is set, the client also
+// carries both SSRF defenses, installed directly here now that collect can
+// import webfetch (the in-package test import cycle that forced the old
+// main.go setter wiring is broken):
+//   - webfetch.PublicTransport(): the dial-time guard that refuses to dial
+//     non-public addresses (loopback, private, link-local, CGNAT), closing
+//     the DNS-rebinding window;
+//   - webfetch's per-hop redirect policy: every redirect hop is re-validated
+//     (public http(s) URL + the target host's robots.txt). webfetch.New
+//     installs it because politeClient implements redirectPolicySetter; the
+//     Fetcher itself is discarded, only its redirect hook stays on the client.
+//
+// allowNonPublic skips both defenses and returns the bare polite client. It
+// exists only for tests and local dev tools that must fetch loopback/httptest
+// servers (Options.AllowNonPublic); production wiring never sets it.
+func newPoliteClient(minInterval time.Duration, perHost map[string]time.Duration, timeout time.Duration, allowNonPublic bool) *politeClient {
+	hc := &http.Client{Timeout: timeout}
+	pc := &politeClient{
+		http:      hc,
 		limiter:   NewHostLimiter(minInterval, perHost),
 		userAgent: UserAgent,
 	}
+	if allowNonPublic {
+		return pc
+	}
+	hc.Transport = webfetch.PublicTransport()
+	_ = webfetch.New(pc)
+	return pc
+}
+
+// NewPoliteClient returns the production HTTP client: per-host rate limit,
+// the Vardiya User-Agent, 429 backoff, the SSRF dial guard and the per-hop
+// redirect policy — all installed at construction, no setter wiring needed.
+func NewPoliteClient(minInterval time.Duration, perHost map[string]time.Duration, timeout time.Duration) *PoliteClient {
+	return newPoliteClient(minInterval, perHost, timeout, false)
 }
 
 // SetRedirectPolicy installs p as the underlying http.Client's CheckRedirect
 // hook, so a consumer (webfetch.Fetcher) can re-validate every redirect hop
 // (target URL safety + robots.txt) instead of blindly following redirects.
-// It must be called before the client serves requests.
+// This is the interface webfetch.New uses to install its policy; collect
+// installs the policy itself in newPoliteClient. It must be called before
+// the client serves requests.
 func (c *politeClient) SetRedirectPolicy(p func(req *http.Request, via []*http.Request) error) {
 	c.http.CheckRedirect = p
-}
-
-// SetTransport installs rt as the underlying http.Client's Transport, so the
-// composition root can put cross-cutting dial-time behavior on the production
-// client (main.go installs webfetch.PublicTransport(), whose DialContext
-// refuses non-public addresses, closing the DNS-rebinding window). collect
-// cannot import webfetch itself (webfetch's in-package tests import collect,
-// so the import would be a test cycle), hence the setter. It must be called
-// before the client serves requests.
-func (c *politeClient) SetTransport(rt http.RoundTripper) {
-	c.http.Transport = rt
 }
 
 // PoliteClient is the exported name of the rate-limited client.

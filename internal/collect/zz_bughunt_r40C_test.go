@@ -708,7 +708,11 @@ func r40Run(t *testing.T, b *r40Board, seed int64) {
 	if err := st.SyncCompanies(ctx, []model.Company{{Slug: "src", Name: "Kaynak", ATS: b.ats, Board: "b"}}); err != nil {
 		t.Fatal(err)
 	}
-	c := New(st, sources.Registry{b.ats: b.registry(srv.URL)}, Options{MinInterval: time.Nanosecond, HostInterval: map[string]time.Duration{}, Timeout: time.Second, Now: func() time.Time { return now }})
+	// AllowNonPublic: this test fetches a loopback httptest server through the
+	// collector's default client and relies on the bare client's behavior
+	// (blind redirect following, 429 retry) — the SSRF guard and the per-hop
+	// redirect policy would refuse loopback by design. See Options.AllowNonPublic.
+	c := New(st, sources.Registry{b.ats: b.registry(srv.URL)}, Options{MinInterval: time.Nanosecond, HostInterval: map[string]time.Duration{}, Timeout: time.Second, AllowNonPublic: true, Now: func() time.Time { return now }})
 
 	n := 0
 	used := map[string]bool{}
@@ -929,7 +933,7 @@ func TestBughuntR40CCancel(t *testing.T) {
 				}
 				defer st.Close()
 				_ = st.SyncCompanies(context.Background(), []model.Company{{Slug: "src", Name: "Kaynak", ATS: b.ats, Board: "b"}})
-				c := New(st, sources.Registry{b.ats: b.registry(srv.URL)}, Options{MinInterval: time.Millisecond, HostInterval: map[string]time.Duration{}})
+				c := New(st, sources.Registry{b.ats: b.registry(srv.URL)}, Options{MinInterval: time.Millisecond, HostInterval: map[string]time.Duration{}, AllowNonPublic: true})
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
 				site.mu.Lock()
@@ -979,7 +983,7 @@ func TestBughuntR40CSecretCVTownStays(t *testing.T) {
 	if err := st.SyncCompanies(ctx, []model.Company{{Slug: "src", Name: "Kaynak", ATS: b.ats, Board: "b"}}); err != nil {
 		t.Fatal(err)
 	}
-	c := New(st, sources.Registry{b.ats: b.registry(srv.URL)}, Options{MinInterval: time.Nanosecond, HostInterval: map[string]time.Duration{}, Now: func() time.Time { return now }})
+	c := New(st, sources.Registry{b.ats: b.registry(srv.URL)}, Options{MinInterval: time.Nanosecond, HostInterval: map[string]time.Duration{}, AllowNonPublic: true, Now: func() time.Time { return now }})
 	var first string
 	for i := range 2 {
 		if _, err := c.FetchAll(ctx); err != nil {

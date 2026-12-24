@@ -45,6 +45,11 @@ func main() {
 	defer st.Close()
 
 	if *ytPages > 0 {
+		// NewPoliteClient is the production client (rate limit, User-Agent,
+		// SSRF dial guard, per-hop redirect policy) since FAZ 6A. Kept guarded
+		// on purpose: -youthall fetches the real, public youthall.com pages,
+		// so the guard refuses nothing and the tool matches production. The
+		// -extract path below is DB+LLM only and fetches nothing.
 		client := collect.NewPoliteClient(time.Second, map[string]time.Duration{"www.youthall.com": youthall.MinInterval}, 30*time.Second)
 		cr := &youthall.Crawler{Store: st, Fetcher: webfetch.New(client), MaxPages: *ytPages}
 		start := time.Now()

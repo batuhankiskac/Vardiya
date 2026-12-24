@@ -56,6 +56,13 @@ func main() {
 		fail(err)
 	}
 
+	// The default client is the production one: since FAZ 6A it carries the
+	// SSRF dial guard and the per-hop redirect policy, installed inside
+	// collect. That is intentional here too: fetchcheck fetches the real,
+	// public company boards (network required), so the guard refuses nothing
+	// and the tool verifies the same client behavior production runs. Tests
+	// that must fetch loopback/httptest servers opt out via
+	// collect.Options.AllowNonPublic instead.
 	c := collect.New(st, sources.DefaultRegistry(), collect.Options{
 		Emit: func(p model.FetchProgress) {
 			if p.Current != "" && p.Running {
@@ -114,6 +121,9 @@ func adhocFetch(spec string) {
 	if !ok {
 		fail(fmt.Errorf("unknown ats %q", ats))
 	}
+	// NewPoliteClient is the production client (rate limit, User-Agent, SSRF
+	// dial guard, per-hop redirect policy); -adhoc fetches a real public
+	// board, so the guard stays on — same reasoning as in main.
 	client := collect.NewPoliteClient(time.Second, map[string]time.Duration{"apply.workable.com": 3 * time.Second}, 30*time.Second)
 	res, err := src.Fetch(context.Background(), client, sources.Request{Company: model.Company{Slug: board, Name: board, ATS: model.ATS(ats), Board: board}})
 	if err != nil {

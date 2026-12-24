@@ -13,7 +13,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -48,16 +47,15 @@ type Options struct {
 	HostInterval map[string]time.Duration // per-host overrides
 	Timeout      time.Duration            // per HTTP request (default 30s)
 	Client       sources.Doer             // override the HTTP client (tests)
-	// ClientHook, if non-nil, is called with the default HTTP client right
-	// after New builds it (only when Client is nil) and before any fetch.
-	// The composition root uses it to attach cross-cutting behavior to the
-	// collector's own client: main.go installs webfetch's per-hop redirect
-	// policy (every redirect hop re-validated as a public URL plus the target
-	// host's robots.txt) this way, because the default client is built here
-	// and would otherwise never pass through webfetch.New.
-	ClientHook func(sources.Doer)
-	Emit       func(model.FetchProgress)
-	Now        func() time.Time
+	// AllowNonPublic builds the default client WITHOUT the SSRF dial guard and
+	// WITHOUT webfetch's per-hop redirect policy (the bare polite client), so
+	// loopback, private and link-local addresses can be fetched again. It
+	// exists for tests and local dev tools that fetch httptest/loopback
+	// servers; production wiring never sets it — doing so re-opens the
+	// SSRF/DNS-rebinding window the guard closes.
+	AllowNonPublic bool
+	Emit           func(model.FetchProgress)
+	Now            func() time.Time
 }
 
 // AdjustFunc may rewrite a company right before it is fetched (the services
@@ -109,15 +107,9 @@ func New(st *store.Store, reg sources.Registry, o Options) *Collector {
 	}
 	client := o.Client
 	if client == nil {
-		pc := &politeClient{
-			http:      &http.Client{Timeout: o.Timeout},
-			limiter:   NewHostLimiter(o.MinInterval, o.HostInterval),
-			userAgent: UserAgent,
-		}
-		if o.ClientHook != nil {
-			o.ClientHook(pc)
-		}
-		client = pc
+		// The default client carries the SSRF defenses (dial guard + per-hop
+		// redirect policy) unless AllowNonPublic opts out for loopback tests.
+		client = newPoliteClient(o.MinInterval, o.HostInterval, o.Timeout, o.AllowNonPublic)
 	}
 	return &Collector{store: st, sources: reg, client: client, workers: o.Workers, emit: o.Emit, now: o.Now}
 }

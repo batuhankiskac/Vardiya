@@ -161,34 +161,24 @@ func main() {
 
 	registry := sources.DefaultRegistry()
 	declared.Register(registry)
+	// The collector's own client is built inside collect.New with both SSRF
+	// defenses already installed (webfetch's dial-time public-address guard
+	// and per-hop redirect policy) — no wiring needed here since FAZ 6A
+	// broke the test import cycle that used to force the setter injection.
 	collector := collect.New(st, registry, collect.Options{
 		Emit: func(p model.FetchProgress) {
 			if app != nil {
 				app.Event.Emit(services.EventCollectProgress, p)
 			}
 		},
-		// WF-5: the collector's own client (built inside collect.New) gets the
-		// same per-hop redirect policy as pageClient below. webfetch.New
-		// installs a CheckRedirect that re-validates every redirect hop
-		// (public http(s) URL + the target host's robots.txt) on clients that
-		// accept a redirect policy (collect.PoliteClient does). Only redirect
-		// hops change: original-URL fetches keep their current behavior (no
-		// robots check, same limiter and User-Agent); the Fetcher returned by
-		// webfetch.New is not used for fetching, only its redirect hook stays
-		// installed on the client.
-		ClientHook: func(d sources.Doer) { _ = webfetch.New(d) },
 	})
 
 	// One polite HTTP client for page fetching (Youthall, "URL ile ekle"):
-	// >= 2 s between requests to youthall.com, 1 s elsewhere.
+	// >= 2 s between requests to youthall.com, 1 s elsewhere. NewPoliteClient
+	// installs the SSRF dial guard and the per-hop redirect policy at
+	// construction; webfetch.New below installs the same policy again with
+	// this Fetcher's own robots cache (same behavior, shared cache).
 	pageClient := collect.NewPoliteClient(time.Second, map[string]time.Duration{"www.youthall.com": youthall.MinInterval}, 30*time.Second)
-	// Dial-time SSRF guard: every connection's address is resolved and
-	// checked at dial time and only public IPs are dialed, closing the DNS
-	// rebinding window that hostname-only URL validation leaves open. Wired
-	// here (not inside collect) because collect cannot import webfetch (test
-	// import cycle); the collector's own client and the cmd dev tools are
-	// deliberately left unguarded this round (residual, see ledger).
-	pageClient.SetTransport(webfetch.PublicTransport())
 	fetcher := webfetch.New(pageClient)
 	yt := &youthall.Crawler{Store: st, Fetcher: fetcher}
 

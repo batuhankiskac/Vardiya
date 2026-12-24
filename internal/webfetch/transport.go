@@ -60,11 +60,9 @@ func (g *dialGuard) DialContext(ctx context.Context, network, addr string) (net.
 // PublicTransport returns an *http.Transport equivalent to
 // http.DefaultTransport except that every connection goes through the
 // dial-time public-address guard (dialGuard), closing the DNS-rebinding
-// window that hostname-only validation leaves open. It is exported so the
-// composition root can install it on the production HTTP clients webfetch
-// fetches with: those clients are built in internal/collect, which cannot
-// import webfetch (webfetch's in-package tests import collect, so the import
-// would be a test cycle), hence wiring happens where both are visible.
+// window that hostname-only validation leaves open. collect installs it on
+// every client it builds (newPoliteClient), so the collector's own client,
+// the page client and the cmd dev tools all carry the guard.
 func PublicTransport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
