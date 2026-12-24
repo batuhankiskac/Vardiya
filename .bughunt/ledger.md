@@ -875,6 +875,37 @@
 | AP-73 | services apply.go RevealFolder | CONTRACT | Windows: "Show in folder" with a space in the path quoted the whole argument | fixed (low) | zz_bughunt_r37D_test.go in internal/procutil; the effect in Explorer not tried |
 | IN-7 | insights company.go, interview.go | STATE | A company whose source is switched off lost its website on the card and in the interview preparation | fixed (low) | zz_bughunt_r37D_test.go in internal/insights and internal/interview |
 | DX-9 | README.md | CONTRACT | The privacy text left out the update check and the mailbox | fixed (low) | docs |
+| EM-137 | services email.go titlesIn | STATE | From EM-131: a tracked title with a place or contract at its end ("... (Remote)") that the mail leaves out: a shorter title of the same employer was moved | fixed (high) | zz_bughunt_r38A_test.go in services |
+| EM-138 | services email.go companyTargets | STATE | From EM-132: one employer under its brand and its legal name ("Acme", "Acme A.Ş."): the wrong job was moved, or none | fixed (high) | zz_bughunt_r38A_test.go in services |
+| EM-139 | services email.go otherWork | STATE | From EM-133: an English mail about a sales job tracked in Turkish was not assigned | fixed (medium) | zz_bughunt_r38A_test.go in services |
+| EM-140 | services email.go checkResponsesOnce | PERF | From EM-131: a scan of all jobs for each matched mail (8.8 s for 200 mails, now 1.6 s) | fixed (low) | measured |
+| ST-54 | store filter.go Places, InboxPage.tsx | CONTRACT | "Fits me" (on by default) compared cities as written: "Köln", "Londra", "Kadıköy / İstanbul" hid the jobs of the own city, and jobs without a city | fixed (high) | zz_bughunt_r38B_test.go in internal/store and services (model of people and postings); one rule for inbox and match since |
+| CO-44 | collect normalize.go ClassifySeniority | BND | "Staff Nurse", "Kitchen Staff" were senior, "Yönetici Adayı" a manager: excluded for beginners (migration 1243) | fixed (high) | zz_bughunt_r38B_test.go in internal/collect and internal/store |
+| FE-136 | InboxPage.tsx fitFields | CONTRACT | No wanted city and "open to remote work": "Fits me" showed remote jobs only | fixed (medium) | zz_bughunt_r38B_test.go in services (copy of the function) |
+| ST-55 | store jobs.go upsertJob | STATE | An opening published again as a new posting kept the deadline and pay of the old one and counted as closed | fixed (medium) | zz_bughunt_r38B_test.go in internal/store; model of the pool in internal/collect |
+| AP-74 | autopilot.go, match engine.go prefilter | BND | A Turkish profile and an English posting of the same work share no word: skipped for good, no pre-score | fixed (medium) | zz_bughunt_r38B_test.go in internal/autopilot and services |
+| CO-45 | collect.go Dedup | BND | Two postings of one opening: the first deadline counted, not the later one | fixed (medium) | zz_bughunt_r38B_test.go in internal/collect |
+| MT-58 | match filters.go checkLocation | BND | A remote job tied to a wanted city abroad was excluded, the on-site one passed | fixed (low) | zz_bughunt_r38B_test.go in services |
+| PR-23 | profile importcv.go | BND | CV import: places and certificates with three letters ("Van", "PMP") were dropped as not proven | fixed (medium) | zz_bughunt_r38C_test.go in internal/profile |
+| PR-24 | profile importcv.go | BND | CV import: dates such as "03/2019" vanished; a job without its end date became the current one | fixed (medium) | zz_bughunt_r38C_test.go in internal/profile |
+| PR-25 | profile importcv.go | CONTRACT | CV import: a month the CV does not state was saved | fixed (low) | zz_bughunt_r38C_test.go in internal/profile |
+| PR-26 | profile importcv.go | STATE | A newer CV of somebody who left a job never closed the entry | fixed (medium) | zz_bughunt_r38C_test.go in internal/profile |
+| AP-75 | apply corpus.go, validate.go, interview.go | BND | True lengths of time ("seven years", "over 10 years") were invented numbers; an interview preparation failed for it | fixed (medium) | zz_bughunt_r38C_test.go in internal/apply and internal/interview |
+| AP-76 | apply validate.go | CONTRACT | An invented spoken language ("fluent in French") had no flag | fixed (medium) | zz_bughunt_r38C_test.go in internal/apply |
+| AP-77 | apply generate.go cleanLine | BND | Bold marks of the model stayed in the CV and the letter | fixed (low) | zz_bughunt_r38C_test.go in internal/apply |
+| AP-78 | apply answers.go | CONTRACT | An expired driving licence was answered with yes | fixed (medium) | zz_bughunt_r38C_test.go in internal/apply |
+| AP-79 | apply validate.go | BND | The greeting "Sayın ... Yetkilileri" was an invented name | fixed (low) | zz_bughunt_r38C_test.go in internal/apply |
+| IV-9 | interview.go Feedback | CONTRACT | The start date, notice period and pay of the profile were "not in your profile" | fixed (low) | by reading |
+| ST-56 | store match.go UnscoredIDs | STATE | After a run without a working provider the jobs were never offered for scoring again | fixed (medium) | zz_bughunt_r38D_test.go in internal/store |
+| FE-137 | dialog.tsx, confirm.tsx, CommandPalette.tsx, Onboarding.tsx (lib/modalFocus.ts) | STATE | Keyboard: the focus did not move into dialogs, left them with Tab and was lost on closing | fixed (medium) | real app, 17 dialogs before and after |
+| MT-59 | match filters.go checkLocation | BND | An on-site job abroad in an unknown city counted as "no city" and was scored | fixed (medium) | zz_bughunt_r38D_test.go in internal/match; model in services extended |
+| CO-46 | collect normalize.go knownCities | BND | "Köln" was unknown | fixed (low) | zz_bughunt_r38D_test.go in internal/collect |
+| FE-138 | toast.tsx, App.tsx | STATE | A message covered the button of the wizard in a narrow window | fixed (low) | real app |
+| FE-139 | useBackgroundToasts.ts | ERR | A failed scoring run said "2 errors" without the reason | fixed (low) | real app |
+| FE-140 | i18n today.ts | CONTRACT | Before scoring, the jobs to be checked were called "filtered out" | fixed (low) | real app |
+| SR-42 | sources decl.go | CONTRACT | An own source without a description got an English note | fixed (low) | zz_bughunt_r38D_test.go in internal/sources |
+| FE-141 | tracker TableView.tsx | CONTRACT | Rows could not be opened with the keyboard | fixed (low) | real app |
+| SR-43 | sources kariyernet, iskur | BND | A date-only deadline is stored as 23:59:00, not as the end of the day (TR-6): east of Turkey the next day. A change alters the keys of reminders | open (low) | by reading |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -1026,6 +1057,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 35 | round 34 diff (5,000 profiles, 21,000 pay lines, old against new); the path of a posting through the model, scoring, cache; which job a mail belongs to, CV import, exports, quality rules; state handling of nearly all frontend files | 20 | 20 | 0 | 2 high, 7 medium | 4 reviewers + main |
 | 36 | round 35 diff (56,000 place texts, old against new); property and model tests (filters, collect, profile, insights, reminders, autopilot, backup, score); upgrade from v0.9.2 and a year of use; 67 random walks through the real app (no bug of their own) | 16 | 16 | 0 | 0 high, 4 medium | 4 reviewers + main |
 | 37 | round 36 diff (457,000 pay texts, 42,000 places, old against new); model of a mailbox and its applications; security of untrusted input and users outside Turkey; code never read completely (services, insights, build and release files, docs) | 18 | 18 | 0 | 3 high, 7 medium | 4 reviewers + main |
+| 38 | round 37 diff (mailbox model with places and legal names); model of people and postings, 25 days of a job pool; model of CVs and packages; whole journeys in the real app, keyboard only | 31 | 30 | 0 | 4 high, 14 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
