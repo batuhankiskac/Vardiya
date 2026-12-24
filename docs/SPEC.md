@@ -272,8 +272,9 @@ dark and light themes.
   clear error. `ProfileService` adds `Variants/CreateVariant/SetActiveVariant/DeleteVariant` and syncs
   `settings.profile.version` to the active variant's `MatchVersion`. `applications.profile_variant` (migration 1003)
   captures the variant loaded at the start of generation/regeneration (never re-read after LLM calls); saves/status
-  updates preserve it. Backups include `profile.active` and valid `profiles/*.yaml` files; restore/reset clears stale
-  variant files.
+  updates preserve it. Backups include `profile.active`, valid `profiles/*.yaml` files and the user's `sources/*.yaml`;
+  restore clears stale variant files and replaces `sources/` when the archive carries one (older archives leave the
+  live sources alone), while reset drops only the database and keeps the profile, the pointer and all variant files.
 - **Sources & Youthall:** SecretCV (robots-respecting category pages only, no query/search pagination, JSON-LD details,
   <=10 details/run, 3s host interval, jsonld provenance recorded in `RawJob.Structured`) and İŞKUR (stateless ASP.NET
   form POST search + public detail, <=10 details, 3s interval, employer hidden → company İŞKUR) adapters; new

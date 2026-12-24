@@ -156,5 +156,16 @@ func (c *politeClient) SetRedirectPolicy(p func(req *http.Request, via []*http.R
 	c.http.CheckRedirect = p
 }
 
+// SetTransport installs rt as the underlying http.Client's Transport, so the
+// composition root can put cross-cutting dial-time behavior on the production
+// client (main.go installs webfetch.PublicTransport(), whose DialContext
+// refuses non-public addresses, closing the DNS-rebinding window). collect
+// cannot import webfetch itself (webfetch's in-package tests import collect,
+// so the import would be a test cycle), hence the setter. It must be called
+// before the client serves requests.
+func (c *politeClient) SetTransport(rt http.RoundTripper) {
+	c.http.Transport = rt
+}
+
 // PoliteClient is the exported name of the rate-limited client.
 type PoliteClient = politeClient

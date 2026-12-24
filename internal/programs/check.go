@@ -102,12 +102,18 @@ func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
 	return nil
 }
 
-// notifyOpen sends "Başvurular açık" once per program and year of opening.
+// notifyOpen sends "Başvurular açık" once per opening: the key embeds the day
+// the opening was seen, so a second opening in the same calendar year is
+// announced too (PG-15), while a repeated check of the same opening never
+// notifies again. Both the fresh flip and the retries of a failed or held-back
+// notice derive the day from the same stored changed_at, so they share one key
+// (the tracker Checker's Notified/MarkNotified table provides the
+// de-duplication).
 func (c *Checker) notifyOpen(ctx context.Context, p Program, openedAt, now time.Time) error {
 	if c.Send == nil {
 		return nil
 	}
-	key := fmt.Sprintf("program:live:%d:%d", p.ID, openedAt.Year())
+	key := fmt.Sprintf("program:live:%d:%s", p.ID, openedAt.In(now.Location()).Format(DateLayout))
 	if c.Notified != nil {
 		if done, err := c.Notified(ctx, key); err != nil || done {
 			return err

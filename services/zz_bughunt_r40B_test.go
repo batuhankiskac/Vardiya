@@ -452,6 +452,15 @@ func TestBughuntR40BModel(t *testing.T) {
 	if n := table["one / wrong"]; n*100 > table["one / right"] {
 		t.Errorf("%d mails that a person can place went to the wrong job, %d to the right one", n, table["one / right"])
 	}
+	// EM-142 regression locks (default 20 seeds; measured after the matching
+	// fix: none/unclear wrong 6, wrong and moved 5). A mail that names no job
+	// of the list, or fits two, must not move an application.
+	if n := table["none / wrong"] + table["unclear / wrong"]; n > 8 {
+		t.Errorf("%d mails that name no listed job or fit two went to a wrong job (lock: 8)", n)
+	}
+	if n := table["all / wrong and moved"]; n > 7 {
+		t.Errorf("%d wrong assignments changed an application state (lock: 7)", n)
+	}
 }
 
 // The mail names a job word for word, kept under the longer name of the employer.

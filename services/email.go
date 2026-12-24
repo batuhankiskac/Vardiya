@@ -827,8 +827,23 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 	if len(named) == 1 {
 		return named[0], true, false // open or not: the log shows the job
 	}
-	if len(named) > 0 {
-		matched = named
+	if len(named) > 1 {
+		// The mail fits more than one title (a base form such as "Cook" fits
+		// "Cook (York)" and "Cook (Leeds)"). Only a word-for-word title in
+		// the mail picks a clear winner; which of them is still open does
+		// not resolve the ambiguity — the mail may answer the closed one.
+		if title := textnorm.Key(strings.TrimSpace(resp.Title)); title != "" {
+			var exact []model.ResponseTarget
+			for _, t := range named {
+				if textnorm.Key(t.Title) == title {
+					exact = append(exact, t)
+				}
+			}
+			if len(exact) == 1 {
+				return exact[0], true, false
+			}
+		}
+		return model.ResponseTarget{}, false, true
 	}
 	matched = slices.DeleteFunc(matched, func(t model.ResponseTarget) bool { return !openTarget(t) })
 	if len(matched) == 0 {
@@ -851,7 +866,116 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 	if otherWork(resp, matched[0]) {
 		return model.ResponseTarget{}, false, false
 	}
+	if namesUnrelatedTitle(resp, matched[0]) {
+		return model.ResponseTarget{}, false, false
+	}
 	return matched[0], true, false
+}
+
+// namesUnrelatedTitle reports whether the mail names a position that is plainly
+// not the target's: the named title neither fits the target's title (also in
+// its base form) nor shares a meaningful word with it, and both are written in
+// the same language, so this is not a translated name either. The mail answers
+// an application that is not in the list (EM-142); assigning it here would move
+// another application of the same employer, often in the same field of work.
+// Different languages keep the old behaviour: the mail may name the same job in
+// the other language, which the word overlap cannot see.
+func namesUnrelatedTitle(resp emailimport.Response, t model.ResponseTarget) bool {
+	named := strings.TrimSpace(resp.Title)
+	if named == "" {
+		return false
+	}
+	// A generic wording ("the full time role") is no evidence about which
+	// position the mail means; the rule needs a word that names a job.
+	meaningful := false
+	for _, w := range strings.Fields(textnorm.Key(named)) {
+		if len([]rune(w)) >= 3 && !titleStopWords[w] {
+			meaningful = true
+			break
+		}
+	}
+	if !meaningful {
+		return false
+	}
+	if titleFits(named, t.Title) || titleFits(named, baseTitle(t.Title)) {
+		return false
+	}
+	if meaningfulOverlap(named, t.Title) {
+		return false
+	}
+	return likelyTurkish(named) == likelyTurkish(t.Title)
+}
+
+// titleStopWords are words that say a level or a generic kind of position, not
+// which position it is: their overlap does not make two titles the same job.
+var titleStopWords = map[string]bool{
+	"senior": true, "junior": true, "lead": true, "head": true, "chief": true,
+	"kidemli": true, "bas": true,
+	"manager": true, "mudur": true, "muduru": true, "sorumlu": true, "sorumlusu": true,
+	"sef": true, "sefi": true,
+	"uzman": true, "uzmani": true, "specialist": true, "consultant": true, "danisman": true, "danismani": true,
+	"asistan": true, "asistani": true, "assistant": true,
+	"eleman": true, "elemani": true, "clerk": true, "officer": true,
+	"koordinator": true, "coordinator": true,
+	"temsilci": true, "temsilcisi": true, "representative": true, "advisor": true,
+	"personel": true, "personeli": true, "staff": true,
+	"intern": true, "stajyer": true, "trainee": true, "associate": true,
+	"full": true, "part": true, "time": true, "tam": true, "yari": true, "zamanli": true,
+	"uzaktan": true, "remote": true, "hybrid": true, "hibrit": true,
+	"ve": true, "of": true, "the": true, "and": true, "for": true, "de": true, "da": true,
+	"role": true, "position": true, "job": true, "opening": true, "internship": true,
+	"pozisyon": true, "pozisyonu": true, "ilan": true, "ilani": true, "rol": true, "rolu": true,
+}
+
+// meaningfulOverlap reports whether two titles share a word that says which
+// position it is, not just a level or a generic kind ("Hemşire" in "Klinik
+// Hemşiresi" and "Hemşire"; not "Uzmanı" in every second Turkish title).
+func meaningfulOverlap(a, b string) bool {
+	wb := strings.Fields(textnorm.Key(b))
+	for _, w := range strings.Fields(textnorm.Key(a)) {
+		if len([]rune(w)) < 3 || titleStopWords[w] {
+			continue
+		}
+		if slices.Contains(wb, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// turkishTitleWords are words that mark a title as Turkish; the check runs on
+// whole words after folding, so "asistan" does not mark the English
+// "assistant".
+var turkishTitleWords = map[string]bool{
+	"hemsire": true, "hemsiresi": true, "asci": true, "ascibasi": true, "garson": true,
+	"kasiyer": true, "sofor": true, "kaynakci": true, "elektrikci": true,
+	"teknisyen": true, "teknisyeni": true, "ogretmen": true, "ogretmeni": true,
+	"muhasebe": true, "finans": true, "satis": true, "musteri": true,
+	"depo": true, "lojistik": true, "sehir": true,
+	"danismani": true, "danisman": true, "uzmani": true, "uzman": true,
+	"muduru": true, "mudur": true, "elemani": true, "eleman": true,
+	"analisti": true, "analist": true, "asistani": true, "asistan": true,
+	"sorumlusu": true, "sorumlu": true, "yardimcisi": true, "yardimci": true,
+	"muhendisi": true, "muhendis": true, "gelistirici": true,
+	"bakicisi": true, "bakici": true, "sefi": true,
+	"isi": true, "pozisyonu": true, "ilani": true,
+}
+
+// likelyTurkish reports whether a title looks Turkish rather than English,
+// by its letters or its whole words. It decides only whether a named title
+// may be the same job written in the other language.
+func likelyTurkish(s string) bool {
+	for _, r := range s {
+		if strings.ContainsRune("çğıİöşüÇĞİÖŞÜ", r) {
+			return true
+		}
+	}
+	for _, w := range strings.Fields(textnorm.Fold(s)) {
+		if turkishTitleWords[w] {
+			return true
+		}
+	}
+	return false
 }
 
 // titledTargets returns the targets whose title stands in the mail.

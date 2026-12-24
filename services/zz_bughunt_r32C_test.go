@@ -496,7 +496,10 @@ func r32Life(t *testing.T, seed int64) {
 			if _, err := w.data.ResetDB(bg); err != nil {
 				t.Errorf("seed %d reset: %v", seed, err)
 			}
-			w.is = r32State{phone: ""}.clone() // variants go too, the default profile stays
+			// BK-5: the reset drops only the database. The profile file, the
+			// active variant pointer and the variant files all stay, so the
+			// phone and the active variant survive too.
+			w.is = r32State{phone: w.is.phone, variant: w.is.variant}.clone()
 		case "idle":
 			r15Wait(t, 30*time.Second, fmt.Sprintf("seed %d idle", seed), w.quiet)
 			time.Sleep(60 * time.Millisecond)

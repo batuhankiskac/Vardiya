@@ -7,6 +7,7 @@
 //   - profile.yaml     the master profile, when present
 //   - profile.active   the active variant pointer, when valid
 //   - profiles/*.yaml  named profile variants, when present
+//   - sources/*.yaml   the user's declarative source files, when present
 //   - applications/**  generated application files, when present
 //
 // API keys live in the OS keychain and are not part of the data dir, and the
@@ -51,6 +52,7 @@ const (
 	profileName     = profile.FileName
 	pointerName     = profile.PointerFileName
 	profilesDir     = profile.VariantsDirName
+	sourcesDir      = "sources"
 	appsDir         = "applications"
 	maxPointerBytes = 256
 
@@ -76,6 +78,7 @@ type Manifest struct {
 	CreatedAt     string `json:"createdAt"`
 	HasProfile    bool   `json:"hasProfile"`
 	Applications  int    `json:"applications"` // files under applications/
+	Sources       int    `json:"sources"`      // files under sources/ (0 in older archives)
 	Jobs          int    `json:"jobs"`         // rows in the exported jobs table
 	Bytes         int64  `json:"bytes"`        // archive size on disk (filled by Inspect)
 }
@@ -151,6 +154,40 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 			if err := addFile(zw, entry, filepath.Join(variantsRoot, e.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fail(err)
 			}
+		}
+	}
+	// User declarative sources: the same files the loader reads at startup
+	// (regular, not hidden, .yaml/.yml). Anything else in the folder stays out.
+	sourcesRoot := filepath.Join(dataDir, sourcesDir)
+	if st, err := os.Stat(sourcesRoot); err == nil && st.IsDir() {
+		entries, err := os.ReadDir(sourcesRoot)
+		if err != nil {
+			return fail(err)
+		}
+		for _, e := range entries {
+			if !e.Type().IsRegular() {
+				continue
+			}
+			name := e.Name()
+			if strings.HasPrefix(name, ".") {
+				continue
+			}
+			ext := strings.ToLower(filepath.Ext(name))
+			if ext != ".yaml" && ext != ".yml" {
+				continue
+			}
+			entry := sourcesDir + "/" + name
+			if !safeName(entry) {
+				continue
+			}
+			// A file can be deleted while the backup runs.
+			if err := addFile(zw, entry, filepath.Join(sourcesRoot, name)); err != nil {
+				if errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				return fail(err)
+			}
+			m.Sources++
 		}
 	}
 	root := followLink(filepath.Join(dataDir, appsDir))
@@ -264,6 +301,14 @@ func safeName(name string) bool {
 	}
 	if strings.HasPrefix(name, appsDir+"/") {
 		return !strings.HasSuffix(name, "/")
+	}
+	// User sources: one flat .yaml/.yml file, the same names the loader reads.
+	if rest, ok := strings.CutPrefix(name, sourcesDir+"/"); ok {
+		if rest == "" || strings.Contains(rest, "/") || strings.HasPrefix(rest, ".") {
+			return false
+		}
+		ext := strings.ToLower(path.Ext(rest))
+		return ext == ".yaml" || ext == ".yml"
 	}
 	rest, ok := strings.CutPrefix(name, profilesDir+"/")
 	if !ok || strings.Contains(rest, "/") || strings.HasSuffix(rest, "/") {
@@ -439,8 +484,10 @@ func StageImport(zipPath, dataDir string) (Manifest, error) {
 	return m, nil
 }
 
-// StageReset schedules a database reset for the next launch (profile and
-// applications are kept; active variant state is cleared on apply).
+// StageReset schedules a database reset for the next launch. Only the
+// database is dropped: profile.yaml, the active variant pointer, the named
+// variants and the applications folder all stay (Settings → Veri promises
+// the profile is kept).
 func StageReset(dataDir string) error {
 	stageMu.Lock()
 	defer stageMu.Unlock()
@@ -500,9 +547,8 @@ func ApplyPending(dataDir string) (string, error) {
 		if err := dropDB(); err != nil {
 			return "", err
 		}
-		if err := removeVariants(dataDir); err != nil {
-			return "", err
-		}
+		// BK-5: the reset drops only the database. The profile, profile.active
+		// and profiles/*.yaml are kept, as the reset dialog promises.
 		return "reset", fsx.Remove(flag)
 	}
 
@@ -564,6 +610,17 @@ func ApplyPending(dataDir string) (string, error) {
 			return "", err
 		}
 		if err := fsx.Rename(filepath.Join(pending, appsDir), live); err != nil {
+			return "", err
+		}
+	}
+	// User sources come back with the archive. An archive without a sources
+	// folder (an older backup) leaves the live ones alone, like applications/.
+	if st, err := os.Stat(filepath.Join(pending, sourcesDir)); err == nil && st.IsDir() {
+		live := filepath.Join(dataDir, sourcesDir)
+		if err := fsx.RemoveAll(live); err != nil {
+			return "", err
+		}
+		if err := fsx.Rename(filepath.Join(pending, sourcesDir), live); err != nil {
 			return "", err
 		}
 	}

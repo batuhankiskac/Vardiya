@@ -440,8 +440,8 @@
 | ST-35 | store upsertJob | STATE | The same for C++ and C# jobs whose titles differ in case between sources | fixed | zz_bughunt_r17b_test.go |
 | ST-36 | store migration 1234 | STATE | One of two notes of an employer stayed under a key nothing reads | fixed | zz_bughunt_r17b_test.go |
 | BK-4 | backup PreBackup | ERR | A damaged database blocked the restore and the reset that would repair it | fixed | zz_bughunt_r17b_test.go |
-| BK-5 | backup reset | CONTRACT | A reset deletes the named profile variants while the dialog says the profile stays | open (question) | documented in SPEC; owner's decision |
-| BK-6 | backup Export | CONTRACT | The user's own sources/*.yaml are not in the backup | open (question) | documented in FEATURES; owner's decision |
+| BK-5 | backup reset | CONTRACT | A reset deletes the named profile variants while the dialog says the profile stays | fixed (2026-12-24, owner: variants STAY) | reset drops only the db; profile.yaml, profile.active and profiles/*.yaml are kept; restore unchanged. zz_bughunt_bk5_test.go in internal/backup |
+| BK-6 | backup Export | CONTRACT | The user's own sources/*.yaml are not in the backup | fixed (2026-12-24, owner: INCLUDE) | export zip carries sources/*.yaml(+yml), manifest gains a sources count (FormatVersion still 1); restore replaces live sources only when the archive has them. zz_bughunt_bk6_test.go in internal/backup |
 | BK-7 | backup StageImport | ERR | A failed import threw away the good one staged before it | fixed | zz_bughunt_r17b_test.go |
 | BK-8 | backup Export | BND | A linked profile.yaml or applications folder was left out without a word | fixed | zz_bughunt_r17b_test.go |
 | CO-19 | collect fetchOne | ERR | A board without its id field closed all jobs but one and stayed green | fixed | zz_bughunt_r17c_test.go |
@@ -451,7 +451,7 @@
 | EM-46 | services SaveIMAP | STATE | Alerts of a newly added sender already in the mailbox were never read | fixed | zz_bughunt_r17c_test.go |
 | EM-47 | emailimport imap.go | BND | A reply over 3 MB (offer with a PDF) was skipped for good: its first 512 KB are read now | fixed | zz_bughunt_r17c_test.go |
 | EM-48 | emailimport imap.go | CONC | An alert arriving during a check could be passed over for good | fixed | zz_bughunt_r17c_test.go |
-| PG-15 | programs notifyOpen | CONTRACT | A second opening in the same calendar year is not announced | open (question) | once per year is documented; owner's decision |
+| PG-15 | programs notifyOpen | CONTRACT | A second opening in the same calendar year is not announced | fixed (2026-12-24, owner: announce EVERY opening) | live dedup key is now program:live:<id>:<YYYY-MM-DD> (opening day, local-normalized); same opening never twice, second opening in the same year notifies. zz_bughunt_pg15_test.go + r39C updated in internal/programs. Side effect accepted: a mid-window glitch flip notifies again |
 | MN-3 | main.go, tray | STATE | Opening the window from the tray, a reminder or a second start took it out of the maximised or full-screen state | fixed | zz_bughunt_r18m_test.go |
 | EM-49 | emailimport response.go | BND | "After careful consideration, we will offer the position to another candidate" became an offer (from EM-43) | fixed | zz_bughunt_r18a_test.go |
 | EM-50 | emailimport response.go | BND | "Diğer adayları da değerlendirdikten sonra teklifi başka bir adaya yaptık" became an offer (from EM-45) | fixed | zz_bughunt_r18a_test.go |
@@ -472,7 +472,7 @@
 | PL-9 | pipeline, store | STATE | A failed second reading marked a job "failed" although its data was still there | fixed | zz_bughunt_r18c_test.go |
 | SV-24 | services update | STATE | A failed check forgot the release found before, and the banner button did nothing | fixed | zz_bughunt_r18c_test.go |
 | IN-5 | insights company card | BND | The website was missing when the board's slug differs from the employer's | fixed | zz_bughunt_r18c_test.go |
-| ST-40 | store WeeklySummary | CONTRACT | "Applied" set by mistake and undone still counts this week | open (question) | the funnel counts "ever applied"; owner's decision |
+| ST-40 | store WeeklySummary | CONTRACT | "Applied" set by mistake and undone still counts this week | fixed (2026-12-24, owner: undone DROPS from the weekly count) | WeeklySummary joins jobs and counts only still-valid applications; job_state_history and the funnel ever-applied view unchanged. zz_bughunt_st40_test.go in internal/store |
 | EM-53 | emailimport response.go | BND | Rejections that also say "only shortlisted" or "not every candidate" were dropped (worse than main) | fixed | zz_bughunt_r18b_test.go |
 | EM-54 | emailimport response.go | BND | "Whether or not you have been selected" became a rejection (worse than main) | fixed | zz_bughunt_r18b_test.go |
 | EM-55 | emailimport response.go | BND | Invitations that say how few were selected were dropped (worse than main) | fixed | zz_bughunt_r18b_test.go |
@@ -921,7 +921,7 @@
 | PL-17 | pipeline extract.go BuildPatch | BND | A city "Remote" or "Hibrit" of the model was stored as a place | fixed (low) | zz_bughunt_r39B_test.go in internal/pipeline |
 | AU-19 | autopilot.go | STATE | A waiting job whose board once answered with nothing was skipped or not announced for good | fixed (medium) | zz_bughunt_r39C_test.go in internal/autopilot (weeks with a fake clock) |
 | CO-48 | collect scheduler.go | STATE | A scheduled refresh without network counted as done: offline each morning meant no refresh at all | fixed (medium) | zz_bughunt_r39C_test.go in internal/collect |
-| PG-18 | programs check.go notifyOpen | STATE | A second opening in the same year is not announced: the same as PG-15 | reverted after round 39: the owner decides (PG-15) | zz_bughunt_r39C_test.go in internal/programs covers one opening a year |
+| PG-18 | programs check.go notifyOpen | STATE | A second opening in the same year is not announced: the same as PG-15 | fixed with PG-15 (2026-12-24, owner: every opening) | zz_bughunt_r39C_test.go in internal/programs now asserts per-opening notification |
 | SV-32 | services sources.go ServiceStartup | STATE | The first fetch cut short: with a schedule no full refresh ever followed | fixed (low) | zz_bughunt_r39C_test.go in services |
 | SV-33 | services update.go | ERR | A start without network used up the update check of the day | fixed (low) | zz_bughunt_r39C_test.go in services |
 | SV-34 | services sources.go | CONC | Two overlapping fetches and the app closed: jobs of watched employers were not announced | fixed (low) | zz_bughunt_r39C_test.go in services |
@@ -946,7 +946,7 @@
 | FE-145 | InboxPage.tsx toggleIn | STATE | In a saved view with a city and "unknown", switching the city off and on loses "unknown": postings without a city are missing | open (low) | by reading, from FE-142 |
 | PG-20 | programs estimate.go NextWindow | STATE | A stated window of the autumn of next year hides the estimate of this year; a stated closing date alone counts as open from January | open (low) | seen in a sweep, from PG-19 |
 | AP-82 | apply validate.go languageLands | BND | "Japanese", "Romanian", "Serbian customers" are invented although the profile names the country | open (low) | reproduced, not fixed |
-| EM-142 | services email.go matching | STATE | Mails that name no job of the list, or fit two, can still move a job (about 335 of 17,000 in a model with guessed weights): mostly a job never entered in the same field, or a title without its town | open (medium) | TestBughuntR40BModel; needs one score per application and a clear winner instead of the chain of rules |
+| EM-142 | services email.go matching | STATE | Mails that name no job of the list, or fit two, can still move a job | partially fixed (2026-12-24) | two fixes: (1) named>1 needs a word-for-word title for a clear winner, else ambiguous (the open filter no longer picks); (2) namesUnrelatedTitle: a meaningfully named title that neither fits nor shares a meaningful word with the target AND is in the same language means the application is not in the list (generic wordings like "full time" exempt). Model R40B 20 seeds: wrong 11->6, wrong-and-moved 7->5, none/wrong 8->3, one/right 296->295; regression locks in TestBughuntR40BModel. REMAINING root cause: companyTargets best-score collapses brand/legal spellings of one employer to a single candidate and named==1 returns early; a per-application score with a clear winner is still a separate round |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -1113,7 +1113,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 - Not checked: macOS and Windows beyond the builds of CI, a real mailbox, real providers and job sites.
 
 ## Residual risks (by design, kabul edildi)
-- DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
+- DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).
 - Hex IP formları (0x7f000001) yakalanmıyor; decimal/octal covered.
 - Redirect policy yalnız SetRedirectPolicy implement eden Doer'lar için geçerli.
 - PT-4 collateral: Identity-H cmap fontlarda genuinely undecodable glif post-TJ phantom'dan ayırt edilemez ve onunla birlikte düşer (eski davranışla aynı); single-byte fontlar artık doğru yüzeyler.

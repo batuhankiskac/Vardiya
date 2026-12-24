@@ -181,6 +181,13 @@ func main() {
 	// One polite HTTP client for page fetching (Youthall, "URL ile ekle"):
 	// >= 2 s between requests to youthall.com, 1 s elsewhere.
 	pageClient := collect.NewPoliteClient(time.Second, map[string]time.Duration{"www.youthall.com": youthall.MinInterval}, 30*time.Second)
+	// Dial-time SSRF guard: every connection's address is resolved and
+	// checked at dial time and only public IPs are dialed, closing the DNS
+	// rebinding window that hostname-only URL validation leaves open. Wired
+	// here (not inside collect) because collect cannot import webfetch (test
+	// import cycle); the collector's own client and the cmd dev tools are
+	// deliberately left unguarded this round (residual, see ledger).
+	pageClient.SetTransport(webfetch.PublicTransport())
 	fetcher := webfetch.New(pageClient)
 	yt := &youthall.Crawler{Store: st, Fetcher: fetcher}
 

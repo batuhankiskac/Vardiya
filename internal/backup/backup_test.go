@@ -258,11 +258,14 @@ func TestResetDropsDatabaseKeepsProfile(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "profile.yaml")); err != nil {
 		t.Fatal("profile removed by reset")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "profile.active")); !os.IsNotExist(err) {
-		t.Fatal("active variant pointer kept by reset")
+	// BK-5: the reset keeps the active variant pointer and the named variants.
+	if b, err := os.ReadFile(filepath.Join(dir, "profile.active")); err != nil || string(b) != "ai\n" {
+		t.Fatalf("active variant pointer not kept by reset: %q %v", b, err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "profiles")); !os.IsNotExist(err) {
-		t.Fatal("variants kept by reset")
+	for _, v := range []string{"profiles/ai.yaml", "profiles/backend.yaml"} {
+		if b, err := os.ReadFile(filepath.Join(dir, v)); err != nil || !strings.Contains(string(b), "alpha") {
+			t.Fatalf("variant %s not kept by reset: %q %v", v, b, err)
+		}
 	}
 	if kind, _ := ApplyPending(dir); kind != "" {
 		t.Fatalf("second apply = %q", kind)

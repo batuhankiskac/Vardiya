@@ -236,7 +236,8 @@ func (s *DataService) ExportJobsCSV(ctx context.Context) (ExportResult, error) {
 }
 
 // ExportBackup asks where to save, then writes the zip (database copy,
-// profile.yaml, applications folder; never API keys).
+// profile.yaml, profile variants, sources/*.yaml, applications folder; never
+// API keys).
 func (s *DataService) ExportBackup(ctx context.Context) (ExportResult, error) {
 	app := application.Get()
 	if app == nil {
@@ -306,7 +307,8 @@ func (s *DataService) ApplyImport(ctx context.Context, path string) (PendingResu
 }
 
 // ResetDB takes an automatic backup, then stages a database reset (jobs,
-// settings, providers). The profile and applications folder are kept.
+// settings, providers). The profile — including profile.active and the named
+// variants — and the applications folder are kept.
 func (s *DataService) ResetDB(ctx context.Context) (PendingResult, error) {
 	pre, err := backup.PreBackup(ctx, s.store.DB(), s.dataDir, s.version, "pre-reset")
 	if err != nil {

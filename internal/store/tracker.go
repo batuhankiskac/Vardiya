@@ -176,15 +176,21 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 }
 
 // WeeklySummary counts distinct jobs that moved into the given states at or
-// after since (a TimeFormat string).
+// after since (a TimeFormat string). An application that was later undone —
+// the job is back in a pre-applied state (new/saved/hidden/preparing) — is
+// not counted in Applied: the weekly number reflects applications that still
+// stand. History rows are kept, and the funnel/insights "ever applied" counts
+// that read job_state_history directly are deliberately unaffected.
 func (s *Store) WeeklySummary(ctx context.Context, since string) (model.WeeklySummary, error) {
 	w := model.WeeklySummary{Since: since}
 	err := s.db.QueryRowContext(ctx, `SELECT
-		COUNT(DISTINCT CASE WHEN to_state = 'applied' THEN job_id END),
-		COUNT(DISTINCT CASE WHEN to_state IN ('interview','offer','rejected') AND from_state IN ('applied','interview') THEN job_id END),
-		COUNT(DISTINCT CASE WHEN to_state = 'interview' THEN job_id END),
-		COUNT(DISTINCT CASE WHEN to_state = 'offer' THEN job_id END)
-		FROM job_state_history WHERE at >= ?`, since).Scan(&w.Applied, &w.Responses, &w.Interviews, &w.Offers)
+		COUNT(DISTINCT CASE WHEN h.to_state = 'applied'
+			AND j.user_state NOT IN ('new','saved','hidden','preparing') THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN h.to_state IN ('interview','offer','rejected') AND h.from_state IN ('applied','interview') THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN h.to_state = 'interview' THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' THEN h.job_id END)
+		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
+		WHERE h.at >= ?`, since).Scan(&w.Applied, &w.Responses, &w.Interviews, &w.Offers)
 	return w, err
 }
 

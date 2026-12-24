@@ -263,10 +263,11 @@ func ValidHTTPURL(s string) (string, bool) {
 }
 
 // publicHost reports whether host is a publicly routable target. Literal IPs
-// are checked with net.ParseIP; well-known local hostnames (localhost and its
-// subdomains, with or without a trailing dot) are refused by name. Hostnames
-// are NOT resolved here: a public name that resolves to a private address
-// (DNS rebinding) is a residual risk noted for the transport layer.
+// are checked with net.ParseIP via publicIP; well-known local hostnames
+// (localhost and its subdomains, with or without a trailing dot) are refused
+// by name. Hostnames are NOT resolved here: dial-time resolution and the
+// per-IP check live in transport.go (dialGuard), which closes the DNS
+// rebinding window this layer cannot see.
 func publicHost(host string) bool {
 	if host == "" {
 		return false
@@ -279,10 +280,7 @@ func publicHost(host string) bool {
 		host = host[:i]
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if v4 := ip.To4(); v4 != nil && v4[0] == 100 && v4[1]&0xc0 == 64 {
-			return false // shared address space (RFC 6598, 100.64.0.0/10)
-		}
-		return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsUnspecified()
+		return publicIP(ip)
 	}
 	h := strings.ToLower(strings.TrimSuffix(host, "."))
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
@@ -292,6 +290,19 @@ func publicHost(host string) bool {
 	// or the hex form 0x7f000001 of 127.0.0.1, shorthand 127.1) must not slip
 	// past as "hostnames"; some resolvers still interpret them as addresses.
 	return !reNumericHost.MatchString(h)
+}
+
+// publicIP reports whether ip is a publicly routable address: not loopback,
+// not private (RFC1918 / RFC4193 ULA), not link-local (169.254/16, fe80::/10),
+// not unspecified and not shared/CGNAT space (RFC 6598, 100.64/10). It is the
+// single IP check shared by the URL validator (publicHost) and the dial-time
+// guard (dialGuard in transport.go), so the two layers never disagree about
+// what "public" means.
+func publicIP(ip net.IP) bool {
+	if v4 := ip.To4(); v4 != nil && v4[0] == 100 && v4[1]&0xc0 == 64 {
+		return false // shared address space (RFC 6598, 100.64.0.0/10)
+	}
+	return !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsUnspecified()
 }
 
 // reNumericHost: no top-level domain is a number, so the last part tells.
