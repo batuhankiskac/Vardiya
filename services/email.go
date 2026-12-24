@@ -24,6 +24,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pipeline"
+	"github.com/batuhankiskac/vardiya/internal/quality"
 	"github.com/batuhankiskac/vardiya/internal/qualityscan"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -572,7 +573,8 @@ func (s *EmailService) checkResponsesOnce(ctx context.Context) (model.EmailRespo
 		sum.Detected++
 
 		target, matched, _ := matchResponseTarget(resp, m, targetsFor(m, targets))
-		if matched && resp.Title != "" {
+		// The titles of the employer take a scan of all jobs: not for the plain case.
+		if n := textnorm.Key(resp.Title); matched && n != "" && n != textnorm.Key(target.Title) && n != textnorm.Key(baseTitle(target.Title)) {
 			// The mail may name another job of this employer, one that already has
 			// its answer or was never marked as applied.
 			others, err := s.store.EmployerJobTitles(ctx, target.Company, target.JobID)
@@ -817,15 +819,15 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 	if len(matched) == 0 {
 		matched = companyTargets(resp.Mentioned, "", "", "", targets, true)
 	}
-	titles := make([]string, len(matched))
-	for i, t := range matched {
-		titles[i] = t.Title
+	named := titledTargets(resp, matched)
+	if len(named) == 0 {
+		named = titledTargets(resp, longerNames(resp, hints, matched, targets))
 	}
-	if in := titlesIn(resp.Text, titles, true); len(in) > 0 {
-		matched = slices.DeleteFunc(matched, func(t model.ResponseTarget) bool { return !in[textnorm.Key(t.Title)] })
-		if len(matched) == 1 {
-			return matched[0], true, false // open or not: the log shows the job
-		}
+	if len(named) == 1 {
+		return named[0], true, false // open or not: the log shows the job
+	}
+	if len(named) > 0 {
+		matched = named
 	}
 	matched = slices.DeleteFunc(matched, func(t model.ResponseTarget) bool { return !openTarget(t) })
 	if len(matched) == 0 {
@@ -851,6 +853,44 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 	return matched[0], true, false
 }
 
+// titledTargets returns the targets whose title stands in the mail.
+func titledTargets(resp emailimport.Response, targets []model.ResponseTarget) []model.ResponseTarget {
+	titles := make([]string, len(targets))
+	for i, t := range targets {
+		titles[i] = t.Title
+	}
+	names := calledIn(resp.Text, resp.Title, titles)
+	in := titlesIn(resp.Text, names, true)
+	var out []model.ResponseTarget
+	for i, t := range targets {
+		if in[textnorm.Key(names[i])] {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// longerNames returns the targets with the title of the mail at an employer whose
+// name goes on after the one the mail gives: jobs at "Acme" matched, but the one
+// it names was found at "Acme Teknoloji". A mail of "Acme Foods" names neither.
+func longerNames(resp emailimport.Response, hints []string, matched, targets []model.ResponseTarget) []model.ResponseTarget {
+	if len(matched) == 0 || resp.Title == "" {
+		return nil
+	}
+	name := quality.CompanyName(matched[0].Company)
+	if len([]rune(name)) < 3 || slices.ContainsFunc(matched, func(t model.ResponseTarget) bool {
+		return quality.CompanyName(t.Company) != name || titleFits(resp.Title, t.Title)
+	}) || slices.ContainsFunc(hints, func(h string) bool {
+		h, _, _ = strings.Cut(h, ". ") // it may run into the next sentence
+		return strings.HasPrefix(quality.CompanyName(h), name+" ")
+	}) {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(targets), func(t model.ResponseTarget) bool {
+		return !strings.HasPrefix(quality.CompanyName(t.Company), name+" ")
+	})
+}
+
 // openTarget: only a job in applied or interview can be advanced.
 func openTarget(t model.ResponseTarget) bool {
 	return t.State == string(model.StateApplied) || t.State == string(model.StateInterview)
@@ -861,6 +901,7 @@ var (
 	// reInSentence: a title inside a sentence has a common word next to it ("the
 	// Nurse position", "applied for Nurse") or a label ("Position: Nurse").
 	reInSentenceTo   = regexp.MustCompile(`(?:\p{Ll}[ \t\x{a0}]+|:[ \t\x{a0}]*)["'“‘(*]*$`)
+	reTitleExtra     = regexp.MustCompile(`\s*[(\[|,]|\s[-–—]\s`)
 	reNextSentence   = regexp.MustCompile(`\.\s+\p{Lu}`)
 	reInSentenceFrom = regexp.MustCompile(`^["'”’)*]*\s+\p{Ll}[\p{Ll}'’]*(?:[.,]?\s|$)`)
 )
@@ -899,9 +940,52 @@ func titlesIn(text string, titles []string, inSentence bool) map[string]bool {
 	return in
 }
 
+// calledIn returns the titles as the mail would write them: "Senior Nurse" for
+// "Senior Nurse (Leeds)", which is not in the text but is named without its end.
+// Else only the job "Nurse" would be found in "the Senior Nurse position".
+func calledIn(text, named string, titles []string) []string {
+	out := slices.Clone(titles)
+	// Named with every word but such an end: then "Nurse" is not "Nurse Manager".
+	whole := slices.ContainsFunc(titles, func(t string) bool { return textnorm.Key(baseTitle(t)) == textnorm.Key(named) })
+	for i, t := range titles {
+		if hasWords(text, t) {
+			continue
+		}
+		short := baseTitle(t)
+		if short == t || !hasWords(named, short) {
+			if short = named; whole || !strings.HasPrefix(textnorm.Key(t), textnorm.Key(named)+" ") {
+				continue
+			}
+		}
+		// "Nurse - Leeds" in the mail is not "Nurse - York".
+		if textnorm.Key(short) != "" && !slices.ContainsFunc(titles, func(o string) bool { return hasWords(o, short) && hasWords(text, o) }) {
+			out[i] = short
+		}
+	}
+	return out
+}
+
+// baseTitle cuts the place, contract or code at the end of a title. "Acme - Nurse"
+// begins with something else and stays.
+func baseTitle(title string) string {
+	if loc := reTitleExtra.FindStringIndex(title); loc != nil && loc[0] > 0 && roles.FromTitle(title[:loc[0]], "") == roles.FromTitle(title, "") {
+		return title[:loc[0]]
+	}
+	return title
+}
+
 // namesOther reports whether the title a mail names is that of another job of
 // the employer, not of the target.
 func namesOther(named, target string, others []string) bool {
+	// "Nurse" may well be the target "Nurse (Leeds)".
+	base := textnorm.Key(baseTitle(target))
+	others = slices.DeleteFunc(slices.Clone(others), func(o string) bool { return textnorm.Key(o) == base })
+	target = calledIn(named, named, append([]string{target}, others...))[0]
+	for i, o := range others {
+		if b := baseTitle(o); hasWords(named, b) {
+			others[i] = b
+		}
+	}
 	if in := titlesIn(named, append([]string{target}, others...), false); len(in) > 0 {
 		return !in[textnorm.Key(target)]
 	}
@@ -929,7 +1013,13 @@ func otherWork(resp emailimport.Response, t model.ResponseTarget) bool {
 		return false
 	}
 	a, b := roles.FromTitle(n, ""), roles.FromTitle(t.Title, "")
-	return a != b && a != roles.Other && b != roles.Other
+	return a != b && a != roles.Other && b != roles.Other && !(sells(a, n) && sells(b, t.Title))
+}
+
+// sells: a "Satış Danışmanı" (retail) or "Müşteri Temsilcisi" (customer service)
+// is a "Sales Advisor" in the English mail of the same shop.
+func sells(role, title string) bool {
+	return role == roles.SalesMarket || role == roles.CustomerSvc || strings.Contains(textnorm.Fold(title), "satis")
 }
 
 // titleFits reports whether the title a mail names is the title of a job, or one
@@ -955,6 +1045,10 @@ func companyTargets(names []string, label, senderHost, senderBase string, target
 			hintKeys = append(hintKeys, k)
 		}
 	}
+	hintNames := make([]string, len(hintKeys)) // "Acme A.Ş." and "Acme" are one employer
+	for i, k := range hintKeys {
+		hintNames[i] = quality.CompanyName(k)
+	}
 	var matched []model.ResponseTarget
 	best := 0
 	seenJob := map[int64]bool{}
@@ -962,16 +1056,17 @@ func companyTargets(names []string, label, senderHost, senderBase string, target
 		if seenJob[t.JobID] {
 			continue
 		}
-		companyKey := textnorm.Key(t.Company)
+		companyKey := quality.CompanyName(t.Company)
 		slugKey := textnorm.Key(t.CompanySlug)
 		slugCompact := compactKey(t.CompanySlug)
 		companyCompact := compactKey(t.Company)
 		// Twice the number of words in common, one more for the whole name.
 		score := 0
-		for _, hk := range hintKeys {
+		for i, hk := range hintKeys {
 			hCompact, n := strings.ReplaceAll(hk, " ", ""), 0
+			hk := hintNames[i]
 			switch {
-			case hk == companyKey || hk == slugKey,
+			case hk == companyKey || hintKeys[i] == slugKey,
 				hCompact != "" && (hCompact == slugCompact || hCompact == companyCompact):
 				n = 2*len(strings.Fields(companyKey)) + 1
 			case len([]rune(hk)) >= 3 && companyKey != "" &&

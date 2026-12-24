@@ -26,6 +26,16 @@ func companyTokens(name string) []string {
 	return out
 }
 
+// CompanyName is the folded name without the legal form at its end: "Acme A.Ş."
+// and "Acme" are one employer.
+func CompanyName(name string) string {
+	w := strings.Fields(textnorm.Key(name))
+	for len(w) > 1 && companyNoise[w[len(w)-1]] {
+		w = w[:len(w)-1]
+	}
+	return strings.Join(w, " ")
+}
+
 // sameCompany: equal token sets, or one is a subset of the other with the
 // same first word ("Acme" vs "Acme Teknoloji").
 func sameCompany(a, b []string) bool {
