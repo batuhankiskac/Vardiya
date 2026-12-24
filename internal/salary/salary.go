@@ -97,11 +97,16 @@ var (
 
 	// reOther: currencies we cannot place (CAD, PLN, "CA$" ...): such text is
 	// rejected rather than read as dollars.
-	reOther = regexp.MustCompile(`\b(cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp)\b|\b(ca|c|au|a|nz|mx|hk|nt|s|r)\$|\d\s*(zl|zł|kc|kč)([^a-z]|$)`)
+	reOther = regexp.MustCompile(`\b(` + otherCodes + `)\b|\b(ca|c|au|a|nz|mx|hk|nt|s|r)\$|\d\s*(zl|zł|kc|kč)([^a-z]|$)`)
 	// reForeign, on the unfolded text: any other currency sign, or the code of
 	// any other currency beside a number ("15000 SAR"). Without it the amount
 	// would be read as lira.
 	reForeign = regexp.MustCompile(`[^\P{Sc}$€£₺]|\d ?[kK]?\s?(` + isoOther + `)\b|\b(` + isoOther + `)\s?\d`)
+
+	// reGlued and reGluedBefore: a currency code without a space ("35.000USD",
+	// "40binTL", "EUR3500") is a word of its own.
+	reGlued       = regexp.MustCompile(`(\d(?: ?(?:bin|k))?)((?:tl|try|lira|eur|euro|usd|dolar|gbp|sterlin|` + otherCodes + `)\b)`)
+	reGluedBefore = regexp.MustCompile(`\b(tl|try|eur|euro|usd|gbp|` + otherCodes + `)(\d[\d.,]*\d\d|\d\d)`)
 
 	reNet   = regexp.MustCompile(`\bnet\b|\bnetto\b`)
 	reGross = regexp.MustCompile(`\bbrut\b|\bgross\b`)
@@ -179,6 +184,8 @@ var (
 	reCountAfter = regexp.MustCompile(`^\s*(maas|ay|yil|sene|hafta|kisi|adet|saat|gun)\b`)
 )
 
+const otherCodes = `cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp`
+
 const isoOther = `AED|AFN|AMD|AZN|BAM|BDT|BHD|BOB|BYN|CLP|CRC|DOP|DZD|ETB|GEL|GHS|GTQ|HKD|IQD|IRR|ISK|JOD|KES|KGS|KWD|KZT|LBP|LKR|LYD|MAD|MDL|MKD|MMK|MYR|NPR|OMR|PAB|PEN|PKR|PYG|QAR|RSD|RUB|SAR|SYP|THB|TJS|TMT|TND|TWD|TZS|UGX|UYU|UZS|VND|XAF|XOF`
 
 // maxText bounds what Parse reads: its cost grows with the square of the length.
@@ -195,6 +202,7 @@ func Parse(text string) (Result, bool) {
 		return Result{}, false
 	}
 	f = strings.NewReplacer("us$", "$", "brutto", "brut", "netto", "net").Replace(f)
+	f = reGluedBefore.ReplaceAllString(reGlued.ReplaceAllString(f, "$1 $2"), "$1 $2")
 	if reOther.MatchString(f) {
 		return Result{}, false
 	}

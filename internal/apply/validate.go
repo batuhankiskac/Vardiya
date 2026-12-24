@@ -145,7 +145,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 
 	// Capitalised names and acronyms that are not technologies.
 	for _, w := range tokenize(text) {
-		if !w.proper || w.sentenceStart && !w.acronym {
+		if !w.proper || w.sentenceStart && !w.acronym && !w.suffixed {
 			continue
 		}
 		f := textnorm.Fold(w.text)
@@ -752,6 +752,7 @@ type word struct {
 	text          string
 	proper        bool // capitalised or all-caps (>= 2 letters), not a number
 	acronym       bool
+	suffixed      bool // "Google'da": in Turkish only names take the apostrophe
 	sentenceStart bool
 }
 
@@ -780,6 +781,7 @@ func tokenize(s string) []word {
 			if letters > 0 && unicode.IsUpper(rs[i]) {
 				w.proper = true
 				w.acronym = letters >= 2 && upper == letters
+				w.suffixed = turkishSuffix(rs[j:])
 			}
 			out = append(out, w)
 			start = false
@@ -797,6 +799,23 @@ func tokenize(s string) []word {
 		i++
 	}
 	return out
+}
+
+// turkishSuffix reports whether rest, the text behind a word, starts with an
+// apostrophe and a suffix that is not an English one ("It's", "We've").
+func turkishSuffix(rest []rune) bool {
+	if len(rest) < 2 || rest[0] != '\'' && rest[0] != '’' {
+		return false
+	}
+	n := 1
+	for n < len(rest) && unicode.IsLower(rest[n]) {
+		n++
+	}
+	switch string(rest[1:n]) {
+	case "", "s", "t", "d", "m", "re", "ve", "ll":
+		return false
+	}
+	return true
 }
 
 // stem shortens a folded word to 5 runes so Turkish suffixes and English

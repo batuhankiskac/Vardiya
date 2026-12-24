@@ -549,9 +549,9 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 	var c model.Job
 	var source string
 	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, url, apply_url, title, company, department, location_text, city, country,
-		description_html, description_text, salary_text, deadline_at, posted_at FROM jobs WHERE id = ?`, id).Scan(
+		remote, employment_type, description_html, description_text, salary_text, deadline_at, posted_at FROM jobs WHERE id = ?`, id).Scan(
 		&source, &c.SourceID, &c.URL, &c.ApplyURL, &c.Title, &c.Company, &c.Department, &c.LocationText, &c.City, &c.Country,
-		&c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt); err != nil {
+		&c.Remote, &c.EmploymentType, &c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt); err != nil {
 		return err
 	}
 	if model.ATS(source).IsFeed() {
@@ -570,6 +570,15 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 		if f.from != "" {
 			*f.to = f.from
 		}
+	}
+	// The value is not the feed's any more, and neither is its rank.
+	if c.Remote != "" && c.Remote != model.RemoteUnknown {
+		j.Remote = c.Remote
+		delete(j.FieldSrc, "remote")
+	}
+	if c.EmploymentType != "" && c.EmploymentType != model.EmploymentUnknown {
+		j.EmploymentType = c.EmploymentType
+		delete(j.FieldSrc, "employment_type")
 	}
 	return nil
 }
