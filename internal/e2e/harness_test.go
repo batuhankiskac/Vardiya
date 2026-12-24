@@ -325,22 +325,24 @@ func (w *world) jobByTitle(title string) model.Job {
 }
 
 // runQueue starts the pipeline workers and waits until the queue is drained.
-func (w *world) runQueue(timeout time.Duration) {
+func (w *world) runQueue() {
 	w.t.Helper()
 	cctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if err := w.pipe.Start(cctx); err != nil {
 		w.t.Fatal(err)
 	}
-	waitFor(w.t, timeout, "queue drained", func() bool {
+	waitFor(w.t, "queue drained", func() bool {
 		p, r, _, _, err := w.st.QueueCounts(ctx, store.KindExtract)
 		return err == nil && p+r == 0
 	})
 }
 
-func waitFor(t testing.TB, d time.Duration, what string, cond func() bool) {
+// waitFor waits for cond. The deadline only ends a hang, so it is far above
+// what a busy machine needs.
+func waitFor(t testing.TB, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(d)
+	deadline := time.Now().Add(time.Minute)
 	for time.Now().Before(deadline) {
 		if cond() {
 			return

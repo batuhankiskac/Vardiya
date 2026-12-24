@@ -99,7 +99,7 @@ func TestConcurrentFetchExtractMatch(t *testing.T) {
 	for err := range errs {
 		t.Error(err)
 	}
-	waitFor(t, 20*time.Second, "queue drained", func() bool {
+	waitFor(t, "queue drained", func() bool {
 		p, r, _, _, _ := w.st.QueueCounts(ctx, store.KindExtract)
 		return p+r == 0
 	})
@@ -132,7 +132,7 @@ func TestQueueRestartResumes(t *testing.T) {
 	if err := w.pipe.Start(c1); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, 5*time.Second, "some work started", func() bool { return started.Load() >= 3 })
+	waitFor(t, "some work started", func() bool { return started.Load() >= 3 })
 	kill() // "crash": workers stop, claimed items stay running
 	time.Sleep(200 * time.Millisecond)
 	p, r, d, _, _ := w.st.QueueCounts(ctx, store.KindExtract)
@@ -152,7 +152,7 @@ func TestQueueRestartResumes(t *testing.T) {
 	if err := p2.Start(c2); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, 15*time.Second, "resumed queue drained", func() bool {
+	waitFor(t, "resumed queue drained", func() bool {
 		p, r, _, _, _ := w.st.QueueCounts(ctx, store.KindExtract)
 		return p+r == 0
 	})
@@ -197,7 +197,7 @@ func TestProviderRetryPaths(t *testing.T) {
 			if _, err := w.pipe.EnqueueExtraction(ctx, ids, false, 0); err != nil {
 				t.Fatal(err)
 			}
-			w.runQueue(15 * time.Second)
+			w.runQueue()
 			j, _ := w.st.GetJob(ctx, ids[0])
 			if c.wantDone != (j.ExtractionStatus == model.ExtractionDone) {
 				t.Errorf("status = %q err=%q", j.ExtractionStatus, j.ExtractionError)
@@ -246,7 +246,7 @@ func TestMalformedLLMJSON(t *testing.T) {
 			if _, err := w.pipe.EnqueueExtraction(ctx, ids, false, 0); err != nil {
 				t.Fatal(err)
 			}
-			w.runQueue(10 * time.Second)
+			w.runQueue()
 			j, _ := w.st.GetJob(ctx, ids[0])
 			if c.done != (j.ExtractionStatus == model.ExtractionDone) {
 				t.Errorf("status=%q err=%q", j.ExtractionStatus, j.ExtractionError)
@@ -286,7 +286,7 @@ func TestVeryLongDescription(t *testing.T) {
 	if _, err := w.pipe.EnqueueExtraction(ctx, []int64{j.ID}, false, 0); err != nil {
 		t.Fatal(err)
 	}
-	w.runQueue(10 * time.Second)
+	w.runQueue()
 	if prompt == 0 || prompt > 40000 {
 		t.Errorf("extraction prompt is %d bytes", prompt)
 	}

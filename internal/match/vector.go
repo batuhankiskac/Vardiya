@@ -41,9 +41,6 @@ type Embedder interface {
 	Embed(ctx context.Context, texts []string) ([][]float32, error)
 }
 
-// SettingEmbedding holds the embedding configuration (JSON EmbeddingConfig).
-const SettingEmbedding = "match.embedding"
-
 // EmbeddingConfig selects the embedding source. Mode "auto" tries a local
 // Ollama with bge-m3; "provider" uses a configured OpenAI-compatible
 // provider; "off" always uses the keyword prefilter.

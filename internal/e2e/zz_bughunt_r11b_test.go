@@ -59,7 +59,7 @@ func TestBughuntR11BJourney(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Logf("run %d: %+v", i, rep)
-		w.runQueue(10 * time.Second)
+		w.runQueue()
 	}
 	t.Logf("notified: %q", sent)
 	if len(sent) == 0 {

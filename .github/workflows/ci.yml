@@ -36,6 +36,8 @@ jobs:
       # internal/tray imports the Wails application package, which needs cgo here. The
       # tests of internal/e2e import it too; the server tag builds them without a GUI.
       - run: go vet -tags server $(go list ./internal/... ./data/... ./cmd/... | grep -v /internal/tray)
+      # The frontend's shared vocabulary is generated from the Go sources.
+      - run: go run ./cmd/genvocab -check
       - run: go test -tags server $(go list ./internal/... ./data/... | grep -v /internal/tray)
 
   frontend:

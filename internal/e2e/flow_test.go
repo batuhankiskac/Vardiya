@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/apply"
 	"github.com/batuhankiskac/vardiya/internal/backup"
@@ -104,7 +103,7 @@ func TestMainFlowEndToEnd(t *testing.T) {
 	if err != nil || n != all.Total {
 		t.Fatalf("enqueue: %d of %d, %v", n, all.Total, err)
 	}
-	w.runQueue(15 * time.Second)
+	w.runQueue()
 	for _, it := range w.list(model.JobFilter{}).Items {
 		if it.ExtractionStatus != model.ExtractionDone {
 			t.Errorf("%q extraction = %q", it.Title, it.ExtractionStatus)
@@ -125,7 +124,7 @@ func TestMainFlowEndToEnd(t *testing.T) {
 	if _, err := w.pipe.EnqueueExtraction(ctx, []int64{ps.ID}, true, 0); err != nil {
 		t.Fatal(err)
 	}
-	w.runQueue(10 * time.Second)
+	w.runQueue()
 	w.fetchAll()
 	if got := w.jobByTitle("Go Backend Intern"); got.City != "Ankara" || got.FieldSrc["city"] != "user" {
 		t.Errorf("user city lost: %q %v", got.City, got.FieldSrc)

@@ -188,9 +188,14 @@ func TestFirstJobsWaitsForRunningFetch(t *testing.T) {
 	if err := s.StartFirstJobs(10); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(20 * time.Millisecond)
-	if st := s.FirstJobs(); st.Phase != "fetch" || !st.WaitingFetch {
-		t.Fatalf("status while fetch runs = %+v", st)
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		st := s.FirstJobs()
+		if st.Phase != "fetch" || time.Now().After(deadline) {
+			t.Fatalf("status while fetch runs = %+v", st)
+		}
+		if st.WaitingFetch {
+			break
+		}
 	}
 	f.set(func() { close(f.fetching); f.fetching = nil })
 	st := waitPhase(t, s, "score")

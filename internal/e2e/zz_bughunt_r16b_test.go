@@ -152,7 +152,7 @@ func TestBughuntR16BJourneyServices(t *testing.T) {
 			if _, err := w.pipe.EnqueueFiltered(ctx, model.JobFilter{}, false, 500); err != nil {
 				t.Fatal(err)
 			}
-			w.runQueue(20 * time.Second)
+			w.runQueue()
 			ids, _ := w.st.JobIDs(ctx, model.JobFilter{}, 0)
 			if _, err := w.match.Execute(ctx, match.RunRequest{IDs: ids}); err != nil {
 				t.Fatal(err)

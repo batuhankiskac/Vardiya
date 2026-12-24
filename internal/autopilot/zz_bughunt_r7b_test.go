@@ -34,17 +34,18 @@ func TestBughuntR7BRejectedKeyDropsExtraction(t *testing.T) {
 	e.enable(r7bSettings())
 	e.seed("2026-12-16T06:30:00Z", standardJobs()...)
 	e.mustRun("fetch")
-	for i := 0; ; i++ {
-		pend, run, _, failed, err := e.st.QueueCounts(ctx, store.KindExtract)
-		if err == nil && pend+run == 0 && failed == 2 {
+	// The job's status is written after its queue row, so it is the sign that
+	// an extraction is over.
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(10 * time.Millisecond) {
+		var failed int
+		err := e.st.DB().QueryRow(`SELECT COUNT(*) FROM jobs WHERE extraction_status = ?`, model.ExtractionFailed).Scan(&failed)
+		if err == nil && failed == 2 {
 			break
 		}
-		if i > 500 {
+		if time.Now().After(deadline) {
 			t.Fatal("extraction did not finish")
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
-	time.Sleep(100 * time.Millisecond) // extraction_status is written after the queue row
 	e.mustRun("tick")
 	for _, title := range []string{"Backend Developer Intern", "Go Engineer Intern"} {
 		if got := e.stage(title); got == StageSkipped {

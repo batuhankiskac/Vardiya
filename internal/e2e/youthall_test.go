@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -62,7 +61,7 @@ func TestYouthallJobsShareTheInbox(t *testing.T) {
 	if _, err := w.pipe.EnqueueExtraction(ctx, []int64{j.ID}, true, 0); err != nil {
 		t.Fatal(err)
 	}
-	w.runQueue(10 * time.Second)
+	w.runQueue()
 	got, _ := w.st.GetJob(ctx, j.ID)
 	if got.DeadlineAt != deadline || got.ExtractionStatus != model.ExtractionDone || got.Summary == "" {
 		t.Errorf("deadline %q -> %q status=%s", deadline, got.DeadlineAt, got.ExtractionStatus)
