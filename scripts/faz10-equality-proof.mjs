@@ -1,11 +1,16 @@
 // FAZ 10 equality proofs: old hand-copied lists (extracted mechanically from
-// git HEAD) vs the new generated vocabulary (frontend/src/lib/vocab.generated.ts
-// + the TrackingBox derivation from the bindings enum). Run from repo root:
+// the pinned pre-FAZ-10C base below) vs the new generated vocabulary
+// (frontend/src/lib/vocab.generated.ts + the TrackingBox derivation from the
+// bindings enum). Run from repo root:
 //   node scripts/faz10-equality-proof.mjs
+// The base is pinned (not HEAD) because HEAD moves forward: after the FAZ 10C
+// commit the old hand-copied lists no longer exist at HEAD. To re-verify a
+// future genvocab change, pin BASE to the commit just before that change.
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-const head = (p) => execSync(`git show HEAD:${p}`, { encoding: "utf8" });
+const BASE = "f27ff49"; // pre-FAZ-10C: last commit with the old hand-copied lists
+const head = (p) => execSync(`git show ${BASE}:${p}`, { encoding: "utf8" });
 const now = (p) => readFileSync(p, "utf8");
 const quotes = (s) => [...s.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -88,7 +93,7 @@ const oldLangLevels = quotes(oldLabels.match(/export const langLevelOptions = \[
 check("5a. langLevelOptions == [\"\", ...cefrLevels]", oldLangLevels, ["", ...gen("cefrLevels")]);
 
 // ---- 6. PROGRAM STATE / STATUS ---------------------------------------------
-// old comparison literals per domain, from git HEAD
+// old comparison literals per domain, from the pinned base (see header)
 const oldProgFiles = ["features/today/TodayPage.tsx", "features/programs/ListView.tsx", "features/programs/ProgramsPage.tsx", "features/programs/TimelineView.tsx", "features/programs/ProgramBadge.tsx", "features/programs/ProgramDetail.tsx"];
 let oldStateLits = new Set(), oldStatusLits = new Set();
 for (const f of oldProgFiles) {

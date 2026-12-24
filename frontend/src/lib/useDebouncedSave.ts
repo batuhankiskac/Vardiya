@@ -32,6 +32,13 @@ interface DebouncedSave<V, S> {
  * newest one handed to the server (maybe not stored yet). An effect whose
  * snapshot matches both does nothing; one that matches only `sent` (the previous
  * save failed or was superseded) saves again.
+ *
+ * Load-bearing assumption: the parent renders the screen with key={jobId}, so
+ * switching jobs remounts it entirely and an old instance's refs can never
+ * touch the new job. The flush closure reads saveRef.current at call time,
+ * which is only safe under that remount guarantee — if the key is ever removed
+ * or this hook is reused with a changing jobId, a parent flush could write the
+ * old job's draft into the new one.
  */
 export function useDebouncedSave<V, S>({ value, snapshot, save, delay, slot, pending, onSaved, deps = [] }: DebouncedSave<V, S>) {
   const [saving, setSaving] = useState(false);
