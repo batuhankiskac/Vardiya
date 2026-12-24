@@ -821,6 +821,26 @@
 | MT-53 | match filters.go checkRole | CONTRACT | The reason named the internal code of the role category | fixed (low) | zz_bughunt_r34D_test.go in internal/match |
 | LM-21 | i18n messages_llm.go | CONTRACT | Two provider names stayed Turkish in the English interface | fixed (low) | zz_bughunt_r34D_test.go in internal/llm |
 | IV-8 | interview.go, profile facts.go | CONTRACT | Interview preparation showed facts with Turkish words in the English interface | fixed (low) | zz_bughunt_r34D_test.go in internal/profile |
+| MT-54 | match filters.go cityParts | BND | From MT-50: the region behind a city counted as a wanted place ("Austin, Texas" let Houston through) | fixed (medium) | zz_bughunt_r35A_test.go in internal/match |
+| MT-55 | match filters.go cityParts | BND | MT-50 was incomplete: "Kadıköy İstanbul", "Kadıköy-İstanbul", "Berlin or remote" still excluded the own city | fixed (medium) | zz_bughunt_r35A_test.go in internal/match |
+| PR-19 | profile stage.go, lib/stage.ts | BND | From PR-17: jobs side by side counted twice, a contract up to its end in the future: a new graduate became experienced | fixed (low) | zz_bughunt_r35A_test.go in internal/profile; 5,000 profiles, Go against TypeScript |
+| SV-29 | services sources.go | STATE | From SV-28: postings of months ago were announced as new once notifications worked | fixed (low) | zz_bughunt_r35A_test.go in services |
+| TR-4 | remind.go | BND | From TR-3: "23 hours left" for the next day when summer time begins | fixed (low) | zz_bughunt_r35A_test.go in internal/remind |
+| TR-5 | remind.go | BND | A deadline without a time named the next day in reminders east of Turkey (class of FE-116) | fixed (low) | zz_bughunt_r35A_test.go in internal/remind |
+| PL-14 | pipeline extract.go BuildPatch | BND | "Son başvuru: 15 Ocak" got a year made up by the model: the job counted as expired | fixed (medium) | internal/pipeline/zz_bughunt_r35B_test.go |
+| ST-50 | store jobs.go upsertJob | STATE | The employer rewrote the text: deadline, work mode and pay read from the old text stayed for good | fixed (medium) | internal/pipeline/zz_bughunt_r35B_test.go |
+| PL-15 | pipeline extract.go BuildPatch | CONTRACT | "Istanbul" and "München" of the model were other cities than those of the boards in the filter | fixed (low) | internal/pipeline/zz_bughunt_r35B_test.go |
+| EM-128 | services email.go CheckResponses | STATE | A mail that names another job of the employer moved the one that was still open: a second rejection for "Nurse" rejected "Cook" | fixed (high) | zz_bughunt_r35C_test.go in services |
+| EM-129 | services email.go, store email_responses.go | CONTRACT | Jobs of platforms (SecretCV, İŞKUR, eleman.net links) matched every mail of the platform: a rejection of another employer rejected them | fixed (high) | zz_bughunt_r35C_test.go in services |
+| EM-130 | services email.go CheckResponses | BND | One check read 100 mails, oldest first: in a full mailbox the new invitation came hours or days later | fixed (medium) | zz_bughunt_r35C_test.go in services |
+| QU-30 | quality.go getRich | BND | "No experience needed ... $18/hr" was suspicious and hidden | fixed (medium) | zz_bughunt_r35C_test.go in internal/quality |
+| PR-20 | profile importcv.go sameName | STATE | A name inside a word of another one was the same project ("Shop", "Workshop Planner") | fixed (low) | zz_bughunt_r35C_test.go in internal/profile |
+| FE-123 | TrackingBox.tsx, InboxPage.tsx, JobDetail.tsx | STATE | Notes lost while typing when a background fetch closed the open job | fixed (medium) | real app in server mode, before and after |
+| FE-124 | InterviewDialog.tsx | STATE | A running generation was forgotten after opening another job | fixed (low) | real app in server mode, before and after |
+| FE-125 | InboxPage.tsx, useJobs.ts | STATE | A new search opened in the middle of the list | fixed (low) | real app in server mode, before and after |
+| FE-126 | ui/dialog.tsx, InboxPage.tsx | STATE | A dialog left open on another screen blocked the keys of the inbox | fixed (low) | real app in server mode, before and after |
+| FE-127 | ui/dialog.tsx | STATE | One Escape closed two dialogs (class of FE-31) | fixed (low) | real app in server mode, before and after |
+| FE-128 | TranslateDialog.tsx | ERR | A translation that failed after closing the dialog was never told (class of FE-86) | fixed (low) | real app in server mode, before and after |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -969,6 +989,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 32 | round 31 diff (109 response mails, 32 alerts, 147 PDFs, old against new); application answers, validator, roles, insights, interview, programmes; concurrency, restarts, broken database, 20,000 and 50,000 jobs; screens in Turkish in three time zones | 27 | 27 | 0 | 1 high, 13 medium | 4 reviewers + main |
 | 33 | round 32 diff (530 titles, 600 mail texts, generated profiles, old against new); providers and CLI programs, backup, files, page fetch; all sources, collect, pay, market; profile editors, translations, plans, mail account, settings in the real app | 26 | 26 | 0 | 1 high (data loss by clearing a name), 11 medium | 4 reviewers + main |
 | 34 | round 33 diff (4,600 pay lines, 2,600 mail lines, old against new); CV and letter from profile to rendered page; autopilot, reminders, notifications, matching, start of the app; five people of different professions from the wizard to an answer in the real app | 26 | 26 | 0 | 1 high, 13 medium | 4 reviewers + main |
+| 35 | round 34 diff (5,000 profiles, 21,000 pay lines, old against new); the path of a posting through the model, scoring, cache; which job a mail belongs to, CV import, exports, quality rules; state handling of nearly all frontend files | 20 | 20 | 0 | 2 high, 7 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
