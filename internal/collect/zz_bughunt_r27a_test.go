@@ -11,7 +11,7 @@ func TestBughuntR27ABlocksSeparateWords(t *testing.T) {
 		"<address class=\"a\">Kadıköy</address><p>Not</p>":      "Kadıköy\nNot",
 		"<formula>x</formula>y <b>k</b>alın":                    "xy kalın",
 	} {
-		if got := HTMLToText(SanitizeHTML(in)); got != want {
+		if got := htmlToText(SanitizeHTML(in)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}

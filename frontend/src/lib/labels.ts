@@ -72,9 +72,6 @@ export const roleGroups: { id: string; title: string; roles: string[] }[] = role
   },
 }));
 
-/** Flat list in group order: the single source for every role picker. */
-export const roleOrder: string[] = roleGroupDefs.flatMap((g) => g.roles);
-
 /** Seniority levels in ascending order (mirrors profile.SeniorityLevels). */
 export const seniorityOrder = ["intern", "junior", "mid", "senior", "lead", "manager", "director"];
 
@@ -98,8 +95,6 @@ export function label(map: Record<string, string>, value: string): string {
   return map[value] ?? value;
 }
 
-export const matchStatusLabels: Record<string, string> = localized((l) => l.matchStatus);
-
 /** Hard-filter names (internal/match/filters.go). */
 export const filterLabels: Record<string, string> = localized((l) => l.filter);
 export const rubricStatusLabels: Record<string, string> = localized((l) => l.rubricStatus);
@@ -109,11 +104,3 @@ export const skillLevelLabels: Record<string, string> = localized((l) => l.skill
 export const langLevelOptions = ["", "A1", "A2", "B1", "B2", "C1", "C2", "native"];
 
 export const experienceTypeLabels: Record<string, string> = localized((l) => l.experienceType);
-
-/** Color tone of a 0-100 fit score. */
-export function scoreTone(score: number): "success" | "accent" | "warning" | "neutral" {
-  if (score >= 75) return "success";
-  if (score >= 60) return "accent";
-  if (score >= 40) return "warning";
-  return "neutral";
-}

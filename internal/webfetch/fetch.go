@@ -17,16 +17,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/sources"
 
 	"golang.org/x/net/html/charset"
 	"golang.org/x/net/idna"
 	"golang.org/x/text/encoding/charmap"
 )
-
-// Doer is the HTTP client abstraction (same shape as sources.Doer).
-type Doer interface {
-	Do(*http.Request) (*http.Response, error)
-}
 
 // ErrDisallowed means robots.txt forbids fetching the URL.
 var ErrDisallowed = errors.New("robots.txt bu adresi taramaya izin vermiyor")
@@ -39,7 +35,7 @@ const maxPage = 4 << 20
 
 // Fetcher downloads pages. Safe for concurrent use.
 type Fetcher struct {
-	Client Doer
+	Client sources.Doer
 	// Agent is the lowercase product token matched against robots.txt groups.
 	Agent string
 
@@ -51,7 +47,7 @@ type Fetcher struct {
 // redirect policy (collect.PoliteClient does), the Fetcher installs one that
 // re-validates every redirect hop; clients without the hook (plain
 // *http.Client) keep their own redirect behavior.
-func New(client Doer) *Fetcher {
+func New(client sources.Doer) *Fetcher {
 	f := &Fetcher{Client: client, Agent: "vardiya", robots: map[string]*robotsRules{}}
 	if s, ok := client.(redirectPolicySetter); ok {
 		s.SetRedirectPolicy(f.checkRedirect)

@@ -19,7 +19,7 @@ function emit() {
   for (const l of listeners) l();
 }
 
-export function dismissToast(id: number): void {
+function dismissToast(id: number): void {
   items = items.filter((t) => t.id !== id);
   emit();
 }

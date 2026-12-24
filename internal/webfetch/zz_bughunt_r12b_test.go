@@ -47,7 +47,7 @@ func TestBughuntR12BYearlySalary(t *testing.T) {
 // Date forms seen in job pages; the first is the example of Google's guide.
 func TestBughuntR12BDeadlineForms(t *testing.T) {
 	for _, s := range []string{"2027-03-18T00:00", "2027-03-18T23:59+03:00", "2027-03-18T23:59:59+0300", "2027-03-18 23:59:59"} {
-		if LDTime(s) == "" {
+		if ldTime(s) == "" {
 			t.Errorf("validThrough %q was dropped", s)
 		}
 	}

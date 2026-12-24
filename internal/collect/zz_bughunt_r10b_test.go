@@ -68,14 +68,14 @@ func TestBughuntR10BContractTitleKeepsBoardType(t *testing.T) {
 }
 
 func TestBughuntR10BTableCellsStaySeparate(t *testing.T) {
-	got := HTMLToText(SanitizeHTML(`<table><tr><td>Lokasyon</td><td>İstanbul</td></tr><tr><th>Maaş</th><td>45.000 TL</td></tr></table>`))
+	got := htmlToText(SanitizeHTML(`<table><tr><td>Lokasyon</td><td>İstanbul</td></tr><tr><th>Maaş</th><td>45.000 TL</td></tr></table>`))
 	if strings.Contains(got, "Lokasyonİstanbul") || strings.Contains(got, "Maaş45.000") {
 		t.Errorf("cells glued: %q", got)
 	}
 }
 
 func TestBughuntR10BDefinitionListStaysSeparate(t *testing.T) {
-	got := HTMLToText(SanitizeHTML(`<dl><dt>Lokasyon</dt><dd>İstanbul</dd></dl><section>Bir</section><section>İki</section>`))
+	got := htmlToText(SanitizeHTML(`<dl><dt>Lokasyon</dt><dd>İstanbul</dd></dl><section>Bir</section><section>İki</section>`))
 	if strings.Contains(got, "Lokasyonİstanbul") || strings.Contains(got, "Birİki") {
 		t.Errorf("blocks glued: %q", got)
 	}

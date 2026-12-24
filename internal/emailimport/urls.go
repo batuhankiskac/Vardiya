@@ -156,20 +156,3 @@ func firstNonEmptyStr(s ...string) string {
 	}
 	return ""
 }
-
-// SiteFromSender guesses the board from the sender domain ("" when unknown).
-func SiteFromSender(domain string) Site {
-	switch {
-	case hostIs(domain, "linkedin.com"):
-		return SiteLinkedIn
-	case hostIs(domain, "indeed.com"):
-		return SiteIndeed
-	case reGlassdoor.MatchString(strings.ToLower(domain)):
-		return SiteGlassdoor
-	case hostIs(domain, "kariyer.net"):
-		return SiteKariyerNet
-	case hostIs(domain, "youthall.com"):
-		return SiteYouthall
-	}
-	return ""
-}

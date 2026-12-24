@@ -29,8 +29,6 @@ const (
 	DeclMaxQueries   = 8        // sub-requests per fetch
 	DeclMaxItems     = 2000     // postings kept per fetch
 	DeclMaxBody      = 8 << 20  // response body cap per request
-	// DeclPrefix starts every declarative source id (ATS id and company slug).
-	DeclPrefix = model.DeclPrefix
 )
 
 // Def is one parsed declarative source definition.
@@ -256,12 +254,12 @@ func expandURL(tpl string, page int, query string) string {
 }
 
 // ATSID is the ATS id and company slug of the source.
-func (d *Def) ATSID() model.ATS { return model.ATS(DeclPrefix + d.ID) }
+func (d *Def) ATSID() model.ATS { return model.ATS(model.DeclPrefix + d.ID) }
 
 // Company returns the company entry that represents the source in the store.
 func (d *Def) Company() model.Company {
 	return model.Company{
-		Slug: DeclPrefix + d.ID, Name: d.Name, ATS: d.ATSID(), Board: d.ID,
+		Slug: model.DeclPrefix + d.ID, Name: d.Name, ATS: d.ATSID(), Board: d.ID,
 		Website: d.Homepage, Note: d.Description, Pack: d.Pack,
 		Countries: []string{}, Keywords: append([]string{}, d.Keywords...), Queries: append([]string{}, d.Queries...),
 	}

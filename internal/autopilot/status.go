@@ -2,7 +2,6 @@ package autopilot
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -100,7 +99,7 @@ func (r *Runner) lastRun(ctx context.Context) *RunRecord {
 		extract_calls, rerank_calls, notified, summary, error FROM autopilot_runs ORDER BY id DESC LIMIT 1`).Scan(
 		&rr.ID, &rr.StartedAt, &rr.FinishedAt, &rr.Trigger, &rr.NewJobs, &rr.Plausible, &rr.Skipped,
 		&rr.ExtractCalls, &rr.RerankCalls, &rr.Notified, &rr.Summary, &rr.Error)
-	if err == sql.ErrNoRows || err != nil {
+	if err != nil {
 		return nil
 	}
 	return &rr

@@ -23,7 +23,7 @@ import (
 // so patterns below are ASCII lower case ("staj", "muhendis", "istanbul").
 func Normalize(c model.Company, r sources.RawJob) model.Job {
 	descHTML := SanitizeHTML(r.DescriptionHTML)
-	descText := HTMLToText(descHTML)
+	descText := htmlToText(descHTML)
 	title := plainField(r.Title)
 	loc := plainField(r.LocationText)
 
@@ -556,8 +556,8 @@ var (
 	reCellTags    = regexp.MustCompile(`(?i)</?t[dh][^>]*>`)
 )
 
-// HTMLToText renders sanitized HTML as plain text with paragraph breaks.
-func HTMLToText(h string) string {
+// htmlToText renders sanitized HTML as plain text with paragraph breaks.
+func htmlToText(h string) string {
 	h = reCellTags.ReplaceAllString(reBlockTags.ReplaceAllString(h, "\n"), " ")
 	t := html.UnescapeString(strip.Sanitize(h))
 	t = strings.ReplaceAll(t, " ", " ")

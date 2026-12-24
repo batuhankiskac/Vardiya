@@ -20,11 +20,11 @@ type companiesFile struct {
 // Companies parses the embedded curated company list and validates it:
 // slugs must be unique and every entry needs name, ats and board.
 func Companies() ([]model.Company, error) {
-	return ParseCompanies(companiesYAML)
+	return parseCompanies(companiesYAML)
 }
 
-// ParseCompanies parses and validates a companies.yaml document.
-func ParseCompanies(b []byte) ([]model.Company, error) {
+// parseCompanies parses and validates a companies.yaml document.
+func parseCompanies(b []byte) ([]model.Company, error) {
 	var f companiesFile
 	if err := yaml.Unmarshal(b, &f); err != nil {
 		return nil, fmt.Errorf("companies.yaml: %w", err)

@@ -24,7 +24,7 @@ interface Props {
   onEndReached: () => void;
 }
 
-export function TypeBadge({ type }: { type: string }) {
+function TypeBadge({ type }: { type: string }) {
   const t = useT();
   if (type === "internship") return <Badge tone="accent">{t("inbox.list.internship")}</Badge>;
   if (type === "new_grad") return <Badge tone="success">{t("inbox.list.newGrad")}</Badge>;
@@ -32,7 +32,7 @@ export function TypeBadge({ type }: { type: string }) {
 }
 
 /** Extraction status marker: nothing for "not extracted" to keep rows quiet. */
-export function ExtractionMark({ status }: { status: string }) {
+function ExtractionMark({ status }: { status: string }) {
   const title = extractionLabels[status] ?? status;
   const icon =
     status === "done" ? (
@@ -50,7 +50,7 @@ export function ExtractionMark({ status }: { status: string }) {
 }
 
 /** Fit marker: LLM score when ranked, quiet hints otherwise. */
-export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
+function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
   const t = useT();
   if (j.matchStatus === "ranked") {
     return (
@@ -65,7 +65,7 @@ export function MatchMark({ j }: { j: { matchStatus: string; matchScore: number;
   return null;
 }
 
-export function RemoteBadge({ remote }: { remote: string }) {
+function RemoteBadge({ remote }: { remote: string }) {
   const t = useT();
   if (remote === "remote") return <Badge tone="neutral">{t("inbox.list.remote")}</Badge>;
   if (remote === "hybrid") return <Badge tone="outline">{t("inbox.list.hybrid")}</Badge>;

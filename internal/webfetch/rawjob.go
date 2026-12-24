@@ -22,8 +22,8 @@ func RawFromJobPosting(jp JobPostingLD, pageURL, text string) sources.RawJob {
 	}
 	raw := sources.RawJob{
 		SourceID: id, URL: pageURL, ApplyURL: pageURL, Title: jp.Title,
-		DescriptionHTML: jp.Description, PostedAt: LDTime(jp.DatePosted), DeadlineAt: Deadline(jp.ValidThrough),
-		SalaryText: jp.SalaryText, EmploymentHint: EmploymentHint(jp.Employment),
+		DescriptionHTML: jp.Description, PostedAt: ldTime(jp.DatePosted), DeadlineAt: Deadline(jp.ValidThrough),
+		SalaryText: jp.SalaryText, EmploymentHint: employmentHint(jp.Employment),
 	}
 	if strings.TrimSpace(raw.DescriptionHTML) == "" {
 		raw.DescriptionHTML = TextToHTML(text)
@@ -83,9 +83,9 @@ func joinNonEmpty(sep string, parts ...string) string {
 	return strings.Join(out, sep)
 }
 
-// EmploymentHint maps schema.org employmentType values to ours; "" when none
+// employmentHint maps schema.org employmentType values to ours; "" when none
 // of them is informative.
-func EmploymentHint(vals []string) model.EmploymentType {
+func employmentHint(vals []string) model.EmploymentType {
 	has := func(s string) bool {
 		for _, v := range vals {
 			if v == s {
@@ -111,17 +111,17 @@ func EmploymentHint(vals []string) model.EmploymentType {
 // whole day.
 var reWholeDay = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[T ](00:00(:00(\.0+)?)?(Z|[+-]\d{2}:?\d{2})?|23:59(:\d{2}(\.\d+)?)?(Z|\+00:?00)?)$`)
 
-// Deadline is LDTime for the last day of a posting: such a value becomes the
+// Deadline is ldTime for the last day of a posting: such a value becomes the
 // bare date (midnight UTC), which collect.Normalize moves to the end of that day.
 func Deadline(s string) string {
 	if m := reWholeDay.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
 		s = m[1]
 	}
-	return LDTime(s)
+	return ldTime(s)
 }
 
-// LDTime converts a schema.org date or datetime to model.TimeFormat ("" if unparsable).
-func LDTime(s string) string {
+// ldTime converts a schema.org date or datetime to model.TimeFormat ("" if unparsable).
+func ldTime(s string) string {
 	s = strings.TrimSpace(s)
 	if len(s) > 10 && s[10] == ' ' {
 		s = s[:10] + "T" + s[11:]

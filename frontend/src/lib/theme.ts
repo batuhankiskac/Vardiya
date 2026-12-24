@@ -26,7 +26,7 @@ export const themeLabels: Record<Theme, string> = {
   },
 };
 
-export function applyTheme(t: Theme): void {
+function applyTheme(t: Theme): void {
   const root = document.documentElement;
   if (t === "system") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", t);

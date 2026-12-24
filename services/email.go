@@ -705,12 +705,6 @@ func nextResponseState(kind emailimport.ResponseKind, current model.UserState) (
 	return current, false
 }
 
-var jobBoardHosts = emailimport.JobBoardDomains
-
-// sharedATSHosts serve every customer from a subdomain, so the registrable domain
-// says nothing about the company; only the exact host does.
-var sharedATSHosts = emailimport.SharedATSHosts
-
 func hostUnder(host string, domains map[string]bool) bool {
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
 	for d := range domains {
@@ -803,7 +797,7 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 	senderHost := hostOf(m.FromDomain())
 	senderBase := registrable(senderHost)
 	label, _, _ := strings.Cut(senderBase, ".")
-	if senderHost == "" || hostUnder(senderHost, jobBoardHosts) {
+	if senderHost == "" || hostUnder(senderHost, emailimport.JobBoardDomains) {
 		// "Kariyer.net" as the sender is the platform, not the employer.
 		hints = slices.DeleteFunc(hints, func(h string) bool {
 			k := compactKey(h)
@@ -1208,10 +1202,10 @@ func companyTargets(names []string, label, senderHost, senderBase string, target
 		if score == 0 && senderBase != "" {
 			for _, raw := range []string{t.Website, t.URL} {
 				h := hostOf(raw)
-				if h == "" || hostUnder(h, jobBoardHosts) {
+				if h == "" || hostUnder(h, emailimport.JobBoardDomains) {
 					continue
 				}
-				if senderHost == h || senderBase == registrable(h) && !hostUnder(h, sharedATSHosts) {
+				if senderHost == h || senderBase == registrable(h) && !hostUnder(h, emailimport.SharedATSHosts) {
 					score = 1
 					break
 				}

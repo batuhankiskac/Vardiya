@@ -75,7 +75,6 @@ const nav: Array<{ id: Screen; icon: typeof Inbox }> = [
 
 const navLabel = (id: Screen) => t(`app.nav.${id}`);
 
-const SCREEN_KEY = "ui.screen";
 const RAIL_KEY = "vardiya.rail-collapsed";
 
 function isTyping(e: KeyboardEvent): boolean {
@@ -132,8 +131,7 @@ export default function App() {
   const { views, refresh: refreshViews } = useSavedSearches(activeViewId, screen === "inbox", `${tick}${matching.active}`);
   const activeView = views.find((v) => v.id === activeViewId) ?? null;
 
-  // The app always lands on "Bugün" (the last screen is still stored, but no longer restored);
-  // show the wizard on a fresh setup.
+  // The app always lands on "Bugün"; show the wizard on a fresh setup.
   useEffect(() => {
     AppService.Onboarding()
       .then((o) => o.show && setWizardOpen(true))
@@ -147,7 +145,6 @@ export default function App() {
   }, [studentMode, screen]);
   const go = useCallback((s: Screen) => {
     setScreen(s);
-    AppService.SetUIState(SCREEN_KEY, s).catch(() => {});
   }, []);
 
   // The profile screen is reloaded after the wizard.

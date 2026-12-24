@@ -126,8 +126,8 @@ func TestSanitizeHTML(t *testing.T) {
 	if !strings.Contains(out, `href="https://example.com/a"`) || !strings.Contains(out, "<b>there</b>") {
 		t.Errorf("safe markup lost: %s", out)
 	}
-	if txt := HTMLToText("<p>One&amp;Two</p><ul><li>a</li><li>b</li></ul>"); txt != "One&Two\na\nb" {
-		t.Errorf("HTMLToText = %q", txt)
+	if txt := htmlToText("<p>One&amp;Two</p><ul><li>a</li><li>b</li></ul>"); txt != "One&Two\na\nb" {
+		t.Errorf("htmlToText = %q", txt)
 	}
 }
 

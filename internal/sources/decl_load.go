@@ -173,7 +173,7 @@ func (c *DeclCatalog) Lookup(slug string) (DeclEntry, bool) {
 		return DeclEntry{}, false
 	}
 	for _, e := range c.Entries {
-		if e.Def != nil && DeclPrefix+e.ID == slug {
+		if e.Def != nil && model.DeclPrefix+e.ID == slug {
 			return e, true
 		}
 	}
