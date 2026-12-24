@@ -841,6 +841,22 @@
 | FE-126 | ui/dialog.tsx, InboxPage.tsx | STATE | A dialog left open on another screen blocked the keys of the inbox | fixed (low) | real app in server mode, before and after |
 | FE-127 | ui/dialog.tsx | STATE | One Escape closed two dialogs (class of FE-31) | fixed (low) | real app in server mode, before and after |
 | FE-128 | TranslateDialog.tsx | ERR | A translation that failed after closing the dialog was never told (class of FE-86) | fixed (low) | real app in server mode, before and after |
+| QU-31 | quality.go getRich | BND | From QU-30: "Earn $500 per day online!" and "No experience needed! Earn $1,500/week" were no longer suspicious | fixed (medium) | zz_bughunt_r36A_test.go in internal/quality |
+| MT-56 | match filters.go cityParts | BND | From MT-54: of a list in one entry ("İstanbul, Yalova") only the first city counted | fixed (low) | zz_bughunt_r36A_test.go in internal/match; 56,000 place texts compared |
+| SA-53 | salary.go | BND | A currency without a space: "35.000USD" was lira, "40binTL" was not read (migration 1242) | fixed (medium) | zz_bughunt_r36B_test.go in internal/salary; property test |
+| ST-51 | store jobs.go keepEmployerPosting | STATE | A feed copy replaced the work mode and employment type of the own posting of the employer, depending on the order of fetching | fixed (medium) | zz_bughunt_r36B_test.go in internal/store; property test |
+| AP-71 | apply validate.go | BND | An invented employer at the start of a Turkish sentence ("Amazon'da ...") was not flagged | fixed (low) | zz_bughunt_r36B_test.go in internal/apply |
+| PR-21 | profile normalize.go | STATE | From AP-57: "B sınıfı" was rewritten on load, so after the update every score and package counted as outdated (paid runs) | fixed (medium) | zz_bughunt_r36C_test.go in internal/profile; data of v0.9.2 compared |
+| ST-52 | store migration 1241 | STATE | Old jobs and saved views with the country "UK" missed in the filters, since it is "GB" | fixed (low) | zz_bughunt_r36C_test.go in internal/store |
+| BK-20 | backup.go ApplyPending | RES | What a backup leaves when the app stops in the middle stayed for good (a copy of the database) | fixed (low) | zz_bughunt_r36C_test.go in internal/backup |
+| SV-30 | services profile.go Get | STATE | profile.yaml edited outside the app: old scores counted as current until a restart | fixed (low) | zz_bughunt_r36C_test.go in services |
+| FE-129 | ProfilePage.tsx | STATE | Same trigger: the next save of the form undid the outside edit | fixed (low) | by reading |
+| FE-130 | Onboarding.tsx | STATE | Continue during the analysis of the CV threw the proposal away | fixed (low) | real app in server mode, before and after |
+| FE-131 | App.tsx, InboxPage, TodayPage, TrackerPage | STATE | Counts of saved views stale up to a minute after scoring and changes on other screens | fixed (low) | real app in server mode, before and after |
+| FE-132 | ProgramsPage.tsx, ProgramDetail.tsx | STATE | The busy state of one programme disabled the buttons of another | fixed (low) | real app in server mode, before and after |
+| FE-133 | ProgramsPage.tsx | STATE | A late deletion closed the panel of another programme | fixed (low) | real app in server mode, before and after |
+| FE-134 | ProgramsPage.tsx | ERR | "Loading" stayed beside the error | fixed (low) | real app in server mode, before and after |
+| FE-135 | ExtractBar.tsx, MatchBar.tsx | STATE | The timer of an old message cleared a newer one | fixed (low) | real app in server mode, before and after |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -990,6 +1006,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 33 | round 32 diff (530 titles, 600 mail texts, generated profiles, old against new); providers and CLI programs, backup, files, page fetch; all sources, collect, pay, market; profile editors, translations, plans, mail account, settings in the real app | 26 | 26 | 0 | 1 high (data loss by clearing a name), 11 medium | 4 reviewers + main |
 | 34 | round 33 diff (4,600 pay lines, 2,600 mail lines, old against new); CV and letter from profile to rendered page; autopilot, reminders, notifications, matching, start of the app; five people of different professions from the wizard to an answer in the real app | 26 | 26 | 0 | 1 high, 13 medium | 4 reviewers + main |
 | 35 | round 34 diff (5,000 profiles, 21,000 pay lines, old against new); the path of a posting through the model, scoring, cache; which job a mail belongs to, CV import, exports, quality rules; state handling of nearly all frontend files | 20 | 20 | 0 | 2 high, 7 medium | 4 reviewers + main |
+| 36 | round 35 diff (56,000 place texts, old against new); property and model tests (filters, collect, profile, insights, reminders, autopilot, backup, score); upgrade from v0.9.2 and a year of use; 67 random walks through the real app (no bug of their own) | 16 | 16 | 0 | 0 high, 4 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
