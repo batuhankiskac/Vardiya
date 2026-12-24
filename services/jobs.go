@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/pipeline"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -75,7 +75,7 @@ func (s *JobService) SetUserField(ctx context.Context, id int64, field, value st
 		if value == "unknown" {
 			value = ""
 		}
-		if value != "" && !slices.Contains(pipeline.SeniorityLevels, value) {
+		if value != "" && !slices.Contains(contract.SeniorityLevels, value) {
 			return i18n.NewError("svc.invalidSeniorityLevel", value)
 		}
 	case "role_category":

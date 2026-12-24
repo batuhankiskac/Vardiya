@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/procutil"
 	"os"
@@ -655,14 +656,14 @@ func (c *CLI) runOpenCode(ctx context.Context, r Request, dir string) (Response,
 		} else if t == "error" {
 			failed = tail(line, 300)
 			if e, ok := ev["error"].(map[string]any); ok {
-				if m := firstNonEmpty(textFromAny(e["data"]), textFromAny(e)); m != "" {
+				if m := contract.FirstNonBlank(textFromAny(e["data"]), textFromAny(e)); m != "" {
 					failed = m
 				}
 			}
 		}
 	}
 	if sb.Len() == 0 && (failed != "" || err != nil) {
-		return Response{}, fmt.Errorf("opencode: %s", firstNonEmpty(failed, tail(se, 300), "failed"))
+		return Response{}, fmt.Errorf("opencode: %s", contract.FirstNonBlank(failed, tail(se, 300), "failed"))
 	}
 	if sb.Len() == 0 {
 		return Response{}, errors.New("opencode: no text events in output")

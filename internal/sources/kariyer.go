@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -145,7 +146,7 @@ func (k *Kariyer) raw(it kariyerItem) RawJob {
 		URL:          strings.TrimRight(k.SiteURL, "/") + it.JobURL,
 		Title:        strings.TrimSpace(it.Title),
 		Company:      strings.TrimSpace(it.CompanyName),
-		LocationText: strings.TrimSpace(firstNonEmpty(it.AllLocations, it.LocationText)),
+		LocationText: strings.TrimSpace(contract.FirstNonEmpty(it.AllLocations, it.LocationText)),
 		PostedAt:     kariyerTime(it.ShowTime, it.PostingDate),
 	}
 	if it.Redirected != nil && strings.HasPrefix(it.Redirected.URL, "https://") && !strings.Contains(it.Redirected.URL, "the-network.com") {

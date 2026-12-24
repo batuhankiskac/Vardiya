@@ -204,10 +204,6 @@ const (
 	StageCareerChange = "career_change"
 )
 
-// Seniority levels (Preferences.SeniorityLevels), same slugs as the job
-// model's seniority field.
-var SeniorityLevels = []string{"intern", "junior", "mid", "senior", "lead", "manager", "director"}
-
 // Preferences drive the hard filters and the application defaults.
 type Preferences struct {
 	// CareerStage: student | new_grad | experienced | career_change ("" = derive).

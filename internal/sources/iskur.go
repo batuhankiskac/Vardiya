@@ -12,6 +12,7 @@ import (
 
 	xhtml "golang.org/x/net/html"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -52,8 +53,8 @@ var (
 )
 
 func (s *ISKUR) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
-	base := strings.TrimRight(firstNonEmpty(s.BaseURL, s.SiteURL, "https://esube.iskur.gov.tr"), "/")
-	site := strings.TrimRight(firstNonEmpty(s.SiteURL, s.BaseURL, "https://esube.iskur.gov.tr"), "/")
+	base := strings.TrimRight(contract.FirstNonEmpty(s.BaseURL, s.SiteURL, "https://esube.iskur.gov.tr"), "/")
+	site := strings.TrimRight(contract.FirstNonEmpty(s.SiteURL, s.BaseURL, "https://esube.iskur.gov.tr"), "/")
 	limit := s.DetailLimit
 	if limit <= 0 {
 		limit = 10

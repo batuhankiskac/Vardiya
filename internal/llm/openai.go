@@ -21,6 +21,7 @@ import (
 	"github.com/openai/openai-go/v4/option"
 	"github.com/openai/openai-go/v4/shared"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
@@ -209,7 +210,7 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rul
 	out := Response{
 		Text:     res.Choices[0].Message.Content,
 		Provider: a.PID,
-		Model:    firstNonEmpty(res.Model, r.Model),
+		Model:    contract.FirstNonBlank(res.Model, r.Model),
 		Duration: time.Since(start),
 		Usage: Usage{
 			In: int(res.Usage.PromptTokens), Out: int(res.Usage.CompletionTokens),
@@ -217,7 +218,7 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rul
 		},
 	}
 	if refusal := strings.TrimSpace(res.Choices[0].Message.Refusal); refusal != "" && strings.TrimSpace(out.Text) == "" {
-		return out, PermanentItem(i18n.NewError("llm.err.refused", clip(refusal, 300)))
+		return out, PermanentItem(i18n.NewError("llm.err.refused", contract.Clip(refusal, 300)))
 	}
 	out.Truncated = res.Choices[0].FinishReason == "length"
 	if strings.TrimSpace(out.Text) == "" && !out.Truncated {
@@ -305,15 +306,6 @@ func parseRetryAfter(h http.Header) time.Duration {
 		return time.Until(t)
 	}
 	return 0
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 // SchemaInstruction is appended to prompts when the provider cannot enforce

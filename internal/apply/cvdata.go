@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/typst"
@@ -26,7 +27,7 @@ func clipSummary(s string) string {
 	if len([]rune(s)) <= maxSummaryRunes {
 		return s
 	}
-	cut := clip(s, maxSummaryRunes)
+	cut := contract.Clip(s, maxSummaryRunes)
 	end := 0
 	for _, stop := range []string{". ", "! ", "? "} {
 		end = max(end, strings.LastIndex(cut+" ", stop)+1)

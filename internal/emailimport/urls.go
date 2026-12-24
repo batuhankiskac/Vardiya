@@ -1,6 +1,7 @@
 package emailimport
 
 import (
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"net/url"
 	"regexp"
 	"strings"
@@ -111,7 +112,7 @@ func classifyDirect(u *url.URL) (Link, bool) {
 			return Link{Site: SiteIndeed, ID: strings.ToLower(jk), URL: "https://" + h + "/viewjob?jk=" + strings.ToLower(jk)}, true
 		}
 	case reGlassdoor.MatchString(host):
-		id := firstNonEmptyStr(q.Get("jl"), q.Get("jobListingId"), q.Get("jlid"))
+		id := contract.FirstNonBlank(q.Get("jl"), q.Get("jobListingId"), q.Get("jlid"))
 		if reDigits5.MatchString(id) && (strings.Contains(path, "job-listing") || strings.Contains(path, "jobListing") || strings.HasPrefix(path, "/partner/")) {
 			h := host
 			if !strings.HasPrefix(h, "www.") {
@@ -146,13 +147,4 @@ func indeedPath(p string) bool {
 		}
 	}
 	return false
-}
-
-func firstNonEmptyStr(s ...string) string {
-	for _, v := range s {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
 }

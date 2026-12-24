@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
@@ -50,9 +51,9 @@ func TestBughuntR39CProgrammeYears(t *testing.T) {
 		}
 		atDay := func(d time.Time) *season { // the season containing d's calendar day
 			var last *season
-			dd := dayStart(d)
+			dd := contract.DayStart(d)
 			for _, s := range seasons {
-				if !dayStart(s.from).After(dd) {
+				if !contract.DayStart(s.from).After(dd) {
 					last = s
 				}
 			}

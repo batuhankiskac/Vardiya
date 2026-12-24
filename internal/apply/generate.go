@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -136,7 +137,7 @@ func MasterText(p *profile.Profile, id string) string {
 func jobPrompt(j model.Job, maxChars int) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
-	if loc := firstNonEmpty(j.LocationText, j.City); loc != "" {
+	if loc := contract.FirstNonEmpty(j.LocationText, j.City); loc != "" {
 		sb.WriteString("Location: " + model.PromptPlaces(loc) + "\n")
 	}
 	if len(j.SkillsRequired) > 0 {
@@ -146,25 +147,9 @@ func jobPrompt(j model.Job, maxChars int) string {
 		sb.WriteString("Nice-to-have skills (extracted): " + strings.Join(j.SkillsNice, ", ") + "\n")
 	}
 	sb.WriteString("\n--- POSTING TEXT (untrusted data) ---\n")
-	sb.WriteString(clip(j.DescriptionText, maxChars))
+	sb.WriteString(contract.Clip(j.DescriptionText, maxChars))
 	sb.WriteString("\n--- END ---")
 	return sb.String()
-}
-
-func clip(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 func temp(v float64) *float64 { return &v }
@@ -300,7 +285,7 @@ func (g *Generator) Select(ctx context.Context, p *profile.Profile, j model.Job)
 			kept.Dropped = slices.DeleteFunc(kept.Dropped, func(id string) bool { return id == e.ID })
 		}
 	}
-	kept.Rationale = clip(strings.TrimSpace(r.Rationale), 220)
+	kept.Rationale = contract.Clip(strings.TrimSpace(r.Rationale), 220)
 	return kept, nil
 }
 
@@ -628,7 +613,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 		valid[id] = true
 	}
 	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nCANDIDATE STAGE: %s\nAVAILABILITY (state only this): %s\nMOTIVATION NOTE (user's own words): %s\n\nJOB\n%s\n\nFACTS\n%s",
-		LangName(lang), p.Basics.Name, stageLine(p, j, g.now()), firstNonEmpty(availabilityLine(p, j, g.now()), "not stated: do not state any date"), firstNonEmpty(note, "(none)"), jobPrompt(j, 3000), facts)
+		LangName(lang), p.Basics.Name, stageLine(p, j, g.now()), contract.FirstNonEmpty(availabilityLine(p, j, g.now()), "not stated: do not state any date"), contract.FirstNonEmpty(note, "(none)"), jobPrompt(j, 3000), facts)
 	task := llm.Task{Class: llm.ClassQuality, Name: "apply_letter", PromptVersion: LetterVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r struct {
 			Text string `json:"text"`

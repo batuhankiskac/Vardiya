@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -115,8 +116,14 @@ func openSQL(home string, args *[]any) string {
 }
 
 // seniorityLevels are the job seniority values the Levels chips and the
-// Seniority filter accept (profile.SeniorityLevels).
-var seniorityLevels = map[string]bool{"intern": true, "junior": true, "mid": true, "senior": true, "lead": true, "manager": true, "director": true}
+// Seniority filter accept (contract.SeniorityLevels).
+var seniorityLevels = func() map[string]bool {
+	m := make(map[string]bool, len(contract.SeniorityLevels))
+	for _, l := range contract.SeniorityLevels {
+		m[l] = true
+	}
+	return m
+}()
 
 func uniqueStrings(vals ...string) []string {
 	seen := map[string]bool{}

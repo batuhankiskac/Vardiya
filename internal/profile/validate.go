@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 )
@@ -208,8 +209,8 @@ func Validate(p *Profile) []Issue {
 		add(SevError, "preferences.career_stage", "profile.val.careerStageMustBeOne", strings.Join(CareerStages, ", "), pr.CareerStage)
 	}
 	for _, l := range pr.SeniorityLevels {
-		if !slices.Contains(SeniorityLevels, l) {
-			add(SevError, "preferences.seniority_levels", "profile.val.unknownSeniorityLevelValid", l, strings.Join(SeniorityLevels, ", "))
+		if !slices.Contains(contract.SeniorityLevels, l) {
+			add(SevError, "preferences.seniority_levels", "profile.val.unknownSeniorityLevelValid", l, strings.Join(contract.SeniorityLevels, ", "))
 		}
 	}
 	for _, r := range pr.RoleCategories {

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -83,7 +84,7 @@ func (r *Recruitee) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 			Department:      o.Department,
 			LocationText:    loc,
 			CityHint:        o.City,
-			CountryHint:     firstNonEmpty(o.CountryCode, o.Country),
+			CountryHint:     contract.FirstNonEmpty(o.CountryCode, o.Country),
 			EmploymentHint:  employmentFromLabel(o.EmploymentTypeCode),
 			DescriptionHTML: o.Description + o.Requirements,
 			PostedAt:        timeFrom(o.PublishedAt),
@@ -100,13 +101,4 @@ func (r *Recruitee) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 		res.Jobs = append(res.Jobs, rj)
 	}
 	return res, nil
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
 }

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -71,7 +72,7 @@ func (w *Workable) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 			}
 			locs = append(locs, joinNonEmpty(", ", l.City, l.Country))
 			if country == "" {
-				country = firstNonEmpty(l.CountryCode, l.Country)
+				country = contract.FirstNonEmpty(l.CountryCode, l.Country)
 			}
 		}
 		if len(locs) == 0 {
@@ -91,7 +92,7 @@ func (w *Workable) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 			CountryHint:     country,
 			EmploymentHint:  employmentFromLabel(j.EmploymentType),
 			DescriptionHTML: j.Description,
-			PostedAt:        timeFrom(firstNonEmpty(j.PublishedOn, j.CreatedAt)),
+			PostedAt:        timeFrom(contract.FirstNonEmpty(j.PublishedOn, j.CreatedAt)),
 		}
 		if j.Telecommuting {
 			rj.RemoteHint = model.RemoteRemote

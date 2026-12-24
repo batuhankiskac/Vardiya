@@ -1,6 +1,9 @@
 package profile
 
-import "time"
+import (
+	"github.com/batuhankiskac/vardiya/internal/contract"
+	"time"
+)
 
 // Stage returns the effective career stage: the explicit preference, or
 // "student" when an education entry has no end date / ends in the future,
@@ -79,6 +82,6 @@ func (p *Profile) WantedSeniority(now time.Time) []string {
 	case StageCareerChange:
 		return []string{"intern", "junior", "mid"}
 	default:
-		return SeniorityLevels
+		return contract.SeniorityLevels
 	}
 }

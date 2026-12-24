@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,14 +142,14 @@ func parseCodexOutput(b []byte) (string, Usage, error) {
 		case "error":
 			errMsg = ev.Message
 		case "turn.failed":
-			errMsg = firstNonEmpty(ev.Error.Message, errMsg)
+			errMsg = contract.FirstNonBlank(ev.Error.Message, errMsg)
 		}
 	}
 	if errMsg != "" && text == "" {
 		if strings.Contains(errMsg, "invalid_json_schema") || strings.Contains(errMsg, "Invalid schema") {
 			return "", u, errCodexSchema
 		}
-		return "", u, errors.New(clip(errMsg, 400))
+		return "", u, errors.New(contract.Clip(errMsg, 400))
 	}
 	if text == "" {
 		return "", u, errors.New("no agent_message in output")
@@ -188,7 +189,7 @@ func (c *CLI) runAgy(ctx context.Context, r Request, dir string) (Response, erro
 		return Response{}, fmt.Errorf("agy: %w", perr)
 	}
 	if !strings.EqualFold(res.Status, "SUCCESS") {
-		msg := firstNonEmpty(res.Error, res.Status)
+		msg := contract.FirstNonBlank(res.Error, res.Status)
 		return Response{}, authOrQuota(fmt.Errorf("agy: %s", msg), msg)
 	}
 	text := res.Response
@@ -339,7 +340,7 @@ func (c *CLI) runCopilot(ctx context.Context, r Request, dir string) (Response, 
 	so, se, err := c.run(ctx, dir, joinPrompt(r), args...)
 	text := strings.TrimSpace(string(so))
 	if err != nil || text == "" {
-		msg := firstNonEmpty(tail(se, 300), text)
+		msg := contract.FirstNonBlank(tail(se, 300), text)
 		if err == nil {
 			err = errors.New("empty output")
 		}
@@ -368,7 +369,7 @@ func (c *CLI) runQwen(ctx context.Context, r Request, dir string) (Response, err
 		return Response{}, fmt.Errorf("qwen: %w", perr)
 	}
 	if res.IsError {
-		msg := firstNonEmpty(strings.TrimSpace(res.Result), res.Subtype, "error")
+		msg := contract.FirstNonBlank(strings.TrimSpace(res.Result), res.Subtype, "error")
 		return Response{}, authOrQuota(fmt.Errorf("qwen: %s", msg), msg)
 	}
 	return Response{Text: res.Result, Usage: Usage{

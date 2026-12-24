@@ -11,7 +11,9 @@
 //     or the profile lacks the data to decide.
 package programs
 
-import "time"
+import (
+	"time"
+)
 
 // Type is the kind of program.
 type Type string
@@ -103,10 +105,6 @@ type Tracking struct {
 const DefaultLeadDays = 14
 
 // dayStart returns local midnight of t's calendar day.
-func dayStart(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
-}
 
 // parseDate parses a window date in loc; "" or garbage yields the zero time.
 func parseDate(s string, loc *time.Location) time.Time {

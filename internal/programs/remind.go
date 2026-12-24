@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
@@ -41,7 +42,7 @@ func openedSince(t Tracking, from time.Time) bool {
 // Notified/MarkNotified table provides the de-duplication).
 func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 	var out []tracker.Notice
-	today := dayStart(now)
+	today := contract.DayStart(now)
 	for _, it := range items {
 		if !it.Tracking.Tracked {
 			continue

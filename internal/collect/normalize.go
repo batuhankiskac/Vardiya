@@ -179,7 +179,7 @@ var reSeniority = []struct {
 	// "Yönetici Adayı" is a beginner.
 	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant|(yonetici|mudur|sef)\w* aday\w*)\b`), ""},
 	// Values are the closed set intern|junior|mid|senior|lead|manager|director
-	// (pipeline.SeniorityLevels, profile.SeniorityLevels). Staff/principal
+	// (contract.SeniorityLevels). Staff/principal
 	// individual contributors count as senior; outside the technical ladder
 	// "staff" is no level ("Staff Nurse", "Kitchen Staff", "Staff Accountant"); in it
 	// the word stands anywhere ("Staff+ Engineer", "Software Engineer, Staff").

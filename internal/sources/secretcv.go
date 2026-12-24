@@ -11,6 +11,7 @@ import (
 
 	xhtml "golang.org/x/net/html"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -344,8 +345,8 @@ func jsonMap(v any) map[string]any {
 }
 
 func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
-	base := strings.TrimRight(firstNonEmpty(s.BaseURL, s.SiteURL, "https://www.secretcv.com"), "/")
-	site := strings.TrimRight(firstNonEmpty(s.SiteURL, s.BaseURL, "https://www.secretcv.com"), "/")
+	base := strings.TrimRight(contract.FirstNonEmpty(s.BaseURL, s.SiteURL, "https://www.secretcv.com"), "/")
+	site := strings.TrimRight(contract.FirstNonEmpty(s.SiteURL, s.BaseURL, "https://www.secretcv.com"), "/")
 	limit := s.DetailLimit
 	if limit <= 0 {
 		limit = 10
@@ -452,7 +453,7 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 			j.LocationText = joinNonEmpty(" / ", d.Locality, d.Region)
 		}
 		if d.Locality != "" || d.Region != "" {
-			j.CityHint = firstNonEmpty(j.CityHint, d.Locality, d.Region)
+			j.CityHint = contract.FirstNonEmpty(j.CityHint, d.Locality, d.Region)
 			addStructured(j, "city")
 		}
 		if j.CountryHint == "" && d.Country != "" {

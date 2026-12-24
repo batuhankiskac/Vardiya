@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/salary"
@@ -56,22 +57,18 @@ var extractionSchema = json.RawMessage(strings.NewReplacer("ROLE_ENUM", roleEnum
    "properties":{"field":{"type":"string","enum":["employment_type","remote","deadline","seniority","class_years","gpa_min","graduation_window","languages"]},"quote":{"type":"string"}}}}
  }}`))
 
-// SeniorityLevels is the closed seniority set the extraction may return
-// (besides "unknown"); it mirrors profile.SeniorityLevels.
-var SeniorityLevels = []string{"intern", "junior", "mid", "senior", "lead", "manager", "director"}
-
 func roleEnumJSON() string {
 	b, _ := json.Marshal(roles.All)
 	return string(b)
 }
 
 func seniorityEnumJSON() string {
-	b, _ := json.Marshal(append(append([]string{}, SeniorityLevels...), "unknown"))
+	b, _ := json.Marshal(append(append([]string{}, contract.SeniorityLevels...), "unknown"))
 	return string(b)
 }
 
 func validSeniority(s string) bool {
-	for _, v := range SeniorityLevels {
+	for _, v := range contract.SeniorityLevels {
 		if v == s {
 			return true
 		}

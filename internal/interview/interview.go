@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/apply"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -320,7 +321,7 @@ func cleanAsk(in []string) []string {
 		if s == "" {
 			continue
 		}
-		s = strings.TrimSpace(clip(s, maxAskChars))
+		s = strings.TrimSpace(contract.Clip(s, maxAskChars))
 		key := strings.ToLower(s)
 		if seen[key] {
 			continue
@@ -446,13 +447,6 @@ func build(r rawQuestions, lang string, rev int) []Question {
 	return out
 }
 
-func clip(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
-}
-
 func jobPrompt(j model.Job) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
@@ -468,7 +462,7 @@ func jobPrompt(j model.Job) string {
 	if len(j.SkillsNice) > 0 {
 		sb.WriteString("Nice-to-have skills (extracted): " + strings.Join(j.SkillsNice, ", ") + "\n")
 	}
-	sb.WriteString("\n--- POSTING TEXT (untrusted data) ---\n" + clip(j.DescriptionText, maxJobChars) + "\n--- END ---")
+	sb.WriteString("\n--- POSTING TEXT (untrusted data) ---\n" + contract.Clip(j.DescriptionText, maxJobChars) + "\n--- END ---")
 	return sb.String()
 }
 
@@ -506,13 +500,13 @@ func langName(lang string) string {
 func companyPrompt(name, website, notes string) string {
 	var sb strings.Builder
 	sb.WriteString("--- COMPANY CONTEXT (untrusted data) ---\n")
-	if n := strings.TrimSpace(clip(name, maxCompanyChars)); n != "" {
+	if n := strings.TrimSpace(contract.Clip(name, maxCompanyChars)); n != "" {
 		sb.WriteString("Company: " + n + "\n")
 	}
-	if w := strings.TrimSpace(clip(website, maxWebsiteChars)); w != "" {
+	if w := strings.TrimSpace(contract.Clip(website, maxWebsiteChars)); w != "" {
 		sb.WriteString("Website: " + w + "\n")
 	}
-	if n := strings.TrimSpace(clip(notes, maxNotesChars)); n != "" {
+	if n := strings.TrimSpace(contract.Clip(notes, maxNotesChars)); n != "" {
 		sb.WriteString("Candidate's notes about this company:\n" + n + "\n")
 	} else {
 		sb.WriteString("Candidate's notes about this company: (none)\n")
@@ -691,7 +685,7 @@ func (e *Engine) mutate(ctx context.Context, jobID int64, qid string, fn func(q 
 // SaveAnswer stores the user's practice answer. An edited answer drops the
 // feedback written for the previous text.
 func (e *Engine) SaveAnswer(ctx context.Context, jobID int64, qid, text string) (*Prep, error) {
-	text = strings.TrimSpace(clip(text, maxAnswerLen))
+	text = strings.TrimSpace(contract.Clip(text, maxAnswerLen))
 	return e.mutate(ctx, jobID, qid, func(q *Question) error {
 		if text != q.Answer {
 			q.Feedback = nil
@@ -786,10 +780,10 @@ func (r rawFeedback) rubric() *Rubric {
 		Evidence:      r.Rubric.Evidence,
 		Result:        r.Rubric.Result,
 		Clarity:       r.Rubric.Clarity,
-		StructureNote: clip(strings.TrimSpace(r.Rubric.StructureNote), maxRubricNoteLen),
-		EvidenceNote:  clip(strings.TrimSpace(r.Rubric.EvidenceNote), maxRubricNoteLen),
-		ResultNote:    clip(strings.TrimSpace(r.Rubric.ResultNote), maxRubricNoteLen),
-		ClarityNote:   clip(strings.TrimSpace(r.Rubric.ClarityNote), maxRubricNoteLen),
+		StructureNote: contract.Clip(strings.TrimSpace(r.Rubric.StructureNote), maxRubricNoteLen),
+		EvidenceNote:  contract.Clip(strings.TrimSpace(r.Rubric.EvidenceNote), maxRubricNoteLen),
+		ResultNote:    contract.Clip(strings.TrimSpace(r.Rubric.ResultNote), maxRubricNoteLen),
+		ClarityNote:   contract.Clip(strings.TrimSpace(r.Rubric.ClarityNote), maxRubricNoteLen),
 	}
 }
 

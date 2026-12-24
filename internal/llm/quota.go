@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
@@ -37,7 +38,7 @@ func OpenCodeGoUsage(ctx context.Context, hc *http.Client, key string) (string, 
 	defer res.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 	if res.StatusCode != http.StatusOK {
-		return "", &APIError{Status: res.StatusCode, Message: clip(strings.TrimSpace(string(body)), 200)}
+		return "", &APIError{Status: res.StatusCode, Message: contract.Clip(strings.TrimSpace(string(body)), 200)}
 	}
 	type meter struct {
 		Status  string `json:"status"`

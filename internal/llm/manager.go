@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -254,7 +255,7 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 			var cached Response
 			if json.Unmarshal([]byte(body), &cached) == nil {
 				cached.Cached = true
-				_ = m.store.LogUsage(ctx, model.UsageRecord{ProviderID: providerID, Model: firstNonEmpty(cached.Model, req.Model), Task: t.Name, OK: true, CacheHit: true})
+				_ = m.store.LogUsage(ctx, model.UsageRecord{ProviderID: providerID, Model: contract.FirstNonBlank(cached.Model, req.Model), Task: t.Name, OK: true, CacheHit: true})
 				return cached, nil
 			}
 		}
@@ -328,7 +329,7 @@ func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request)
 	// One repair attempt: show the model its answer and the problem.
 	repair := send
 	repair.User = send.User + "\n\nYour previous reply was rejected: " + verr.Error() +
-		"\nPrevious reply:\n" + clip(resp.Text, 4000) + "\n\nReply again with ONLY the corrected JSON object."
+		"\nPrevious reply:\n" + contract.Clip(resp.Text, 4000) + "\n\nReply again with ONLY the corrected JSON object."
 	if resp.Truncated { // nothing to correct: it needs more room
 		repair = send
 		if repair.MaxTokens > 0 {
@@ -369,12 +370,6 @@ func (m *Manager) check(text string, schema json.RawMessage, t Task) (json.RawMe
 }
 
 // clip shortens s to at most n runes.
-func clip(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n])
-	}
-	return s
-}
 
 // call performs one logical provider call with concurrency limiting,
 // retries and usage logging. Every attempt is logged.
@@ -436,7 +431,7 @@ func (m *Manager) price(e *entry, r *Response) {
 
 func (m *Manager) logCall(ctx context.Context, e *entry, t Task, req Request, resp Response, err error, d time.Duration) {
 	rec := model.UsageRecord{
-		ProviderID: e.cfg.ID, Model: firstNonEmpty(resp.Model, req.Model), Task: t.Name,
+		ProviderID: e.cfg.ID, Model: contract.FirstNonBlank(resp.Model, req.Model), Task: t.Name,
 		TokensIn: resp.Usage.In, TokensOut: resp.Usage.Out, DurationMs: d.Milliseconds(), OK: err == nil,
 	}
 	if err == nil || resp.Usage != (Usage{}) { // a refusal is billed too
@@ -445,7 +440,7 @@ func (m *Manager) logCall(ctx context.Context, e *entry, t Task, req Request, re
 		rec.CostUSD, rec.CostKnown = tmp.CostUSD, tmp.CostKnown
 	}
 	if err != nil {
-		rec.Error = clip(strings.TrimSpace(err.Error()), 500)
+		rec.Error = contract.Clip(strings.TrimSpace(err.Error()), 500)
 	}
 	_ = m.store.LogUsage(context.WithoutCancel(ctx), rec)
 }
@@ -460,6 +455,6 @@ func (m *Manager) TestConnection(ctx context.Context, providerID, modelOverride 
 	// A test should fail fast: one attempt. The token limit leaves room for a
 	// model that reasons before it answers.
 	return m.RunOn(ctx, providerID, Task{Name: "test", NoCache: true, Class: ClassBulk, Attempts: 1}, Request{
-		Model: firstNonEmpty(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 1024, Timeout: 60 * time.Second,
+		Model: contract.FirstNonBlank(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 1024, Timeout: 60 * time.Second,
 	})
 }

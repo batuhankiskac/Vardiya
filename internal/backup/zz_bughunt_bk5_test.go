@@ -32,11 +32,11 @@ func TestBughuntBK5ResetKeepsVariants(t *testing.T) {
 		t.Fatal("database still there after reset")
 	}
 	kept := map[string]string{
-		profileName:                  "name: alpha",
-		pointerName:                  "ai",
+		profileName:                   "name: alpha",
+		pointerName:                   "ai",
 		profilesDir + "/ai.yaml":      "ai-alpha",
 		profilesDir + "/backend.yaml": "backend-alpha",
-		appsDir + "/42/cv.txt":       "cv of alpha",
+		appsDir + "/42/cv.txt":        "cv of alpha",
 		sourcesDir + "/my-feed.yaml":  "my-feed",
 	}
 	for name, want := range kept {

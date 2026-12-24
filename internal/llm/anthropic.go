@@ -12,6 +12,7 @@ import (
 	anthropic "github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
@@ -119,14 +120,14 @@ func (a *Anthropic) complete(ctx context.Context, r Request) (Response, error) {
 		Text:      sb.String(),
 		Truncated: msg.StopReason == "max_tokens",
 		Provider:  a.PID,
-		Model:     firstNonEmpty(string(msg.Model), r.Model),
+		Model:     contract.FirstNonBlank(string(msg.Model), r.Model),
 		Duration:  time.Since(start),
 		Usage: Usage{
 			In: int(msg.Usage.InputTokens), Out: int(msg.Usage.OutputTokens), CachedIn: int(msg.Usage.CacheReadInputTokens),
 		},
 	}
 	if msg.StopReason == "refusal" {
-		return out, PermanentItem(i18n.NewError("llm.err.refused", clip(strings.TrimSpace(out.Text), 300)))
+		return out, PermanentItem(i18n.NewError("llm.err.refused", contract.Clip(strings.TrimSpace(out.Text), 300)))
 	}
 	return out, nil
 }

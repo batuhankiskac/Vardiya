@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -351,7 +352,7 @@ func hashOf(parts ...string) string {
 
 // jobSearchText is the text compared with the profile by the prefilters.
 func jobSearchText(j model.Job) string {
-	return strings.Join([]string{j.Title, j.Summary, strings.Join(j.SkillsRequired, " "), strings.Join(j.SkillsNice, " "), clip(j.DescriptionText, 1500)}, ". ")
+	return strings.Join([]string{j.Title, j.Summary, strings.Join(j.SkillsRequired, " "), strings.Join(j.SkillsNice, " "), contract.Clip(j.DescriptionText, 1500)}, ". ")
 }
 
 func jobTokens(j model.Job) []string {
@@ -364,7 +365,7 @@ func jobTokens(j model.Job) []string {
 	}
 	t = append(t, Tokens(strings.Join(j.SkillsNice, " "))...)
 	t = append(t, Tokens(j.Summary)...)
-	t = append(t, Tokens(clip(j.DescriptionText, 4000))...)
+	t = append(t, Tokens(contract.Clip(j.DescriptionText, 4000))...)
 	return t
 }
 
@@ -497,7 +498,7 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 	if e.Embedder != nil && cfg.Embedding.Mode != "off" {
 		if emb, err := e.Embedder(ctx, cfg.Embedding); err == nil {
 			texts := make([]string, 0, len(cands)+1)
-			texts = append(texts, clip(profile.SearchText(prof), 6000))
+			texts = append(texts, contract.Clip(profile.SearchText(prof), 6000))
 			for _, c := range cands {
 				texts = append(texts, jobSearchText(c.row.Job))
 			}
@@ -825,13 +826,13 @@ func (e *Engine) rerankOne(ctx context.Context, task llm.Task, profText string, 
 	gaps := []string{}
 	for _, g := range r.Gaps {
 		if g = strings.TrimSpace(g); g != "" && len(gaps) < 5 {
-			gaps = append(gaps, clip(g, 120))
+			gaps = append(gaps, contract.Clip(g, 120))
 		}
 	}
 	return store.MatchRecord{
 		Status: model.MatchRanked, Score: float64(score), Pre: c.pre, Profile: pv, Hash: c.hash, At: at,
 		Reasons: model.MatchReasons{
-			Filter: c.filter, Method: c.method, Prefilter: c.pre, Rubric: rows, Verdict: clip(strings.TrimSpace(r.Verdict), 200), Gaps: gaps,
+			Filter: c.filter, Method: c.method, Prefilter: c.pre, Rubric: rows, Verdict: contract.Clip(strings.TrimSpace(r.Verdict), 200), Gaps: gaps,
 			Capped: capped, Forced: forced && !c.filter.Passed, Provider: resp.Provider, Model: resp.Model, PromptVersion: PromptVersion,
 		},
 	}, nil

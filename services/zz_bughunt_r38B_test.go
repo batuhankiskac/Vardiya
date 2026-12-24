@@ -13,6 +13,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -115,7 +116,7 @@ func r38BMakePerson(r *rand.Rand) r38BPerson {
 	case 2:
 		p.Preferences.CareerStage, x.levels = "career_change", []string{"intern", "junior", "mid"}
 	default:
-		p.Preferences.CareerStage, x.levels = "experienced", profile.SeniorityLevels
+		p.Preferences.CareerStage, x.levels = "experienced", contract.SeniorityLevels
 		if r.Intn(2) == 0 {
 			p.Preferences.EmploymentTypes = []string{"full_time"}
 		}

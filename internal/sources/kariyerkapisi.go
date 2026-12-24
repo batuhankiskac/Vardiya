@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -68,8 +69,8 @@ type kkSearchBody struct {
 }
 
 func (s *KariyerKapisi) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
-	api := strings.TrimRight(firstNonEmpty(s.APIURL, "https://api.kariyerkapisi.gov.tr/api"), "/")
-	site := strings.TrimRight(firstNonEmpty(s.SiteURL, "https://kariyerkapisi.gov.tr"), "/")
+	api := strings.TrimRight(contract.FirstNonEmpty(s.APIURL, "https://api.kariyerkapisi.gov.tr/api"), "/")
+	site := strings.TrimRight(contract.FirstNonEmpty(s.SiteURL, "https://kariyerkapisi.gov.tr"), "/")
 	limit := s.DetailLimit
 	if limit <= 0 {
 		limit = 15

@@ -6,6 +6,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -83,7 +84,7 @@ func jobPromptText(j model.Job) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
 	if j.LocationText != "" || j.City != "" {
-		sb.WriteString("Location: " + model.PromptPlaces(firstNonEmpty(j.LocationText, j.City)) + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(contract.FirstNonEmpty(j.LocationText, j.City)) + "\n")
 	}
 	if j.EmploymentType != "" && j.EmploymentType != model.EmploymentUnknown {
 		sb.WriteString("Type: " + string(j.EmploymentType) + "\n")
@@ -101,26 +102,9 @@ func jobPromptText(j model.Job) string {
 		sb.WriteString("Other conditions: " + strings.Join(j.Requirements.Other, "; ") + "\n")
 	}
 	sb.WriteString("\n--- POSTING TEXT ---\n")
-	sb.WriteString(clip(j.DescriptionText, maxJobChars))
+	sb.WriteString(contract.Clip(j.DescriptionText, maxJobChars))
 	sb.WriteString("\n--- END ---")
 	return sb.String()
-}
-
-func clip(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n])
-}
-
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
 }
 
 // ScoringConfig are the tunable coefficients of the post-hoc rubric score
@@ -276,8 +260,8 @@ func buildRows(r rubricResult, valid map[string]bool) []model.RubricRow {
 			break
 		}
 		row := model.RubricRow{
-			Text: clip(strings.TrimSpace(q.Text), 160), Weight: q.Weight, WeightSource: q.WeightSource,
-			Status: q.Status, Note: clip(strings.TrimSpace(q.Note), 200), FactIDs: []string{},
+			Text: contract.Clip(strings.TrimSpace(q.Text), 160), Weight: q.Weight, WeightSource: q.WeightSource,
+			Status: q.Status, Note: contract.Clip(strings.TrimSpace(q.Note), 200), FactIDs: []string{},
 		}
 		seen := map[string]bool{}
 		for _, id := range q.FactIDs {

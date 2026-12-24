@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
@@ -148,9 +149,9 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 			add(s.ID, texts[s.ID])
 		}
 	}
-	stage := strings.ReplaceAll(firstNonEmpty(p.Stage(g.now()), "not stated"), "_", " ")
+	stage := strings.ReplaceAll(contract.FirstNonEmpty(p.Stage(g.now()), "not stated"), "_", " ")
 	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nCANDIDATE STAGE: %s\nTARGET ROLES: %s\n\nFACTS\n%s",
-		LangName(lang), p.Basics.Name, stage, firstNonEmpty(strings.Join(p.Preferences.TargetRoles, ", "), "(none)"), sb.String())
+		LangName(lang), p.Basics.Name, stage, contract.FirstNonEmpty(strings.Join(p.Preferences.TargetRoles, ", "), "(none)"), sb.String())
 	task := llm.Task{Class: llm.ClassQuality, Name: "apply_linkedin", PromptVersion: LinkedInVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r struct{ Headline, About string }
 		if err := json.Unmarshal(raw, &r); err != nil {

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -34,10 +35,6 @@ func ItemTime(it model.DeadlineItem, loc *time.Location) time.Time {
 }
 
 // dayStart returns local midnight of t's calendar day.
-func dayStart(t time.Time) time.Time {
-	y, m, d := t.Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, t.Location())
-}
 
 // Items builds the deadline/next-action entries for tracked jobs. Deadlines
 // only matter while the application is still open (new/saved/preparing);
@@ -70,13 +67,13 @@ func Items(jobs []model.TrackedJob) []model.DeadlineItem {
 // "today" so an interview at 14:00 does not read as overdue at 15:00.
 func Group(items []model.DeadlineItem, now time.Time) model.DeadlineGroups {
 	g := model.DeadlineGroups{Overdue: []model.DeadlineItem{}, Today: []model.DeadlineItem{}, Week: []model.DeadlineItem{}, Later: []model.DeadlineItem{}}
-	today := dayStart(now)
+	today := contract.DayStart(now)
 	for _, it := range items {
 		at := ItemTime(it, now.Location())
 		if at.IsZero() {
 			continue
 		}
-		days := int(dayStart(at).Sub(today).Round(24*time.Hour) / (24 * time.Hour))
+		days := int(contract.DayStart(at).Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 		switch {
 		case days < 0:
 			g.Overdue = append(g.Overdue, it)
@@ -96,7 +93,7 @@ func Group(items []model.DeadlineItem, now time.Time) model.DeadlineGroups {
 
 // WeekStart returns local Monday 00:00 of now's week.
 func WeekStart(now time.Time) time.Time {
-	d := dayStart(now)
+	d := contract.DayStart(now)
 	back := (int(d.Weekday()) + 6) % 7
 	return d.AddDate(0, 0, -back)
 }
@@ -112,7 +109,7 @@ type Notice struct {
 // passed) and next actions falling on today's local date.
 func Due(items []model.DeadlineItem, now time.Time) []Notice {
 	var out []Notice
-	today := dayStart(now)
+	today := contract.DayStart(now)
 	for _, it := range items {
 		at := ItemTime(it, now.Location())
 		if at.IsZero() {
@@ -128,7 +125,7 @@ func Due(items []model.DeadlineItem, now time.Time) []Notice {
 				})
 			}
 		case "action":
-			if dayStart(at).Equal(today) {
+			if contract.DayStart(at).Equal(today) {
 				out = append(out, Notice{
 					Key:   fmt.Sprintf("action:%d:%s", it.JobID, it.At),
 					Title: i18n.L("tracker.todayLabel", it.Label),

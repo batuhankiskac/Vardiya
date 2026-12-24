@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -93,15 +94,6 @@ func pageKey(pageURL string) string {
 	return textnorm.Key(strings.TrimPrefix(u.Host, "www.") + u.Path + " " + q.Encode())
 }
 
-func firstNonEmpty(s ...string) string {
-	for _, v := range s {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
-	}
-	return ""
-}
-
 // fetchRawJob downloads one job page (robots.txt honoured) and turns it into
 // a RawJob: JSON-LD JobPosting when the page has it, else the readable page
 // text. Shared by "URL ile ekle" and the e-mail import.
@@ -119,7 +111,7 @@ func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw 
 	if jps := webfetch.ParseJobPostings(pg.HTML); len(jps) > 0 {
 		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true, nil
 	}
-	title := firstNonEmpty(meta.H1, meta.Title)
+	title := contract.FirstNonEmpty(meta.H1, meta.Title)
 	if meta.Title != "" && textnorm.Key(title) == textnorm.Key(meta.SiteName) {
 		title = meta.Title // the heading is the logo of the site
 	}

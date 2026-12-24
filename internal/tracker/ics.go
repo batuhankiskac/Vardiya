@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -35,7 +36,7 @@ func EventsFromJobs(jobs []model.TrackedJob) []CalendarEvent {
 		}
 		at = at.UTC()
 		day, allDay := at, it.Kind == "deadline" && model.IsEndOfDay(at)
-		if local := at.In(time.Local); !allDay && local.Equal(dayStart(local)) {
+		if local := at.In(time.Local); !allDay && local.Equal(contract.DayStart(local)) {
 			day, allDay = local, true
 		}
 		if allDay {

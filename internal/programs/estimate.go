@@ -4,6 +4,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
@@ -73,7 +74,7 @@ func (w Window) end(loc *time.Location) time.Time {
 // nothing is known. A date somebody stated comes before an estimate.
 func NextWindow(p Program, now time.Time) Window {
 	loc := now.Location()
-	today := dayStart(now)
+	today := contract.DayStart(now)
 	w := Resolve(p, now.Year(), loc)
 	if c := parseDate(w.Close, loc); w.Open == "" && w.Close == "" || !c.IsZero() && c.Before(today) {
 		w = Resolve(p, now.Year()+1, loc)
@@ -113,7 +114,7 @@ const (
 // date is "open" from that day on until it is replaced by a later year's.
 func (w Window) StateAt(now time.Time) State {
 	loc := now.Location()
-	today := dayStart(now)
+	today := contract.DayStart(now)
 	o, c := parseDate(w.Open, loc), parseDate(w.Close, loc)
 	switch {
 	case o.IsZero() && c.IsZero():

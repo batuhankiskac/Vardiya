@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -117,7 +118,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		}
 		at += i + len(squash(p))
 	}
-	add(i18n.L("apply.ats.entries"), probeOK, firstNonEmpty(bad, i18n.LN("apply.entries", len(probes), len(probes))))
+	add(i18n.L("apply.ats.entries"), probeOK, contract.FirstNonEmpty(bad, i18n.LN("apply.entries", len(probes), len(probes))))
 
 	// Turkish letters must survive extraction.
 	want := map[rune]bool{}
@@ -132,7 +133,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 			lost = append(lost, string(ch))
 		}
 	}
-	add(i18n.L("apply.ats.turkishChars"), len(lost) == 0, firstNonEmpty(strings.Join(lost, " "), i18n.L("apply.distinctLettersTried", len(want))))
+	add(i18n.L("apply.ats.turkishChars"), len(lost) == 0, contract.FirstNonEmpty(strings.Join(lost, " "), i18n.L("apply.distinctLettersTried", len(want))))
 
 	// The text layer keeps the letters the font cannot draw, the page shows boxes.
 	boxes := noGlyph(CVText(cv))
@@ -145,7 +146,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 			lostSkills = append(lostSkills, s)
 		}
 	}
-	add(i18n.L("apply.ats.skills"), len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), i18n.LN("apply.ats.skillCount", len(keySkills), len(keySkills))))
+	add(i18n.L("apply.ats.skills"), len(lostSkills) == 0, contract.FirstNonEmpty(strings.Join(lostSkills, ", "), i18n.LN("apply.ats.skillCount", len(keySkills), len(keySkills))))
 
 	r.OK = true
 	for _, c := range r.Checks {
