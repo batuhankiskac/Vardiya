@@ -5,6 +5,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
+import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { formatDateTime, relativeTime } from "../../lib/format";
 import { label, sourceLabels, stateLabels } from "../../lib/labels";
@@ -361,7 +362,10 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
     setData((d) => (d ? { ...d, matchTotal: d.matchTotal - 1, matches: (d.matches ?? []).filter((x) => x.id !== m.id) } : d));
     JobService.SetUserState(m.id, state as never)
       .catch((e) => toast(errText(e), "error"))
-      .finally(load);
+      .finally(() => {
+        load();
+        emitCommand("saved-searches-changed");
+      });
   };
 
   const runNow = () => {

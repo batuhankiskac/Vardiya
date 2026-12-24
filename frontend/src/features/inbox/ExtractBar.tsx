@@ -33,9 +33,11 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   const filterRef = useRef(filter);
   filterRef.current = filter;
 
+  const timer = useRef(0);
   const report = (text: string) => {
     setMsg(text);
-    setTimeout(() => setMsg(""), 6000);
+    clearTimeout(timer.current); // of the message before
+    timer.current = window.setTimeout(() => setMsg(""), 6000);
   };
 
   const extractSelected = () => {

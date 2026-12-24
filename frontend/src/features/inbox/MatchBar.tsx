@@ -42,9 +42,11 @@ export function MatchBar({ filter, setFilter, progress, active, profile, selecte
     if (!progress.active) MatchService.Status().then(setStatus).catch(() => {});
   }, [progress.active, progress.summary, active, profile]);
 
+  const timer = useRef(0);
   const report = (text: string) => {
     setMsg(text);
-    setTimeout(() => setMsg(""), 7000);
+    clearTimeout(timer.current); // of the message before
+    timer.current = window.setTimeout(() => setMsg(""), 7000);
   };
 
   const ask = () => {

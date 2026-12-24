@@ -127,9 +127,9 @@ export default function App() {
   const [viewRequest, setViewRequest] = useState<{ filter: model.JobFilter; id: number | null } | null>(null);
   const [focusJob, setFocusJob] = useState<{ id: number; title: string; userState: model.UserState } | null>(null);
 
-  // Counts move when a fetch or extraction run ends.
+  // Counts move when a fetch, extraction or scoring run ends.
   const tick = `${progress.running}${progress.finishedAt}${pipeline.active}${pipeline.done}`;
-  const { views, refresh: refreshViews } = useSavedSearches(activeViewId, screen === "inbox", tick);
+  const { views, refresh: refreshViews } = useSavedSearches(activeViewId, screen === "inbox", `${tick}${matching.active}`);
   const activeView = views.find((v) => v.id === activeViewId) ?? null;
 
   // The app always lands on "Bugün" (the last screen is still stored, but no longer restored);
@@ -404,7 +404,10 @@ export default function App() {
             onOpen={setPackageJobId}
             onOpenProfile={() => go("profile")}
             onOpenSettings={() => go("settings")}
-            onChanged={() => setInboxRefresh((v) => v + 1)}
+            onChanged={() => {
+              setInboxRefresh((v) => v + 1);
+              refreshViews();
+            }}
             onOpenInbox={showAllInbox}
           />
         </div>

@@ -74,6 +74,8 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   const [firstActive, setFirstActive] = useState(false);
   const beforeNext = useRef<BeforeNext | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // Continue during the reading of the CV would leave the step without its result ("Skip" does).
+  const [readingCv, setReadingCv] = useState(false);
   // Preferences picked but not saved yet: going back a step keeps them.
   const prefsDraft = useRef<Partial<profile.Preferences>>({});
 
@@ -145,6 +147,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
             <CvStep
               onProviderChanged={() => setChanged(true)}
               onProfileSaved={profileSaved}
+              onBusy={setReadingCv}
               setBeforeNext={(f) => (beforeNext.current = f)}
               onAccepted={() => {
                 profileSaved();
@@ -165,7 +168,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
                 {t("onboarding.skipStep")}
               </Button>
             )}
-            <Button variant="primary" disabled={advancing} onClick={next}>
+            <Button variant="primary" disabled={advancing || readingCv} onClick={next}>
               {advancing && <Loader2 size={13} className="animate-spin" />}
               {step === 0 ? t("onboarding.start") : last ? (firstActive ? t("onboarding.continueInBackground") : t("onboarding.goToday")) : t("common.continue")}
             </Button>
@@ -355,7 +358,7 @@ const MAX_CV_BYTES = 15 * 1024 * 1024;
  * quality provider proposes profile facts with verbatim quotes, and one click
  * accepts them. Without a provider the step first offers a compact setup.
  */
-function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }: { setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void }) {
+function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
   const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
@@ -458,6 +461,12 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }
     }
   };
 
+  const busy = phase === "reading" || phase === "analysing";
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+
   if (phase === "review" && prop) {
     return (
       <div>
@@ -481,8 +490,6 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }
       </div>
     );
   }
-
-  const busy = phase === "reading" || phase === "analysing";
 
   return (
     <div>

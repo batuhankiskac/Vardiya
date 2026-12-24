@@ -438,6 +438,13 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     [filter.states, jobs],
   );
 
+  // A job was added or edited: the list, the open job and the saved views show it.
+  const jobsChanged = () => {
+    reload();
+    setDetailVersion((v) => v + 1);
+    emitCommand("saved-searches-changed");
+  };
+
   const move = useCallback(
     (delta: number) => {
       if (items.length === 0) return;
@@ -624,13 +631,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           <ExtractBar
             filter={filter}
             selectedId={selectedId}
-            onQueued={() => {
-              reload();
-              setDetailVersion((v) => v + 1);
-            }}
+            onQueued={jobsChanged}
             onAdded={(id, title) => {
               showJob(id, title);
-              reload();
+              jobsChanged();
             }}
           />
           <MatchBar
@@ -644,10 +648,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             profile={userProfile}
             selectedId={selectedId}
             onOpenProfile={onOpenProfile}
-            onChanged={() => {
-              reload();
-              setDetailVersion((v) => v + 1);
-            }}
+            onChanged={jobsChanged}
           />
         </div>
         {jobs.error && <div className="border-b border-grid px-3 py-2 text-[13px] text-risk selectable">{t("inbox.page.loadError", { error: jobs.error })}</div>}
@@ -701,7 +702,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           toast(t("inbox.page.viewSaved", { name: v.name }), "success");
         }}
       />
-      <JobDetail active={active} jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
+      <JobDetail active={active} jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={jobsChanged} />
     </div>
   );
 }
