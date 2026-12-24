@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -375,7 +377,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 		return nil, err
 	}
 	if lang != "tr" && lang != "en" {
-		lang = DefaultLang(j)
+		lang = j.WritingLanguage()
 	}
 	g := e.generator(ctx)
 	if _, err := e.Store.GetApplication(ctx, jobID); err == nil {
@@ -791,31 +793,43 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 	if err := fsx.WriteFile(pdfPath, pdf, 0o644); err != nil {
 		return "", "", err
 	}
-	_ = fsx.WriteFile(filepath.Join(folder, "cv-metin.txt"), []byte(PlainTextCV(BuildCV(p, a))), 0o644)
-	// An empty section removes the file of an earlier export.
-	if letter := filepath.Join(folder, "on-yazi.txt"); strings.TrimSpace(a.Letter.Text) != "" {
-		_ = fsx.WriteFile(letter, []byte(a.Letter.Text+"\n"), 0o644)
-	} else {
-		_ = fsx.Remove(letter)
-	}
-	var sb strings.Builder
+	var form strings.Builder
 	for _, an := range a.Answers {
 		if strings.TrimSpace(an.Text) != "" {
-			sb.WriteString(an.Question + "\n" + an.Text + "\n\n")
+			form.WriteString(an.Question + "\n" + an.Text + "\n\n")
 		}
 	}
-	if answers := filepath.Join(folder, "form-cevaplari.txt"); sb.Len() > 0 {
-		_ = fsx.WriteFile(answers, []byte(sb.String()), 0o644)
-	} else {
-		_ = fsx.Remove(answers)
+	letter := ""
+	if strings.TrimSpace(a.Letter.Text) != "" {
+		letter = a.Letter.Text + "\n"
+	}
+	// The user sends these files on, so an old text must not stay behind unnoticed.
+	for _, f := range [][2]string{{"cv-metin.txt", PlainTextCV(BuildCV(p, a))}, {"on-yazi.txt", letter}, {"form-cevaplari.txt", form.String()}} {
+		if err := writeSection(filepath.Join(folder, f[0]), f[1]); err != nil {
+			return "", "", err
+		}
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if cur, err := e.Store.GetApplication(ctx, jobID); err == nil {
 		cur.PDFPath = pdfPath
-		_, _ = e.Store.SaveApplication(ctx, cur)
+		if _, err := e.Store.SaveApplication(ctx, cur); err != nil {
+			slog.Warn("PDF path not saved", "job", jobID, "err", err)
+		}
 	}
 	return folder, pdfPath, nil
+}
+
+// writeSection writes text to path; an empty section removes the file of an
+// earlier export.
+func writeSection(path, text string) error {
+	if text != "" {
+		return fsx.WriteFile(path, []byte(text), 0o644)
+	}
+	if err := fsx.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // PDFFileName is "<Name>-CV-<lang>.pdf" with an ASCII-safe name.
