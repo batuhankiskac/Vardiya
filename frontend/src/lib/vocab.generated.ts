@@ -2,8 +2,12 @@
 // Sources of truth (regenerate after changing them: task generate:bindings / npm run generate:vocab):
 //   - internal/contract: SeniorityLevels
 //   - internal/roles:    All
-//   - internal/model:    ATS const block + ATS.Kind, DeclPrefix, EndOfDay, JobFilter
-//   - internal/profile:  WantedSeniority per-stage defaults (executed here)
+//   - internal/model:    ATS/Remote/EmploymentType const blocks + ATS.Kind, DeclPrefix, EndOfDay, JobFilter
+//   - internal/profile:  CareerStages, StudentMode per stage and WantedSeniority defaults (executed here),
+//                        validate.go cefr/empTypes whitelists (parsed from source)
+//   - internal/programs: State/Status const blocks (parsed from source)
+//   - internal/store:    maxPageSize (parsed from source)
+//   - services:          userATS addable-ATS whitelist (parsed from source)
 import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/internal/model/models";
 
 /** contract.SeniorityLevels (internal/contract/contract.go), best to worst. */
@@ -17,11 +21,38 @@ export type RoleCategory = (typeof roleCategories)[number];
 /** model.ATS values whose Kind() is KindAggregator (internal/model/model.go); declarative "x-" ids are dynamic and not listed. */
 export const aggregatorSources: readonly string[] = ["remotive", "remoteok", "arbeitnow", "himalayas", "weworkremotely", "hackernews"];
 
+/** services.userATS (services/sources_manage.go): the ATS types a user may add a company for, in source order. */
+export const userATS = ["greenhouse", "lever", "ashby", "workable", "smartrecruiters", "recruitee"] as const;
+export type UserATS = (typeof userATS)[number];
+
 /** model.DeclPrefix: the prefix of every declarative (YAML-defined) source id. */
 export const declPrefix = "x-";
 
 /** The time-of-day suffix of a date-only deadline stored by model.EndOfDay (23:59:59 Turkish time) in model.TimeFormat. */
 export const endOfDaySuffix = "T20:59:59Z";
+
+/** model.EmploymentType const block (internal/model/model.go), in declaration order. */
+export const employmentTypes = ["internship", "new_grad", "full_time", "part_time", "contract", "unknown"] as const;
+export type EmploymentType = (typeof employmentTypes)[number];
+
+/** model.Remote const block (internal/model/model.go), in declaration order. Display order is UI policy, not this order. */
+export const remoteValues = ["onsite", "hybrid", "remote", "unknown"] as const;
+export type RemoteValue = (typeof remoteValues)[number];
+
+/** The profile validate.go empTypes whitelist: the employment types a preference may name (no "unknown"), in source order. */
+export const prefEmploymentTypes = ["internship", "new_grad", "full_time", "part_time", "contract"] as const;
+export type PrefEmploymentType = (typeof prefEmploymentTypes)[number];
+
+/** The profile validate.go cefr whitelist: the CEFR levels a profile language may name, in source order. */
+export const cefrLevels = ["A1", "A2", "B1", "B2", "C1", "C2", "native"] as const;
+export type CefrLevel = (typeof cefrLevels)[number];
+
+/** profile.CareerStages (internal/profile/validate.go): the career stages a profile can name explicitly, in Go order. */
+export const careerStages = ["student", "new_grad", "experienced", "career_change"] as const;
+export type CareerStage = (typeof careerStages)[number];
+
+/** The career stages where profile.StudentMode reports true, derived by executing the Go rule on synthetic profiles (internal/profile/stage.go). */
+export const studentStages: readonly string[] = ["student", "new_grad"];
 
 /** profile.WantedSeniority's default per career stage, computed by executing the Go rule (internal/profile/stage.go). */
 export const stageSeniorityDefaults: Record<string, readonly string[]> = {
@@ -30,6 +61,30 @@ export const stageSeniorityDefaults: Record<string, readonly string[]> = {
   "experienced": ["intern", "junior", "mid", "senior", "lead", "manager", "director"],
   "career_change": ["intern", "junior", "mid"],
 };
+
+/** programs.State (internal/programs/estimate.go const block): where today falls relative to a window. Keys are the Go const names without the State prefix. */
+export const programState = {
+  Unknown: "unknown",
+  Upcoming: "upcoming",
+  Open: "open",
+  Closed: "closed",
+} as const;
+export type ProgramState = (typeof programState)[keyof typeof programState];
+/** All programs.State values, in Go declaration order. */
+export const programStates: readonly ProgramState[] = Object.values(programState);
+
+/** programs.Status (internal/programs/programs.go const block): the last observed application state of a tracked program. Keys are the Go const names without the Status prefix. */
+export const programStatus = {
+  Unknown: "",
+  Closed: "closed",
+  Open: "open",
+} as const;
+export type ProgramStatus = (typeof programStatus)[keyof typeof programStatus];
+/** All programs.Status values, in Go declaration order (empty string = unknown). */
+export const programStatuses: readonly ProgramStatus[] = Object.values(programStatus);
+
+/** store.maxPageSize (internal/store/filter.go): the most rows one store page returns; the UI's reload loop pages by this value. */
+export const maxPageSize = 500;
 
 /** Every model.JobFilter field with its Go zero value (reflection over internal/model).
  * The UI layers its own policy defaults on top; a new Go field fails tsc here until regenerated. */

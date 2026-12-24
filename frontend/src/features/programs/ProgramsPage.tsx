@@ -9,6 +9,7 @@ import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { useT } from "../../i18n";
 import { ProgramsService, programTypes, typeLabel, type ProgramView } from "./api";
+import { programState } from "../../lib/vocab.generated";
 import { AddDialog } from "./AddDialog";
 import { ListView } from "./ListView";
 import { ProgramDetail } from "./ProgramDetail";
@@ -16,9 +17,9 @@ import { TimelineView } from "./TimelineView";
 
 type View = "timeline" | "list";
 
-/** Soonest first: open now, then upcoming by date, then unknown dates last. */
+/** Soonest first: open now, then upcoming by date, then unknown dates last. The rank order itself is UI policy (Go declares no state order); the compared values are the generated programs.State constants. */
 function sortKey(it: ProgramView): string {
-  const rank = it.state === "open" ? "0" : it.state === "upcoming" ? "1" : it.state === "closed" ? "2" : "3";
+  const rank = it.state === programState.Open ? "0" : it.state === programState.Upcoming ? "1" : it.state === programState.Closed ? "2" : "3";
   return `${rank}${it.window.open || it.window.close || "9999"}${it.program.company}`;
 }
 

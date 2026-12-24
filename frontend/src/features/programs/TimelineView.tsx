@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { cn } from "../../lib/cn";
 import { dayLabel, fraction, parseDay, startOfDay } from "./dates";
 import { monthName, type ProgramView } from "./api";
+import { programStatus } from "../../lib/vocab.generated";
 import { useT } from "../../i18n";
 
 const MONTHS = 12;
@@ -61,7 +62,7 @@ function Row({ it, from, to, todayPct, months, selected, onSelect }: { it: Progr
     bar = { left: l, width: Math.max(r - l, 0.8) };
   }
   const verified = it.window.confidence === "verified";
-  const live = it.tracking.status === "open";
+  const live = it.tracking.status === programStatus.Open;
   return (
     <button
       type="button"

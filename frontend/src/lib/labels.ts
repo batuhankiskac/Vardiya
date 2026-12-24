@@ -7,7 +7,7 @@
 // useLocale(); code that caches a label (useMemo, state) must include the
 // locale in its dependencies.
 import { dict, fmtRegion, interpolate, type Dict } from "../i18n";
-import { aggregatorSources, declPrefix, seniorityOrder, type RoleCategory, type SeniorityLevel } from "./vocab.generated";
+import { aggregatorSources, cefrLevels, declPrefix, seniorityOrder, userATS, type RoleCategory, type SeniorityLevel, type UserATS } from "./vocab.generated";
 
 // Lists whose source of truth is Go are re-exported from the generated file
 // (cmd/genvocab); they are not re-declared here. aggregatorSources feeds the
@@ -45,15 +45,29 @@ export const isCustomSource = (ats: string) => ats.startsWith(declPrefix);
 /** What the per-source "queries" list means for a source (hidden when absent). */
 export const queryLabels: Record<string, { title: string; hint: string }> = localized((l) => l.query);
 
-/** ATS types the "add company" dialog accepts. `hint` is a getter so it follows the UI language. */
-export const addableATS: { value: string; label: string; hint: string }[] = [
-  { value: "greenhouse", label: "Greenhouse", get hint() { return dict().labels.atsHint.greenhouse; } },
-  { value: "lever", label: "Lever", hint: "jobs.lever.co/<slug>" },
-  { value: "ashby", label: "Ashby", hint: "jobs.ashbyhq.com/<slug>" },
-  { value: "workable", label: "Workable", hint: "apply.workable.com/<slug>" },
-  { value: "smartrecruiters", label: "SmartRecruiters", get hint() { return dict().labels.atsHint.smartrecruiters; } },
-  { value: "recruitee", label: "Recruitee", hint: "<slug>.recruitee.com" },
-];
+/** Per-value UI text of the "add company" dialog. Membership and order come from services.userATS (generated); this Record is the compile-time guard — a Go whitelist change fails tsc here until the text is added. `hint` stays a getter so it follows the UI language. */
+const addableATSMeta: Record<UserATS, { label: string; hint: string }> = {
+  greenhouse: { label: "Greenhouse", get hint() { return dict().labels.atsHint.greenhouse; } },
+  lever: { label: "Lever", hint: "jobs.lever.co/<slug>" },
+  ashby: { label: "Ashby", hint: "jobs.ashbyhq.com/<slug>" },
+  workable: { label: "Workable", hint: "apply.workable.com/<slug>" },
+  smartrecruiters: { label: "SmartRecruiters", get hint() { return dict().labels.atsHint.smartrecruiters; } },
+  recruitee: { label: "Recruitee", hint: "<slug>.recruitee.com" },
+};
+
+/** ATS types the "add company" dialog accepts, in services.userATS order (generated). */
+export const addableATS: { value: string; label: string; hint: string }[] = userATS.map((value) => {
+  const meta = addableATSMeta[value];
+  return {
+    value,
+    get label() {
+      return meta.label;
+    },
+    get hint() {
+      return meta.hint;
+    },
+  };
+});
 
 export const roleLabels: Record<string, string> = localized((l) => l.role);
 
@@ -117,6 +131,7 @@ export const rubricStatusLabels: Record<string, string> = localized((l) => l.rub
 export const rubricWeightLabels: Record<string, string> = localized((l) => l.rubricWeight);
 export const skillLevelLabels: Record<string, string> = localized((l) => l.skillLevel);
 
-export const langLevelOptions = ["", "A1", "A2", "B1", "B2", "C1", "C2", "native"];
+/** CEFR levels a profile language may name (profile validate.go cefr whitelist, generated); "" = unspecified, a UI-only option. */
+export const langLevelOptions: string[] = ["", ...cefrLevels];
 
 export const experienceTypeLabels: Record<string, string> = localized((l) => l.experienceType);

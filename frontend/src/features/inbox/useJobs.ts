@@ -2,10 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { JobService, model } from "../../lib/api";
 import { errText } from "../../lib/errors";
 import { useLatestRequest } from "../../lib/useLatestRequest";
+import { maxPageSize } from "../../lib/vocab.generated";
 
 const PAGE = 200;
-/** The store returns at most this many rows per call. */
-const MAX_PAGE = 500;
 
 const emptyFacets: model.Facets = { types: [], remote: [], cities: [], countries: [], companies: [], sources: [], states: [], roles: [] };
 
@@ -53,10 +52,10 @@ export function useJobs(filter: model.JobFilter): JobsState {
     setLoading(true);
     const want = loadedFilter.current === filter ? Math.max(PAGE, itemsRef.current.length) : PAGE;
     const fetchAll = async () => {
-      const res = await JobService.ListJobs(filter, { offset: 0, limit: Math.min(want, MAX_PAGE) });
+      const res = await JobService.ListJobs(filter, { offset: 0, limit: Math.min(want, maxPageSize) });
       const rows = new Map((res.items ?? []).map((j) => [j.id, j]));
-      for (let off = MAX_PAGE; off < want && off < res.total && isLatest(); off += MAX_PAGE) {
-        const next = await JobService.ListJobs(filter, { offset: off, limit: Math.min(want - off, MAX_PAGE) });
+      for (let off = maxPageSize; off < want && off < res.total && isLatest(); off += maxPageSize) {
+        const next = await JobService.ListJobs(filter, { offset: off, limit: Math.min(want - off, maxPageSize) });
         for (const j of next.items ?? []) rows.set(j.id, j);
       }
       return { ...res, items: [...rows.values()] };

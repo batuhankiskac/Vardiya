@@ -10,10 +10,11 @@ import { errText } from "../../lib/errors";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { formatDeadlineDate, formatDateTime } from "../../lib/format";
-import { JobService, TrackerService, type TrackingInfo } from "./api";
+import { JobService, TrackerService, UserStateEnum, type TrackingInfo } from "./api";
 import { fromLocalInput, toLocalInput } from "./time";
 
-const stateValues = ["new", "saved", "preparing", "applied", "interview", "offer", "rejected", "hidden"];
+/** Triage states from the generated model.UserState enum (Go: internal/model), in declaration order with "hidden" moved last — the display policy that keeps the destructive action at the bottom of the picker. A Go state change reaches this list on the next bindings/vocab regeneration instead of silently drifting. */
+const stateValues = [...Object.values(UserStateEnum).filter((v) => v !== "" && v !== UserStateEnum.StateHidden), UserStateEnum.StateHidden];
 
 interface Props {
   jobId: number;

@@ -10,6 +10,7 @@ import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { label, sourceLabels, stateLabels } from "../../lib/labels";
+import { programState } from "../../lib/vocab.generated";
 import { MatchEdge } from "../../components/MatchMeter";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
@@ -41,9 +42,9 @@ function upcomingPrograms(list: ProgramView[]): ProgramItem[] {
     const close = v.window.close ? dayDiff(v.window.close) : null;
     const tracked = v.tracking.tracked;
     if (!tracked && v.eligibility.verdict === "no") continue;
-    if (v.state === "open" && close !== null && close >= 0 && close <= WINDOW_DAYS && tracked) {
+    if (v.state === programState.Open && close !== null && close >= 0 && close <= WINDOW_DAYS && tracked) {
       out.push({ v, kind: "closing", days: close });
-    } else if (v.state === "upcoming" && open !== null && open >= 0 && open <= WINDOW_DAYS) {
+    } else if (v.state === programState.Upcoming && open !== null && open >= 0 && open <= WINDOW_DAYS) {
       out.push({ v, kind: tracked ? "opening" : "opens-soon", days: open });
     }
   }

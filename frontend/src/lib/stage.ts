@@ -11,10 +11,10 @@
 import { createContext, useContext } from "react";
 import { ProfileService } from "./api";
 import type { profile } from "./api";
-import { seniorityOrder, stageSeniorityDefaults } from "./vocab.generated";
+import { careerStages, seniorityOrder, stageSeniorityDefaults, studentStages } from "./vocab.generated";
 
-/** Career stages the profile can name explicitly (profile.Stage* in Go). */
-export type Stage = "student" | "new_grad" | "experienced" | "career_change";
+/** Career stages the profile can name explicitly (profile.CareerStages in Go, generated). */
+export type Stage = (typeof careerStages)[number];
 
 /** The derived stage facts of one profile (services.StageInfo). */
 export interface StageInfo {
@@ -45,7 +45,7 @@ function guardInfo(p: profile.Profile | null | undefined): StageInfo {
   const levels = p?.preferences?.seniorityLevels;
   return {
     stage,
-    studentMode: stage === "student" || stage === "new_grad",
+    studentMode: studentStages.includes(stage),
     wantedSeniority: levels?.length ? [...levels] : defaultSeniority(stage),
   };
 }

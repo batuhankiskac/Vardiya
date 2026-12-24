@@ -10,6 +10,7 @@ import { formatDate } from "../../lib/format";
 import { dragStyle, isMac, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
 import { openExternal } from "../inbox/JobDetail";
+import { programStatus } from "../../lib/vocab.generated";
 import { fmtDecimal, useT } from "../../i18n";
 import { DateSelect } from "../tracker/DateFields";
 import { ProgramsService, typeLabel, type ProgramView } from "./api";
@@ -147,7 +148,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
                   </Button>
                 </div>
                 {it.tracking.checkedAt && <p className="text-[12px] text-muted">{t("programs.detail.lastCheck", { date: formatDate(it.tracking.checkedAt) })}</p>}
-                {it.tracking.status === "open" && it.tracking.applyUrl && (
+                {it.tracking.status === programStatus.Open && it.tracking.applyUrl && (
                   <Button size="sm" variant="primary" onClick={() => openExternal(it.tracking.applyUrl)}>
                     <ExternalLink size={12} /> {t("programs.detail.apply")}
                   </Button>

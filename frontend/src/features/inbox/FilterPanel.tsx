@@ -7,6 +7,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
 import { Button } from "../../components/ui/button";
 import { countryLabel, label, remoteLabels, roleGroups, roleLabels, sourceLabels, typeLabels } from "../../lib/labels";
+import { employmentTypes, type RemoteValue } from "../../lib/vocab.generated";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
@@ -21,9 +22,15 @@ interface Props {
 }
 
 // Fixed order for the small enum facets so rows do not jump around as
-// counts change; zero-count values stay visible (and checkable).
-const typeOrder = ["internship", "new_grad", "full_time", "part_time", "contract", "unknown"];
-const remoteOrder = ["remote", "hybrid", "onsite", "unknown"];
+// counts change; zero-count values stay visible (and checkable). The type
+// facet uses the Go declaration order (model.EmploymentType, generated). The
+// remote display order is UI policy (most flexible first) — it deliberately
+// differs from the Go declaration order — so it stays a hand list, guarded
+// below against the generated model.Remote values.
+const remoteOrder = ["remote", "hybrid", "onsite", "unknown"] as const satisfies readonly RemoteValue[];
+
+/** Compile-time guard: the remote display order must cover every generated model.Remote value, so a Go enum change fails tsc here instead of silently drifting (satisfies above rejects values Go does not have). */
+export const remoteOrderCoverage: Exclude<RemoteValue, (typeof remoteOrder)[number]> extends never ? true : never = true;
 
 function Section({ title, children, extra }: { title: string; children: ReactNode; extra?: ReactNode }) {
   return (
@@ -48,7 +55,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
     onChange({ ...filter, [key]: next } as model.JobFilter);
   };
 
-  const ordered = (list: model.FacetCount[], order: string[]) => {
+  const ordered = (list: model.FacetCount[], order: readonly string[]) => {
     const counts = new Map(list.map((f) => [f.value, f.count]));
     // Values outside the fixed order (a Go enum widened later) stay visible at
     // the end instead of silently disappearing; today there are none.
@@ -178,7 +185,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
           )}
         </Section>
         <Section title={t("inbox.filter.type")}>
-          {ordered(facets.types ?? [], typeOrder).map((f) => (
+          {ordered(facets.types ?? [], employmentTypes).map((f) => (
             <Checkbox
               key={f.value}
               checked={selected("types").includes(f.value)}

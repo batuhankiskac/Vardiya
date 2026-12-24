@@ -9,6 +9,7 @@ import { RolePicker } from "../../components/RolePicker";
 import { careerStageHints, careerStageLabels, experienceTypeLabels, langLevelOptions, seniorityLabels, seniorityOrder, skillLevelLabels, typeLabels } from "../../lib/labels";
 import { useT } from "../../i18n";
 import { defaultSeniority, useDraftStage } from "../../lib/stage";
+import { prefEmploymentTypes } from "../../lib/vocab.generated";
 import { BulletsEditor } from "./BulletsEditor";
 import { CardList, Field, IdTag, NumberInput, TagsInput, TextArea, Toolbar, moved } from "./fields";
 
@@ -341,8 +342,6 @@ export function LicencesSection({ p, set }: SectionProps) {
   );
 }
 
-const typeChoices = ["internship", "new_grad", "full_time", "part_time", "contract"];
-
 function toggle(list: string[] | null, v: string, on: boolean): string[] {
   const cur = list ?? [];
   return on ? (cur.includes(v) ? cur : [...cur, v]) : cur.filter((x) => x !== v);
@@ -391,7 +390,7 @@ export function PreferencesSection({ p, set }: SectionProps) {
       <div>
         <div className="mb-1 text-[12px] text-muted">{t("profile.prefs.types")}</div>
         <div className="grid grid-cols-3">
-          {typeChoices
+          {prefEmploymentTypes
             .filter((k) => student || (k !== "internship" && k !== "new_grad") || (pr.employmentTypes ?? []).includes(k))
             .map((k) => (
               <Checkbox key={k} label={typeLabels[k]} checked={(pr.employmentTypes ?? []).includes(k)} onChange={(on) => set((d) => void (d.preferences.employmentTypes = toggle(d.preferences.employmentTypes, k, on)))} />

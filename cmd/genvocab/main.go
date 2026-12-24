@@ -8,8 +8,12 @@
 // It is wired into `task generate:bindings` (build/Taskfile.yml) and
 // `npm run generate:vocab`; the output is committed like the wails bindings.
 // Values that are Go *logic* rather than data (the ATS aggregator grouping,
-// the EndOfDay timestamp, the per-stage seniority defaults) are produced by
-// executing the Go code here, not by re-declaring it.
+// the EndOfDay timestamp, the per-stage seniority defaults, the student-mode
+// stage membership) are produced by executing the Go code here, not by
+// re-declaring it. Values that live in unexported Go identifiers (the
+// validate.go whitelists, services.userATS, store.maxPageSize) are read from
+// the source text with go/parser, the same technique the ATS const block
+// already uses, so no export is added just for the generator.
 package main
 
 import (
@@ -62,8 +66,12 @@ func emit(w *bytes.Buffer) error {
 // Sources of truth (regenerate after changing them: task generate:bindings / npm run generate:vocab):
 //   - internal/contract: SeniorityLevels
 //   - internal/roles:    All
-//   - internal/model:    ATS const block + ATS.Kind, DeclPrefix, EndOfDay, JobFilter
-//   - internal/profile:  WantedSeniority per-stage defaults (executed here)
+//   - internal/model:    ATS/Remote/EmploymentType const blocks + ATS.Kind, DeclPrefix, EndOfDay, JobFilter
+//   - internal/profile:  CareerStages, StudentMode per stage and WantedSeniority defaults (executed here),
+//                        validate.go cefr/empTypes whitelists (parsed from source)
+//   - internal/programs: State/Status const blocks (parsed from source)
+//   - internal/store:    maxPageSize (parsed from source)
+//   - services:          userATS addable-ATS whitelist (parsed from source)
 import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/internal/model/models";
 
 `)
@@ -83,6 +91,22 @@ import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/
 	w.WriteString("/** model.ATS values whose Kind() is KindAggregator (internal/model/model.go); declarative \"x-\" ids are dynamic and not listed. */\n")
 	fmt.Fprintf(w, "export const aggregatorSources: readonly string[] = %s;\n\n", tsStrings(aggregators))
 
+	atsPairs, err := constNameValues("internal/model/model.go", "ATS")
+	if err != nil {
+		return err
+	}
+	atsByName := make(map[string]string, len(atsPairs))
+	for _, p := range atsPairs {
+		atsByName[p[0]] = p[1]
+	}
+	userATS, err := stringMapKeys("services/sources_manage.go", "userATS", atsByName)
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** services.userATS (services/sources_manage.go): the ATS types a user may add a company for, in source order. */\n")
+	fmt.Fprintf(w, "export const userATS = %s as const;\n", tsStrings(userATS))
+	w.WriteString("export type UserATS = (typeof userATS)[number];\n\n")
+
 	w.WriteString("/** model.DeclPrefix: the prefix of every declarative (YAML-defined) source id. */\n")
 	fmt.Fprintf(w, "export const declPrefix = %s;\n\n", strconv.Quote(model.DeclPrefix))
 
@@ -93,14 +117,91 @@ import type { JobFilter } from "../../bindings/github.com/batuhankiskac/vardiya/
 	w.WriteString("/** The time-of-day suffix of a date-only deadline stored by model.EndOfDay (23:59:59 Turkish time) in model.TimeFormat. */\n")
 	fmt.Fprintf(w, "export const endOfDaySuffix = %s;\n\n", strconv.Quote(stamp[len("2000-01-02"):]))
 
+	employmentTypes, err := constValues("internal/model/model.go", "EmploymentType")
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** model.EmploymentType const block (internal/model/model.go), in declaration order. */\n")
+	fmt.Fprintf(w, "export const employmentTypes = %s as const;\n", tsStrings(employmentTypes))
+	w.WriteString("export type EmploymentType = (typeof employmentTypes)[number];\n\n")
+
+	remoteValues, err := constValues("internal/model/model.go", "Remote")
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** model.Remote const block (internal/model/model.go), in declaration order. Display order is UI policy, not this order. */\n")
+	fmt.Fprintf(w, "export const remoteValues = %s as const;\n", tsStrings(remoteValues))
+	w.WriteString("export type RemoteValue = (typeof remoteValues)[number];\n\n")
+
+	prefEmploymentTypes, err := stringMapKeys("internal/profile/validate.go", "empTypes", nil)
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** The profile validate.go empTypes whitelist: the employment types a preference may name (no \"unknown\"), in source order. */\n")
+	fmt.Fprintf(w, "export const prefEmploymentTypes = %s as const;\n", tsStrings(prefEmploymentTypes))
+	w.WriteString("export type PrefEmploymentType = (typeof prefEmploymentTypes)[number];\n\n")
+
+	cefrLevels, err := stringMapKeys("internal/profile/validate.go", "cefr", nil)
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** The profile validate.go cefr whitelist: the CEFR levels a profile language may name, in source order. */\n")
+	fmt.Fprintf(w, "export const cefrLevels = %s as const;\n", tsStrings(cefrLevels))
+	w.WriteString("export type CefrLevel = (typeof cefrLevels)[number];\n\n")
+
+	w.WriteString("/** profile.CareerStages (internal/profile/validate.go): the career stages a profile can name explicitly, in Go order. */\n")
+	fmt.Fprintf(w, "export const careerStages = %s as const;\n", tsStrings(profile.CareerStages))
+	w.WriteString("export type CareerStage = (typeof careerStages)[number];\n\n")
+
+	var studentStages []string
+	for _, stage := range profile.CareerStages {
+		p := &profile.Profile{}
+		p.Preferences.CareerStage = stage
+		if p.StudentMode(time.Now()) {
+			studentStages = append(studentStages, stage)
+		}
+	}
+	if len(studentStages) == 0 {
+		return fmt.Errorf("profile.StudentMode is true for no career stage")
+	}
+	w.WriteString("/** The career stages where profile.StudentMode reports true, derived by executing the Go rule on synthetic profiles (internal/profile/stage.go). */\n")
+	fmt.Fprintf(w, "export const studentStages: readonly string[] = %s;\n\n", tsStrings(studentStages))
+
 	w.WriteString("/** profile.WantedSeniority's default per career stage, computed by executing the Go rule (internal/profile/stage.go). */\n")
 	w.WriteString("export const stageSeniorityDefaults: Record<string, readonly string[]> = {\n")
-	for _, stage := range []string{profile.StageStudent, profile.StageNewGrad, profile.StageExperienced, profile.StageCareerChange} {
+	for _, stage := range profile.CareerStages {
 		p := &profile.Profile{}
 		p.Preferences.CareerStage = stage
 		fmt.Fprintf(w, "  %s: %s,\n", strconv.Quote(stage), tsStrings(p.WantedSeniority(time.Now())))
 	}
 	w.WriteString("};\n\n")
+
+	statePairs, err := constNameValues("internal/programs/estimate.go", "State")
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** programs.State (internal/programs/estimate.go const block): where today falls relative to a window. Keys are the Go const names without the State prefix. */\n")
+	fmt.Fprintf(w, "export const programState = %s as const;\n", tsConstObject(statePairs, "State"))
+	w.WriteString("export type ProgramState = (typeof programState)[keyof typeof programState];\n")
+	w.WriteString("/** All programs.State values, in Go declaration order. */\n")
+	w.WriteString("export const programStates: readonly ProgramState[] = Object.values(programState);\n\n")
+
+	statusPairs, err := constNameValues("internal/programs/programs.go", "Status")
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** programs.Status (internal/programs/programs.go const block): the last observed application state of a tracked program. Keys are the Go const names without the Status prefix. */\n")
+	fmt.Fprintf(w, "export const programStatus = %s as const;\n", tsConstObject(statusPairs, "Status"))
+	w.WriteString("export type ProgramStatus = (typeof programStatus)[keyof typeof programStatus];\n")
+	w.WriteString("/** All programs.Status values, in Go declaration order (empty string = unknown). */\n")
+	w.WriteString("export const programStatuses: readonly ProgramStatus[] = Object.values(programStatus);\n\n")
+
+	maxPage, err := constInt("internal/store/filter.go", "maxPageSize")
+	if err != nil {
+		return err
+	}
+	w.WriteString("/** store.maxPageSize (internal/store/filter.go): the most rows one store page returns; the UI's reload loop pages by this value. */\n")
+	fmt.Fprintf(w, "export const maxPageSize = %d;\n\n", maxPage)
 
 	fields, err := jobFilterFields()
 	if err != nil {
@@ -130,15 +231,97 @@ func tsStrings(xs []string) string {
 	return b.String()
 }
 
-// aggregatorATSValues lists the ATS const values of internal/model/model.go
-// (parsed from source, in declaration order) whose Kind() is KindAggregator.
-func aggregatorATSValues() ([]string, error) {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, "internal/model/model.go", nil, 0)
-	if err != nil {
-		return nil, fmt.Errorf("parse internal/model/model.go: %w", err)
+// tsConstObject renders name/value pairs as a TS object literal whose keys are
+// the Go const names with prefix stripped (StateOpen -> Open).
+func tsConstObject(pairs [][2]string, prefix string) string {
+	var b strings.Builder
+	b.WriteString("{\n")
+	for _, p := range pairs {
+		key := strings.TrimPrefix(p[0], prefix)
+		if key == p[0] || key == "" {
+			fmt.Fprintf(&b, "  %s: %s,\n", strconv.Quote(p[0]), strconv.Quote(p[1]))
+			continue
+		}
+		fmt.Fprintf(&b, "  %s: %s,\n", key, strconv.Quote(p[1]))
 	}
-	var values []string
+	b.WriteString("}")
+	return b.String()
+}
+
+// parseFile parses one Go source file of the repository.
+func parseFile(path string) (*ast.File, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, path, nil, 0)
+	if err != nil {
+		return nil, fmt.Errorf("parse %s: %w", path, err)
+	}
+	return f, nil
+}
+
+// constNameValues returns the (name, value) pairs of every const spec in path
+// whose name starts with prefix, in declaration order. Values must be string
+// literals. Used for const blocks whose Go type is unexported or untyped
+// (programs.Status) where filtering by type name is impossible.
+func constNameValues(path, prefix string) ([][2]string, error) {
+	f, err := parseFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var out [][2]string
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok || len(vs.Values) != len(vs.Names) {
+				continue
+			}
+			for i, name := range vs.Names {
+				if !strings.HasPrefix(name.Name, prefix) {
+					continue
+				}
+				lit, ok := vs.Values[i].(*ast.BasicLit)
+				if !ok || lit.Kind != token.STRING {
+					return nil, fmt.Errorf("%s: const %s is not a string literal", path, name.Name)
+				}
+				s, err := strconv.Unquote(lit.Value)
+				if err != nil {
+					return nil, fmt.Errorf("%s: unquote %s: %w", path, lit.Value, err)
+				}
+				out = append(out, [2]string{name.Name, s})
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no const names with prefix %q found", path, prefix)
+	}
+	return out, nil
+}
+
+// constValues returns the string values of every const spec in path whose Go
+// type is typeName (explicit or inherited within the const block), in
+// declaration order — the same selection the ATS aggregator parse uses.
+func constValues(path, typeName string) ([]string, error) {
+	pairs, err := constTypedPairs(path, typeName)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		out = append(out, p[1])
+	}
+	return out, nil
+}
+
+// constTypedPairs is constValues with the const names kept.
+func constTypedPairs(path, typeName string) ([][2]string, error) {
+	f, err := parseFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var out [][2]string
 	for _, decl := range f.Decls {
 		gd, ok := decl.(*ast.GenDecl)
 		if !ok || gd.Tok != token.CONST {
@@ -159,30 +342,156 @@ func aggregatorATSValues() ([]string, error) {
 				typ = id.Name
 				lastType = typ
 			}
-			if typ != "ATS" {
+			if typ != typeName || len(vs.Values) != len(vs.Names) {
 				continue
 			}
-			for _, v := range vs.Values {
-				lit, ok := v.(*ast.BasicLit)
+			for i, name := range vs.Names {
+				lit, ok := vs.Values[i].(*ast.BasicLit)
 				if !ok || lit.Kind != token.STRING {
-					continue
+					return nil, fmt.Errorf("%s: const %s is not a string literal", path, name.Name)
 				}
 				s, err := strconv.Unquote(lit.Value)
 				if err != nil {
-					return nil, fmt.Errorf("unquote %s: %w", lit.Value, err)
+					return nil, fmt.Errorf("%s: unquote %s: %w", path, lit.Value, err)
 				}
-				values = append(values, s)
+				out = append(out, [2]string{name.Name, s})
 			}
 		}
 	}
-	if len(values) == 0 {
-		return nil, fmt.Errorf("no ATS const values found in internal/model/model.go")
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: no const values of type %s found", path, typeName)
+	}
+	return out, nil
+}
+
+// stringMapKeys returns the keys of the map literal assigned to the
+// package-level var name in path, in source order. Keys may be string
+// literals, or identifiers/selector expressions (model.ATSGreenhouse) resolved
+// through byName; pass nil byName to allow string literals only.
+func stringMapKeys(path, varName string, byName map[string]string) ([]string, error) {
+	f, err := parseFile(path)
+	if err != nil {
+		return nil, err
+	}
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok || len(vs.Names) != 1 || vs.Names[0].Name != varName || len(vs.Values) != 1 {
+				continue
+			}
+			cl, ok := vs.Values[0].(*ast.CompositeLit)
+			if !ok {
+				return nil, fmt.Errorf("%s: var %s is not a composite literal", path, varName)
+			}
+			if _, ok := cl.Type.(*ast.MapType); !ok {
+				return nil, fmt.Errorf("%s: var %s is not a map literal", path, varName)
+			}
+			var out []string
+			for _, elt := range cl.Elts {
+				kv, ok := elt.(*ast.KeyValueExpr)
+				if !ok {
+					return nil, fmt.Errorf("%s: var %s: element is not a key/value pair", path, varName)
+				}
+				key, err := mapKeyString(kv.Key, byName)
+				if err != nil {
+					return nil, fmt.Errorf("%s: var %s: %w", path, varName, err)
+				}
+				out = append(out, key)
+			}
+			if len(out) == 0 {
+				return nil, fmt.Errorf("%s: var %s has no keys", path, varName)
+			}
+			return out, nil
+		}
+	}
+	return nil, fmt.Errorf("%s: var %s not found", path, varName)
+}
+
+// mapKeyString resolves one map-literal key expression to its string value.
+func mapKeyString(expr ast.Expr, byName map[string]string) (string, error) {
+	switch k := expr.(type) {
+	case *ast.BasicLit:
+		if k.Kind != token.STRING {
+			return "", fmt.Errorf("key %s is not a string literal", k.Value)
+		}
+		s, err := strconv.Unquote(k.Value)
+		if err != nil {
+			return "", fmt.Errorf("unquote %s: %w", k.Value, err)
+		}
+		return s, nil
+	case *ast.Ident:
+		if byName == nil {
+			return "", fmt.Errorf("key %s is an identifier and no name map was given", k.Name)
+		}
+		v, ok := byName[k.Name]
+		if !ok {
+			return "", fmt.Errorf("key %s not in the name map", k.Name)
+		}
+		return v, nil
+	case *ast.SelectorExpr:
+		if byName == nil {
+			return "", fmt.Errorf("key %s is a selector and no name map was given", k.Sel.Name)
+		}
+		v, ok := byName[k.Sel.Name]
+		if !ok {
+			return "", fmt.Errorf("key %s not in the name map", k.Sel.Name)
+		}
+		return v, nil
+	}
+	return "", fmt.Errorf("unsupported key expression %T", expr)
+}
+
+// constInt returns the int literal of the const name in path.
+func constInt(path, name string) (int64, error) {
+	f, err := parseFile(path)
+	if err != nil {
+		return 0, err
+	}
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			vs, ok := spec.(*ast.ValueSpec)
+			if !ok || len(vs.Values) != len(vs.Names) {
+				continue
+			}
+			for i, n := range vs.Names {
+				if n.Name != name {
+					continue
+				}
+				lit, ok := vs.Values[i].(*ast.BasicLit)
+				if !ok || lit.Kind != token.INT {
+					return 0, fmt.Errorf("%s: const %s is not an int literal", path, name)
+				}
+				v, err := strconv.ParseInt(lit.Value, 0, 64)
+				if err != nil {
+					return 0, fmt.Errorf("%s: const %s: %w", path, name, err)
+				}
+				return v, nil
+			}
+		}
+	}
+	return 0, fmt.Errorf("%s: const %s not found", path, name)
+}
+
+// aggregatorATSValues lists the ATS const values of internal/model/model.go
+// (parsed from source, in declaration order) whose Kind() is KindAggregator.
+func aggregatorATSValues() ([]string, error) {
+	pairs, err := constTypedPairs("internal/model/model.go", "ATS")
+	if err != nil {
+		return nil, err
 	}
 	var out []string
-	for _, v := range values {
-		a := model.ATS(v)
+	for _, p := range pairs {
+		a := model.ATS(p[1])
 		if a.Kind() == model.KindAggregator && !a.IsDeclarative() {
-			out = append(out, v)
+			out = append(out, p[1])
 		}
 	}
 	return out, nil

@@ -22,6 +22,7 @@ import { cn } from "../../lib/cn";
 import { RolePicker } from "../../components/RolePicker";
 import { careerStageHints, careerStageLabels, seniorityLabels, seniorityOrder, typeLabels } from "../../lib/labels";
 import { defaultSeniority, type Stage } from "../../lib/stage";
+import { careerStages, prefEmploymentTypes, studentStages } from "../../lib/vocab.generated";
 import { dragStyle, isMac } from "../../lib/platform";
 import { useModalFocus } from "../../lib/modalFocus";
 import { useLatestRequest } from "../../lib/useLatestRequest";
@@ -33,8 +34,6 @@ import { Field, TagsInput, TextArea } from "../profile/fields";
 import { fmtNumber, t, tRich, useT, type MessageKey } from "../../i18n";
 
 const steps: MessageKey[] = ["onboarding.steps.welcome", "onboarding.steps.cv", "onboarding.steps.prefs", "onboarding.steps.firstJobs"];
-const typeOrder = ["internship", "new_grad", "full_time", "part_time", "contract"];
-const stageOrder: Stage[] = ["student", "new_grad", "experienced", "career_change"];
 /** Jobs the first run sends to the provider (services.DefaultFirstJobsTopN). */
 const FIRST_TOP_N = 10;
 
@@ -718,14 +717,14 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: PrefsD
     setPrefs({ ...prefs, ...patch });
   };
   const stage = (prefs.careerStage || "") as Stage | "";
-  const studentLike = stage === "student" || stage === "new_grad";
+  const studentLike = studentStages.includes(stage);
   const toggle = (key: "seniorityLevels" | "employmentTypes", v: string, on: boolean) => {
     const cur = prefs[key] ?? [];
     edit({ [key]: on ? [...cur, v] : cur.filter((x) => x !== v) });
   };
   const pickStage = (st: Stage) => edit({ careerStage: st, seniorityLevels: defaultSeniority(st) });
 
-  const types = typeOrder.filter((ty) => studentLike || (ty !== "internship" && ty !== "new_grad") || (prefs.employmentTypes ?? []).includes(ty));
+  const types = prefEmploymentTypes.filter((ty) => studentLike || (ty !== "internship" && ty !== "new_grad") || (prefs.employmentTypes ?? []).includes(ty));
 
   return (
     <div>
@@ -738,7 +737,7 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: PrefsD
       )}
       <Card title={t("onboarding.prefs.stage")}>
         <div className="grid grid-cols-2 gap-2">
-          {stageOrder.map((st) => (
+          {careerStages.map((st) => (
             <button
               key={st}
               type="button"
