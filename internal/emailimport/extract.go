@@ -189,6 +189,10 @@ var reStars = regexp.MustCompile(`\s+\d([.,]\d)?\s*★$`)
 // reTitleGoesOn: a line break inside a title ("Nurse<br>(m/f/d)", "Nurse -<br>Night Shift").
 var reTitleGoesOn = regexp.MustCompile(`^[^\n]*(?:[-–&/]\n|\n\()`)
 
+// reIntro: a greeting or a sentence above the first posting. "Satış Müdür Yrd."
+// and "Nurses needed!" are titles.
+var reIntro = regexp.MustCompile(`(?i)[:,]$|^(?:hi|hello|merhaba|selam)\b.*[.!]$|\b(?:you|your|jobs|size|sizin)\b.*[.!]$`)
+
 // cardLines returns the text of a link: one line, or title, company, place and
 // so on when the link holds a whole job card. A card that starts with the
 // employer has the rating next to its name.
@@ -288,7 +292,7 @@ func fromItems(m Message, items []item, plain bool) []Candidate {
 			if block := previousTexts(items, i, maxBlock+1); plain && len(block) <= maxBlock {
 				// More lines may follow the place ("This company is actively
 				// hiring"): the posting starts after the blank line.
-				for len(block) > 3 && strings.ContainsAny(block[0][len(block[0])-1:], ":,.!?") {
+				for len(block) > 3 && reIntro.MatchString(block[0]) {
 					block = block[1:] // "New jobs for you:", "Hi Sam,"
 				}
 				prev = block

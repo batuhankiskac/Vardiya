@@ -63,12 +63,18 @@ var questions = []questionDef{
 	{QAvailability, "Ne zaman başlayabilirsin?", "When can you start?",
 		[][]string{{"baslayabil", "baslama$", "baslamak", "start$", "available$", "availability", "musait", "ne zaman uygun", "notice",
 			"ne zaman basla", "ne zaman ise basla", "ne zamandan itibaren", "when could you join", "when can you join", "when would you join"}},
-		append([]string{"did$", "basladi", "travel", "seyahat", "relocat", "shift", "vardiya", "weekend", "hafta sonu",
-			"haftada", "per week", "a week$", "interview", "gorusme", "mulakat"}, notLeft...)}, // "Haftada kaç gün müsaitsiniz?"
+		append([]string{"did$", "basladi", "travel", "seyahat", "relocat", "shift", "vardiya", "weekend", "hafta sonu"}, notLeft...)},
 	{QSalary, "Maaş / ücret beklentin nedir?", "What are your salary expectations?",
 		[][]string{{"maas", "salary", "ucret$", "ucreti", "ucretin", "ucretle", "compensation", "stipend", "pay expectation", "maddi beklenti"}},
 		append([]string{"current", "mevcut", "su an", "simdiki", "present$", "son$"}, notPast...)},
 }
+
+// otherTimes are the words of questions about hours or an interview ("Haftada
+// kaç gün müsaitsiniz?"), unless they ask for the start as well.
+var (
+	otherTimes = []string{"haftada", "per week", "a week$", "interview", "gorusme", "mulakat"}
+	startWords = []string{"baslayabil", "baslama$", "baslamak", "start$"}
+)
 
 // notHindered are the words of the question the other way round ("Seyahat
 // engeliniz var mı?"), whose "no" means yes.
@@ -134,14 +140,13 @@ var reInternTitle = regexp.MustCompile(`\b(?:interns?|internships?|staj\w*)\b`)
 // Other certificates have classes A, B and C too.
 func isDrivingLicence(l profile.Licence) bool {
 	n := textnorm.Fold(l.Name + " " + l.NameEN + " " + l.NameTR)
-	if hasKeyword(n, []string{"forklift", "is makine", "operator"}) {
+	driving := slices.ContainsFunc([]string{"ehliyet", "surucu", "driving", "driver"}, func(k string) bool { return strings.Contains(n, k) })
+	if driving && hasKeyword(n, []string{"forklift", "is makine", "operator"}) {
 		// "Forklift ehliyeti" alone does not allow anybody to drive a car.
 		return drivingClass(l.Class) || slices.ContainsFunc(strings.Fields(reNonWord.ReplaceAllString(n, " ")), drivingClass)
 	}
-	for _, k := range []string{"ehliyet", "surucu", "driving", "driver"} {
-		if strings.Contains(n, k) {
-			return true
-		}
+	if driving {
+		return true
 	}
 	for _, w := range strings.Fields(reNonWord.ReplaceAllString(n, " ")) {
 		switch w {
@@ -310,8 +315,9 @@ func (q questionDef) text(lang string) string {
 	return q.EN
 }
 
-// englishQuestion are words of nearly every English question.
-var englishQuestion = []string{"what$", "why$", "when$", "how$", "do$", "are$", "can$", "is$", "have$", "you$", "your$"}
+// englishQuestion are words of nearly every English question or label ("Salary
+// expectation"). Not "is": "İş için seyahat ..." folds to it.
+var englishQuestion = []string{"what$", "why$", "when$", "how$", "do$", "are$", "can$", "have$", "you$", "your$", "willing$", "salary$", "notice$", "driving$"}
 
 // matchBank finds the answer-bank entry for a standard question, if any. One
 // asked in the language of the form comes first.
@@ -322,7 +328,7 @@ func matchBank(p *profile.Profile, q questionDef, lang string, used map[string]b
 			continue
 		}
 		fq := textnorm.Fold(a.Question)
-		ok := !hasKeyword(fq, q.not)
+		ok := !hasKeyword(fq, q.not) && !(q.Key == QAvailability && hasKeyword(fq, otherTimes) && !hasKeyword(fq, startWords))
 		for _, group := range q.match {
 			ok = ok && hasKeyword(fq, group)
 		}
