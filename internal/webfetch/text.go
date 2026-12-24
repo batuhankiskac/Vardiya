@@ -177,7 +177,7 @@ func tidy(s string) string {
 	}
 	t := strings.Join(out, "\n")
 	if len(t) > MaxTextChars {
-		t = t[:MaxTextChars]
+		t = strings.ToValidUTF8(t[:MaxTextChars], "") // the cut may split a letter
 	}
 	return t
 }

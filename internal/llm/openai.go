@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/openai/openai-go/v4"
@@ -34,7 +35,29 @@ type OpenAICompat struct {
 	StructMode string // StructSchema | StructJSONObject | StructPrompt
 	HTTPClient *http.Client
 
-	client openai.Client
+	chat       openai.ChatService
+	embeddings openai.EmbeddingService
+	params     sync.Map // model -> paramRules
+}
+
+// paramRules: reasoning models know the token limit by another name and refuse
+// a temperature. Behind a gateway or an Azure deployment name only the refusal
+// tells which model it is.
+type paramRules struct{ completionTokens, noTemperature bool }
+
+// after returns the rules for the next try when err refuses a parameter of r.
+func (p paramRules) after(err error, r Request) paramRules {
+	var ae *APIError
+	if !errors.As(err, &ae) || ae.Status != 400 && ae.Status != 422 {
+		return p
+	}
+	if r.MaxTokens > 0 && strings.Contains(ae.Message, "max_completion_tokens") {
+		p.completionTokens = true
+	}
+	if r.Temperature != nil && strings.Contains(ae.Message, "temperature") {
+		p.noTemperature = true
+	}
+	return p
 }
 
 // NewOpenAICompat builds the adapter. Plain HTTP is only allowed for
@@ -54,6 +77,11 @@ func NewOpenAICompat(id, preset, baseURL, apiKey, structMode string) (*OpenAICom
 	// Gateways such as OpenCode Go and Kimi Code ask clients to identify
 	// themselves instead of sending a generic SDK User-Agent.
 	opts := []option.RequestOption{option.WithBaseURL(baseURL), option.WithMaxRetries(0), option.WithHeader("User-Agent", UserAgent)}
+	if t, ok := http.DefaultTransport.(*http.Transport); ok {
+		t = t.Clone()
+		t.ResponseHeaderTimeout = 10 * time.Minute // Embed has no other limit
+		opts = append(opts, option.WithHTTPClient(&http.Client{Transport: t}))
+	}
 	if apiKey != "" {
 		opts = append(opts, option.WithAPIKey(apiKey))
 	} else {
@@ -63,7 +91,9 @@ func NewOpenAICompat(id, preset, baseURL, apiKey, structMode string) (*OpenAICom
 	if u.Scheme == "http" {
 		opts = append(opts, option.WithUnsafeAllowHTTP())
 	}
-	a.client = openai.NewClient(opts...)
+	// Not openai.NewClient: it also takes OPENAI_ORG_ID, OPENAI_PROJECT_ID and
+	// OPENAI_CUSTOM_HEADERS from the environment and sends them to every provider.
+	a.chat, a.embeddings = openai.NewChatService(opts...), openai.NewEmbeddingService(opts...)
 	return a, nil
 }
 
@@ -76,7 +106,7 @@ func (a *OpenAICompat) NativeSchema() bool { return a.StructMode == StructSchema
 var reNoTemperature = regexp.MustCompile(`^(o\d|gpt-([5-9]|\d\d))`)
 
 func (a *OpenAICompat) Complete(ctx context.Context, r Request) (Response, error) {
-	resp, err := a.complete(ctx, r, a.StructMode)
+	resp, err := a.adapted(ctx, r, a.StructMode)
 	var ae *APIError
 	if err != nil && len(r.Schema) > 0 && a.StructMode != StructPrompt && errors.As(err, &ae) && (ae.Status == 400 || ae.Status == 422) {
 		// The endpoint or model does not accept response_format: fall back to
@@ -84,7 +114,7 @@ func (a *OpenAICompat) Complete(ctx context.Context, r Request) (Response, error
 		r2 := r
 		r2.User = r.User + "\n\n" + SchemaInstruction(r.Schema)
 		r2.Schema = nil
-		resp, err = a.complete(ctx, r2, StructPrompt)
+		resp, err = a.adapted(ctx, r2, StructPrompt)
 		if err == nil {
 			resp.Text = strings.TrimSpace(resp.Text)
 		}
@@ -92,7 +122,26 @@ func (a *OpenAICompat) Complete(ctx context.Context, r Request) (Response, error
 	return resp, err
 }
 
-func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string) (Response, error) {
+// adapted is complete, asked again when the model refuses one of the parameters.
+func (a *OpenAICompat) adapted(ctx context.Context, r Request, mode string) (Response, error) {
+	rules := paramRules{completionTokens: a.Preset == "openai", noTemperature: a.Preset == "openai" && reNoTemperature.MatchString(r.Model)}
+	if v, ok := a.params.Load(r.Model); ok {
+		rules = v.(paramRules)
+	}
+	for {
+		resp, err := a.complete(ctx, r, mode, rules)
+		next := rules.after(err, r)
+		if next == rules {
+			if err == nil {
+				a.params.Store(r.Model, rules)
+			}
+			return resp, err
+		}
+		rules = next
+	}
+}
+
+func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rules paramRules) (Response, error) {
 	if r.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, r.Timeout)
@@ -105,13 +154,13 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string) (Re
 	msgs = append(msgs, openai.UserMessage(r.User))
 	p := openai.ChatCompletionNewParams{Model: shared.ChatModel(r.Model), Messages: msgs}
 	if r.MaxTokens > 0 {
-		if a.Preset == "openai" {
+		if rules.completionTokens {
 			p.MaxCompletionTokens = openai.Int(int64(r.MaxTokens))
 		} else {
 			p.MaxTokens = openai.Int(int64(r.MaxTokens))
 		}
 	}
-	if r.Temperature != nil && !(a.Preset == "openai" && reNoTemperature.MatchString(r.Model)) {
+	if r.Temperature != nil && !rules.noTemperature {
 		p.Temperature = openai.Float(*r.Temperature)
 	}
 	if len(r.Schema) > 0 {
@@ -150,7 +199,7 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string) (Re
 		// its own one-shot conversation.
 		opts = append(opts, option.WithHeader("x-opencode-session", newSessionID()))
 	}
-	res, err := a.client.Chat.Completions.New(ctx, p, opts...)
+	res, err := a.chat.Completions.New(ctx, p, opts...)
 	if err != nil {
 		return Response{}, wrapSDKError(err)
 	}
@@ -180,7 +229,7 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string) (Re
 
 // Embed calls /embeddings (supported by OpenAI, Mistral, Gemini, Ollama...).
 func (a *OpenAICompat) Embed(ctx context.Context, model string, in []string) ([][]float32, error) {
-	res, err := a.client.Embeddings.New(ctx, openai.EmbeddingNewParams{
+	res, err := a.embeddings.New(ctx, openai.EmbeddingNewParams{
 		Model: openai.EmbeddingModel(model),
 		Input: openai.EmbeddingNewParamsInputUnion{OfArrayOfStrings: in},
 	})

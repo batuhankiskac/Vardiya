@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -111,12 +112,7 @@ func FindBinary(name, override string) (string, bool) {
 	if p, err := exec.LookPath(name); err == nil {
 		return p, true
 	}
-	home, _ := os.UserHomeDir()
-	dirs := []string{"/opt/homebrew/bin", "/usr/local/bin"}
-	if home != "" {
-		dirs = append(dirs, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".opencode", "bin"),
-			filepath.Join(home, ".npm-global", "bin"), filepath.Join(home, "go", "bin"), filepath.Join(home, ".bun", "bin"))
-	}
+	dirs := installDirs()
 	if runtime.GOOS == "windows" {
 		if ad := os.Getenv("APPDATA"); ad != "" {
 			dirs = append(dirs, filepath.Join(ad, "npm"))
@@ -138,6 +134,38 @@ func FindBinary(name, override string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// installDirs are the usual places of command-line programs outside Windows.
+func installDirs() []string {
+	dirs := []string{"/opt/homebrew/bin", "/usr/local/bin"}
+	if home, _ := os.UserHomeDir(); home != "" {
+		dirs = append(dirs, filepath.Join(home, ".local", "bin"), filepath.Join(home, ".opencode", "bin"),
+			filepath.Join(home, ".npm-global", "bin"), filepath.Join(home, "go", "bin"), filepath.Join(home, ".bun", "bin"))
+	}
+	return dirs
+}
+
+// withPath adds the folder of program and the usual ones to the end of PATH. Many
+// of the CLIs are scripts for "node", which a GUI app started from Finder does
+// not find. On Windows such an app has the PATH of the user.
+func withPath(env []string, program string) []string {
+	if runtime.GOOS == "windows" {
+		return env
+	}
+	path := ""
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "PATH="); ok {
+			path = v
+		}
+	}
+	dirs := filepath.SplitList(path)
+	for _, d := range append([]string{filepath.Dir(program)}, installDirs()...) {
+		if filepath.IsAbs(d) && !slices.Contains(dirs, d) {
+			dirs = append(dirs, d)
+		}
+	}
+	return append(slices.Clip(env), "PATH="+strings.Join(dirs, string(os.PathListSeparator))) // the last one counts
 }
 
 // DetectCLIs reports which known CLIs are installed, with their version.
@@ -182,6 +210,7 @@ func CLIVersion(path string) string {
 	defer cancel()
 	cmd := procutil.Quiet(exec.CommandContext(ctx, path, "--version"))
 	cmd.Dir = os.TempDir()
+	cmd.Env = withPath(os.Environ(), path)
 	cmd.WaitDelay = time.Second
 	b, _ := cmd.CombinedOutput()
 	v := ""
@@ -231,7 +260,23 @@ func (c *CLI) Kind() Kind { return c.K }
 
 // NativeSchema is true for CLIs with a schema flag (claude --json-schema,
 // codex --output-schema, agy --json-schema).
-func (c *CLI) NativeSchema() bool { return cliKinds[c.K].Native }
+func (c *CLI) NativeSchema() bool {
+	return cliKinds[c.K].Native && (c.K == KindCLICodex || !c.isBatch())
+}
+
+// isBatch: npm installs a .cmd file on Windows. cmd.exe reads its arguments: a
+// line break ends them, and quotes, <, > and & get another meaning. So a prompt
+// or a schema cannot be an argument there.
+func (c *CLI) isBatch() bool {
+	p := c.Path
+	if filepath.Ext(p) == "" {
+		if found, err := exec.LookPath(p); err == nil { // Windows adds the ending
+			p = found
+		}
+	}
+	ext := strings.ToLower(filepath.Ext(p))
+	return ext == ".cmd" || ext == ".bat"
+}
 
 func (c *CLI) Embed(context.Context, string, []string) ([][]float32, error) {
 	return nil, ErrUnsupported
@@ -312,7 +357,7 @@ func (c *CLI) Complete(ctx context.Context, r Request) (Response, error) {
 func (c *CLI) run(ctx context.Context, dir string, stdin string, args ...string) (stdout, stderr []byte, err error) {
 	cmd := procutil.Quiet(exec.CommandContext(ctx, c.Path, args...))
 	cmd.Dir = dir
-	cmd.Env = c.env()
+	cmd.Env = withPath(c.env(), c.Path)
 	switch c.K {
 	case KindCLIOpenCode:
 		cmd.Env = append(cmd.Env, openCodeConfig)
@@ -367,10 +412,16 @@ func (c *CLI) runClaude(ctx context.Context, r Request, dir string) (Response, e
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}
-	if r.System != "" {
+	if r.System != "" && c.isBatch() {
+		sf := filepath.Join(dir, "system.txt")
+		if err := os.WriteFile(sf, []byte(r.System), 0o600); err != nil {
+			return Response{}, err
+		}
+		args = append(args, "--system-prompt-file", sf)
+	} else if r.System != "" {
 		args = append(args, "--system-prompt", r.System)
 	}
-	if len(r.Schema) > 0 {
+	if len(r.Schema) > 0 && c.NativeSchema() {
 		args = append(args, "--json-schema", string(r.Schema))
 	}
 	so, se, err := c.run(ctx, dir, r.User, args...)
@@ -395,11 +446,28 @@ func (c *CLI) runClaude(ctx context.Context, r Request, dir string) (Response, e
 		Out:      res.Usage.OutputTokens,
 		CachedIn: res.Usage.CacheReadInputTokens,
 	}, CostUSD: res.TotalCostUSD}
-	for m := range res.ModelUsage {
-		out.Model = m
-		break
+	wrote := map[string]int{}
+	for m, raw := range res.ModelUsage {
+		var u struct {
+			OutputTokens int `json:"outputTokens"`
+		}
+		_ = json.Unmarshal(raw, &u)
+		wrote[m] = u.OutputTokens
 	}
+	out.Model = mainModel(wrote)
 	return out, nil
+}
+
+// mainModel is the model that wrote most: some CLIs use a small one for side
+// tasks of the same run.
+func mainModel(wrote map[string]int) string {
+	best := ""
+	for m, n := range wrote {
+		if best == "" || n > wrote[best] || n == wrote[best] && m < best {
+			best = m
+		}
+	}
+	return best
 }
 
 func claudeError(res claudeResult) error {

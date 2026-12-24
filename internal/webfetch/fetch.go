@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -287,20 +288,11 @@ func publicHost(host string) bool {
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
 		return false
 	}
-	// All-numeric hosts that are not valid dotted-quads (e.g. the decimal
-	// form 2130706433 of 127.0.0.1, or shorthand 127.1) must not slip past
-	// as "hostnames"; some resolvers still interpret them as addresses.
-	if isNumericHost(h) {
-		return false
-	}
-	return true
+	// Numeric hosts that are not valid dotted-quads (the decimal form 2130706433
+	// or the hex form 0x7f000001 of 127.0.0.1, shorthand 127.1) must not slip
+	// past as "hostnames"; some resolvers still interpret them as addresses.
+	return !reNumericHost.MatchString(h)
 }
 
-func isNumericHost(h string) bool {
-	for _, r := range h {
-		if (r < '0' || r > '9') && r != '.' {
-			return false
-		}
-	}
-	return len(h) > 0
-}
+// reNumericHost: no top-level domain is a number, so the last part tells.
+var reNumericHost = regexp.MustCompile(`(^|\.)([0-9]+|0x[0-9a-f]*)$`)

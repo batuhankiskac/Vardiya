@@ -159,9 +159,18 @@ var prices = []struct {
 	{"deepseek-chat", 0.27, 1.10},
 	{"gemini-flash", 0.10, 0.40},
 	{"gemini-2.0-flash", 0.10, 0.40},
+	{"claude-haiku-5-5", 0.10, 0.50},
 	{"claude-haiku-4-5", 1.00, 5.00},
 	{"claude-haiku", 0.80, 4.00},
+	{"claude-sonnet-5", 2.00, 10.00},
 	{"claude-sonnet", 3.00, 15.00},
+	{"claude-opus-5-6", 4.00, 20.00},
+	{"claude-opus-5-5", 4.00, 20.00},
+	{"claude-opus-5", 5.00, 25.00},
+	{"claude-opus-4-8", 5.00, 25.00},
+	{"claude-opus-4-7", 5.00, 25.00},
+	{"claude-opus-4-6", 5.00, 25.00},
+	{"claude-opus-4-5", 5.00, 25.00},
 	{"claude-opus", 15.00, 75.00},
 }
 
@@ -175,6 +184,12 @@ func EstimateCost(preset, model string, u Usage) (cost float64, ok bool) {
 	}
 	best := -1
 	m := strings.ToLower(model)
+	if strings.HasSuffix(m, ":free") { // OpenRouter
+		return 0, true
+	}
+	if strings.Contains(m, "claude") {
+		m = strings.ReplaceAll(m, ".", "-") // gateways write claude-opus-4.8
+	}
 	for i, p := range prices {
 		if strings.Contains(m, p.prefix) && (best < 0 || len(p.prefix) > len(prices[best].prefix)) {
 			best = i
