@@ -36,7 +36,8 @@ func profileTerms(p *profile.Profile) map[string]bool {
 
 // KeywordScore is the free local prefilter: how many profile terms occur in
 // the posting, with title hits weighing triple. It returns a 0-1 score and
-// whether the job is plausible (a title hit, or two distinct hits anywhere).
+// whether the job is plausible (a title hit, or two distinct hits anywhere; one
+// when the profile has a single term).
 // A job's extracted skills count as text once they exist.
 func KeywordScore(terms map[string]bool, j model.Job) (score float64, plausible bool) {
 	if len(terms) == 0 {
@@ -64,7 +65,7 @@ func KeywordScore(terms map[string]bool, j model.Job) (score float64, plausible 
 		}
 	}
 	score = min(1, float64(hits+2*titleHits)/8)
-	return score, titleHits >= 1 || hits >= 2
+	return score, titleHits >= 1 || hits >= min(2, len(terms))
 }
 
 // firstFailure renders the first failed hard filter for the skip reason.

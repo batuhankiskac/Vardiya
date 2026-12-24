@@ -171,7 +171,19 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 	}
 	for _, it := range tracker.Items(jobs) {
 		at := model.ParseTime(it.At)
-		if at.IsZero() || !at.After(now) {
+		if at.IsZero() {
+			continue
+		}
+		// Midnight is a date without a time (the date pickers start with it): the
+		// whole day counts, as in the calendar export and the Takip screen.
+		at = at.In(now.Location())
+		y, m, d := at.Date()
+		dateOnly := at.Equal(time.Date(y, m, d, 0, 0, 0, 0, now.Location()))
+		end := at
+		if dateOnly {
+			end = time.Date(y, m, d+1, 0, 0, 0, 0, now.Location())
+		}
+		if !end.After(now) {
 			continue
 		}
 		var kind Kind
@@ -190,12 +202,23 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		if !ok {
 			continue
 		}
-		when := i18n.ShortDateTime(lang, at.In(now.Location()))
+		when := i18n.ShortDateTime(lang, at)
+		title := i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now)))
+		if dateOnly {
+			when = strings.TrimSuffix(when, " 00:00")
+			if at.After(now) {
+				lead = max(lead, 24*time.Hour) // the last reminder comes on the day itself
+				ny, nm, nd := now.Date()
+				title = i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(time.Date(ny, nm, nd, 0, 0, 0, 0, now.Location()))))
+			} else {
+				title = i18n.T(lang, "remind.titleToday", name)
+			}
+		}
 		out = append(out, Candidate{
 			Key:      fmt.Sprintf("remind:%s:%d:%s:%s", kind, it.JobID, it.At, leadText(lead)),
 			Kind:     kind,
 			JobID:    it.JobID,
-			Title:    i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now))),
+			Title:    title,
 			Body:     i18n.T(lang, "remind.body", it.Company, it.Title, when),
 			State:    it.State,
 			JobTitle: it.Title,

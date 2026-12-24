@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -187,9 +188,11 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		hay = textnorm.Key(j.City) // corrected
 	}
 	for _, c := range cities {
-		for _, k := range cityNames(textnorm.Key(c)) {
-			if k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
-				return pass, ""
+		for _, part := range cityParts(c) {
+			for _, k := range cityNames(textnorm.Key(part)) {
+				if k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
+					return pass, ""
+				}
 			}
 		}
 	}
@@ -197,6 +200,25 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
 	return fail, i18n.L("match.filter.cityFail", j.City)
+}
+
+// cityParts returns a preferred city and, when it is written like an address
+// ("Kadıköy / İstanbul", "İzmir, Türkiye", as CVs do), the places it names
+// without the country.
+func cityParts(c string) []string {
+	out := []string{c}
+	parts := strings.FieldsFunc(c, func(r rune) bool { return strings.ContainsRune(",/()|", r) })
+	if len(parts) < 2 {
+		return out
+	}
+	for _, p := range parts {
+		city, country := collect.ResolvePlace(p, "", "")
+		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || city == "" && country != "" {
+			continue // "DE", the centre of any province, a country
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 // nationwide holds folded "cities" that stand for the whole country.
@@ -215,6 +237,10 @@ var cityAliases = [][]string{
 	{"bucharest", "bucuresti", "bukres"}, {"belgrade", "beograd", "belgrad"}, {"sofia", "sofya"},
 	{"copenhagen", "kopenhag"}, {"stockholm", "stokholm"}, {"lisbon", "lisboa", "lizbon"}, {"barcelona", "barselona"},
 	{"moscow", "moskova"}, {"nicosia", "lefkosa"}, {"baku", "baki"}, {"cairo", "kahire"}, {"riyadh", "riyad"},
+	{"frankfurt", "frankfurt am main"},
+	// everyday and official names; a centre and its province
+	{"sanliurfa", "urfa"}, {"gaziantep", "antep"}, {"kahramanmaras", "maras"}, {"afyonkarahisar", "afyon"},
+	{"kocaeli", "izmit"}, {"sakarya", "adapazari"}, {"hatay", "antakya"},
 }
 
 // cityNames returns k with its names in other languages.

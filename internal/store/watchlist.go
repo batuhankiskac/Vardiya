@@ -107,7 +107,7 @@ func (s *Store) IsWatchedCompany(ctx context.Context, slug string) (bool, error)
 	return n > 0, err
 }
 
-// NewWatchedJobs returns open jobs of watched employers that were first seen
+// NewWatchedJobs returns open, untriaged jobs of watched employers that were first seen
 // at or after since, oldest first. WatchedName is the watchlist name when set,
 // otherwise the job's own company name.
 func (s *Store) NewWatchedJobs(ctx context.Context, since string) ([]model.WatchedJob, error) {
@@ -116,7 +116,7 @@ func (s *Store) NewWatchedJobs(ctx context.Context, since string) ([]model.Watch
 			COALESCE(NULLIF(w.company_name, ''), j.company)
 		FROM jobs j
 		JOIN watched_companies w ON w.company_slug = `+employerExpr+`
-		WHERE j.closed = 0 AND j.first_seen_at >= ? AND j.id NOT IN (SELECT job_id FROM job_merges)
+		WHERE j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ? AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY j.first_seen_at, j.id`, since)
 	if err != nil {
 		return nil, err

@@ -59,6 +59,8 @@ type ProgramsService struct {
 	// Send shows a native notification; main points it at the tracker's
 	// notifier so programs share its permission handling. Nil disables popups.
 	Send func(tracker.Notice) error
+	// Quiet reports the user's quiet hours (set by main; nil = none).
+	Quiet func() bool
 }
 
 // NewProgramsService binds the service.
@@ -130,6 +132,9 @@ func (s *ProgramsService) tick(ctx context.Context) {
 		return // reminders and page checks are student-only
 	}
 	c := s.checker()
+	if s.Quiet != nil && s.Quiet() {
+		c.Send = nil // pages are read, the notices follow on the first tick after
+	}
 	if _, err := c.SendReminders(ctx); err != nil {
 		slog.Warn("program reminders", "err", err)
 	}

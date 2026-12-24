@@ -285,7 +285,10 @@ func main() {
 	}
 
 	trackerSvc := services.NewTrackerService(st)
+	remindSvc := services.NewRemindService(st)
+	ap.Quiet, sourceSvc.Quiet = remindSvc.Quiet, remindSvc.Quiet
 	programsSvc := services.NewProgramsService(st, profFile.Load, fetcher)
+	programsSvc.Quiet = remindSvc.Quiet
 	// macOS notifications need a bundle identifier: a bare binary (go run,
 	// bin/vardiya) makes the notification service fail at startup, so skip it.
 	var notifier *notifications.NotificationService
@@ -306,7 +309,6 @@ func main() {
 		}
 	}
 
-	remindSvc := services.NewRemindService(st)
 	if notifier != nil {
 		remindSvc.Notifier = notifier
 	}

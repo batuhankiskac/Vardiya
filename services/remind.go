@@ -148,6 +148,12 @@ func (s *RemindService) loadConfig(ctx context.Context) remind.Config {
 	return cfg
 }
 
+// Quiet reports whether the user's quiet hours run now. The other senders of
+// notifications (autopilot, watchlist, programs) wait for their end too.
+//
+//wails:ignore
+func (s *RemindService) Quiet() bool { return s.loadConfig(context.Background()).InQuiet(time.Now()) }
+
 // Config returns the reminder preferences (defaults when never saved).
 func (s *RemindService) Config(ctx context.Context) remind.Config { return s.loadConfig(ctx) }
 

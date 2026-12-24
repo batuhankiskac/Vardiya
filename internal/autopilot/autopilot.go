@@ -59,7 +59,10 @@ type Runner struct {
 	Busy func() string
 	// Notify shows one notification (nil = notifications unavailable).
 	Notify func(title, body string) error
-	Now    func() time.Time
+	// Quiet reports the user's quiet hours; the notification waits for their
+	// end (nil = none).
+	Quiet func() bool
+	Now   func() time.Time
 
 	mu           sync.Mutex
 	running      bool
@@ -616,6 +619,9 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 	if status == model.MatchRanked && scoredWith != pv && (res.Failed > 0 || res.Aborted || res.Ranked == 0) {
 		status = "" // the call failed and the score of an older profile stayed
 	}
+	if status == model.MatchFilteredOut && scoredWith != pv {
+		status = "" // an older profile excluded it, this run did not get to it
+	}
 	switch status {
 	case model.MatchRanked:
 		return r.setStage(ctx, id, StageRanked, "", r.preOf(ctx, id))
@@ -705,6 +711,9 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 				return err
 			}
 		}
+		return nil
+	}
+	if r.Quiet != nil && r.Quiet() {
 		return nil
 	}
 	if !r.notifyFailed.IsZero() && r.Now().Sub(r.notifyFailed) < 10*time.Minute {

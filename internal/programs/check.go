@@ -93,7 +93,7 @@ func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
 		// Try again when the notice of a recent opening could not be sent;
 		// notifyOpen skips the ones that were.
 		at := model.ParseTime(it.Tracking.ChangedAt)
-		changed = !at.IsZero() && now.Sub(at) < 14*24*time.Hour
+		changed = !at.IsZero() && now.Sub(at) < liveNoticeFor
 		openedAt = at.In(now.Location())
 	}
 	if changed && status == StatusOpen {
@@ -122,7 +122,11 @@ func (c *Checker) notifyOpen(ctx context.Context, p Program, openedAt, now time.
 	return nil
 }
 
-// SendReminders sends the date-based reminders that are due and not yet sent.
+// liveNoticeFor is how long after an opening was seen its notice is still sent.
+const liveNoticeFor = 14 * 24 * time.Hour
+
+// SendReminders sends the date-based reminders that are due and not yet sent,
+// then the notices of seen openings that could not be shown at the time.
 func (c *Checker) SendReminders(ctx context.Context) (int, error) {
 	if c.Send == nil {
 		return 0, nil
@@ -150,6 +154,18 @@ func (c *Checker) SendReminders(ctx context.Context) (int, error) {
 			}
 		}
 		sent++
+	}
+	if c.Notified == nil {
+		return sent, nil
+	}
+	for _, it := range items {
+		at := model.ParseTime(it.Tracking.ChangedAt)
+		if it.Tracking.Status != StatusOpen || at.IsZero() || now.Sub(at) >= liveNoticeFor {
+			continue
+		}
+		if err := c.notifyOpen(ctx, it.Program, at.In(now.Location()), now); err != nil {
+			return sent, err
+		}
 	}
 	return sent, nil
 }
