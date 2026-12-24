@@ -165,7 +165,7 @@ export default {
     link: "Link",
     linkPlaceholder: "https://… (portfolio, Behance, GitHub, personal site)",
     start: "Start",
-    end: "End",
+    end: "End (empty = ongoing)",
     tech: "Tools and technologies (comma separated)",
   },
   skills: {

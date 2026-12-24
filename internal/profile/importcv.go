@@ -712,6 +712,38 @@ func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title 
 		Payload: payload(map[string]any{"section": section, "itemId": itemID, "bullet": b})}
 }
 
+// placed adds an imported job or school to a copy of list. The CV prints them in
+// profile order, so the newest job must not end up below the older ones: in a list
+// that runs from new to old it goes before the first older entry the profile had.
+// of gives the ID (imported entries have none yet), the start and the end.
+func placed[T any](list []T, v T, of func(T) (id, start, end string)) []T {
+	key := func(e T) string {
+		_, start, end := of(e)
+		if start == "" && end == "" {
+			return ""
+		}
+		if end == "" {
+			end = "9999" // ongoing
+		}
+		return end + "|" + start
+	}
+	at, k, last := len(list), key(v), "~"
+	for i, e := range list {
+		if id, _, _ := of(e); id == "" {
+			continue
+		}
+		ke := key(e)
+		if k == "" || ke == "" || ke > last { // no dates, or an order of the user's own
+			at = len(list)
+			break
+		}
+		if last = ke; ke < k && at == len(list) {
+			at = i
+		}
+	}
+	return slices.Insert(slices.Clone(list), at, v)
+}
+
 // ApplyImport applies the accepted changes to p (a copy is modified) and
 // normalizes it so new entries get IDs. The caller validates and saves.
 func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
@@ -748,12 +780,12 @@ func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
 		case "education":
 			var v Education
 			if err = json.Unmarshal([]byte(c.Payload), &v); err == nil {
-				out.Education = append(append([]Education{}, out.Education...), v)
+				out.Education = placed(out.Education, v, func(e Education) (string, string, string) { return e.ID, e.Start, e.End })
 			}
 		case "experience":
 			var v Experience
 			if err = json.Unmarshal([]byte(c.Payload), &v); err == nil {
-				out.Experience = append(append([]Experience{}, out.Experience...), v)
+				out.Experience = placed(out.Experience, v, func(e Experience) (string, string, string) { return e.ID, e.Start, e.End })
 			}
 		case "projects":
 			var v Project

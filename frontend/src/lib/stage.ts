@@ -19,9 +19,24 @@ function studying(e: profile.Education, now: Date): boolean {
   return end !== null && end >= now.getTime() - 86400000;
 }
 
+/** Mirrors profile.workMonths: freelance, seasonal and untyped jobs added up. */
+function workMonths(exp: profile.Experience[], now: Date): number {
+  const month = (s: string) => {
+    const m = /^(\d{4})(?:-(\d{2})(?:-\d{2})?)?$/.exec(s);
+    return m ? Number(m[1]) * 12 + Number(m[2] ?? 1) - 1 : null;
+  };
+  let n = 0;
+  for (const x of exp) {
+    const start = month(x.start ?? "");
+    const end = x.end ? month(x.end) : now.getFullYear() * 12 + now.getMonth();
+    if (x.company && ["", "freelance", "seasonal"].includes(x.type ?? "") && start !== null && end !== null) n += Math.max(0, end - start);
+  }
+  return n;
+}
+
 /**
  * Stage from the profile, as profile.Stage in Go derives it: the explicit
- * choice, else education still running => student, else paid work => experienced,
+ * choice, else education still running => student, else paid work or two years of other work => experienced,
  * else new_grad. An empty profile says nothing, so nothing is narrowed for it.
  */
 export function stageOf(p: profile.Profile | null | undefined, now = new Date()): Stage {
@@ -31,7 +46,8 @@ export function stageOf(p: profile.Profile | null | undefined, now = new Date())
   const exp = p?.experience ?? [];
   if (!edu.length && !exp.length && !p?.projects?.length && !p?.skills?.some((g) => g.items?.length)) return "experienced";
   if (edu.some((e) => studying(e, now))) return "student";
-  return exp.some((x) => !!x.company && ["full_time", "part_time", "self_employed"].includes(x.type ?? "")) ? "experienced" : "new_grad";
+  if (exp.some((x) => !!x.company && ["full_time", "part_time", "self_employed"].includes(x.type ?? ""))) return "experienced";
+  return workMonths(exp, now) >= 24 ? "experienced" : "new_grad";
 }
 
 /** Student mode: Programs, class-year/GPA/graduation filters and internship fields only show then. */

@@ -3,6 +3,7 @@ package apply
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -133,8 +134,10 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 	}
 	add(i18n.L("apply.ats.turkishChars"), len(lost) == 0, firstNonEmpty(strings.Join(lost, " "), i18n.L("apply.distinctLettersTried", len(want))))
 
-	garbled := strings.Contains(text, "\uFFFD") || strings.Contains(text, "(cid:")
-	add(i18n.L("apply.ats.noGarbled"), !garbled, "")
+	// The text layer keeps the letters the font cannot draw, the page shows boxes.
+	boxes := noGlyph(CVText(cv))
+	garbled := strings.Contains(text, "\uFFFD") || strings.Contains(text, "(cid:") || boxes != ""
+	add(i18n.L("apply.ats.noGarbled"), !garbled, boxes)
 
 	var lostSkills []string
 	for _, s := range keySkills {
@@ -151,6 +154,19 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		}
 	}
 	return r
+}
+
+// noGlyph lists the characters of s that the fonts inside typst lack: emoji, the
+// bullets of Word's symbol fonts (private use) and East Asian scripts.
+func noGlyph(s string) string {
+	var out []string
+	for _, r := range s {
+		if (r >= 0x1F000 && r < 0xE0000 && (r < 0x1F780 || r > 0x1F8FF) || strings.ContainsRune("✅❌✨❗❓", r) ||
+			unicode.In(r, unicode.Co, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai)) && !slices.Contains(out, string(r)) {
+			out = append(out, string(r))
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 func missingNote(m []string) string {

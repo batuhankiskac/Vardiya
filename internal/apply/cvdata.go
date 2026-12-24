@@ -117,7 +117,11 @@ func BuildCVAt(p *profile.Profile, app Application, now time.Time) typst.CV {
 		if _, ok := itemRank[e.ID]; !ok {
 			continue
 		}
-		exp.Entries = append(exp.Entries, typst.Entry{Title: profile.Pick(lang, e.Role, e.RoleEN, e.RoleTR), Subtitle: profile.Pick(lang, e.Company, e.CompanyEN, e.CompanyTR), Dates: dateSpan(e.Start, e.End, lang),
+		role, company := profile.Pick(lang, e.Role, e.RoleEN, e.RoleTR), profile.Pick(lang, e.Company, e.CompanyEN, e.CompanyTR)
+		if role == "" { // the profile only insists on the company
+			role, company = company, ""
+		}
+		exp.Entries = append(exp.Entries, typst.Entry{Title: role, Subtitle: company, Dates: dateSpan(e.Start, e.End, lang),
 			Meta: joinNonEmpty(" · ", e.Location, experienceType(e.Type, lang)), Bullets: byItem[e.ID]})
 	}
 
@@ -363,7 +367,9 @@ func skillGroupLabel(name, lang string) string {
 		return name
 	}
 	switch textnorm.Fold(name) {
-	case "diller", "programlama dilleri":
+	case "diller": // Go and Python, or German and Arabic
+		return "Languages"
+	case "programlama dilleri":
 		return "Programming Languages"
 	case "araclar":
 		return "Tools"

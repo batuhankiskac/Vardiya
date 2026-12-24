@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -101,7 +102,7 @@ func FactIndex(p *profile.Profile) (map[string]FactInfo, []string) {
 	var order []string
 	gone := profile.SupersededBy(p)
 	for _, e := range p.Experience {
-		item := e.Role + " @ " + e.Company
+		item := joinNonEmpty(" @ ", e.Role, e.Company)
 		m[e.ID] = FactInfo{ID: e.ID, Kind: "experience", ItemID: e.ID, Item: item, IsItem: true, HasBlts: len(e.Bullets) > 0}
 		for _, b := range e.Bullets {
 			m[b.ID] = FactInfo{ID: b.ID, Kind: "experience", ItemID: e.ID, Item: item, Text: b.Text, Tech: b.Tech, Evidence: b.Evidence, SupersededBy: gone[b.ID]}
@@ -290,13 +291,13 @@ func (g *Generator) Select(ctx context.Context, p *profile.Profile, j model.Job)
 		return kept, err
 	}
 	kept = NormalizeSelection(p, r.FactIDs, r.Skills)
-	if len(order) == 0 && bulletCount(kept) == 0 {
-		// Jobs listed without any bullet: the CV must not lose them all.
-		ids := r.FactIDs
-		for _, e := range p.Experience {
-			ids = append(ids, e.ID)
+	// A job without bullets costs a line or two, and the editor lists bullets
+	// only: left out here, it could not be put back.
+	for _, e := range p.Experience {
+		if len(e.Bullets) == 0 && !slices.Contains(kept.FactIDs, e.ID) {
+			kept.FactIDs = append(kept.FactIDs, e.ID)
+			kept.Dropped = slices.DeleteFunc(kept.Dropped, func(id string) bool { return id == e.ID })
 		}
-		kept = NormalizeSelection(p, ids, r.Skills)
 	}
 	kept.Rationale = clip(strings.TrimSpace(r.Rationale), 220)
 	return kept, nil
@@ -555,6 +556,13 @@ func (g *Generator) letterFacts(p *profile.Profile, bullets []Bullet, sel Select
 		f := texts[parentID(b.FactID)]
 		fmt.Fprintf(&sb, "[%s] %s (context: %s)\n", b.FactID, b.Text, f)
 		ids = append(ids, b.FactID)
+	}
+	idx, _ := FactIndex(p)
+	for _, id := range sel.FactIDs { // jobs without bullets and certificates
+		if t := texts[id]; t != "" && (idx[id].IsItem || strings.HasPrefix(id, "cert.")) {
+			fmt.Fprintf(&sb, "[%s] %s\n", id, t)
+			ids = append(ids, id)
+		}
 	}
 	return sb.String(), ids
 }

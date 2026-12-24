@@ -32,7 +32,7 @@ func Facts(p *Profile) []Fact {
 		out = append(out, Fact{e.ID, "education", educationText(e)})
 	}
 	for _, e := range p.Experience {
-		out = append(out, Fact{e.ID, "experience", join(", ", e.Role+" @ "+e.Company, span(e.Start, e.End), e.Location, typeLabel(e.Type))})
+		out = append(out, Fact{e.ID, "experience", join(", ", join(" @ ", e.Role, e.Company), span(e.Start, e.End), e.Location, typeLabel(e.Type))})
 		for _, b := range e.Bullets {
 			out = append(out, Fact{b.ID, "experience", factBullet(b)})
 		}
