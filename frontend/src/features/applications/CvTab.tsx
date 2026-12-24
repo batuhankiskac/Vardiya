@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useState, type MutableRefObject } from "react";
 import { ArrowDown, ArrowUp, Loader2, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -9,6 +9,8 @@ import { wordDiff } from "../../lib/diff";
 import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
+import { useLatestRequest } from "../../lib/useLatestRequest";
+import { useDebouncedSave } from "../../lib/useDebouncedSave";
 import { ConfirmButton, Flags } from "./shared";
 
 interface Props {
@@ -21,7 +23,7 @@ interface Props {
   /** Changes when the screen is opened again. */
   visit: number;
   /** See LetterTab. */
-  pending: MutableRefObject<(() => Promise<unknown>) | null>;
+  pending: MutableRefObject<Map<string, () => Promise<unknown>>>;
 }
 
 type Draft = Array<{ factId: string; text: string }>;
@@ -49,54 +51,38 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
   const [warning, setWarning] = useState("");
   const [previewErr, setPreviewErr] = useState("");
   const [rendering, setRendering] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const saveSeq = useRef(0);
-  const previewSeq = useRef(0);
-  const baseline = useRef(JSON.stringify(toDraft(view)));
-  const sent = useRef(baseline.current); // see LetterTab
   const [adding, setAdding] = useState("");
+  const previewReq = useLatestRequest();
 
   const refreshPreview = useCallback(() => {
-    const my = ++previewSeq.current;
+    const isLatest = previewReq.begin();
     setRendering(true);
     ApplyService.Preview(jobId)
       .then((r) => {
-        if (my !== previewSeq.current) return;
+        if (!isLatest()) return;
         setImages(r.images ?? []);
         setPages(r.pages);
         setWarning(r.warning);
         setPreviewErr("");
       })
-      .catch((e) => my === previewSeq.current && setPreviewErr(errText(e)))
-      .finally(() => my === previewSeq.current && setRendering(false));
-  }, [jobId]);
+      .catch((e) => isLatest() && setPreviewErr(errText(e)))
+      .finally(() => isLatest() && setRendering(false));
+  }, [jobId, previewReq]);
 
   // Save edits (debounced), then re-render the preview from the saved state.
-  useEffect(() => {
-    const json = JSON.stringify(draft);
-    pending.current = null;
-    if (json === baseline.current && json === sent.current) return;
-    const flush = () => ApplyService.SaveCV(jobId, draft as apply.BulletEdit[]);
-    pending.current = flush;
-    const timer = setTimeout(() => {
-      const my = ++saveSeq.current;
-      sent.current = json;
-      setSaving(true);
-      ApplyService.SaveCV(jobId, draft as apply.BulletEdit[])
-        .then((v) => {
-          if (my !== saveSeq.current || !v) return;
-          baseline.current = json;
-          if (pending.current === flush) pending.current = null;
-          setError("");
-          onView(v);
-          refreshPreview();
-        })
-        .catch((e) => my === saveSeq.current && setError(errText(e)))
-        .finally(() => my === saveSeq.current && setSaving(false));
-    }, 700);
-    return () => clearTimeout(timer);
-  }, [draft, jobId, onView, refreshPreview, pending]);
+  const { saving, error, setError, dirty } = useDebouncedSave<apply.View, Draft>({
+    value: draft,
+    snapshot: JSON.stringify(draft),
+    save: (d) => ApplyService.SaveCV(jobId, d as apply.BulletEdit[]),
+    delay: 700,
+    slot: "cv",
+    pending,
+    onSaved: (v) => {
+      onView(v);
+      refreshPreview();
+    },
+    deps: [jobId, refreshPreview],
+  });
 
   // First render of the preview (the parent remounts this tab, via key, after a regeneration),
   // and again on the way back from the profile or the settings.
@@ -117,7 +103,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
     });
   const remove = (i: number) => setDraft((d) => d.filter((_, k) => k !== i));
   const addable = (view.addable ?? []).filter((a) => !draft.some((d) => d.factId === a.factId));
-  const anyEdited = !!view.selection?.edited || (view.bulletViews ?? []).some((b) => b.edited) || JSON.stringify(draft) !== baseline.current;
+  const anyEdited = !!view.selection?.edited || (view.bulletViews ?? []).some((b) => b.edited) || dirty;
 
   return (
     <div className="flex min-h-0 flex-1 gap-0">

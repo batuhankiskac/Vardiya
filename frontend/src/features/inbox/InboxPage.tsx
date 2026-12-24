@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX, SlidersHorizontal } from "lucide-react";
-import { JobService, ProfileService, SavedSearchService, SourceService, model, type profile } from "../../lib/api";
-import { deriveStageInfo, isStudentMode, wantedSeniority } from "../../lib/stage";
+import { JobService, SavedSearchService, SourceService, model, type profile } from "../../lib/api";
+import { isStudentMode, wantedSeniority } from "../../lib/stage";
 import { seniorityLabels } from "../../lib/labels";
 import { Button } from "../../components/ui/button";
 import { topDialog } from "../../components/ui/dialog";
@@ -10,6 +10,7 @@ import { Input } from "../../components/ui/input";
 import { Kbd } from "../../components/ui/kbd";
 import { Select } from "../../components/ui/select";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
+import { isTyping } from "../../lib/dom";
 import { cn } from "../../lib/cn";
 import { FilterPanel } from "./FilterPanel";
 import { JobList, type JobListHandle } from "./JobList";
@@ -47,10 +48,12 @@ function readFitPref(): boolean {
 }
 
 /**
- * The "Fits me" preset: the profile's preferences mapped onto the existing
- * filter fields, mirroring the hard filters of internal/match ("unknown never
- * excludes": unknown type, role and city stay in). Without a profile only senior
- * postings are dropped.
+ * The "Fits me" preset: the profile's preferences mapped approximately onto the
+ * existing filter fields ("unknown never excludes": unknown type, role and city
+ * stay in). This is NOT a mirror of internal/match's hard filters — e.g. with
+ * wanted=[mid] the preset only sets hideSenior, so the store filter still lists
+ * intern/junior postings that match's checkSeniority would fail. Without a
+ * profile only senior postings are dropped.
  */
 function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
   const prefs = p?.preferences;
@@ -72,9 +75,11 @@ function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
 const fitKeys = ["types", "roleCategories", "places", "hideSenior"] as const;
 
 /**
- * Quick seniority chips derived from the profile's wanted seniority. Internship / New grad
- * (employment type) appear only in student mode; "junior" also matches interns in the
- * store filter. Mid and above use their seniority slug (store support: see report).
+ * Quick seniority chips derived from the profile's wanted seniority, expressed
+ * through the store filter's level values — an approximation of the wanted list,
+ * not internal/match's hard filters. Internship / New grad (employment type)
+ * appear only in student mode; "junior" also matches interns in the store
+ * filter. Mid and above use their seniority slug (store support: see report).
  */
 function levelChipsFor(p: profile.Profile | null): { value: string; label: string }[] {
   const t = translate;
@@ -111,11 +116,6 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       {children}
     </button>
   );
-}
-
-function isTyping(e: KeyboardEvent): boolean {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
 }
 
 /** The user types in the job detail or has one of its dialogs open. */
@@ -191,27 +191,11 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const jumped = useRef<number | null>(null);
   const jumping = useRef(false); // the jump is not rendered yet
 
-  // Read the profile preferences once; apply the preset if the filter still is the untouched startup one.
-  useEffect(() => {
-    let alive = true;
-    ProfileService.Get()
-      .then(async (p) => {
-        if (!alive) return;
-        const prof = p?.exists ? (p.profile ?? null) : null;
-        prefsRef.current = prof;
-        // Warm the Go stage cache before baseline() reads wantedSeniority synchronously.
-        if (prof) await deriveStageInfo(prof);
-        if (!alive) return;
-        if (!fitRef.current) return;
-        setFilter((f) => (sameFilter(f, { ...defaultFilter(), hideSenior: true } as model.JobFilter) ? baseline() : f));
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [baseline]);
-
-  // Onboarding and the profile screen change the profile while the inbox stays mounted.
+  // The profile prop drives the fit preset: App's useProfile warms the Go stage
+  // cache before the profile arrives, so baseline() reads wantedSeniority warm.
+  // Onboarding and the profile screen change the profile while the inbox stays
+  // mounted; while the filter still is the untouched startup/preset one, it
+  // follows the new prefs.
   useEffect(() => {
     if (!userProfile) return;
     const old = baseline();

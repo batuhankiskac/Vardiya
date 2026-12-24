@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Events } from "@wailsio/runtime";
 import { CollectProgress, SourceService, model } from "./api";
+import { useLatestRequest } from "./useLatestRequest";
 
 const idle: model.FetchProgress = {
   running: false,
@@ -22,14 +23,22 @@ const idle: model.FetchProgress = {
  */
 export function useFetchProgress(): model.FetchProgress {
   const [progress, setProgress] = useState<model.FetchProgress>(idle);
+  const req = useLatestRequest();
   useEffect(() => {
-    let alive = true;
-    SourceService.Progress().then((p) => alive && setProgress(p));
-    const off = Events.On(CollectProgress, (ev) => setProgress(ev.data));
+    // The seed claims a turn: an event that arrives while it is in flight
+    // invalidates it, so a stale snapshot never overwrites newer event data.
+    const isSeed = req.begin();
+    SourceService.Progress()
+      .then((p) => isSeed() && setProgress(p))
+      .catch(() => {}); // the event feed keeps the state live; a failed seed is not fatal
+    const off = Events.On(CollectProgress, (ev) => {
+      req.invalidate();
+      setProgress(ev.data);
+    });
     return () => {
-      alive = false;
+      req.invalidate();
       off();
     };
-  }, []);
+  }, [req]);
   return progress;
 }

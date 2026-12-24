@@ -4,6 +4,7 @@ import { JobService, model } from "../lib/api";
 import { fuzzyScore } from "../lib/fuzzy";
 import { cn } from "../lib/cn";
 import { useModalFocus } from "../lib/modalFocus";
+import { useLatestRequest } from "../lib/useLatestRequest";
 import { defaultFilter } from "../features/saved/viewFilter";
 import { Kbd } from "./ui/kbd";
 import { useT } from "../i18n";
@@ -44,7 +45,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
   const [found, setFound] = useState<{ q: string; items: model.JobSummary[] }>({ q: "", items: [] });
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const seq = useRef(0);
+  const { begin } = useLatestRequest();
   const panel = useRef<HTMLDivElement>(null);
   useModalFocus(panel, open);
 
@@ -61,15 +62,15 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
   // Debounced job search through the same FTS query as the inbox.
   useEffect(() => {
     const q = query.trim();
-    const my = ++seq.current;
+    const isLatest = begin();
     if (!open || q.length < 2) return;
     const t = setTimeout(() => {
       JobService.ListJobs({ ...defaultFilter(), query: q, states: [], hideClosed: false, hideStale: false }, { offset: 0, limit: 8 })
-        .then((r) => my === seq.current && setFound({ q, items: r.items ?? [] }))
-        .catch(() => my === seq.current && setFound({ q, items: [] }));
+        .then((r) => isLatest() && setFound({ q, items: r.items ?? [] }))
+        .catch(() => isLatest() && setFound({ q, items: [] }));
     }, 140);
     return () => clearTimeout(t);
-  }, [query, open]);
+  }, [query, open, begin]);
 
   const results = useMemo(() => {
     const q = query.trim();

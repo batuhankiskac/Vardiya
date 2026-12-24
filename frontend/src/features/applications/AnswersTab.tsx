@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useState, type MutableRefObject } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
 import { useT, type MessageKey } from "../../i18n";
-import { errText } from "../../lib/errors";
+import { useDebouncedSave } from "../../lib/useDebouncedSave";
 import { CopyButton } from "../../components/CopyButton";
 import { ConfirmButton, Flags } from "./shared";
 
@@ -16,7 +16,7 @@ interface Props {
   onRegenerate: () => void;
   busy: boolean;
   /** See LetterTab. */
-  pending: MutableRefObject<(() => Promise<unknown>) | null>;
+  pending: MutableRefObject<Map<string, () => Promise<unknown>>>;
 }
 
 const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
@@ -30,38 +30,18 @@ const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
 export function AnswersTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
   const t = useT();
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries((view.answers ?? []).map((a) => [a.key, a.text])));
-  const baseline = useRef(JSON.stringify(texts));
-  const sent = useRef(baseline.current); // see LetterTab
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const seq = useRef(0);
+  const { saving, error, dirty } = useDebouncedSave<apply.View, Record<string, string>>({
+    value: texts,
+    snapshot: JSON.stringify(texts),
+    save: (ts) => ApplyService.SaveAnswers(jobId, Object.entries(ts).map(([key, text]) => ({ key, text }))),
+    delay: 800,
+    slot: "answers",
+    pending,
+    onSaved: onView,
+    deps: [jobId],
+  });
 
-  useEffect(() => {
-    const json = JSON.stringify(texts);
-    pending.current = null;
-    if (json === baseline.current && json === sent.current) return;
-    const edits = Object.entries(texts).map(([key, text]) => ({ key, text }));
-    const flush = () => ApplyService.SaveAnswers(jobId, edits);
-    pending.current = flush;
-    const timer = setTimeout(() => {
-      const my = ++seq.current;
-      sent.current = json;
-      setSaving(true);
-      ApplyService.SaveAnswers(jobId, edits)
-        .then((v) => {
-          if (my !== seq.current || !v) return;
-          baseline.current = json;
-          if (pending.current === flush) pending.current = null;
-          setError("");
-          onView(v);
-        })
-        .catch((e) => my === seq.current && setError(errText(e)))
-        .finally(() => my === seq.current && setSaving(false));
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [texts, jobId, onView, pending]);
-
-  const anyUser = (view.answers ?? []).some((a) => a.source === "user") || JSON.stringify(texts) !== baseline.current;
+  const anyUser = (view.answers ?? []).some((a) => a.source === "user") || dirty;
   const flagsByKey = new Map((view.answerViews ?? []).map((a) => [a.key, a.flags]));
   const allText = (view.answers ?? []).map((a) => `${a.question}\n${texts[a.key] ?? a.text}`).join("\n\n");
 

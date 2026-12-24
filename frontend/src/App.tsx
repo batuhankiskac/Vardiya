@@ -25,6 +25,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { cn } from "./lib/cn";
+import { isTyping } from "./lib/dom";
 import { useProfile } from "./lib/useProfile";
 import { isStudentMode } from "./lib/stage";
 import { AppService, SavedSearchService, SourceService, SystemService, model } from "./lib/api";
@@ -76,11 +77,6 @@ const nav: Array<{ id: Screen; icon: typeof Inbox }> = [
 const navLabel = (id: Screen) => t(`app.nav.${id}`);
 
 const RAIL_KEY = "vardiya.rail-collapsed";
-
-function isTyping(e: KeyboardEvent): boolean {
-  const t = e.target as HTMLElement | null;
-  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-}
 
 export default function App() {
   // Subscribing here re-renders the whole (unmemoised) tree on a language switch.

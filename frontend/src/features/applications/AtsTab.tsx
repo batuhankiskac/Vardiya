@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, RefreshCw, XCircle } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 
 /** Renders the PDF and reads its text back, like an applicant tracking system would. */
 export function AtsTab({ jobId, version }: { jobId: number; version: string }) {
@@ -12,16 +13,16 @@ export function AtsTab({ jobId, version }: { jobId: number; version: string }) {
   const [report, setReport] = useState<apply.ATSReport | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const seq = useRef(0);
+  const { begin } = useLatestRequest();
 
   const run = () => {
-    const my = ++seq.current;
+    const isLatest = begin();
     setBusy(true);
     setError("");
     ApplyService.CheckATS(jobId)
-      .then((r) => my === seq.current && setReport(r))
-      .catch((e) => my === seq.current && setError(errText(e)))
-      .finally(() => my === seq.current && setBusy(false));
+      .then((r) => isLatest() && setReport(r))
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(false));
   };
 
   // Re-check when the CV changed (version = the application's updatedAt).

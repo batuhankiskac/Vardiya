@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { fmtNumber, tDynamic, useT } from "../../i18n";
 import { errText } from "../../lib/errors";
+import { MIN_CV_CHARS } from "../../lib/cvImport";
 import { TextArea } from "./fields";
 
 const sectionOrder = ["basics", "education", "experience", "bullet", "projects", "skills", "languages", "certifications", "licences"];
@@ -71,9 +72,6 @@ export function ImportDialog({ open, onClose, onApplied }: Props) {
     </Dialog>
   );
 }
-
-/** Minimum CV text length the Go importer accepts (profile.ProposeFromCV). */
-export const MIN_CV_CHARS = 80;
 
 interface ReviewProps {
   proposal: profile.ImportProposal;

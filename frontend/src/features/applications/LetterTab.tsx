@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { useState, type MutableRefObject } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -6,8 +6,8 @@ import { Input } from "../../components/ui/input";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
 import { useT } from "../../i18n";
-import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
+import { useDebouncedSave } from "../../lib/useDebouncedSave";
 import { CopyButton } from "../../components/CopyButton";
 import { ConfirmButton, Flags } from "./shared";
 
@@ -17,8 +17,8 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: (note: string) => void;
   busy: boolean;
-  /** Holds the save of an edit that is still waiting for the debounce; the parent runs it when the screen closes. */
-  pending: MutableRefObject<(() => Promise<unknown>) | null>;
+  /** Saves still waiting for their debounce, by slot; the parent runs them when the screen closes. */
+  pending: MutableRefObject<Map<string, () => Promise<unknown>>>;
 }
 
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
@@ -27,35 +27,17 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy, pending }: 
   const t = useT();
   const [text, setText] = useState(view.letter?.text ?? "");
   const [note, setNote] = useState(view.letter?.note ?? "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const baseline = useRef(view.letter?.text ?? "");
-  const sent = useRef(baseline.current); // the newest text given to the server, maybe not stored yet
-  const seq = useRef(0);
-
   // Regeneration remounts this tab (key), so the initial state is enough; saves keep the draft.
-  useEffect(() => {
-    pending.current = null;
-    if (text === baseline.current && text === sent.current) return;
-    const flush = () => ApplyService.SaveLetter(jobId, text);
-    pending.current = flush;
-    const timer = setTimeout(() => {
-      const my = ++seq.current;
-      sent.current = text;
-      setSaving(true);
-      ApplyService.SaveLetter(jobId, text)
-        .then((v) => {
-          if (my !== seq.current || !v) return;
-          baseline.current = text;
-          if (pending.current === flush) pending.current = null;
-          setError("");
-          onView(v);
-        })
-        .catch((e) => my === seq.current && setError(errText(e)))
-        .finally(() => my === seq.current && setSaving(false));
-    }, 800);
-    return () => clearTimeout(timer);
-  }, [text, jobId, onView, pending]);
+  const { saving, error } = useDebouncedSave<apply.View, string>({
+    value: text,
+    snapshot: text,
+    save: (t2) => ApplyService.SaveLetter(jobId, t2),
+    delay: 800,
+    slot: "letter",
+    pending,
+    onSaved: onView,
+    deps: [jobId],
+  });
 
   const words = wordCount(text);
   return (

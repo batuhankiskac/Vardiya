@@ -50,7 +50,10 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
 
   const ordered = (list: model.FacetCount[], order: string[]) => {
     const counts = new Map(list.map((f) => [f.value, f.count]));
-    return order.map((value) => ({ value, label: value, count: counts.get(value) ?? 0 }));
+    // Values outside the fixed order (a Go enum widened later) stay visible at
+    // the end instead of silently disappearing; today there are none.
+    const extra = list.filter((f) => !order.includes(f.value));
+    return [...order.map((value) => ({ value, label: value, count: counts.get(value) ?? 0 })), ...extra.map((f) => ({ value: f.value, label: f.value, count: f.count }))];
   };
 
   const facetList = (key: ListKey, list: model.FacetCount[], render: (f: model.FacetCount) => string, limit = 8) => {

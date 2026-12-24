@@ -12,6 +12,7 @@ import { tRich, useLocale, useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { deriveStageInfo, DraftStageContext, type StageInfo } from "../../lib/stage";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { cn } from "../../lib/cn";
 import { ImportDialog } from "./ImportDialog";
 import { MatchSettings } from "./MatchSettings";
@@ -89,13 +90,13 @@ export function ProfilePage({ active }: { active: boolean }) {
   const [newSlug, setNewSlug] = useState("");
   const [variantError, setVariantError] = useState("");
   const [variantBusy, setVariantBusy] = useState(false);
-  const checkSeq = useRef(0);
+  const checkReq = useLatestRequest();
   // The matching form keeps typed values while another section is open.
   const matchingSeen = useRef(false);
   if (tab === "matching") matchingSeen.current = true;
 
   const adopt = useCallback(async (doc: ProfileDoc) => {
-    checkSeq.current++; // invalidate pending YAML validations of the previous variant
+    checkReq.invalidate(); // invalidate pending YAML validations of the previous variant
     if (doc.loadError) {
       // The empty draft is never saved: dirty stays false until the YAML parses.
       const p = emptyProfile();
@@ -188,20 +189,20 @@ export function ProfilePage({ active }: { active: boolean }) {
   // Validate the draft (debounced) so the issue list follows edits.
   useEffect(() => {
     if (!draft) return;
-    const my = ++checkSeq.current;
+    const isLatest = checkReq.begin();
     const timer = setTimeout(() => {
       ProfileService.Render(draft)
         .then((y) => ProfileService.CheckYAML(y))
-        .then((c) => my === checkSeq.current && setIssues(c.issues ?? []))
+        .then((c) => isLatest() && setIssues(c.issues ?? []))
         .catch(() => {});
       // The stage facts follow the draft on the same debounce (the issue list
       // already lags edits the same way).
       deriveStageInfo(draft).then((info) => {
-        if (my === checkSeq.current) setStageInfo(info);
+        if (isLatest()) setStageInfo(info);
       });
     }, 350);
     return () => clearTimeout(timer);
-  }, [draft]);
+  }, [draft, checkReq]);
 
   const set = useCallback((fn: (d: profile.Profile) => void) => {
     setDraft((cur) => {
@@ -316,13 +317,13 @@ export function ProfilePage({ active }: { active: boolean }) {
   useEffect(() => {
     if (tab !== "yaml" || !draft || loadError) return;
     setYamlCheck(null);
-    const my = checkSeq.current;
+    const isLatest = checkReq.current();
     ProfileService.Render(draft)
       .then((y) => {
-        if (my !== checkSeq.current) return;
+        if (!isLatest()) return;
         setYamlText(y);
         // Edits made in a form can be saved from here too: Save needs the check.
-        return ProfileService.CheckYAML(y).then((c) => my === checkSeq.current && setYamlCheck(c));
+        return ProfileService.CheckYAML(y).then((c) => isLatest() && setYamlCheck(c));
       })
       .catch((e) => setMsg(errText(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -330,9 +331,9 @@ export function ProfilePage({ active }: { active: boolean }) {
 
   const onYaml = (text: string) => {
     setYamlText(text);
-    const my = ++checkSeq.current;
+    const isLatest = checkReq.begin();
     ProfileService.CheckYAML(text).then((c) => {
-      if (my !== checkSeq.current) return;
+      if (!isLatest()) return;
       setYamlCheck(c);
       if (c.profile) setDraft(clone(c.profile));
     });

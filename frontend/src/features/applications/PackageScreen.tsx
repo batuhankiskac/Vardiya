@@ -65,9 +65,11 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   // Bumped per section when it is regenerated, which remounts only that tab: the
   // others keep text typed in the meantime.
   const [epochs, setEpochs] = useState({ cv: 0, letter: 0, answers: 0 });
-  const pendingCv = useRef<(() => Promise<unknown>) | null>(null);
-  const pendingLetter = useRef<(() => Promise<unknown>) | null>(null);
-  const pendingAnswers = useRef<(() => Promise<unknown>) | null>(null);
+  // Saves still waiting for their autosave debounce, registered by the tabs
+  // (useDebouncedSave) under their section slot; the screen flushes them when
+  // it closes and before the PDF/folder actions, which render from the stored
+  // package.
+  const pendingSaves = useRef<Map<string, () => Promise<unknown>>>(new Map());
   const [busy, setBusy] = useState(false);
   const shown = useRef(jobId);
   shown.current = jobId;
@@ -86,10 +88,8 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   // Leaving the screen (or switching jobs) within the autosave delay must not drop the last edit.
   useEffect(
     () => () => {
-      for (const p of [pendingCv, pendingLetter, pendingAnswers]) {
-        p.current?.().catch((e) => console.error(e));
-        p.current = null;
-      }
+      for (const save of pendingSaves.current.values()) save().catch((e) => console.error(e));
+      pendingSaves.current.clear();
     },
     [jobId],
   );
@@ -127,7 +127,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
     if (active && !wasActive.current) {
       setVisit((n) => n + 1);
       ApplyService.Status().then(setStatus).catch(() => {});
-      const idle = () => !generating.has(jobId) && ![pendingCv, pendingLetter, pendingAnswers].some((p) => p.current);
+      const idle = () => !generating.has(jobId) && pendingSaves.current.size === 0;
       if (idle()) ApplyService.Get(jobId).then((v) => idle() && adopt(v)).catch(() => {});
     }
     wasActive.current = active;
@@ -168,9 +168,9 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
 
   const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
 
-  /** Stores edits that still wait for the autosave; Go renders from the stored package. */
+  /** Runs the edits that still wait for the autosave; Go renders from the stored package. */
   const flush = async () => {
-    for (const p of [pendingCv, pendingLetter, pendingAnswers]) await p.current?.();
+    for (const save of pendingSaves.current.values()) await save();
   };
 
   const savePDF = () => {
@@ -394,13 +394,13 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
       )}
       <div className="flex min-h-0 flex-1">
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
-          <CvTab key={"cv" + epochs.cv} pending={pendingCv} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
+          <CvTab key={"cv" + epochs.cv} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
-          <LetterTab key={"l" + epochs.letter} pending={pendingLetter} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
+          <LetterTab key={"l" + epochs.letter} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
-          <AnswersTab key={"a" + epochs.answers} pending={pendingAnswers} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
+          <AnswersTab key={"a" + epochs.answers} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />

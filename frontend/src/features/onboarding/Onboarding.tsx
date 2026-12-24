@@ -24,9 +24,11 @@ import { careerStageHints, careerStageLabels, seniorityLabels, seniorityOrder, t
 import { defaultSeniority, type Stage } from "../../lib/stage";
 import { dragStyle, isMac } from "../../lib/platform";
 import { useModalFocus } from "../../lib/modalFocus";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { useMatchProgress } from "../../lib/useMatchProgress";
 import { ProviderForm } from "../settings/ProviderForm";
-import { ImportReview, MIN_CV_CHARS } from "../profile/ImportDialog";
+import { ImportReview } from "../profile/ImportDialog";
+import { MIN_CV_CHARS } from "../../lib/cvImport";
 import { Field, TagsInput, TextArea } from "../profile/fields";
 import { fmtNumber, t, tRich, useT, type MessageKey } from "../../i18n";
 
@@ -380,7 +382,7 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, 
   const [over, setOver] = useState(false);
   const [msg, setMsg] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const run = useRef(0); // ignores results of an analysis the user abandoned
+  const runReq = useLatestRequest(); // ignores results of an analysis the user abandoned
 
   const refresh = useCallback(() => {
     SettingsService.Snapshot()
@@ -398,16 +400,16 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, 
   const hasRoute = !!routed;
 
   const analyse = async (cv: string) => {
-    const id = ++run.current;
+    const isLatest = runReq.begin();
     setPhase("analysing");
     setError("");
     try {
       const p = await ProfileService.ImportCV(cv);
-      if (id !== run.current) return;
+      if (!isLatest()) return;
       setProp(p);
       setPhase("review");
     } catch (e) {
-      if (id !== run.current) return;
+      if (!isLatest()) return;
       setError(errText(e));
       setPhase("idle");
       setShowPaste(true);
@@ -419,7 +421,7 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, 
     setWarning("");
     setMsg("");
     if (f.size > MAX_CV_BYTES) {
-      setError(t("onboarding.cv.tooBig", { mb: 15 }));
+      setError(t("onboarding.cv.tooBig", { mb: MAX_CV_BYTES / 1024 / 1024 }));
       return;
     }
     setFileName(f.name);
@@ -594,7 +596,7 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, 
             variant="ghost"
             size="sm"
             onClick={() => {
-              run.current++;
+              runReq.invalidate();
               setPhase("idle");
             }}
           >

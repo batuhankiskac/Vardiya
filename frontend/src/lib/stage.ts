@@ -5,9 +5,9 @@
 // Why the cache: the stage rules are parametric computations (they see the
 // whole profile), so they cannot be generated constants — they live in Go and
 // are fetched over the bridge. Every entry point that hands a profile to the
-// UI warms the cache first (useProfile, InboxPage's own Get, ProfilePage's
-// adopt and its debounced validation), so the reads below hit. A miss fires a
-// refresh and returns the neutral "nothing narrowed" info until it lands.
+// UI warms the cache first (useProfile, ProfilePage's adopt and its debounced
+// validation), so the reads below hit. A miss fires a refresh and returns the
+// neutral "nothing narrowed" info until it lands.
 import { createContext, useContext } from "react";
 import { ProfileService } from "./api";
 import type { profile } from "./api";
@@ -113,15 +113,6 @@ function infoOf(p: profile.Profile | null | undefined, now: Date): StageInfo {
   if (hit) return hit;
   void deriveStageInfo(p, now); // refresh so the next read hits
   return guardInfo(p); // neutral until the bridge answers
-}
-
-/**
- * Stage from the profile, as profile.Stage in Go derives it: the explicit
- * choice, else education still running => student, else paid work or two years of other work => experienced,
- * else new_grad. A blank profile says nothing, so nothing is narrowed for it.
- */
-export function stageOf(p: profile.Profile | null | undefined, now = new Date()): Stage {
-  return infoOf(p, now).stage as Stage;
 }
 
 /** Student mode: Programs, class-year/GPA/graduation filters and internship fields only show then. */
