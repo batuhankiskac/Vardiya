@@ -34,27 +34,32 @@ export function TextArea({ className, ...props }: React.TextareaHTMLAttributes<H
 export function TagsInput({ value, onChange, placeholder }: { value: string[] | null; onChange: (v: string[]) => void; placeholder?: string }) {
   const joined = (value ?? []).join(", ");
   const [text, setText] = useState(joined);
-  useEffect(() => setText(joined), [joined]);
-  const commit = () => {
-    const next = text
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (next.join(", ") !== joined) onChange(next);
-  };
+  // The list follows every key, so Save sees it at once; the typed text ("a, " on
+  // the way to "a, b") stays until the field is left.
+  useEffect(() => setText((cur) => (splitTags(cur).join(", ") === joined ? cur : joined)), [joined]);
   return (
     <Input
       value={text}
       placeholder={placeholder}
       spellCheck={false}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && commit()}
+      onChange={(e) => {
+        setText(e.target.value);
+        const next = splitTags(e.target.value);
+        if (next.join(", ") !== joined) onChange(next);
+      }}
+      onBlur={() => setText(joined)}
     />
   );
 }
 
-/** Number input that keeps "" while empty (so clearing a field is possible). */
+function splitTags(text: string): string[] {
+  return text
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Number input that keeps "" while empty (so clearing a field is possible). Without a step it takes whole numbers: Go refuses 2.5 for those fields. */
 export function NumberInput({ value, onChange, step, min, max, placeholder }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; placeholder?: string }) {
   // The typed text is kept as is: "3.0" on the way to "3.05" is the number 3, and
   // writing that back would eat the decimals.
@@ -69,8 +74,10 @@ export function NumberInput({ value, onChange, step, min, max, placeholder }: { 
       max={max}
       placeholder={placeholder}
       onChange={(e) => {
-        setText(e.target.value);
-        onChange(e.target.value === "" ? 0 : Number(e.target.value));
+        const typed = e.target.value === "" ? 0 : Number(e.target.value);
+        const n = step === undefined ? Math.round(typed) : typed;
+        setText(n === typed ? e.target.value : String(n));
+        onChange(n);
       }}
     />
   );

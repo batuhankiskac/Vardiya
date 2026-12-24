@@ -60,7 +60,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
         baseUrl,
         model: modelName,
         cliPath,
-        maxConcurrency: Number(conc) || 0,
+        maxConcurrency: Math.round(Number(conc)) || 0,
       };
       const saved = await SettingsService.SaveProvider(cfg, apiKey);
       setApiKey("");

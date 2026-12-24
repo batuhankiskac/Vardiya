@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { MatchSegments } from "../../components/MatchMeter";
-import { formatDate, relativeTime } from "../../lib/format";
+import { formatDate, formatDeadlineDate, relativeTime } from "../../lib/format";
 import { aggregatorSources, isCustomSource, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
@@ -520,7 +520,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
             {job.deadlineAt && (
               <div>
                 <dt className="text-[12px] text-muted">{t("inbox.detail.deadline")}</dt>
-                <dd className="font-semibold">{formatDate(job.deadlineAt)}</dd>
+                <dd className="font-semibold">{formatDeadlineDate(job.deadlineAt)}</dd>
               </div>
             )}
             {(job.salaryText || job.salaryMin != null) && (

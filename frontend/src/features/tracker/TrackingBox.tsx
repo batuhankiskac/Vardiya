@@ -7,7 +7,7 @@ import { DateTimeSelect } from "./DateFields";
 import { Select } from "../../components/ui/select";
 import { stateLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
-import { formatDate, formatDateTime } from "../../lib/format";
+import { formatDeadlineDate, formatDateTime } from "../../lib/format";
 import { JobService, TrackerService, type TrackingInfo } from "./api";
 import { fromLocalInput, toLocalInput } from "./time";
 
@@ -150,7 +150,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
           <div>
             <span className={label}>
               {t("tracker.box.deadline")}
-              {!info.deadlineAt && info.extractedDeadline ? ` ${t("tracker.box.fromPosting", { date: formatDate(info.extractedDeadline) })}` : ""}
+              {!info.deadlineAt && info.extractedDeadline ? ` ${t("tracker.box.fromPosting", { date: formatDeadlineDate(info.extractedDeadline) })}` : ""}
             </span>
             <DateTimeSelect value={deadline} onChange={edit("deadlineAt", setDeadline)} label={t("tracker.box.deadline")} />
           </div>

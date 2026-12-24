@@ -19,7 +19,7 @@ function Num({ label, hint, value, min, max, onChange }: { label: string; hint: 
         min={min}
         max={max}
         value={value}
-        onChange={(e) => onChange(Number.isNaN(e.target.valueAsNumber) ? 0 : e.target.valueAsNumber)}
+        onChange={(e) => onChange(Number.isNaN(e.target.valueAsNumber) ? 0 : Math.round(e.target.valueAsNumber))}
       />
     </div>
   );

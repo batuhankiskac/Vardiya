@@ -6,7 +6,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
-import { formatDate, relativeTime } from "../../lib/format";
+import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { EmptyState } from "../../components/EmptyState";
 import { PackageScreen } from "./PackageScreen";
@@ -98,7 +98,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
                       <span className="text-subtle" title={t("applications.list.variantTitle")}>
                         {variantLabel(r.profileVariant)}
                       </span>
-                      {r.deadlineAt && <span>{t("applications.list.deadline", { date: formatDate(r.deadlineAt) })}</span>}
+                      {r.deadlineAt && <span>{t("applications.list.deadline", { date: formatDeadlineDate(r.deadlineAt) })}</span>}
                     </div>
                   </div>
                   <Badge tone="outline">{r.lang === "tr" ? "TR" : "EN"}</Badge>

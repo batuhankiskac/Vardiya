@@ -110,7 +110,8 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
       onClose();
     } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
       e.preventDefault();
-      setCursor((c) => Math.min(results.length - 1, c + 1));
+      // No results yet (jobs are still being searched): stay on the first row.
+      setCursor((c) => Math.max(0, Math.min(results.length - 1, c + 1)));
     } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
       e.preventDefault();
       setCursor((c) => Math.max(0, c - 1));
