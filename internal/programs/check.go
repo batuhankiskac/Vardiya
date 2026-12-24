@@ -54,7 +54,7 @@ func (c *Checker) Run(ctx context.Context) (int, error) {
 		if it.Program.URL == "" {
 			continue
 		}
-		if t := model.ParseTime(it.Tracking.CheckedAt); !t.IsZero() && now.Sub(t) < CheckEvery {
+		if t := model.ParseTime(it.Tracking.CheckedAt); !t.IsZero() && now.Sub(t).Abs() < CheckEvery {
 			continue
 		}
 		if err := c.CheckOne(ctx, it); err != nil {

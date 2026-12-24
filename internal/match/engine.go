@@ -541,6 +541,9 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 		e.saveUnranked(ctx, top, pv, at, res)
 		return
 	}
+	// Only one run is active: an item still "running" is left from a run that could
+	// not write its outcome, and would keep its job from being scored again.
+	_, _ = e.Store.ResetRunningKind(ctx, store.KindRerank)
 	if pend, run, _, _, err := e.Store.QueueCounts(ctx, store.KindRerank); err == nil && pend+run == 0 {
 		// New batch: finished/failed rows of earlier batches are not shown again.
 		_ = e.Store.PurgeFinished(ctx, store.KindRerank)

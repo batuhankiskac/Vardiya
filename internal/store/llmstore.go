@@ -205,7 +205,8 @@ func (s *Store) ClaimNextKind(ctx context.Context, now time.Time, kind string) (
 }
 
 // claim picks the best runnable pending item; kind selects one kind when set,
-// except excludes one kind when set.
+// except excludes one kind when set. Retries are minutes away: a later time was
+// saved while the clock was wrong and does not count.
 func (s *Store) claim(ctx context.Context, now time.Time, kind, except string) (QueueItem, bool, error) {
 	nowS := model.FormatTime(now)
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -215,8 +216,8 @@ func (s *Store) claim(ctx context.Context, now time.Time, kind, except string) (
 	defer tx.Rollback()
 	var it QueueItem
 	err = tx.QueryRowContext(ctx, `SELECT id, kind, key, payload, attempts, max_attempts FROM job_queue
-		WHERE state = 'pending' AND next_run_at <= ? AND (? = '' OR kind = ?) AND kind <> ? ORDER BY priority DESC, id LIMIT 1`,
-		nowS, kind, kind, except).Scan(
+		WHERE state = 'pending' AND (next_run_at <= ? OR next_run_at > ?) AND (? = '' OR kind = ?) AND kind <> ? ORDER BY priority DESC, id LIMIT 1`,
+		nowS, model.FormatTime(now.Add(time.Hour)), kind, kind, except).Scan(
 		&it.ID, &it.Kind, &it.Key, &it.Payload, &it.Attempts, &it.MaxAttempts)
 	if errors.Is(err, sql.ErrNoRows) {
 		return it, false, nil

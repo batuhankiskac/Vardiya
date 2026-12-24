@@ -118,6 +118,9 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	gen := m.gen
 	m.mu.Unlock()
 	cfg, err := m.store.Provider(ctx, id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, err // the database could not be read, or the app is closing
+	}
 	if err != nil {
 		return nil, Permanent(i18n.NewError("llm.err.providerNotFound", id))
 	}
