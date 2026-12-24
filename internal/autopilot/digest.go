@@ -89,7 +89,7 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 	horizon := now.Add(21 * 24 * time.Hour)
 	for _, b := range [][]model.DeadlineItem{g.Today, g.Week, g.Later} {
 		for _, it := range b {
-			if at := model.ParseTime(it.At); !at.IsZero() && at.Before(horizon) {
+			if at := tracker.ItemTime(it, now.Location()); !at.IsZero() && at.Before(horizon) {
 				d.Upcoming = append(d.Upcoming, it)
 			}
 		}
@@ -116,12 +116,12 @@ func local(iso string) string {
 	return t.In(Zone).Format("02.01.2006")
 }
 
-func localTime(iso string) string {
-	t := model.ParseTime(iso)
+func localTime(it model.DeadlineItem) string {
+	t := tracker.ItemTime(it, Zone)
 	if t.IsZero() {
 		return ""
 	}
-	return t.In(Zone).Format("02.01.2006 15:04")
+	return t.Format("02.01.2006 15:04")
 }
 
 func (d Digest) period() string { return local(d.From) + " – " + local(d.To) }
@@ -174,7 +174,7 @@ func (d Digest) Markdown() string {
 		b.WriteString(i18n.L("digest.upcomingEmpty") + "\n")
 	}
 	for _, it := range d.Upcoming {
-		fmt.Fprintf(&b, "- %s — %s · %s (%s)\n", localTime(it.At), it.Label, it.Company+" / "+it.Title, stateLabel(string(it.State)))
+		fmt.Fprintf(&b, "- %s — %s · %s (%s)\n", localTime(it), it.Label, it.Company+" / "+it.Title, stateLabel(string(it.State)))
 	}
 	return b.String()
 }
@@ -237,7 +237,7 @@ h1{font-size:1.5rem}h2{font-size:1.05rem;margin-top:1.8rem;border-bottom:1px sol
 	})
 	list(i18n.L("digest.upcoming"), i18n.L("digest.upcomingEmpty"), len(d.Upcoming), func(i int) string {
 		x := d.Upcoming[i]
-		return e(fmt.Sprintf("%s — %s · %s / %s", localTime(x.At), x.Label, x.Company, x.Title))
+		return e(fmt.Sprintf("%s — %s · %s / %s", localTime(x), x.Label, x.Company, x.Title))
 	})
 	b.WriteString("</body></html>\n")
 	return b.String()

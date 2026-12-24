@@ -661,6 +661,16 @@ func EndOfDay(t time.Time) time.Time {
 // IsEndOfDay reports whether t is a date-only deadline made by EndOfDay.
 func IsEndOfDay(t time.Time) bool { return !t.IsZero() && t.Equal(EndOfDay(t.UTC())) }
 
+// DeadlineIn returns the deadline t on the clock of loc. One that names only a
+// date is the end of that day in every time zone, not of the day in Turkey.
+func DeadlineIn(t time.Time, loc *time.Location) time.Time {
+	if !IsEndOfDay(t) {
+		return t.In(loc)
+	}
+	y, m, d := t.UTC().Date()
+	return time.Date(y, m, d, 23, 59, 59, 0, loc)
+}
+
 // PromptPlaces is the location text for a prompt. An opening merged from
 // hundreds of towns would cost more than the posting itself, and every town
 // added or closed would score it again.

@@ -314,6 +314,10 @@ func (c *CLI) Complete(ctx context.Context, r Request) (Response, error) {
 	if r.Timeout <= 0 {
 		r.Timeout = 3 * time.Minute
 	}
+	// The name may come from an imported backup.
+	if strings.ContainsAny(r.Model, "&|<>^%!\"\r\n") && c.isBatch() {
+		return Response{}, Permanent(i18n.NewError("llm.err.badModelName", r.Model))
+	}
 	ctx, cancel := context.WithTimeout(ctx, r.Timeout)
 	defer cancel()
 	dir, err := os.MkdirTemp("", "vardiya-cli-*")

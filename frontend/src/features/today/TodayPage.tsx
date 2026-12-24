@@ -7,7 +7,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
-import { formatDateTime, relativeTime } from "../../lib/format";
+import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { label, sourceLabels, stateLabels } from "../../lib/labels";
 import { MatchEdge } from "../../components/MatchMeter";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
@@ -270,7 +270,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
           <span className="text-ink">{m.company}</span>
           {m.city && <span>{m.city}</span>}
           <span>{label(sourceLabels, m.source)}</span>
-          {m.deadline && <span>{t("today.match.deadline", { date: formatDateTime(m.deadline) })}</span>}
+          {m.deadline && <span>{t("today.match.deadline", { date: formatDeadlineDate(m.deadline) })}</span>}
         </div>
         {m.verdict && <div className="mt-0.5 max-w-[72ch] text-[12px] text-subtle">{m.verdict}</div>}
       </button>

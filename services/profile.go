@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/docs"
+	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/doctext"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -335,6 +336,7 @@ type PrefSuggestion struct {
 	CareerStage string   `json:"careerStage"` // derived stage (profile.Stage), "" without a profile
 	TargetRoles []string `json:"targetRoles"` // most recent experience roles, newest first
 	Cities      []string `json:"cities"`      // basics.city
+	Country     string   `json:"country"`     // country of basics.city, "" when unknown
 }
 
 // SuggestPrefs derives onboarding preference defaults from the active
@@ -384,6 +386,7 @@ func suggestPrefs(p *profile.Profile, now time.Time) PrefSuggestion {
 	}
 	if c := strings.TrimSpace(p.Basics.City); c != "" {
 		out.Cities = append(out.Cities, c)
+		_, out.Country = collect.ResolvePlace(c, "", "")
 	}
 	return out
 }

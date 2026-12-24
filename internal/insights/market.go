@@ -68,10 +68,10 @@ func Market(rows []store.InsightRow, now time.Time) MarketReport {
 		if wi := WeekIndex(fs, now, TrendWeeks); wi >= 0 {
 			rep.Weekly[wi]++
 		}
-		if dl := deadline(r.DeadlineAt); !dl.IsZero() && !dl.Before(now) && !dl.After(horizon) {
+		if dl := deadline(r.DeadlineAt, now.Location()); !dl.IsZero() && !dl.Before(now) && !dl.After(horizon) {
 			rep.ClosingSoon++
 			rep.Closing = append(rep.Closing, ClosingJob{ID: r.ID, Title: r.Title, Company: r.Company, DeadlineAt: r.DeadlineAt,
-				DaysLeft: int(startOfDay(dl.In(now.Location())).Sub(startOfDay(now)).Round(24*time.Hour) / (24 * time.Hour))})
+				DaysLeft: int(startOfDay(dl).Sub(startOfDay(now)).Round(24*time.Hour) / (24 * time.Hour))})
 		}
 	}
 	sort.Slice(rep.Closing, func(i, j int) bool { return rep.Closing[i].DeadlineAt < rep.Closing[j].DeadlineAt })
@@ -88,15 +88,15 @@ func startOfDay(t time.Time) time.Time {
 }
 
 // deadline parses a stored deadline (full timestamp or a bare date).
-func deadline(s string) time.Time {
+func deadline(s string, loc *time.Location) time.Time {
 	if s == "" {
 		return time.Time{}
 	}
 	if t := model.ParseTime(s); !t.IsZero() {
-		return t
+		return model.DeadlineIn(t, loc)
 	}
 	if t, err := time.Parse("2006-01-02", s); err == nil {
-		return model.EndOfDay(t)
+		return model.DeadlineIn(model.EndOfDay(t), loc)
 	}
 	return time.Time{}
 }

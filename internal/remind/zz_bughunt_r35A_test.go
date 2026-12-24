@@ -27,7 +27,7 @@ func TestBughuntR35ADatesInOtherZones(t *testing.T) {
 	}{
 		{"summer time begins", step(time.Date(2027, 3, 29, 0, 0, 0, 0, berlin)), time.Date(2027, 3, 28, 9, 0, 0, 0, berlin), "Interview: 1 day left / Acme · Nurse (29 Mar)"},
 		{"summer time ends", step(time.Date(2027, 11, 1, 0, 0, 0, 0, berlin)), time.Date(2027, 10, 31, 9, 0, 0, 0, berlin), "Interview: 1 day left / Acme · Nurse (1 Nov)"},
-		{"deadline in Dubai", deadline, time.Date(2027, 6, 5, 9, 0, 0, 0, dubai), "Application deadline: 16 hours left / Acme · Nurse (5 Jun)"},
+		{"deadline in Dubai", deadline, time.Date(2027, 6, 5, 9, 0, 0, 0, dubai), "Application deadline: 15 hours left / Acme · Nurse (5 Jun)"},
 		{"deadline in Turkey", deadline, time.Date(2027, 6, 5, 9, 0, 0, 0, trt), "Application deadline: 15 hours left / Acme · Nurse (5 Jun)"},
 	} {
 		c := CandidatesIn([]model.TrackedJob{tc.job}, tc.now, "en")

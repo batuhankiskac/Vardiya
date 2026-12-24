@@ -15,6 +15,7 @@ import {
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
@@ -25,7 +26,7 @@ import { dragStyle, isMac } from "../../lib/platform";
 import { useMatchProgress } from "../../lib/useMatchProgress";
 import { ProviderForm } from "../settings/ProviderForm";
 import { ImportReview, MIN_CV_CHARS } from "../profile/ImportDialog";
-import { TagsInput, TextArea } from "../profile/fields";
+import { Field, TagsInput, TextArea } from "../profile/fields";
 import { fmtNumber, t, tRich, useT, type MessageKey } from "../../i18n";
 
 const steps: MessageKey[] = ["onboarding.steps.welcome", "onboarding.steps.cv", "onboarding.steps.prefs", "onboarding.steps.firstJobs"];
@@ -54,6 +55,9 @@ interface Props {
   onClose: (changed: boolean, landToday?: boolean) => void;
 }
 
+/** What the preferences step edits; the home country is part of the basics. */
+type PrefsDraft = Partial<profile.Preferences> & { country?: string };
+
 /** A step can veto/await "Devam" (e.g. save its form first); false keeps the step. */
 type BeforeNext = () => Promise<boolean>;
 
@@ -77,7 +81,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   // Continue during the reading of the CV would leave the step without its result ("Skip" does).
   const [readingCv, setReadingCv] = useState(false);
   // Preferences picked but not saved yet: going back a step keeps them.
-  const prefsDraft = useRef<Partial<profile.Preferences>>({});
+  const prefsDraft = useRef<PrefsDraft>({});
 
   useEffect(() => {
     if (open) {
@@ -632,9 +636,9 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, 
  * "Ne arıyorsun?": prefilled from the saved profile (career stage, recent
  * roles, city) where the user has not chosen yet; saved on "Devam".
  */
-function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partial<profile.Preferences> }; setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
+function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: PrefsDraft }; setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
   const t = useT();
-  const [prefs, setPrefs] = useState<profile.Preferences | null>(null);
+  const [prefs, setPrefs] = useState<(profile.Preferences & { country: string }) | null>(null);
   // Keys, translated at render so a language switch updates the note.
   const [prefilled, setPrefilled] = useState<MessageKey[]>([]);
   const [msg, setMsg] = useState("");
@@ -642,7 +646,7 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
   useEffect(() => {
     Promise.all([ProfileService.Get(), ProfileService.SuggestPrefs().catch(() => null)])
       .then(([d, sug]) => {
-        const p: profile.Preferences = { ...(d.profile?.preferences ?? ({} as profile.Preferences)) };
+        const p = { ...(d.profile?.preferences ?? ({} as profile.Preferences)), country: d.profile?.basics?.country ?? "" };
         const filled: MessageKey[] = [];
         if (sug) {
           if (!p.careerStage && sug.careerStage) {
@@ -657,6 +661,10 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
           if (!(p.cities ?? []).length && (sug.cities ?? []).length) {
             p.cities = sug.cities;
             filled.push("onboarding.prefs.filledCity");
+          }
+          if (!p.country && sug.country) {
+            p.country = sug.country;
+            filled.push("onboarding.prefs.filledCountry");
           }
         }
         setPrefs({ ...p, ...draft.current });
@@ -680,7 +688,9 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
           setMsg(doc.loadError || t("onboarding.saveFailed"));
           return false;
         }
-        p.preferences = { ...p.preferences, ...cur };
+        const { country, ...rest } = cur;
+        p.preferences = { ...p.preferences, ...rest };
+        p.basics = { ...p.basics, country };
         const res = await ProfileService.Save(p);
         if (!res.ok) {
           setMsg(res.error || t("onboarding.saveFailed"));
@@ -698,7 +708,7 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
   }, [setBeforeNext, onSaved, draft]);
 
   if (!prefs) return <div className="text-[13px] text-muted">{msg || t("common.loading")}</div>;
-  const edit = (patch: Partial<profile.Preferences>) => {
+  const edit = (patch: PrefsDraft) => {
     draft.current = { ...draft.current, ...patch };
     setPrefs({ ...prefs, ...patch });
   };
@@ -745,6 +755,9 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
         <div className="mt-2">
           <Checkbox checked={prefs.remoteOk} onChange={(on) => edit({ remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
         </div>
+        <Field className="mt-2 w-[280px]" label={t("profile.basics.country")} hint={t("onboarding.prefs.countryHint")}>
+          <Input value={prefs.country} placeholder="TR" maxLength={2} spellCheck={false} onChange={(e) => edit({ country: e.target.value.toUpperCase() })} />
+        </Field>
       </Card>
       <Card title={t("onboarding.prefs.fields")}>
         <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => edit({ roleCategories: v })} />

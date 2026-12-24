@@ -21,6 +21,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/autopilot"
 	"github.com/batuhankiskac/vardiya/internal/backup"
 	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/insights"
 	"github.com/batuhankiskac/vardiya/internal/interview"
@@ -65,7 +66,7 @@ func dataDir() (string, error) {
 		return "", err
 	}
 	dir := filepath.Join(base, "Vardiya")
-	return dir, os.MkdirAll(dir, 0o755)
+	return dir, fsx.PrivateDir(dir)
 }
 
 // notificationsSupported reports whether native notifications can start: on

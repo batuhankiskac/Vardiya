@@ -170,13 +170,12 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		byID[j.ID] = j
 	}
 	for _, it := range tracker.Items(jobs) {
-		at := model.ParseTime(it.At)
+		at := tracker.ItemTime(it, now.Location())
 		if at.IsZero() {
 			continue
 		}
 		// Midnight is a date without a time (the date pickers start with it): the
 		// whole day counts, as in the calendar export and the Takip screen.
-		at = at.In(now.Location())
 		y, m, d := at.Date()
 		dateOnly := at.Equal(time.Date(y, m, d, 0, 0, 0, 0, now.Location()))
 		end := at
@@ -203,8 +202,8 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 			continue
 		}
 		when := i18n.ShortDateTime(lang, at)
-		if it.Kind == "deadline" && model.IsEndOfDay(at) { // a date only: that day in every time zone, as on the screens
-			when = strings.TrimSuffix(i18n.ShortDateTime(lang, at.UTC()), at.UTC().Format(" 15:04"))
+		if it.Kind == "deadline" && model.IsEndOfDay(model.ParseTime(it.At)) { // a date only
+			when = strings.TrimSuffix(when, at.Format(" 15:04"))
 		}
 		title := i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now)))
 		if dateOnly {
@@ -271,7 +270,7 @@ func TodayCount(jobs []model.TrackedJob, now time.Time, cfg Config) int {
 		}
 	}
 	for _, it := range tracker.Items(jobs) {
-		at := model.ParseTime(it.At).In(now.Location())
+		at := tracker.ItemTime(it, now.Location())
 		if ay, am, ad := at.Date(); ay == y && am == m && ad == d {
 			n++
 		}

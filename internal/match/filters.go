@@ -655,7 +655,7 @@ func checkDeadline(j model.Job, now time.Time) (verdict, string) {
 	if t.Equal(t.Truncate(24 * time.Hour)) {
 		t = model.EndOfDay(t) // a date without a time is open for the whole day
 	}
-	if t.Before(now) {
+	if model.DeadlineIn(t, now.Location()).Before(now) {
 		return fail, i18n.L("match.filter.deadlinePassed", t.Format("02.01.2006"))
 	}
 	return pass, ""
