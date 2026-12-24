@@ -39,14 +39,16 @@ function readFitPref(): boolean {
 /**
  * The "Fits me" preset: the profile's preferences mapped onto the existing
  * filter fields, mirroring the hard filters of internal/match ("unknown never
- * excludes": unknown type and role stay in). Without a profile only senior
+ * excludes": unknown type, role and city stay in). Without a profile only senior
  * postings are dropped.
  */
 function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
   const prefs = p?.preferences;
   const types = prefs?.employmentTypes ?? [];
   const roles = prefs?.roleCategories ?? [];
-  const places = [...(prefs?.cities ?? []), ...(prefs?.remoteOk ? ["remote"] : [])];
+  // No city means every place, so remote work alone is no restriction.
+  const cities = prefs?.cities ?? [];
+  const places = cities.length ? [...cities, "unknown", ...(prefs?.remoteOk ? ["remote"] : [])] : [];
   // Senior postings are hidden only when the user does not want senior-or-above levels.
   const wantsSenior = wantedSeniority(p).some((l) => ["senior", "lead", "manager", "director"].includes(l));
   return {

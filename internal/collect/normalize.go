@@ -172,15 +172,17 @@ var reSeniority = []struct {
 	re    *regexp.Regexp
 	value string
 }{
-	// Assistant titles name the boss's level, not the job's: no guess.
-	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant)\b`), ""},
+	// Assistant titles name the boss's level, not the job's: no guess. A
+	// "Yönetici Adayı" is a beginner.
+	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant|(yonetici|mudur|sef)\w* aday\w*)\b`), ""},
 	// Values are the closed set intern|junior|mid|senior|lead|manager|director
 	// (pipeline.SeniorityLevels, profile.SeniorityLevels). Staff/principal
-	// individual contributors count as senior.
+	// individual contributors count as senior; outside the technical ladder
+	// "staff" is no level ("Staff Nurse", "Kitchen Staff", "Staff Accountant").
 	{regexp.MustCompile(`\b(director|direktor\w*|head of|vp|vice president|chief|genel mudur\w*|cxo|ceo|cfo|cto|coo)\b`), "director"},
 	{regexp.MustCompile(`\b(manager|mudur\w*|yonetici|yoneticisi|sef|sefi|supervisor|amir\w*)\b`), "manager"},
 	{regexp.MustCompile(`\b(lead|tech lead|team lead|takim lideri|ekip lideri|ustabasi)\b`), "lead"},
-	{regexp.MustCompile(`\b(principal|distinguished|fellow|staff|senior|sr|kidemli|iii|iv)\b`), "senior"},
+	{regexp.MustCompile(`\b(principal|distinguished|fellow|staff ([\w/+#.-]+ ){0,3}(engineer|developer|scientist|architect|designer|researcher|programmer)|senior|sr|kidemli|iii|iv)\b`), "senior"},
 	{regexp.MustCompile(`\b(mid|mid-level|intermediate|ii)\b`), "mid"},
 	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|associate|uzman yardimcisi|i)\b`), "junior"},
 }
@@ -194,7 +196,7 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 	case model.EmploymentNewGrad:
 		return "junior"
 	}
-	t := textnorm.Fold(title)
+	t := strings.ReplaceAll(textnorm.Fold(title), "lead generation", " ") // a field of work
 	for _, s := range reSeniority {
 		if s.re.MatchString(t) {
 			return s.value // "" for the no-guess patterns

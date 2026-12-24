@@ -362,8 +362,9 @@ type JobFilter struct {
 	// Empty = no restriction. ANDed with Types and the other facets.
 	Levels []string `json:"levels"`
 	// Places is an OR-group of locations: a city name (matched on city or
-	// location text, Turkish-fold tolerant) or the token "remote" (remote
-	// postings open to HomeCountry, default Turkey). Empty = no restriction.
+	// location text, Turkish-fold tolerant), the token "remote" (remote
+	// postings open to HomeCountry, default Turkey) or "unknown" (postings that
+	// name no city). Empty = no restriction.
 	Places []string `json:"places"`
 	// HideSenior drops postings whose extracted seniority is senior or above.
 	// Kept for old saved views; new UIs send Seniority instead.
@@ -420,6 +421,11 @@ var homeCountryTerms = map[string][]string{
 var europeanHome = map[string]bool{"TR": true, "DE": true, "GB": true, "NL": true, "FR": true, "CY": true, "AZ": true,
 	"IT": true, "ES": true, "PL": true, "PT": true, "BE": true, "AT": true, "CH": true, "SE": true, "DK": true, "NO": true,
 	"FI": true, "IE": true, "GR": true, "RO": true, "BG": true, "HU": true, "CZ": true, "UA": true, "RS": true}
+
+// Nationwide holds folded "cities" that stand for the whole home country.
+var Nationwide = []string{"turkiye", "turkey", "turkiye geneli", "tum turkiye", "yurt geneli", "tum iller",
+	"81 il", "tum sehirler", "cesitli sehirler", "birden fazla sehir", "nationwide",
+	"multiple locations", "various locations", "deutschlandweit", "bundesweit"}
 
 // RemoteOpenTerms returns the folded location words that make a remote
 // posting count as open to someone in country cc: worldwide wording, the

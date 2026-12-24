@@ -518,8 +518,19 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 	for i, c := range cands {
 		docs[i] = jobTokens(c.row.Job)
 	}
-	bm := NewBM25(docs)
 	q := QueryTerms(profile.SkillTerms(prof), strings.Join(prof.Preferences.TargetRoles, " "), profile.SearchText(prof))
+	// The field of work joins a Turkish profile and an English posting, which
+	// have no word in common.
+	fields := TargetFields(prof)
+	for i, c := range cands {
+		if fields[c.row.Job.RoleCategory] {
+			docs[i] = append(docs[i], targetField)
+		}
+	}
+	bm := NewBM25(docs)
+	if len(fields) > 0 {
+		q[targetField] = 4
+	}
 	up := bm.Upper(q)
 	for i, c := range cands {
 		if up > 0 {

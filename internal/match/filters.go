@@ -182,28 +182,43 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		if !p.Preferences.RemoteOK {
 			return fail, i18n.L("match.filter.remoteOff")
 		}
-		if remoteRestrictedAbroad(j, p.Basics.Country) {
-			return fail, i18n.L("match.filter.remoteAbroad", j.Country)
+		if !remoteRestrictedAbroad(j, p.Basics.Country) {
+			return pass, ""
 		}
-		return pass, ""
 	}
 	hay := textnorm.Key(j.City + " " + j.LocationText)
 	if j.FieldSrc["city"] == store.SrcUser {
 		hay = textnorm.Key(j.City) // corrected
+	} else if j.Remote == model.RemoteRemote {
+		hay = textnorm.Key(j.LocationText) // restricted abroad: only what the posting says
 	}
 	for _, c := range cities {
-		for _, part := range cityParts(c, p.Basics.Country) {
-			for _, k := range cityNames(textnorm.Key(part)) {
-				if k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
-					return pass, ""
-				}
+		for _, k := range PlaceKeys(c, p.Basics.Country) {
+			if strings.Contains(" "+hay+" ", " "+k+" ") {
+				return pass, "" // also remote work tied to a wanted city abroad
 			}
 		}
 	}
-	if j.City == "" || nationwide[textnorm.Key(j.City)] && !abroad(j, p.Basics.Country) {
+	if j.Remote == model.RemoteRemote {
+		return fail, i18n.L("match.filter.remoteAbroad", j.Country)
+	}
+	if j.City == "" || slices.Contains(model.Nationwide, textnorm.Key(j.City)) && !abroad(j, p.Basics.Country) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
 	return fail, i18n.L("match.filter.cityFail", j.City)
+}
+
+// PlaceKeys returns the folded names a posting in the preferred city c may
+// carry: the places c names, each in its other spellings. The inbox filter
+// uses it too (store.Store.PlaceKeys), so that both find the same jobs.
+func PlaceKeys(c, home string) []string {
+	var out []string
+	for _, part := range cityParts(c, home) {
+		if k := textnorm.Key(part); k != "" {
+			out = append(out, cityNames(k)...)
+		}
+	}
+	return out
 }
 
 // cityParts returns a preferred city and, when it is written like an address
@@ -241,11 +256,6 @@ func cityParts(c, home string) []string {
 	}
 	return out
 }
-
-// nationwide holds folded "cities" that stand for the whole country.
-var nationwide = map[string]bool{"turkiye": true, "turkey": true, "turkiye geneli": true, "tum turkiye": true, "yurt geneli": true, "tum iller": true,
-	"81 il": true, "tum sehirler": true, "cesitli sehirler": true, "birden fazla sehir": true, "nationwide": true,
-	"multiple locations": true, "various locations": true, "deutschlandweit": true, "bundesweit": true}
 
 // cityAliases are the folded names of one city in Turkish, English and the
 // local language: the board writes "Cologne", the user "Köln".

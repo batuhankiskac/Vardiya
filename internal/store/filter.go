@@ -79,6 +79,10 @@ func splitSigned(q string) (words string, signed []string) {
 // PlaceRemote is the JobFilter.Places token for remote postings.
 const PlaceRemote = "remote"
 
+// PlaceUnknown is the JobFilter.Places token for postings that name no city
+// (or the whole country), which match.checkLocation does not exclude either.
+const PlaceUnknown = "unknown"
+
 // remoteOpenSQL is the clause for "remote postings open to the home
 // country": no country, the home country, or a location text naming a region
 // wider than one foreign country (model.RemoteOpenTerms). It mirrors
@@ -139,10 +143,22 @@ func toStrings[T ~string](in []T) []string {
 }
 
 // withHome fills the filter's home country from the profile, so that every
-// list and count of the same filter agrees.
+// list and count of the same filter agrees, and the other names of its places.
 func (s *Store) withHome(f model.JobFilter) model.JobFilter {
 	if f.HomeCountry == "" && s.HomeCountry != nil {
 		f.HomeCountry = s.HomeCountry()
+	}
+	if s.PlaceKeys != nil && len(f.Places) > 0 {
+		var places []string
+		for _, p := range f.Places {
+			if p == PlaceRemote || p == PlaceUnknown {
+				places = append(places, p)
+			} else {
+				places = append(places, textnorm.Key(p))
+				places = append(places, s.PlaceKeys(p, f.HomeCountry)...)
+			}
+		}
+		f.Places = uniqueStrings(places...)
 	}
 	return f
 }
@@ -223,6 +239,13 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		for _, p := range f.Places {
 			if p == PlaceRemote {
 				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
+				continue
+			}
+			if p == PlaceUnknown {
+				var all []string
+				inClause("vardiya_key(j.city)", model.Nationwide, &all, &args)
+				args = append(args, model.HomeCountryOr(f.HomeCountry))
+				ors = append(ors, "(j.remote <> 'remote' AND (j.city = '' OR "+all[0]+" AND j.country IN ('', ?)))")
 				continue
 			}
 			// Folded whole words, as in match.checkLocation: "Istanbul" finds

@@ -286,7 +286,7 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 		return err
 	}
 	seen := map[int64]bool{}
-	terms := profileTerms(prof)
+	terms, fields := profileTerms(prof), match.TargetFields(prof) // a nurse's posting in another language shares no word
 	for _, row := range rows {
 		seen[row.Job.ID] = true
 		j := row.Job
@@ -297,7 +297,7 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
 				stage, reason = StageSkipped, firstFailure(f)
-			} else if score, ok := KeywordScore(terms, j); !ok {
+			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
 				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
 			} else {
 				pre = score
@@ -510,7 +510,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	if err != nil {
 		return err
 	}
-	terms := profileTerms(prof)
+	terms, fields := profileTerms(prof), match.TargetFields(prof) // a nurse's posting in another language shares no word
 	var elig []scored
 	for _, row := range rows {
 		j := row.Job
@@ -523,7 +523,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
 				stage, reason = StageSkipped, firstFailure(f)
-			} else if score, ok := KeywordScore(terms, j); !ok {
+			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
 				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
 			} else {
 				elig = append(elig, scored{j.ID, score})

@@ -393,7 +393,7 @@ func (c *Collector) alignEmployerKeys(ctx context.Context, jobs []model.Job) []m
 
 // Dedup merges jobs with the same canonical key, keeping the first one's
 // fields, filling its gaps from later duplicates, keeping the earliest
-// posted_at, and collecting every posting and place. Order of first appearance is kept.
+// posted_at and the latest deadline, and collecting every posting and place. Order of first appearance is kept.
 func Dedup(jobs []model.Job) []model.Job {
 	idx := map[string]int{}
 	places := map[int]map[string]bool{} // folded places of out[i], once it has a duplicate
@@ -434,9 +434,7 @@ func Dedup(jobs []model.Job) []model.Job {
 		if p.SalaryText == "" {
 			p.SalaryText = j.SalaryText
 		}
-		if p.DeadlineAt == "" {
-			p.DeadlineAt = j.DeadlineAt
-		}
+		p.DeadlineAt = max(p.DeadlineAt, j.DeadlineAt) // open until the last one is over
 		if p.Remote == model.RemoteUnknown {
 			p.Remote = j.Remote
 		}
