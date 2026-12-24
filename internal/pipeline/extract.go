@@ -250,7 +250,7 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 			p.Remote = model.Remote(e.Remote)
 		}
 	}
-	if c := strings.TrimSpace(deref(e.City)); !isPlaceholder(c) {
+	if c := strings.TrimSpace(deref(e.City)); !isPlaceholder(c) && !isWorkMode(c) {
 		p.City = collect.CityName(c)
 	}
 	if cc := strings.ToUpper(strings.TrimSpace(deref(e.Country))); len(cc) == 2 {
@@ -342,6 +342,12 @@ func isPlaceholder(s string) bool {
 		return true
 	}
 	return false
+}
+
+// isWorkMode reports whether a "city" is a way of working: "Remote", "Hibrit".
+func isWorkMode(s string) bool {
+	city, _ := collect.ResolvePlace(s, "", "")
+	return city == "" && collect.ClassifyRemote("", s, "") != model.RemoteUnknown
 }
 
 func deref(s *string) string {

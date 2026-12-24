@@ -1,6 +1,8 @@
 package quality
 
 import (
+	"maps"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -118,8 +120,8 @@ func (p *prepared) shingles() map[string]bool {
 
 // FindDuplicates groups likely duplicates across sources: same company and
 // either a nearly identical title or a similar title with a similar
-// description. Jobs of the same source and board company are never merged
-// (one board listing the same title twice is two requisitions). It returns
+// description (see sameWork). Jobs of the same source and board company are
+// never merged (one board listing the same title twice is two requisitions). It returns
 // job id -> group id, where the group id is the lowest id in the group;
 // only groups with at least two jobs appear.
 func FindDuplicates(jobs []Job) map[int64]int64 {
@@ -129,7 +131,7 @@ func FindDuplicates(jobs []Job) map[int64]int64 {
 		if len(toks) == 0 {
 			continue
 		}
-		p := &prepared{job: j, title: tokenSet(j.Title), company: toks}
+		p := &prepared{job: j, title: titleTokens(j.Title), company: toks}
 		buckets[toks[0]] = append(buckets[toks[0]], p)
 	}
 	parent := map[int64]int64{}
@@ -191,10 +193,43 @@ func likelyDuplicate(a, b *prepared) bool {
 		return false
 	}
 	ts := jaccard(a.title, b.title)
-	if ts >= titleStrict {
+	if ts == 1 {
 		return true
 	}
-	return ts >= titleLoose && jaccard(a.shingles(), b.shingles()) >= descSimilar
+	if ts < titleLoose || !sameWork(a, b) {
+		return false
+	}
+	return ts >= titleStrict || jaccard(a.shingles(), b.shingles()) >= descSimilar
+}
+
+var (
+	// reGender: "(m/w/d)", "(f/m/x)" say nothing about the job.
+	reGender = regexp.MustCompile(`(?i)\(\s*\p{L}(\s*[/|]\s*\p{L}){1,3}\s*\)`)
+	// reTitlePart separates a remark in a title: "Nurse (Remote)", "Nurse - Ankara".
+	reTitlePart = regexp.MustCompile(`[()\[\]|,:;/]|\s[-–—]|[-–—]\s`)
+)
+
+func titleTokens(title string) map[string]bool {
+	return tokenSet(reGender.ReplaceAllString(title, " "))
+}
+
+// sameWork: one title is the other with a remark set apart at its start or end.
+// Words within a title make another job, even below one text for all openings:
+// "Senior Engineer" and "Engineer", or "Cashier - Kadıköy" and "Cashier - Şişli".
+func sameWork(a, b *prepared) bool {
+	short, long := a, b
+	if len(short.title) > len(long.title) {
+		short, long = long, short
+	}
+	parts := reTitlePart.Split(reGender.ReplaceAllString(long.job.Title, " "), -1)
+	for i := 1; i < len(parts); i++ {
+		for _, side := range [][]string{parts[:i], parts[i:]} {
+			if maps.Equal(tokenSet(strings.Join(side, " ")), short.title) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // DuplicateDetail is the UI explanation of a duplicate flag.

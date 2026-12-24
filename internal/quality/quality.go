@@ -127,7 +127,7 @@ const statePays = `\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafi
 // A fee that is mentioned but not asked for: the employer pays it, or the
 // posting says that there is none. Each pattern is tied to the fee itself.
 var (
-	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(firma|sirket|isveren|kurum|tarafimiz)\w*\s+aittir|\b(covered|paid|reimbursed|sponsored) by (the |our )?(company|employer|us|hospital|school|trust)\b|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
+	feeEmployer = regexp.MustCompile(`^[^,;]*?(ucreti|bedeli|masrafi) (destegi|yardimi|katkisi|indirimi?\b)|\b(sirketimiz|firmamiz|kurumumuz|isveren|sirket|firma|kurum|sirketimizce|firmamizca|tarafimizca|tarafimizdan)\b[^,;]{0,40}\b(karsila|oden|odiyor|oder)|\b(firma|sirket|isveren|kurum|tarafimiz)\w*\s+aittir|\b(covered|paid|reimbursed|sponsored) by (the |our )?(company|employer|us|hospital|school|trust)\b|\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilan|oden)(ir|iyor|mis|ecek|acak|mekte|makta)`)
 	// feeWePay, matched up to the name of the fee: "we pay for your ...", "we
 	// cover travel, uniform and ...". What else the employer pays says nothing.
 	feeWePay = regexp.MustCompile(`\b(we|company|employer)( will|'ll)?( also)? ((covers?|reimburses?)|pays?( for)? (the|your|all|any))( the (full )?costs? of)?( [^\s;,]+(,| and))*( [^\s;,]+){0,4}$`)
@@ -143,7 +143,12 @@ var (
 	// so is one that a line of duties tells the employee to collect.
 	dutyAfter = regexp.MustCompile(`^([a-z]+\s+){1,5}(taki[bp]\w*|islemlerini|bilgi verm\w*|tahsilat\w*|tahsili|muhasebe\w*|hesaplama\w*)\b`)
 	dutyVerb  = regexp.MustCompile(`(^\s*|:\s*|\b(will|to|for|and|include|includes|including) )(collect|explain|review|process|calculat|handl|track|reconcil|manag|record)(e|ing)?\b(\s[^\s:]+){0,4}\s*$`)
-	// rePaid: money that goes to the employee, when payPaid stands before it.
+	// dutyLine, matched on the rest of the sentence: a line of duties ends in the
+	// infinitive of what is done ("ön ödeme koşullarını müzakere etmek"). Paying
+	// (dutyPay), or an amount, may be asked of the candidate.
+	dutyLine = regexp.MustCompile(`\s([a-z]+m[ae]k)\s*$`)
+	dutyPay  = regexp.MustCompile(`\d|\b(ode([ynrd]|mek)|yatir|gonder|karsila|birak|havale|satin almak)|\bodeme(si|sini)? yapmak\s*$|\b(ucret|bedel|masraf|depozito|teminat|odeme)\w* vermek\s*$`)
+	// rePaid: money that goes to the employee, when payPaid stands before or in it.
 	rePaid  = regexp.MustCompile(`yatiril|^paid|^send you\b`)
 	youWill = regexp.MustCompile(`\byou('ll| will)\b`)
 	// feeAsked: the clause speaks to the candidate.
@@ -206,10 +211,14 @@ func asks(re *regexp.Regexp, text string) bool {
 		employer := !feeToThem.MatchString(own+clause) && (feeEmployer.MatchString(clause) || feeEmployer.MatchString(before+clause) ||
 			feeWePay.MatchString(text[start:loc[1]]) && !feeBut.MatchString(before) || feeWeCover.MatchString(clause) ||
 			feeState.MatchString(clause) || feeStateBefore.MatchString(before))
-		if duty.MatchString(text[loc[0]:]) || dutyBefore.MatchString(own) || rePaid.MatchString(text[loc[0]:loc[1]]) && payPaid.MatchString(own) {
+		line := text[loc[0]:]
+		if i := strings.IndexAny(line, ".!?\n"); i >= 0 {
+			line = line[:i]
+		}
+		if duty.MatchString(line) || dutyBefore.MatchString(own) || rePaid.MatchString(text[loc[0]:loc[1]]) && payPaid.MatchString(own+text[loc[0]:loc[1]]) {
 			continue
 		}
-		if (dutyAfter.MatchString(clause) || strings.HasSuffix(text[loc[0]:loc[1]], "yatirmak")) && !feeAsked.MatchString(own+clause) ||
+		if (dutyAfter.MatchString(clause) || dutyLine.MatchString(line) && !dutyPay.MatchString(own+line) && !feeAsked.MatchString(line) || strings.HasSuffix(text[loc[0]:loc[1]], "yatirmak")) && !feeAsked.MatchString(own+clause) ||
 			dutyVerb.MatchString(own) && !feeAsked.MatchString(youWill.ReplaceAllString(own, "will ")+clause) {
 			continue
 		}

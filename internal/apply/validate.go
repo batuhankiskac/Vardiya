@@ -87,12 +87,22 @@ func newHay(parts []string, contact ...string) *hay {
 	return h
 }
 
-// hasLanguage reports whether the hay names the language, or its country or
+// languageLands (folded) are the countries whose English name does not begin
+// like that of their language, as "Germany" does.
+var languageLands = map[string]string{"English": "england", "French": "france", "Spanish": "spain", "Arabic": "arab", "Italian": "italy", "Russian": "russia",
+	"Chinese": "china", "Portuguese": "portugal", "Dutch": "netherlands", "Greek": "greece", "Ukrainian": "ukraine", "Polish": "poland", "Swedish": "sweden",
+	"Norwegian": "norway", "Danish": "denmark", "Finnish": "finland", "Hungarian": "hungary"}
+
+// hasLanguage reports whether the hay names the language, its country, or its
 // people in Turkish ("Alman müşteriler" is translated as "German customers").
 func (h *hay) hasLanguage(tr, en string) bool {
 	root := []rune(textnorm.Fold(tr))
 	root = root[:min(5, len(root)-2)] // without "-ca"
-	return hasKeyword(h.folded, []string{string(root), textnorm.Fold(en)})
+	keys := []string{string(root), textnorm.Fold(en)}
+	if land := languageLands[en]; land != "" {
+		keys = append(keys, land)
+	}
+	return hasKeyword(h.folded, keys)
 }
 
 // Check validates one generated text against the corpus. Pure function: no I/O.

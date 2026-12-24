@@ -285,9 +285,22 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 	payload := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 	// ended offers the end date of an entry that the profile has as ongoing: the
-	// CV of somebody who left the job since. Both must begin in the same year.
-	ended := func(section, id, title, start, have, cvStart, end, quote string) {
-		if have == "" && end != "" && len(start) >= 4 && strings.HasPrefix(cvStart, start[:4]) && !endsBefore(start, end) {
+	// CV of somebody who left the job since. Both must begin in the same year. An
+	// employer or school where the CV has another entry without an end was not
+	// left: a promotion, a second season, an exchange year.
+	still := map[string]bool{}
+	for _, e := range res.Education {
+		if date(e.End) == "" {
+			still["education "+textnorm.Key(e.School)] = true
+		}
+	}
+	for _, e := range res.Experience {
+		if date(e.End) == "" {
+			still["experience "+textnorm.Key(e.Company)] = true
+		}
+	}
+	ended := func(section, id, name, title, start, have, cvStart, end, quote string) {
+		if have == "" && !still[section+" "+textnorm.Key(name)] && end != "" && len(start) >= 4 && strings.HasPrefix(cvStart, start[:4]) && !endsBefore(start, end) {
 			add(ImportChange{Section: section, Op: OpFill, Title: title, Lines: []string{shownSpan(start, end)}, Quote: clipRunes(quote, 200),
 				Payload: payload(itemEnd{id, end})})
 		}
@@ -379,8 +392,8 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				dup = &cur.Education[i]
 			}
 		}
-		if dup != nil {
-			ended("education", dup.ID, ed.School, dup.Start, dup.End, ed.Start, ed.End, e.Quote)
+		if dup != nil && (dup.Field == "" || ed.Field == "" || sameAny(sameName, ed.Field, dup.Field, dup.FieldEN, dup.FieldTR)) {
+			ended("education", dup.ID, ed.School, ed.School, dup.Start, dup.End, ed.Start, ed.End, e.Quote)
 		}
 		add(ImportChange{Section: "education", Op: OpAdd, Title: ed.School, Duplicate: dup != nil, Quote: clipRunes(e.Quote, 200), Payload: payload(ed),
 			Lines: compact(join(" – ", ed.Field, ed.Degree), shownSpan(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
@@ -429,7 +442,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
 			Lines: []string{i18n.L("profile.import.already")}, Payload: payload(ex)})
-		ended("experience", existing.ID, join(" @ ", ex.Role, ex.Company), existing.Start, existing.End, ex.Start, ex.End, e.Quote)
+		ended("experience", existing.ID, ex.Company, join(" @ ", ex.Role, ex.Company), existing.Start, existing.End, ex.Start, ex.End, e.Quote)
 		for i, b := range bl {
 			add(bulletChange("experience", existing.ID, existing.Bullets, b, quotes[i], join(" @ ", ex.Role, ex.Company), payload))
 		}
@@ -567,6 +580,7 @@ var (
 	reDateYear = regexp.MustCompile(`^(?:\d{1,2}[-./])?(\d{1,2})[-./](\d{4})$`)
 	reNameYear = regexp.MustCompile(`^(?:\d{1,2}\.? )?(\p{L}+)[.,]? (\d{4})$`)
 	reOneYear  = regexp.MustCompile(`\b(?:19|20)\d\d\b`)
+	reOpenSpan = regexp.MustCompile(`\d{4}\s*[-–—]\s*\p{L}`) // "2019 - Present"
 )
 
 // monthStems start the month names, folded, in Turkish, English and a few other
@@ -601,19 +615,19 @@ func isoDate(v string) string {
 			}
 		}
 	}
-	if ys := reOneYear.FindAllString(v, -1); len(ys) == 1 {
+	if ys := reOneYear.FindAllString(v, -1); len(ys) == 1 && !reOpenSpan.MatchString(v) {
 		return ys[0]
 	}
 	return ""
 }
 
 // monthInCV reports whether the CV may state the month of date v: by its number
-// next to a year, by its name anywhere, or by an unknown word before that year (a
-// name in another language). In "2018 - 2022" there is none.
+// next to a year ("09/18", "09 2018"), by its name anywhere, or by an
+// unknown word before that year (a name in another language). In "2018 - 2022" there is none.
 func monthInCV(v, cvText string) bool {
 	n, _ := strconv.Atoi(v[5:7])
 	m := strconv.Itoa(n)
-	if regexp.MustCompile(`(?:^|\D)0?` + m + `\s*[-./'’]\s*\d{2}|\d{4}\s*[-./]\s*0?` + m + `(?:\D|$)|\p{L}\.?[ \t]*` + v[:4]).MatchString(cvText) {
+	if regexp.MustCompile(`(?:^|\D)0?` + m + `(?:\s*[-./'’]\s*\d{2}|[^\p{L}\d]{1,3}` + v[:4] + `)|\d{4}\s*[-./]\s*0?` + m + `(?:\D|$)|\p{L}\.?[ \t]*` + v[:4]).MatchString(cvText) {
 		return true
 	}
 	words := " " + textnorm.Key(cvText)

@@ -78,12 +78,16 @@ func StatedBy(p *profile.Profile, now time.Time) Stated {
 	return st
 }
 
-var reYears = regexp.MustCompile(`(?i)(?:\p{L}+[ -])?[\p{L}\d][\p{L}\d.,]*\+?(?: full| tam)?[ -](?:years?|yrs?|y[ıi]l\p{L}*|sene\p{L}*)`)
+var reYears = regexp.MustCompile(`(?i)(?:%\s?|\p{L}+[ -])?[\p{L}\d][\p{L}\d.,]*\+?(?: full| tam)?[ -](?:years?|yrs?|y[ıi]l\p{L}*|sene\p{L}*)`)
 
 // WithoutYears blanks the lengths of time that are right ("for seven years"), so
-// that they are not read as invented numbers. Any other "seven" stays.
+// that they are not read as invented numbers. Any other "seven" stays: "7
+// yıldızlı otel" is about stars, "%7 yıllık artış" about a rate.
 func (st Stated) WithoutYears(text string) string {
 	return reYears.ReplaceAllStringFunc(text, func(m string) string {
+		if m[0] == '%' || strings.Contains(textnorm.Fold(m), "yildiz") {
+			return m
+		}
 		ns := numbersIn(m)
 		for _, n := range ns {
 			if !st.years[n.norm] {
