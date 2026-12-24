@@ -293,7 +293,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 	if err := os.WriteFile(path, res.PDF, 0o644); err != nil {
 		return LangVariant{}, err
 	}
-	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Missing: len(profile.MissingLabels(p, lang))}
+	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Missing: untranslated(p, lang)}
 	lx := NewLexicon(p)
 	idx, _ := FactIndex(p)
 	for _, b := range b2.Bullets {

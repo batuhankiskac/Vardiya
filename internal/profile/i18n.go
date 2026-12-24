@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -197,6 +198,31 @@ func SetLabels(p *Profile, lang string, edits []LabelEdit) int {
 		n++
 	}
 	return n
+}
+
+// DropStaleLabels removes from next the translations of labels whose text was
+// changed since prev: the CV in the other language would go on showing the old
+// job title or school. A translation that was changed too stays, and so does one
+// whose label only got its spelling (case, accents, punctuation) corrected.
+func DropStaleLabels(prev, next *Profile) {
+	type variant struct{ kind, item, lang, text string }
+	was := map[variant][]string{}
+	for _, s := range slots(prev) {
+		for lang, v := range map[string]string{"en": *s.en, "tr": *s.tr} {
+			if v != "" {
+				k := variant{s.kind, s.item, lang, v}
+				was[k] = append(was[k], textnorm.SignedKey(*s.base))
+			}
+		}
+	}
+	for _, s := range slots(next) {
+		now := textnorm.SignedKey(*s.base)
+		for lang, v := range map[string]*string{"en": s.en, "tr": s.tr} {
+			if old := was[variant{s.kind, s.item, lang, *v}]; len(old) > 0 && !slices.Contains(old, now) {
+				*v = ""
+			}
+		}
+	}
 }
 
 // trimLabels trims every variant (called by Normalize).

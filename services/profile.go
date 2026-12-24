@@ -180,6 +180,9 @@ func (s *ProfileService) save(ctx context.Context, p *profile.Profile) SaveResul
 }
 
 func (s *ProfileService) saveLocked(ctx context.Context, p *profile.Profile) SaveResult {
+	if prev, err := s.file.Load(); err == nil {
+		profile.DropStaleLabels(prev, p)
+	}
 	issues, err := s.file.Save(p)
 	d := doc(p, s.file.Exists())
 	if err != nil {

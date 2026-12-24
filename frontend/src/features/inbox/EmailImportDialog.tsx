@@ -359,7 +359,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
           <Input value={cfg.host} onChange={(e) => set({ host: e.target.value })} placeholder="imap.gmail.com" spellCheck={false} />
         </Field>
         <Field label={t("inbox.email.port")}>
-          <Input type="number" value={cfg.port} onChange={(e) => set({ port: Number(e.target.value) })} />
+          <Input type="number" value={cfg.port} onChange={(e) => set({ port: Math.round(Number(e.target.value)) })} />
         </Field>
         <Field label={t("inbox.email.security")}>
           <Select
