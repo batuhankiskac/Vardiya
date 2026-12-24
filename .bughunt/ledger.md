@@ -906,6 +906,31 @@
 | SR-42 | sources decl.go | CONTRACT | An own source without a description got an English note | fixed (low) | zz_bughunt_r38D_test.go in internal/sources |
 | FE-141 | tracker TableView.tsx | CONTRACT | Rows could not be opened with the keyboard | fixed (low) | real app |
 | SR-43 | sources kariyernet, iskur | BND | A date-only deadline is stored as 23:59:00, not as the end of the day (TR-6): east of Turkey the next day. A change alters the keys of reminders | open (low) | by reading |
+| FE-142 | InboxPage.tsx toggleIn | STATE | From ST-54: switching off the last city of "Fits me" left only postings without a city | fixed (medium) | real app, before and after |
+| CO-47 | collect normalize.go reSeniority | BND | From CO-44: "Software Engineer, Staff", "Staff+ Engineer" lost their level | fixed (low) | zz_bughunt_r39A_test.go in internal/collect |
+| ST-57 | store migration 1243 | STATE | From CO-44: levels emptied by the migration were not read again when the board answered "not modified" | fixed (low) | zz_bughunt_r39A_test.go in internal/store |
+| MT-60 | match filters.go PlaceCountry | BND | From MT-59: "Manchester", "London" of somebody in the USA or Canada counted as the city abroad | fixed (low) | zz_bughunt_r39A_test.go in internal/match; 70,560 combinations compared |
+| ST-58 | store filter.go Places | PERF | From ST-54: five wanted cities with 50,000 jobs took 3.2 s, now 0.8 s | fixed (low) | measured; zz_bughunt_r39A_test.go in internal/store |
+| PR-27 | profile importcv.go | STATE | From PR-26: a promotion, a second season or an exchange year offered to end the current job or study | fixed (medium) | zz_bughunt_r39B_test.go in internal/profile |
+| PR-28 | profile importcv.go monthInCV, isoDate | BND | From PR-24 and PR-25: "09 2018" lost its month; "2019 - Present" was an end | fixed (low) | zz_bughunt_r39B_test.go in internal/profile |
+| AP-80 | apply validate.go hasLanguage | BND | From AP-76: "French customers" was invented although the profile names France | fixed (medium) | zz_bughunt_r39B_test.go in internal/apply |
+| AP-81 | apply corpus.go WithoutYears | BND | From AP-75: "5 yıldızlı otel" and "%5 yıllık artış" passed as a length of time | fixed (low) | zz_bughunt_r39B_test.go in internal/apply |
+| QU-33 | quality duplicates.go | BND | Openings that share the text of the employer (senior and junior, two branches) were one job on several sources | fixed (medium) | zz_bughunt_r39B_test.go in internal/quality |
+| QU-34 | quality duplicates.go | BND | "Koch (m/w/d)" and "Koch" were not duplicates | fixed (low) | zz_bughunt_r39B_test.go in internal/quality |
+| QU-35 | quality.go | BND | Duties about fees ("üyelik bedeli ve aidat tahsil etmek") were suspicious and hidden | fixed (medium) | zz_bughunt_r39B_test.go in internal/quality; model of honest and fraud postings in internal/pipeline |
+| PL-17 | pipeline extract.go BuildPatch | BND | A city "Remote" or "Hibrit" of the model was stored as a place | fixed (low) | zz_bughunt_r39B_test.go in internal/pipeline |
+| AU-19 | autopilot.go | STATE | A waiting job whose board once answered with nothing was skipped or not announced for good | fixed (medium) | zz_bughunt_r39C_test.go in internal/autopilot (weeks with a fake clock) |
+| CO-48 | collect scheduler.go | STATE | A scheduled refresh without network counted as done: offline each morning meant no refresh at all | fixed (medium) | zz_bughunt_r39C_test.go in internal/collect |
+| PG-18 | programs check.go notifyOpen | STATE | A second opening in the same year was never announced | fixed (medium) | zz_bughunt_r39C_test.go in internal/programs |
+| SV-32 | services sources.go ServiceStartup | STATE | The first fetch cut short: with a schedule no full refresh ever followed | fixed (low) | zz_bughunt_r39C_test.go in services |
+| SV-33 | services update.go | ERR | A start without network used up the update check of the day | fixed (low) | zz_bughunt_r39C_test.go in services |
+| SV-34 | services sources.go | CONC | Two overlapping fetches and the app closed: jobs of watched employers were not announced | fixed (low) | zz_bughunt_r39C_test.go in services |
+| PG-19 | programs estimate.go NextWindow | STATE | A stated date of next year lost against the estimate of this year | fixed (medium) | zz_bughunt_r39D_test.go in internal/programs |
+| CO-49 | collect.go fetchOne | STATE | A keyword or country filter on a source closed jobs the user had applied to | fixed (medium) | zz_bughunt_r39D_test.go in internal/collect |
+| TY-2 | typst cv.typ | BND | A name ending in right-to-left script tore the dates apart | fixed (low) | zz_bughunt_r39D_test.go in internal/typst |
+| FE-143 | SavedViewsNav.tsx | STATE | The keyboard focus was lost after renaming or deleting a view | fixed (low) | real app |
+| FE-144 | PlansTab.tsx | STATE | Ticking a task lost the keyboard focus | fixed (low) | real app |
+| SV-35 | services sources.go watch notices | STATE | A new job of a watched employer first seen in quiet hours, gone at their end and back later is not announced (three rare things together) | open (low) | by reading |
 
 ## Eliminated bug classes
 | pattern | instances fixed | rule file |
@@ -1058,6 +1083,7 @@ The fourth hunt ended after its five rounds, as asked, not by the stop rule: rou
 | 36 | round 35 diff (56,000 place texts, old against new); property and model tests (filters, collect, profile, insights, reminders, autopilot, backup, score); upgrade from v0.9.2 and a year of use; 67 random walks through the real app (no bug of their own) | 16 | 16 | 0 | 0 high, 4 medium | 4 reviewers + main |
 | 37 | round 36 diff (457,000 pay texts, 42,000 places, old against new); model of a mailbox and its applications; security of untrusted input and users outside Turkey; code never read completely (services, insights, build and release files, docs) | 18 | 18 | 0 | 3 high, 7 medium | 4 reviewers + main |
 | 38 | round 37 diff (mailbox model with places and legal names); model of people and postings, 25 days of a job pool; model of CVs and packages; whole journeys in the real app, keyboard only | 31 | 30 | 0 | 4 high, 14 medium | 4 reviewers + main |
+| 39 | round 38 diff (two reviewers, old against new); model of reading, fraud signals and duplicates; weeks of background work with a fake clock; screens not driven before | 25 | 24 | 0 | 0 high, 10 medium | 4 reviewers + main |
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: hostname'ler validator'da resolve edilmiyor; gerçek fix dial-time (Transport.DialContext) olur — bu pass'te kapsam dışı.
