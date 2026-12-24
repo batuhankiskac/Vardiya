@@ -24,39 +24,53 @@ type Scheduler struct {
 	LastRun func(ctx context.Context) (time.Time, bool)
 	// Busy reports a fetch started elsewhere (manual run, Youthall crawl).
 	Busy func() bool
-	// Run performs one full refresh and returns when it is finished. A
-	// returned error still counts as an attempt (no hot retry loop).
+	// Run performs one full refresh and returns when it is finished. When it
+	// did not move LastRun it is tried again after retryAfter.
 	Run func(ctx context.Context) error
 
 	last time.Time
 }
 
+// retryAfter is the pause after a refresh that reached no source.
+const retryAfter = time.Hour
+
 // NewScheduler starts the activity clock at the persisted last full run, or at
 // now (app start) when there is none. After a restart the next run is thus due
 // one interval after the previous run, even if the app was closed meanwhile.
 func NewScheduler(s Scheduler) *Scheduler {
-	s.last = s.Now()
+	s.last = s.now()
 	if at, ok := s.LastRun(context.Background()); ok && at.Before(s.last) {
 		s.last = at
 	}
 	return &s
 }
 
+// now is the wall clock: the monotonic one, which Sub prefers, stops while the
+// computer sleeps, so a laptop closed overnight would miss its refresh.
+func (s *Scheduler) now() time.Time { return s.Now().Round(0) }
+
 // Step handles one tick and reports whether it started a run.
 func (s *Scheduler) Step(ctx context.Context) bool {
-	if s.Busy() {
-		s.last = s.Now()
+	now := s.now()
+	if s.Busy() || s.last.After(now) { // or the clock was set back
+		s.last = now
 		return false
 	}
-	if at, ok := s.LastRun(ctx); ok && at.After(s.last) {
+	// A time in the future was saved while the clock was wrong.
+	if at, ok := s.LastRun(ctx); ok && at.After(s.last) && !at.After(now) {
 		s.last = at
 	}
 	h, err := s.Hours(ctx)
-	if err != nil || h <= 0 || s.Now().Sub(s.last) < time.Duration(h)*time.Hour {
+	if err != nil || h <= 0 || now.Sub(s.last) < time.Duration(h)*time.Hour {
 		return false
 	}
 	_ = s.Run(ctx)
-	s.last = s.Now()
+	s.last = s.now()
+	if at, ok := s.LastRun(ctx); !ok || at.Before(now.Truncate(time.Second)) {
+		// Not a full run: no source could be reached. A laptop that is offline
+		// every morning would otherwise never refresh.
+		s.last = s.last.Add(min(retryAfter-time.Duration(h)*time.Hour, 0))
+	}
 	return true
 }
 

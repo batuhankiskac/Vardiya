@@ -12,6 +12,7 @@ package emailimport
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -198,6 +199,8 @@ func pastedBody(raw []byte) Message {
 
 var reBoundary = regexp.MustCompile(`(?i)^\s*(multipart/[a-z.+-]+)\s*;.*?\bboundary="?([^";\s]+)`)
 
+var reCharset = regexp.MustCompile(`(?i)\bcharset="?([\w.:-]+)`)
+
 // walkEntity decodes one MIME entity into m, recursing into multiparts and
 // forwarded messages. header gives case-insensitive header access.
 func walkEntity(m *Message, header func(string) string, body io.Reader, depth int, parts *int) {
@@ -209,6 +212,12 @@ func walkEntity(m *Message, header func(string) string, body io.Reader, depth in
 	if b := reBoundary.FindStringSubmatch(header("Content-Type")); err != nil && b != nil {
 		// Some senders leave a boundary with "=" or ":" in it unquoted.
 		ctype, params = b[1], map[string]string{"boundary": b[2]}
+	} else if errors.Is(err, mime.ErrInvalidMediaParameter) {
+		// The type is known; one parameter is broken (name=Teklif Mektubu.pdf).
+		params = map[string]string{}
+		if c := reCharset.FindStringSubmatch(header("Content-Type")); c != nil {
+			params["charset"] = c[1]
+		}
 	} else if err != nil || ctype == "" {
 		ctype, params = "text/plain", map[string]string{}
 	}

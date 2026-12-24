@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,8 +66,19 @@ var questions = []questionDef{
 		append([]string{"did$", "basladi", "travel", "seyahat", "relocat", "shift", "vardiya", "weekend", "hafta sonu"}, notLeft...)},
 	{QSalary, "Maaş / ücret beklentin nedir?", "What are your salary expectations?",
 		[][]string{{"maas", "salary", "ucret$", "ucreti", "ucretin", "ucretle", "compensation", "stipend", "pay expectation", "maddi beklenti"}},
-		append([]string{"current", "mevcut", "su an"}, notPast...)},
+		append([]string{"current", "mevcut", "su an", "simdiki", "present$", "son$"}, notPast...)},
 }
+
+// otherTimes are the words of questions about hours or an interview ("Haftada
+// kaç gün müsaitsiniz?"), unless they ask for the start as well.
+var (
+	otherTimes = []string{"haftada", "per week", "a week$", "interview", "gorusme", "mulakat"}
+	startWords = []string{"baslayabil", "baslama$", "baslamak", "start$"}
+)
+
+// notHindered are the words of the question the other way round ("Seyahat
+// engeliniz var mı?"), whose "no" means yes.
+var notHindered = []string{"engel", "restrict"}
 
 // profileQuestions are the optional, profile-only questions. topic lists
 // folded words whose presence in the posting makes the question relevant.
@@ -82,11 +94,11 @@ var profileQuestions = []struct {
 	{questionDef{QMilitary, "Askerlik durumun nedir?", "What is your military service status?",
 		[][]string{{"askerlik", "military"}}, nil}, []string{"askerlik", "military service"}},
 	{questionDef{QRelocation, "Şehir değiştirmeye (taşınmaya) açık mısın?", "Are you willing to relocate?",
-		[][]string{{"tasin", "relocat", "sehir degis"}}, nil}, []string{"relocat", "tasinmaya", "sehir disi", "yer degistir"}},
+		[][]string{{"tasin", "relocat", "sehir degis"}}, notHindered}, []string{"relocat", "tasinmaya", "sehir disi", "yer degistir"}},
 	{questionDef{QTravel, "İş için seyahat edebilir misin?", "Are you willing to travel for work?",
-		[][]string{{"seyahat", "travel"}}, nil}, []string{"seyahat", "travel"}},
+		[][]string{{"seyahat", "travel"}}, notHindered}, []string{"seyahat", "travel"}},
 	{questionDef{QShiftWork, "Vardiyalı çalışabilir misin?", "Can you work shifts?",
-		[][]string{{"vardiya", "shift", "nobet", "gece$", "geceleri"}}, nil}, []string{"vardiya", "shift", "nobet", "gece calis", "night shift", "hafta sonu"}},
+		[][]string{{"vardiya", "shift", "nobet", "gece$", "geceleri"}}, notHindered}, []string{"vardiya", "shift", "nobet", "gece calis", "night shift", "hafta sonu"}},
 }
 
 // reNonWord is everything between two words of a folded question.
@@ -128,10 +140,13 @@ var reInternTitle = regexp.MustCompile(`\b(?:interns?|internships?|staj\w*)\b`)
 // Other certificates have classes A, B and C too.
 func isDrivingLicence(l profile.Licence) bool {
 	n := textnorm.Fold(l.Name + " " + l.NameEN + " " + l.NameTR)
-	for _, k := range []string{"ehliyet", "surucu", "driving", "driver"} {
-		if strings.Contains(n, k) {
-			return true
-		}
+	driving := slices.ContainsFunc([]string{"ehliyet", "surucu", "driving", "driver"}, func(k string) bool { return strings.Contains(n, k) })
+	if driving && hasKeyword(n, []string{"forklift", "is makine", "operator"}) {
+		// "Forklift ehliyeti" alone does not allow anybody to drive a car.
+		return drivingClass(l.ClassCode()) || slices.ContainsFunc(strings.Fields(reNonWord.ReplaceAllString(n, " ")), drivingClass)
+	}
+	if driving {
+		return true
 	}
 	for _, w := range strings.Fields(reNonWord.ReplaceAllString(n, " ")) {
 		switch w {
@@ -143,7 +158,13 @@ func isDrivingLicence(l profile.Licence) bool {
 			}
 		}
 	}
-	return drivingClass(l.Class)
+	return drivingClass(l.ClassCode())
+}
+
+// expired reports whether the validity of a licence (through the stated month or
+// year) is over.
+func expired(l profile.Licence, now time.Time) bool {
+	return l.Expires != "" && l.Expires < now.Format("2006-01")[:min(7, len(l.Expires))]
 }
 
 func drivingClass(s string) bool {
@@ -179,20 +200,26 @@ func profileAnswerFor(p *profile.Profile, key, lang string) (text, note string) 
 		return "", i18n.L("apply.note.noticeMissing")
 	case QDrivingLicence:
 		var parts []string
+		classes := true
 		for _, l := range p.Licences {
 			if !isDrivingLicence(l) {
 				continue
 			}
 			if l.Class != "" {
-				parts = append(parts, pick(l.Class+" sınıfı", "class "+l.Class))
+				parts = append(parts, pick(l.ClassCode()+" sınıfı", "class "+l.ClassCode()))
 			} else {
+				classes = false
 				parts = append(parts, profile.Pick(lang, l.Name, l.NameEN, l.NameTR))
 			}
 		}
 		if len(parts) == 0 {
 			return "", i18n.L("apply.note.licenceMissing")
 		}
-		return pick("Evet, "+strings.Join(parts, ", ")+" sürücü belgem var.", "Yes, I hold a driving licence ("+strings.Join(parts, ", ")+")."), i18n.L("apply.note.licenceFromProfile")
+		have := strings.Join(parts, ", ")
+		if tr && !classes {
+			return "Evet, sürücü belgem var (" + have + ").", i18n.L("apply.note.licenceFromProfile")
+		}
+		return pick("Evet, "+have+" sürücü belgem var.", "Yes, I hold a driving licence ("+have+")."), i18n.L("apply.note.licenceFromProfile")
 	case QMilitary:
 		if s := p.Basics.MilitaryStatus; s != "" {
 			return s, i18n.L("apply.note.militaryFromProfile")
@@ -225,7 +252,7 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 	var gen []questionDef
 	used := map[string]bool{}
 	bank := func(q questionDef, item *AnswerItem) bool {
-		a, ok := matchBank(p, q, used)
+		a, ok := matchBank(p, q, lang, used)
 		if !ok {
 			return false
 		}
@@ -276,7 +303,12 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 		}
 		item := AnswerItem{Key: pq.Key, Question: pq.text(lang), Source: SourceEmpty, FactIDs: []string{}}
 		if !bank(pq.questionDef, &item) {
-			t, note := profileAnswerFor(p, pq.Key, lang)
+			valid := *p
+			valid.Licences = slices.DeleteFunc(slices.Clone(p.Licences), func(l profile.Licence) bool { return expired(l, now) })
+			t, note := profileAnswerFor(&valid, pq.Key, lang)
+			if i := slices.IndexFunc(p.Licences, func(l profile.Licence) bool { return isDrivingLicence(l) && expired(l, now) }); i >= 0 && t == "" && pq.Key == QDrivingLicence {
+				note = i18n.L("apply.note.licenceExpired", p.Licences[i].Expires)
+			}
 			if t != "" {
 				item.Text, item.Source = t, SourceProfile
 			}
@@ -294,22 +326,45 @@ func (q questionDef) text(lang string) string {
 	return q.EN
 }
 
-// matchBank finds the answer-bank entry for a standard question, if any.
-func matchBank(p *profile.Profile, q questionDef, used map[string]bool) (profile.Answer, bool) {
+// englishQuestion are words of nearly every English question or label ("Salary
+// expectation"). Not "is": "İş için seyahat ..." folds to it.
+var englishQuestion = []string{"what$", "why$", "when$", "how$", "do$", "are$", "can$", "have$", "you$", "your$", "willing$", "salary$", "notice$", "driving$"}
+
+// matchBank finds the answer-bank entry for a standard question, if any. One
+// asked in the language of the form comes first.
+func matchBank(p *profile.Profile, q questionDef, lang string, used map[string]bool) (profile.Answer, bool) {
+	var other *profile.Answer
 	for _, a := range p.Answers {
 		if strings.TrimSpace(a.Answer) == "" || used[a.ID] {
 			continue
 		}
 		fq := textnorm.Fold(a.Question)
-		ok := !hasKeyword(fq, q.not)
+		ok := !hasKeyword(fq, q.not) && !(q.Key == QAvailability && hasKeyword(fq, otherTimes) && !hasKeyword(fq, startWords))
 		for _, group := range q.match {
 			ok = ok && hasKeyword(fq, group)
 		}
-		if ok {
+		switch {
+		case ok && hasKeyword(fq, englishQuestion) == (lang == "en"):
 			return a, true
+		case ok && other == nil:
+			other = &a
 		}
 	}
+	if other != nil {
+		return *other, true
+	}
 	return profile.Answer{}, false
+}
+
+// startPassed reports whether the stated earliest start is behind us: a person
+// free from June can start at once in December.
+func startPassed(start string, now time.Time) bool {
+	for _, layout := range []string{time.DateOnly, "2006-01"} {
+		if d, err := time.Parse(layout, start); err == nil {
+			return !d.After(now)
+		}
+	}
+	return false
 }
 
 // availabilityAnswer composes the availability answer from the stated
@@ -319,8 +374,16 @@ func availabilityAnswer(p *profile.Profile, j model.Job, lang string, now time.T
 	pr := p.Preferences
 	var s string
 	switch {
-	case pr.EarliestStart != "":
+	case startPassed(pr.EarliestStart, now) && (pr.NoticePeriod == "" || p.StudentMode(now)):
+		s = "I can start immediately."
+		if lang == "tr" {
+			s = "Hemen başlayabilirim."
+		}
+	case pr.EarliestStart != "" && !startPassed(pr.EarliestStart, now):
 		when := formatMonthYear(pr.EarliestStart, lang)
+		if d, err := time.Parse(time.DateOnly, pr.EarliestStart); err == nil && d.Day() > 1 {
+			when = fmt.Sprint(d.Day()) + " " + when // not the whole month
+		}
 		if lang == "tr" {
 			s = when + " tarihinden itibaren başlayabilirim."
 		} else {
@@ -431,7 +494,7 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 			if out[i].Key != a.Key || out[i].Source != SourceEmpty {
 				continue
 			}
-			text := strings.TrimSpace(a.Text)
+			text := strings.TrimSpace(noBold(a.Text))
 			if text == "" {
 				out[i].Note = i18n.L("apply.note.noGrounds")
 				break

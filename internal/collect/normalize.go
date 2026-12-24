@@ -24,8 +24,8 @@ import (
 func Normalize(c model.Company, r sources.RawJob) model.Job {
 	descHTML := SanitizeHTML(r.DescriptionHTML)
 	descText := HTMLToText(descHTML)
-	title := textnorm.Collapse(r.Title)
-	loc := textnorm.Collapse(r.LocationText)
+	title := plainField(r.Title)
+	loc := plainField(r.LocationText)
 
 	j := model.Job{
 		Source:          c.ATS,
@@ -35,7 +35,7 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 		Title:           title,
 		Company:         c.Name,
 		CompanySlug:     c.Slug,
-		Department:      textnorm.Collapse(r.Department),
+		Department:      plainField(r.Department),
 		LocationText:    loc,
 		DescriptionHTML: descHTML,
 		DescriptionText: descText,
@@ -50,14 +50,16 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	j.Language = DetectLanguage(title + " " + descText)
 	j.RoleCategory = roles.FromTitle(title, j.Department)
 	j.FieldSrc = structuredSources(j, r)
-	if emp := textnorm.Collapse(r.Company); emp != "" {
+	if emp := plainField(r.Company); emp != "" {
 		// Aggregator posting: the feed is the source, the employer is the
 		// company. Keying on the employer name lets the same job seen on two
 		// feeds (or a feed and the company's own ATS) merge into one.
 		j.Company = emp
 		j.CanonicalKey = CanonicalKey(emp, title, j.City)
-		if c.ATS == model.ATSISKUR {
-			// İŞKUR hides the employer: equal titles are different jobs.
+		if c.ATS == model.ATSISKUR || c.ATS == model.ATSKariyerKapisi {
+			// İŞKUR hides the employer: equal titles are different jobs. A
+			// public body names all its calls alike ("Sözleşmeli personel alım
+			// ilanı"); each has its own positions and deadline.
 			j.CanonicalKey += "|" + r.SourceID
 		}
 	} else {
@@ -66,6 +68,9 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
 	return j
 }
+
+// plainField cleans a one-line field.
+func plainField(s string) string { return textnorm.Plain(s) }
 
 // endOfDay moves a deadline that is a bare date (00:00 UTC) to the last second
 // of that day, the form extraction and the user interface store too.
@@ -132,7 +137,7 @@ var (
 	// (ClassifySeniority → "junior"), not an employment type: a junior
 	// accountant job is a regular full-time job open to anyone.
 	reNewGrad  = regexp.MustCompile(`\b(new grad|new graduate|new graduates|recent graduate|graduate program|graduate programme|graduate scheme|graduate engineer|graduate software|yeni mezun\w*|early career|early careers|early-career|management trainee|trainee|trainee program|mt program|yetenek programi|kariyer programi|genc yetenek)\b`)
-	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli)\b`)
+	rePartTime = regexp.MustCompile(`\b(part time|part-time|yari zamanli|yarim zamanli|kismi zamanli|kismi sureli)\b`)
 	reContract = regexp.MustCompile(`\b(contract|contractor|freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term)\b`)
 	// reContractSure: "contract" alone may be the field of work ("Contract Manager").
 	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract(or)? ?([-–—,:)|\]]|$)|\b\d+[ -]?(week|month|year)s?[ -]contract\b`)
@@ -163,22 +168,32 @@ func ClassifyEmployment(title string, hint model.EmploymentType) model.Employmen
 	return model.EmploymentUnknown
 }
 
+// technicalWork: the occupations with the level "staff".
+const technicalWork = `(engineer|developer|scientist|architect|designer|researcher|programmer)`
+
 var reSeniority = []struct {
 	re    *regexp.Regexp
 	value string
 }{
-	// Assistant titles name the boss's level, not the job's: no guess.
-	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant)\b`), ""},
+	// Assistant titles name the boss's level, not the job's: no guess. A
+	// "Yönetici Adayı" is a beginner.
+	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant|(yonetici|mudur|sef)\w* aday\w*)\b`), ""},
 	// Values are the closed set intern|junior|mid|senior|lead|manager|director
 	// (pipeline.SeniorityLevels, profile.SeniorityLevels). Staff/principal
-	// individual contributors count as senior.
+	// individual contributors count as senior; outside the technical ladder
+	// "staff" is no level ("Staff Nurse", "Kitchen Staff", "Staff Accountant"); in it
+	// the word stands anywhere ("Staff+ Engineer", "Software Engineer, Staff").
 	{regexp.MustCompile(`\b(director|direktor\w*|head of|vp|vice president|chief|genel mudur\w*|cxo|ceo|cfo|cto|coo)\b`), "director"},
 	{regexp.MustCompile(`\b(manager|mudur\w*|yonetici|yoneticisi|sef|sefi|supervisor|amir\w*)\b`), "manager"},
 	{regexp.MustCompile(`\b(lead|tech lead|team lead|takim lideri|ekip lideri|ustabasi)\b`), "lead"},
-	{regexp.MustCompile(`\b(principal|distinguished|fellow|staff|senior|sr|kidemli|iii|iv)\b`), "senior"},
+	{regexp.MustCompile(`\b(principal|distinguished|fellow|staff\b.*\b` + technicalWork + `|` + technicalWork + `\b.*\bstaff|senior|sr|kidemli|iii|iv)\b`), "senior"},
 	{regexp.MustCompile(`\b(mid|mid-level|intermediate|ii)\b`), "mid"},
 	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|associate|uzman yardimcisi|i)\b`), "junior"},
 }
+
+// noLevel: a field of work, and what some employers call everybody ("Member of
+// Technical Staff, Software Engineer").
+var noLevel = strings.NewReplacer("lead generation", " ", "member of technical staff", " ", "member of the technical staff", " ")
 
 // ClassifySeniority guesses seniority from the title; internships and new
 // grad roles are "intern" / "junior" regardless of title words.
@@ -189,7 +204,7 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 	case model.EmploymentNewGrad:
 		return "junior"
 	}
-	t := textnorm.Fold(title)
+	t := noLevel.Replace(textnorm.Fold(title))
 	for _, s := range reSeniority {
 		if s.re.MatchString(t) {
 			return s.value // "" for the no-guess patterns
@@ -250,7 +265,7 @@ var knownCities = map[string]cityInfo{
 	"samsun": {"Samsun", "TR"}, "diyarbakir": {"Diyarbakır", "TR"}, "edirne": {"Edirne", "TR"},
 	"london": {"London", "GB"}, "manchester": {"Manchester", "GB"}, "edinburgh": {"Edinburgh", "GB"},
 	"dublin": {"Dublin", "IE"}, "berlin": {"Berlin", "DE"}, "munich": {"Munich", "DE"}, "munchen": {"Munich", "DE"},
-	"hamburg": {"Hamburg", "DE"}, "frankfurt": {"Frankfurt", "DE"}, "cologne": {"Cologne", "DE"}, "dusseldorf": {"Düsseldorf", "DE"},
+	"hamburg": {"Hamburg", "DE"}, "frankfurt": {"Frankfurt", "DE"}, "cologne": {"Cologne", "DE"}, "koln": {"Cologne", "DE"}, "dusseldorf": {"Düsseldorf", "DE"},
 	"amsterdam": {"Amsterdam", "NL"}, "rotterdam": {"Rotterdam", "NL"}, "utrecht": {"Utrecht", "NL"},
 	"paris": {"Paris", "FR"}, "lyon": {"Lyon", "FR"}, "brussels": {"Brussels", "BE"},
 	"barcelona": {"Barcelona", "ES"}, "madrid": {"Madrid", "ES"}, "valencia": {"Valencia", "ES"},
@@ -287,6 +302,15 @@ var countryNames = map[string]string{
 	"united states": "US", "united states of america": "US", "usa": "US", "us": "US", "canada": "CA",
 	"singapore": "SG", "japan": "JP", "south korea": "KR", "australia": "AU", "india": "IN", "brazil": "BR",
 	"mexico": "MX", "argentina": "AR", "belgium": "BE",
+}
+
+// CityName returns the spelling the boards' cities are stored with ("Istanbul"
+// is "İstanbul"), or name itself for a city that is not in the list.
+func CityName(name string) string {
+	if ci, ok := knownCities[textnorm.Fold(strings.TrimSpace(name))]; ok {
+		return ci.name
+	}
+	return name
 }
 
 var cityPatterns struct {
@@ -355,6 +379,11 @@ func ResolvePlace(location, cityHint, countryHint string) (city, country string)
 // Brazil" is not the known city.
 func countryAfter(location, city string) (name, country string) {
 	for _, place := range strings.FieldsFunc(strings.ReplaceAll(location, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' }) {
+		for n, cc := range namesakes {
+			if strings.HasPrefix(n, city+",") && strings.HasSuffix(textnorm.Fold(strings.TrimSpace(place)), n) {
+				return knownCities[city].name, cc
+			}
+		}
 		parts := strings.Split(place, ",")
 		last := textnorm.Fold(strings.TrimSpace(parts[len(parts)-1]))
 		if len(parts) < 2 || !strings.Contains(textnorm.Fold(place), city) {
@@ -384,6 +413,28 @@ func countryAfter(location, city string) (name, country string) {
 	return "", ""
 }
 
+// namesakes are towns of the US and Canada, as their boards write them, with
+// the name of a known city. Only these pairs: "Milano, MI", "Madrid, MD" and
+// "Utrecht, UT" are no US states.
+var namesakes = map[string]string{
+	"athens, ga": "US", "athens, oh": "US", "dublin, ca": "US", "dublin, ga": "US", "dublin, oh": "US",
+	"geneva, il": "US", "geneva, ny": "US", "london, on": "CA", "manchester, ct": "US", "manchester, nh": "US",
+	"melbourne, fl": "US", "paris, tx": "US", "rome, ga": "US", "rome, ny": "US", "valencia, ca": "US",
+	"vancouver, wa": "US", "vienna, va": "US",
+}
+
+// IsNamesake reports whether a town of country cc has the name of the known
+// city: for somebody in the US "Manchester" may be the one in New Hampshire.
+func IsNamesake(city, cc string) bool {
+	k := textnorm.Fold(strings.TrimSpace(city)) + ","
+	for n, country := range namesakes {
+		if country == cc && strings.HasPrefix(n, k) {
+			return true
+		}
+	}
+	return false
+}
+
 // rePlacePrefix: words before a city that are no part of its name.
 var rePlacePrefix = regexp.MustCompile(`^(office|greater|central|downtown|remote|hybrid|onsite|near|in|city of|metro|north|south|east|west)\b`)
 
@@ -392,6 +443,13 @@ var reWorkMode = regexp.MustCompile(`^(fully )?(remote|hybrid|uzaktan|hibrit)( (
 
 // countryIn finds a country name in folded location text.
 func countryIn(fl string) string {
+	if cc := countryOf(fl); cc != "" || !strings.Contains(fl, "·") {
+		return cc
+	}
+	return countryOf(strings.ReplaceAll(fl, "·", ";")) // "Remote · USA Only", as the feeds are written
+}
+
+func countryOf(fl string) string {
 	for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
 		return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
 	}) {
@@ -486,13 +544,16 @@ func descriptionPolicy() *bluemonday.Policy {
 
 // SanitizeHTML returns description HTML that is safe to inject in the UI.
 func SanitizeHTML(raw string) string {
-	return strings.TrimSpace(descriptionPolicy().Sanitize(raw))
+	return strings.TrimSpace(descriptionPolicy().Sanitize(reOtherBlocks.ReplaceAllString(raw, "<${1}div>")))
 }
 
 var (
-	strip       = bluemonday.StrictPolicy()
-	reBlockTags = regexp.MustCompile(`(?i)</?(p|br|li|h[1-6]|div|tr|ul|ol|blockquote|pre|dl|dt|dd|section|article)[^>]*>`)
-	reCellTags  = regexp.MustCompile(`(?i)</?t[dh][^>]*>`)
+	strip = bluemonday.StrictPolicy()
+	// reOtherBlocks: blocks the policy does not know; without them the words of
+	// two blocks would be joined.
+	reOtherBlocks = regexp.MustCompile(`(?i)<(/?)(?:main|summary|details|center|header|footer|aside|nav|figure|figcaption|address|form|fieldset|legend|caption)(?:\s[^>]*)?>`)
+	reBlockTags   = regexp.MustCompile(`(?i)</?(p|br|hr|table|li|h[1-6]|div|tr|ul|ol|blockquote|pre|dl|dt|dd|section|article)[^>]*>`)
+	reCellTags    = regexp.MustCompile(`(?i)</?t[dh][^>]*>`)
 )
 
 // HTMLToText renders sanitized HTML as plain text with paragraph breaks.

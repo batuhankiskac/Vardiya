@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -175,7 +176,7 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
 		return LinkedInResult{}, err
 	}
-	out := LinkedInResult{Lang: lang, Headline: strings.TrimSpace(r.Headline), About: strings.TrimSpace(r.About), FactIDs: []string{}}
+	out := LinkedInResult{Lang: lang, Headline: strings.TrimSpace(noBold(r.Headline)), About: strings.TrimSpace(noBold(r.About)), FactIDs: []string{}}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
 		id = factID(id)
@@ -197,7 +198,7 @@ func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Fla
 		cited = append(cited, r.FactIDs...)
 	}
 	c := corpusFor(p, cited, basicsTexts(p))
-	c.ContactIsSource = true
+	c.ContactIsSource, c.Stated = true, StatedBy(p, time.Now())
 	fl := Check(lx, r.Headline+"\n"+r.About, c)
 	// The facts are Turkish and the text may be English (or the reverse):
 	// capitalised words such as "Student" or a translated field name look like
@@ -276,7 +277,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 		}
 		bullets, err := g.Rephrase(ctx, p, j, lang, sel)
 		if err != nil {
-			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), LangName(lang), err)
+			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), i18n.L("apply.langName."+lang), err)
 		}
 		b2.Lang, b2.Bullets = lang, bullets
 	}
@@ -293,7 +294,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 	if err := os.WriteFile(path, res.PDF, 0o644); err != nil {
 		return LangVariant{}, err
 	}
-	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Missing: len(profile.MissingLabels(p, lang))}
+	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Missing: toTranslate(p, lang)}
 	lx := NewLexicon(p)
 	idx, _ := FactIndex(p)
 	for _, b := range b2.Bullets {

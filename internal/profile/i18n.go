@@ -1,7 +1,10 @@
 package profile
 
 import (
+	"slices"
 	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // Bilingual labels: school, field, degree, role, company, project name,
@@ -67,11 +70,14 @@ func itoa(n int) string {
 // slots lists pointers to every label and its variants (empty base values
 // are skipped).
 func slots(p *Profile) []labelSlot {
+	return slices.DeleteFunc(allSlots(p), func(s labelSlot) bool { return strings.TrimSpace(*s.base) == "" })
+}
+
+// allSlots is slots with the empty base values.
+func allSlots(p *Profile) []labelSlot {
 	var out []labelSlot
 	add := func(key, kind, item string, base, en, tr *string) {
-		if strings.TrimSpace(*base) != "" {
-			out = append(out, labelSlot{key, kind, item, base, en, tr})
-		}
+		out = append(out, labelSlot{key, kind, item, base, en, tr})
 	}
 	for i := range p.Education {
 		e := &p.Education[i]
@@ -197,9 +203,71 @@ func SetLabels(p *Profile, lang string, edits []LabelEdit) int {
 	return n
 }
 
+// DropStaleLabels removes from next the translations of labels whose text was
+// changed or cleared since prev: the CV in the other language would go on showing the old
+// job title or school. A translation that was changed too stays, and so does one
+// whose label only got its spelling (case, accents, punctuation) corrected.
+func DropStaleLabels(prev, next *Profile) {
+	type variant struct{ kind, item, lang, text string }
+	was := map[variant][]string{}
+	for _, s := range slots(prev) {
+		for lang, v := range map[string]string{"en": *s.en, "tr": *s.tr} {
+			if v != "" {
+				k := variant{s.kind, s.item, lang, v}
+				was[k] = append(was[k], textnorm.SignedKey(*s.base))
+			}
+		}
+	}
+	for _, s := range allSlots(next) { // a cleared label too: the CV would show its translation
+		now := textnorm.SignedKey(*s.base)
+		for lang, v := range map[string]*string{"en": s.en, "tr": s.tr} {
+			if old := was[variant{s.kind, s.item, lang, *v}]; len(old) > 0 && !slices.Contains(old, now) {
+				*v = ""
+			}
+		}
+	}
+}
+
 // trimLabels trims every variant (called by Normalize).
 func trimLabels(p *Profile) {
 	for _, s := range slots(p) {
 		*s.en, *s.tr = strings.TrimSpace(*s.en), strings.TrimSpace(*s.tr)
 	}
+}
+
+// languageNames are the spoken languages in Turkish and English.
+var languageNames = [][2]string{
+	{"Türkçe", "Turkish"}, {"İngilizce", "English"}, {"Almanca", "German"}, {"Fransızca", "French"}, {"İspanyolca", "Spanish"},
+	{"İtalyanca", "Italian"}, {"Rusça", "Russian"}, {"Arapça", "Arabic"}, {"Farsça", "Persian"}, {"Kürtçe", "Kurdish"},
+	{"Çince", "Chinese"}, {"Japonca", "Japanese"}, {"Korece", "Korean"}, {"Portekizce", "Portuguese"}, {"Felemenkçe", "Dutch"},
+	{"Yunanca", "Greek"}, {"Bulgarca", "Bulgarian"}, {"Romence", "Romanian"}, {"Ukraynaca", "Ukrainian"}, {"Lehçe", "Polish"},
+	{"Azerice", "Azerbaijani"}, {"Gürcüce", "Georgian"}, {"Ermenice", "Armenian"}, {"İbranice", "Hebrew"}, {"İsveççe", "Swedish"},
+	{"Norveççe", "Norwegian"}, {"Danca", "Danish"}, {"Fince", "Finnish"}, {"Macarca", "Hungarian"}, {"Çekçe", "Czech"},
+	{"Sırpça", "Serbian"}, {"Boşnakça", "Bosnian"}, {"Arnavutça", "Albanian"}, {"Hintçe", "Hindi"}, {"Urduca", "Urdu"},
+	{"Türk İşaret Dili", "Turkish Sign Language"},
+}
+
+// SpokenLanguage finds the spoken language a word names, in Turkish or English,
+// and returns both names of it.
+func SpokenLanguage(word string) (tr, en string, ok bool) {
+	k := textnorm.Key(word)
+	for _, n := range languageNames {
+		if k == textnorm.Key(n[0]) || k == textnorm.Key(n[1]) {
+			return n[0], n[1], true
+		}
+	}
+	return "", "", false
+}
+
+// LanguageName is the name of a spoken language in lang ("tr" or "en"), or
+// name itself when it is not in the table.
+func LanguageName(name, lang string) string {
+	tr, en, ok := SpokenLanguage(name)
+	switch {
+	case !ok:
+		return name
+	case lang == "tr":
+		return tr
+	}
+	return en
 }

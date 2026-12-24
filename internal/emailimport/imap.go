@@ -23,6 +23,7 @@ const (
 	largeHeadBytes   = 512 << 10 // read of a larger message
 	firstRunLookback = 30 * 24 * time.Hour
 	imapTimeout      = 45 * time.Second
+	dialTimeout      = 20 * time.Second
 )
 
 // Security modes of the IMAP connection.
@@ -104,19 +105,24 @@ func isLoopback(host string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func dial(cfg IMAPConfig) (*imapclient.Client, error) {
-	addr := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
-	opts := &imapclient.Options{
-		Dialer:    &net.Dialer{Timeout: 20 * time.Second},
-		TLSConfig: &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12},
-	}
+// startClient starts the IMAP client on conn, with TLS as configured. It does not
+// return before conn answers or is closed.
+func startClient(ctx context.Context, cfg IMAPConfig, conn net.Conn) (*imapclient.Client, error) {
+	tlsCfg := &tls.Config{ServerName: cfg.Host, MinVersion: tls.VersionTLS12}
 	switch cfg.Security {
 	case SecuritySTARTTLS:
-		return imapclient.DialStartTLS(addr, opts)
+		return imapclient.NewStartTLS(conn, &imapclient.Options{TLSConfig: tlsCfg})
 	case SecurityNone:
-		return imapclient.DialInsecure(addr, opts)
+		return imapclient.New(conn, nil), nil
 	default:
-		return imapclient.DialTLS(addr, opts)
+		tlsCfg.NextProtos = []string{"imap"}
+		c := tls.Client(conn, tlsCfg)
+		ctx, cancel := context.WithTimeout(ctx, dialTimeout)
+		defer cancel()
+		if err := c.HandshakeContext(ctx); err != nil {
+			return nil, err
+		}
+		return imapclient.New(c, nil), nil
 	}
 }
 
@@ -141,21 +147,28 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	if err := cfg.Validate(); err != nil {
 		return res, err
 	}
-	c, err := dial(cfg)
+	conn, err := (&net.Dialer{Timeout: dialTimeout}).DialContext(ctx, "tcp", net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)))
 	if err != nil {
 		return res, fmt.Errorf(i18n.L("emailimport.couldNotConnectToThe"), err)
 	}
+	defer conn.Close()
 	done := make(chan struct{})
 	defer close(done)
-	go func() { // cancel or time out by closing the connection
+	// Cancel or time out by closing the connection. This starts before STARTTLS:
+	// a server that greets and then says nothing must not hold the check forever.
+	go func() {
 		select {
 		case <-ctx.Done():
 		case <-time.After(imapTimeout * 4):
 		case <-done:
 			return
 		}
-		c.Close()
+		conn.Close()
 	}()
+	c, err := startClient(ctx, cfg, conn)
+	if err != nil {
+		return res, fmt.Errorf(i18n.L("emailimport.couldNotConnectToThe"), err)
+	}
 	defer c.Close()
 
 	if err := c.Login(cfg.Username, password).Wait(); err != nil {

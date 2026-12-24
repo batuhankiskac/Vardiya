@@ -362,8 +362,9 @@ type JobFilter struct {
 	// Empty = no restriction. ANDed with Types and the other facets.
 	Levels []string `json:"levels"`
 	// Places is an OR-group of locations: a city name (matched on city or
-	// location text, Turkish-fold tolerant) or the token "remote" (remote
-	// postings open to HomeCountry, default Turkey). Empty = no restriction.
+	// location text, Turkish-fold tolerant), the token "remote" (remote
+	// postings open to HomeCountry, default Turkey) or "unknown" (postings that
+	// name no city). Empty = no restriction.
 	Places []string `json:"places"`
 	// HideSenior drops postings whose extracted seniority is senior or above.
 	// Kept for old saved views; new UIs send Seniority instead.
@@ -381,10 +382,19 @@ type JobFilter struct {
 // DefaultHomeCountry is the home country when the profile names none.
 const DefaultHomeCountry = "TR"
 
-// HomeCountryOr returns cc upper-cased, or DefaultHomeCountry when empty.
+// CountryCode upper-cases an ISO-2 code; "UK", which is no ISO code but often
+// written, is GB.
+func CountryCode(cc string) string {
+	if cc = strings.ToUpper(cc); cc == "UK" {
+		return "GB"
+	}
+	return cc
+}
+
+// HomeCountryOr returns the code of cc, or DefaultHomeCountry when empty.
 func HomeCountryOr(cc string) string {
 	if len(cc) == 2 {
-		return strings.ToUpper(cc)
+		return CountryCode(cc)
 	}
 	return DefaultHomeCountry
 }
@@ -394,19 +404,28 @@ func HomeCountryOr(cc string) string {
 // them is open to someone living there. Unknown codes fall back to the code.
 var homeCountryTerms = map[string][]string{
 	"TR": {"turkey", "turkiye", "istanbul"},
-	"DE": {"germany", "deutschland", "berlin"},
-	"GB": {"united kingdom", "england", "london"},
+	"DE": {"germany", "deutschland", "berlin", "dach"},
+	"GB": {"united kingdom", "england", "london", "great britain", "uk"},
 	"NL": {"netherlands", "holland", "amsterdam"},
 	"FR": {"france", "paris"},
-	"US": {"united states"},
+	"US": {"united states", "usa", "us"},
 	"AZ": {"azerbaijan", "azerbaycan", "baku"},
 	"CY": {"cyprus", "kibris"},
+	"IT": {"italy", "italia"}, "ES": {"spain", "espana"}, "PL": {"poland", "polska"}, "PT": {"portugal"}, "BE": {"belgium"},
+	"AT": {"austria", "osterreich", "dach"}, "CH": {"switzerland", "schweiz", "dach"}, "SE": {"sweden"}, "DK": {"denmark"}, "NO": {"norway"},
+	"FI": {"finland"}, "IE": {"ireland"}, "GR": {"greece"}, "RO": {"romania"}, "BG": {"bulgaria"}, "HU": {"hungary"},
+	"CZ": {"czech republic", "czechia"}, "UA": {"ukraine"}, "RS": {"serbia"}, "CA": {"canada"}, "AU": {"australia"}, "IN": {"india"},
 }
 
 // europeanHome marks home countries covered by "Europe"/"EMEA" remote postings.
 var europeanHome = map[string]bool{"TR": true, "DE": true, "GB": true, "NL": true, "FR": true, "CY": true, "AZ": true,
 	"IT": true, "ES": true, "PL": true, "PT": true, "BE": true, "AT": true, "CH": true, "SE": true, "DK": true, "NO": true,
 	"FI": true, "IE": true, "GR": true, "RO": true, "BG": true, "HU": true, "CZ": true, "UA": true, "RS": true}
+
+// Nationwide holds folded "cities" that stand for the whole home country.
+var Nationwide = []string{"turkiye", "turkey", "turkiye geneli", "tum turkiye", "yurt geneli", "tum iller",
+	"81 il", "tum sehirler", "cesitli sehirler", "birden fazla sehir", "nationwide",
+	"multiple locations", "various locations", "deutschlandweit", "bundesweit"}
 
 // RemoteOpenTerms returns the folded location words that make a remote
 // posting count as open to someone in country cc: worldwide wording, the
@@ -647,3 +666,29 @@ func EndOfDay(t time.Time) time.Time {
 
 // IsEndOfDay reports whether t is a date-only deadline made by EndOfDay.
 func IsEndOfDay(t time.Time) bool { return !t.IsZero() && t.Equal(EndOfDay(t.UTC())) }
+
+// DeadlineIn returns the deadline t on the clock of loc. One that names only a
+// date is the end of that day in every time zone, not of the day in Turkey.
+func DeadlineIn(t time.Time, loc *time.Location) time.Time {
+	if !IsEndOfDay(t) {
+		return t.In(loc)
+	}
+	y, m, d := t.UTC().Date()
+	return time.Date(y, m, d, 23, 59, 59, 0, loc)
+}
+
+// PromptPlaces is the location text for a prompt. An opening merged from
+// hundreds of towns would cost more than the posting itself, and every town
+// added or closed would score it again.
+func PromptPlaces(loc string) string {
+	const most = 1000 // all 81 provinces fit
+	r := []rune(loc)
+	if len(r) <= most {
+		return loc
+	}
+	cut := string(r[:most])
+	if i := strings.LastIndex(cut, " / "); i > 0 {
+		cut = cut[:i]
+	}
+	return cut + " / … (and more places)"
+}

@@ -38,7 +38,7 @@ export default {
     kind: { interview: "Interview", offer: "Offer", rejected: "Rejected", received: "Received" },
     scanned: "Emails scanned: {scanned}. Responses found: {detected}.",
     scannedUpdated: "Emails scanned: {scanned}. Responses found: {detected}. Tracking updated: {updated}.",
-    off: "Email responses are off: connect your account in Inbox, \"Add by email\", IMAP section.",
+    off: "Email responses are off: connect your account in Inbox, \"Add from email\", IMAP section.",
     title: "Email responses",
     last: "last {n}",
     scan: "Scan for responses",

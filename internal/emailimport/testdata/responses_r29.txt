@@ -1,0 +1,206 @@
+# Invented mails of round 29, "expected|subject|text": practical mails that say "unfortunately" and
+# close with thanks or good luck, beside rejections in unusual words.
+none|Interview postponed|Hi Sam,\n\nUnfortunately Mark is off sick this week, so we have to push your interview back. We will send you a new date for the position shortly.\n\nThank you for your interest in Acme.
+none|Your interview on Thursday|Dear Sam,\n\nUnfortunately the hiring manager for this position is travelling next week. I will come back to you with new dates as soon as I can.\n\nThank you for your interest in the role.
+none|Delay in our process|Dear Sam,\n\nUnfortunately the review of applications for this position is taking longer than planned. We hope to have news for you by the end of the month.\n\nThank you for your interest in working with us.
+none|Your application|Dear Sam,\n\nUnfortunately our recruitment system was down over the weekend and your application may have been affected. Please send it to us again by email.\n\nThank you for your interest in Acme.
+none|Your application|Dear Sam,\n\nUnfortunately we have a backlog of applications at the moment and it will take us another two weeks to get to yours.\n\nThank you for your interest and your patience.
+none|Your application for Store Manager|Dear Sam,\n\nThank you for your interest in the position of Store Manager. Unfortunately, due to the number of applications, our response will take until 15 March.\n\nKind regards
+received|Application received: Nurse|Dear Sam,\n\nWe have received your application for the position of Nurse. Unfortunately, due to the volume of applications, we can only contact shortlisted candidates.\n\nGood luck!
+none|Change to your interview|Dear Sam,\n\nUnfortunately the interviewer for the position is ill, so we need to find a new date. Could Monday work instead of Friday\n\nGood luck and see you soon
+none|Your start date|Dear Sam,\n\nUnfortunately your background check for the position is taking longer than usual, so your start date moves to 1 April. We are keeping your details on file with the agency.\n\nBest
+none|Your references|Dear Sam,\n\nUnfortunately only one of your referees for the position has replied. Please chase the other one.\n\nThank you for taking the time.
+none|Your interview tomorrow|Dear Sam,\n\nUnfortunately the lift is out of order tomorrow. The interview for the position is on the third floor.\n\nGood luck!
+interview|Interview invitation|Dear Sam,\n\nWe would like to invite you to an interview for the position of Teacher on 4 May at 10:00. Unfortunately there is no parking at the school.\n\nGood luck!
+interview|Interview invitation|Dear Sam,\n\nWe are pleased to invite you to an interview for the role of Cook on Monday at 9. Unfortunately we cannot reimburse travel for applicants.\n\nThank you for your interest.
+offer|Job offer|Dear Sam,\n\nWe are delighted to offer you the position of Baker. Unfortunately the position starts two weeks later than we discussed.\n\nWe wish you a warm welcome.
+offer|Your offer|Dear Sam,\n\nWe are pleased to offer you the role of Analyst. Unfortunately we could not match the salary you asked for in your application.\n\nThank you for your interest.
+none|Assessment for your application|Dear Sam,\n\nPlease complete the online test for the position by Friday. Unfortunately the test does not work on phones.\n\nGood luck!
+none|Assessment for the position|Dear Sam,\n\nUnfortunately the first link to the test for this position was wrong. Here is the right one: https://test.example.com\n\nGood luck!
+none|Your test|Dear Sam,\n\nUnfortunately there was a mistake in question 4 of the test for the position. Everyone gets the full points for it.\n\nGood luck with the rest!
+none|Recruitment day|Dear applicant,\n\nUnfortunately our recruitment day for the position of steward has to move to another hotel. The new address is Harbour Road 4, 10:00.\n\nGood luck!
+none|Careers evening|Dear Sam,\n\nUnfortunately all seats for our careers evening are taken. We will hold another one in May.\n\nThank you for your interest in Acme.
+none|Career fair registration|Dear Sam,\n\nUnfortunately the career fair on 3 May is fully booked. You can still visit our stand online and look at the open positions.\n\nThank you for your interest.
+none|Webinar: how we hire|Hi Sam,\n\nUnfortunately today's session about our open positions had sound problems. The recording is here.\n\nThank you for your interest!
+none|Opportunity: Data Engineer|Hi Sam,\n\nI came across your profile and have a position in Leeds. Unfortunately the role is not remote, but the pay is good. Would you be open to a call?\n\nBest
+none|Opportunity: Data Engineer|Hi Sam,\n\nI came across your profile and I am recruiting for a position in Leeds. Unfortunately I can't name the client yet. Let me know if you want to hear more.\n\nThanks for your interest in advance
+none|Missed call|Hi Sam,\n\nI tried to call you about the position in Leeds but unfortunately could not reach you. Please call me back on 0113 000 000.\n\nThank you for your interest.
+none|Your message|Hi Sam,\n\nUnfortunately I am not the right contact for this position. Please write to jobs@acme.com.\n\nGood luck!
+none|Automatic reply|Hello,\n\nUnfortunately I am out of the office until 5 May. For questions about a position or your application please contact Jane.\n\nThank you for your interest in Acme.
+none|Out of office: Application|Thank you for your email. Unfortunately I am on leave and will not be reading emails until 5 May. Applications for the position are open until 20 May. Good luck!
+none|Re: Question about the position|Hi Sam,\n\nUnfortunately the position is only available part time, 20 hours a week. If that works for you, please apply on our website.\n\nThank you for your interest.
+none|Re: Question about the position|Hi Sam,\n\nUnfortunately I can't tell you the exact salary for this position before the interview. It is between grade 5 and 6.\n\nThank you for your interest.
+none|Re: Your question|Hi Sam,\n\nUnfortunately we do not accept applications by email. Please apply for the position through our portal.\n\nThank you for your interest and good luck!
+none|Re: Your question|Hi Sam,\n\nUnfortunately the closing date for the position was printed wrongly. It is 14 June, so you still have time.\n\nGood luck with your application!
+none|Your application is incomplete|Dear Sam,\n\nUnfortunately your application for the position does not include a cover letter. Please add it by Friday.\n\nThank you for your interest.
+none|Your application is incomplete|Dear Sam,\n\nUnfortunately we could not find your certificates in your application. Please send them so that we can go on.\n\nThank you for your interest.
+none|Your application|Dear Sam,\n\nUnfortunately the PDF in your application is damaged. Please send it again.\n\nThank you for your interest in this position.
+none|Your withdrawal|Dear Sam,\n\nWe are sorry that you are no longer available for the position. Unfortunately that also closes your application. We wish you all the best.
+none|Second round|Dear Sam,\n\nThank you for taking the time to meet us last week. Unfortunately we have not finished all the interviews for the position; you will hear from us by the 20th.
+none|Second round|Dear Sam,\n\nThank you for taking the time to meet us. Unfortunately two of the managers are away, so the decision on the position will be made next week.
+none|Update|Dear Sam,\n\nThank you for your interest in the position. Unfortunately, the decision has been delayed because the budget is still being discussed. We will write to you as soon as we know more.
+none|Your interview feedback|Hi Sam,\n\nThank you for taking the time yesterday. Unfortunately we ran out of time to talk about the position itself, so Anna will ring you tomorrow.
+none|Interview room|Hi Sam,\n\nUnfortunately room 4 is being painted, your interview for the position is now in room 7.\n\nGood luck!
+none|Video interview|Hi Sam,\n\nUnfortunately the video for question 2 of your application was recorded without sound. You can record it again until Sunday.\n\nGood luck!
+none|Trial shift|Hi Sam,\n\nUnfortunately the kitchen is shut on Tuesday, so your trial shift for the position moves to Wednesday at 4.\n\nGood luck!
+none|Your visa documents|Hi Sam,\n\nUnfortunately the embassy needs three more weeks for your papers. The position stays yours and we will wait for you.\n\nGood luck with the appointment!
+none|Security clearance|Dear Sam,\n\nUnfortunately the clearance for your position takes up to 12 weeks. You do not need to do anything.\n\nThank you for your interest in public service.
+none|Your account|Dear Sam,\n\nUnfortunately you entered a wrong password five times. Reset it to see your application.\n\nThank you for your interest in Acme careers.
+none|Your account|Dear Sam,\n\nUnfortunately your candidate account will be deleted after 12 months without a login. Log in once to keep your profile and applications.\n\nThank you for your interest in Acme.
+none|Data protection|Dear Sam,\n\nUnfortunately we may only keep your CV for six months. Please confirm if we may keep it longer for future vacancies.\n\nThank you
+rejected|Your application|Dear Sam,\n\nUnfortunately on this occasion it is a no. Thank you for your interest in the position.
+rejected|Your application|Dear Sam,\n\nUnfortunately your application did not make the cut. We wish you luck.
+rejected|Your interview|Hi Sam,\n\nUnfortunately the panel has gone for the internal applicant. Thanks for taking part and best of luck.
+rejected|Your application|Dear Sam,\n\nUnfortunately we cannot take your application further at this time. We will keep your CV on file for future roles.
+none|Shift swap|Hi Sam,\n\nUnfortunately I can't swap Saturday with you. Good luck finding someone!
+none|Your membership|Dear Sam,\n\nUnfortunately your direct debit failed. Update your card to keep using the career service.\n\nThank you for your interest.
+none|Course application|Dear Sam,\n\nUnfortunately the tutor for the forklift course is ill. The course for job seekers starts a week later. The position on the list is still yours.\n\nGood luck!
+none|Your order|Dear customer,\n\nUnfortunately the coffee machine is out of stock. We wish you a nice day.
+none|Union news|Dear member,\n\nUnfortunately the talks about pay for nurses in post have broken down. We are asking for your view on the employer's position.\n\nThank you for taking the time to read this.
+none|Hospital newsletter|Dear colleague,\n\nUnfortunately the canteen closes on Friday. All open positions are on the intranet.\n\nThank you for your interest.
+none|The latest from Acme Careers|Hi Sam,\n\nUnfortunately many applicants make the same mistake in their application: they send no cover letter. Read our five hints.\n\nGood luck!
+none|Follow up on your application|Hi Sam,\n\nUnfortunately I have no news yet about the position. I will push the client again on Monday.\n\nBest of luck with your other interviews
+none|Your application at the bakery|Hi Sam,\n\nUnfortunately I only saw your application today because it went to the spam folder. The position is still open. Come by on Saturday morning.\n\nThank you for your interest!
+none|Position in Bristol|Hi Sam,\n\nUnfortunately the position in Bristol pays less than you asked for. Let me know by Thursday whether I should put you forward.\n\nThanks for your interest
+none|Position in Bristol|Hi Sam,\n\nUnfortunately the client changed the position to a six month contract. I still think it is worth a look.\n\nThank you for your interest
+none|Phone screen|Hi Sam,\n\nThank you for taking the time to talk to me today. Unfortunately I forgot to ask about your notice period, which matters for this position. Please send me a short note.
+none|Portfolio|Hi Sam,\n\nThank you for your interest in the position. Unfortunately the portfolio on your website asks for a password. Please send it to me.
+none|Work permit|Hi Sam,\n\nThank you for your interest in the position. Unfortunately I could not see from your CV whether you have a work permit. Please let me know.
+none|Your application|Dear Sam,\n\nThank you for your interest in the position. Unfortunately two versions of your CV arrived. Which one should we use\n\nJane
+none|Your application|Dear Sam,\n\nUnfortunately we were not able to open your CV. Please send your application for the position as a PDF.\n\nThank you for your interest.
+none|Your place on the shortlist|Dear Sam,\n\nYou are on the shortlist for the position. Unfortunately the final interviews will not be before September.\n\nThank you for your interest and patience.
+none|Internship dates|Dear Sam,\n\nUnfortunately the internship position is only for students in June and July, not August. Tell us if this suits you.\n\nThank you for your interest.
+none|Vaccination record|Dear Sam,\n\nUnfortunately the hospital will not let anyone start in this position without a vaccination record. Please bring yours on Monday.\n\nGood luck on your first day!
+none|Strike on interview day|Dear Sam,\n\nUnfortunately there is a rail strike on the day of your interview for the position. We will meet online instead at the same time.\n\nGood luck!
+rejected|Your application|Dear Sam,\n\nUnfortunately it is not meant to be this time for the position. We wish you every success.
+rejected|Your application|Dear Sam,\n\nThank you for your interest in the role. Unfortunately, the salary range you gave is above what this position pays. We wish you all the best in your search.
+rejected|Your application|Dear Sam,\n\nUnfortunately this position calls for a full driving licence. We will keep your details on file.
+rejected|Your application|Dear Sam,\n\nUnfortunately you were our second choice for the position. We wish you luck in your search.
+rejected|Your application|Dear Sam,\n\nUnfortunately we have decided against your application. Good luck with your search.
+rejected|Your application|Dear Sam,\n\nUnfortunately the position went to an internal applicant. Good luck!
+rejected|Your application|Dear Sam,\n\nUnfortunately our client has decided to decline your application. We will keep your CV on file for future roles.
+rejected|Your application|Dear Sam,\n\nUnfortunately the competition for the position was very strong this year. Thank you for your interest and we wish you all the best.
+rejected|Your application|Dear Sam,\n\nUnfortunately the position has been put on ice. We will keep your details for future opportunities.
+rejected|Your application|Dear Sam,\n\nUnfortunately the position no longer exists after the restructuring. We wish you success.
+rejected|Your application|Dear Sam,\n\nUnfortunately your application ends here. We wish you well.
+rejected|Your application|Dear Sam,\n\nUnfortunately I have to disappoint you about the position. Best of luck.
+rejected|Your application|Dear Sam,\n\nUnfortunately the panel scored your application lower than others. We wish you all the best.
+rejected|Your application|Dear Sam,\n\nUnfortunately we can't offer you this position. Thank you for your interest.
+rejected|Your application|Dear Sam,\n\nUnfortunately this position is for people who live in Scotland. We wish you all the best.
+rejected|Your application|Dear Sam,\n\nUnfortunately your application falls short of the experience we need. We wish you well.
+rejected|Your application|Dear Sam,\n\nUnfortunately the timing for this position does not work for us. We'll keep your CV for future openings.
+rejected|Your application|Dear Sam,\n\nUnfortunately our budget for this position was cut. We will keep your CV on file.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu başvurunuzda size yer açamadık. İlginiz için teşekkür eder, başarılar dileriz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef ücret beklentiniz bu pozisyonun bütçesini aşıyor. Başarılar dileriz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu pozisyon için yolumuza sizsiz devam edeceğiz. Başarılar dileriz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu pozisyon Ankara'da yaşayan adaylar içindir. Başarılar dileriz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başvurunuz için güzel bir haberimiz yok. Özgeçmişinizi havuzumuzda saklayacağız.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başvurunuz bu aşamada sona erdi. Başarılar dileriz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu pozisyon için B sınıfı ehliyet gerekiyor. Özgeçmişiniz veritabanımızda saklanacaktır.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başvurunuz jüri tarafından yeterli puanı alamadı. Başarılar dileriz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef bu pozisyonda kısmet olmadı. Yolunuz açık olsun.
+none|Mülakatınız|Sayın Kaya,\n\nMaalesef Ayşe Hanım rahatsızlandığı için pozisyonla ilgili görüşmemizi haftaya almamız gerekiyor. Yeni tarihi bildireceğiz.\n\nİlginiz için teşekkür ederiz.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef yoğunluk nedeniyle başvurunuzun incelenmesi biraz uzadı. En kısa sürede size döneceğiz.\n\nİlginiz için teşekkür ederiz.
+none|Başvurunuz|Sayın Kaya,\n\nMaalesef sistemimizde bir arıza var, başvurunuz bize yarım ulaşmış. Tekrar gönderir misiniz.\n\nİlginiz için teşekkür ederiz.
+none|Sınav yeriniz|Sayın aday,\n\nMaalesef sınav binasında tadilat var, pozisyon için yapılacak sınav B blokta olacak.\n\nBaşarılar dileriz.
+none|Sınav hakkında|Sayın aday,\n\nMaalesef sınav salonuna telefonla girmek yasaktır. Pozisyon için yazılı sınav 10:00'da başlar.\n\nBaşarılar dileriz.
+none|Test bağlantısı|Merhaba,\n\nMaalesef ilk gönderdiğimiz test adresi yanlıştı. Pozisyon için testi buradan yapabilirsiniz.\n\nBaşarılar dileriz.
+none|Test bağlantısı|Merhaba,\n\nMaalesef başvurunuz için gönderdiğimiz testin süresi dün doldu. Yeni bir test açtık, pazar gününe kadar yapabilirsiniz.\n\nBaşarılar dileriz.
+none|Kariyer günü|Merhaba,\n\nMaalesef kariyer günümüz yağmur nedeniyle spor salonuna alındı. Tüm açık pozisyonları orada anlatacağız.\n\nİlginiz için teşekkür ederiz.
+none|Kariyer günü|Merhaba,\n\nMaalesef kariyer günümüzde yer kalmadı. Yayını internetten izleyebilirsiniz.\n\nİlginiz için teşekkür ederiz.
+none|Otomatik yanıt|Merhaba,\n\nMaalesef 5 Mayıs'a kadar izindeyim. Başvurular için Ali Bey'e yazabilirsiniz.\n\nİlginiz için teşekkür ederim.
+none|Pozisyon hakkında|Merhaba,\n\nMaalesef pozisyon haftada 20 saat, tam zamanlı değil. Uygunsa sitemizden başvurabilirsiniz.\n\nİlginiz için teşekkür ederiz.
+none|Pozisyon hakkında|Merhaba,\n\nMaalesef bu pozisyonun ücretini mülakattan önce paylaşamıyorum. Mülakatta konuşuruz.\n\nİlginiz için teşekkür ederim.
+none|Evraklarınız|Merhaba,\n\nMaalesef başvurunuzda diploma örneğini göremedik. Cuma gününe kadar iletmenizi rica ederiz.\n\nİlginiz için teşekkür ederiz.
+none|İşe giriş|Merhaba,\n\nMaalesef pozisyonunuzun başlangıç tarihi 1 Haziran'a kaldı. Bir şey yapmanıza gerek yok.\n\nKolay gelsin.
+none|İşe giriş|Merhaba,\n\nMaalesef sözleşmeniz hâlâ hukukta. Pazartesi elinizde olur.\n\nKolay gelsin.
+none|Referans|Merhaba,\n\nMaalesef referans verdiğiniz kişiye ulaşamadık. Pozisyon için başka bir isim yazar mısınız.\n\nİlginiz için teşekkür ederiz.
+none|Aradık|Merhaba,\n\nBaşvurunuz için sizi aradık ama maalesef ulaşamadık. Bizi 0212 000 00 00'dan arayabilirsiniz.\n\nİlginiz için teşekkür ederiz.
+none|Başvurular|Merhaba,\n\nMaalesef e-posta ile başvuru almıyoruz. Pozisyona kariyer sayfamızdan başvurabilirsiniz.\n\nİlginiz için teşekkür ederiz.
+none|Başvuru sonucu ne zaman|Merhaba,\n\nMaalesef pozisyonla ilgili karar toplantısı ertelendi. Gelecek hafta yazacağız.\n\nSabrınız ve ilginiz için teşekkür ederiz.
+none|Aidat|Merhaba,\n\nMaalesef aidatınız ödenmemiş. Kariyer merkezi üyeliğinizin sürmesi için ödemeyi rica ederiz.\n\nİlginiz için teşekkür ederiz.
+none|Vize|Merhaba,\n\nMaalesef konsolosluk randevusu üç hafta sonraya verildi. Pozisyonunuz sizi bekliyor.\n\nBaşarılar.
+none|Yemekhane|Merhaba,\n\nMaalesef yemekhane bugün kapalı. Mülakatınız için gelirken yanınıza bir şey alabilirsiniz.\n\nBaşarılar dileriz.
+none|Interview link|Hi Sam,\n\nUnfortunately the link to your video interview has expired. We have made a new one: https://v.example.com\n\nGood luck!
+none|ID check|Hi Sam,\n\nUnfortunately the photo on your ID is not good enough for our checks. Please take a new one.\n\nBest regards
+none|Waiting at reception|Hi Sam,\n\nUnfortunately Tom is still with a candidate, so your interview starts ten minutes late. Please wait at reception.
+none|Your interview at 3|Hi Sam,\n\nUnfortunately the panel is running late with another candidate. Your interview will start at 3:30.
+none|Your interview at 3|Hi Sam,\n\nUnfortunately another candidate has the 3 pm slot. Can you do 4 pm instead of 3?
+none|Your interview slot|Hi Sam,\n\nUnfortunately the 10 am interview slot has been taken by another applicant. The free times are 11 and 2.
+none|Interview reminder|Hi Sam,\n\nUnfortunately you did not turn up for your interview this morning. Is everything all right? We can do tomorrow.
+none|Mülakat saati|Merhaba,\n\nMaalesef saat 3'te başka bir aday var. Mülakatınızı 4'te yapabiliriz.
+none|Mülakat saati|Merhaba,\n\nMaalesef önceki adayla görüşme uzadı, mülakatınız 15 dakika geç başlayacak.
+none|Mülakat|Merhaba,\n\nMaalesef bugün mülakata gelmediniz. Yarın saat 10 uygun mu?
+none|Mülakat|Merhaba,\n\nMaalesef toplantı odası dolu, mülakat için kafeteryada buluşalım.
+none|Başvuru formu|Merhaba,\n\nMaalesef formu yarım bırakmışsınız, başvurunuz tamamlanmadı. Kaldığınız yerden devam edebilirsiniz.
+none|Başvuru|Merhaba,\n\nMaalesef yükleme başarısız oldu. Özgeçmişinizi başvuru sayfasından tekrar yükleyin.
+none|Mülakat|Merhaba,\n\nMaalesef dünkü mülakatın ses kaydı yetersiz çıktı. İkinci soruyu yeniden kaydedebilirsiniz.
+none|Staj|Merhaba,\n\nMaalesef staj evrakınızda okulun imzası yok. Başvurunuzun ilerlemesi için imzalı halini bekliyoruz.
+none|Mortgage|Dear Sam,\n\nUnfortunately your mortgage application was not successful. Contact us to talk about your options.
+none|Gym|Dear Sam,\n\nUnfortunately your gym membership application could not be processed. Please update your card.
+none|University|Dear Sam,\n\nUnfortunately the university library is closed for your exam week. Good luck!
+none|Two interviews|Hi Sam,\n\nUnfortunately we only have positions in the night team for now; the day team opens in May. Tell me which you would like.
+none|Your start|Hi Sam,\n\nUnfortunately we have no open lockers for your position yet. You will get one next week.
+none|Rota|Hi Sam,\n\nUnfortunately we need someone with a key on Sunday. Can you swap with Ana?
+none|Next steps|Hi Sam,\n\nUnfortunately we can only do the interview in person. Which day suits you next week?
+none|Next steps|Hi Sam,\n\nUnfortunately the interview has to be in English because the manager does not speak Turkish. Is Tuesday at 2 fine?
+offer|Your offer|Dear Sam,\n\nWe are pleased to offer you the role of Analyst. Unfortunately we could not match your salary expectations for this position, but we can add two days of leave.
+rejected|Your application|Dear Sam,\n\nUnfortunately we cannot match your salary expectations for this position. We wish you all the best.
+rejected|Your application|Dear Sam,\n\nUnfortunately your skills don't match the job.
+rejected|Your application|Dear Sam,\n\nUnfortunately your profile is not a match.
+rejected|Your application|Dear Sam,\n\nUnfortunately your experience does not match.
+rejected|Your application|Dear Sam,\n\nUnfortunately we have gone ahead with an applicant from inside the company.
+rejected|Your application|Dear Sam,\n\nUnfortunately you did not attend your interview, so we have closed your application.
+rejected|Your application|Dear Sam,\n\nUnfortunately all places have been taken.
+rejected|Your application|Dear Sam,\n\nUnfortunately your application arrived after the closing date.
+rejected|Your application|Dear Sam,\n\nUnfortunately, you have not been successful on this occasion. We will keep your CV on file and will contact you if something suitable comes up. Good luck!
+rejected|Your application|Dear Sam,\n\nThank you for your application. Unfortunately we will not be taking it further. Please do not hesitate to apply again.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef yaptığınız başvuru olumlu değerlendirilemedi. İleride açılacak pozisyonlarda sizi arayacağız.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef yazılı sınavda başarısız oldunuz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef deneyiminiz bu pozisyon için yetersiz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef ilan süresi doldu, başvurunuzu alamıyoruz.
+rejected|Başvurunuz|Sayın Kaya,\n\nMaalesef başka bir adayla devam ediyoruz.
+none|Test link|Hi Sam,\n\nUnfortunately your test link for the position has expired. Here is a new one.\n\nBest of luck!
+none|Test for the role|Hi Sam,\n\nUnfortunately the test for this role cannot be paused once you start.\n\nBest of luck!
+none|Your start|Hi Sam,\n\nUnfortunately your laptop for the new position is late. Use the shared one until then.\n\nBest wishes
+none|Exam hall|Dear candidate,\n\nUnfortunately the exam for the position starts half an hour later than printed.\n\nWe wish you success in the exam.
+none|Assessment centre|Dear candidate,\n\nUnfortunately there is no lunch at the assessment centre for applicants, so bring something.\n\nWe wish you the best of luck on the day.
+none|Sınav|Sayın aday,\n\nMaalesef aday sayısı çok olduğu için sınav iki oturumda yapılacak. Oturumunuz ekte.\n\nBaşarılar dileriz.
+none|Sınav|Sayın aday,\n\nMaalesef adaylara otopark sağlayamıyoruz.\n\nSınavda başarılar dileriz.
+none|Eksik evrak|Merhaba,\n\nMaalesef başvuru dosyanızda adli sicil kaydı yok. Yarına kadar getirmeniz gerekiyor.\n\nKolay gelsin.
+none|Personality test|Hi Sam,\n\nUnfortunately our system did not save the last page of your application test. Could you fill it in again by Friday?\n\nBest of luck!
+none|Your application|Hi Sam,\n\nUnfortunately our reply about the position is late because of the holidays. We are looking at your application now.\n\nWe wish you a happy new year.
+none|Happy holidays|Hi Sam,\n\nUnfortunately our office is closed until 5 January, so your application for the position rests until then.\n\nWe wish you a happy new year and all the best for 2027.
+none|Bayram|Merhaba,\n\nMaalesef ofisimiz bayramda kapalı olduğundan başvurunuza bayram sonrası bakabileceğiz.\n\nİyi bayramlar.
+none|Agency|Hi Sam,\n\nUnfortunately the client is slow with the position, I expect feedback on Friday.\n\nI wish you a good weekend.
+received|Order confirmation: application|Dear Sam,\n\nThank you for your interest in Acme. We have received your application. Good luck!
+none|Your receipt|Dear Sam,\n\nHere is the receipt for your parking on the interview day. Thank you for taking the time to visit us.
+none|Interview cancelled|Dear Sam,\n\nUnfortunately we have to cancel Friday's interview because the office is flooded. We wish you all the best and will call you with a new date.
+none|Interview cancelled|Merhaba,\n\nMaalesef cuma günkü mülakatınızı iptal etmek zorundayız. Yeni tarih için arayacağız. Başarılar dileriz.
+none|Interview rescheduled|Dear Sam,\n\nUnfortunately we need to reschedule your interview for the position. Best of luck!
+none|Leaving Acme|Dear Sam,\n\nFriday is my last day at Acme. Jane takes over your application. I wish you all the best.
+none|Leaving Acme|Dear Sam,\n\nUnfortunately I am leaving Acme on Friday, so Jane takes over your application from now on. I wish you all the best with the process.
+none|Job fair|Hi all,\n\nUnfortunately two employers with open positions cancelled their stand at the fair. Forty others are coming. We wish you success!
+none|Scholarship|Dear Sam,\n\nUnfortunately the deadline for the summer school has passed. Best of luck!
+none|Reference request|Hi,\n\nSam has applied for a position with us and named you as a referee. Unfortunately the form can only be filled in online. Best of luck!
+none|Your question about the vacancy|Dear Sam,\n\nUnfortunately the salary for the vacancy is not decided yet. We wish you success with your application.
+none|Your question about the vacancy|Dear Sam,\n\nUnfortunately the vacancy is on site only. We wish you success with your application.
+none|Your question about the vacancy|Dear Sam,\n\nUnfortunately the vacancy text had an error: the salary is 32,000, not 42,000. We wish you success with your application.
+none|Your question about the vacancy|Dear Sam,\n\nUnfortunately the position is only for one year. We look forward to your application and wish you success.
+none|İlan hakkında|Merhaba,\n\nMaalesef pozisyonumuz sadece hafta sonları içindir. Başvurunuzu bekliyoruz, başarılar dileriz.
+none|İlan hakkında|Merhaba,\n\nMaalesef pozisyonda servis imkânımız yok. Başvurmak isterseniz sitemizden yapabilirsiniz. Başarılar dileriz.
+none|Sınav sonuçları|Sayın aday,\n\nMaalesef yazılı sınav sonuçları bu hafta açıklanamıyor. Pozisyon için komisyon çalışmayı sürdürüyor. Başarılar dileriz.
+none|KPSS başvurusu|Sayın aday,\n\nMaalesef başvuru ücretinizin ödemesi görünmüyor. Yarın akşama kadar ödeme yapmanız gerekiyor. Başarılar dileriz.
+none|Timeline|Hi Sam,\n\nUnfortunately it takes us about four weeks to go through all applications. We wish you a nice summer.
+none|Timeline|Hi Sam,\n\nUnfortunately we are behind with the applications. You are still in the process. All the best
+none|Timeline|Hi Sam,\n\nUnfortunately the committee for this position only sits in March. We wish you all the best until then.
+interview|Interview|Hi Sam,\n\nWe would like to invite you to an interview for the position on Monday at 9:00. Unfortunately the applicant car park is closed. We wish you the best of luck!
+offer|Offer|Hi Sam,\n\nWe are happy to offer you the position. Unfortunately our canteen for new applicants and staff is closed in August. We wish you a great start and all the best!
+offer|İş teklifi|Merhaba,\n\nSize satış danışmanı pozisyonunu teklif etmekten mutluluk duyarız. Maalesef pozisyon için servis yok. Başarılar dileriz.
+interview|Mülakat daveti|Merhaba,\n\nSizi pazartesi 10:00'da mülakata davet ediyoruz. Maalesef adaylar için otopark yok. Başarılar dileriz.
+rejected|Your application|Dear Sam,\n\nUnfortunately we have to let you know that the job was given to somebody with more years in the trade. Best wishes
+rejected|Interview outcome|Dear Sam,\n\nUnfortunately, after careful thought, we are not able to offer you the role. We wish you all the best.
+rejected|Başvurunuz hk.|Sayın Kaya,\n\nBaşvurunuz için teşekkür ederiz. Maalesef bu pozisyonda sizinle ilerleyemeyeceğiz. Başarılar dileriz.
+rejected|Başvurunuz hk.|Sayın Kaya,\n\nİlginiz için teşekkür ederiz. Maalesef pozisyonumuz dolmuştur. Özgeçmişiniz havuzumuzda kalacaktır.
+rejected|Başvurunuz hk.|Sayın Kaya,\n\nMaalesef pozisyonun gerektirdiği tecrübeye sahip değilsiniz. Başarılar dileriz.
+rejected|Başvurunuz hk.|Merhaba,\n\nMaalesef bu pozisyonda beklentilerimiz örtüşmüyor. Yolunuz açık olsun.

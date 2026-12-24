@@ -118,6 +118,9 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 	gen := m.gen
 	m.mu.Unlock()
 	cfg, err := m.store.Provider(ctx, id)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, err // the database could not be read, or the app is closing
+	}
 	if err != nil {
 		return nil, Permanent(i18n.NewError("llm.err.providerNotFound", id))
 	}
@@ -436,11 +439,12 @@ func (m *Manager) logCall(ctx context.Context, e *entry, t Task, req Request, re
 		ProviderID: e.cfg.ID, Model: firstNonEmpty(resp.Model, req.Model), Task: t.Name,
 		TokensIn: resp.Usage.In, TokensOut: resp.Usage.Out, DurationMs: d.Milliseconds(), OK: err == nil,
 	}
-	if err == nil {
+	if err == nil || resp.Usage != (Usage{}) { // a refusal is billed too
 		var tmp Response = resp
 		m.price(e, &tmp)
 		rec.CostUSD, rec.CostKnown = tmp.CostUSD, tmp.CostKnown
-	} else {
+	}
+	if err != nil {
 		rec.Error = clip(strings.TrimSpace(err.Error()), 500)
 	}
 	_ = m.store.LogUsage(context.WithoutCancel(ctx), rec)

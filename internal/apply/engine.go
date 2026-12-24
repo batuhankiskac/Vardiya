@@ -9,10 +9,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -226,8 +228,8 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 		count(an.Flags)
 	}
 	v.FolderPath = e.folder(j)
-	if n := untranslated(p, a.Lang); n > 0 {
-		v.Warnings = append(v.Warnings, i18n.L("apply.profileLabelsSchoolDepartmentRole", n, LangName(a.Lang)))
+	if n := toTranslate(p, a.Lang); n > 0 {
+		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L("apply.langName."+a.Lang)))
 	}
 	return v
 }
@@ -423,11 +425,11 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if row, err := e.Store.GetApplication(ctx, jobID); err == nil { // keep status and creation time
 		if old, err := rowToApp(row); err == nil {
 			a.ID, a.Status, a.CreatedAt, a.Template = old.ID, old.Status, old.CreatedAt, old.Template
-			// What could not be written again stays.
-			if letterErr != nil {
+			// What could not be written again stays, unless it is in another language.
+			if letterErr != nil && old.Lang == lang {
 				a.Letter = old.Letter
 			}
-			if answersErr != nil && len(old.Answers) > 0 {
+			if answersErr != nil && old.Lang == lang && len(old.Answers) > 0 {
 				a.Answers = old.Answers
 			}
 		}
@@ -475,9 +477,6 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		a.Selection, a.Bullets, warns = sel, bullets, w
 		a.ProfileVersion = profile.MatchVersion(p)
 	case "letter":
-		if note == "" {
-			note = a.Letter.Note
-		}
 		l, err := g.Letter(ctx, p, j, a.Lang, a.Bullets, a.Selection, note)
 		if err != nil {
 			return nil, fmt.Errorf(i18n.L("apply.couldNotGenerateTheCover"), err)
@@ -578,6 +577,9 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 			b.Edited = old[ed.FactID].Edited || text != old[ed.FactID].Text
 		}
 		next = append(next, b)
+	}
+	if !slices.EqualFunc(a.Bullets, next, func(x, y Bullet) bool { return x.FactID == y.FactID }) {
+		a.Selection.Edited = true
 	}
 	a.Bullets = next
 	// Keep the selection in step: bullets in editor order, certifications and bare items kept.
@@ -870,6 +872,40 @@ func dedupe(in []string) []string {
 // untranslated counts the profile labels that have no variant in lang and are
 // not technology names (those read the same in every language).
 func untranslated(p *profile.Profile, lang string) int {
+	return countUntranslated(p, lang, func(profile.Label) bool { return true })
+}
+
+// toTranslate is untranslated without the labels that already are in lang: a
+// profile written in the language of the package has nothing to translate.
+// In an English profile only labels with Turkish letters count (names of
+// schools and companies keep them).
+func toTranslate(p *profile.Profile, lang string) int {
+	own := profileLang(p) == lang
+	return countUntranslated(p, lang, func(l profile.Label) bool {
+		return !own ||
+			lang == "en" && l.Kind != "Okul" && l.Kind != "Şirket" && strings.ContainsAny(l.Base, "ığşçöüİĞŞÇÖÜ")
+	})
+}
+
+// profileLang guesses the language the facts are written in ("other": too
+// little text to tell).
+func profileLang(p *profile.Profile) string {
+	var sb strings.Builder
+	sb.WriteString(p.Basics.Summary)
+	for _, e := range p.Experience {
+		for _, b := range e.Bullets {
+			sb.WriteString(" " + b.Text)
+		}
+	}
+	for _, e := range p.Projects {
+		for _, b := range e.Bullets {
+			sb.WriteString(" " + b.Text)
+		}
+	}
+	return collect.DetectLanguage(sb.String())
+}
+
+func countUntranslated(p *profile.Profile, lang string, want func(profile.Label) bool) int {
 	n := 0
 	for _, l := range profile.MissingLabels(p, lang) {
 		if l.Kind == "Beceri" && IsBuiltinTech(l.Base) {
@@ -878,7 +914,9 @@ func untranslated(p *profile.Profile, lang string) int {
 		if l.Kind == "Derece" && lang == "en" && degreeLabel(l.Base, "en") != l.Base {
 			continue // translated by the built-in mapping
 		}
-		n++
+		if want(l) {
+			n++
+		}
 	}
 	return n
 }

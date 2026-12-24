@@ -163,7 +163,7 @@ export default {
     link: "Bağlantı",
     linkPlaceholder: "https://… (portfolyo, Behance, GitHub, kişisel site)",
     start: "Başlangıç",
-    end: "Bitiş",
+    end: "Bitiş (boş = devam ediyor)",
     tech: "Araçlar ve teknolojiler (virgülle)",
   },
   skills: {

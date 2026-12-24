@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -59,6 +60,8 @@ type Corpus struct {
 	// quantities. ContactIsSource says the text may name them freely (letters).
 	Contact         []string
 	ContactIsSource bool
+	// Stated knows the right lengths of time ("for seven years").
+	Stated Stated
 }
 
 type hay struct {
@@ -84,6 +87,24 @@ func newHay(parts []string, contact ...string) *hay {
 	return h
 }
 
+// languageLands (folded) are the countries whose English name does not begin
+// like that of their language, as "Germany" does.
+var languageLands = map[string]string{"English": "england", "French": "france", "Spanish": "spain", "Arabic": "arab", "Italian": "italy", "Russian": "russia",
+	"Chinese": "china", "Portuguese": "portugal", "Dutch": "netherlands", "Greek": "greece", "Ukrainian": "ukraine", "Polish": "poland", "Swedish": "sweden",
+	"Norwegian": "norway", "Danish": "denmark", "Finnish": "finland", "Hungarian": "hungary"}
+
+// hasLanguage reports whether the hay names the language, its country, or its
+// people in Turkish ("Alman müşteriler" is translated as "German customers").
+func (h *hay) hasLanguage(tr, en string) bool {
+	root := []rune(textnorm.Fold(tr))
+	root = root[:min(5, len(root)-2)] // without "-ca"
+	keys := []string{string(root), textnorm.Fold(en)}
+	if land := languageLands[en]; land != "" {
+		keys = append(keys, land)
+	}
+	return hasKeyword(h.folded, keys)
+}
+
 // Check validates one generated text against the corpus. Pure function: no I/O.
 func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	src, prof, job := newHay(c.Source), newHay(c.Profile, c.Contact...), newHay(c.Job)
@@ -101,7 +122,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	}
 
 	// Numbers, percentages, years.
-	for _, n := range numbersIn(withoutContact(text, c.Contact)) {
+	for _, n := range numbersIn(c.Stated.WithoutYears(withoutContact(text, c.Contact))) {
 		switch {
 		case src.nums[n.norm]:
 		case prof.nums[n.norm]:
@@ -145,11 +166,24 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 
 	// Capitalised names and acronyms that are not technologies.
 	for _, w := range tokenize(text) {
-		if !w.proper || w.sentenceStart && !w.acronym {
+		if !w.proper {
 			continue
 		}
 		f := textnorm.Fold(w.text)
 		st := stem(f)
+		if tr, en, ok := profile.SpokenLanguage(w.text); ok && !(w.sentenceStart && f == "polish") { // the verb
+			if en != "Turkish" && !src.hasLanguage(tr, en) && !prof.hasLanguage(tr, en) {
+				sev, msg := SevError, "apply.flag.unknownName"
+				if c.JobCounts && job.hasLanguage(tr, en) {
+					sev, msg = SevWarn, "apply.isNotInYourProfile"
+				}
+				add(Flag{FlagProper, sev, w.text, i18n.L(msg, w.text)})
+			}
+			continue
+		}
+		if w.sentenceStart && !w.acronym && !w.suffixed {
+			continue
+		}
 		if techSpans[st] || stopProper[f] || len([]rune(f)) < 2 {
 			continue
 		}
@@ -233,7 +267,7 @@ var inflationWords = []string{
 // inflationSame groups the words that say the same thing: "yönetti" on the
 // profile supports "Managed" and "yönettim".
 var inflationSame = [][]string{
-	{"managed", "yonetti", "yonettim"},
+	{"managed", "manage", "managing", "manages", "yonetti", "yonettim", "yonettig", "yonetiyor"},
 	{"lead", "led", "leader", "leadership", "lider", "liderlik"},
 	{"expert", "uzman"},
 	{"senior", "kidemli"},
@@ -257,6 +291,10 @@ func sameWords(claims, source, prefix string) bool {
 
 func notWord(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
 
+// inflationSuffixed are the Turkish words that stand in a source with any
+// ending ("Satış Uzmanı", "Takım Lideri", "yönetiyorum").
+var inflationSuffixed = map[string]bool{"lider": true, "uzman": true, "yonettig": true, "yonetiyor": true}
+
 func hasInflation(folded, w string) bool {
 	words := []string{w}
 	for _, g := range inflationSame {
@@ -264,7 +302,12 @@ func hasInflation(folded, w string) bool {
 			words = g
 		}
 	}
-	return slices.ContainsFunc(words, func(x string) bool { return len(termSpans(folded, x)) > 0 })
+	return slices.ContainsFunc(words, func(x string) bool {
+		if inflationSuffixed[x] {
+			return hasKeyword(folded, []string{x})
+		}
+		return len(termSpans(folded, x)) > 0
+	})
 }
 
 // stopProper are capitalised words that are not claims: language and
@@ -278,7 +321,7 @@ var stopProper = map[string]bool{
 	"intern": true, "stajyer": true, "staj": true, "cv": true, "gno": true, "gpa": true, "lisans": true, "bachelor": true, "university": true,
 	"universitesi": true, "hiring": true, "team": true, "manager": true, "recruiter": true, "recruiting": true, "human": true, "resources": true,
 	"talent": true, "department": true, "yetkilisi": true, "insan": true, "kaynaklari": true, "ekibi": true, "yoneticisi": true, "isveren": true, "ekibine": true, "mr": true, "ms": true, "mrs": true, "sn": true, "bay": true, "bayan": true, "ik": true, "hr": true, "ceo": false,
-	"yetkili": true, "yetkililer": true, "ilgili": true, "ilgililer": true, "departmani": true, "mudurlugu": true, "birimi": true, "sir": true, "madam": true, "committee": true,
+	"yetkili": true, "yetkililer": true, "yetkilileri": true, "ilgili": true, "ilgililer": true, "departmani": true, "mudurlugu": true, "birimi": true, "sir": true, "madam": true, "committee": true,
 }
 
 // ---- numbers ---------------------------------------------------------
@@ -454,7 +497,7 @@ var (
 	// "3PL", "2FA", "1on1" and "2nd" are no quantities; "50TL" is one.
 	reNameSuffix   = regexp.MustCompile(`^(?:\p{Lu}{2,3}|on|st|nd|rd|th)$`)
 	reUnit         = regexp.MustCompile(`(?i)^(?:tl|try|usd|eur|gbp|kg|gr|mg|lt|ml|km|cm|mm|m2|gb|mb|tb|kb|ms|sn|dk|kw|kwh|mw|db|hz|khz|mhz|ghz|adet|bin|milyon)$`)
-	reDigitSuffix  = regexp.MustCompile(`(\d)['’]\p{L}+`) // "2024'ten"
+	reNameEnding   = regexp.MustCompile(`([\p{L}\d])['’]\p{L}+`) // "2024'ten", "Bilkent'ten"
 	reGluedUnit    = regexp.MustCompile(`(^|[\s(~+-])(\d[\d.,]*)(\p{L}{2,})`)
 	reYuzde        = regexp.MustCompile(`(?i)\by[üu]zde\s+(\d)`)
 	rePercent      = regexp.MustCompile(`(?i)(\d)\s*(?:percent|per cent)\b`)
@@ -481,7 +524,7 @@ func percentSigns(s string) string {
 // letters ("C++98", "HTTP/1.1", "3D", "S3") are part of a name, not a claim.
 func numbersIn(s string) []number {
 	out, rest := digitNumbers(s)
-	words, _ := wordNumbers(reDigitSuffix.ReplaceAllString(rest, "$1"))
+	words, _ := wordNumbers(reNameEnding.ReplaceAllString(rest, "$1"))
 	return append(out, words...)
 }
 
@@ -743,6 +786,7 @@ type word struct {
 	text          string
 	proper        bool // capitalised or all-caps (>= 2 letters), not a number
 	acronym       bool
+	suffixed      bool // "Google'da": in Turkish only names take the apostrophe
 	sentenceStart bool
 }
 
@@ -771,6 +815,7 @@ func tokenize(s string) []word {
 			if letters > 0 && unicode.IsUpper(rs[i]) {
 				w.proper = true
 				w.acronym = letters >= 2 && upper == letters
+				w.suffixed = turkishSuffix(rs[j:])
 			}
 			out = append(out, w)
 			start = false
@@ -788,6 +833,23 @@ func tokenize(s string) []word {
 		i++
 	}
 	return out
+}
+
+// turkishSuffix reports whether rest, the text behind a word, starts with an
+// apostrophe and a suffix that is not an English one ("It's", "We've").
+func turkishSuffix(rest []rune) bool {
+	if len(rest) < 2 || rest[0] != '\'' && rest[0] != '’' {
+		return false
+	}
+	n := 1
+	for n < len(rest) && unicode.IsLower(rest[n]) {
+		n++
+	}
+	switch string(rest[1:n]) {
+	case "", "s", "t", "d", "m", "re", "ve", "ll":
+		return false
+	}
+	return true
 }
 
 // stem shortens a folded word to 5 runes so Turkish suffixes and English

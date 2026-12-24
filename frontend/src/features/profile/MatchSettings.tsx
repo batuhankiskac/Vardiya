@@ -101,7 +101,7 @@ export function MatchSettings({ active }: { active: boolean }) {
 
   if (!s || !scoringText) return <div className="text-[12px] text-muted">{msg || t("common.loading")}</div>;
 
-  const num = (v: string, fallback: number) => (v === "" || Number.isNaN(Number(v)) ? fallback : Number(v));
+  const num = (v: string, fallback: number) => (v === "" || Number.isNaN(Number(v)) ? fallback : Math.round(Number(v)));
   const setScoring = (key: keyof Scoring, value: string) => setScoringText({ ...scoringText, [key]: value });
   const resetScoring = () => {
     setScoringText(scoringToText(defaultScoring));

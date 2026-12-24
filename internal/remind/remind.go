@@ -170,8 +170,19 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		byID[j.ID] = j
 	}
 	for _, it := range tracker.Items(jobs) {
-		at := model.ParseTime(it.At)
-		if at.IsZero() || !at.After(now) {
+		at := tracker.ItemTime(it, now.Location())
+		if at.IsZero() {
+			continue
+		}
+		// Midnight is a date without a time (the date pickers start with it): the
+		// whole day counts, as in the calendar export and the Takip screen.
+		y, m, d := at.Date()
+		dateOnly := at.Equal(time.Date(y, m, d, 0, 0, 0, 0, now.Location()))
+		end := at
+		if dateOnly {
+			end = time.Date(y, m, d+1, 0, 0, 0, 0, now.Location())
+		}
+		if !end.After(now) {
 			continue
 		}
 		var kind Kind
@@ -190,12 +201,26 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		if !ok {
 			continue
 		}
-		when := i18n.ShortDateTime(lang, at.In(now.Location()))
+		when := i18n.ShortDateTime(lang, at)
+		if it.Kind == "deadline" && model.IsEndOfDay(model.ParseTime(it.At)) { // a date only
+			when = strings.TrimSuffix(when, at.Format(" 15:04"))
+		}
+		title := i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now)))
+		if dateOnly {
+			when = strings.TrimSuffix(when, " 00:00")
+			if at.After(now) {
+				lead = max(lead, 24*time.Hour) // the last reminder comes on the day itself
+				ny, nm, nd := now.Date()
+				title = i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(time.Date(ny, nm, nd, 0, 0, 0, 0, now.Location())).Round(24*time.Hour))) // whole days, also when the clock changes
+			} else {
+				title = i18n.T(lang, "remind.titleToday", name)
+			}
+		}
 		out = append(out, Candidate{
 			Key:      fmt.Sprintf("remind:%s:%d:%s:%s", kind, it.JobID, it.At, leadText(lead)),
 			Kind:     kind,
 			JobID:    it.JobID,
-			Title:    i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now))),
+			Title:    title,
 			Body:     i18n.T(lang, "remind.body", it.Company, it.Title, when),
 			State:    it.State,
 			JobTitle: it.Title,
@@ -245,7 +270,7 @@ func TodayCount(jobs []model.TrackedJob, now time.Time, cfg Config) int {
 		}
 	}
 	for _, it := range tracker.Items(jobs) {
-		at := model.ParseTime(it.At).In(now.Location())
+		at := tracker.ItemTime(it, now.Location())
 		if ay, am, ad := at.Date(); ay == y && am == m && ad == d {
 			n++
 		}

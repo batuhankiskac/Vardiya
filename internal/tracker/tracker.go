@@ -21,6 +21,18 @@ import (
 // DeadlineWindow is how far ahead deadlines trigger a notification.
 const DeadlineWindow = 48 * time.Hour
 
+// ItemTime is the time of an entry on the clock of loc (zero when unreadable).
+func ItemTime(it model.DeadlineItem, loc *time.Location) time.Time {
+	at := model.ParseTime(it.At)
+	switch {
+	case at.IsZero():
+		return at
+	case it.Kind == "deadline":
+		return model.DeadlineIn(at, loc)
+	}
+	return at.In(loc)
+}
+
 // dayStart returns local midnight of t's calendar day.
 func dayStart(t time.Time) time.Time {
 	y, m, d := t.Date()
@@ -60,11 +72,11 @@ func Group(items []model.DeadlineItem, now time.Time) model.DeadlineGroups {
 	g := model.DeadlineGroups{Overdue: []model.DeadlineItem{}, Today: []model.DeadlineItem{}, Week: []model.DeadlineItem{}, Later: []model.DeadlineItem{}}
 	today := dayStart(now)
 	for _, it := range items {
-		at := model.ParseTime(it.At)
+		at := ItemTime(it, now.Location())
 		if at.IsZero() {
 			continue
 		}
-		days := int(dayStart(at.In(now.Location())).Sub(today).Round(24*time.Hour) / (24 * time.Hour))
+		days := int(dayStart(at).Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 		switch {
 		case days < 0:
 			g.Overdue = append(g.Overdue, it)
@@ -102,7 +114,7 @@ func Due(items []model.DeadlineItem, now time.Time) []Notice {
 	var out []Notice
 	today := dayStart(now)
 	for _, it := range items {
-		at := model.ParseTime(it.At)
+		at := ItemTime(it, now.Location())
 		if at.IsZero() {
 			continue
 		}
@@ -112,15 +124,15 @@ func Due(items []model.DeadlineItem, now time.Time) []Notice {
 				out = append(out, Notice{
 					Key:   fmt.Sprintf("deadline:%d:%s", it.JobID, it.At),
 					Title: i18n.L("tracker.deadlineApproaching"),
-					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.In(now.Location()).Format("2 Jan 15:04")),
+					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.Format("2 Jan 15:04")),
 				})
 			}
 		case "action":
-			if dayStart(at.In(now.Location())).Equal(today) {
+			if dayStart(at).Equal(today) {
 				out = append(out, Notice{
 					Key:   fmt.Sprintf("action:%d:%s", it.JobID, it.At),
 					Title: i18n.L("tracker.todayLabel", it.Label),
-					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.In(now.Location()).Format("15:04")),
+					Body:  fmt.Sprintf("%s · %s (%s)", it.Company, it.Title, at.Format("15:04")),
 				})
 			}
 		}

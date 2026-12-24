@@ -1,0 +1,202 @@
+# Invented mails, "expected|subject|text" with \n for a line break. No line may
+# get a wrong outcome; the ones listed as missed in the test are not here.
+rejected|Hemşire başvurunuz hakkında|Sayın Adayımız,\n\nHastanemizin yoğun bakım hemşireliği pozisyonuna göstermiş olduğunuz ilgiye teşekkür ederiz. Yapılan değerlendirme sonucunda başvurunuz olumlu değerlendirilememiştir. Özgeçmişiniz veri tabanımızda saklanacaktır.\n\nKariyerinizde başarılar dileriz.
+none|Mülakat sonrası|Merhaba Ayşe Hanım,\n\nDünkü mülakat için teşekkür ederiz. Değerlendirme sürecimiz devam ediyor, bir hafta içinde size dönüş yapacağız.\n\nİyi günler
+interview|Görüşme daveti|Merhaba,\n\nAşçıbaşı pozisyonu için yaptığınız başvuruyu inceledik. Sizi perşembe günü saat 14.00'te otelimizde mülakata davet ediyoruz. Gelirken sağlık raporunuzu getirmeyi unutmayınız.\n\nSaygılarımızla
+none|Interview reminder|Hi,\n\nThis is a reminder of your interview tomorrow at 10:00 with our operations team. Please bring a photo ID and your driving licence.
+interview|Your application for HGV Driver|Hi Tom,\n\nThanks for applying. We'd like to invite you to an interview at our depot on Tuesday at 9am. Unfortunately there is no parking on site, so please allow extra time.\n\nKind regards
+rejected|Your application for Staff Nurse|Dear applicant,\n\nThank you for your interest in the Staff Nurse position. We received a high number of applications and on this occasion you have not been shortlisted. Due to the volume of applications we are unable to provide individual feedback.
+received|Başvurunuz alındı|Merhaba,\n\nMuhasebe Uzmanı pozisyonuna yaptığınız başvuru bize ulaştı. Başvurunuz İK ekibimiz tarafından incelenecek olup uygun görülmesi halinde mülakat için sizinle iletişime geçilecektir. İki hafta içinde dönüş yapılmaması durumunda başvurunuzun olumsuz sonuçlandığını kabul edebilirsiniz.
+received|We received your application|Hello,\n\nThank you for applying for the Sales Associate role. If you do not hear from us within 14 days, please assume that your application has been unsuccessful.
+none|Your application|Hello,\n\nIf you have not heard from us by 30 June, please assume you have not been successful on this occasion. Please do not reply to this mailbox.
+offer|İş teklifi|Merhaba Mehmet Bey,\n\nGörüşmelerimiz sonucunda sizi ekibimizde görmek istiyoruz. Satış Temsilcisi pozisyonu için iş teklifimizi ekte bulabilirsiniz. Teklifi cuma gününe kadar imzalayıp göndermenizi rica ederiz.
+offer|Offer - Primary School Teacher|Dear Ms Lane,\n\nFollowing your interview on Monday, I am delighted to offer you the position of Year 3 Teacher, starting in September. This offer is subject to satisfactory references and a DBS check. If these are not received, the offer may be withdrawn.
+none|References|Dear Ms Lane,\n\nWe have not received your second reference. Your start date cannot be confirmed until all references are in.
+rejected|Update on your application|Hi Sara,\n\nThank you for taking the time to interview with us for the Accountant position. It was a difficult decision, but we have chosen to go with another candidate whose experience more closely matches our needs. We wish you the best.
+rejected|Başvuru süreciniz hakkında|Merhaba,\n\nŞoför pozisyonu için yaptığımız görüşme için teşekkür ederiz. Bu pozisyon için başka bir adayla anlaştık. İleride açılacak pozisyonlar için sizi tekrar aramak isteriz.
+none|Mülakat tarihi|Merhaba,\n\nCuma günü saat 11.00'deki mülakatınız pazartesi 11.00'e alınmıştır. Uygun değilseniz lütfen bildiriniz.
+none|Your interview with us|Hi,\n\nThank you for coming in for an interview yesterday. We are still interviewing other candidates this week and hope to make a decision by Friday.
+none|Interview confirmation|Hi Jack,\n\nThank you for confirming. We look forward to seeing you. If you can't make it, please call reception and we will offer you another interview slot.
+received|Application received: Warehouse Operative|Hi,\n\nWe've received your application for Warehouse Operative. What happens next? Our recruiters review every application. If your experience is a good fit, we'll call you to arrange a phone interview. If the role is no longer available or you're not selected, we'll let you know by email.
+received|Teşekkürler|Merhaba,\n\nBaşvurunuz için teşekkür ederiz. Yoğunluk nedeniyle sadece uygun bulunan adaylarla iletişime geçilecektir.
+rejected|Başvurunuz hk.|Değerli Adayımız,\n\nÖğretmen kadrosu için yaptığınız başvuru titizlikle incelenmiş, ancak bu aşamada sizinle devam edemeyeceğimizi üzülerek bildiririz.
+none|Belgeleriniz|Merhaba,\n\nİşe giriş evraklarınızdan sağlık raporu eksik. Rapor gelmeden sözleşmeniz hazırlanamıyor maalesef. En kısa sürede iletmenizi rica ederiz.
+none|Eksik evrak|Merhaba,\n\nBaşvurunuzda diploma fotokopisi maalesef eksik. Bugün gönderirseniz başvurunuzu değerlendirmeye alacağız.
+none|Missing document|Hi,\n\nUnfortunately the CV you attached to your application could not be opened. Could you please send it again as a PDF?
+none|CV'niz açılmadı|Merhaba,\n\nBaşvurunuza eklediğiniz özgeçmiş dosyası maalesef açılmıyor. PDF olarak tekrar gönderebilir misiniz?
+none|Out of office: Application|Thank you for your message. Unfortunately I am out of the office until 5 January with no access to email. For urgent questions about applications please contact hr@acme.com.
+none|Otomatik yanıt: Başvuru|Merhaba,\n\nYıllık izindeyim, 5 Ocak'ta döneceğim. İzin süresince maalesef e-postalarınıza yanıt veremeyeceğim. Başvurularla ilgili acil konular için ik@acme.com adresine yazabilirsiniz.
+none|Interview location|Hi Elif,\n\nHere is the map for your interview on Monday. Unfortunately the lift is out of order, so please use the stairs.
+none|Interview details|Hi Ben,\n\nPlease find the agenda for your interview attached. Unfortunately our CFO cannot join, so you will meet the finance manager instead.
+none|Mülakat|Merhaba,\n\nBugünkü mülakata maalesef katılamadınız. Yeni bir tarih belirlemek ister misiniz?
+none|Missed interview|Hi,\n\nUnfortunately we missed you at today's interview. Please let us know if you are still interested in the position.
+none|Salary question|Hi Ben,\n\nThanks for your question. Unfortunately we cannot discuss salary before the first interview.
+none|Maaş|Merhaba,\n\nMaaş aralığını maalesef mülakat öncesinde paylaşamıyoruz.
+none|Sorunuz hakkında|Merhaba,\n\nBu pozisyon maalesef uzaktan çalışmaya uygun değil, vardiyalı ve sahada bir iştir. Yine de başvurunuza devam etmek isterseniz bize bildirin.
+none|Your question about the role|Hi,\n\nUnfortunately this position is not remote. Would you still like to be considered?
+none|Position details|Hi Anna,\n\nThanks for your questions. The position has not been filled yet and we are still accepting applications.
+none|Application status|Hi Anna,\n\nYour application has not been rejected; it is still under review.
+none|Your application status|Dear candidate,\n\nWe are sorry for the delay. No decision has been made on your application yet.
+none|Survey|Hi,\n\nYou recently interviewed with us for the position of Cashier. Tell us about your experience in a 2 minute survey. We're sorry if things didn't work out this time.
+none|Aday deneyimi anketi|Merhaba,\n\nBaşvuru sürecinize dair görüşlerinizi almak isteriz. Kısa anketimizi doldurmanızı rica ederiz. Sonucu olumsuz olan adaylarımızın görüşleri de bizim için değerlidir.
+none|New message from recruiter|Hi,\n\nI came across your profile and I have an opportunity for a Site Engineer with a client in Ankara. They offer a competitive salary and a company car. Would you be interested in a chat?
+none|Yeni fırsat|Merhaba,\n\nProfilinizi inceledim. Bir müşterimiz için İnşaat Mühendisi arıyoruz. Pozisyon rekabetçi maaş ve araç teklif etmektedir. İlgilenirseniz özgeçmişinizi iletebilir misiniz?
+offer|Welcome aboard|Hi Chris,\n\nWe are thrilled to offer you the role of Electrician at our Leeds branch at £34,000 per year. Your contract is attached. Please sign and return it by Friday, otherwise the position will be offered to another candidate.
+rejected|Your interview|Hi Chris,\n\nThank you for coming in last week. We really enjoyed meeting you, but we've decided to offer the position to someone with more site experience. We'll keep your details.
+rejected|Sonuç|Merhaba Can Bey,\n\nGörüşmemiz çok keyifliydi ancak daha deneyimli bir adaya teklif yapmaya karar verdik. Size kariyerinizde başarılar dileriz.
+none|Interview cancelled|Hi,\n\nUnfortunately our interview on Monday has to be cancelled because the manager is ill. We will send you a new date.
+none|Assessment|Hi,\n\nAs the next step we ask you to complete an online numeracy test. Only candidates who pass will be invited to an interview.
+none|Test aşaması|Merhaba,\n\nBir sonraki adım olarak yabancı dil sınavını tamamlamanızı rica ederiz. Sınavı geçen adaylar mülakata davet edilecektir.
+rejected|Test sonucu|Merhaba,\n\nYabancı dil sınavı sonucunuz maalesef yeterli bulunmamıştır, bu nedenle başvuru sürecinizi sonlandırıyoruz.
+none|Reschedule request|Hi,\n\nNo problem at all. Can we move your interview to Wednesday at 2pm? Unfortunately Tuesday is fully booked.
+none|Application form|Hi,\n\nTo complete your application, please fill in the form. We cannot proceed with your application without your right to work documents.
+none|Çalışma izni|Merhaba,\n\nÇalışma izniniz olmadan başvurunuzu değerlendirmeye alamıyoruz. Belgeyi iletebilir misiniz?
+none|Data protection|Hi,\n\nYour application data will be deleted in 30 days. If you would like us to keep it for future positions, please click the button. If we don't hear from you, we will not be able to consider you for other roles.
+none|KVKK bilgilendirme|Sayın Aday,\n\nBaşvuru sırasında paylaştığınız kişisel verileriniz 6 ay sonra silinecektir. Verilerinizin silinmesini isterseniz talebiniz reddedilmeden 30 gün içinde yerine getirilir.
+none|Password reset|Hello,\n\nWe received a request to reset the password of your candidate account. If you did not make this request, ignore this email. Your application is not affected.
+none|Complete your application|Hi,\n\nYou started an application for Barista but did not finish it. The position closes on Friday, so don't miss out!
+none|Re: Question|Hi,\n\nYes, the job offer you mentioned from the other company sounds good. Take the time you need; we hope to finish our process next week.
+none|Re: Update|Hi Deniz,\n\nCongratulations on your other job offer! We understand you are withdrawing.
+none|Re: Çekilme|Merhaba Deniz Bey,\n\nBaşka bir iş teklifini kabul ettiğinizi öğrendik, başvurunuzu bu nedenle kapatıyoruz. Yolunuz açık olsun.
+none|Great to meet you|Hi Maya,\n\nIt was great to meet you. The next stage is a call with the CEO, and after that we make an offer to one candidate. I'll be in touch by Friday.
+none|Update|Hi Maya,\n\nQuick update: we have made an offer to our first choice and are waiting for the answer. You are still in the running.
+none|Durum|Merhaba,\n\nİlk tercihimiz olan adaya teklif yaptık, yanıtını bekliyoruz. Sizi de yedek listede tutuyoruz.
+interview|Mülakat daveti - Temizlik Görevlisi|Merhaba,\n\nSizi 12 Mart Çarşamba 10.00'da mülakata bekliyoruz. Gelmemeniz durumunda başvurunuz olumsuz değerlendirilecektir.
+none|Yedek aday|Merhaba,\n\nMülakat sonucunda yedek listeye alındınız. Asıl adayın vazgeçmesi durumunda size teklif yapılacaktır.
+rejected|Senior Nurse role|Hi Jo,\n\nUnfortunately you don't have the ICU experience we need for this role, so I won't be taking your application forward.
+rejected|Your application|Hi Jo,\n\nThank you for your interest in the Delivery Driver job. Unfortunately, your licence does not cover the category we require for this position.
+none|Vacancy closed|Hi,\n\nThe vacancy you asked about, Delivery Driver (Bristol), has been filled, but we have the same role open in Bath. Would you like us to transfer your application?
+interview|Bakery assistant|Hi Jo,\n\nThe morning shift has been filled but we would like to invite you to an interview for the evening shift. Does Monday at 5pm suit you?
+none|Newsletter|Career tips for candidates: how to negotiate a job offer. What to do when your application is rejected. Join our webinar on Thursday.
+none|Kariyer bülteni|Bu ayki yazılar: İş teklifi nasıl değerlendirilir? Başvurunuz reddedildiğinde ne yapmalısınız? Mülakata davet edildiğinizde nasıl hazırlanmalısınız?
+none|Ödeme makbuzu|Sayın müşterimiz, Haziran ayı fatura ödemeniz alınmıştır. Yeni internet teklifimizi incelemek için tıklayınız.
+none|Fiyat teklifi|Merhaba,\n\nTalep ettiğiniz klima montajı için fiyat teklifimiz ektedir. Teklif 15 gün geçerlidir.
+none|Your quote|Hello,\n\nWe are pleased to offer you 20% off your next booking. The formal offer is attached.
+none|Randevunuz|Sayın hastamız, 14 Mart saat 10.00 randevunuz maalesef doktorumuzun izni nedeniyle ertelenmiştir.
+none|Loan application|Dear customer,\n\nUnfortunately your loan application has been declined. You can apply again in 3 months.
+offer|Teklif mektubu|Sayın Kaya,\n\nMakine Mühendisi pozisyonu için sizinle çalışmaktan mutluluk duyacağız. Aylık net 65.000 TL maaş ile iş teklifimiz ektedir. Maalesef lojman imkânımız bulunmamaktadır.
+rejected|Kurum içi atama|Merhaba,\n\nİlgili kadroya kurum içinden atama yapılmıştır. Başvurunuz için teşekkür eder, ilginize teşekkür ederiz. Maalesef bu kadro için sürecinize devam edemiyoruz.
+none|Interview feedback|Hi Kim,\n\nThanks for your patience. The panel is still discussing. We are not rejecting you, we just need another week.
+none|Second interview|Hi Kim,\n\nWe're not yet able to confirm your second interview because the director is travelling. More news on Monday.
+none|Application for hospital volunteer|Hi,\n\nUnfortunately we can't tell you yet whether you have been selected. Interviews continue until 20 May.
+rejected|Outcome of your application|Dear Ms Ortiz,\n\nThank you for applying for the Dental Nurse vacancy. Unfortunately, on this occasion, other candidates more closely matched the person specification.\n\nBest wishes
+rejected|Başvurunuz hakkında|Merhaba Zeynep Hanım,\n\nKasiyer ilanımıza gösterdiğiniz ilgi için teşekkür ederiz. Maalesef şu an için aradığımız profille eşleşmediniz. İyi günler dileriz.
+rejected|Re: Başvuru|Merhaba,\n\nMaalesef eleman alımımızı tamamladık, ilginiz için teşekkürler.
+rejected|Your application|Hello,\n\nUnfortunately, we have received more suitable applications than we can take forward, and yours has not made it to the next stage.
+none|Your visit|Hi Sam,\n\nThe interview will take about an hour. Unfortunately we can't reimburse travel costs.
+interview|Invitation to interview - Accounts Assistant|Dear Sam,\n\nWe would like to invite you to an interview on 4 May at 11:00. Unfortunately, we are unable to reimburse travel costs. If you no longer wish to be considered, please let us know.
+none|Mülakat adresi|Merhaba,\n\nMülakat adresimiz değişti: Atatürk Cad. No 5. Maalesef eski binamız tadilatta.
+none|Your interview|Hi,\n\nUnfortunately our HR manager is ill, so your interview on Friday will be led by the shift supervisor instead. Same time, same place.
+none|Mülakatınız|Merhaba,\n\nMaalesef müdürümüz hastalandı, cuma günkü mülakatınızı vardiya amirimiz yapacak. Saat aynı.
+none|System maintenance|Dear candidates,\n\nUnfortunately our careers portal is down for maintenance this weekend. You can continue your application on Monday.
+none|Kariyer portalı|Değerli Adaylar,\n\nKariyer portalımız bakım nedeniyle maalesef hafta sonu kullanılamayacaktır. Başvurunuza pazartesi devam edebilirsiniz.
+none|Question about your application|Hi Omar,\n\nWe're reviewing your application for School Bus Driver. Unfortunately we couldn't find your licence number in the form. What is it?
+none|Başvurunuz hakkında soru|Merhaba,\n\nBaşvurunuzu inceliyoruz ancak ehliyet sınıfınızı maalesef göremedik. Hangi sınıf ehliyetiniz var?
+none|Reference|Hi Omar,\n\nUnfortunately your former employer has not answered our reference request yet. Could you give us another contact? The position is still yours.
+none|Contract|Hi Omar,\n\nUnfortunately there was a typo in the contract for your new position. A corrected version is attached.
+none|Sözleşmenizdeki hata|Merhaba,\n\nYeni pozisyonunuzla ilgili sözleşmede maalesef bir yazım hatası yapılmış. Düzeltilmiş hali ektedir.
+none|Working hours|Hi,\n\nTo answer your question: unfortunately the position includes weekend shifts. Is that a problem for you?
+none|Çalışma saatleri|Merhaba,\n\nPozisyonumuzda maalesef hafta sonu çalışması da bulunuyor. Sizin için uygun mu?
+none|Ücret beklentisi|Merhaba,\n\nÜcret beklentiniz maalesef bu pozisyon için ayırdığımız bütçenin üzerinde. 40.000 TL net sizin için uygun olur mu?
+none|Salary expectation|Hi,\n\nUnfortunately your salary expectation is above the budget for this position. Would £28,000 work for you?
+interview|Second round|Hi Lena,\n\nThe panel really liked you. We would like to invite you to a second interview with the headteacher on 3 June. Other candidates will be interviewed the same day and we'll make our decision that evening.
+offer|Congratulations!|Dear Lena,\n\nCongratulations! After interviewing many candidates, we have decided to offer you the Chemistry Teacher position. Unfortunately we could not match your salary request in full; the attached offer states M3.
+offer|İş teklifi - Hemşire|Sayın Lena Hanım,\n\nHastanemizde servis hemşiresi olarak görev almanız için iş teklifimizi sunmaktan memnuniyet duyarız. 3 gün içinde dönüş yapmamanız halinde teklifimiz geçersiz sayılacaktır.
+offer|Offer|Hi Pat,\n\nWe'd like to offer you the job of night porter. Please answer by Monday, or we will have to offer the job to another applicant.
+offer|Offer|Hi Pat,\n\nWe are happy to offer you the position of Nail Technician. If you decline, the position will be offered to the next candidate on our list.
+none|Welcome!|Hi Pat,\n\nWelcome to the team! We have closed the vacancy and are not accepting other applications. Your first shift is Monday 7am.
+rejected|Position update|Dear all,\n\nThe position of Lab Technician has been cancelled due to budget cuts. We thank all applicants for their interest.
+none|Position reopened|Dear applicant,\n\nThe Lab Technician position was filled last year, but it is open again. Would you like to apply?
+none|Two roles|Hi Nina,\n\nYou applied for two roles. The Receptionist role has been filled. Your application for Office Assistant is still in progress.
+rejected|İşe alım|Merhaba Nina Hanım,\n\nMülakat performansınız çok iyiydi, fakat bu pozisyonda başka bir arkadaşımızla devam etme kararı aldık.
+none|Re: Başvurum|Merhaba,\n\nHayır, başvurunuz reddedilmedi. Değerlendirme devam ediyor.
+none|Durum|Merhaba,\n\nBaşvurunuz henüz sonuçlanmadı. Olumlu ya da olumsuz mutlaka dönüş yapacağız.
+none|Süreç hakkında|Merhaba,\n\nMülakatlar bu hafta tamamlanacak. Sonucunuz olumlu da olsa olumsuz da olsa size bilgi vereceğiz.
+received|Application confirmation|Dear Nina,\n\nYour application has been received. Please note that late or incomplete applications will be rejected.
+none|How we hire|Dear Nina,\n\nBefore you apply: applications without a cover letter are rejected automatically. Our next intake opens in May.
+none|Application deadline|Dear Nina,\n\nThe deadline for the trainee programme is Sunday. Late applications will not be considered.
+none|Pending: right to work|Dear Nina,\n\nYour application is on hold. Without a valid visa we cannot proceed. Please upload it in the portal.
+rejected|Sonuç bildirimi|Sayın Aday,\n\nBüro personeli alımı sözlü sınavı sonucunda asıl listede yer alamadınız. Sonuçlara 5 gün içinde itiraz edebilirsiniz.
+none|Sınav giriş belgesi|Sayın Aday,\n\nSözlü sınav giriş belgeniz ektedir. Belgesi olmayan adaylar sınava alınmayacaktır.
+none|Kredi başvurunuz|Sayın müşterimiz, ihtiyaç kredisi başvurunuz maalesef olumsuz sonuçlanmıştır.
+none|Size özel teklif|Sayın müşterimiz, size özel %1,99 faizli ihtiyaç kredisi teklifimiz hazır!
+none|New tariff|Dear customer, we are pleased to offer you a new contract with 50GB. The offer is valid until Sunday.
+none|Your order|Hi, unfortunately one item of your order is out of stock. Your application for a refund is in process.
+none|Talent pool|Hi Nina,\n\nYou are in our talent pool. We have new positions for you: Receptionist, Office Assistant. If you're not interested, you can unsubscribe.
+rejected|Teklif|Merhaba,\n\nTüm finalistlerle görüştük ve teklifimizi bir başka adaya sunma kararı aldık. Emeğiniz için teşekkür ederiz.
+none|Offer discussion|Hi Pat,\n\nWe know you're considering another job offer. We're still finalising our decision and will let you know by Wednesday.
+offer|Our offer|Hi Pat,\n\nWe know you have another job offer, but we'd love to offer you the Head Chef position at £42k.
+none|Teklif|Merhaba,\n\nBaşka bir firmadan teklif aldığınızı ilettiniz. Sürecimizi hızlandırıp cuma günü size dönüş yapacağız.
+offer|Teklifimiz|Merhaba,\n\nBaşka bir firmadan teklif aldığınızı biliyoruz. Size aylık net 70.000 TL ile şantiye şefi pozisyonunu teklif ediyoruz.
+rejected|Re: Hostes ilanı|Merhaba, boyunuz ilanda belirttiğimiz kriterlere maalesef uymuyor. Teşekkürler.
+rejected|Your application was not successful|Hi,\n\nThank you for your interest in the Lifeguard role. Could you please complete our short feedback form?
+rejected|Your application for Paralegal|Dear Ana,\n\nWe appreciate your interest in the Paralegal position. Unfortunately, your background is not what we are looking for at the moment.\n\nWith best wishes
+rejected|Başvurunuz|Sayın Ana,\n\nEczane teknisyeni başvurunuz için teşekkürler. Maalesef bu aşamada olumlu bir yanıt veremiyoruz.
+none|Interview room|Hi Ana,\n\nUnfortunately room 3 is being painted, so your interview will take place in room 5.
+none|Late reply|Hi Ana,\n\nUnfortunately I only saw your email about the position now. Yes, the job is part time. Best, Tom
+none|Geç yanıt|Merhaba,\n\nBaşvurunuzla ilgili mailinizi maalesef yeni gördüm. İlgili arkadaşa ilettim, size dönecektir.
+none|Portal|Merhaba,\n\nBaşvuru formunuz sistem hatası nedeniyle maalesef bize eksik ulaştı. Formu yeniden doldurmanızı rica ederiz.
+none|System error|Hi,\n\nUnfortunately, due to a technical error your application was not saved. Please submit it again using the link below.
+none|Panel date|Dear applicant,\n\nUnfortunately the interview panel for this position will not sit until after Easter. We will write to you with a date.
+none|Belge talebi|Merhaba,\n\nAday dosyanızda adli sicil kaydınız maalesef bulunmuyor. Pazartesi gününe kadar iletmenizi rica ederiz.
+none|Bilgi|Merhaba,\n\nMaalesef başvurunuzla ilgili değerlendirme sürecimiz planladığımızdan uzun sürüyor. Anlayışınız için teşekkürler.
+none|Duyuru|Sayın Adaylar,\n\nÖğretmen alımı mülakat sonuçlarının açıklanması maalesef ileri bir tarihe kalmıştır.
+none|Relocation|Hi,\n\nYou asked about relocation: unfortunately we don't provide it for this role. Everything else about your application is on track.
+none|Benefits|Hi,\n\nUnfortunately there is no company car with this position, but we do pay mileage. We'll be in touch about next steps.
+none|Yan haklar|Merhaba,\n\nBu pozisyonda maalesef servis bulunmuyor, ancak yol ücreti karşılanıyor. Bir sonraki adım için sizi arayacağız.
+rejected|Your application|Hi,\n\nUnfortunately, after reviewing your CV, we don't think this role would be a good match. Best of luck!
+rejected|Application - Teaching Assistant|Dear Kim,\n\nUnfortunately you have been unsuccessful in your application. We will keep your details for six months.
+interview|Mülakata davetlisiniz|Merhaba Kim,\n\nGüvenlik görevlisi başvurunuz olumlu değerlendirildi, sizi mülakata davet ediyoruz: 3 Nisan 13.30. Maalesef tarih değişikliği yapamıyoruz.
+interview|Interview invitation - Welder|Hi Kim,\n\nYou are invited to an interview on 3 April at 13:30, Gate 2. Unfortunately we cannot change the date. Will you be able to come?
+offer|Job offer - Welder|Hi Kim,\n\nWe are delighted to offer you the position of Welder. Unfortunately we can't provide accommodation. Does a start date of 1 May work for you?
+offer|İş teklifimiz|Merhaba Kim,\n\nTeknisyen pozisyonu için size aylık 48.000 TL net maaş teklif ediyoruz. Teklifimizi kabul etmemeniz halinde kadro yedek adaya önerilecektir. Uygun mudur?
+none|Yedek liste|Merhaba,\n\nPozisyonu ilk sıradaki adayımıza önerdik. Kabul etmezse size döneceğiz.
+none|Runner-up|Hi Kim,\n\nWe have offered the job to our preferred candidate and expect an answer on Friday. You are our second choice, so please bear with us.
+none|Kiralama|Sayın müşterimiz, araç kiralama teklifiniz hazır. Rezervasyonunuzu tamamlayın.
+none|Kart|Kredi kartı başvurunuz reddedilmiştir. Detaylar mobil uygulamada.
+none|Insurance|Dear policyholder, we would like to offer you a new contract with a lower premium. The formal offer is attached.
+none|Refund|Hi,\n\nWe are happy to offer you a refund for your order #221. It will be paid in 5 days.
+rejected|Application update|Hi Lou,\n\nThis is to let you know that your application for Bus Driver has been rejected.\n\nIf you have questions about why, reply to this mail.
+none|Application rules|Hi Lou,\n\nIf your documents are incomplete your application may be rejected.
+none|Your documents|Hi Lou,\n\nYour photo was rejected because it is too dark. Please upload a new one to continue your application.
+none|Fotoğraf|Merhaba,\n\nYüklediğiniz fotoğraf reddedildi. Başvurunuza devam etmek için yeni fotoğraf yükleyiniz.
+none|Reschedule|Hi Lou,\n\nThe proposed time was rejected by our calendar system. Can we do your interview at 4pm instead?
+none|Trial shift|Hi Lou,\n\nWe'd like to offer you a trial shift on Saturday for the barista position. 4 hours, paid.
+interview|Deneme günü|Merhaba,\n\nSizi cumartesi günü mülakat ve deneme çalışması için restoranımıza davet ediyoruz.
+none|Sigorta girişi|Merhaba,\n\nSigorta girişiniz yapıldı. Maalesef kartınız henüz basılmadı, pozisyon kartınızı pazartesi alabilirsiniz.
+none|Fwd: offer|Hi,\n\nI forwarded your question about the offer to our payroll team.
+none|Your profile was viewed|A recruiter from Acme viewed your profile. Candidates with a premium account get more interview invitations.
+rejected|Your application - Receptionist|Dear Mia,\n\nThank you for coming to see us. Unfortunately we won't be able to take you on this time as we need someone who can start immediately.
+rejected|Başvuru|Merhaba, maalesef yaş kriterimize uymuyorsunuz. Kolay gelsin.
+rejected|Kurye başvurusu|Merhaba, maalesef A2 ehliyetiniz olmadığı için sizi işe alamıyoruz.
+rejected|Research assistant|Dear Dr Roy, I regret to inform you that the committee has selected another applicant.
+rejected|Application 4471|We regret to inform you that your application has not been successful. This mailbox is not monitored.
+rejected|Aday bilgilendirme|Sayın Aday,\n\nYapmış olduğunuz başvuru maalesef olumlu sonuçlanmamıştır. İlginize teşekkür ederiz.\n\nBu e-posta otomatik olarak gönderilmiştir, lütfen yanıtlamayınız.
+rejected|Sonuç|Sayın Aday, sözlü sınav sonucunuz maalesef barajın altında kalmıştır. İyi günler dileriz.
+none|Wrong address|Hi Mia,\n\nUnfortunately I gave you the wrong postcode for the interview. The right one is LS1 4DY.
+none|Yanlış saat|Merhaba,\n\nMülakat saatini maalesef yanlış yazmışım, doğrusu 15.30 olacak.
+none|Keys|Hi Mia,\n\nUnfortunately the person at reception doesn't have your badge for the interview, ask for Tom.
+none|Uniform|Hi Mia,\n\nUnfortunately we don't have your uniform size for the position yet. It will arrive next week.
+none|DBS|Hi Mia,\n\nUnfortunately your DBS certificate has not come back yet, so you cannot start the role on Monday. We'll keep the position for you.
+none|Sağlık raporu|Merhaba,\n\nSağlık raporunuz maalesef henüz onaylanmadı, pozisyona pazartesi başlayamayacaksınız. Yeni tarihi bildireceğiz.
+none|Q|Hi Mia,\n\nUnfortunately I can't tell you who the other candidates are, but there are three of you in the final interview.
+none|Re: feedback|Hi Mia,\n\nUnfortunately I don't have any news on your application yet. The manager decides next week.
+none|Haber|Merhaba,\n\nMaalesef başvurunuzla ilgili henüz bir haberim yok. Müdürümüz haftaya karar verecek.
+none|Status|Hi Mia,\n\nUnfortunately we have not been able to review your application yet because of the holidays.
+none|Status|Hi Mia,\n\nUnfortunately the position is still not approved by finance, so your application is paused. I'll write in January.
+none|Durum|Merhaba,\n\nMaalesef yoğunluktan başvurunuzu henüz değerlendiremedik, bu hafta bakacağız.
+none|Process|Hi Mia,\n\nUnfortunately you can't skip the online test. Everyone who applied for the position takes it.
+none|Test|Merhaba,\n\nMaalesef online testi atlayamazsınız, pozisyona başvuran herkes bu testi çözüyor.
+none|Test link expired|Hi Mia,\n\nUnfortunately you did not complete the online test in time. We have opened it again for 48 hours so you can continue your application.
+none|Test süresi|Merhaba,\n\nMaalesef testi zamanında tamamlamadınız. Başvurunuza devam edebilmeniz için süreyi 2 gün uzattık.
+none|Holiday|Hi Mia,\n\nUnfortunately your annual leave request for June was rejected. Best, HR
+none|Expense claim|Hi Mia,\n\nYour travel claim for the interview was rejected because the receipt is missing.
+none|Interview slot|Hi Mia,\n\nThe slot you picked is not available. Please select another time for your interview.
+none|Mülakat saati|Merhaba,\n\nSeçtiğiniz saat maalesef dolu. Mülakat için başka bir saat seçebilirsiniz.
+interview|Interview|Hi Mia,\n\nUnfortunately Monday is full. We can offer you an interview on Tuesday at 10 or 12 for the cashier position.
+none|Weather|Hi all,\n\nUnfortunately the office is closed today because of snow. All interviews move to tomorrow, same times.
+none|Kar tatili|Merhaba,\n\nKar nedeniyle ofisimiz maalesef bugün kapalı. Mülakatlar yarın aynı saatte yapılacaktır.
+offer|Offer|Dear Mia,\n\nWe are pleased to offer you the post of Ward Sister. Unfortunately you were not our first choice for the day shift, so the post is nights only.
+interview|Mülakat daveti|Merhaba,\n\nMaalesef şube müdürlüğü pozisyonu doldu, ancak sizi müdür yardımcılığı pozisyonu için mülakata davet etmek istiyoruz.
+none|Başvuru|Merhaba,\n\nMaalesef bu ilan bize ait değildir, adımıza açılmış sahte bir ilandır. Başvurunuzu geri çekmenizi öneririz.
+none|Wrong company|Hi Mia,\n\nUnfortunately you have sent your application to the wrong company. We are Acme Ltd in Leeds, not Acme Inc.

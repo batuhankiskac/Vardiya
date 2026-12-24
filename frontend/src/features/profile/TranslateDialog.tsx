@@ -31,11 +31,13 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    setProps(null);
-    setError("");
+    // Closing by accident must not throw the proposals and edits away.
+    setProps((cur) => (cur?.length ? cur : null));
     ProfileService.LabelStatus()
       .then(setStatus)
       .catch((e) => setError(errText(e)));
+    // Cleared on close, not on open: a call that fails while the dialog is closed is told on return.
+    return () => setError("");
   }, [open]);
 
   const propose = () => {
@@ -62,6 +64,7 @@ export function TranslateDialog({ open, onClose, onApplied }: Props) {
           setError(res.error || t("profile.import.invalid"));
           return;
         }
+        setProps(null);
         onApplied(res);
         onClose();
       })

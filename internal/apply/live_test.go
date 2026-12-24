@@ -39,7 +39,7 @@ func TestLiveFlow(t *testing.T) {
 	}
 
 	// 1. labels
-	props, err := profile.ProposeLabels(ctx, mgr, p, "en")
+	props, err := profile.ProposeLabels(ctx, mgr, p, "en", IsBuiltinTech)
 	if err != nil {
 		t.Fatal(err)
 	}

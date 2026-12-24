@@ -15,6 +15,7 @@ import {
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
+import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
@@ -22,10 +23,11 @@ import { RolePicker } from "../../components/RolePicker";
 import { careerStageHints, careerStageLabels, seniorityLabels, seniorityOrder, typeLabels } from "../../lib/labels";
 import { defaultSeniority, type Stage } from "../../lib/stage";
 import { dragStyle, isMac } from "../../lib/platform";
+import { useModalFocus } from "../../lib/modalFocus";
 import { useMatchProgress } from "../../lib/useMatchProgress";
 import { ProviderForm } from "../settings/ProviderForm";
 import { ImportReview, MIN_CV_CHARS } from "../profile/ImportDialog";
-import { TagsInput, TextArea } from "../profile/fields";
+import { Field, TagsInput, TextArea } from "../profile/fields";
 import { fmtNumber, t, tRich, useT, type MessageKey } from "../../i18n";
 
 const steps: MessageKey[] = ["onboarding.steps.welcome", "onboarding.steps.cv", "onboarding.steps.prefs", "onboarding.steps.firstJobs"];
@@ -54,6 +56,9 @@ interface Props {
   onClose: (changed: boolean, landToday?: boolean) => void;
 }
 
+/** What the preferences step edits; the home country is part of the basics. */
+type PrefsDraft = Partial<profile.Preferences> & { country?: string };
+
 /** A step can veto/await "Devam" (e.g. save its form first); false keeps the step. */
 type BeforeNext = () => Promise<boolean>;
 
@@ -74,8 +79,12 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   const [firstActive, setFirstActive] = useState(false);
   const beforeNext = useRef<BeforeNext | null>(null);
   const [advancing, setAdvancing] = useState(false);
+  // Continue during the reading of the CV would leave the step without its result ("Skip" does).
+  const [readingCv, setReadingCv] = useState(false);
   // Preferences picked but not saved yet: going back a step keeps them.
-  const prefsDraft = useRef<Partial<profile.Preferences>>({});
+  const prefsDraft = useRef<PrefsDraft>({});
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(panel, open);
 
   useEffect(() => {
     if (open) {
@@ -116,7 +125,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   };
 
   return (
-    <div className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet">
+    <div ref={panel} tabIndex={-1} className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet focus-visible:shadow-none focus-visible:outline-none">
       <div className={cn("flex shrink-0 items-center justify-between px-5", isMac ? "h-12 pt-3" : "h-10")} style={dragStyle}>
         <div className="text-[15px] font-[750] tracking-tight">{t("onboarding.title")}</div>
         <button
@@ -145,6 +154,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
             <CvStep
               onProviderChanged={() => setChanged(true)}
               onProfileSaved={profileSaved}
+              onBusy={setReadingCv}
               setBeforeNext={(f) => (beforeNext.current = f)}
               onAccepted={() => {
                 profileSaved();
@@ -165,7 +175,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
                 {t("onboarding.skipStep")}
               </Button>
             )}
-            <Button variant="primary" disabled={advancing} onClick={next}>
+            <Button variant="primary" disabled={advancing || readingCv} onClick={next}>
               {advancing && <Loader2 size={13} className="animate-spin" />}
               {step === 0 ? t("onboarding.start") : last ? (firstActive ? t("onboarding.continueInBackground") : t("onboarding.goToday")) : t("common.continue")}
             </Button>
@@ -223,6 +233,8 @@ function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
   const [adding, setAdding] = useState("");
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState("");
+  // Providers added in this setup by preset: another try edits the same one.
+  const added = useRef<Record<string, string>>({});
 
   const load = useCallback(
     () =>
@@ -307,10 +319,11 @@ function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
         <div className="mt-3">
           <ProviderForm
             key={addPreset.id}
-            provider={null}
+            provider={snap.providers?.find((p) => p.id === added.current[addPreset.id]) ?? null}
             preset={addPreset}
             notice={snap.subscriptionNotice}
             onSaved={async (id, test) => {
+              added.current[addPreset.id] = id;
               const s = await load();
               const p = s.providers?.find((x) => x.id === id);
               setAdding("");
@@ -324,7 +337,7 @@ function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
               if (test) setNote(t(test.ok ? "onboarding.provider.ready" : "onboarding.provider.testFailed", { name: p.name, message: test.message }));
               onChanged(test?.ok ?? true);
             }}
-            onDeleted={() => setAdding("")}
+            onDeleted={() => load().then(() => setAdding(""))}
             onCancel={() => setAdding("")}
           />
         </div>
@@ -352,7 +365,7 @@ const MAX_CV_BYTES = 15 * 1024 * 1024;
  * quality provider proposes profile facts with verbatim quotes, and one click
  * accepts them. Without a provider the step first offers a compact setup.
  */
-function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }: { setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void }) {
+function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
   const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
@@ -455,6 +468,12 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }
     }
   };
 
+  const busy = phase === "reading" || phase === "analysing";
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+
   if (phase === "review" && prop) {
     return (
       <div>
@@ -478,8 +497,6 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }
       </div>
     );
   }
-
-  const busy = phase === "reading" || phase === "analysing";
 
   return (
     <div>
@@ -622,9 +639,9 @@ function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted }
  * "Ne arıyorsun?": prefilled from the saved profile (career stage, recent
  * roles, city) where the user has not chosen yet; saved on "Devam".
  */
-function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partial<profile.Preferences> }; setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
+function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: PrefsDraft }; setBeforeNext: (f: BeforeNext | null) => void; onSaved: () => void }) {
   const t = useT();
-  const [prefs, setPrefs] = useState<profile.Preferences | null>(null);
+  const [prefs, setPrefs] = useState<(profile.Preferences & { country: string }) | null>(null);
   // Keys, translated at render so a language switch updates the note.
   const [prefilled, setPrefilled] = useState<MessageKey[]>([]);
   const [msg, setMsg] = useState("");
@@ -632,7 +649,7 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
   useEffect(() => {
     Promise.all([ProfileService.Get(), ProfileService.SuggestPrefs().catch(() => null)])
       .then(([d, sug]) => {
-        const p: profile.Preferences = { ...(d.profile?.preferences ?? ({} as profile.Preferences)) };
+        const p = { ...(d.profile?.preferences ?? ({} as profile.Preferences)), country: d.profile?.basics?.country ?? "" };
         const filled: MessageKey[] = [];
         if (sug) {
           if (!p.careerStage && sug.careerStage) {
@@ -647,6 +664,10 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
           if (!(p.cities ?? []).length && (sug.cities ?? []).length) {
             p.cities = sug.cities;
             filled.push("onboarding.prefs.filledCity");
+          }
+          if (!p.country && sug.country) {
+            p.country = sug.country;
+            filled.push("onboarding.prefs.filledCountry");
           }
         }
         setPrefs({ ...p, ...draft.current });
@@ -665,8 +686,14 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
       try {
         // Re-read so edits made in the previous step are not overwritten.
         const doc = await ProfileService.Get();
-        const p = doc.profile!;
-        p.preferences = { ...p.preferences, ...cur };
+        const p = doc.profile;
+        if (!p) {
+          setMsg(doc.loadError || t("onboarding.saveFailed"));
+          return false;
+        }
+        const { country, ...rest } = cur;
+        p.preferences = { ...p.preferences, ...rest };
+        p.basics = { ...p.basics, country };
         const res = await ProfileService.Save(p);
         if (!res.ok) {
           setMsg(res.error || t("onboarding.saveFailed"));
@@ -684,7 +711,7 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
   }, [setBeforeNext, onSaved, draft]);
 
   if (!prefs) return <div className="text-[13px] text-muted">{msg || t("common.loading")}</div>;
-  const edit = (patch: Partial<profile.Preferences>) => {
+  const edit = (patch: PrefsDraft) => {
     draft.current = { ...draft.current, ...patch };
     setPrefs({ ...prefs, ...patch });
   };
@@ -731,6 +758,9 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: Partia
         <div className="mt-2">
           <Checkbox checked={prefs.remoteOk} onChange={(on) => edit({ remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
         </div>
+        <Field className="mt-2 w-[280px]" label={t("profile.basics.country")} hint={t("onboarding.prefs.countryHint")}>
+          <Input value={prefs.country} placeholder="TR" maxLength={2} spellCheck={false} onChange={(e) => edit({ country: e.target.value.toUpperCase() })} />
+        </Field>
       </Card>
       <Card title={t("onboarding.prefs.fields")}>
         <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => edit({ roleCategories: v })} />
@@ -865,6 +895,8 @@ function FirstJobsStep({
   const fetchState = phase === "fetch" ? "run" : neverStarted ? "wait" : "ok";
   const scoreState = phase === "score" ? "run" : phase === "done" && topN > 0 ? "ok" : topN === 0 && !neverStarted ? "skip" : "wait";
   const toRerank = matching.toRerank || topN;
+  // Nothing to look forward to after a fetch-only run or when every call failed.
+  const scoredAny = topN > 0 && !(matching.failed > 0 && matching.failed >= matching.reranked);
 
   return (
     <div>
@@ -936,7 +968,7 @@ function FirstJobsStep({
       </div>
       {phase === "done" && (
         <div className="mt-3 flex items-center gap-1.5 text-[13px] text-ok">
-          <Check size={13} /> {st?.message || t("onboarding.first.ready")} {t("onboarding.first.waitingToday")}
+          <Check size={13} /> {st?.message || t("onboarding.first.ready")} {scoredAny && t("onboarding.first.waitingToday")}
         </div>
       )}
       {phase === "cancelled" && (

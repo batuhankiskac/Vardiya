@@ -56,11 +56,25 @@ type SourceService struct {
 	// refresh overrides the fetch-all + Youthall pass in tests.
 	refresh func(context.Context) error
 
-	mu              sync.Mutex
-	ctx             context.Context
-	watchMu         sync.Mutex
-	watchRetrySince string // earliest run start with an unsent watch notification
+	// Quiet reports the user's quiet hours (set by main; nil = none).
+	Quiet func() bool
+
+	mu        sync.Mutex
+	ctx       context.Context
+	watchMu   sync.Mutex
+	watchRuns int // fetch runs whose jobs are not announced yet (watchMu)
 }
+
+// settingWatchSince holds the start (model.TimeFormat) of the earliest fetch run
+// whose watchlist notifications are not all sent ("" = none), so that quitting,
+// a failed send and quiet hours only delay them.
+const settingWatchSince = "watch.pending_since"
+
+// watchRetryEvery is how often late watchlist notifications are tried again.
+const watchRetryEvery = 5 * time.Minute
+
+// watchNoticeFor is how long a new posting of a watched employer is still announced.
+const watchNoticeFor = 14 * 24 * time.Hour
 
 // NewSourceService binds the service to a store and collector.
 func NewSourceService(st *store.Store, c *collect.Collector, yt *youthall.Crawler) *SourceService {
@@ -82,8 +96,9 @@ func (s *SourceService) runScheduledRefresh(ctx context.Context) error {
 	})
 }
 
-// ServiceStartup keeps the app lifetime context and, on a fresh database,
-// starts a first fetch so the inbox is not empty on first launch.
+// ServiceStartup keeps the app lifetime context and, on a fresh database or
+// when the first full fetch never ended, starts one so the inbox is not empty
+// on first launch.
 func (s *SourceService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	s.mu.Lock()
 	s.ctx = ctx
@@ -93,10 +108,34 @@ func (s *SourceService) ServiceStartup(ctx context.Context, _ application.Servic
 		slog.Warn("pack defaults", "err", err)
 	}
 	s.startScheduler(ctx)
-	if st, err := s.store.Stats(ctx); err == nil && st.Jobs == 0 {
+	go func() {
+		t := time.NewTicker(watchRetryEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-t.C:
+				s.retryWatched(ctx)
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	if st, err := s.store.Stats(ctx); err == nil && (st.Jobs == 0 || s.neverRefreshed(ctx)) {
 		go func() { _ = s.runScheduledRefresh(ctx) }()
 	}
 	return nil
+}
+
+// neverRefreshed reports a scheduled refresh without a last full run to count
+// from: the first one was cut short, and with the app started every day the
+// interval would never end.
+func (s *SourceService) neverRefreshed(ctx context.Context) bool {
+	h, err := s.AutoRefreshHours(ctx)
+	if err != nil || h == 0 {
+		return false
+	}
+	_, err = s.store.GetSetting(ctx, settingLastFullFetch)
+	return errors.Is(err, store.ErrNoSetting)
 }
 
 func (s *SourceService) lifetime() context.Context {
@@ -185,21 +224,37 @@ func watchedJobBody(j model.WatchedJob, name string) string {
 // notifyWatchedJobs sends at most maxWatchNotifications per-job notifications
 // for watched-company jobs first seen since the run start, plus one summary
 // for the rest. A watched job is marked notified only after its notification
-// succeeded; failed sends are retried from the earliest failing run start on
-// the next run. With Notify nil nothing is sent or marked.
+// succeeded; what could not be sent is retried from the earliest such run
+// start (settingWatchSince). With Notify nil nothing is sent or marked.
 func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 	if s.Notify == nil {
 		return
 	}
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
-	if s.watchRetrySince != "" && s.watchRetrySince < since {
-		since = s.watchRetrySince
+	s.sendWatched(ctx, since)
+}
+
+// watchRunEnds announces what a run found (see watchRunStarts).
+func (s *SourceService) watchRunEnds(ctx context.Context, since string) {
+	if s.Notify == nil {
+		return
+	}
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	s.watchRuns--
+	s.sendWatched(ctx, since)
+}
+
+func (s *SourceService) sendWatched(ctx context.Context, since string) {
+	// Notifications that did not work for months must not announce old postings once they do.
+	since = max(s.keepWatchSince(ctx, since), model.FormatTime(model.ParseTime(since).Add(-watchNoticeFor)))
+	if s.Quiet != nil && s.Quiet() {
+		return
 	}
 	jobs, err := s.store.NewWatchedJobs(ctx, since)
 	if err != nil {
 		slog.Error("watchlist scan failed", "err", err)
-		s.watchRetrySince = since
 		return
 	}
 	pending := make([]model.WatchedJob, 0, len(jobs))
@@ -207,16 +262,11 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 		done, err := s.store.Notified(ctx, watchNotifyKey(j.ID))
 		if err != nil {
 			slog.Error("watchlist notified check failed", "job", j.ID, "err", err)
-			s.watchRetrySince = since
 			return
 		}
 		if !done {
 			pending = append(pending, j)
 		}
-	}
-	if len(pending) == 0 {
-		s.watchRetrySince = ""
-		return
 	}
 	failed := false
 	individual := pending
@@ -254,10 +304,43 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 			}
 		}
 	}
-	if failed {
-		s.watchRetrySince = since
-	} else {
-		s.watchRetrySince = ""
+	if !failed && s.watchRuns == 0 { // another run still needs its start, should the app be closed
+		if err := s.store.SetSetting(ctx, settingWatchSince, ""); err != nil {
+			slog.Warn("watchlist state", "err", err)
+		}
+	}
+}
+
+// keepWatchSince stores since as the pending run start unless an earlier one is
+// stored, and returns the one that counts.
+func (s *SourceService) keepWatchSince(ctx context.Context, since string) string {
+	if v, err := s.store.GetSetting(ctx, settingWatchSince); err == nil && v != "" && v <= since {
+		return v
+	}
+	if err := s.store.SetSetting(ctx, settingWatchSince, since); err != nil {
+		slog.Warn("watchlist state", "err", err)
+	}
+	return since
+}
+
+// watchRunStarts notes a starting fetch run: the app may be closed before it ends.
+func (s *SourceService) watchRunStarts(since string) {
+	if s.Notify == nil {
+		return
+	}
+	s.watchMu.Lock()
+	defer s.watchMu.Unlock()
+	s.watchRuns++
+	s.keepWatchSince(context.Background(), since)
+}
+
+// retryWatched sends the watchlist notifications of earlier runs that are late.
+func (s *SourceService) retryWatched(ctx context.Context) {
+	if s.collector != nil && s.collector.Progress().Running || s.ytRunning.Load() {
+		return // the run sends them when it ends
+	}
+	if v, err := s.store.GetSetting(ctx, settingWatchSince); err == nil && v != "" {
+		s.notifyWatchedJobs(ctx, model.FormatTime(time.Now()))
 	}
 }
 
@@ -299,10 +382,11 @@ func (s *SourceService) start(run func(context.Context) error) error {
 	ctx := s.lifetime()
 	go func() {
 		since := model.FormatTime(time.Now())
+		s.watchRunStarts(since)
 		err := run(ctx)
 		// A failed or cancelled run may still have committed new jobs, so scan
 		// regardless; the scan uses a non-cancelled context for its store work.
-		s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
+		s.watchRunEnds(context.WithoutCancel(ctx), since)
 		if s.AfterRun != nil {
 			s.AfterRun(since)
 		}
@@ -344,6 +428,7 @@ func (s *SourceService) FetchYouthall() error {
 	go func() {
 		defer s.ytRunning.Store(false)
 		since := model.FormatTime(time.Now())
+		s.watchRunStarts(since)
 		defer func() {
 			if s.AfterRun != nil {
 				s.AfterRun(since)
@@ -371,7 +456,7 @@ func (s *SourceService) FetchYouthall() error {
 		}
 		emit(prog)
 		// Even a failed/cancelled crawl can have stored new jobs before failing.
-		s.notifyWatchedJobs(context.WithoutCancel(ctx), since)
+		s.watchRunEnds(context.WithoutCancel(ctx), since)
 	}()
 	return nil
 }

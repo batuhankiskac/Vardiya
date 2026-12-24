@@ -157,6 +157,11 @@ export interface Today {
     "matches": MatchItem[] | null;
 
     /**
+     * all of them; Matches holds the best matchLimit
+     */
+    "matchTotal": number;
+
+    /**
      * overdue, today, next 7 days; "later" is left empty
      */
     "deadlines": model$0.DeadlineGroups;

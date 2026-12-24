@@ -316,6 +316,11 @@ export interface PrefSuggestion {
      * basics.city
      */
     "cities": string[] | null;
+
+    /**
+     * country of basics.city, "" when unknown
+     */
+    "country": string;
 }
 
 /**

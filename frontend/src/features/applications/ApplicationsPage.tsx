@@ -6,7 +6,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
-import { formatDate, relativeTime } from "../../lib/format";
+import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { EmptyState } from "../../components/EmptyState";
 import { PackageScreen } from "./PackageScreen";
@@ -71,7 +71,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
       <ScrollArea className="flex-1">
         <div className="max-w-[1040px] px-6 pb-12">
           {error && <p className="selectable mt-3 text-[13px] text-risk">{t("applications.list.loadError", { error })}</p>}
-          {rows === null && (
+          {rows === null && !error && (
             <div className="flex items-center gap-2 py-8 text-[13px] text-subtle">
               <Loader2 size={14} className="animate-spin" />
               {t("common.loading")}
@@ -98,7 +98,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
                       <span className="text-subtle" title={t("applications.list.variantTitle")}>
                         {variantLabel(r.profileVariant)}
                       </span>
-                      {r.deadlineAt && <span>{t("applications.list.deadline", { date: formatDate(r.deadlineAt) })}</span>}
+                      {r.deadlineAt && <span>{t("applications.list.deadline", { date: formatDeadlineDate(r.deadlineAt) })}</span>}
                     </div>
                   </div>
                   <Badge tone="outline">{r.lang === "tr" ? "TR" : "EN"}</Badge>

@@ -249,6 +249,26 @@ func (s *Store) KnownSourceIDs(ctx context.Context, source model.ATS, slug strin
 	return out, rows.Err()
 }
 
+// TrackedSourceIDs returns the source ids of a company whose job the user saved
+// or went further with.
+func (s *Store) TrackedSourceIDs(ctx context.Context, source model.ATS, slug string) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT s.source_id FROM job_sources s JOIN jobs j ON j.id = s.job_id
+		WHERE s.source = ? AND s.company_slug = ? AND j.user_state NOT IN ('new', 'hidden')`, string(source), slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // ThinSourceIDs returns the stored source ids whose job has a description
 // shorter than minLen, so an adapter can ask for a detail that failed before.
 func (s *Store) ThinSourceIDs(ctx context.Context, source model.ATS, slug string, minLen int) (map[string]bool, error) {

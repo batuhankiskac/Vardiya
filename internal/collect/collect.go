@@ -140,8 +140,10 @@ func (c *Collector) FetchAll(ctx context.Context) (model.FetchProgress, error) {
 	for _, co := range all {
 		if gap := sources.MinGap(co.ATS); gap > 0 {
 			if last, _ := c.store.LastSuccess(ctx, co.Slug); last != "" {
-				if t, err := time.Parse(model.TimeFormat, last); err == nil && c.now().Sub(t) < gap {
-					continue
+				if t, err := time.Parse(model.TimeFormat, last); err == nil {
+					if ago := c.now().Sub(t); ago >= 0 && ago < gap { // below 0: saved while the clock was wrong
+						continue
+					}
 				}
 			}
 		}
@@ -310,16 +312,22 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		// The id field is gone: the postings would overwrite and close each other.
 		return 0, 0, i18n.Errorf("sources.decl.noUsableItems")
 	}
+	// The filter chooses new jobs. One the user works on is still on the board:
+	// leaving it out would call it closed.
+	tracked, err := c.store.TrackedSourceIDs(ctx, co.ATS, co.Slug)
+	if err != nil {
+		return 0, 0, err
+	}
 	jobs := make([]model.Job, 0, len(res.Jobs))
 	for _, r := range res.Jobs {
 		if r.Title == "" || r.URL == "" {
 			continue
 		}
-		if !sources.MatchKeywords(co.Keywords, r.Title, r.Department, r.FilterText) {
+		if !tracked[r.SourceID] && !sources.MatchKeywords(co.Keywords, plainField(r.Title), plainField(r.Department), r.FilterText) {
 			continue
 		}
 		j := Normalize(co, r)
-		if len(co.Countries) > 0 && !slices.Contains(co.Countries, j.Country) {
+		if !tracked[r.SourceID] && len(co.Countries) > 0 && !inCountries(co.Countries, j) {
 			continue
 		}
 		jobs = append(jobs, j)
@@ -346,6 +354,19 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		return len(res.Jobs), 0, err
 	}
 	return len(res.Jobs), ar.Inserted, nil
+}
+
+// inCountries reports whether j is open in one of the wanted countries. An
+// opening in several places carries the country of the first one only.
+func inCountries(want []string, j model.Job) bool {
+	if slices.Contains(want, j.Country) {
+		return true
+	}
+	places := strings.FieldsFunc(strings.ReplaceAll(j.LocationText, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' })
+	return len(places) > 1 && slices.ContainsFunc(places, func(p string) bool {
+		_, country := ResolvePlace(strings.TrimSpace(p), "", "")
+		return slices.Contains(want, country)
+	})
 }
 
 // alignEmployerKeys makes a feed posting of a curated company share the
@@ -378,9 +399,10 @@ func (c *Collector) alignEmployerKeys(ctx context.Context, jobs []model.Job) []m
 
 // Dedup merges jobs with the same canonical key, keeping the first one's
 // fields, filling its gaps from later duplicates, keeping the earliest
-// posted_at, and collecting every posting. Order of first appearance is kept.
+// posted_at and the latest deadline, and collecting every posting and place. Order of first appearance is kept.
 func Dedup(jobs []model.Job) []model.Job {
 	idx := map[string]int{}
+	places := map[int]map[string]bool{} // folded places of out[i], once it has a duplicate
 	out := make([]model.Job, 0, len(jobs))
 	for _, j := range jobs {
 		i, ok := idx[j.CanonicalKey]
@@ -390,6 +412,10 @@ func Dedup(jobs []model.Job) []model.Job {
 			continue
 		}
 		p := &out[i]
+		if places[i] == nil {
+			places[i] = map[string]bool{}
+		}
+		p.LocationText = addPlaces(p.LocationText, j.LocationText, p.City, places[i])
 		for _, np := range j.Postings {
 			dup := false
 			for _, ep := range p.Postings {
@@ -414,14 +440,38 @@ func Dedup(jobs []model.Job) []model.Job {
 		if p.SalaryText == "" {
 			p.SalaryText = j.SalaryText
 		}
-		if p.DeadlineAt == "" {
-			p.DeadlineAt = j.DeadlineAt
-		}
+		p.DeadlineAt = max(p.DeadlineAt, j.DeadlineAt) // open until the last one is over
 		if p.Remote == model.RemoteUnknown {
 			p.Remote = j.Remote
 		}
 	}
 	return out
+}
+
+// addPlaces appends the places of more that text does not name yet, so that an
+// opening listed once per town ("Store Manager" in Nashville and in Phoenix,
+// towns Normalize does not know) stays findable in each. Other spellings of
+// the job's own city are left out. has holds the places seen so far; it is
+// filled here, so that a chain with thousands of towns is not read again for each.
+func addPlaces(text, more, city string, has map[string]bool) string {
+	if text == "" {
+		return more
+	}
+	if len(has) == 0 {
+		has[""] = true
+		for _, p := range strings.Split(text, " / ") {
+			has[textnorm.Key(p)] = true
+		}
+	}
+	for _, p := range strings.Split(more, " / ") {
+		if k := textnorm.Key(p); !has[k] {
+			has[k] = true
+			if c, _ := ResolvePlace(p, "", ""); c == "" || c != city {
+				text += " / " + p
+			}
+		}
+	}
+	return text
 }
 
 // ProbeResult summarizes one test fetch of a board (the "test" button of

@@ -55,9 +55,10 @@ const (
 	maxPointerBytes = 256
 
 	// BackupsDir holds automatic pre-import / pre-reset backups inside the data dir.
-	BackupsDir = "backups"
-	pendingDir = "pending"
-	resetFlag  = "pending-reset"
+	BackupsDir   = "backups"
+	pendingDir   = "pending"
+	exportPrefix = ".export-" // the working folder of a backup
+	resetFlag    = "pending-reset"
 
 	maxEntryBytes = 4 << 30 // one extracted file
 	maxTotalBytes = 8 << 30 // whole archive, uncompressed
@@ -86,7 +87,7 @@ func Export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string) (
 
 // export writes the archive; with raw a damaged database is copied as it is.
 func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, raw bool) (Manifest, error) {
-	tmp, err := os.MkdirTemp(dataDir, ".export-")
+	tmp, err := os.MkdirTemp(dataDir, exportPrefix)
 	if err != nil {
 		return Manifest{}, err
 	}
@@ -464,9 +465,26 @@ func HasPending(dataDir string) bool {
 	return err == nil
 }
 
+// dropUnfinished removes what a backup leaves when the app stops in the middle
+// of it: a copy of the whole database and the archive written so far.
+func dropUnfinished(dataDir string) {
+	for dir, left := range map[string]func(string) bool{
+		dataDir:                            func(n string) bool { return strings.HasPrefix(n, exportPrefix) },
+		filepath.Join(dataDir, BackupsDir): func(n string) bool { return strings.HasSuffix(n, ".zip"+partSuffix) },
+	} {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			if left(e.Name()) {
+				_ = fsx.RemoveAll(filepath.Join(dir, e.Name()))
+			}
+		}
+	}
+}
+
 // ApplyPending performs a staged restore or reset. Call it before the
 // database is opened. It returns "restore", "reset" or "" (nothing pending).
 func ApplyPending(dataDir string) (string, error) {
+	dropUnfinished(dataDir)
 	dbPath := filepath.Join(dataDir, dbName)
 	dropDB := func() error {
 		for _, suffix := range []string{"", "-wal", "-shm"} {

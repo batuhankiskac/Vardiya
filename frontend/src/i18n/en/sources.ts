@@ -60,7 +60,7 @@ export default {
     lastTry: "Last attempt",
     lastSuccess: "Last successful fetch",
     none: "None yet",
-    errorHelp: "Earlier jobs are kept; it will be retried on the next fetch. If it keeps failing, check the source's address in its Settings.",
+    errorHelp: "Earlier jobs are kept; it will be retried on the next fetch. If it keeps failing, the source's page may have moved or closed; you can turn the source off.",
   },
   custom: {
     title: "Custom sources",

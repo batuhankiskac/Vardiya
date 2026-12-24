@@ -31,6 +31,7 @@ type PlaceLD struct {
 	City    string
 	Region  string
 	Country string
+	Text    string // the whole place when it is not split up
 }
 
 // CourseLD is the subset of schema.org/Course used for Youthall talent
@@ -134,6 +135,9 @@ func str(v any) string {
 	return ""
 }
 
+// name is str for a value shown as it is: many sites escape it as if it were HTML.
+func name(v any) string { return strings.TrimSpace(html.UnescapeString(str(v))) }
+
 func strList(v any) []string {
 	switch x := v.(type) {
 	case string:
@@ -155,7 +159,7 @@ func places(v any) []PlaceLD {
 	switch x := v.(type) {
 	case []any:
 		list = x
-	case map[string]any:
+	case map[string]any, string:
 		list = []any{x}
 	default:
 		return nil
@@ -164,14 +168,20 @@ func places(v any) []PlaceLD {
 	for _, e := range list {
 		m, ok := e.(map[string]any)
 		if !ok {
+			if s, _ := e.(string); name(s) != "" {
+				out = append(out, PlaceLD{Text: name(s)})
+			}
 			continue
 		}
 		addr, _ := m["address"].(map[string]any)
 		if addr == nil {
 			addr = m
 		}
-		p := PlaceLD{City: str(addr["addressLocality"]), Region: str(addr["addressRegion"]), Country: str(addr["addressCountry"])}
-		if p.City != "" || p.Region != "" || p.Country != "" {
+		p := PlaceLD{City: name(addr["addressLocality"]), Region: name(addr["addressRegion"]), Country: name(addr["addressCountry"])}
+		if s, _ := m["address"].(string); s != "" {
+			p.Text = name(s)
+		}
+		if p != (PlaceLD{}) {
 			out = append(out, p)
 		}
 	}
@@ -186,20 +196,19 @@ func ParseJobPostings(doc string) []JobPostingLD {
 			continue
 		}
 		jp := JobPostingLD{
-			Title: str(m["title"]), Description: str(m["description"]),
+			Title: name(m["title"]), Description: str(m["description"]),
 			DatePosted: str(m["datePosted"]), ValidThrough: str(m["validThrough"]),
 			Employment: strList(m["employmentType"]), Identifier: identifier(m["identifier"]),
 			Locations: places(m["jobLocation"]), ApplyURL: str(m["url"]),
 		}
 		if org, ok := m["hiringOrganization"].(map[string]any); ok {
-			jp.OrgName, jp.OrgURL = str(org["name"]), str(org["url"])
+			jp.OrgName, jp.OrgURL = name(org["name"]), str(org["url"])
 		} else {
-			jp.OrgName = str(m["hiringOrganization"])
+			jp.OrgName = name(m["hiringOrganization"])
 		}
 		jp.Remote = strings.EqualFold(str(m["jobLocationType"]), "TELECOMMUTE")
 		jp.SalaryText = salaryText(m)
 		// Many sites escape the values as if they were HTML.
-		jp.Title, jp.OrgName = html.UnescapeString(jp.Title), html.UnescapeString(jp.OrgName)
 		if !strings.Contains(jp.Description, "<") && strings.Contains(jp.Description, "&lt;") {
 			jp.Description = html.UnescapeString(jp.Description)
 		}
@@ -223,6 +232,9 @@ func salaryText(m map[string]any) string {
 	}
 	amount := func(k string) string {
 		s := str(val[k])
+		if v, ok := val[k].(float64); ok {
+			s = sources.PayAmount(v)
+		}
 		if !strings.ContainsAny(s, "123456789") {
 			return "" // zero, or words ("Competitive")
 		}
@@ -253,9 +265,9 @@ func ParseCourse(doc string) (CourseLD, bool) {
 		if !hasType(m, "Course") {
 			continue
 		}
-		c := CourseLD{Name: str(m["name"]), Description: str(m["description"]), URL: str(m["url"]), Language: str(m["inLanguage"])}
+		c := CourseLD{Name: name(m["name"]), Description: str(m["description"]), URL: str(m["url"]), Language: str(m["inLanguage"])}
 		if prov, ok := m["provider"].(map[string]any); ok {
-			c.OrgName, c.OrgURL = str(prov["name"]), str(prov["sameAs"])
+			c.OrgName, c.OrgURL = name(prov["name"]), str(prov["sameAs"])
 		}
 		if inst, ok := m["hasCourseInstance"].([]any); ok {
 			for _, i := range inst {

@@ -10,7 +10,7 @@ import { formatDate } from "../../lib/format";
 import { dragStyle, isMac, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
 import { openExternal } from "../inbox/JobDetail";
-import { useT } from "../../i18n";
+import { fmtDecimal, useT } from "../../i18n";
 import { DateSelect } from "../tracker/DateFields";
 import { ProgramsService, typeLabel, type ProgramView } from "./api";
 
@@ -117,7 +117,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
               {p.minGpa > 0 && (
                 <>
                   <dt className="text-muted">{t("programs.detail.minGpa")}</dt>
-                  <dd>{p.minGpa}</dd>
+                  <dd>{fmtDecimal(p.minGpa, 2)}</dd>
                 </>
               )}
             </dl>

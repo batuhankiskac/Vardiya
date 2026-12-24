@@ -3,6 +3,7 @@ package webfetch
 import (
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,10 +30,7 @@ func RawFromJobPosting(jp JobPostingLD, pageURL, text string) sources.RawJob {
 	}
 	if len(jp.Locations) > 0 {
 		l := jp.Locations[0]
-		raw.LocationText = joinNonEmpty(", ", l.City, l.Region)
-		if raw.LocationText == "" {
-			raw.LocationText = l.Country
-		}
+		raw.LocationText = placesText(jp.Locations)
 		raw.CityHint, raw.CountryHint = l.City, l.Country
 	}
 	if jp.Remote {
@@ -54,6 +52,25 @@ func RawFromJobPosting(jp JobPostingLD, pageURL, text string) sources.RawJob {
 		raw.Structured = append(raw.Structured, "remote")
 	}
 	return raw
+}
+
+// placesText writes the places of a posting next to each other (the first
+// ones: a chain may list every shop).
+func placesText(ps []PlaceLD) string {
+	var out []string
+	for _, p := range ps {
+		s := joinNonEmpty(", ", p.City, p.Region)
+		if s == "" {
+			s = p.Text
+		}
+		if s == "" {
+			s = p.Country
+		}
+		if s != "" && !slices.Contains(out, s) && len(out) < 10 {
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, " / ")
 }
 
 func joinNonEmpty(sep string, parts ...string) string {

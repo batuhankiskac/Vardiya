@@ -4,11 +4,12 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
-import { useT } from "../../i18n";
+import { useLocale, useT, whenLocaleSaved } from "../../i18n";
 
 /** Typst (CV rendering) and the optional faithfulness check of application packages. */
 export function TypstSection() {
   const t = useT();
+  const locale = useLocale();
   const [st, setSt] = useState<ApplyStatus | null>(null);
   const [path, setPath] = useState("");
   const [msg, setMsg] = useState("");
@@ -21,6 +22,10 @@ export function TypstSection() {
   useEffect(() => {
     load().catch((e) => setMsg(errText(e)));
   }, []);
+  // The install hint is rendered by Go in the stored UI language; a typed path stays.
+  useEffect(() => {
+    whenLocaleSaved().then(() => ApplyService.Status()).then(setSt).catch(() => {});
+  }, [locale]);
 
   const savePath = () =>
     ApplyService.SetTypstPath(path.trim())

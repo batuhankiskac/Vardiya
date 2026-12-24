@@ -37,14 +37,20 @@ type Store struct {
 	// HomeCountry returns the profile's country for filters that name none (set
 	// by main; nil in tests). It must not use the database.
 	HomeCountry func() string
+	// PlaceKeys returns the folded names a posting in a place of a filter may
+	// carry (match.PlaceKeys, set by main; nil in tests: the name as written).
+	PlaceKeys func(place, home string) []string
+	// PlaceCountry returns the country of a place, "" when unknown (match.PlaceCountry).
+	PlaceCountry func(place, home string) string
 }
 
 func init() {
 	// vardiya_fold(text) is textnorm.Fold, because LIKE only folds ASCII case.
 	// vardiya_key(text) is textnorm.Key: folded words separated by one space.
+	// vardiya_plain(text) is textnorm.Plain: a one-line field without HTML entities.
 	// vardiya_employer(company) is EmployerSlug, vardiya_feed(ats) is '1' for a
 	// source with postings of many employers under one company slug.
-	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key,
+	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key, "vardiya_plain": textnorm.Plain,
 		"vardiya_employer": EmployerSlug, "vardiya_feed": func(ats string) string {
 			if manyEmployers(model.ATS(ats)) {
 				return "1"
@@ -61,6 +67,19 @@ func init() {
 			return "", nil
 		})
 	}
+	// vardiya_names(text, places) is 1 when the text has one of the folded places,
+	// separated by "|", as whole words. It folds the text once for all of them.
+	sqlite.MustRegisterDeterministicScalarFunction("vardiya_names", 2, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		text, _ := args[0].(string)
+		places, _ := args[1].(string)
+		text = " " + textnorm.Key(text) + " "
+		for p := range strings.SplitSeq(places, "|") {
+			if p != "" && strings.Contains(text, " "+p+" ") {
+				return int64(1), nil
+			}
+		}
+		return int64(0), nil
+	})
 }
 
 // URIPath escapes a file path for a SQLite "file:" URI.

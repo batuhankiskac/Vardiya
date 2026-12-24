@@ -250,7 +250,10 @@ export function DataSection() {
               <Button variant="ghost" onClick={closeReset}>
                 {t("common.cancel")}
               </Button>
-              <Button variant="danger" onClick={() => setResetStep(2)}>
+              <Button variant="danger" onClick={() => {
+                  setError("");
+                  setResetStep(2);
+                }}>
                 {t("common.continue")}
               </Button>
             </div>

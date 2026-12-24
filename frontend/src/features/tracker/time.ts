@@ -19,9 +19,18 @@ export function fromLocalInput(v: string): string {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
+/**
+ * The moment of a deadline or next step. A deadline that names only a date is
+ * stored as 23:59:59 Turkish time (model.DeadlineIn); it ends with that day
+ * here, not a day later east of Turkey or in the afternoon west of it.
+ */
+function at(iso: string): Date {
+  return new Date(iso.endsWith("T20:59:59Z") ? `${iso.slice(0, 10)}T23:59:59` : iso);
+}
+
 /** Whole local calendar days from today to iso (negative = past). */
 export function dayDiff(iso: string, now = new Date()): number {
-  const d = new Date(iso);
+  const d = at(iso);
   const a = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const b = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   return Math.round((b - a) / 86400000);
@@ -30,7 +39,7 @@ export function dayDiff(iso: string, now = new Date()): number {
 /** "Bugün 14:00" / "Today 14:00", "Yarın", "12 Oca 14:00" / "12 Jan 14:00". */
 export function whenLabel(iso: string): string {
   if (!iso) return "";
-  const d = new Date(iso);
+  const d = at(iso);
   const diff = dayDiff(iso);
   const hasTime = d.getHours() !== 0 || d.getMinutes() !== 0;
   const time = hasTime ? ` ${pad(d.getHours())}:${pad(d.getMinutes())}` : "";

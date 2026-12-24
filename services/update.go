@@ -51,21 +51,28 @@ func (s *UpdateService) ServiceStartup(ctx context.Context, _ application.Servic
 		case <-ctx.Done():
 			return
 		}
-		if !s.AutoEnabled(ctx) {
-			return
-		}
-		if v, err := s.store.GetSetting(ctx, settingUpdateLast); err == nil {
-			if t, err := time.Parse(time.RFC3339, v); err == nil && time.Since(t) < updateInterval {
-				return
-			}
-		}
-		_ = s.store.SetSetting(ctx, settingUpdateLast, time.Now().UTC().Format(time.RFC3339))
-		res := s.run(ctx)
-		if res.Status == update.StatusAvailable && s.Emit != nil {
-			s.Emit(res)
-		}
+		s.autoCheck(ctx)
 	}()
 	return nil
+}
+
+func (s *UpdateService) autoCheck(ctx context.Context) {
+	if !s.AutoEnabled(ctx) {
+		return
+	}
+	if v, err := s.store.GetSetting(ctx, settingUpdateLast); err == nil {
+		if t, err := time.Parse(time.RFC3339, v); err == nil && time.Since(t).Abs() < updateInterval {
+			return
+		}
+	}
+	res := s.run(ctx)
+	if res.Status == update.StatusUnavailable {
+		return // offline: the next start asks again
+	}
+	_ = s.store.SetSetting(ctx, settingUpdateLast, time.Now().UTC().Format(time.RFC3339))
+	if res.Status == update.StatusAvailable && s.Emit != nil {
+		s.Emit(res)
+	}
 }
 
 func (s *UpdateService) run(ctx context.Context) update.Result {

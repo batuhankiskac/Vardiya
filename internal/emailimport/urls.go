@@ -32,7 +32,7 @@ func (s Site) MayFetchPage() bool { return s == SiteKariyerNet || s == SiteYouth
 // Link is a classified job link.
 type Link struct {
 	Site Site
-	ID   string // site specific job id (Youthall: path slug)
+	ID   string // site specific job id (Youthall: path slug, or employer/slug)
 	URL  string // canonical URL without tracking parameters
 }
 
@@ -83,6 +83,8 @@ var (
 	reGlassdoor    = regexp.MustCompile(`(^|\.)glassdoor\.(com|[a-z]{2}|com?\.[a-z]{2})$`)
 	reKariyerPath  = regexp.MustCompile(`^/is-ilani/[^/?#]+?-?(\d{5,})/?$`)
 	reYouthallPath = regexp.MustCompile(`^/(?:(?:tr|en)/)?(?:jobs|internships|job|internship|is-ilanlari|staj-ilanlari)/([^/?#]+)/?$`)
+	// The site itself names a posting by employer: /tr/Shell/it-internship_1330/.
+	reYouthallJob = regexp.MustCompile(`^/(?:tr|en)/([^/?#]+/[^/?#]+_\d+)/?$`)
 )
 
 func classifyDirect(u *url.URL) (Link, bool) {
@@ -122,7 +124,11 @@ func classifyDirect(u *url.URL) (Link, bool) {
 			return Link{Site: SiteKariyerNet, ID: m[1], URL: "https://www.kariyer.net" + strings.TrimRight(path, "/")}, true
 		}
 	case hostIs(host, "youthall.com"):
-		if m := reYouthallPath.FindStringSubmatch(path); m != nil {
+		m := reYouthallPath.FindStringSubmatch(path)
+		if m == nil {
+			m = reYouthallJob.FindStringSubmatch(path)
+		}
+		if m != nil {
 			return Link{Site: SiteYouthall, ID: m[1], URL: "https://www.youthall.com" + strings.TrimRight(path, "/") + "/"}, true
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -210,7 +211,7 @@ func parseSecretCVDetail(doc string) (secretCVDetail, bool) {
 			return true
 		}
 		var v any
-		if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		if json.Unmarshal([]byte(raw), &v) != nil && json.Unmarshal([]byte(escapeBreaks(raw)), &v) != nil {
 			return true
 		}
 		for _, m := range secretCVJSONMaps(v) {
@@ -248,6 +249,29 @@ func parseSecretCVDetail(doc string) (secretCVDetail, bool) {
 		return true
 	})
 	return out, found
+}
+
+// escapeBreaks repairs JSON with line breaks and tabs inside its strings, which
+// many pages have. Outside of strings they stay as they are.
+func escapeBreaks(s string) string {
+	var b strings.Builder
+	inString, escaped := false, false
+	for _, r := range s {
+		switch {
+		case inString && r < ' ':
+			fmt.Fprintf(&b, `\u%04x`, r)
+			escaped = false
+			continue
+		case escaped:
+			escaped = false
+		case r == '\\':
+			escaped = inString
+		case r == '"':
+			inString = !inString
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 func secretCVJSONMaps(v any) []map[string]any {
@@ -364,6 +388,9 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 				Company:      card.Company,
 				LocationText: card.Location,
 			}
+			// The town of the card, not of the detail page, which is read only
+			// once: the job must keep its place in later fetches.
+			rj.CityHint, _, _ = strings.Cut(card.Location, " / ")
 			known := req.Known[rj.SourceID]
 			matches := MatchKeywords(req.Company.Keywords, rj.Title) // as the collector does
 			if !known && matches {
@@ -424,8 +451,8 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 		if j.LocationText == "" {
 			j.LocationText = joinNonEmpty(" / ", d.Locality, d.Region)
 		}
-		if j.CityHint == "" && (d.Locality != "" || d.Region != "") {
-			j.CityHint = firstNonEmpty(d.Locality, d.Region)
+		if d.Locality != "" || d.Region != "" {
+			j.CityHint = firstNonEmpty(j.CityHint, d.Locality, d.Region)
 			addStructured(j, "city")
 		}
 		if j.CountryHint == "" && d.Country != "" {
@@ -471,9 +498,9 @@ func turkishEmploymentHint(s string) model.EmploymentType {
 		return model.EmploymentUnknown
 	case strings.Contains(k, "staj") || strings.Contains(k, "intern") || strings.Contains(k, "trainee"):
 		return model.EmploymentInternship
-	case strings.Contains(k, "tam zamanli") || strings.Contains(k, "full time") || strings.Contains(k, "fulltime"):
+	case strings.Contains(k, "tam zamanli") || strings.Contains(k, "tam sureli") || strings.Contains(k, "full time") || strings.Contains(k, "fulltime"):
 		return model.EmploymentFullTime
-	case strings.Contains(k, "yari zamanli") || strings.Contains(k, "part time") || strings.Contains(k, "parttime"):
+	case strings.Contains(k, "yari zamanli") || strings.Contains(k, "kismi zamanli") || strings.Contains(k, "kismi sureli") || strings.Contains(k, "part time") || strings.Contains(k, "parttime"):
 		return model.EmploymentPartTime
 	case strings.Contains(k, "sozlesmeli") || strings.Contains(k, "contract") || strings.Contains(k, "temporary") || strings.Contains(k, "gecici"):
 		return model.EmploymentContract

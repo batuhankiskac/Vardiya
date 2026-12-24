@@ -27,12 +27,14 @@ export function ExportTab({ jobId, view }: Props) {
 
   // The tab stays mounted while another one is open, so that a running call and
   // its result are not lost. Texts made from an older CV go, late ones too.
-  const version = useRef(view.updatedAt);
+  // A new letter, answer or status does not make the CV older.
+  const cv = JSON.stringify([view.lang, view.template, view.stale, view.selection, view.bullets]);
+  const version = useRef(cv);
   useEffect(() => {
-    version.current = view.updatedAt;
+    version.current = cv;
     setPlain("");
     setVariant(null);
-  }, [view.updatedAt]);
+  }, [cv]);
 
   const ifCurrent = <T,>(set: (v: T) => void) => {
     const at = version.current;

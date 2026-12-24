@@ -84,7 +84,7 @@ export default {
     langTitle: "{lang} CV version",
     savedAs: { one: "Saved: {path} ({count} page)", other: "Saved: {path} ({count} pages)" },
     missingLabels: { one: "{count} profile label has no version in this language; add it with Profile > Translate labels.", other: "{count} profile labels have no version in this language; add them with Profile > Translate labels." },
-    validator: "Validator: {errors} errors, {warns} warnings. Please check:",
+    validator: "Validator errors: {errors}, warnings: {warns}. Please check:",
     copyPlain: "Copy plain text",
   },
   lang: {

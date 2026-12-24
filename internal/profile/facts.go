@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -23,18 +24,27 @@ type Fact struct {
 
 // Facts lists every citable fact in profile order. Item headers are facts
 // too (so "studies Computer Engineering" can be cited without a bullet).
-func Facts(p *Profile) []Fact {
+func Facts(p *Profile) []Fact { return factsIn(p, func(tr, _ string) string { return tr }) }
+
+// DisplayFacts is Facts with the words added around the user's own text
+// ("devam", "staj") in the interface language: Facts goes into prompts and
+// checks, this one is shown to the user.
+func DisplayFacts(p *Profile) []Fact {
+	return factsIn(p, func(_, key string) string { return i18n.L("profile.fact." + key) })
+}
+
+func factsIn(p *Profile, word factWord) []Fact {
 	var out []Fact
 	if t := strings.TrimSpace(p.Basics.Summary); t != "" {
 		out = append(out, Fact{SummaryFactID, "summary", strings.Join(strings.Fields(t), " ")})
 	}
 	for _, e := range p.Education {
-		out = append(out, Fact{e.ID, "education", educationText(e)})
+		out = append(out, Fact{e.ID, "education", educationText(e, word)})
 	}
 	for _, e := range p.Experience {
-		out = append(out, Fact{e.ID, "experience", join(", ", e.Role+" @ "+e.Company, span(e.Start, e.End), e.Location, typeLabel(e.Type))})
+		out = append(out, Fact{e.ID, "experience", join(", ", join(" @ ", e.Role, e.Company), span(e.Start, e.End, word), e.Location, typeLabel(e.Type, word))})
 		for _, b := range e.Bullets {
-			out = append(out, Fact{b.ID, "experience", factBullet(b)})
+			out = append(out, Fact{b.ID, "experience", factBullet(b, word)})
 		}
 	}
 	for _, e := range p.Projects {
@@ -42,9 +52,9 @@ func Facts(p *Profile) []Fact {
 		if len(e.Tech) > 0 {
 			head += " (" + strings.Join(e.Tech, ", ") + ")"
 		}
-		out = append(out, Fact{e.ID, "project", join(", ", head, span(e.Start, e.End))})
+		out = append(out, Fact{e.ID, "project", join(", ", head, span(e.Start, e.End, word))})
 		for _, b := range e.Bullets {
-			out = append(out, Fact{b.ID, "project", factBullet(b)})
+			out = append(out, Fact{b.ID, "project", factBullet(b, word)})
 		}
 	}
 	for _, g := range p.Skills {
@@ -84,7 +94,7 @@ func LicenceText(l Licence) string {
 	}
 	class := ""
 	if l.Class != "" {
-		class = "sınıf/class " + l.Class
+		class = "sınıf/class " + l.ClassCode()
 	}
 	exp := ""
 	if l.Expires != "" {
@@ -102,14 +112,17 @@ func FactIDs(p *Profile) map[string]bool {
 	return m
 }
 
-func educationText(e Education) string {
-	t := join(", ", e.School, join(" ", e.Field, paren(e.Degree)), span(e.Start, e.End))
+// factWord gives a word of a fact text: the Turkish one or the message of key.
+type factWord func(tr, key string) string
+
+func educationText(e Education, word factWord) string {
+	t := join(", ", e.School, join(" ", e.Field, paren(e.Degree)), span(e.Start, e.End, word))
 	if e.GPA > 0 {
 		scale := e.GPAScale
 		if scale == 0 {
 			scale = 4
 		}
-		t += ", GNO " + strconv.FormatFloat(e.GPA, 'f', -1, 64) + "/" + strconv.FormatFloat(scale, 'f', -1, 64)
+		t += ", " + word("GNO", "gpa") + " " + strconv.FormatFloat(e.GPA, 'f', -1, 64) + "/" + strconv.FormatFloat(scale, 'f', -1, 64)
 	}
 	if e.Notes != "" {
 		t += ". " + e.Notes
@@ -127,30 +140,30 @@ func bulletText(b Bullet) string {
 // factBullet is the citable text of a bullet: its text and technologies plus
 // the user's own answers it was strengthened from (evidence grounds numbers
 // and details the short text leaves out).
-func factBullet(b Bullet) string {
+func factBullet(b Bullet, word factWord) string {
 	t := bulletText(b)
 	if e := strings.TrimSpace(b.Evidence); e != "" {
-		t += " (kullanıcının notu: " + strings.Join(strings.Fields(e), " ") + ")"
+		t += " (" + word("kullanıcının notu", "note") + ": " + strings.Join(strings.Fields(e), " ") + ")"
 	}
 	return t
 }
 
-func typeLabel(t string) string {
+func typeLabel(t string, word factWord) string {
 	switch t {
 	case "internship":
-		return "staj"
+		return word("staj", "internship")
 	case "part_time":
-		return "yarı zamanlı"
+		return word("yarı zamanlı", "part_time")
 	case "volunteer":
-		return "gönüllü"
+		return word("gönüllü", "volunteer")
 	case "freelance":
-		return "serbest"
+		return word("serbest", "freelance")
 	case "apprenticeship":
-		return "çıraklık"
+		return word("çıraklık", "apprenticeship")
 	case "seasonal":
-		return "sezonluk"
+		return word("sezonluk", "seasonal")
 	case "self_employed":
-		return "serbest meslek"
+		return word("serbest meslek", "self_employed")
 	}
 	return ""
 }
@@ -162,12 +175,12 @@ func paren(s string) string {
 	return "(" + s + ")"
 }
 
-func span(start, end string) string {
+func span(start, end string, word factWord) string {
 	switch {
 	case start == "" && end == "":
 		return ""
 	case end == "":
-		return start + "–devam"
+		return start + "–" + word("devam", "ongoing")
 	}
 	return start + "–" + end
 }
@@ -582,15 +595,62 @@ func GraduationYear(p *Profile) (int, bool) {
 	return best, best > 0
 }
 
-// IsPostgrad reports whether a degree name is a master's or doctorate.
-func IsPostgrad(degree string) bool {
-	d := textnorm.Fold(degree)
-	for _, k := range []string{"yuksek lisans", "master", "msc", "m.sc", "doktora", "phd", "mba"} {
-		if strings.Contains(d, k) {
-			return true
+// EarlierDegreeYears are the years of the finished first degrees of somebody in
+// (or after) a postgraduate programme; schools before university do not count.
+func EarlierDegreeYears(p *Profile) []int {
+	var out []int
+	if !HasPostgrad(p) {
+		return nil
+	}
+	for _, e := range p.Education {
+		f := " " + textnorm.Key(e.Degree+" "+e.School) + " "
+		if IsPostgrad(e.Degree) || strings.Contains(f, " lise") || strings.Contains(f, " high school ") {
+			continue
+		}
+		if t, ok := parseDate(e.End); ok {
+			out = append(out, t.Year())
 		}
 	}
-	return false
+	return out
+}
+
+// IsPostgrad reports whether a degree name is a master's or doctorate.
+func IsPostgrad(degree string) bool {
+	return degreeRank(degree) >= rankMaster
+}
+
+const (
+	rankSchool = iota + 1
+	rankAssociate
+	rankBachelor
+	rankMaster
+	rankDoctorate
+)
+
+// degreeRank orders degree names; 0 is a name it does not know.
+func degreeRank(degree string) int {
+	d := " " + textnorm.Key(strings.ReplaceAll(degree, ".", "")) + " " // "Ph.D.", "M.A."
+	has := func(keys ...string) bool {
+		for _, k := range keys {
+			if strings.Contains(d, k) {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("doktora", "phd", "doctorate", "doctoral", "doctor of philosophy", " dphil ", "sanatta yeterlik"):
+		return rankDoctorate
+	case has("yuksek lisans", "lisansustu", "master", "msc", "mba", " ma ", " ms ", " llm ", " meng ", " mfa ", " mph ", " mphil ", " mres "):
+		return rankMaster
+	case has("on lisans", "onlisans", "associate"):
+		return rankAssociate
+	case has("lisans", "bachelor", "undergraduate", " bsc ", " ba ", " bs ", " beng ", " llb "):
+		return rankBachelor
+	case has(" lise", "high school"):
+		return rankSchool
+	}
+	return 0
 }
 
 // HasPostgrad reports whether any education entry is a master's or doctorate.

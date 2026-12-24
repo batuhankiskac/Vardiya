@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { MatchSegments } from "../../components/MatchMeter";
-import { formatDate, relativeTime } from "../../lib/format";
+import { formatDate, formatDeadlineDate, relativeTime } from "../../lib/format";
 import { aggregatorSources, isCustomSource, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
@@ -191,7 +191,11 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
     const away = (e: globalThis.MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (ref.current?.contains(document.activeElement)) ref.current.querySelector("button")?.focus();
+      setOpen(false);
+    };
     window.addEventListener("mousedown", away);
     window.addEventListener("keydown", esc);
     return () => {
@@ -215,6 +219,7 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; ti
               title={it.title}
               className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover"
               onClick={() => {
+                ref.current?.querySelector("button")?.focus(); // the item goes away; a dialog gives the focus back here
                 setOpen(false);
                 it.onClick();
               }}
@@ -390,7 +395,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
   const isAggregator = aggregatorSources.includes(job.source) || isCustomSource(job.source);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col bg-bg">
+    <div data-job-detail className="flex min-w-0 flex-1 flex-col bg-bg">
       {header}
       <ScrollArea ref={scrollRef} className="flex-1">
         <div className="max-w-[820px] px-8 pb-12">
@@ -443,7 +448,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
               )}
             </div>
             <h1 className="mt-1 text-[24px] leading-tight font-[750] tracking-tight">{job.title}</h1>
-            <div className="mt-1 text-[13px] text-muted">{placeText(job)}</div>
+            <div className="mt-1 line-clamp-3 text-[13px] text-muted" title={placeText(job)}>{placeText(job)}</div>
           </div>
 
           {/* The memorable thing: the segmented match bar, filling once per opened job. */}
@@ -520,7 +525,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
             {job.deadlineAt && (
               <div>
                 <dt className="text-[12px] text-muted">{t("inbox.detail.deadline")}</dt>
-                <dd className="font-semibold">{formatDate(job.deadlineAt)}</dd>
+                <dd className="font-semibold">{formatDeadlineDate(job.deadlineAt)}</dd>
               </div>
             )}
             {(job.salaryText || job.salaryMin != null) && (

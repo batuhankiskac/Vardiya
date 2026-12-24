@@ -306,7 +306,7 @@ func (s *OnboardingService) fetchPhase(ctx context.Context) error {
 		}
 		return s.fetchPackDelta(ctx)
 	}
-	if last := s.deps.lastFullFetch(ctx); !last.IsZero() && time.Since(last) < firstFetchFresh {
+	if last := s.deps.lastFullFetch(ctx); !last.IsZero() && time.Since(last).Abs() < firstFetchFresh {
 		return s.fetchPackDelta(ctx)
 	}
 	done, err := s.deps.startFullFetch(ctx)

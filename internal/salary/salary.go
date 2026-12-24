@@ -97,17 +97,22 @@ var (
 
 	// reOther: currencies we cannot place (CAD, PLN, "CA$" ...): such text is
 	// rejected rather than read as dollars.
-	reOther = regexp.MustCompile(`\b(cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp)\b|\b(ca|c|au|a|nz|mx|hk|nt|s|r)\$|\d\s*(zl|zł|kc|kč)([^a-z]|$)`)
+	reOther = regexp.MustCompile(`\b(` + otherCodes + `)\b|\b(ca|c|au|a|nz|mx|hk|nt|s|r)\$|\d\s*(zl|zł|kc|kč)([^a-z]|$)`)
 	// reForeign, on the unfolded text: any other currency sign, or the code of
 	// any other currency beside a number ("15000 SAR"). Without it the amount
 	// would be read as lira.
 	reForeign = regexp.MustCompile(`[^\P{Sc}$€£₺]|\d ?[kK]?\s?(` + isoOther + `)\b|\b(` + isoOther + `)\s?\d`)
 
+	// reGlued and reGluedBefore: a currency code without a space ("35.000USD",
+	// "40binTL", "EUR3500") is a word of its own.
+	reGlued       = regexp.MustCompile(`(\d(?: ?(?:bin|k))?)((?:tl|try|lira|eur|euro|usd|dolar|gbp|sterlin|` + otherCodes + `)\b)`)
+	reGluedBefore = regexp.MustCompile(`\b(tl|try|eur|euro|usd|gbp|` + otherCodes + `)(\d[\d.,]*\d\d|\d\d)`)
+
 	reNet   = regexp.MustCompile(`\bnet\b|\bnetto\b`)
 	reGross = regexp.MustCompile(`\bbrut\b|\bgross\b`)
 
-	reHour  = regexp.MustCompile(`saatlik|\bsaat ucreti|\bsaati\s+(net\s+)?\d[\d.,-]*\s*(tl|₺|lira)|/\s*(hr|h|hour|saat)\b|per hour|an hour|hourly|\bph\b`)
-	reDay   = regexp.MustCompile(`gunluk|/\s*(day|gun)\b|per day|\ba day\b|\bday rate|daily|yevmiye`)
+	reHour  = regexp.MustCompile(`saatlik|\bsaat(i|lik)? ucreti|\bsaat basi(na)?\b|\bsaatine\b|/\s*ders saati\b|\bsaati\s+(net\s+)?\d[\d.,-]*\s*(tl|₺|lira)|/\s*(hr|h|hour|saat)\b|per hour|an hour|hourly|\bph\b`)
+	reDay   = regexp.MustCompile(`gunluk|/\s*(day|gun)\b|per day|\ba day\b|\bday rate|daily|yevmiye|\bp/?d\b|\bgun basi(na)?\b|\bgunlugu\b|\bgunde\s+(net\s+)?\d[\d.,]*\s*(tl|₺|lira)`)
 	reYear  = regexp.MustCompile(`yillik|/\s*(yr|year|yil)\b|per year|\ba year\b|annual|annum|yearly|yilda|\bp\.?a\.?\b`)
 	reWeek  = regexp.MustCompile(`haftalik|/\s*(week|wk|w|hafta)\b|per week|a week|weekly|\bp/?w\b`)
 	reMonth = regexp.MustCompile(`aylik|/\s*(mo|month|ay)\b|per month|monthly|a month`)
@@ -131,8 +136,9 @@ var (
 
 	// rePayRhythm: how often pay is transferred, not the period of the amount.
 	rePayRhythm = regexp.MustCompile(`(paid|payable|payment)\s+(monthly|weekly|daily|yearly|annually|hourly)|(monthly|daily)\s+(payments?|instal\w*|paychecks?)|aylik\s+(olarak\s+)?(ode\w*|taksit\w*)`)
-	// reAmountNext: the word leads a further amount ("(aylık 100.000 TL)").
-	reAmountNext = regexp.MustCompile(`^\s*(net|brut|gross)?\s*[:=~]?\s*((₺|\$|€|£)?\s*\d+[.,]?\d{3}|([a-z]+\s+){0,2}(₺|\$|€|£)\s*\d|\d+\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b))`)
+	// reAmountNext: the word leads a further amount ("(aylık 100.000 TL)",
+	// "saat başı mesai ücreti 250 TL").
+	reAmountNext = regexp.MustCompile(`^\s*(((fazla|ek)\s+)?mesai\w*\s*(ucret\w*)?|overtime)\s*[:=~]?\s*\d{3}|^\s*(((fazla|ek)\s+)?mesai\w*\s*(ucret\w*)?|overtime)?\s*(net|brut|gross)?\s*[:=~]?\s*((₺|\$|€|£)?\s*\d+[.,]?\d{3}|([a-z]+\s+){0,2}(₺|\$|€|£)\s*\d|\d+\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b))`)
 	reAllowance  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(net|brut)?\s*(gunluk|aylik|yillik|daily|monthly)?\s*(performans\s+|performance\s+)?(yemek|sign(-?\s?on|ing)|yol|ticket|prim(i|ler)?\b|servis|harcirah|multinet|sodexo|meal|lunch|bonus|transport)`)
 
 	reSignOnNext = regexp.MustCompile(`^\D{0,8}sign(-?\s?on|ing)(\s+(bonus|ikramiye)\w*)?[\s:=~₺$€£]*\d`)
@@ -144,7 +150,19 @@ var (
 	// reDirect: only a currency or net/gross stands between amount and word.
 	reDirect = regexp.MustCompile(`^\s*((₺|\$|€|£|tl|try|lira|eur|euro|usd|gbp|net|brut|gross)\s*)*$`)
 
-	reAsgari  = regexp.MustCompile(`asgari`)
+	// rePieceAfter, rePieceBefore: pay per piece ("paket başı 60 TL", "$0.65 per
+	// mile") says nothing about a month or an hour.
+	rePieceAfter  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(((per|an?|each)\s+|/\s*)(mile|visit|session|article|word|piece|delivery|drop|lesson|class|shift|unit|parcel)\b|/?\s*(paket|parca|teslimat|sefer|seans|siparis|kargo) bas)`)
+	rePieceBefore = regexp.MustCompile(`\b(paket|parca|teslimat|sefer|seans|siparis|kargo) basi(na)?\s*(ucret\w*|kazanc\w*)?\s*[:=]?\s*(net\s+)?₺?\s*$`)
+	// reBinRest: "47 bin 500 TL" is one number.
+	reBinRest = regexp.MustCompile(`\b(\d{1,3}) ?bin (\d{3})\b`)
+	// reTwoWeeks: a period we do not know.
+	reTwoWeeks = regexp.MustCompile(`\bbi-?\s?weekly|\bfortnight|every (two|2|other) weeks?`)
+
+	reAsgari = regexp.MustCompile(`asgari`)
+	// reAbove: "asgari ücretin %20 fazlası"; reWages: "2 asgari ücret".
+	reAbove   = regexp.MustCompile(`asgari ucret\w*\s+(?:yuzde\s+|%\s?)(\d{1,2})\s*(?:fazla|ust|uzeri)`)
+	reWages   = regexp.MustCompile(`(?:^|\s)(\d(?:[.,]5)?)\s+(?:net\s+)?asgari ucret`)
 	reKat     = regexp.MustCompile(`(\d+(?:[.,]\d+)?)\s*(?:kat\w*|x\b)`)
 	reCapPre  = regexp.MustCompile(`(up to|en fazla|maksimum|max\.?|maximum)\W{0,3}$`)
 	reCapPost = regexp.MustCompile(`^\W{0,6}(tl|₺|try|usd|eur|\$|€)?\W{0,3}(ye|ya|e|a)?\W{0,2}(kadar|varan)\b`)
@@ -166,6 +184,8 @@ var (
 	reCountAfter = regexp.MustCompile(`^\s*(maas|ay|yil|sene|hafta|kisi|adet|saat|gun)\b`)
 )
 
+const otherCodes = `cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|zar|sgd|aed|czk|huf|ars|php|idr|krw|ron|bgn|uah|ils|egp`
+
 const isoOther = `AED|AFN|AMD|AZN|BAM|BDT|BHD|BOB|BYN|CLP|CRC|DOP|DZD|ETB|GEL|GHS|GTQ|HKD|IQD|IRR|ISK|JOD|KES|KGS|KWD|KZT|LBP|LKR|LYD|MAD|MDL|MKD|MMK|MYR|NPR|OMR|PAB|PEN|PKR|PYG|QAR|RSD|RUB|SAR|SYP|THB|TJS|TMT|TND|TWD|TZS|UGX|UYU|UZS|VND|XAF|XOF`
 
 // maxText bounds what Parse reads: its cost grows with the square of the length.
@@ -182,6 +202,7 @@ func Parse(text string) (Result, bool) {
 		return Result{}, false
 	}
 	f = strings.NewReplacer("us$", "$", "brutto", "brut", "netto", "net").Replace(f)
+	f = reGluedBefore.ReplaceAllString(reGlued.ReplaceAllString(f, "$1 $2"), "$1 $2")
 	if reOther.MatchString(f) {
 		return Result{}, false
 	}
@@ -195,12 +216,22 @@ func Parse(text string) (Result, bool) {
 		f = reSpaceNum.ReplaceAllStringFunc(f, func(s string) string { return strings.Join(strings.Fields(s), "") })
 	}
 
+	f = reBinRest.ReplaceAllString(f, "$1$2")
+
 	// "asgari ücret" (minimum wage), optionally "2 kat". Only when the text
 	// carries no explicit currency amount of its own.
 	if reAsgari.MatchString(f) && !hasCur {
 		factor := 1.0
 		if m := reKat.FindStringSubmatch(f); m != nil {
 			if v, ok := parseNum(m[1]); ok && v > 0 && v <= 10 {
+				factor = v
+			}
+		} else if m := reAbove.FindStringSubmatch(f); m != nil {
+			if v, ok := parseNum(m[1]); ok {
+				factor = 1 + v/100
+			}
+		} else if m := reWages.FindStringSubmatch(f); m != nil {
+			if v, ok := parseNum(m[1]); ok && v > 0 {
 				factor = v
 			}
 		}
@@ -263,6 +294,9 @@ func Parse(text string) (Result, bool) {
 	}
 	if period == "" {
 		period = guessPeriod(cur, (lo+hi)/2)
+		if period == Month && cur != TRY && reTwoWeeks.MatchString(f) {
+			return Result{}, false // "$2,885 bi-weekly"
+		}
 	}
 	return Result{Min: round2(lo), Max: round2(hi), Currency: cur, Period: period, Net: net}, true
 }
@@ -270,6 +304,13 @@ func Parse(text string) (Result, bool) {
 // isRange reports whether a and the next number b are the two ends of a range.
 func isRange(f string, a, b numTok) bool {
 	between := f[a.end:b.start]
+	after := ""
+	if m := basisAfter.FindStringIndex(f[b.end:]); m != nil && !basisOfNext.MatchString(f[b.end+m[1]:]) {
+		after = f[b.end:][:m[1]]
+	}
+	if m := reBasis.FindAllString(basisBefore.FindString(f[:a.start])+" "+between+" "+after, -1); slices.Contains(m, "net") && (slices.Contains(m, "brut") || slices.Contains(m, "gross")) {
+		return false // "Net 42.000 TL / Brüt 55.000 TL" is one pay, said twice
+	}
 	plain := isRangeJoin(between)
 	if !plain && !joinsWithPeriods(between, f[b.end:]) {
 		return false
@@ -511,6 +552,7 @@ type numTok struct {
 
 func numberTokens(f, cur string) []numTok {
 	var out []numTok
+	piece := -1 // the end of the last amount that is paid per piece
 	for _, m := range reNum.FindAllStringSubmatchIndex(f, -1) {
 		raw, ok := parseNum(f[m[2]:m[3]])
 		if !ok {
@@ -533,7 +575,23 @@ func numberTokens(f, cur string) []numTok {
 				continue // funding, a budget or a turnover: "$30 million"
 			}
 		}
+		if rePieceBefore.MatchString(f[:t.start]) || piece >= 0 && isRangeJoin(f[piece:t.start]) {
+			piece = t.end
+			continue
+		}
+		if rePieceAfter.MatchString(f[t.end:]) {
+			piece = t.end
+			if n := len(out); n > 0 && isRangeJoin(f[out[n-1].end:t.start]) {
+				out = out[:n-1] // "£40 - £60 per visit"
+			}
+			continue
+		}
 		out = append(out, t)
+	}
+	if piece >= 0 { // "$45 per visit, 5-7 visits a day"
+		out = slices.DeleteFunc(out, func(t numTok) bool {
+			return t.value < 100 && !reCurAfter.MatchString(f[t.end:]) && !reCurBefore.MatchString(f[:t.start])
+		})
 	}
 	return out
 }
@@ -548,6 +606,7 @@ func joinsWithPeriods(between, after string) bool {
 	for _, c := range rePeriods {
 		s = c.ReplaceAllString(s, "")
 	}
+	s = strings.ReplaceAll(s, ".", "") // "$16.90/hr. - $19.50/hr."
 	return s != between && (strings.ContainsAny(s, "-–—~") || reJoinWord.MatchString(s)) && isRangeJoin(s) &&
 		!reTimeAfter.MatchString(after) && !reAllowance.MatchString(after) && !reBonusAfter.MatchString(after)
 }
@@ -557,6 +616,15 @@ var (
 	reJoinWord   = regexp.MustCompile(`\b(ile|ila|to|and|ve)\b`)
 	reTimeAfter  = regexp.MustCompile(`^\s*(hours?|hrs?|days?|weeks?|months?|saat|gun|hafta|ay)\b`)
 	reBonusAfter = regexp.MustCompile(`^\s*(tl|try|eur|usd|gbp|[€$£₺])?\s*(\S+ )?(bonus|prim)`)
+)
+
+// The word that calls an amount net or gross, on either side of a range.
+var (
+	reBasis     = regexp.MustCompile(`\b(net|brut|gross)\b`)
+	basisBefore = regexp.MustCompile(`\b(net|brut|gross)(\s+[a-z]+)?\s*[:=]?\s*[₺$€£]?\s*$`)
+	basisAfter  = regexp.MustCompile(`^[ \t]*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b)?[ \t]*(net|brut|gross)\b`)
+	// "Net 40.000 - 50.000 TL Brüt 55.000 - 70.000 TL": the word belongs to the next amount.
+	basisOfNext = regexp.MustCompile(`^(\s+[a-z]+)?\s*[:=]?\s*[₺$€£]?\s*\d`)
 )
 
 var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true, "ve": true}

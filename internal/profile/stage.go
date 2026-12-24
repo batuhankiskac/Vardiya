@@ -5,7 +5,7 @@ import "time"
 // Stage returns the effective career stage: the explicit preference, or
 // "student" when an education entry has no end date / ends in the future,
 // otherwise "experienced" when there is any full-time/part-time/self-employed
-// experience, otherwise "new_grad". The result drives student-only features
+// experience or two years of other work, otherwise "new_grad". The result drives student-only features
 // (Programs, class-year/GPA filters, internship answers) and the CV order.
 func (p *Profile) Stage(now time.Time) string {
 	if p == nil {
@@ -29,7 +29,35 @@ func (p *Profile) Stage(now time.Time) string {
 			}
 		}
 	}
+	if workMonths(p, now) >= 24 {
+		return StageExperienced
+	}
 	return StageNewGrad
+}
+
+// workMonths adds up the jobs whose type does not settle the stage: freelance and
+// seasonal work, and entries without a type (a CV rarely names one). One of them
+// may be an old internship, two years of them are not. A month counts once, and
+// only when it is over: two jobs side by side or a contract that runs on add nothing.
+func workMonths(p *Profile, now time.Time) int {
+	index := func(t time.Time) int { return t.Year()*12 + int(t.Month()) }
+	worked := map[int]bool{}
+	for _, x := range p.Experience {
+		start, ok := parseDate(x.Start)
+		if !ok || x.Company == "" || x.Type != "" && x.Type != "freelance" && x.Type != "seasonal" {
+			continue
+		}
+		end := now
+		if x.End != "" {
+			if end, ok = parseDate(x.End); !ok {
+				continue
+			}
+		}
+		for m := index(start); m < min(index(end), index(now)); m++ {
+			worked[m] = true
+		}
+	}
+	return len(worked)
 }
 
 // StudentMode reports whether student-only features apply.

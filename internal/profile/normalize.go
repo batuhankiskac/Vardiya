@@ -11,7 +11,8 @@ import (
 // idPattern is the shape of every ID: dot-separated lowercase segments.
 var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*(\.[a-z0-9][a-z0-9-]*)*$`)
 
-// Normalize trims text, drops empty entries, makes every slice non-nil and
+// Normalize trims text, drops empty entries (one that only lacks its name stays:
+// Validate asks for the name instead of losing the rest), makes every slice non-nil and
 // assigns IDs to anything without one. Existing IDs are never changed, so it
 // is safe to call repeatedly (idempotent).
 func Normalize(p *Profile) {
@@ -80,7 +81,7 @@ func Normalize(p *Profile) {
 	for _, e := range p.Education {
 		e.School, e.Degree, e.Field, e.Notes = strings.TrimSpace(e.School), strings.TrimSpace(e.Degree), strings.TrimSpace(e.Field), strings.TrimSpace(e.Notes)
 		e.Start, e.End = strings.TrimSpace(e.Start), normEnd(e.End)
-		if e.School == "" && e.Degree == "" && e.Field == "" {
+		if e.School == "" && e.Degree == "" && e.Field == "" && e.Notes == "" && e.Start == "" && e.End == "" && e.GPA == 0 {
 			continue
 		}
 		if e.ID == "" {
@@ -94,7 +95,7 @@ func Normalize(p *Profile) {
 	for _, e := range p.Experience {
 		e.Company, e.Role, e.Type, e.Location = strings.TrimSpace(e.Company), strings.TrimSpace(e.Role), strings.TrimSpace(e.Type), strings.TrimSpace(e.Location)
 		e.Start, e.End = strings.TrimSpace(e.Start), normEnd(e.End)
-		if e.Company == "" && e.Role == "" {
+		if e.Company == "" && e.Role == "" && e.Location == "" && e.Start == "" && e.End == "" && !hasText(e.Bullets) {
 			continue
 		}
 		if e.ID == "" {
@@ -110,7 +111,7 @@ func Normalize(p *Profile) {
 		e.Name, e.URL = strings.TrimSpace(e.Name), strings.TrimSpace(e.URL)
 		e.Start, e.End = strings.TrimSpace(e.Start), normEnd(e.End)
 		e.Tech = cleanStrings(e.Tech)
-		if e.Name == "" {
+		if e.Name == "" && e.URL == "" && e.Start == "" && e.End == "" && len(e.Tech) == 0 && !hasText(e.Bullets) {
 			continue
 		}
 		if e.ID == "" {
@@ -147,7 +148,7 @@ func Normalize(p *Profile) {
 	langs := []Language{}
 	for _, e := range p.Languages {
 		e.Language, e.Level, e.Note = strings.TrimSpace(e.Language), strings.TrimSpace(e.Level), strings.TrimSpace(e.Note)
-		if e.Language == "" {
+		if e.Language == "" && e.Level == "" && e.Note == "" {
 			continue
 		}
 		if e.ID == "" {
@@ -160,7 +161,7 @@ func Normalize(p *Profile) {
 	certs := []Certification{}
 	for _, e := range p.Certifications {
 		e.Name, e.Issuer, e.Date, e.URL = strings.TrimSpace(e.Name), strings.TrimSpace(e.Issuer), strings.TrimSpace(e.Date), strings.TrimSpace(e.URL)
-		if e.Name == "" {
+		if e.Name == "" && e.Issuer == "" && e.Date == "" && e.URL == "" {
 			continue
 		}
 		if e.ID == "" {
@@ -175,7 +176,7 @@ func Normalize(p *Profile) {
 		e.Name, e.Class, e.Issuer = strings.TrimSpace(e.Name), strings.TrimSpace(e.Class), strings.TrimSpace(e.Issuer)
 		e.ID = strings.TrimSpace(e.ID)
 		e.Date, e.Expires = strings.TrimSpace(e.Date), strings.TrimSpace(e.Expires)
-		if e.Name == "" {
+		if e.Name == "" && e.Class == "" && e.Issuer == "" && e.Date == "" && e.Expires == "" {
 			continue
 		}
 		if e.ID == "" {
@@ -278,6 +279,15 @@ func normBullets(itemID string, in []Bullet, used map[string]bool) []Bullet {
 	return out
 }
 
+func hasText(bs []Bullet) bool {
+	for _, b := range bs {
+		if strings.TrimSpace(b.Text) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func normEnd(s string) string {
 	s = strings.TrimSpace(s)
 	switch textnorm.Fold(s) {
@@ -327,4 +337,13 @@ func slug(name string) string {
 		return "item"
 	}
 	return s
+}
+
+var reClassWord = regexp.MustCompile(`(?i)^class\s+|([\p{L}\d])\s+(?:s[ıi]n[ıi]f[ıi]?|class)$`)
+
+// ClassCode is the class alone ("B" of "B sınıfı"): every reader adds the word
+// itself. Normalize keeps the text as written: another text would change
+// MatchVersion and mark every score and package of the user as outdated.
+func (l Licence) ClassCode() string {
+	return reClassWord.ReplaceAllString(strings.TrimSpace(l.Class), "$1")
 }

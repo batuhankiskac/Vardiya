@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"html"
 	"regexp"
+	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	xhtml "golang.org/x/net/html"
@@ -40,6 +42,7 @@ type item struct {
 	kind byte // 't' text, 'l' link, 'b' boundary
 	text string
 	href string
+	rest []string // a link around a whole job card: its lines after the first
 }
 
 // Extract returns the deduplicated job candidates of the messages, in the
@@ -89,12 +92,21 @@ func merge(a, b Candidate) Candidate {
 	return a
 }
 
-var noiseText = regexp.MustCompile(`(?i)^(easy apply|be an early applicant|actively recruiting|actively hiring|new|view job|view jobs|see all jobs|see more jobs|apply now|apply|view all|unsubscribe|promoted|reposted|sponsored|hızlı başvur\w*|başvur\w*|ilana git|ilanı görüntüle|ilanı gör\w*|detayları gör\w*|tüm ilanlar\w*|yeni|şimdi başvur\w*|daha fazla göster|view details|learn more|save|kaydet|see job|see details|view on \w+|ilanı incele|incele|devamı|read more|\d+ (applicants?|başvuru\w*|connections?|school alumni work here).*|be among the first \d+ applicants|responses managed off linkedin|\d+ (days?|hours?|weeks?|gün|saat|hafta)\w* (ago|önce)|\d+[+]? (new )?jobs?.*)$`)
+var noiseText = regexp.MustCompile(`(?i)^(easy apply|be an early applicant|actively recruiting|actively hiring|new|view job|view jobs|see all jobs|see more jobs|apply now|apply|view all|unsubscribe|promoted|reposted|sponsored|(hızlı |hemen |ilana )?başvur\w*|ilana git|ilanı görüntüle|ilanı gör\w*|detayları gör\w*|tüm ilanlar\w*|yeni|şimdi başvur\w*|daha fazla göster|view details|learn more|save|kaydet|see job|see details|view on \w+|ilanı incele|incele|devamı|read more|\d+ (applicants?|başvuru\w*|connections?|school alumni work here).*|be among the first \d+ applicants|responses managed off linkedin|\d+ (days?|hours?|weeks?|gün|saat|hafta)\w* (ago|önce)|\d+[+]? (new )?jobs?.*)$`)
 
 var genericLinkText = regexp.MustCompile(`(?i)^(view job|view jobs?|apply( now)?|see job|view details|ilana git|ilanı görüntüle|ilanı gör\w*|başvur\w*|detayları gör\w*|incele|ilanı incele|show job|job details|click here|here|buraya tıkla\w*|learn more|see details)[\s:>»→.]*$`)
 
+// reNoWords: a separator between two elements, or the rating of the employer.
+var reNoWords = regexp.MustCompile(`^([^\pL\d]+|\d([.,]\d)?( ?/ ?5)?[^\pL\d]*)$`)
+
 func isNoise(s string) bool {
-	return noiseText.MatchString(s) || genericLinkText.MatchString(s)
+	if reNoWords.MatchString(s) {
+		return true
+	}
+	// (?i) knows no Turkish "İ" and "I": "İlana Git", "HIZLI BAŞVUR".
+	return slices.ContainsFunc([]string{s, strings.ToLowerSpecial(unicode.TurkishCase, s)}, func(s string) bool {
+		return noiseText.MatchString(s) || genericLinkText.MatchString(s)
+	})
 }
 
 func clean(s string) string {
@@ -114,6 +126,7 @@ func htmlItems(src string) []item {
 		return nil
 	}
 	var items []item
+	// textOf writes the text of a link, block elements on lines of their own.
 	var textOf func(n *xhtml.Node, sb *strings.Builder)
 	textOf = func(n *xhtml.Node, sb *strings.Builder) {
 		if n.Type == xhtml.TextNode {
@@ -126,6 +139,9 @@ func htmlItems(src string) []item {
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			textOf(c, sb)
+		}
+		if n.Type == xhtml.ElementNode && lineEl[n.Data] {
+			sb.WriteByte('\n')
 		}
 	}
 	var walk func(n *xhtml.Node)
@@ -150,7 +166,8 @@ func htmlItems(src string) []item {
 				if href != "" {
 					var sb strings.Builder
 					textOf(n, &sb)
-					items = append(items, item{kind: 'l', text: clean(sb.String()), href: href})
+					lines := cardLines(sb.String())
+					items = append(items, item{kind: 'l', text: lines[0], rest: lines[1:], href: href})
 					return
 				}
 			}
@@ -163,6 +180,46 @@ func htmlItems(src string) []item {
 	return items
 }
 
+var lineEl = map[string]bool{"p": true, "div": true, "br": true, "td": true, "th": true, "li": true,
+	"h1": true, "h2": true, "h3": true, "h4": true, "h5": true, "h6": true}
+
+// reStars is the rating behind an employer's name ("Acme 4.1 ★").
+var reStars = regexp.MustCompile(`\s+\d([.,]\d)?\s*★$`)
+
+// reTitleGoesOn: a line break inside a title ("Nurse<br>(m/f/d)", "Nurse -<br>Night Shift").
+var reTitleGoesOn = regexp.MustCompile(`^[^\n]*(?:[-–&/]\n|\n\()`)
+
+// reIntro: a greeting or a sentence above the first posting. "Satış Müdür Yrd."
+// and "Nurses needed!" are titles.
+var reIntro = regexp.MustCompile(`(?i)[:,]$|^(?:hi|hello|dear|good morning|here are|merhaba|selam|günaydın|[iİ]yi günler)\b.*[.!]$|\b(?:you|your|jobs|matches|vacancies|size|sizin)\b.*[.!]$|(?:[iİ]lanlar|yeni ilan).*[.!]$`)
+
+// cardLines returns the text of a link: one line, or title, company, place and
+// so on when the link holds a whole job card. A card that starts with the
+// employer has the rating next to its name.
+func cardLines(s string) []string {
+	var all, lines []string
+	for _, l := range strings.Split(s, "\n") {
+		if l = clean(l); l != "" {
+			all = append(all, l)
+		}
+	}
+	if len(all) > 1 && reTitleGoesOn.MatchString(all[0]+"\n"+all[1]) && !reNoWords.MatchString(all[1]) && !isNoise(all[0]) {
+		all = append([]string{all[0] + " " + all[1]}, all[2:]...)
+	}
+	for _, l := range all {
+		if !isNoise(l) {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) == 0 {
+		return []string{clean(s)}
+	}
+	if len(lines) > 1 && lines[0] == all[0] && (reStars.MatchString(all[0]) || reNoWords.MatchString(all[1]) && strings.ContainsAny(all[1], "0123456789★")) {
+		lines[0], lines[1] = lines[1], reStars.ReplaceAllString(lines[0], "")
+	}
+	return lines
+}
+
 var reURL = regexp.MustCompile(`https?://[^\s<>"'\]\[)]+`)
 
 // textItems linearizes a plain-text e-mail: one item per line, URLs become
@@ -170,15 +227,21 @@ var reURL = regexp.MustCompile(`https?://[^\s<>"'\]\[)]+`)
 func textItems(src string) []item {
 	var items []item
 	for _, line := range strings.Split(strings.ReplaceAll(src, "\r", ""), "\n") {
-		line = strings.TrimSpace(line)
+		line = strings.TrimSpace(strings.TrimLeft(line, "> \t")) // quoted by a reply or a forward
 		if line == "" {
 			items = append(items, item{kind: 'b'})
 			continue
 		}
 		if locs := reURL.FindAllStringIndex(line, -1); len(locs) > 0 {
-			// Text next to the URL ("View job:") carries no data.
-			for _, loc := range locs {
-				items = append(items, item{kind: 'l', href: strings.TrimRight(line[loc[0]:loc[1]], ".,;>"), text: ""})
+			// Text next to the URL ("View job:") carries no data, but Outlook
+			// writes a link as "Nurse<https://...>".
+			for i, loc := range locs {
+				text, ok := strings.CutSuffix(line[:loc[0]], "<")
+				text = strings.Trim(clean(text), "* ")
+				if i > 0 || !ok || strings.HasSuffix(text, ":") || strings.HasSuffix(text, "]") {
+					text = ""
+				}
+				items = append(items, item{kind: 'l', href: strings.TrimRight(line[loc[0]:loc[1]], ".,;>"), text: text})
 			}
 			continue
 		}
@@ -194,6 +257,7 @@ func textItems(src string) []item {
 const (
 	maxFieldLen   = 160
 	maxSnippetLen = 900
+	maxBlock      = 6 // lines of one posting in a plain-text e-mail
 )
 
 func fromItems(m Message, items []item, plain bool) []Candidate {
@@ -212,6 +276,9 @@ func fromItems(m Message, items []item, plain bool) []Candidate {
 			PostedAt: m.DateString(), Subject: m.Subject, From: m.From, FetchPage: l.Site.MayFetchPage(), Count: 1,
 		}
 		title := it.text
+		if plain && title != "" && len(previousTexts(items, i, 1)) > 0 {
+			title = "" // the last line of a posting: "To the job<https://...>"
+		}
 		var around []string
 		if title == "" && !plain {
 			// Image-only anchor (logo thumbnail): the text anchor of the
@@ -222,6 +289,14 @@ func fromItems(m Message, items []item, plain bool) []Candidate {
 			// Plain-text layout (and image-only anchors): the lines before
 			// the link are title, company and location, nearest last.
 			prev := previousTexts(items, i, 3)
+			if block := previousTexts(items, i, maxBlock+1); plain && len(block) <= maxBlock {
+				// More lines may follow the place ("This company is actively
+				// hiring"): the posting starts after the blank line.
+				for len(block) > 3 && reIntro.MatchString(block[0]) {
+					block = block[1:] // "New jobs for you:", "Hi Sam,"
+				}
+				prev = block
+			}
 			switch len(prev) {
 			case 0:
 			case 1:
@@ -234,7 +309,8 @@ func fromItems(m Message, items []item, plain bool) []Candidate {
 			around = prev
 		} else {
 			c.Title = title
-			next := nextTexts(items, i, 4)
+			next := append(slices.Clone(it.rest), nextTexts(items, i, 4)...)
+			next = next[:min(len(next), max(4, len(it.rest)))]
 			if len(next) > 0 {
 				c.Company = next[0]
 			}
@@ -302,11 +378,18 @@ func nextTexts(items []item, i, n int) []string {
 	return out
 }
 
-var reSplitCL = regexp.MustCompile(`\s+(?:·|•|\||-|–|—)\s+`)
+var (
+	reSplitCL = regexp.MustCompile(`\s+(?:·|•|\||-|–|—)\s+`)
+	reDot     = regexp.MustCompile(`\s[·•]\s`)
+	rePay     = regexp.MustCompile(`[$€£₺]\s?\d|\d\s?(?:[$€£₺]|TL\b|TRY\b|EUR\b|USD\b)`)
+)
 
-// splitCompanyLocation handles "Acme · Istanbul" in one text run.
+// splitCompanyLocation handles "Acme · Istanbul" in one text run. location is
+// the run after it, which then is a note or the pay.
 func splitCompanyLocation(company, location string) (string, string) {
-	if location == "" && company != "" {
+	const seps = " ·•|-–—"
+	company, location = strings.Trim(reStars.ReplaceAllString(company, ""), seps), strings.Trim(location, seps)
+	if company != "" && (location == "" || reDot.MatchString(company) || rePay.MatchString(location)) {
 		if parts := reSplitCL.Split(company, 2); len(parts) == 2 && parts[0] != "" && parts[1] != "" {
 			return strings.TrimSpace(parts[0]), strings.TrimSpace(parts[1])
 		}

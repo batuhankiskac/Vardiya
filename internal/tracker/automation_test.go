@@ -164,7 +164,7 @@ func TestEventsFromJobs(t *testing.T) {
 	midnight := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
 	jobs := []model.TrackedJob{
 		{ID: 1, State: model.StateApplied, Company: "Acme", Title: "Stajyer", NextAction: "Mülakat", NextActionAt: at(now.Add(3 * time.Hour))},
-		{ID: 2, State: model.StateSaved, Company: "Globex", Title: "Analist", Deadline: at(midnight)},
+		{ID: 2, State: model.StateSaved, Company: "Globex", Title: "Analist", Deadline: at(model.EndOfDay(midnight))},
 		{ID: 3, State: model.StateRejected, Company: "No", Title: "None", NextActionAt: at(now.Add(time.Hour))},
 	}
 	evs := EventsFromJobs(jobs)

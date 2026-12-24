@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { InsightsService, insights } from "../../lib/api";
 import { errText } from "../../lib/errors";
 import { formatDate } from "../../lib/format";
-import { useT } from "../../i18n";
+import { fmtNumber, useT } from "../../i18n";
 import { label, remoteLabels, roleLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { EmptyState } from "../../components/EmptyState";
 import { BarList, Sparkline, Stat } from "./charts";
@@ -45,16 +45,16 @@ export function MarketTab({ active, onOpenJob, onOpenInbox }: { active: boolean;
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-6">
-        <Stat label={t("insights.market.stats.open")} value={rep.open} />
-        <Stat label={t("insights.market.stats.newThisWeek")} value={rep.newThisWeek} hint={t("insights.market.stats.newThisWeekHint")} />
-        <Stat label={t("insights.market.stats.closingSoon")} value={rep.closingSoon} hint={t("insights.market.stats.closingSoonHint")} />
+        <Stat label={t("insights.market.stats.open")} value={fmtNumber(rep.open)} />
+        <Stat label={t("insights.market.stats.newThisWeek")} value={fmtNumber(rep.newThisWeek)} hint={t("insights.market.stats.newThisWeekHint")} />
+        <Stat label={t("insights.market.stats.closingSoon")} value={fmtNumber(rep.closingSoon)} hint={t("insights.market.stats.closingSoonHint")} />
       </div>
       <section className="border-t border-grid pt-4">
         <h3 className="mb-2 text-[15px] font-bold">{t("insights.market.weekly.title")}</h3>
         <Sparkline values={weekly} width={420} height={48} title={t("insights.market.weekly.chartTitle")} />
         <div className="mt-1 flex justify-between text-[12px] text-subtle">
           <span>{rep.weeks?.[0] ? formatDate(rep.weeks[0]) : ""}</span>
-          <span>{t("insights.market.weekly.thisWeek", { n: weekly[weekly.length - 1] ?? 0 })}</span>
+          <span>{t("insights.market.weekly.thisWeek", { n: fmtNumber(weekly[weekly.length - 1] ?? 0) })}</span>
         </div>
       </section>
       <div className="grid grid-cols-2 gap-x-8 gap-y-5">

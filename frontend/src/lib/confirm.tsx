@@ -1,6 +1,7 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Button } from "../components/ui/button";
 import { useT } from "../i18n";
+import { useModalFocus } from "./modalFocus";
 
 interface Question {
   text: string;
@@ -42,6 +43,8 @@ export function ConfirmHost() {
     },
     () => question,
   );
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(panel, q !== null);
   useEffect(() => {
     if (!q) return;
     // Before the dialog below, which would close on the same Escape.
@@ -57,7 +60,7 @@ export function ConfirmHost() {
   if (!q) return null;
   return (
     <div className="anim-fade fixed inset-0 z-[60] flex items-start justify-center bg-[var(--scrim)] pt-[18vh]" onMouseDown={() => answer(false)}>
-      <div role="alertdialog" aria-modal="true" aria-label={q.text} className="anim-pop w-[420px] max-w-[92vw] rounded-lg border border-grid bg-sheet p-4 shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={panel} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label={q.text} className="anim-pop w-[420px] max-w-[92vw] rounded-lg border border-grid bg-sheet p-4 shadow-pop focus-visible:outline-none" onMouseDown={(e) => e.stopPropagation()}>
         <p className="text-[13px]">{q.text}</p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => answer(false)}>

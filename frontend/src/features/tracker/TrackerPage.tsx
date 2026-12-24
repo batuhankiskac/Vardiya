@@ -4,6 +4,7 @@ import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
+import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, isMac, noDragStyle } from "../../lib/platform";
 import { openExternal } from "../inbox/JobDetail";
@@ -63,10 +64,15 @@ export function TrackerPage({ active }: { active: boolean }) {
       .finally(() => setExporting(false));
   };
 
+  const changed = () => {
+    emitCommand("saved-searches-changed"); // views can filter by state
+    return reload();
+  };
+
   const move = (id: number, state: string) => {
     // Optimistic: the card jumps at once, reload reconciles (or reverts on error).
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, state: state as TrackedJob["state"] } : j)));
-    JobService.SetUserState(id, state as never).then(reload, (e) => reload().then(() => setError(errText(e))));
+    JobService.SetUserState(id, state as never).then(changed, (e) => reload().then(() => setError(errText(e))));
   };
 
   const job = jobs.find((j) => j.id === selected) ?? null;
@@ -96,7 +102,7 @@ export function TrackerPage({ active }: { active: boolean }) {
         <div className="border-y border-grid bg-paper px-6 py-1.5">
           <WeeklyCard summary={summary} />
         </div>
-        <EmailResponsesPanel active={active} onUpdated={reload} />
+        <EmailResponsesPanel active={active} onUpdated={changed} />
         {view === "board" && <BoardView jobs={boardJobs} selectedId={selected} onSelect={setSelected} onMove={move} />}
         {view === "table" && <TableView jobs={boardJobs} selectedId={selected} onSelect={setSelected} />}
         {view === "deadlines" && <DeadlinesView data={deadlines} onSelect={setSelected} />}
@@ -118,7 +124,7 @@ export function TrackerPage({ active }: { active: boolean }) {
                 <ExternalLink size={12} />
                 {t("tracker.openJob")}
               </Button>
-              <TrackingBox key={job.id} jobId={job.id} state={job.state} full onChanged={reload} />
+              <TrackingBox key={job.id} jobId={job.id} state={job.state} full onChanged={changed} />
             </div>
           </ScrollArea>
         </aside>

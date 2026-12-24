@@ -20,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -338,9 +337,9 @@ func cleanAsk(in []string) []string {
 // validator builds the semantic check of the questions task: valid kinds and
 // counts, the grounding rules (known fact IDs, no numbers beyond the facts)
 // and no invented numbers in the interviewer questions (allowedAsk is the
-// number set found in the job posting and company context). stated are further
-// texts an outline may take numbers from.
-func validator(idx map[string]string, allowedAsk map[string]bool, stated ...string) func(json.RawMessage) error {
+// number set found in the job posting and company context). stated is what
+// an outline may say without a fact.
+func validator(idx map[string]string, allowedAsk map[string]bool, stated ...apply.Stated) func(json.RawMessage) error {
 	return func(raw json.RawMessage) error {
 		var r rawQuestions
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -371,8 +370,12 @@ func validator(idx map[string]string, allowedAsk map[string]bool, stated ...stri
 			if strings.TrimSpace(st.Action) == "" {
 				return fmt.Errorf("question %d cites facts but has no action outline", i+1)
 			}
-			allowed := apply.Numbers(corpusOf(idx, ids)+strings.Join(stated, "\n"), true)
-			for n := range apply.Numbers(q.starText(), false) {
+			corpus, text := corpusOf(idx, ids), q.starText()
+			for _, st := range stated {
+				corpus, text = corpus+strings.Join(st.Texts, "\n"), st.WithoutYears(text)
+			}
+			allowed := apply.Numbers(corpus, true)
+			for n := range apply.Numbers(text, false) {
 				if !allowed[n] {
 					return fmt.Errorf("question %d outline contains the number %s which the cited facts do not state", i+1, n)
 				}
@@ -454,7 +457,7 @@ func jobPrompt(j model.Job) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
 	if j.LocationText != "" {
-		sb.WriteString("Location: " + j.LocationText + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(j.LocationText) + "\n")
 	}
 	if j.Language != "" {
 		sb.WriteString("Posting language: " + j.Language + "\n")
@@ -523,8 +526,10 @@ func companyPrompt(name, website, notes string) string {
 func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, error) {
 	name, website, notes := job.Company, "", ""
 	if job.CompanySlug != "" {
-		if cs, err := e.Store.Companies(ctx); err == nil {
-			for _, co := range cs {
+		// Sources the user switched off count too: their jobs are still in the pool.
+		if cs, err := e.Store.SourceStatuses(ctx); err == nil {
+			for _, s := range cs {
+				co := s.Company
 				if !co.ATS.IsFeed() && (co.Slug == job.CompanySlug || store.EmployerSlug(co.Name) == job.EmployerSlug) {
 					if strings.TrimSpace(co.Name) != "" {
 						name = co.Name
@@ -568,7 +573,10 @@ func (e *Engine) view(ctx context.Context, row store.PrepRow) *Prep {
 	p := &Prep{JobID: row.JobID, Questions: d.Questions, Ask: ask, Language: d.Language, Facts: map[string]string{},
 		GeneratedBy: d.GeneratedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Disclaimer: i18n.L(disclaimerKey)}
 	if prof, err := e.Profile(); err == nil && prof != nil {
-		idx := factIndex(prof)
+		idx := map[string]string{}
+		for _, f := range profile.DisplayFacts(prof) {
+			idx[f.ID] = f.Text
+		}
 		for _, q := range p.Questions {
 			for _, id := range q.FactIDs {
 				if t, ok := idx[id]; ok {
@@ -624,11 +632,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	allowedAsk := apply.Numbers(jobText+"\n"+company, true)
 	user := "JOB\n" + jobText + "\n\n" + company + "\nOutput language: " + langName(lang) + " (" + lang + ")\n\nCANDIDATE PROFILE\n" +
 		profile.PromptText(prof, e.now())
-	years := "" // the profile text states the computed total
-	if y := profile.ExperienceYears(prof, e.now()); y > 0 {
-		years = strconv.FormatFloat(y, 'f', -1, 64)
-	}
-	check := validator(idx, allowedAsk, years)
+	check := validator(idx, allowedAsk, apply.StatedBy(prof, e.now()))
 	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check, Fresh: force}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: questionsSystem, User: user, Schema: questionsSchema, SchemaName: "interview_prep", MaxTokens: 5500})
 	if err != nil {
@@ -866,10 +870,12 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 			profNums[n] = true
 		}
 	}
-	if y := profile.ExperienceYears(prof, e.now()); y > 0 { // the profile text states the computed total
-		profNums[strconv.FormatFloat(y, 'f', -1, 64)] = true
+	stated := apply.StatedBy(prof, e.now())
+	// And what the profile states elsewhere, and "Where do you see yourself in 5 years?".
+	for n := range apply.Numbers(strings.Join(append(stated.Texts, q.Text), "\n"), true) {
+		profNums[n] = true
 	}
-	for n := range apply.Numbers(q.Answer, false) {
+	for n := range apply.Numbers(stated.WithoutYears(q.Answer), false) {
 		if profNums[n] {
 			continue
 		}

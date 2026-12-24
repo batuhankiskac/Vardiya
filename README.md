@@ -7,7 +7,7 @@ A local-first desktop app for anyone in Turkey searching for a job: any professi
 Vardiya collects postings from public job boards and company career pages into one local pool, ranks
 them against your profile, shows *why* each one fits (or doesn't), and drafts an application package
 (tailored one-page CV, cover letter, form answers, missing-keyword check) that you edit and submit
-yourself. The UI is in Turkish.
+yourself. The UI is in Turkish and English.
 
 <!-- Screenshots: add images under docs/screenshots/ and link them here. -->
 *Screenshots: coming soon.*
@@ -82,7 +82,8 @@ Without any provider the app still collects, searches and filters postings.
 - All data (postings, profile, applications) stays on your computer, in your user config folder.
 - API keys are stored only in the operating system keychain, never in the database, backups or the repository.
 - Vardiya never submits an application and never fills a form on a website. It finds, ranks and drafts; you apply.
-- The only network traffic is fetching public job pages and calls to the AI provider you configured.
+- The only network traffic is fetching public job pages, calls to the AI provider you configured, a daily check for a new
+  version on GitHub (can be switched off in the settings) and, if you set it up, reading your mailbox over IMAP.
 
 ## Project layout
 
@@ -96,7 +97,7 @@ data/companies.yaml  hand-verified company → ATS list (embedded in the binary)
 internal/            model, store (SQLite), sources, collect, profile, match, apply, typst, roles, ...
 services/            thin Wails-bound services
 cmd/fetchcheck       live integration check for sources
-frontend/            React 18 + Tailwind v4 UI (Turkish)
+frontend/            React 18 + Tailwind v4 UI (Turkish and English)
 ```
 
 ## Contributing

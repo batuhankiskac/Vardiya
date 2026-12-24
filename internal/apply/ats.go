@@ -3,6 +3,7 @@ package apply
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -70,7 +71,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 	}
 
 	add(i18n.L("apply.ats.textExtractable"), len([]rune(strings.TrimSpace(text))) >= 150, i18n.L("apply.ats.chars", len([]rune(text)), method))
-	add(i18n.L("apply.ats.pageCount"), pages <= 1, i18n.L("apply.ats.pages", pages))
+	add(i18n.L("apply.ats.pageCount"), pages <= 1, i18n.LN("apply.ats.pages", pages, pages))
 	add(i18n.L("apply.ats.nameRead"), cv.Name == "" || strings.Contains(sq, squash(cv.Name)), cv.Name)
 	for _, c := range cv.Contact {
 		if strings.Contains(c.Text, "@") {
@@ -116,7 +117,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		}
 		at += i + len(squash(p))
 	}
-	add(i18n.L("apply.ats.entries"), probeOK, firstNonEmpty(bad, i18n.L("apply.entries", len(probes))))
+	add(i18n.L("apply.ats.entries"), probeOK, firstNonEmpty(bad, i18n.LN("apply.entries", len(probes), len(probes))))
 
 	// Turkish letters must survive extraction.
 	want := map[rune]bool{}
@@ -133,8 +134,10 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 	}
 	add(i18n.L("apply.ats.turkishChars"), len(lost) == 0, firstNonEmpty(strings.Join(lost, " "), i18n.L("apply.distinctLettersTried", len(want))))
 
-	garbled := strings.Contains(text, "\uFFFD") || strings.Contains(text, "(cid:")
-	add(i18n.L("apply.ats.noGarbled"), !garbled, "")
+	// The text layer keeps the letters the font cannot draw, the page shows boxes.
+	boxes := noGlyph(CVText(cv))
+	garbled := strings.Contains(text, "\uFFFD") || strings.Contains(text, "(cid:") || boxes != ""
+	add(i18n.L("apply.ats.noGarbled"), !garbled, boxes)
 
 	var lostSkills []string
 	for _, s := range keySkills {
@@ -142,7 +145,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 			lostSkills = append(lostSkills, s)
 		}
 	}
-	add(i18n.L("apply.ats.skills"), len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), i18n.L("apply.ats.skillCount", len(keySkills))))
+	add(i18n.L("apply.ats.skills"), len(lostSkills) == 0, firstNonEmpty(strings.Join(lostSkills, ", "), i18n.LN("apply.ats.skillCount", len(keySkills), len(keySkills))))
 
 	r.OK = true
 	for _, c := range r.Checks {
@@ -151,6 +154,19 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 		}
 	}
 	return r
+}
+
+// noGlyph lists the characters of s that the fonts inside typst lack: emoji, the
+// bullets of Word's symbol fonts (private use) and East Asian scripts.
+func noGlyph(s string) string {
+	var out []string
+	for _, r := range s {
+		if (r >= 0x1F000 && r < 0xE0000 && (r < 0x1F780 || r > 0x1F8FF) || strings.ContainsRune("✅❌✨❗❓", r) ||
+			unicode.In(r, unicode.Co, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai)) && !slices.Contains(out, string(r)) {
+			out = append(out, string(r))
+		}
+	}
+	return strings.Join(out, " ")
 }
 
 func missingNote(m []string) string {

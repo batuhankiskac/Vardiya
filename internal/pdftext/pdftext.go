@@ -11,7 +11,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"os/exec"
 	"strings"
@@ -34,6 +33,9 @@ const (
 	// maxExtractPages bounds how many pages viaGo reads. A CV is one or two
 	// pages; the cap keeps a pathological file from occupying the app.
 	maxExtractPages = 1000
+	// maxExtractTime bounds the work on one file, as for pdftotext: a small file
+	// can draw forms in forms without end.
+	maxExtractTime = 30 * time.Second
 )
 
 // Pages returns the number of pages actually present in the page tree. The
@@ -118,7 +120,7 @@ func viaPdftotext(ctx context.Context, bin string, data []byte) (string, error) 
 		return "", err
 	}
 	f.Close()
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, maxExtractTime)
 	defer cancel()
 	out, err := procutil.Quiet(exec.CommandContext(ctx, bin, "-enc", "UTF-8", f.Name(), "-")).Output()
 	return string(out), err
@@ -134,9 +136,17 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 	// The reader panics on malformed input — bad content-stream operators,
 	// unknown filters, out-of-range xref offsets. Contain those panics as
 	// errors so a corrupt file cannot crash the app.
+	parent := ctx
+	ctx, cancel := context.WithTimeout(ctx, maxExtractTime)
+	defer cancel()
 	defer func() {
 		if r := recover(); r != nil {
 			text, err = "", fmt.Errorf("pdftext: malformed PDF: %v", r)
+			if parent.Err() != nil {
+				err = parent.Err()
+			} else if ctx.Err() != nil {
+				err = i18n.NewError("pdftext.couldNotExtractTextFrom")
+			}
 		}
 	}()
 	r, err := pdf.NewReader(bytes.NewReader(data), int64(len(data)))
@@ -151,50 +161,19 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 		return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 	}
 	var sb strings.Builder
-	budget := int64(maxContent) // pages can share one stream
+	budget, forms := int64(maxContent), int64(maxContent) // pages can share one stream
 	for _, pv := range pages {
 		if err := ctx.Err(); err != nil {
-			return "", err
+			panic(err)
 		}
 		if !contentFits(pv.Key("Contents"), &budget) {
 			return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
 		}
-		p := pdf.Page{V: pv}
-		phantom := phantomGlyphs(p)
-		var prevY float64
-		first := true
-		runEnd := math.NaN() // x where the last TJ array ended
-		width := false       // the reader knows the glyph widths of that array
-		last := ""
-		texts := p.Content().Text
-		for i, t := range texts {
-			if ph, ok := phantom[t.Font]; ok && t.S == ph {
-				// The reader's phantom glyph; see phantomGlyphs.
-				runEnd = t.X
-				continue
-			}
-			tol := t.FontSize * 0.4
-			if tol < 1 {
-				tol = 1
-			}
-			if !first && math.Abs(t.Y-prevY) > tol {
-				sb.WriteString("\n")
-			} else if math.Abs(t.X-runEnd) > t.FontSize*0.2 && strings.TrimSpace(t.S) != "" && strings.TrimSpace(last) != "" &&
-				(width || !strings.ContainsAny(t.S, ",.;:!?)") || i+1 < len(texts) && startsWord(texts[i+1].S)) {
-				// A separately placed word: files that position every word
-				// themselves contain no space glyphs. For multi-byte fonts the
-				// reader has no widths, so runEnd is where the array began: a
-				// comma there follows the word directly, but ".NET" is a word.
-				sb.WriteString(" ")
-			}
-			sb.WriteString(t.S)
-			if !math.IsNaN(runEnd) {
-				width = false // a new array starts
-			}
-			width = width || t.W > 0
-			prevY, first, runEnd, last = t.Y, false, math.NaN(), t.S
-		}
+		pageText(ctx, &sb, pv, &forms)
 		sb.WriteString("\n")
+	}
+	if err := parent.Err(); err != nil { // it can end inside the last form
+		return "", err
 	}
 	if strings.TrimSpace(sb.String()) == "" {
 		return "", i18n.NewError("pdftext.couldNotExtractTextFrom")
@@ -202,7 +181,7 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 	return sb.String(), nil
 }
 
-// Bounds for the unpacked drawing operators of one page and of all pages. The
+// Bounds for the unpacked drawing operators of one page (or form) and of all. The
 // reader takes some hundred times their size in memory, and a small file can
 // unpack to gigabytes.
 const (
@@ -235,31 +214,4 @@ func contentFits(c pdf.Value, budget *int64) bool {
 func startsWord(s string) bool {
 	r, _ := utf8.DecodeRuneInString(s)
 	return unicode.IsLetter(r)
-}
-
-// phantomGlyphs maps each base-font name on the page to the phantom glyph
-// the reader emits after every TJ array: Content's TJ case ends with
-// showText("\n"), which decodes the lone byte 0x0A through the font's
-// encoder. Under a multi-byte cmap (Typst's Identity-H fonts) that byte
-// matches no codespace range and decodes to U+FFFD; under a single-byte
-// encoding it decodes to "\n". The phantom is not text and is dropped — but
-// only the phantom: a glyph that genuinely fails to decode (an undefined
-// byte in a single-byte encoding) also surfaces as U+FFFD and must stay
-// visible so the garbled-text check in apply/ats.go can fire. (Under a
-// multi-byte cmap a genuinely undecodable glyph is indistinguishable from
-// the phantom in the reader's output and is dropped with it.) Fonts whose
-// phantom is not a single rune are left unfiltered.
-func phantomGlyphs(p pdf.Page) map[string]string {
-	out := map[string]string{}
-	for _, name := range p.Fonts() {
-		f := p.Font(name)
-		base := f.BaseFont()
-		if i := strings.Index(base, "+"); i >= 0 { // subset tag, as Content strips it
-			base = base[i+1:]
-		}
-		if ph := f.Encoder().Decode("\n"); ph != "" && utf8.RuneCountInString(ph) == 1 {
-			out[base] = ph
-		}
-	}
-	return out
 }

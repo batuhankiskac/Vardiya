@@ -182,32 +182,36 @@ type Fault int
 const (
 	FaultItem     Fault = iota // this one request; others may work
 	FaultDown                  // the provider: outage, rate limit, network
-	FaultRejected              // the provider refuses every call: key, balance, no provider
+	FaultRejected              // the provider refuses every call: key, balance, model, no provider
 )
 
 var reAccount = regexp.MustCompile(`(?i)credit balance|billing|api[ _-]?key|insufficient (balance|credit|quota|funds)|quota`)
+
+// reNoModel is a model name the provider does not know or no longer offers.
+var reNoModel = regexp.MustCompile(`(?i)\b(invalid|unknown|unsupported) model( name| id)?["'\s]*([:,.]|$)|\bnot a valid model\b|\bmodel (is required|parameter\b)|` +
+	`\bmodel:? (\S{1,120} )?((does )?not exist|(was |is |could )?not (be )?found|(has been |was |is )?(decommissioned|deprecated|retired)|is no longer (supported|available)|is not supported by any)`)
 
 // FaultOf classifies an error returned by Manager.Run.
 func FaultOf(err error) Fault {
 	if err == nil || IsItemError(err) {
 		return FaultItem
 	}
+	if IsPermanent(err) {
+		return FaultRejected
+	}
 	var api *APIError
 	if errors.As(err, &api) {
 		switch api.Status {
 		case 400, 413, 422:
-			// An empty balance (Anthropic) or a bad key (Gemini) comes as 400 too.
-			if api.Status == 400 && reAccount.MatchString(api.Message) {
+			// An empty balance (Anthropic), a bad key (Gemini) or an unknown model
+			// (Mistral, Groq, DeepSeek, OpenRouter) comes as 400 too.
+			if api.Status == 400 && (reAccount.MatchString(api.Message) || reNoModel.MatchString(api.Message)) {
 				return FaultRejected
 			}
 			return FaultItem
 		case 401, 402, 403:
 			return FaultRejected
 		}
-		return FaultDown
-	}
-	if IsPermanent(err) {
-		return FaultRejected
 	}
 	return FaultDown
 }

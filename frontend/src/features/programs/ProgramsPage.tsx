@@ -103,14 +103,22 @@ export function ProgramsPage({ active }: { active: boolean }) {
           {t("programs.note")}
         </p>
         {shown.length === 0 ? (
-          <p className="px-6 py-8 text-[13px] text-muted">{items.length === 0 ? t("programs.loading") : t("programs.noMatch")}</p>
+          <p className="px-6 py-8 text-[13px] text-muted">{items.length > 0 ? t("programs.noMatch") : !error && t("programs.loading")}</p>
         ) : view === "timeline" ? (
           <TimelineView items={shown} selectedId={selected} onSelect={setSelected} />
         ) : (
           <ListView items={shown} selectedId={selected} onSelect={setSelected} />
         )}
       </div>
-      {current && <ProgramDetail it={current} onClose={() => setSelected(null)} onChanged={reload} />}
+      {current && (
+        <ProgramDetail
+          key={current.program.id}
+          it={current}
+          // A deletion that ends late must not close the panel of another programme.
+          onClose={() => setSelected((s) => (s === current.program.id ? null : s))}
+          onChanged={reload}
+        />
+      )}
       <AddDialog
         open={adding}
         onClose={() => setAdding(false)}

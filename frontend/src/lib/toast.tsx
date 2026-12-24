@@ -35,8 +35,8 @@ export function toast(text: string, tone: ToastTone = "info"): void {
 const icons = { info: Info, success: CheckCircle2, error: AlertCircle } as const;
 const toneClass: Record<ToastTone, string> = { info: "text-lacivert", success: "text-ok", error: "text-risk" };
 
-/** Mount once near the root. */
-export function Toaster() {
+/** Mount once near the root. atTop: the setup wizard has its buttons at the bottom. */
+export function Toaster({ atTop = false }: { atTop?: boolean }) {
   const t = useT();
   const list = useSyncExternalStore(
     (cb) => {
@@ -47,7 +47,7 @@ export function Toaster() {
   );
   if (list.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed right-3 bottom-9 z-[70] flex flex-col items-end gap-2" aria-live="polite">
+    <div className={cn("pointer-events-none fixed right-3 z-[70] flex flex-col items-end gap-2", atTop ? "top-11" : "bottom-9")} aria-live="polite">
       {list.map((item) => {
         const Icon = icons[item.tone];
         return (

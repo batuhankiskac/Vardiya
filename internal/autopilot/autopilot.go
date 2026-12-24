@@ -38,8 +38,8 @@ var (
 // given up (its queue item was purged or the provider never answered).
 const extractingTimeout = 24 * time.Hour
 
-// readyTimeout is how long an extracted job may wait for rerank budget before
-// it stops being "new" enough to bother the user with.
+// readyTimeout is how long after its discovery a job may still be extracted and
+// scored; later it is not "new" enough to bother the user with.
 const readyTimeout = 7 * 24 * time.Hour
 
 // maxDiscover bounds the jobs taken into the funnel by one run.
@@ -59,7 +59,10 @@ type Runner struct {
 	Busy func() string
 	// Notify shows one notification (nil = notifications unavailable).
 	Notify func(title, body string) error
-	Now    func() time.Time
+	// Quiet reports the user's quiet hours; the notification waits for their
+	// end (nil = none).
+	Quiet func() bool
+	Now   func() time.Time
 
 	mu           sync.Mutex
 	running      bool
@@ -108,16 +111,16 @@ func (p RunReport) empty() bool {
 func (p RunReport) Summary() string {
 	var parts []string
 	if p.NewJobs > 0 {
-		parts = append(parts, i18n.L("autopilot.summary.newJobs", p.NewJobs, p.Plausible, p.Skipped))
+		parts = append(parts, i18n.LN("autopilot.summary.newJobs", p.NewJobs, p.NewJobs, p.Plausible, p.Skipped))
 	}
 	if p.ExtractCalls > 0 {
-		parts = append(parts, i18n.L("autopilot.summary.extract", p.ExtractCalls))
+		parts = append(parts, i18n.LN("autopilot.summary.extract", p.ExtractCalls, p.ExtractCalls))
 	}
 	if p.RerankCalls > 0 {
 		parts = append(parts, i18n.L("autopilot.summary.rerank", p.RerankCalls))
 	}
 	if p.Notified > 0 {
-		parts = append(parts, i18n.L("autopilot.summary.notified", p.Notified))
+		parts = append(parts, i18n.LN("autopilot.summary.notified", p.Notified, p.Notified))
 	}
 	parts = append(parts, p.Notes...)
 	return strings.Join(parts, " · ")
@@ -232,6 +235,16 @@ func (r *Runner) setStage(ctx context.Context, id int64, stage, reason string, p
 	return err
 }
 
+// cameBack selects the jobs that left the funnel or missed their notice
+// because they were closed, hidden or saved, and are open and new again: a
+// board that answered with nothing or a part once, or a click taken back.
+const cameBack = `(stage = 'skipped' AND reason IN (?, ?) OR notified_at = '` + goneNotified + `') AND discovered_at >= ?
+	AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_id AND j.closed = 0 AND j.user_state = 'new') AND job_id NOT IN (SELECT job_id FROM job_merges)`
+
+func (r *Runner) cameBackArgs() []any {
+	return []any{i18n.T(i18n.TR, "autopilot.skip.notNew"), i18n.T(i18n.EN, "autopilot.skip.notNew"), model.FormatTime(r.Now().Add(-readyTimeout))}
+}
+
 // discover takes jobs first seen since the autopilot was enabled, and not
 // seen by it before, into the funnel.
 func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) error {
@@ -239,6 +252,10 @@ func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) err
 		return nil
 	}
 	now := model.FormatTime(r.Now())
+	if _, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = CASE stage WHEN 'skipped' THEN 'new' ELSE stage END,
+		reason = '', notified_at = '', updated_at = ? WHERE `+cameBack, append([]any{now}, r.cameBackArgs()...)...); err != nil {
+		return err
+	}
 	res, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_jobs(job_id, stage, discovered_at, updated_at)
 		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
 		AND j.id NOT IN (SELECT job_id FROM job_merges)
@@ -283,7 +300,7 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 		return err
 	}
 	seen := map[int64]bool{}
-	terms := profileTerms(prof)
+	terms, fields := profileTerms(prof), match.TargetFields(prof) // a nurse's posting in another language shares no word
 	for _, row := range rows {
 		seen[row.Job.ID] = true
 		j := row.Job
@@ -294,7 +311,7 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
 				stage, reason = StageSkipped, firstFailure(f)
-			} else if score, ok := KeywordScore(terms, j); !ok {
+			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
 				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
 			} else {
 				pre = score
@@ -416,7 +433,7 @@ func (r *Runner) preOf(ctx context.Context, id int64) float64 {
 func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) error {
 	// Only the states are read: more postings can wait for the daily budget than
 	// it ever covers, and this runs every tick.
-	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.pre, j.closed, j.user_state, j.extraction_status, j.extraction_provider_failed
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.pre, j.closed, j.user_state, j.extraction_status, j.extraction_provider_failed, a.discovered_at
 		FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id WHERE a.stage = ? ORDER BY a.pre DESC, a.job_id`, StageCandidate)
 	if err != nil {
 		return err
@@ -426,11 +443,12 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 		pre           float64
 		closed, fault int
 		state, status string
+		found         string
 	}
 	var items []item
 	for rows.Next() {
 		var it item
-		if err := rows.Scan(&it.id, &it.pre, &it.closed, &it.state, &it.status, &it.fault); err != nil {
+		if err := rows.Scan(&it.id, &it.pre, &it.closed, &it.state, &it.status, &it.fault, &it.found); err != nil {
 			rows.Close()
 			return err
 		}
@@ -451,6 +469,8 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 			err = r.setStage(ctx, it.id, StageExtracting, "", it.pre) // someone else's call, not ours to count
 		case it.status == model.ExtractionFailed && it.fault == 0:
 			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), it.pre)
+		case r.tooOld(it.found): // rerank would drop it, after the call was paid
+			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.waitedTooLong"), it.pre)
 		default:
 			need = append(need, it.id) // ordered by pre desc
 		}
@@ -504,7 +524,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	if err != nil {
 		return err
 	}
-	terms := profileTerms(prof)
+	terms, fields := profileTerms(prof), match.TargetFields(prof) // a nurse's posting in another language shares no word
 	var elig []scored
 	for _, row := range rows {
 		j := row.Job
@@ -517,7 +537,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
 				stage, reason = StageSkipped, firstFailure(f)
-			} else if score, ok := KeywordScore(terms, j); !ok {
+			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
 				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
 			} else {
 				elig = append(elig, scored{j.ID, score})
@@ -591,6 +611,11 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 func (r *Runner) stale(ctx context.Context, id int64) bool {
 	var at string
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT discovered_at FROM autopilot_jobs WHERE job_id = ?`, id).Scan(&at)
+	return r.tooOld(at)
+}
+
+// tooOld reports whether a job discovered at the given time is not worth scoring any more.
+func (r *Runner) tooOld(at string) bool {
 	t := model.ParseTime(at)
 	return !t.IsZero() && r.Now().Sub(t) > readyTimeout
 }
@@ -607,6 +632,9 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 	}
 	if status == model.MatchRanked && scoredWith != pv && (res.Failed > 0 || res.Aborted || res.Ranked == 0) {
 		status = "" // the call failed and the score of an older profile stayed
+	}
+	if status == model.MatchFilteredOut && scoredWith != pv {
+		status = "" // an older profile excluded it, this run did not get to it
 	}
 	switch status {
 	case model.MatchRanked:
@@ -646,6 +674,9 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 // no longer new, notifications off).
 const notNotified = "-"
 
+// goneNotified marks a good job that was closed when its notice was due.
+const goneNotified = "closed"
+
 // notify announces ranked jobs above the user's score threshold, once. The
 // jobs are marked only after the notification was shown, so a failed send is
 // retried; a successful one is never repeated, across restarts too.
@@ -663,7 +694,7 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 		score          float64
 	}
 	var good []cand
-	var dead []int64
+	var dead, gone []int64
 	for rows.Next() {
 		var c cand
 		var state, status string
@@ -672,10 +703,13 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 			rows.Close()
 			return err
 		}
-		if status == model.MatchRanked && int(c.score+0.5) >= threshold && state == string(model.StateNew) && closed == 0 {
-			good = append(good, c)
-		} else {
+		switch {
+		case status != model.MatchRanked || int(c.score+0.5) < threshold || state != string(model.StateNew):
 			dead = append(dead, c.id)
+		case closed == 1:
+			gone = append(gone, c.id)
+		default:
+			good = append(good, c)
 		}
 	}
 	rows.Close()
@@ -688,6 +722,11 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 			return err
 		}
 	}
+	for _, id := range gone {
+		if err := mark(id, goneNotified); err != nil {
+			return err
+		}
+	}
 	if len(good) == 0 {
 		return nil
 	}
@@ -697,6 +736,9 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 				return err
 			}
 		}
+		return nil
+	}
+	if r.Quiet != nil && r.Quiet() {
 		return nil
 	}
 	if !r.notifyFailed.IsZero() && r.Now().Sub(r.notifyFailed) < 10*time.Minute {
@@ -738,7 +780,7 @@ func (r *Runner) logRun(ctx context.Context, trigger string, started time.Time, 
 }
 
 // HasWork reports whether a run could make progress: unfinished funnel stages,
-// ranked jobs still to announce, or new jobs not yet taken in.
+// ranked jobs still to announce, new jobs not yet taken in, or jobs that came back.
 func (r *Runner) HasWork(ctx context.Context) bool {
 	cfg := LoadSettings(ctx, r.Store)
 	if !cfg.Enabled {
@@ -749,7 +791,8 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 		(SELECT COUNT(*) FROM autopilot_jobs WHERE stage IN ('new','candidate','extracting','ready') OR (stage = 'ranked' AND notified_at = ''))
 		+ (SELECT COUNT(*) FROM jobs j WHERE ? <> '' AND j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
 		   AND j.id NOT IN (SELECT job_id FROM job_merges)
-		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))`, cfg.EnabledAt, cfg.EnabledAt).Scan(&n)
+		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))
+		+ (SELECT COUNT(*) FROM autopilot_jobs WHERE `+cameBack+`)`, append([]any{cfg.EnabledAt, cfg.EnabledAt}, r.cameBackArgs()...)...).Scan(&n)
 	return n > 0
 }
 

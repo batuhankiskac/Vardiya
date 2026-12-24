@@ -214,10 +214,19 @@ func clipRunes(s string, n int) string {
 
 var digitsRe = regexp.MustCompile(`\d+`)
 
+// reLineHyphen is a word divided at the end of a line: a quote has it whole.
+var reLineHyphen = regexp.MustCompile(`(\p{L})[-\x{2010}\x{AD}](?:[ \t]*\r?\n\s*)(\p{Ll})`)
+
+// nativeWords (folded) state a mother tongue.
+var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native", "mother tongue", "mother language", "first language"}
+
 // buildProposal verifies every entry against the CV text and diffs it with
 // the current profile. Entries whose quote is not found verbatim are dropped.
 func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	hay := " " + textnorm.Key(cvText) + " "
+	if joined := reLineHyphen.ReplaceAllString(cvText, "$1$2"); joined != cvText {
+		hay += "| " + textnorm.Key(joined) + " " // a quote never spans both
+	}
 	prop := ImportProposal{Changes: []ImportChange{}}
 	n := 0
 	add := func(c ImportChange) {
@@ -227,17 +236,18 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 	inCV := func(q string) bool {
 		k := textnorm.Key(q)
-		return len(k) >= 4 && strings.Contains(hay, " "+k+" ")
+		return len(k) >= 3 && strings.Contains(hay, " "+k+" ") // "Van", "PMP"
 	}
 	// named: a word of the value stands in the CV, perhaps with an ending. The
 	// quote alone proves nothing about the other fields of an entry.
 	named := func(v string) bool {
-		for _, w := range strings.Fields(textnorm.Key(v)) {
-			if (len([]rune(w)) >= 3 || w == textnorm.Key(v)) && strings.Contains(hay, " "+w) {
+		k := textnorm.Key(v)
+		for _, w := range strings.Fields(k) {
+			if len([]rune(w)) >= 3 && strings.Contains(hay, " "+w) {
 				return true
 			}
 		}
-		return false
+		return k != "" && strings.Contains(hay, " "+k) // "3M", "H&M", "UX/UI"
 	}
 	str := func(s *string) string {
 		if s == nil {
@@ -256,9 +266,12 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		return strings.Contains(cvText, v[:4]) || slices.Contains(numbers, v[2:4])
 	}
 	date := func(s *string) string {
-		v := str(s)
-		if v == "" || !datePattern.MatchString(v) || !yearInCV(v) {
+		v := isoDate(str(s))
+		if v == "" || !yearInCV(v) {
 			return ""
+		}
+		if len(v) > 4 && !monthInCV(v, cvText) {
+			return v[:4] // "2018" in the CV, "2018-01" from the model
 		}
 		return v
 	}
@@ -271,6 +284,27 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		return e
 	}
 	payload := func(v any) string { b, _ := json.Marshal(v); return string(b) }
+	// ended offers the end date of an entry that the profile has as ongoing: the
+	// CV of somebody who left the job since. Both must begin in the same year. An
+	// employer or school where the CV has another entry without an end was not
+	// left: a promotion, a second season, an exchange year.
+	still := map[string]bool{}
+	for _, e := range res.Education {
+		if date(e.End) == "" {
+			still["education "+textnorm.Key(e.School)] = true
+		}
+	}
+	for _, e := range res.Experience {
+		if date(e.End) == "" {
+			still["experience "+textnorm.Key(e.Company)] = true
+		}
+	}
+	ended := func(section, id, name, title, start, have, cvStart, end, quote string) {
+		if have == "" && !still[section+" "+textnorm.Key(name)] && end != "" && len(start) >= 4 && strings.HasPrefix(cvStart, start[:4]) && !endsBefore(start, end) {
+			add(ImportChange{Section: section, Op: OpFill, Title: title, Lines: []string{shownSpan(start, end)}, Quote: clipRunes(quote, 200),
+				Payload: payload(itemEnd{id, end})})
+		}
+	}
 
 	// Basics: each value must itself occur in the CV text.
 	basics := []struct{ field, label, val, old string }{
@@ -352,15 +386,17 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				ed.GPA = 0 // out of 5 or out of 10: unknown
 			}
 		}
-		dup := false
-		for _, x := range cur.Education {
-			// A master's after a bachelor's at the same school is another entry.
-			if sameName(x.School, ed.School) && (x.Degree == "" || ed.Degree == "" || IsPostgrad(x.Degree) == IsPostgrad(ed.Degree)) {
-				dup = true
+		var dup *Education
+		for i, x := range cur.Education {
+			if sameAny(sameName, ed.School, x.School, x.SchoolEN, x.SchoolTR) && !otherDegree(x, ed) {
+				dup = &cur.Education[i]
 			}
 		}
-		add(ImportChange{Section: "education", Op: OpAdd, Title: ed.School, Duplicate: dup, Quote: clipRunes(e.Quote, 200), Payload: payload(ed),
-			Lines: compact(join(" – ", ed.Field, ed.Degree), span(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
+		if dup != nil && (dup.Field == "" || ed.Field == "" || sameAny(sameName, ed.Field, dup.Field, dup.FieldEN, dup.FieldTR)) {
+			ended("education", dup.ID, ed.School, ed.School, dup.Start, dup.End, ed.Start, ed.End, e.Quote)
+		}
+		add(ImportChange{Section: "education", Op: OpAdd, Title: ed.School, Duplicate: dup != nil, Quote: clipRunes(e.Quote, 200), Payload: payload(ed),
+			Lines: compact(join(" – ", ed.Field, ed.Degree), shownSpan(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
 	}
 
 	for _, e := range res.Experience {
@@ -375,12 +411,12 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		var existing *Experience
 		for i := range cur.Experience {
 			x := &cur.Experience[i]
-			if !sameName(x.Company, ex.Company) {
+			if !sameAny(sameName, ex.Company, x.Company, x.CompanyEN, x.CompanyTR) {
 				continue
 			}
 			known := ex.Start != "" && x.Start != ""
 			same := known && (strings.HasPrefix(x.Start, ex.Start) || strings.HasPrefix(ex.Start, x.Start))
-			if textnorm.Key(x.Role) == textnorm.Key(ex.Role) {
+			if sameAny(sameKey, ex.Role, x.Role, x.RoleEN, x.RoleTR) {
 				if same {
 					existing = x
 					break
@@ -392,7 +428,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				continue
 			}
 			// "Senior Accountant" after "Accountant" is a promotion, not the same job.
-			if existing == nil && same && sameName(x.Role, ex.Role) {
+			if existing == nil && same && sameAny(sameName, ex.Role, x.Role, x.RoleEN, x.RoleTR) {
 				existing = x
 			}
 		}
@@ -401,11 +437,12 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		if existing == nil {
 			ex.Bullets = bl
 			add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Quote: clipRunes(e.Quote, 200), Payload: payload(ex),
-				Lines: append(compact(span(ex.Start, ex.End)), bulletLines(bl)...)})
+				Lines: append(compact(shownSpan(ex.Start, ex.End)), bulletLines(bl)...)})
 			continue
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
 			Lines: []string{i18n.L("profile.import.already")}, Payload: payload(ex)})
+		ended("experience", existing.ID, ex.Company, join(" @ ", ex.Role, ex.Company), existing.Start, existing.End, ex.Start, ex.End, e.Quote)
 		for i, b := range bl {
 			add(bulletChange("experience", existing.ID, existing.Bullets, b, quotes[i], join(" @ ", ex.Role, ex.Company), payload))
 		}
@@ -419,12 +456,13 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		pr := Project{Name: strings.TrimSpace(e.Name), URL: urlInCV(str(e.URL), cvText), Start: date(e.Start), End: endDate(e.Start, e.End), Tech: techInCV(e.Tech, hay)}
 		var existing *Project
 		for i := range cur.Projects {
-			if textnorm.Key(cur.Projects[i].Name) == textnorm.Key(pr.Name) {
-				existing = &cur.Projects[i]
+			x := &cur.Projects[i]
+			if sameAny(sameKey, pr.Name, x.Name, x.NameEN, x.NameTR) {
+				existing = x
 				break
 			}
-			if existing == nil && sameName(cur.Projects[i].Name, pr.Name) {
-				existing = &cur.Projects[i]
+			if existing == nil && sameAny(sameName, pr.Name, x.Name, x.NameEN, x.NameTR) {
+				existing = x
 			}
 		}
 		bl, quotes, dropped := verifiedBullets(e.Bullets, hay, cvText)
@@ -444,7 +482,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	haveSkill := map[string]bool{}
 	for _, g := range cur.Skills {
 		for _, s := range g.Items {
-			haveSkill[textnorm.SignedKey(s.Name)] = true
+			for _, n := range append([]string{s.Name, s.NameEN, s.NameTR}, s.Aliases...) {
+				haveSkill[textnorm.SignedKey(n)] = true
+			}
 		}
 	}
 	for _, s := range res.Skills {
@@ -471,12 +511,18 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		lang := Language{Language: strings.TrimSpace(l.Language)}
-		if lv := strings.TrimSpace(deref(l.Level)); cefr[lv] {
-			lang.Level = lv
+		// Only a level the CV states: "iyi" is no B2.
+		switch lv := strings.TrimSpace(deref(l.Level)); {
+		case strings.EqualFold(lv, "native"):
+			if slices.ContainsFunc(nativeWords, func(w string) bool { return strings.Contains(hay, " "+w) }) {
+				lang.Level = "native"
+			}
+		case cefr[strings.ToUpper(lv)] && strings.Contains(hay, " "+strings.ToLower(lv)+" "):
+			lang.Level = strings.ToUpper(lv)
 		}
 		dup := false
 		for _, x := range cur.Languages {
-			if sameName(x.Language, lang.Language) {
+			if sameName(x.Language, lang.Language) || LanguageName(x.Language, "en") == LanguageName(lang.Language, "en") {
 				dup = true
 			}
 		}
@@ -492,7 +538,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		ce := Certification{Name: strings.TrimSpace(c.Name), Issuer: ifNamed(str(c.Issuer)), Date: date(c.Date)}
 		dup := false
 		for _, x := range cur.Certifications {
-			if sameName(x.Name, ce.Name) {
+			if sameAny(sameName, ce.Name, x.Name, x.NameEN, x.NameTR) {
 				dup = true
 			}
 		}
@@ -501,11 +547,8 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 
 	month := func(s *string) string {
-		v := str(s)
-		if v == "" || !monthPattern.MatchString(v) || !yearInCV(v) {
-			return ""
-		}
-		return v
+		v := date(s)
+		return v[:min(len(v), 7)] // licence dates carry no day
 	}
 	for _, l := range res.Licences {
 		if l.Name == "" || !inCV(l.Quote) {
@@ -518,11 +561,11 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		// The class must literally appear in the quote ("B sınıfı", "Class C").
 		if cl := str(l.Class); cl != "" && strings.Contains(" "+textnorm.Key(l.Quote)+" ", " "+textnorm.Key(cl)+" ") {
-			li.Class = cl
+			li.Class = Licence{Class: cl}.ClassCode()
 		}
 		dup := false
 		for _, x := range cur.Licences {
-			if sameName(x.Name, li.Name) && strings.EqualFold(x.Class, li.Class) {
+			if sameAny(sameName, li.Name, x.Name, x.NameEN, x.NameTR) && strings.EqualFold(x.ClassCode(), li.Class) {
 				dup = true
 			}
 		}
@@ -530,6 +573,65 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			Lines: compact(join(", ", li.Issuer, li.Date, li.Expires)), Payload: payload(li)})
 	}
 	return prop
+}
+
+var (
+	reISODate  = regexp.MustCompile(`^(\d{4})[-./](\d{1,2})(?:[-./]\d{1,2})?$`)
+	reDateYear = regexp.MustCompile(`^(?:\d{1,2}[-./])?(\d{1,2})[-./](\d{4})$`)
+	reNameYear = regexp.MustCompile(`^(?:\d{1,2}\.? )?(\p{L}+)[.,]? (\d{4})$`)
+	reOneYear  = regexp.MustCompile(`\b(?:19|20)\d\d\b`)
+	reOpenSpan = regexp.MustCompile(`\d{4}\s*[-–—]\s*\p{L}`) // "2019 - Present"
+)
+
+// monthStems start the month names, folded, in Turkish, English and a few other
+// languages of CVs.
+var monthStems = [12][]string{{"oca", "jan", "ene"}, {"sub", "feb", "fev"}, {"mar"}, {"nis", "apr", "avr", "abr"}, {"may", "mai"}, {"haz", "jun", "juin"},
+	{"tem", "jul", "juil"}, {"agu", "aug", "aou", "ago"}, {"eyl", "sep"}, {"eki", "oct", "okt"}, {"kas", "nov"}, {"ara", "dec", "dez", "dic"}}
+
+// isoDate reads the date forms models answer with instead of YYYY-MM
+// ("03/2019", "Mart 2019"); of any other text with one year the year is left.
+// "" is no date: "Present".
+func isoDate(v string) string {
+	v = strings.TrimSpace(v)
+	if datePattern.MatchString(v) {
+		return v
+	}
+	ym := func(y, m string) string {
+		if n, _ := strconv.Atoi(m); n >= 1 && n <= 12 {
+			return fmt.Sprintf("%s-%02d", y, n)
+		}
+		return y
+	}
+	if g := reISODate.FindStringSubmatch(v); g != nil {
+		return ym(g[1], g[2])
+	}
+	if g := reDateYear.FindStringSubmatch(v); g != nil {
+		return ym(g[2], g[1])
+	}
+	if g := reNameYear.FindStringSubmatch(v); g != nil {
+		for i, stems := range monthStems {
+			if slices.ContainsFunc(stems, func(s string) bool { return strings.HasPrefix(textnorm.Fold(g[1]), s) }) {
+				return ym(g[2], strconv.Itoa(i+1))
+			}
+		}
+	}
+	if ys := reOneYear.FindAllString(v, -1); len(ys) == 1 && !reOpenSpan.MatchString(v) {
+		return ys[0]
+	}
+	return ""
+}
+
+// monthInCV reports whether the CV may state the month of date v: by its number
+// next to a year ("09/18", "09 2018"), by its name anywhere, or by an
+// unknown word before that year (a name in another language). In "2018 - 2022" there is none.
+func monthInCV(v, cvText string) bool {
+	n, _ := strconv.Atoi(v[5:7])
+	m := strconv.Itoa(n)
+	if regexp.MustCompile(`(?:^|\D)0?` + m + `(?:\s*[-./'’]\s*\d{2}|[^\p{L}\d]{1,3}` + v[:4] + `)|\d{4}\s*[-./]\s*0?` + m + `(?:\D|$)|\p{L}\.?[ \t]*` + v[:4]).MatchString(cvText) {
+		return true
+	}
+	words := " " + textnorm.Key(cvText)
+	return slices.ContainsFunc(monthStems[n-1], func(s string) bool { return strings.Contains(words, " "+s) })
 }
 
 func deref(s *string) string {
@@ -547,6 +649,14 @@ func compact(s ...string) []string {
 		}
 	}
 	return out
+}
+
+// shownSpan is span in the UI language (facts keep one fixed wording).
+func shownSpan(start, end string) string {
+	if start != "" && end == "" {
+		return start + "–" + i18n.L("profile.import.ongoing")
+	}
+	return span(start, end, nil)
 }
 
 func gpaLine(e Education) string {
@@ -591,13 +701,34 @@ func urlInCV(raw, cvText string) string {
 	return raw
 }
 
-// sameName compares names loosely: folded, and one contains the other.
+// sameName compares names loosely: folded, and one contains the other from the
+// start of a word ("Ege Üniv." is in "Ege Üniversitesi", "Shop" not in "Workshop").
 func sameName(a, b string) bool {
 	ka, kb := textnorm.Key(a), textnorm.Key(b)
 	if ka == "" || kb == "" {
 		return false
 	}
-	return ka == kb || strings.Contains(ka, kb) || strings.Contains(kb, ka)
+	ka, kb = " "+ka, " "+kb
+	return strings.Contains(ka, kb) || strings.Contains(kb, ka)
+}
+
+func sameKey(a, b string) bool { return textnorm.Key(a) == textnorm.Key(b) }
+
+// sameAny compares a name of the CV with a name of the profile and its
+// confirmed translations: a CV in the other language names the same things.
+func sameAny(same func(a, b string) bool, name, base, en, tr string) bool {
+	return same(base, name) || en != "" && same(en, name) || tr != "" && same(tr, name)
+}
+
+// otherDegree reports whether two entries of one school are different studies:
+// an associate degree and a bachelor's, a master's and a doctorate, or two
+// fields begun in different years.
+func otherDegree(x, y Education) bool {
+	if a, b := degreeRank(x.Degree), degreeRank(y.Degree); a != b && a > 0 && b > 0 {
+		return true
+	}
+	return len(x.Start) >= 4 && len(y.Start) >= 4 && x.Start[:4] != y.Start[:4] && x.Field != "" && y.Field != "" &&
+		!sameAny(sameName, y.Field, x.Field, x.FieldEN, x.FieldTR)
 }
 
 func digitsOf(s string) string {
@@ -667,6 +798,59 @@ func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title 
 		Payload: payload(map[string]any{"section": section, "itemId": itemID, "bullet": b})}
 }
 
+// placed adds an imported job or school to a copy of list. The CV prints them in
+// profile order, so the newest job must not end up below the older ones: in a list
+// that runs from new to old it goes before the first older entry the profile had.
+// of gives the ID (imported entries have none yet), the start and the end.
+func placed[T any](list []T, v T, of func(T) (id, start, end string)) []T {
+	key := func(e T) string {
+		_, start, end := of(e)
+		if start == "" && end == "" {
+			return ""
+		}
+		if end == "" {
+			end = "9999" // ongoing
+		}
+		return end + "|" + start
+	}
+	at, k, last := len(list), key(v), "~"
+	for i, e := range list {
+		if id, _, _ := of(e); id == "" {
+			continue
+		}
+		ke := key(e)
+		if k == "" || ke == "" || ke > last { // no dates, or an order of the user's own
+			at = len(list)
+			break
+		}
+		if last = ke; ke < k && at == len(list) {
+			at = i
+		}
+	}
+	return slices.Insert(slices.Clone(list), at, v)
+}
+
+// itemEnd is the payload that closes an ongoing job or school of the profile.
+type itemEnd struct {
+	ItemID string `json:"itemId"`
+	End    string `json:"end"`
+}
+
+// closed sets the end date of c on its entry in a copy of list.
+func closed[T any](c ImportChange, list []T, set func(e *T, v itemEnd) bool) (out []T, err error) {
+	var v itemEnd
+	if err := json.Unmarshal([]byte(c.Payload), &v); err != nil {
+		return nil, err
+	}
+	out = slices.Clone(list)
+	for i := range out {
+		if set(&out[i], v) {
+			return out, nil
+		}
+	}
+	return nil, i18n.NewError("profile.noRecordFoundForThe", v.ItemID)
+}
+
 // ApplyImport applies the accepted changes to p (a copy is modified) and
 // normalizes it so new entries get IDs. The caller validates and saves.
 func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
@@ -701,14 +885,32 @@ func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
 				}
 			}
 		case "education":
+			if c.Op == OpFill {
+				out.Education, err = closed(c, out.Education, func(e *Education, v itemEnd) bool {
+					if e.ID == v.ItemID {
+						e.End = v.End
+					}
+					return e.ID == v.ItemID
+				})
+				break
+			}
 			var v Education
 			if err = json.Unmarshal([]byte(c.Payload), &v); err == nil {
-				out.Education = append(append([]Education{}, out.Education...), v)
+				out.Education = placed(out.Education, v, func(e Education) (string, string, string) { return e.ID, e.Start, e.End })
 			}
 		case "experience":
+			if c.Op == OpFill {
+				out.Experience, err = closed(c, out.Experience, func(e *Experience, v itemEnd) bool {
+					if e.ID == v.ItemID {
+						e.End = v.End
+					}
+					return e.ID == v.ItemID
+				})
+				break
+			}
 			var v Experience
 			if err = json.Unmarshal([]byte(c.Payload), &v); err == nil {
-				out.Experience = append(append([]Experience{}, out.Experience...), v)
+				out.Experience = placed(out.Experience, v, func(e Experience) (string, string, string) { return e.ID, e.Start, e.End })
 			}
 		case "projects":
 			var v Project

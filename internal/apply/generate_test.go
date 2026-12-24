@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -154,7 +155,7 @@ func TestAnswersUseBankFirst(t *testing.T) {
 	p.Preferences.InternshipMonthsMin, p.Preferences.InternshipMonthsMax = 2, 3
 	p.Preferences.CareerStage = profile.StageStudent // internship length is a student-only sentence
 	f := &fakeRunner{answers: map[string]string{"apply_answers": `{"answers":[{"key":"why_role","text":"I extended a Go REST service, which fits this role.","fact_ids":["exp.atolye.b1"]},{"key":"relevant_experience","text":"","fact_ids":[]}]}`}}
-	g := &Generator{LLM: f}
+	g := &Generator{LLM: f, Now: func() time.Time { return time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC) }}
 	bullets := []Bullet{{FactID: "exp.atolye.b1", Text: "Added pagination to a Go REST service."}}
 	as, err := g.Answers(context.Background(), p, modelJob("Go"), "en", bullets, Selection{})
 	if err != nil {

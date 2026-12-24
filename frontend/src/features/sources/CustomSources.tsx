@@ -23,7 +23,7 @@ export function CustomSources() {
       .catch((e) => setError(errText(e)));
   }, []);
 
-  if (!info) return null;
+  if (!info) return error ? <section className="selectable border-t border-grid px-6 py-4 text-[13px] text-risk">{error}</section> : null;
   const entries = info.entries ?? [];
   const open = () =>
     SourceService.OpenCustomSourcesFolder()

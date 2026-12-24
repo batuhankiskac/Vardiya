@@ -201,7 +201,7 @@ func (s *ApplyService) RevealFolder(ctx context.Context, jobID int64) error {
 	case "darwin":
 		return exec.Command("open", "-R", pdfPath).Start()
 	case "windows":
-		return procutil.Quiet(exec.Command("explorer", "/select,"+filepath.Clean(pdfPath))).Start()
+		return procutil.SelectInExplorer(filepath.Clean(pdfPath)).Start()
 	default:
 		return exec.Command("xdg-open", folder).Start()
 	}

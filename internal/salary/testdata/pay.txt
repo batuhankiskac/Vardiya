@@ -1016,3 +1016,127 @@ none|15.000 AZN
 52000 TRY month|Prim hariç 52.000 TL
 52000 TRY month|Primlerle birlikte 52.000 TL
 52000 TRY month|52.000 TL + yıllık izin + bayram ikramiyesi
+
+# --- round 27: per piece, hour and day in other words, two weeks ---
+38000 TRY month net|Hemşire maaşı: 38.000 TL net + nöbet ücreti
+2500 TRY day|Günlük 2.500 TL yevmiye, haftada 6 gün
+65000-80000 TRY month|TIR şoförü, 65.000 - 80.000 TL + harcırah
+1200 EUR week|TIR şoförü Avrupa hattı haftalık 1.200 €
+45000 TRY month|45.000 TL (yemek ve servis dahil)
+30000 TRY month|30 bin TL sabit maaş + satış primi (ortalama 15 bin TL)
+30000 TRY month|Sabit maaş 30.000 TL + %5 prim
+30000 TRY month|30.000 TL maaş + 10.000 TL'ye varan prim
+350 TRY hour|Ders saati ücreti 350 TL
+350 TRY hour|Saat başı 350 TL
+350 TRY hour|350 TL/ders saati
+600 TRY hour|Özel ders: saati 600 TL
+52000 TRY month gross|Brüt 52.000 TL + 13. maaş
+52000 TRY month|52.000 TL, yılda 14 maaş
+31938-37338 GBP year|Band 5: £31,938 - £37,338 per annum pro rata
+12.21 GBP hour|£12.21 per hour, 40 hours per week
+12.21-14.5 GBP hour|£12.21 - £14.50/hr depending on experience
+150 GBP day|£150 per day (supply teacher)
+150-180 GBP day|£150-£180 a day
+28000 GBP year|£28,000 plus £2,000 joining bonus
+28000 GBP year|£28k + commission (OTE £45k)
+28000 GBP year|Basic £28,000, OTE £45,000
+55000 USD year|$55,000 base, $80,000 OTE
+22 USD hour|$22/hr plus tips
+22-27 USD hour|Pay: $22.00 - $27.00 per hour
+1800 USD week|Travel nurse: $1,800/week
+1800-2200 USD week|$1,800 - $2,200 per week, 13-week contract
+75000 USD year|$75,000 annually, paid biweekly
+3200 EUR month gross|3.200 € brutto monatlich
+3200 EUR month gross|3.200 € brut/ay
+42000-48000 EUR year|42.000–48.000 EUR p.a.
+42000 EUR year gross|€42.000 gross per year (13 salaries)
+14.5 EUR hour|14,50 €/hour
+2100 EUR month net|2.100 EUR net per month, accommodation provided
+2100 EUR month net|Aylık 2.100 Euro net, konaklama dahil
+1500 USD month|Uzaktan çalışma, aylık 1.500 dolar
+60000 TRY month|60.000 TL / ay + 5.000 TL çocuk yardımı
+50000 TRY month|50 bin - prim hariç
+50000-60000 TRY month|50bin-60bin TL
+50000-60000 TRY month|50 bin TL ile 60 bin TL arası, deneyime göre
+47500 TRY month|47 bin 500 TL
+47500 TRY month|47.500,00 TL
+47500 TRY month|47500₺
+100000 USD year|$100K
+90000-110000 USD year|$90-110K DOE
+90000-110000 USD year|USD 90,000 – 110,000 per annum
+56151 TRY month net|2 asgari ücret
+none|Asgari ücret + 5.000 TL prim
+none|Maaş görüşmede belirlenecektir, 0532 000 00 00
+none|Haftada 45 saat, SGK 2024
+400 TRY hour|400 TL saat ücreti, günde 6 saat
+36000 TRY month|Part-time, haftada 3 gün, aylık 36.000 TL
+36000 TRY month|36.000 TL (haftalık 4 gün çalışma)
+9000 TRY week|Haftalık 9.000 TL, haftalık ödeme
+3500 EUR month|3500€ monthly + 500€ housing allowance
+65000 GBP year|Up to 25 days holiday, £65,000 salary
+none|Up to £65,000
+30000 GBP year|From £30,000
+30000 TRY month|30.000 TL'den başlayan maaşlar
+30000 TRY month|En az 30.000 TL
+24000-26000 GBP year|£24,000 to £26,000 FTE (actual £14,400)
+11.5 GBP hour|£11.50 p/h
+95 USD hour|$95/hour W2
+700 GBP day|£700/day outside IR35
+500-600 GBP day|£500 - £600 pd
+85000 USD year|Annual salary: $85,000; monthly gym stipend $50
+5000 USD month|$5,000/month retainer
+1500 TRY day|Günde 1.500 TL
+1500 TRY day|Gün başı 1.500 TL
+1500 TRY day|1.500 TL günlük, garson
+1500 TRY day|Günlüğü 1.500 TL
+none|Paket başı 60 TL
+none|Paket başına 60 TL kazanç
+none|Teslimat başına 75 TL
+40000 TRY month|40.000 TL sabit + paket başı 20 TL
+40000 TRY month|Paket başı 20 TL + 40.000 TL sabit maaş
+40000 TRY month|Paket başı 20 TL + aylık 40.000 TL
+none|$0.65 per mile
+none|£40 per visit
+none|$85 per session
+none|$2,885 bi-weekly
+none|£1,200 fortnightly
+none|Every two weeks $2,000
+180000-250000 TRY month|Kaptan şoför 180.000-250.000 TL
+45750 TRY month|45 bin 750 TL
+45000-47500 TRY month|45 bin - 47 bin 500 TL
+45000 TRY month|45 bin TL + 500 TL prim
+45000 TRY month|45 bin + 500 TL yol
+20 GBP hour|£20 ph + holiday pay
+650 GBP day|Contract rate £650 pd inside IR35
+25 USD hour|$25 hourly (overtime $37.50)
+38 USD hour|RN Night Shift - $38 an hour + $5 differential
+95000 USD year|$95,000 + 401k match
+95000 USD year|$95,000 with 401(k) and $5,000 tuition
+70000 USD year|Teacher salary $70,000 (10 months)
+45000 TRY month net|Net ele geçen 45.000 TL
+45000 TRY month|Elden 45.000 TL
+28000 TRY month|Maaş 28.000 TL, SGK asgari ücretten
+55000 TRY month|55.000 TL maaş, fazla mesai saati 400 TL
+55000 TRY month|Maaş: 55.000 TL. Mesai ücreti saatlik 400 TL.
+2000 EUR month|2000 euro maaş, 6 gün, günde 10 saat
+16 EUR hour|16 €/Stunde
+45000 TRY month|Aylık 45.000TL+yol+yemek
+15000 TRY month|Stajyer ücreti 15.000 TL
+17000 TRY month|Part time 17.000 TL, haftada 20 saat
+450 TRY hour|Part time, saatine 450 TL
+450 TRY hour|450 TL (saatlik)
+3000 TRY day|Vardiya günlük 3.000 TL, ayda 26 gün
+90000 TRY month|Doktor, 90.000 TL garanti maaş + %40 hakediş
+120000 TRY month|Diş hekimi: 120.000₺ garanti, %35 prim
+32000 GBP year|£32,000 (FTE £40,000)
+23.5 GBP hour|£23.50 per hour (PAYE) / £26.10 umbrella
+36000 USD year|$36,000 - full time, 40 hr/week
+40 USD hour|40 USD/hour, up to 20 hours a week
+none|Commission only, up to $2,000 per week
+none|$2,885 bi-weekly
+none|$120 per article
+none|Parça başı 25 TL
+none|£40 - £60 per visit
+none|Paket başı 50-60 TL
+none|£120 per shift
+33690.6 TRY month net|Asgari ücretin %20 fazlası

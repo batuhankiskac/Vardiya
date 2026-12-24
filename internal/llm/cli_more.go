@@ -175,7 +175,7 @@ func (c *CLI) runAgy(ctx context.Context, r Request, dir string) (Response, erro
 	if r.Model != "" {
 		args = append(args, "--model", r.Model)
 	}
-	if len(r.Schema) > 0 {
+	if len(r.Schema) > 0 && c.NativeSchema() {
 		args = append(args, "--json-schema", string(r.Schema))
 	}
 	args = append(args, "--print=")
@@ -295,12 +295,14 @@ func (c *CLI) runGemini(ctx context.Context, r Request, dir string) (Response, e
 		return Response{}, authOrQuota(fmt.Errorf("gemini: %s", res.Error.Message), res.Error.Message)
 	}
 	out := Response{Text: res.Response}
+	wrote := map[string]int{}
 	for m, st := range res.Stats.Models {
-		out.Model = m
+		wrote[m] = st.Tokens.Candidates
 		out.Usage.In += max(st.Tokens.Prompt-st.Tokens.Cached, 0)
 		out.Usage.CachedIn += st.Tokens.Cached
 		out.Usage.Out += st.Tokens.Candidates
 	}
+	out.Model = mainModel(wrote)
 	if strings.TrimSpace(out.Text) == "" {
 		return out, errors.New("gemini: empty response")
 	}

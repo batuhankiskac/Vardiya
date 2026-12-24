@@ -56,7 +56,7 @@ func WeakBullets(p *Profile) []WeakBullet {
 		}
 	}
 	for _, e := range p.Experience {
-		check(e.Role+" @ "+e.Company, e.Bullets)
+		check(join(" @ ", e.Role, e.Company), e.Bullets)
 	}
 	for _, e := range p.Projects {
 		check(e.Name, e.Bullets)
@@ -88,7 +88,7 @@ func bulletByID(p *Profile, id string) (Bullet, string, bool) {
 	for _, e := range p.Experience {
 		for _, b := range e.Bullets {
 			if b.ID == id {
-				return b, e.Role + " @ " + e.Company, true
+				return b, join(" @ ", e.Role, e.Company), true
 			}
 		}
 	}

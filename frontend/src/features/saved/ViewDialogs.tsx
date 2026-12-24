@@ -71,6 +71,7 @@ interface DeleteProps {
 export function DeleteViewDialog({ view, onClose, onDeleted }: DeleteProps) {
   const t = useT();
   const [error, setError] = useState("");
+  useEffect(() => setError(""), [view]);
   return (
     <Dialog open={view !== null} title={t("saved.delete.title")} onClose={onClose} className="w-[400px]">
       <p className="text-[13px]">

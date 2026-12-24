@@ -3,8 +3,15 @@ import { fmtDate, fmtDecimal, fmtRelative, t } from "../i18n";
 
 function parse(iso: string): Date | null {
   if (!iso) return null;
-  const d = new Date(iso);
+  // A bare date is that day here; Date would read it as midnight UTC.
+  const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/** Calendar days from now to d: "dün" and "evvelsi gün" name days, not periods of 24 hours. */
+function calendarDays(d: Date, now: Date): number {
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  return Math.round((day(d) - day(now)) / 86400000);
 }
 
 /** "3 gün önce" / "3 days ago", "dün" / "yesterday"; "" for empty input. */
@@ -16,7 +23,7 @@ export function relativeTime(iso: string, now = Date.now()): string {
   if (abs < 60) return t("common.time.justNow");
   if (abs < 3600) return fmtRelative(Math.round(sec / 60), "minute");
   if (abs < 86400) return fmtRelative(Math.round(sec / 3600), "hour");
-  if (abs < 86400 * 30) return fmtRelative(Math.round(sec / 86400), "day");
+  if (abs < 86400 * 30) return fmtRelative(calendarDays(d, new Date(now)), "day");
   if (abs < 86400 * 365) return fmtRelative(Math.round(sec / (86400 * 30)), "month");
   return fmtRelative(Math.round(sec / (86400 * 365)), "year");
 }
@@ -25,6 +32,14 @@ export function relativeTime(iso: string, now = Date.now()): string {
 export function formatDate(iso: string): string {
   const d = parse(iso);
   return d ? fmtDate(d) : "";
+}
+
+/**
+ * The day of a deadline. A deadline that names only a date is stored as
+ * 23:59:59 Turkish time (model.EndOfDay); it is that day in every time zone.
+ */
+export function formatDeadlineDate(iso: string): string {
+  return formatDate(iso.endsWith("T20:59:59Z") ? iso.slice(0, 10) : iso);
 }
 
 /** "12 Ara 14:05" / "12 Dec, 14:05". */

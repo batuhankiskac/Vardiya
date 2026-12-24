@@ -260,13 +260,9 @@ func (d *Def) ATSID() model.ATS { return model.ATS(DeclPrefix + d.ID) }
 
 // Company returns the company entry that represents the source in the store.
 func (d *Def) Company() model.Company {
-	note := d.Description
-	if note == "" {
-		note = "Declarative source"
-	}
 	return model.Company{
 		Slug: DeclPrefix + d.ID, Name: d.Name, ATS: d.ATSID(), Board: d.ID,
-		Website: d.Homepage, Note: note, Pack: d.Pack,
+		Website: d.Homepage, Note: d.Description, Pack: d.Pack,
 		Countries: []string{}, Keywords: append([]string{}, d.Keywords...), Queries: append([]string{}, d.Queries...),
 	}
 }

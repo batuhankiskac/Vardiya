@@ -37,7 +37,7 @@ func (s *ProfileService) TranslateLabels(ctx context.Context, lang string) ([]pr
 	if err != nil {
 		return nil, err
 	}
-	return profile.ProposeLabels(ctx, s.runner, p, lang)
+	return profile.ProposeLabels(ctx, s.runner, p, lang, apply.IsBuiltinTech)
 }
 
 // ApplyLabels stores the translations the user confirmed (possibly edited).

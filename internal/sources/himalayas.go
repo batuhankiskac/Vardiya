@@ -29,6 +29,7 @@ type himalayasResponse struct {
 		MinSalary            float64  `json:"minSalary"`
 		MaxSalary            float64  `json:"maxSalary"`
 		Currency             string   `json:"currency"`
+		SalaryPeriod         string   `json:"salaryPeriod"` // annual, monthly, hourly, ...
 		Seniority            []string `json:"seniority"`
 		LocationRestrictions []string `json:"locationRestrictions"`
 		Categories           []string `json:"categories"`
@@ -74,6 +75,9 @@ func (h *Himalayas) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 					PostedAt:        timeFromEpoch(j.PubDate),
 					SalaryText:      salaryText(j.MinSalary, j.MaxSalary, j.Currency),
 				}
+				if rj.SalaryText != "" {
+					rj.SalaryText = strings.TrimSpace(rj.SalaryText + " " + himalayasPeriod(j.SalaryPeriod))
+				}
 				if len(j.LocationRestrictions) == 1 {
 					rj.CountryHint = j.LocationRestrictions[0]
 				}
@@ -85,4 +89,15 @@ func (h *Himalayas) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 		}
 	}
 	return res, nil
+}
+
+// himalayasPeriod turns "annual" or "hourly" into the form salary.Parse reads.
+func himalayasPeriod(s string) string {
+	switch s = strings.ToLower(strings.TrimSpace(s)); s {
+	case "annual", "annually":
+		return "per year"
+	case "daily":
+		return "per day"
+	}
+	return PayInterval(s)
 }

@@ -126,16 +126,14 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 	}
 	bg := context.WithoutCancel(ctx)
 	if err == nil {
-		_ = p.Store.CompleteItem(bg, it.ID)
+		p.settle(ctx, func() error { return p.Store.CompleteItem(bg, it.ID) })
 	} else {
 		var retryAt time.Time
 		if !llm.IsPermanent(err) {
 			retryAt = p.Now().Add(p.RetryDelay * time.Duration(it.Attempts))
 		}
-		final, ferr := p.Store.FailItem(bg, it, err.Error(), retryAt)
-		if ferr != nil {
-			slog.Error("pipeline fail item", "err", ferr)
-		}
+		final := false
+		p.settle(ctx, func() (ferr error) { final, ferr = p.Store.FailItem(bg, it, err.Error(), retryAt); return ferr })
 		p.mu.Lock()
 		p.errs = err.Error()
 		p.mu.Unlock()
@@ -143,15 +141,33 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 			var pl extractPayload
 			if json.Unmarshal([]byte(it.Payload), &pl) == nil {
 				if code := providerFault(err); code != 0 {
-					_ = p.Store.SetExtractionProviderFailed(bg, pl.JobID, err.Error(), code)
+					p.settle(ctx, func() error { return p.Store.SetExtractionProviderFailed(bg, pl.JobID, err.Error(), code) })
 				} else {
-					_ = p.Store.SetExtractionStatus(bg, pl.JobID, model.ExtractionFailed, err.Error())
+					p.settle(ctx, func() error { return p.Store.SetExtractionStatus(bg, pl.JobID, model.ExtractionFailed, err.Error()) })
 				}
 			}
 		}
 	}
 	p.publish(ctx)
 	p.kick()
+}
+
+// settle writes the outcome of an item. While the database cannot be written
+// (full disk, locked by another program) it tries again until the app closes:
+// an item left "running" would block its job and the autopilot until a restart.
+func (p *Pipeline) settle(ctx context.Context, write func() error) {
+	for {
+		err := write()
+		if err == nil || errors.Is(err, store.ErrNotFound) {
+			return
+		}
+		slog.Error("pipeline item state", "err", err)
+		select {
+		case <-ctx.Done():
+			return // resumed on the next start
+		case <-time.After(2 * time.Second):
+		}
+	}
 }
 
 // llmError marks an error returned by the provider call of ExtractJob.

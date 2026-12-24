@@ -62,7 +62,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 			out = append(out, tracker.Notice{
 				Key:   fmt.Sprintf("program:lead:%d:%s", it.Program.ID, w.Open),
 				Title: i18n.L("programs.leadTitle"),
-				Body:  i18n.L("programs.expectedToOpenInDays", label, days, est),
+				Body:  i18n.LN("programs.expectedToOpenInDays", days, label, days, est),
 			})
 		}
 		state := w.StateAt(now)
@@ -76,7 +76,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 		// Unknown: only the deadline is expected, no opening date.
 		if (state == StateOpen || state == StateUnknown) && !cl.IsZero() && !today.After(cl) && cl.Sub(today) <= CloseWarnDays*24*time.Hour {
 			days := int(cl.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
-			when := i18n.L("programs.withinDays", days)
+			when := i18n.LN("programs.withinDays", days, days)
 			if days == 0 {
 				when = i18n.L("programs.today")
 			}

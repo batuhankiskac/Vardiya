@@ -2,8 +2,11 @@ package store
 
 import (
 	"context"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -31,22 +34,30 @@ const (
 
 // FTSQuery turns free user text into a safe FTS5 MATCH expression: every
 // word is folded, quoted (so FTS operators in user input are inert) and
-// prefix-matched; words are ANDed. Returns "" when there is nothing to match.
+// prefix-matched; words are ANDed. Letters joined by "&" ("H&M", "R&D") are
+// one phrase: apart they would match nearly every posting. Returns "" when
+// there is nothing to match.
 func FTSQuery(q string) string {
-	words := strings.Fields(textnorm.Key(q))
-	if len(words) == 0 {
-		return ""
-	}
-	parts := make([]string, 0, len(words))
-	for _, w := range words {
-		parts = append(parts, `"`+strings.ReplaceAll(w, `"`, `""`)+`"*`)
+	var parts []string
+	for _, w := range strings.Fields(q) {
+		words := strings.Fields(textnorm.Key(w))
+		if strings.Contains(w, "&") && slices.ContainsFunc(words, func(s string) bool { return utf8.RuneCountInString(s) == 1 }) {
+			words = []string{strings.Join(words, " ")}
+		}
+		for _, k := range words {
+			parts = append(parts, `"`+k+`"*`)
+		}
 	}
 	return strings.Join(parts, " ")
 }
 
+// reInitials finds "H & M": two single letters around a spaced "&".
+var reInitials = regexp.MustCompile(`(^|\s)(\pL)\s+&\s+(\pL)(\s|$)`)
+
 // splitSigned takes the words that end in "+" or "#" ("C++", "C#") out of a
 // query. The full-text index drops these signs, so they are matched as text.
 func splitSigned(q string) (words string, signed []string) {
+	q = reInitials.ReplaceAllString(q, "$1$2&$3$4")
 	var rest, signs []string
 	for _, w := range strings.FieldsFunc(textnorm.Fold(q), func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("/,;|", r) }) {
 		if !strings.ContainsFunc(w, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
@@ -68,17 +79,30 @@ func splitSigned(q string) (words string, signed []string) {
 // PlaceRemote is the JobFilter.Places token for remote postings.
 const PlaceRemote = "remote"
 
+// PlaceUnknown is the JobFilter.Places token for postings that name no city
+// (or the whole country), which match.checkLocation does not exclude either.
+const PlaceUnknown = "unknown"
+
+// unknownIn starts a PlaceUnknown token for one country ("unknown:DE").
+const unknownIn = PlaceUnknown + ":"
+
 // remoteOpenSQL is the clause for "remote postings open to the home
 // country": no country, the home country, or a location text naming a region
 // wider than one foreign country (model.RemoteOpenTerms). It mirrors
 // match.remoteRestrictedAbroad.
 func remoteOpenSQL(home string, args *[]any) string {
+	return "(j.remote = 'remote' AND " + openSQL(home, args) + ")"
+}
+
+// openSQL is that clause for any posting.
+func openSQL(home string, args *[]any) string {
 	home = model.HomeCountryOr(home)
 	ors := []string{"j.country IN ('', ?)"}
 	*args = append(*args, home)
 	for _, t := range model.RemoteOpenTerms(home) {
-		ors = append(ors, "j.location_text LIKE ?")
-		*args = append(*args, "%"+t+"%")
+		// Whole words: "us" is also inside "Austria", "india" inside "Indiana".
+		ors = append(ors, "(j.location_text LIKE ? AND ' ' || vardiya_key(j.location_text) || ' ' LIKE ?)")
+		*args = append(*args, "%"+t+"%", "% "+t+" %")
 	}
 	// LIKE folds ASCII case only; add the Turkish written forms for TR.
 	if home == "TR" {
@@ -87,7 +111,7 @@ func remoteOpenSQL(home string, args *[]any) string {
 			*args = append(*args, "%"+t+"%")
 		}
 	}
-	return "(j.remote = 'remote' AND (" + strings.Join(ors, " OR ") + "))"
+	return "(" + strings.Join(ors, " OR ") + ")"
 }
 
 // seniorityLevels are the job seniority values the Levels chips and the
@@ -127,10 +151,29 @@ func toStrings[T ~string](in []T) []string {
 }
 
 // withHome fills the filter's home country from the profile, so that every
-// list and count of the same filter agrees.
+// list and count of the same filter agrees, and the other names of its places.
 func (s *Store) withHome(f model.JobFilter) model.JobFilter {
 	if f.HomeCountry == "" && s.HomeCountry != nil {
 		f.HomeCountry = s.HomeCountry()
+	}
+	if s.PlaceKeys != nil && len(f.Places) > 0 {
+		var places, countries []string
+		for _, p := range f.Places {
+			if p == PlaceRemote || p == PlaceUnknown {
+				places = append(places, p)
+				continue
+			}
+			places = append(places, textnorm.Key(p))
+			places = append(places, s.PlaceKeys(p, f.HomeCountry)...)
+			if s.PlaceCountry != nil {
+				countries = append(countries, unknownIn+s.PlaceCountry(p, f.HomeCountry))
+			}
+		}
+		// Without a city, a country none of the places is in excludes a posting.
+		if i := slices.Index(places, PlaceUnknown); i >= 0 && len(countries) > 0 && !slices.Contains(countries, unknownIn) {
+			places = append(slices.Delete(places, i, i+1), countries...)
+		}
+		f.Places = uniqueStrings(places...)
 	}
 	return f
 }
@@ -207,16 +250,30 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		}
 	}
 	if len(f.Places) > 0 {
-		var ors []string
+		var ors, names []string
 		for _, p := range f.Places {
 			if p == PlaceRemote {
 				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
 				continue
 			}
+			if cc, one := strings.CutPrefix(p, unknownIn); one || p == PlaceUnknown {
+				open := "1"
+				if one {
+					open = openSQL(cc, &args)
+				}
+				var all []string
+				inClause("vardiya_key(j.city)", model.Nationwide, &all, &args)
+				args = append(args, model.HomeCountryOr(f.HomeCountry))
+				ors = append(ors, "(j.remote <> 'remote' AND (j.city = '' AND "+open+" OR "+all[0]+" AND j.country IN ('', ?)))")
+				continue
+			}
+			names = append(names, textnorm.Key(p))
+		}
+		if len(names) > 0 {
 			// Folded whole words, as in match.checkLocation: "Istanbul" finds
 			// "İstanbul" and "Van" does not find "Vancouver".
-			ors = append(ors, "instr(' ' || vardiya_key(j.city || ' ' || j.location_text) || ' ', ?) > 0")
-			args = append(args, " "+textnorm.Key(p)+" ")
+			ors = append(ors, "vardiya_names(j.city || ' ' || j.location_text, ?)")
+			args = append(args, strings.Join(names, "|"))
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}

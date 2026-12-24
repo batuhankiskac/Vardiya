@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -101,7 +103,7 @@ func FactIndex(p *profile.Profile) (map[string]FactInfo, []string) {
 	var order []string
 	gone := profile.SupersededBy(p)
 	for _, e := range p.Experience {
-		item := e.Role + " @ " + e.Company
+		item := joinNonEmpty(" @ ", e.Role, e.Company)
 		m[e.ID] = FactInfo{ID: e.ID, Kind: "experience", ItemID: e.ID, Item: item, IsItem: true, HasBlts: len(e.Bullets) > 0}
 		for _, b := range e.Bullets {
 			m[b.ID] = FactInfo{ID: b.ID, Kind: "experience", ItemID: e.ID, Item: item, Text: b.Text, Tech: b.Tech, Evidence: b.Evidence, SupersededBy: gone[b.ID]}
@@ -135,7 +137,7 @@ func jobPrompt(j model.Job, maxChars int) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
 	if loc := firstNonEmpty(j.LocationText, j.City); loc != "" {
-		sb.WriteString("Location: " + loc + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(loc) + "\n")
 	}
 	if len(j.SkillsRequired) > 0 {
 		sb.WriteString("Required skills (extracted): " + strings.Join(j.SkillsRequired, ", ") + "\n")
@@ -290,6 +292,14 @@ func (g *Generator) Select(ctx context.Context, p *profile.Profile, j model.Job)
 		return kept, err
 	}
 	kept = NormalizeSelection(p, r.FactIDs, r.Skills)
+	// A job without bullets costs a line or two, and the editor lists bullets
+	// only: left out here, it could not be put back.
+	for _, e := range p.Experience {
+		if len(e.Bullets) == 0 && !slices.Contains(kept.FactIDs, e.ID) {
+			kept.FactIDs = append(kept.FactIDs, e.ID)
+			kept.Dropped = slices.DeleteFunc(kept.Dropped, func(id string) bool { return id == e.ID })
+		}
+	}
 	kept.Rationale = clip(strings.TrimSpace(r.Rationale), 220)
 	return kept, nil
 }
@@ -419,9 +429,15 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 // factID cleans an id the model copied together with the prompt's brackets.
 func factID(s string) string { return strings.Trim(s, "[] \t\n") }
 
+// noBold drops the Markdown bold marks some models put around names and numbers:
+// the CV and the letter are plain text.
+func noBold(s string) string { return reBold.ReplaceAllString(s, "$1") }
+
+var reBold = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
+
 // cleanLine trims bullet markers and whitespace.
 func cleanLine(s string) string {
-	s = strings.TrimSpace(s)
+	s = strings.TrimSpace(noBold(s))
 	s = strings.TrimLeft(s, "-•*– \t")
 	return strings.Join(strings.Fields(s), " ")
 }
@@ -548,6 +564,13 @@ func (g *Generator) letterFacts(p *profile.Profile, bullets []Bullet, sel Select
 		fmt.Fprintf(&sb, "[%s] %s (context: %s)\n", b.FactID, b.Text, f)
 		ids = append(ids, b.FactID)
 	}
+	idx, _ := FactIndex(p)
+	for _, id := range sel.FactIDs { // jobs without bullets and certificates
+		if t := texts[id]; t != "" && (idx[id].IsItem || strings.HasPrefix(id, "cert.")) {
+			fmt.Fprintf(&sb, "[%s] %s\n", id, t)
+			ids = append(ids, id)
+		}
+	}
 	return sb.String(), ids
 }
 
@@ -557,10 +580,15 @@ func (g *Generator) letterFacts(p *profile.Profile, bullets []Bullet, sel Select
 func availabilityLine(p *profile.Profile, j model.Job, now time.Time) string {
 	pr := p.Preferences
 	var parts []string
-	if pr.EarliestStart != "" {
+	notice := pr.NoticePeriod != "" && !p.StudentMode(now)
+	switch {
+	case pr.EarliestStart == "":
+	case !startPassed(pr.EarliestStart, now):
 		parts = append(parts, "earliest start: "+pr.EarliestStart)
+	case !notice:
+		parts = append(parts, "earliest start: immediately")
 	}
-	if pr.NoticePeriod != "" && !p.StudentMode(now) {
+	if notice {
 		parts = append(parts, "notice period: "+pr.NoticePeriod)
 	}
 	if isInternshipJob(j) && p.StudentMode(now) && (pr.InternshipMonthsMin > 0 || pr.InternshipMonthsMax > 0) {
@@ -632,7 +660,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
 		return Letter{}, err
 	}
-	l := Letter{Text: strings.TrimSpace(r.Text), FactIDs: []string{}, Note: note}
+	l := Letter{Text: strings.TrimSpace(noBold(r.Text)), FactIDs: []string{}, Note: note}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
 		id = factID(id)

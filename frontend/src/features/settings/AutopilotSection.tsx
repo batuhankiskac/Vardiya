@@ -4,7 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
 import { relativeTime } from "../../lib/format";
-import { tRich, useT } from "../../i18n";
+import { tRich, useLocale, useT, whenLocaleSaved } from "../../i18n";
 
 function Num({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   return (
@@ -19,7 +19,7 @@ function Num({ label, hint, value, min, max, onChange }: { label: string; hint: 
         min={min}
         max={max}
         value={value}
-        onChange={(e) => onChange(Number.isNaN(e.target.valueAsNumber) ? 0 : e.target.valueAsNumber)}
+        onChange={(e) => onChange(Number.isNaN(e.target.valueAsNumber) ? 0 : Math.round(e.target.valueAsNumber))}
       />
     </div>
   );
@@ -28,6 +28,7 @@ function Num({ label, hint, value, min, max, onChange }: { label: string; hint: 
 /** Settings → Otomatik pilot: on/off, daily call caps, notification toggle and today's usage. */
 export function AutopilotSection({ active }: { active: boolean }) {
   const t = useT();
+  const locale = useLocale();
   const [s, setS] = useState<autopilot.Settings | null>(null);
   const [saved, setSaved] = useState<autopilot.Settings | null>(null);
   const [status, setStatus] = useState<autopilot.Status | null>(null);
@@ -44,8 +45,9 @@ export function AutopilotSection({ active }: { active: boolean }) {
   }, []);
   useEffect(load, [load]);
   useEffect(() => {
-    if (active) AutopilotService.Status().then(setStatus).catch(() => {});
-  }, [active]);
+    // status.waiting is rendered by Go in the stored UI language.
+    if (active) whenLocaleSaved().then(() => AutopilotService.Status()).then(setStatus).catch(() => {});
+  }, [active, locale]);
 
   if (!s || !saved) return <div className="text-[12px] text-subtle">{msg || t("common.loading")}</div>;
   const dirty = JSON.stringify({ ...s, enabledAt: "" }) !== JSON.stringify({ ...saved, enabledAt: "" });

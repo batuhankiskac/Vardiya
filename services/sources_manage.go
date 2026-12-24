@@ -100,8 +100,10 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	}
 	s.addMu.Lock()
 	defer s.addMu.Unlock()
+	// A listed company would give every job twice; one that is listed for some
+	// countries only may be added as a whole.
 	var dup int
-	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE user_added = 1 AND ats = ? AND lower(board) = lower(?) AND region = ?`,
+	if err := s.store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM companies WHERE (user_added = 1 OR enabled = 1 AND countries = '') AND ats = ? AND lower(board) = lower(?) AND region = ?`,
 		string(co.ATS), co.Board, co.Region).Scan(&dup); err == nil && dup > 0 {
 		return "", i18n.NewError("svc.boardExists")
 	}

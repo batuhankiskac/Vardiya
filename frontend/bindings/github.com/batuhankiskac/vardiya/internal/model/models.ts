@@ -587,8 +587,9 @@ export interface JobFilter {
 
     /**
      * Places is an OR-group of locations: a city name (matched on city or
-     * location text, Turkish-fold tolerant) or the token "remote" (remote
-     * postings open to HomeCountry, default Turkey). Empty = no restriction.
+     * location text, Turkish-fold tolerant), the token "remote" (remote
+     * postings open to HomeCountry, default Turkey) or "unknown" (postings that
+     * name no city). Empty = no restriction.
      */
     "places": string[] | null;
 

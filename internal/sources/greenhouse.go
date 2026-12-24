@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // Greenhouse reads GET {base}/v1/boards/{board}/jobs?content=true.
@@ -114,6 +115,14 @@ func employmentFromLabel(s string) model.EmploymentType {
 	case strings.Contains(k, "contract") || strings.Contains(k, "temporary") || strings.Contains(k, "freelance") || strings.Contains(k, "fixedterm"):
 		return model.EmploymentContract
 	case strings.Contains(k, "fulltime") || strings.Contains(k, "permanent"):
+		return model.EmploymentFullTime
+	}
+	switch f := textnorm.Fold(k); { // free-form labels of Turkish employers
+	case strings.Contains(f, "yarizamanli") || strings.Contains(f, "kismizamanli") || strings.Contains(f, "kismisureli"):
+		return model.EmploymentPartTime
+	case strings.Contains(f, "sozlesmeli") || strings.Contains(f, "gecici"):
+		return model.EmploymentContract
+	case strings.Contains(f, "tamzamanli") || strings.Contains(f, "tamsureli"):
 		return model.EmploymentFullTime
 	}
 	return model.EmploymentUnknown

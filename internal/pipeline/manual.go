@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
@@ -50,6 +51,7 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	}
 	slug := strings.ReplaceAll(textnorm.Key(org), " ", "-")
 	job := collect.Normalize(model.Company{Slug: "manual-" + slug, Name: org, ATS: model.ATSManual}, raw)
+	job.CanonicalKey += "|" + pageKey(pageURL) // two branches of a hospital both look for a "Nurse"
 	ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
 	if err != nil {
 		return res, err
@@ -69,6 +71,26 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 		res.Queued = n > 0
 	}
 	return res, nil
+}
+
+// visitParams say where a visitor came from, not which page is shown.
+var visitParams = []string{"gclid", "fbclid", "msclkid", "trk", "trackingid", "refid", "gh_src", "lever-source"}
+
+// pageKey names one page: its address without the fragment and the parameters
+// that only say where the visitor came from.
+func pageKey(pageURL string) string {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return textnorm.Key(pageURL)
+	}
+	q := u.Query()
+	for k := range q {
+		switch l := strings.ToLower(k); {
+		case strings.HasPrefix(l, "utm_"), slices.Contains(visitParams, l):
+			q.Del(k)
+		}
+	}
+	return textnorm.Key(strings.TrimPrefix(u.Host, "www.") + u.Path + " " + q.Encode())
 }
 
 func firstNonEmpty(s ...string) string {
@@ -98,6 +120,9 @@ func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw 
 		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true, nil
 	}
 	title := firstNonEmpty(meta.H1, meta.Title)
+	if meta.Title != "" && textnorm.Key(title) == textnorm.Key(meta.SiteName) {
+		title = meta.Title // the heading is the logo of the site
+	}
 	if title == "" || len(text) < 80 {
 		return raw, "", false, i18n.NewError("pipeline.noPostingTextFoundOn")
 	}

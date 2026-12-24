@@ -43,8 +43,8 @@ export default {
     stopAria: "Stop scoring",
     scoreBest: "Score the best candidates",
     confirm: {
-      one: "{count} job is filtered out locally (free); the best {topN} candidates are scored with the selected provider (uses quota/cost).",
-      other: "{count} jobs are filtered out locally (free); the best {topN} candidates are scored with the selected provider (uses quota/cost).",
+      one: "{count} job is checked and pre-filtered locally (free); the best {topN} candidates are scored with the selected provider (uses quota/cost).",
+      other: "{count} jobs are checked and pre-filtered locally (free); the best {topN} candidates are scored with the selected provider (uses quota/cost).",
     },
     confirmButton: "Confirm",
     autopilotOff: "Autopilot is off, so new jobs aren't scored automatically.",

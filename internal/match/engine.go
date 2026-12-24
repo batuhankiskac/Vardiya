@@ -321,7 +321,7 @@ func (e *Engine) Cancel() {
 
 // Summary is the one-line outcome in the UI language of the run.
 func (r Result) Summary() string {
-	parts := []string{i18n.L("match.summary.total", r.Total)}
+	parts := []string{i18n.LN("match.summary.total", r.Total, r.Total)}
 	if r.Ranked > 0 {
 		parts = append(parts, i18n.L("match.summary.ranked", r.Ranked))
 	}
@@ -335,7 +335,7 @@ func (r Result) Summary() string {
 		parts = append(parts, i18n.L("match.summary.skipped", r.Skipped))
 	}
 	if r.Failed > 0 {
-		parts = append(parts, i18n.L("match.summary.failed", r.Failed))
+		parts = append(parts, i18n.LN("match.summary.failed", r.Failed, r.Failed))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -418,7 +418,7 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	for _, r := range rows {
 		hash := hashOf(pv, hashOf(jobPromptText(r.Job)), PromptVersion)
 		if !req.Force && r.Status == model.MatchRanked && r.Hash == hash && r.Profile == pv &&
-			(req.Selected || !editedByUser(r.Job) || HardFilters(prof, r.Job, now).Passed) { // the hash does not cover corrected fields
+			(req.Selected || r.Forced || !(editedByUser(r.Job) || r.Reread) || HardFilters(prof, r.Job, now).Passed) { // the hash does not cover every field the filters read
 			res.Skipped++
 			continue
 		}
@@ -518,8 +518,19 @@ func (e *Engine) prefilter(ctx context.Context, prof *profile.Profile, cands []*
 	for i, c := range cands {
 		docs[i] = jobTokens(c.row.Job)
 	}
-	bm := NewBM25(docs)
 	q := QueryTerms(profile.SkillTerms(prof), strings.Join(prof.Preferences.TargetRoles, " "), profile.SearchText(prof))
+	// The field of work joins a Turkish profile and an English posting, which
+	// have no word in common.
+	fields := TargetFields(prof)
+	for i, c := range cands {
+		if fields[c.row.Job.RoleCategory] {
+			docs[i] = append(docs[i], targetField)
+		}
+	}
+	bm := NewBM25(docs)
+	if len(fields) > 0 {
+		q[targetField] = 4
+	}
 	up := bm.Upper(q)
 	for i, c := range cands {
 		if up > 0 {
@@ -541,6 +552,9 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 		e.saveUnranked(ctx, top, pv, at, res)
 		return
 	}
+	// Only one run is active: an item still "running" is left from a run that could
+	// not write its outcome, and would keep its job from being scored again.
+	_, _ = e.Store.ResetRunningKind(ctx, store.KindRerank)
 	if pend, run, _, _, err := e.Store.QueueCounts(ctx, store.KindRerank); err == nil && pend+run == 0 {
 		// New batch: finished/failed rows of earlier batches are not shown again.
 		_ = e.Store.PurgeFinished(ctx, store.KindRerank)
@@ -702,7 +716,12 @@ func (e *Engine) keepPrefiltered(ctx context.Context, pv string, res *Result) {
 			continue
 		}
 		rows, err := e.Store.MatchRows(ctx, []int64{pl.JobID})
-		if err != nil || len(rows) == 0 || hasRank(rows[0]) {
+		if err != nil || len(rows) == 0 {
+			continue
+		}
+		if hasRank(rows[0]) { // the older score is kept
+			res.Skipped++
+			e.publish(func(p *model.MatchProgress) { p.Done++ })
 			continue
 		}
 		rec := store.MatchRecord{Status: model.MatchPrefiltered, Pre: pl.Pre, Profile: pv, At: pl.At,

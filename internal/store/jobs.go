@@ -393,6 +393,16 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 			return 0, false, err
 		}
 	}
+	gone, err := dropUnquoted(ctx, tx, id, j, src, seenAt)
+	if err != nil {
+		return 0, false, err
+	}
+	if gone["deadline"] {
+		cur.deadline = ""
+	}
+	if gone["remote"] {
+		cur.remote = string(model.RemoteUnknown)
+	}
 	if j.DescriptionHTML == "" && j.DescriptionText == "" && (cur.descHTML != "" || cur.descText != "") {
 		j.DescriptionHTML, j.DescriptionText = cur.descHTML, cur.descText
 		if cur.language != "" {
@@ -466,6 +476,76 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	return id, false, err
 }
 
+// dropUnquoted clears the deadline, work mode and pay the AI read from a
+// posting when the employer rewrote its text and the quoted words are gone
+// ("Son başvuru: 31 Aralık" became "15 Ocak"). When the opening is published
+// again as a new posting, the deadline and pay the board gave for the old one
+// are over too. The fields leave src, so a value of the board or of the next
+// reading takes their place.
+func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src map[string]string, seenAt string) (map[string]bool, error) {
+	var source, sourceID, title, text, evidence, pay, deadline string
+	var known, before bool
+	own := []string{j.SourceID}
+	for _, p := range j.Postings {
+		if p.Source == j.Source {
+			own = append(own, p.SourceID)
+		}
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, title, description_text, COALESCE(evidence, ''), salary_text, deadline_at,
+		EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.source = ?2 AND s.source_id IN (SELECT value FROM json_each(?3))),
+		EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.source = ?2) FROM jobs WHERE id = ?1`, id, string(j.Source), mustJSON(own)).
+		Scan(&source, &sourceID, &title, &text, &evidence, &pay, &deadline, &known, &before); err != nil {
+		return nil, err
+	}
+	// The same board shows another posting for the opening, or a new one turned
+	// up after the deadline.
+	again := !known && (before || deadline != "" && deadline < seenAt)
+	if !again && (model.ATS(source) != j.Source || sourceID != j.SourceID) {
+		return nil, nil // the copy on another board has its own words
+	}
+	gone := map[string]bool{}
+	if again {
+		gone["deadline"] = src["deadline"] != SrcUser && (src["deadline"] != SrcLLM || j.DeadlineAt != "")
+		gone["salary_text"] = pay != "" && src["salary_text"] != SrcLLM && j.SalaryText == ""
+	}
+	was, is := "", ""
+	if j.DescriptionText != "" && (again || text != j.DescriptionText) && (src["deadline"] == SrcLLM || src["remote"] == SrcLLM || src["salary_text"] == SrcLLM) {
+		was, is = textnorm.Key(title+"\n"+text), textnorm.Key(j.Title+"\n"+j.DescriptionText)
+	}
+	lost := func(quote string) bool {
+		k := textnorm.Key(quote)
+		return k != "" && is != "" && (again || strings.Contains(was, k)) && !strings.Contains(is, k)
+	}
+	kept := []model.Evidence{}
+	for _, e := range decodeEvidence(evidence) {
+		if gone[e.Field] || (e.Field == "deadline" || e.Field == "remote") && src[e.Field] == SrcLLM && lost(e.Quote) {
+			gone[e.Field] = true
+			continue
+		}
+		kept = append(kept, e)
+	}
+	if gone["salary_text"] || src["salary_text"] == SrcLLM && lost(pay) {
+		gone["salary_text"] = true
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = '' WHERE id = ?`, id); err != nil {
+			return nil, err
+		}
+		if _, err := writeSalary(ctx, tx, id, ""); err != nil {
+			return nil, err
+		}
+	}
+	for f, g := range gone {
+		if g {
+			delete(src, f)
+		}
+	}
+	if gone["deadline"] || gone["remote"] {
+		_, err := tx.ExecContext(ctx, `UPDATE jobs SET evidence = ?, deadline_at = CASE WHEN ? THEN '' ELSE deadline_at END WHERE id = ?`,
+			mustJSON(kept), gone["deadline"], id)
+		return gone, err
+	}
+	return gone, nil
+}
+
 // keepEmployerPosting puts the text and links of the employer's own posting,
 // while that is online, over those of a feed copy. The copy still fills gaps.
 func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
@@ -489,9 +569,9 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 	var c model.Job
 	var source string
 	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, url, apply_url, title, company, department, location_text, city, country,
-		description_html, description_text, salary_text, deadline_at, posted_at FROM jobs WHERE id = ?`, id).Scan(
+		remote, employment_type, description_html, description_text, salary_text, deadline_at, posted_at FROM jobs WHERE id = ?`, id).Scan(
 		&source, &c.SourceID, &c.URL, &c.ApplyURL, &c.Title, &c.Company, &c.Department, &c.LocationText, &c.City, &c.Country,
-		&c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt); err != nil {
+		&c.Remote, &c.EmploymentType, &c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt); err != nil {
 		return err
 	}
 	if model.ATS(source).IsFeed() {
@@ -510,6 +590,15 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 		if f.from != "" {
 			*f.to = f.from
 		}
+	}
+	// The value is not the feed's any more, and neither is its rank.
+	if c.Remote != "" && c.Remote != model.RemoteUnknown {
+		j.Remote = c.Remote
+		delete(j.FieldSrc, "remote")
+	}
+	if c.EmploymentType != "" && c.EmploymentType != model.EmploymentUnknown {
+		j.EmploymentType = c.EmploymentType
+		delete(j.FieldSrc, "employment_type")
 	}
 	return nil
 }

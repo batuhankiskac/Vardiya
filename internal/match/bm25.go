@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/profile"
+	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -138,6 +140,21 @@ func (b *BM25) Upper(query map[string]float64) float64 {
 		}
 	}
 	return s
+}
+
+// targetField is the term of a posting in the field of a target role; Tokens
+// never returns it.
+const targetField = "#field"
+
+// TargetFields returns the role categories of the profile's target roles.
+func TargetFields(p *profile.Profile) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range p.Preferences.TargetRoles {
+		if c := roles.FromTitle(t, ""); c != roles.Other {
+			out[c] = true
+		}
+	}
+	return out
 }
 
 // QueryTerms builds the weighted query from the profile: skill names and

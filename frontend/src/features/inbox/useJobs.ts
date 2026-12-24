@@ -10,6 +10,8 @@ const emptyFacets: model.Facets = { types: [], remote: [], cities: [], countries
 
 export interface JobsState {
   items: model.JobSummary[];
+  /** The filter the items belong to; null before the first answer. */
+  itemsFilter: model.JobFilter | null;
   total: number;
   facets: model.Facets;
   loading: boolean;
@@ -18,6 +20,8 @@ export interface JobsState {
   reload: () => void;
   /** Optimistically patch or drop rows after a user-state change. */
   patch: (id: number, change: Partial<model.JobSummary> | null) => void;
+  /** Fetch only the counts beside the list again. */
+  recount: () => void;
 }
 
 /**
@@ -39,6 +43,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
   // Changes loadMore when a page was thrown away, so that the list asks again.
   const [discarded, setDiscarded] = useState(0);
   const loadedFilter = useRef<model.JobFilter | null>(null);
+  const [itemsFilter, setItemsFilter] = useState<model.JobFilter | null>(null);
 
   const reload = useCallback(() => {
     const my = ++seq.current;
@@ -58,6 +63,7 @@ export function useJobs(filter: model.JobFilter): JobsState {
         if (my !== seq.current) return;
         loadedFilter.current = filter;
         setItems(res.items);
+        setItemsFilter(filter);
         setTotal(res.total);
         setFacets(res.facets);
         setError("");
@@ -96,5 +102,14 @@ export function useJobs(filter: model.JobFilter): JobsState {
     if (change === null) setTotal((t) => Math.max(0, t - 1));
   }, []);
 
-  return { items, total, facets, loading, error, loadMore, reload, patch };
+  const counting = useRef(0);
+  const recount = useCallback(() => {
+    const my = seq.current;
+    const mine = ++counting.current;
+    JobService.ListJobs(filter, { offset: 0, limit: 1 })
+      .then((res) => my === seq.current && mine === counting.current && setFacets(res.facets))
+      .catch(() => {});
+  }, [filter]);
+
+  return { items, itemsFilter, total, facets, loading, error, loadMore, reload, patch, recount };
 }

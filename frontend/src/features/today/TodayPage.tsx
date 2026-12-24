@@ -5,13 +5,14 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
+import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
-import { formatDateTime, relativeTime } from "../../lib/format";
+import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { label, sourceLabels, stateLabels } from "../../lib/labels";
 import { MatchEdge } from "../../components/MatchMeter";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
-import { fmtDate, useT } from "../../i18n";
+import { fmtDate, fmtNumber, useT } from "../../i18n";
 import { whenLabel } from "../tracker/time";
 import { ProgramsService, type ProgramView } from "../programs/api";
 
@@ -269,7 +270,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
           <span className="text-ink">{m.company}</span>
           {m.city && <span>{m.city}</span>}
           <span>{label(sourceLabels, m.source)}</span>
-          {m.deadline && <span>{t("today.match.deadline", { date: formatDateTime(m.deadline) })}</span>}
+          {m.deadline && <span>{t("today.match.deadline", { date: formatDeadlineDate(m.deadline) })}</span>}
         </div>
         {m.verdict && <div className="mt-0.5 max-w-[72ch] text-[12px] text-subtle">{m.verdict}</div>}
       </button>
@@ -358,10 +359,13 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
   };
 
   const triage = (m: autopilot.MatchItem, state: string) => {
-    setData((d) => (d ? { ...d, matches: (d.matches ?? []).filter((x) => x.id !== m.id) } : d));
+    setData((d) => (d ? { ...d, matchTotal: d.matchTotal - 1, matches: (d.matches ?? []).filter((x) => x.id !== m.id) } : d));
     JobService.SetUserState(m.id, state as never)
       .catch((e) => toast(errText(e), "error"))
-      .finally(load);
+      .finally(() => {
+        load();
+        emitCommand("saved-searches-changed");
+      });
   };
 
   const runNow = () => {
@@ -413,7 +417,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
           {/* The day's one big figure. */}
           <div className="flex flex-wrap items-end gap-x-10 gap-y-3 pt-6">
             <div className="flex items-end gap-3">
-              <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? matches.length : "–"}</span>
+              <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? fmtNumber(data.matchTotal) : "–"}</span>
               <span className="pb-1 text-[15px] font-semibold">{t("today.hero.label")}</span>
             </div>
             {data && (

@@ -10,6 +10,7 @@ import { TextArea } from "../profile/fields";
 import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
+import { toast } from "../../lib/toast";
 import { cn } from "../../lib/cn";
 import { CvTab } from "./CvTab";
 import { LetterTab } from "./LetterTab";
@@ -70,6 +71,11 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   const [busy, setBusy] = useState(false);
   const shown = useRef(jobId);
   shown.current = jobId;
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [lang, setLang] = useState("");
@@ -116,8 +122,10 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
 
   // The profile and the settings may have changed while another screen was open.
   const wasActive = useRef(active);
+  const [visit, setVisit] = useState(0);
   useEffect(() => {
     if (active && !wasActive.current) {
+      setVisit((n) => n + 1);
       ApplyService.Status().then(setStatus).catch(() => {});
       const idle = () => !generating.has(jobId) && ![pendingCv, pendingLetter, pendingAnswers].some((p) => p.current);
       if (idle()) ApplyService.Get(jobId).then((v) => idle() && adopt(v)).catch(() => {});
@@ -149,6 +157,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   /** Runs a model call that must survive leaving the screen. */
   const track = (call: Promise<apply.View | null>, part: Section | "all") => {
     const promise = Promise.resolve(call).finally(() => generating.delete(jobId));
+    promise.catch((e) => gone.current && toast(title + ": " + errText(e), "error"));
     generating.set(jobId, { promise, part });
     run(promise, part);
   };
@@ -385,7 +394,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
       )}
       <div className="flex min-h-0 flex-1">
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
-          <CvTab key={"cv" + epochs.cv} pending={pendingCv} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
+          <CvTab key={"cv" + epochs.cv} pending={pendingCv} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
           <LetterTab key={"l" + epochs.letter} pending={pendingLetter} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
@@ -401,7 +410,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
         </div>
         {tab === "ats" && (
           <div className="flex min-h-0 min-w-0 flex-1">
-            <AtsTab jobId={jobId} version={view.updatedAt} />
+            <AtsTab jobId={jobId} version={`${view.updatedAt}:${visit}`} />
           </div>
         )}
       </div>

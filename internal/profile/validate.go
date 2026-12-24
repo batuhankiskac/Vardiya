@@ -137,6 +137,9 @@ func Validate(p *Profile) []Issue {
 	for i, e := range p.Projects {
 		path := fmt.Sprintf("projects[%d]", i)
 		id(path+".id", e.ID)
+		if e.Name == "" {
+			add(SevError, path+".name", "profile.val.nameIsEmpty")
+		}
 		date(path+".start", e.Start)
 		date(path+".end", e.End)
 		span(path, e.Start, e.End)
@@ -162,6 +165,9 @@ func Validate(p *Profile) []Issue {
 	for i, e := range p.Languages {
 		path := fmt.Sprintf("languages[%d]", i)
 		id(path+".id", e.ID)
+		if e.Language == "" {
+			add(SevError, path+".language", "profile.val.nameIsEmpty")
+		}
 		if e.Level != "" && !cefr[e.Level] {
 			add(SevError, path+".level", "profile.val.levelMustBeA1C2", e.Level)
 		}
@@ -169,6 +175,9 @@ func Validate(p *Profile) []Issue {
 	for i, e := range p.Certifications {
 		path := fmt.Sprintf("certifications[%d]", i)
 		id(path+".id", e.ID)
+		if e.Name == "" {
+			add(SevError, path+".name", "profile.val.nameIsEmpty")
+		}
 		date(path+".date", e.Date)
 	}
 	for i, e := range p.Licences {

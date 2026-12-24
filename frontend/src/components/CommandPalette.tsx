@@ -3,6 +3,7 @@ import { Briefcase, Command, CornerDownLeft, Search } from "lucide-react";
 import { JobService, model } from "../lib/api";
 import { fuzzyScore } from "../lib/fuzzy";
 import { cn } from "../lib/cn";
+import { useModalFocus } from "../lib/modalFocus";
 import { defaultFilter } from "../features/saved/viewFilter";
 import { Kbd } from "./ui/kbd";
 import { useT } from "../i18n";
@@ -44,6 +45,8 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
+  const panel = useRef<HTMLDivElement>(null);
+  useModalFocus(panel, open);
 
   useEffect(() => {
     if (open) {
@@ -110,7 +113,8 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
       onClose();
     } else if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
       e.preventDefault();
-      setCursor((c) => Math.min(results.length - 1, c + 1));
+      // No results yet (jobs are still being searched): stay on the first row.
+      setCursor((c) => Math.max(0, Math.min(results.length - 1, c + 1)));
     } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
       e.preventDefault();
       setCursor((c) => Math.max(0, c - 1));
@@ -124,9 +128,11 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
   return (
     <div className="anim-fade fixed inset-0 z-[65] flex items-start justify-center bg-[var(--scrim)] pt-[12vh]" onMouseDown={onClose}>
       <div
+        ref={panel}
+        tabIndex={-1}
         role="dialog"
         aria-label={t("components.palette.title")}
-        className="anim-pop w-[560px] max-w-[92vw] overflow-hidden rounded-lg border border-grid bg-sheet shadow-pop"
+        className="anim-pop w-[560px] max-w-[92vw] overflow-hidden rounded-lg border border-grid bg-sheet shadow-pop focus-visible:outline-none"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
       >
@@ -154,6 +160,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
                   type="button"
                   data-index={i}
                   onMouseMove={() => setCursor(i)}
+                  onFocus={() => setCursor(i)}
                   onClick={() => runAt(i)}
                   className={cn("relative flex h-8 w-full items-center gap-2.5 px-3 text-left text-[13px] cursor-default", i === cursor ? "bg-selected" : "hover:bg-hover")}
                 >

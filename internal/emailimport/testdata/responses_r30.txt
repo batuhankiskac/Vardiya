@@ -1,0 +1,234 @@
+# Invented mails of round 30, "expected|subject|text": plain everyday rejections beside practical mails.
+rejected|Your application to Northwind|Hi Alex,\n\nThank you for taking the time to apply for the Accountant role at Northwind. After careful consideration, we have decided not to move forward with your application at this time.\n\nWe wish you all the best in your job search.\n\nThe Northwind Team
+rejected|Update on your application|Dear Alex,\n\nThank you for your interest in the Marketing Specialist position. Unfortunately, we will not be moving forward with your application.\n\nPlease visit https://careers.northwind.com for other open roles.\n\nBest regards
+rejected|Your application for Store Assistant|Dear Alex,\n\nUnfortunately, on this occasion your application has not been successful. Due to the high volume of applications we are unable to provide individual feedback.\n\nPlease do not reply to this email.
+rejected|Application update|Hi Alex,\n\nThanks for applying to the Barista position. Unfortunately we've decided to go in a different direction.\n\nYou will hear from us if something else opens up.\n\nCheers
+rejected|Regarding your application|Dear Ms Kaya,\n\nWe regret to inform you that you have not been shortlisted for the post of Staff Nurse.\n\nYou can apply again at https://jobs.example.org
+rejected|Your application|Dear Alex,\n\nUnfortunately the position you applied for has now been filled. We will keep your CV on file and will get in touch if a suitable role comes up.\n\nKind regards
+rejected|Interview outcome|Hi Alex,\n\nThank you for coming in last Tuesday. It was a close decision, but unfortunately we have offered the role to another candidate.\n\nI will call you if anything changes.
+rejected|Your interview with us|Dear Alex,\n\nThank you for meeting with us. Unfortunately, we felt other candidates had more relevant experience for this position.\n\nWe will know more about new openings in spring.\n\nGood luck!
+rejected|Your application to Contoso|Dear Alex,\n\nWe appreciate your interest in Contoso. Unfortunately, your profile does not match the requirements of this position.\n\nBest of luck
+rejected|Your application to Contoso|Dear Alex,\n\nWe appreciate your interest in Contoso. Unfortunately, your qualifications are not a match at this time.\n\nBest of luck
+rejected|Application status: Data Analyst|Hello Alex,\n\nUnfortunately, we do not see a match between your profile and this position right now.\n\nWe encourage you to apply again.
+rejected|Your application|Dear Alex,\n\nUnfortunately your background isn't the right match, and we will be proceeding with someone else.\n\nRegards
+rejected|Thank you for your application|Dear applicant,\n\nThank you for your application. Unfortunately, you have not been successful in reaching the interview stage.\n\nWe will keep your details on file for six months.
+rejected|Your application|Dear Alex,\n\nUnfortunately your application did not reach the interview stage this time.\n\nWe wish you every success.
+rejected|Your application|Dear Alex,\n\nUnfortunately, you do not yet have the level of experience we need for this role.\n\nWe wish you the best of luck.
+rejected|Your application|Dear Alex,\n\nUnfortunately we are not able to take your application further. We received over 300 applications for this job.\n\nThank you for your interest.
+rejected|Your application for Warehouse Operative|Hi,\n\nUnfortunately you have been unsuccessful with your application for Warehouse Operative.\n\nThank you for your interest in our company.
+rejected|Outcome of your application|Dear Alex,\n\nFollowing the assessment centre, we are sorry to inform you that we will not be offering you a place on the graduate scheme.\n\nYou will receive feedback within two weeks.
+rejected|Outcome of your test|Dear Alex,\n\nUnfortunately you did not pass the online test for the position of Clerk.\n\nYou can try again in six months.
+rejected|Your assessment result|Dear Alex,\n\nThank you for completing the assessment. Unfortunately, your score was below the level we need, so we cannot progress your application.\n\nGood luck!
+rejected|Your application|Dear Alex,\n\nThank you for your interest in the role. Unfortunately, this vacancy has been withdrawn.\n\nPlease keep an eye on https://jobs.example.org
+rejected|Your application|Dear Alex,\n\nThank you for your interest. Unfortunately, we have put this position on hold because of budget changes.\n\nWe will let you know when it reopens.
+rejected|Software Engineer at Fabrikam|Hi Alex,\n\nThanks for your interest in Fabrikam. We've reviewed your application and unfortunately we won't be moving ahead at this stage.\n\nBest,\nFabrikam Recruiting
+rejected|Your job application|Dear Alex,\n\nThank you for your interest in this position. Unfortunately, we have decided to pursue other applicants whose skills more closely match our needs.\n\nThank you
+rejected|Trainee programme|Dear Alex,\n\nThe competition for our trainee programme was strong this year and unfortunately you were not among the candidates we selected.\n\nWe hope you will apply again next year.
+rejected|Teaching assistant post|Dear Alex,\n\nThank you for your application for the teaching assistant post. Unfortunately you were not chosen for interview on this occasion.\n\nThe Head Teacher
+rejected|Your application|Dear Alex,\n\nUnfortunately we are not able to offer you a position at the moment.\n\nWe will keep your application on file.
+rejected|Your application|Dear Alex,\n\nUnfortunately, we cannot offer you the position as we need someone with a full driving licence.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nThank you for your interest in our vacancy. Unfortunately we have had an overwhelming response and will not be taking your application forward.\n\nThank you again.
+rejected|Re: Application for waiter|Hi Alex,\n\nThanks for your email. Unfortunately we are not hiring at the moment.\n\nPlease try again in the summer.
+rejected|Your application|Dear Alex,\n\nUnfortunately, your application was not successful this time. If you would like feedback, please reply to this email and we will call you.
+rejected|Your application|Dear Alex,\n\nThank you for attending the interview on 4 May at 10:00. Unfortunately you were not successful on this occasion.\n\nPlease contact us if you would like feedback.
+rejected|Your application for the role of Driver|Dear Alex,\n\nUnfortunately we are unable to progress your application because you did not include a valid licence.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately your application does not include the required certificate, so we cannot consider you for this position.\n\nKind regards
+rejected|Graduate Programme|Dear Alex,\n\nUnfortunately, all interview slots have been filled and we will not be able to consider your application.\n\nWe wish you the best for the future.
+rejected|Your application|Dear Alex,\n\nWe have carefully reviewed your application and regret to inform you that we are unable to offer you the role.\n\nWe wish you success in your future career.
+rejected|Your application|Dear Alex,\n\nUnfortunately on this occasion we will not be inviting you to interview.\n\nWe wish you every success with your job search.
+rejected|Thank you for interviewing|Dear Alex,\n\nIt was a pleasure to meet you. Unfortunately, the panel decided to appoint a different candidate.\n\nYou will find other vacancies on our website https://example.org/jobs.
+rejected|Your application|Dear Alex,\n\nThank you for your interest in joining us. After reviewing your application, we have decided to move forward with other candidates.\n\nWe will keep your resume on file.
+rejected|Your application|Dear Alex,\n\nUnfortunately your application for the position was not among the strongest. We wish you all the best with your search.\n\nYou can see our other jobs at https://example.org.
+rejected|Your application|Dear Alex,\n\nUnfortunately this time it wasn't meant to be for the position of Receptionist. We wish you all the best. You will find our jobs at https://example.org/careers
+rejected|Başvurunuz Hakkında|Sayın Aday,\n\nBaşvurunuz tarafımızca incelenmiştir. Maalesef bu pozisyon için sizinle ilerleyemeyeceğiz.\n\nİlginiz için teşekkür ederiz.
+rejected|Başvuru Sonucu|Merhaba,\n\nMuhasebe Uzmanı pozisyonuna yaptığınız başvuru değerlendirilmiş olup maalesef olumlu sonuçlanmamıştır.\n\nKariyerinizde başarılar dileriz.\n\nİnsan Kaynakları
+rejected|Başvurunuz hk.|Merhaba Deniz,\n\nGöstermiş olduğunuz ilgi için teşekkür ederiz. Yapılan değerlendirmeler sonucunda maalesef başka bir aday ile ilerleme kararı aldık.\n\nDiğer ilanlarımızı https://kariyer.ornek.com adresinden takip edebilirsiniz.
+rejected|İş başvurunuz|Sayın Deniz Kaya,\n\nBaşvurunuz için teşekkür ederiz. Ne yazık ki aradığımız kriterlere uygun bulunmadınız.\n\nBaşarılar dileriz.
+rejected|İş başvurunuz|Sayın Deniz Kaya,\n\nMaalesef başvurunuz olumlu değerlendirilememiştir. Özgeçmişiniz veri tabanımızda saklanacaktır.\n\nSaygılarımızla
+rejected|Mülakat sonucu|Merhaba Deniz,\n\n12 Mayıs saat 14:00'te yaptığımız görüşme için teşekkür ederiz. Maalesef sizinle devam edemeyeceğiz.\n\nYolunuz açık olsun.
+rejected|Mülakat sonucu|Merhaba Deniz,\n\nMaalesef 12 Mayıs saat 14.00 mülakatınızın sonucu olumsuzdur.\n\nBaşarılar dileriz.
+rejected|Başvurunuz|Merhaba,\n\nMaalesef başvurduğunuz pozisyon dolmuştur. Yeni pozisyonlar açıldığında size haber vereceğiz.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef pozisyonumuz kapanmıştır. İlginize teşekkür ederiz.
+rejected|Garsonluk başvurunuz|Merhaba, maalesef şu an eleman alımımız yok. İhtiyaç olursa sizi arayacağız.
+rejected|Garsonluk başvurunuz|Selam, başvurun için teşekkürler ama maalesef başkasıyla anlaştık. Kolay gelsin.
+rejected|Staj başvurunuz|Merhaba Deniz,\n\nStaj programımıza gösterdiğin ilgi için teşekkürler. Maalesef bu dönem için seninle ilerleyemiyoruz.\n\nGelecek dönem tekrar başvurabilirsin.
+rejected|Staj başvurunuz|Merhaba Deniz,\n\nMaalesef bu dönem staj kontenjanımız dolmuştur. Gelecek dönem başvurunuzu bekliyoruz.
+rejected|Başvuru değerlendirme sonucu|Sayın adayımız,\n\nÜzülerek belirtmek isteriz ki başvurunuz kısa listeye alınmamıştır.\n\nKariyer sayfamızdan yeni ilanlara ulaşabilirsiniz.
+rejected|Başvuru değerlendirme sonucu|Sayın adayımız,\n\nBaşvurunuz incelenmiş ancak maalesef deneyiminiz pozisyonun gereklilikleri ile örtüşmemektedir.\n\nBaşarılar.
+rejected|Sınav sonucunuz|Sayın aday,\n\nGenel yetenek sınavında maalesef barajı geçemediniz. Bu nedenle sürecinize devam edemiyoruz.\n\nBaşarılar dileriz.
+rejected|Sınav sonucunuz|Sayın aday,\n\nMaalesef sınav sonucunuz pozisyon için yeterli değildir.\n\nİlginiz için teşekkürler.
+rejected|İşe alım süreci|Sayın Deniz Kaya,\n\nHemşire pozisyonu için yürüttüğümüz süreç tamamlanmıştır. Maalesef tercihimizi farklı bir adaydan yana kullandık.\n\nSağlıklı günler dileriz.
+rejected|Başvurunuz|Merhaba,\n\nMaalesef henüz bu pozisyon için yeterli deneyiminiz bulunmamaktadır.\n\nBaşarılar dileriz.
+rejected|Başvurunuz|Merhaba,\n\nMaalesef bütçe nedeniyle pozisyonu askıya aldık. Tekrar açıldığında size yazacağız.
+rejected|Başvurunuz|Sayın Deniz,\n\nŞirketimize gösterdiğiniz ilgiye teşekkür ederiz. Başvurunuzu titizlikle değerlendirdik; ne yazık ki şu aşamada olumlu yanıt veremiyoruz.\n\nBu e-posta otomatik gönderilmiştir, lütfen yanıtlamayınız.
+rejected|Başvurunuz|Sayın Deniz,\n\nMaalesef bu ilan için uygun aday bulduk ve süreci kapattık.\n\nİlerideki ilanlarımızı takip edebilirsiniz.
+rejected|Başvurunuz|Sayın Deniz,\n\nMaalesef şu anda profilinize uygun açık bir pozisyonumuz bulunmamaktadır. Özgeçmişinizi havuzumuza ekledik.\n\nTeşekkürler
+rejected|Öğretmenlik başvurusu|Sayın hocam,\n\nBaşvurunuz için teşekkür ederiz. Maalesef bu yıl kadromuz tamamlandı.\n\nBaşarılar dileriz.
+rejected|Şoför başvurusu|Merhaba, maalesef SRC belgesi olmayan adayları değerlendiremiyoruz. Kolay gelsin.
+rejected|Başvurunuz|Merhaba Deniz Bey,\n\nDeğerlendirmemiz neticesinde maalesef bu görev için sizi tercih edemedik.\n\nBundan sonraki iş hayatınızda başarılar dileriz.
+rejected|Teknisyen pozisyonu|Merhaba,\n\nGörüşmemiz için teşekkürler. Maalesef ücret beklentiniz bütçemizin üzerinde olduğu için süreci sonlandırıyoruz.\n\nİyi günler.
+rejected|Başvurunuz|Merhaba Deniz,\n\nMaalesef bu pozisyonda bir araya gelemedik. Başvurunuz için teşekkür eder, başarılar dileriz. Yeni ilanlarımız: https://ornek.com/kariyer
+received|Application received|Dear Alex,\n\nThank you for applying. We have received your application and will review it shortly. Unfortunately we cannot reply to every applicant.\n\nGood luck!
+received|Thank you for applying to Contoso|Hi Alex,\n\nThank you for applying to the Cashier role. Our team is reviewing your application and we will be in touch if your profile is a match.\n\nContoso
+received|Başvurunuz alındı|Merhaba Deniz,\n\nKasiyer pozisyonuna yaptığınız başvurunuz alınmıştır. Değerlendirme sonrası sizinle iletişime geçeceğiz.
+received|Başvurunuz bize ulaştı|Merhaba,\n\nBaşvurunuz bize ulaştı. Maalesef yoğunluk nedeniyle sadece uygun adaylara dönüş yapabiliyoruz.
+interview|Interview invitation - Contoso|Hi Alex,\n\nWe would like to invite you to an interview for the Cashier position on Monday at 11:00. Unfortunately we cannot offer parking.\n\nBest of luck!
+interview|Next steps|Hi Alex,\n\nThank you for your application. We would like to schedule an interview with you. Are you free on Thursday?
+interview|Mülakat daveti|Sayın Deniz,\n\nSizi 14 Mayıs saat 10:00'da mülakata davet ediyoruz. Maalesef otoparkımız bulunmamaktadır.\n\nBaşarılar dileriz.
+interview|İş görüşmesi|Merhaba Deniz Hanım,\n\nBaşvurunuzu inceledik, sizinle bir görüşme yapmak istiyoruz. Yarın 14:00 uygun mudur?
+interview|Interview|Dear Alex,\n\nYou have been shortlisted for interview for the post of Nurse. Unfortunately we can only offer dates in the first week of May. Please confirm which one suits you.
+offer|Job offer|Dear Alex,\n\nWe are delighted to offer you the position of Chef. Unfortunately the contract cannot start before 1 June.\n\nWelcome!
+offer|İş teklifi|Sayın Deniz,\n\nSize Satış Danışmanı pozisyonu için iş teklifi sunmaktan mutluluk duyarız. Maalesef servis imkânımız yoktur.\n\nTebrikler!
+offer|Offer|Hi Alex,\n\nGreat news! We would like to offer you the role of Designer. Your contract is attached.
+none|Interview moved|Hi Alex,\n\nUnfortunately I am ill today, so we need to move the interview for the position. I will send you a new time.\n\nBest wishes
+none|Your documents|Dear Alex,\n\nUnfortunately the CV you attached to your application could not be opened. Please send it again as a PDF.\n\nThank you for your interest.
+none|Delay|Dear Alex,\n\nUnfortunately the decision on your application is delayed. We will write to you next week.\n\nWe wish you a good weekend.
+none|Delay|Dear Alex,\n\nUnfortunately we need a little more time with the applications for this position. You will hear from us by Friday.\n\nThank you for your patience.
+none|Test link|Dear Alex,\n\nUnfortunately the test for the position was not available this morning. It works again now. Best of luck!
+none|Your interview|Hi Alex,\n\nUnfortunately the video link for your interview did not work. Here is a new one: https://meet.example.com/abc\n\nSpeak soon
+none|Start date|Hi Alex,\n\nUnfortunately your laptop will not be here for your first day in the new position. You can use a spare one until then.\n\nSee you Monday
+none|Parking|Hi Alex,\n\nUnfortunately the car park is closed on the day of your interview for the position. The nearest one is on Mill Street.\n\nBest of luck!
+none|References|Dear Alex,\n\nUnfortunately one of your references has not answered yet. We need both before we can confirm the position.\n\nMany thanks
+none|Missing form|Dear Alex,\n\nUnfortunately your application is missing the health form. Could you send it by Friday?\n\nThank you
+none|Missing form|Dear Alex,\n\nUnfortunately your application for the position does not include a cover letter. Please upload it by Friday.\n\nGood luck!
+none|System maintenance|Dear candidate,\n\nUnfortunately our careers portal is down for maintenance this weekend. Your application is safe.\n\nBest regards
+none|You missed your interview|Dear Alex,\n\nUnfortunately you did not attend your interview yesterday. Please call us to arrange a new one.\n\nRegards
+none|Payslip|Hi Alex,\n\nUnfortunately there was an error in your payslip for March. The difference will be paid in April.\n\nBest
+none|Holiday request|Hi Alex,\n\nUnfortunately I cannot approve your holiday request for August. Two people in the same position are away.\n\nBest
+none|Your visit|Hi Alex,\n\nUnfortunately our reception moved. Please come to the second floor for your interview.\n\nGood luck!
+none|Slot taken|Hi Alex,\n\nUnfortunately the slot you picked for the interview is no longer available. Please choose another one.\n\nThanks
+none|Salary question|Hi Alex,\n\nYou asked about the salary for the position. Unfortunately I can't share the range before the interview.\n\nBest of luck!
+none|Remote work|Hi Alex,\n\nTo answer your question about the position: unfortunately remote work is not possible in this role. Would you still like to continue?
+none|Mülakat saati|Merhaba Deniz,\n\nMaalesef yarın saat 10:00'daki mülakatı ertelememiz gerekiyor. Yeni tarihi size bildireceğiz.\n\nİyi günler
+none|Eksik belge|Sayın aday,\n\nMaalesef başvuru dosyanızda diploma fotokopisi eksik. Cuma gününe kadar göndermenizi rica ederiz.\n\nBaşarılar dileriz.
+none|Gecikme|Sayın aday,\n\nMaalesef başvuruların değerlendirmesi uzadı. Sonucu gelecek hafta bildireceğiz.\n\nİlginiz için teşekkür ederiz.
+none|Gecikme|Sayın aday,\n\nMaalesef yoğunluktan dolayı başvurunuza henüz bakamadık. En kısa zamanda döneceğiz.\n\nKolay gelsin.
+none|Sınav yeri|Sayın aday,\n\nMaalesef sınav salonu değişti. Yeni adres: Atatürk Cad. No 5.\n\nBaşarılar dileriz.
+none|Test bağlantısı|Merhaba,\n\nMaalesef gönderdiğimiz test bağlantısının süresi dolmuş. Yenisini ekte bulabilirsiniz.\n\nBaşarılar dileriz.
+none|Mülakat|Merhaba Deniz,\n\nMaalesef mülakat için gelmediniz. Yeni bir gün için bizi arayabilirsiniz.\n\nTeşekkürler
+none|Otomatik yanıt|Merhaba,\n\nMaalesef 5 Mayıs'a kadar izinliyim. Başvurular hakkında Ayşe Hanım'a yazabilirsiniz.\n\nİyi çalışmalar
+none|Yol tarifi|Merhaba,\n\nMaalesef binamızın önünde inşaat var. Mülakat için arka kapıyı kullanabilirsiniz.\n\nBaşarılar
+none|Evrak|Merhaba Deniz Hanım,\n\nMaalesef sabıka kaydınız okunmuyor. İşe giriş için yeniden yüklemeniz gerekiyor.\n\nTeşekkürler
+none|Maaş sorusu|Merhaba,\n\nMaalesef pozisyonun ücretini e-posta ile paylaşamıyoruz. Görüşmede konuşabiliriz.\n\nKolay gelsin.
+none|Servis|Merhaba,\n\nMaalesef pozisyon için servisimiz Pendik'ten geçmiyor. Sizin için sorun olur mu?
+none|Webinar|Hi Alex,\n\nUnfortunately our webinar on careers in nursing is full. The recording will be online next week.\n\nWe wish you a nice evening.
+none|Your application at Contoso|Hi Alex,\n\nQuick update: your application is still under review. We expect to make a decision by the end of the month.\n\nThanks for your patience
+none|Reminder: complete your application|Hi Alex,\n\nYou started an application for the position of Clerk but have not submitted it. Unfortunately we cannot consider incomplete applications.\n\nhttps://jobs.example.com
+none|Career fair|Hi Alex,\n\nUnfortunately the career fair in Leeds is cancelled. We look forward to seeing you at the next one.
+none|New role|Hi Alex,\n\nI saw your profile and have a position in Izmir you may like. Unfortunately I can't say much by email. Do you have time for a quick call?
+none|Uniform|Hi Alex,\n\nUnfortunately we don't have your size of uniform yet. It will be here before you start in your new position.\n\nBest
+none|Work permit|Dear Alex,\n\nUnfortunately the work permit for your position is still not here. We will let you know as soon as it arrives.\n\nBest wishes
+none|Room change|Dear Alex,\n\nUnfortunately room 5 is not free, so the interview for the position is in room 7. We wish you the best of luck.
+none|Phone interview|Hi Alex,\n\nUnfortunately I couldn't reach you for our phone interview about the position. When can I try again?\n\nBest of luck
+none|Pozisyon hakkında|Merhaba Deniz,\n\nMaalesef pozisyonun başlangıç tarihi bir ay ertelendi. Başlangıç gününüzü ayrıca bildireceğiz.\n\nKolay gelsin.
+none|Pozisyon hakkında|Merhaba Deniz,\n\nMaalesef yöneticimiz bu hafta izinli olduğu için pozisyonla ilgili karar gelecek haftaya kaldı.\n\nKolay gelsin.
+none|Portal|Sayın aday,\n\nMaalesef başvuru portalımız bakım nedeniyle bu gece kapalı olacaktır. Anlayışınız için teşekkür ederiz.
+none|Başvuru formu|Sayın aday,\n\nMaalesef başvuru formunuzda telefon numaranız yanlış yazılmış, size ulaşamadık. Lütfen bizi arayınız.\n\nKolay gelsin.
+none|Application window|Dear Alex,\n\nUnfortunately applications for this position do not open until June. We wish you a good summer.
+none|Your application|Dear Alex,\n\nUnfortunately, we received more applications than expected and our review is taking longer. We expect to be in touch by the end of May.\n\nThank you for your patience.
+none|Your application|Dear Alex,\n\nUnfortunately we have received many more applications than usual, so please allow four weeks for a reply.\n\nKind regards
+none|Your application|Dear Alex,\n\nUnfortunately we need more time to review applications for this role. We will update you next week.\n\nKind regards
+none|Your application|Dear Alex,\n\nUnfortunately we still have more candidates to interview, so we cannot give you a decision before Friday.\n\nThank you for your patience.
+none|Your application|Dear Alex,\n\nUnfortunately you have not completed your application. Please log in and finish it before 5 May.\n\nhttps://jobs.example.com
+none|Complete your application|Dear Alex,\n\nYour application is not finished. Unfortunately we cannot consider applications that are incomplete.\n\nhttps://jobs.example.com
+none|Your interview|Dear Alex,\n\nUnfortunately your interviewer is not available on Monday. Would Tuesday at 3 work for you?
+none|Your interview|Dear Alex,\n\nUnfortunately I need to move your interview to another day. Please choose a new time here: https://cal.example.com
+none|Your question|Hi Alex,\n\nUnfortunately the role is only open to people who live in Germany. Do you live there?\n\nThanks
+none|Your application|Hi Alex,\n\nUnfortunately the hiring manager is on holiday, so there will be no decision on your application before 12 May. We wish you a nice week.
+none|Your application|Dear Alex,\n\nUnfortunately I do not have any news on your application yet. I will let you know as soon as I do.\n\nBest
+none|Your application|Dear Alex,\n\nUnfortunately the position was posted with the wrong salary. The right figure is 32,000. Your application stays valid.\n\nBest wishes
+none|Your application|Dear Alex,\n\nUnfortunately the link to your application has expired. Please log in again at https://jobs.example.com.\n\nBest wishes
+none|Başvurunuz|Sayın aday,\n\nMaalesef beklenenden fazla başvuru aldığımız için değerlendirme süreci uzamıştır. Sonuç en geç iki hafta içinde bildirilecektir.\n\nAnlayışınız için teşekkür ederiz.
+none|Başvurunuz|Sayın aday,\n\nMaalesef başvurunuz tamamlanmamıştır. Lütfen eksik alanları doldurunuz.\n\nTeşekkürler
+none|Mülakatınız|Merhaba,\n\nMaalesef yarınki mülakatınızı yapamayacağız, görüşmeyi yapacak arkadaşımız hastalandı. Perşembe uygun musunuz?
+none|Sorunuz|Merhaba,\n\nMaalesef pozisyon uzaktan çalışmaya uygun değil. Ofisten çalışmayı düşünür müsünüz?
+none|Sorunuz|Merhaba,\n\nMaalesef bu pozisyonda yol ücreti ödenmiyor. Yine de görüşmek ister misiniz?
+none|İşe giriş evrakları|Merhaba,\n\nMaalesef ikametgah belgeniz eksik olduğu için işe giriş işleminizi başlatamadık. Bugün gönderebilir misiniz?
+none|Your documents|Dear Alex,\n\nUnfortunately we cannot consider your application until we receive your missing transcript.\n\nKind regards
+none|Pozisyon|Merhaba Deniz,\n\nMaalesef müdürümüzle henüz görüşemedim, pozisyonla ilgili haftaya bilgi veririm.\n\nKolay gelsin
+none|Pozisyon|Merhaba Deniz,\n\nMaalesef pozisyonun maaşı ilanda yanlış yazılmış, doğrusu 40.000 TL.\n\nKolay gelsin
+none|Pozisyon|Merhaba Deniz,\n\nMaalesef dün pozisyonla ilgili aramanızı kaçırdım, bugün ofisteyim.\n\nKolay gelsin
+none|Başvurunuz|Merhaba Deniz,\n\nMaalesef başvurunuzu dün sistemde göremedik, bugün düzeldi.\n\nKolay gelsin
+rejected|Your application|Dear Alex,\n\nThank you for applying. Unfortunately, we don't have any suitable vacancies at the moment.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately we do not have any open positions right now.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately, we do not think you are a match for this role.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately, this role is not a match for your skills.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately we did not find a match for you this time.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately it wasn't the right match.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately we had more suitable applicants for the job.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately there were more experienced candidates for this role.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately other candidates were a closer match.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately your application arrived after the closing date and cannot be considered.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately you did not provide the documents we asked for, so we are not able to consider your application.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately your documents were not received in time and we cannot consider your application.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately you did not come to your interview, so we have closed your application.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately you did not make the shortlist.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately you were not successful in securing an interview slot.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately your application has not reached the next stage of our process.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately your application did not reach the required standard.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately you have not reached the next round. We wish you all the best.
+rejected|Your application|Dear Alex,\n\nUnfortunately you are not yet ready for a senior position.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately your experience is not yet at the level we need for this position.\n\nKind regards
+rejected|Başvurunuz|Merhaba,\n\nMaalesef şu an için alımımız bulunmuyor.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef şu an personel alımımız yoktur.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef kadromuz dolu.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef işe alımlarımız tamamlandı.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef kadromuz tamamlanmıştır.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef pozisyon için aday belirlendi.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef açık pozisyonumuz yok.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef birini işe aldık.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nSaat 15:00'teki görüşmemiz sonrası maalesef sizi tercih edemedik.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef test sonucunuza göre sizinle ilerleyemiyoruz.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef evrak eksikliği nedeniyle başvurunuz reddedilmiştir.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef eksik belge nedeniyle başvurunuz kabul edilmemiştir.\n\nİyi günler
+rejected|Başvurunuz|Sayın aday, belgeleriniz eksik olduğundan başvurunuz maalesef değerlendirmeye alınmamıştır.
+rejected|Your application|Dear Alex,\n\nUnfortunately this is not the outcome you hoped for: the panel went for a candidate with a teaching degree.\n\nKind regards
+none|Your start|Hi Alex,\n\nUnfortunately you are not yet set up in our system. Your first day in the position does not change.\n\nSee you soon
+none|Your application|Hi Alex,\n\nUnfortunately we have not yet considered your application. We will do so this week.\n\nBest
+none|Your application|Hi Alex,\n\nUnfortunately we cannot process your application because the attached file is blank. Please send it again.\n\nBest
+none|Your application|Hi Alex,\n\nUnfortunately your email did not reach me until today. Is the position still of interest?\n\nBest
+none|Mülakat|Merhaba,\n\nOlumsuz hava koşulları nedeniyle maalesef saat 10'daki mülakatımızı yapamıyoruz. Sizi arayacağız.\n\nİyi günler
+none|Mülakat|Merhaba,\n\nMaalesef saat 14:00 dolu, 15:00 için başvurunuzu görüşebiliriz.\n\nİyi günler
+none|Başvuru|Merhaba,\n\nMaalesef personel müdürümüz izinde olduğu için başvurunuza bakılamadı.\n\nHaftaya dönüş yaparız.
+none|Başvuru|Merhaba,\n\nMaalesef başvuru dosyanız henüz tamamlanmadı, eksik belgelerinizi bekliyoruz.
+none|İşe giriş|Merhaba,\n\nMaalesef işe giriş işlemleriniz tamamlanmadı. Yarın tamamlarız.\n\nİyi günler
+none|Kadro|Merhaba,\n\nMaalesef kadro onay süreci tamamlanmadı, başvurunuz beklemede.\n\nİyi günler
+none|Process|Hi Alex,\n\nUnfortunately our process has more steps than most. The next interview is with the team lead.\n\nBest
+none|Process|Hi Alex,\n\nUnfortunately more people than expected want the morning, so your interview is at 4 pm.\n\nBest
+rejected|Your application|Dear Alex,\n\nUnfortunately we have received applications from more qualified candidates.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately we had many more suitable applications than places.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately more highly qualified applicants applied.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately your application was incomplete and we were not able to consider it.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately you have not made it to the next round.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nAs we received many more applications than places, we unfortunately cannot offer you a place.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately, due to the large number of applications, we are not able to offer you an interview.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately you were not among the successful candidates.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately the vacancy is no longer available.\n\nKind regards
+rejected|Your application|Dear Alex,\n\nUnfortunately, we do not have a suitable position for you at present.\n\nKind regards
+rejected|Başvurunuz|Merhaba,\n\nMaalesef işe alım sürecimiz tamamlandı.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef şu an ihtiyacımız yok, başvurunuzu saklayacağız.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef mülakat sonucunuz olumsuz.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef sizi bir sonraki aşamaya davet edemiyoruz.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef bu pozisyon için düşünmüyoruz.\n\nİyi günler
+rejected|Başvurunuz|Merhaba,\n\nMaalesef uygun bir adayla anlaştık.\n\nİyi günler
+rejected|Your application for Care Assistant|Dear Sam,\n\nThank you for your interest in this post. Unfortunately, we have now recruited to the position.\n\nBest wishes
+rejected|Application outcome|Dear Sam,\n\nUnfortunately your application was not taken forward on this occasion because we had candidates with more relevant experience.\n\nRegards
+rejected|Application outcome|Dear Sam,\n\nHaving considered your application, unfortunately we don't feel you are the right match for our team.\n\nRegards
+rejected|Application outcome|Dear Sam,\n\nUnfortunately, your salary expectations do not match our budget for this role and we will end the process here.\n\nRegards
+rejected|Application outcome|Dear Sam,\n\nUnfortunately we do not have any roles that match your skills at the moment.\n\nRegards
+rejected|Application outcome|Dear Sam,\n\nUnfortunately, you did not reach the pass mark for the assessment.\n\nRegards, Recruitment
+rejected|Application outcome|Dear Sam,\n\nUnfortunately we are unable to consider your application any further.\n\nSee other jobs: https://jobs.example.org
+rejected|Your application|Dear Sam,\n\nUnfortunately you do not yet meet the experience requirements for this role.\n\nRegards
+rejected|Başvurunuz hk.|Sayın Yılmaz,\n\nMaalesef pozisyon için başka bir adayla anlaşma sağladık.\n\nBaşarılar dileriz.
+rejected|Başvurunuz hk.|Sayın Yılmaz,\n\nMaalesef personel alımımız sona erdi.\n\nİyi günler
+rejected|Başvurunuz hk.|Sayın Yılmaz,\n\nMaalesef şu anda aktif bir alımımız bulunmamaktadır. Özgeçmişinizi saklayacağız.\n\nİyi günler
+none|Your application|Dear Sam,\n\nUnfortunately we cannot match your application to a vacancy because the reference is missing. Which job did you apply for?\n\nRegards
+none|Your application|Dear Sam,\n\nUnfortunately we do not have any news about the position yet.\n\nRegards
+none|Your application|Dear Sam,\n\nUnfortunately our site showed more than one job with this title. You applied for the position in Leeds, is that right?\n\nRegards
+none|Your application|Dear Sam,\n\nUnfortunately my last mail did not reach you. The interview for the position is on Monday at 9.\n\nRegards
+none|İşe başlama|Merhaba,\n\nMaalesef işe alım evraklarınız henüz tamamlanmadı. Yarın sizi arayacağız.\n\nKolay gelsin
+none|Başvurunuz|Merhaba,\n\nMaalesef aday sayısı çok fazla, başvurunuza bakmamız iki hafta sürecek.\n\nKolay gelsin
+none|Başvurunuz|Merhaba,\n\nMaalesef yemek ücreti pozisyona dahil değil, bilginiz olsun.\n\nKolay gelsin
+none|Sorunuz|Merhaba,\n\nMaalesef hafta sonu alımımız yok, mülakat için hafta içi gelebilirsiniz.\n\nKolay gelsin
+none|Your interview|Hi Sam,\n\nUnfortunately the office is closed until we have fixed the heating, so your interview for the position will be online.\n\nBest of luck
+none|Your application|Dear Sam,\n\nUnfortunately we are unable to progress your application until you have completed the online form.\n\nRegards

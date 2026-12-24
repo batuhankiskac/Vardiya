@@ -253,6 +253,11 @@ export interface Selection {
      * IDs the model returned that were invalid or over the caps
      */
     "dropped": string[] | null;
+
+    /**
+     * the user added, removed or reordered bullets since the generation
+     */
+    "edited": boolean;
 }
 
 /**

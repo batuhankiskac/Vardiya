@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/docs"
+	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/doctext"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -72,8 +73,11 @@ func nonNilIssues(i []profile.Issue) []profile.Issue {
 	return i
 }
 
-// Get returns the stored profile (empty when none exists yet).
+// Get returns the stored profile (empty when none exists yet). The file may have
+// been edited outside the app: scores of the profile before that are stale then.
 func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	p, err := s.file.Load()
 	if err != nil {
 		raw, rerr := fsx.ReadFile(s.file.ActivePath())
@@ -82,7 +86,11 @@ func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
 		}
 		return ProfileDoc{YAML: string(raw), Issues: []profile.Issue{}, Exists: true, LoadError: err.Error()}, nil
 	}
-	return doc(p, s.file.Exists()), nil
+	d := doc(p, s.file.Exists())
+	if d.Exists && s.store != nil {
+		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, d.Version)
+	}
+	return d, nil
 }
 
 // Variants lists the default profile plus every named variant.
@@ -180,6 +188,9 @@ func (s *ProfileService) save(ctx context.Context, p *profile.Profile) SaveResul
 }
 
 func (s *ProfileService) saveLocked(ctx context.Context, p *profile.Profile) SaveResult {
+	if prev, err := s.file.Load(); err == nil {
+		profile.DropStaleLabels(prev, p)
+	}
 	issues, err := s.file.Save(p)
 	d := doc(p, s.file.Exists())
 	if err != nil {
@@ -325,6 +336,7 @@ type PrefSuggestion struct {
 	CareerStage string   `json:"careerStage"` // derived stage (profile.Stage), "" without a profile
 	TargetRoles []string `json:"targetRoles"` // most recent experience roles, newest first
 	Cities      []string `json:"cities"`      // basics.city
+	Country     string   `json:"country"`     // country of basics.city, "" when unknown
 }
 
 // SuggestPrefs derives onboarding preference defaults from the active
@@ -374,6 +386,7 @@ func suggestPrefs(p *profile.Profile, now time.Time) PrefSuggestion {
 	}
 	if c := strings.TrimSpace(p.Basics.City); c != "" {
 		out.Cities = append(out.Cities, c)
+		_, out.Country = collect.ResolvePlace(c, "", "")
 	}
 	return out
 }

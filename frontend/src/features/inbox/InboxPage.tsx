@@ -4,6 +4,7 @@ import { JobService, ProfileService, SavedSearchService, SourceService, model, t
 import { isStudentMode, wantedSeniority } from "../../lib/stage";
 import { seniorityLabels } from "../../lib/labels";
 import { Button } from "../../components/ui/button";
+import { topDialog } from "../../components/ui/dialog";
 import { EmptyState } from "../../components/EmptyState";
 import { Input } from "../../components/ui/input";
 import { Kbd } from "../../components/ui/kbd";
@@ -38,14 +39,16 @@ function readFitPref(): boolean {
 /**
  * The "Fits me" preset: the profile's preferences mapped onto the existing
  * filter fields, mirroring the hard filters of internal/match ("unknown never
- * excludes": unknown type and role stay in). Without a profile only senior
+ * excludes": unknown type, role and city stay in). Without a profile only senior
  * postings are dropped.
  */
 function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
   const prefs = p?.preferences;
   const types = prefs?.employmentTypes ?? [];
   const roles = prefs?.roleCategories ?? [];
-  const places = [...(prefs?.cities ?? []), ...(prefs?.remoteOk ? ["remote"] : [])];
+  // No city means every place, so remote work alone is no restriction.
+  const cities = prefs?.cities ?? [];
+  const places = cities.length ? [...cities, "unknown", ...(prefs?.remoteOk ? ["remote"] : [])] : [];
   // Senior postings are hidden only when the user does not want senior-or-above levels.
   const wantsSenior = wantedSeniority(p).some((l) => ["senior", "lead", "manager", "director"].includes(l));
   return {
@@ -103,6 +106,14 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
   return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+}
+
+/** The user types in the job detail or has one of its dialogs open. */
+function detailInUse(): boolean {
+  const detail = document.querySelector("[data-job-detail]");
+  if (!detail) return false;
+  const el = document.activeElement;
+  return (!!el?.matches("input, textarea, select") && detail.contains(el)) || detail.contains(topDialog() ?? null);
 }
 
 interface Props {
@@ -194,7 +205,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     if (!fitRef.current) return;
     const next = baseline();
     const startup = { ...defaultFilter(), hideSenior: true } as model.JobFilter;
-    setFilter((f) => (sameFilter(f, old) || sameFilter(f, startup) ? next : f));
+    const follow = (f: model.JobFilter) => (sameFilter(f, old) || sameFilter(f, startup) ? next : f);
+    setFilter(follow);
+    setBeforeJump((b) => b && follow(b));
   }, [userProfile, baseline]);
 
   const setFitMode = (on: boolean) => {
@@ -231,9 +244,17 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   const toggleIn = (key: "levels" | "places", value: string) => {
     keepJump();
+    const fits = fitRef.current;
     setFilter((f) => {
       const cur = (f[key] ?? []) as string[];
-      return { ...f, [key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] } as model.JobFilter;
+      let next = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value];
+      if (key === "places" && (fits || cur.includes("unknown"))) {
+        // "unknown" has no chip: it comes and goes with the cities. Left alone it
+        // would show nothing but the postings without a city.
+        const cities = next.filter((v) => v !== "unknown" && v !== "remote");
+        next = [...cities, ...(cities.length ? ["unknown"] : []), ...next.filter((v) => v === "remote")];
+      }
+      return { ...f, [key]: next } as model.JobFilter;
     });
   };
 
@@ -312,7 +333,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   }, [query]);
 
   const jobs = useJobs(filter);
-  const { items, reload } = jobs;
+  const { items, itemsFilter, reload } = jobs;
 
   // A package screen changed a job (e.g. "Applied"): refetch list and detail.
   const lastRefresh = useRef(refreshKey);
@@ -378,24 +399,33 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   // Keep a valid selection: first row by default, or the row that took the
   // place of a job that left the list (hidden / filtered out).
   const lastIndex = useRef(0);
+  const listedFilter = useRef(itemsFilter);
   useEffect(() => {
     if (jumping.current) {
       if (selectedId !== jumped.current) return setSelectedId(jumped.current);
       jumping.current = false;
     }
     if (beforeJump && selectedId === jumped.current && !items.some((j) => j.id === selectedId)) return;
-    if (items.length === 0) {
-      setSelectedId(null);
-      return;
-    }
     const idx = items.findIndex((j) => j.id === selectedId);
+    // Results of another filter start at the top, or at the open job if they have it.
+    if (listedFilter.current !== itemsFilter) {
+      listedFilter.current = itemsFilter;
+      lastIndex.current = 0;
+      listRef.current?.scrollToIndex(Math.max(0, idx));
+    }
     if (idx >= 0) {
       lastIndex.current = idx;
       return;
     }
+    // A background reload must not take the job away under the user's hands.
+    if (selectedId !== null && detailInUse()) return;
+    if (items.length === 0) {
+      setSelectedId(null);
+      return;
+    }
     const next = items[Math.min(lastIndex.current, items.length - 1)];
     setSelectedId(next.id);
-  }, [items, selectedId, beforeJump]);
+  }, [items, itemsFilter, selectedId, beforeJump]);
 
   const selectedIndex = useMemo(() => items.findIndex((j) => j.id === selectedId), [items, selectedId]);
   const selected = selectedIndex >= 0 ? items[selectedIndex] : null;
@@ -408,12 +438,22 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           const visibleStates = filter.states?.length ? filter.states : null;
           const stays = visibleStates ? visibleStates.includes(state) : state !== "hidden";
           jobs.patch(id, stays ? { userState: state } : null);
+          // The counts of the filters and of the saved views follow the list.
+          jobs.recount();
+          emitCommand("saved-searches-changed");
           setDetailVersion((v) => v + 1);
         })
         .catch((e) => toast(errText(e), "error"));
     },
     [filter.states, jobs],
   );
+
+  // A job was added or edited: the list, the open job and the saved views show it.
+  const jobsChanged = () => {
+    reload();
+    setDetailVersion((v) => v + 1);
+    emitCommand("saved-searches-changed");
+  };
 
   const move = useCallback(
     (delta: number) => {
@@ -431,7 +471,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // An open dialog covers the list: its keys must not hide, save or open the job below.
-      if (document.querySelector('[aria-modal="true"]')) return;
+      if (topDialog()) return;
       if (isTyping(e)) {
         if (e.key === "Escape" || (e.key === "Enter" && e.target === searchRef.current)) {
           (e.target as HTMLElement).blur();
@@ -484,6 +524,19 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   };
 
   const noFilters = sameFilter(filter, baseline());
+  // An empty list under "Fits me" does not mean an empty pool.
+  const [poolHasJobs, setPoolHasJobs] = useState(false);
+  const askPool = fit && noFilters && jobs.total === 0 && !jobs.loading;
+  useEffect(() => {
+    if (!askPool) return;
+    let alive = true;
+    JobService.ListJobs(defaultFilter(), { offset: 0, limit: 1 })
+      .then((r) => alive && setPoolHasJobs(r.total > 0))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [askPool]);
   const viewDrifted = activeView !== null && !sameFilter(filter, activeView.filter);
 
   const updateView = () => {
@@ -588,13 +641,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           <ExtractBar
             filter={filter}
             selectedId={selectedId}
-            onQueued={() => {
-              reload();
-              setDetailVersion((v) => v + 1);
-            }}
+            onQueued={jobsChanged}
             onAdded={(id, title) => {
               showJob(id, title);
-              reload();
+              jobsChanged();
             }}
           />
           <MatchBar
@@ -608,16 +658,19 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             profile={userProfile}
             selectedId={selectedId}
             onOpenProfile={onOpenProfile}
-            onChanged={() => {
-              reload();
-              setDetailVersion((v) => v + 1);
-            }}
+            onChanged={jobsChanged}
           />
         </div>
         {jobs.error && <div className="border-b border-grid px-3 py-2 text-[13px] text-risk selectable">{t("inbox.page.loadError", { error: jobs.error })}</div>}
         {items.length === 0 && !jobs.loading ? (
           progress.running ? (
             <EmptyState icon={<Loader2 size={20} className="animate-spin" />} title={t("inbox.page.fetchingTitle")} hint={t("inbox.page.fetchingHint")} />
+          ) : askPool && poolHasJobs ? (
+            <EmptyState icon={<SearchX size={22} />} title={t("inbox.page.noMatchTitle")} hint={t("inbox.page.noMatchHint")}>
+              <Button variant="outline" onClick={() => setFitMode(false)}>
+                {t("inbox.page.all")}
+              </Button>
+            </EmptyState>
           ) : noFilters && jobs.total === 0 ? (
             <EmptyState icon={<InboxIcon size={22} />} title={t("inbox.page.emptyTitle")} hint={t("inbox.page.emptyHint")}>
               <Button variant="primary" onClick={() => SourceService.FetchAll().catch((e) => toast(errText(e), "error"))}>
@@ -659,7 +712,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           toast(t("inbox.page.viewSaved", { name: v.name }), "success");
         }}
       />
-      <JobDetail active={active} jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={() => { reload(); setDetailVersion((v) => v + 1); }} />
+      <JobDetail active={active} jobId={selectedId} version={detailVersion} onSetState={setState} onPrepare={onPrepare} onMatched={jobsChanged} />
     </div>
   );
 }

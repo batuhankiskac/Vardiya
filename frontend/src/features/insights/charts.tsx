@@ -1,5 +1,5 @@
 import { cn } from "../../lib/cn";
-import { useT } from "../../i18n";
+import { fmtNumber, useT } from "../../i18n";
 
 /** Horizontal bar list: label, bar scaled to the largest value, count. Hand rolled to keep the bundle small. */
 export function BarList({ title, rows, labelOf, max, className }: { title: string; rows: Array<{ value: string; count: number }>; labelOf?: (v: string) => string; max?: number; className?: string }) {
@@ -18,7 +18,7 @@ export function BarList({ title, rows, labelOf, max, className }: { title: strin
             <span className="h-2 overflow-hidden bg-hover">
               <span className="block h-full bg-lacivert" style={{ width: `${Math.max(2, (r.count / top) * 100)}%` }} />
             </span>
-            <span className="text-right">{r.count}</span>
+            <span className="text-right">{fmtNumber(r.count)}</span>
           </li>
         ))}
       </ul>

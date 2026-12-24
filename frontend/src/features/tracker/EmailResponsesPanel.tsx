@@ -27,7 +27,10 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
 
   const load = useCallback(() => {
     EmailService.ResponseLog(8)
-      .then((rows) => setResponses(rows ?? []))
+      .then((rows) => {
+        setResponses(rows ?? []);
+        setError("");
+      })
       .catch((e) => setError(errText(e)));
     EmailService.GetIMAP()
       .then((s) => setConfigured(s.configured && s.hasPassword))

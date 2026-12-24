@@ -21,7 +21,7 @@ func (s *SourceService) CustomSources() CustomSourcesInfo {
 		return info
 	}
 	info.Dir = s.Declared.Dir
-	info.Entries = append(info.Entries, s.Declared.Entries...)
+	info.Entries = s.Declared.List()
 	return info
 }
 

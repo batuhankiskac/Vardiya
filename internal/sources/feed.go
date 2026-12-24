@@ -128,7 +128,7 @@ func salaryText(min, max float64, currency string) string {
 		if v >= 1000 && math.Mod(v, 1000) == 0 {
 			return fmt.Sprintf("%.0fk", v/1000)
 		}
-		return fmt.Sprintf("%.0f", v)
+		return PayAmount(v)
 	}
 	switch {
 	case min > 0 && max > 0:

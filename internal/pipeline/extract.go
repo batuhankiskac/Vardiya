@@ -3,9 +3,12 @@ package pipeline
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/salary"
@@ -151,7 +154,7 @@ func BuildPrompt(in store.ExtractionInput) string {
 	sb.WriteString("Title: " + in.Title + "\n")
 	sb.WriteString("Company: " + in.Company + "\n")
 	if in.LocationText != "" {
-		sb.WriteString("Location: " + in.LocationText + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(in.LocationText) + "\n")
 	}
 	if len(in.Structured) > 0 {
 		sb.WriteString("Known facts from the page's structured data (authoritative, do not contradict):")
@@ -247,14 +250,18 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 			p.Remote = model.Remote(e.Remote)
 		}
 	}
-	if c := strings.TrimSpace(deref(e.City)); !isPlaceholder(c) {
-		p.City = c
+	if c := strings.TrimSpace(deref(e.City)); !isPlaceholder(c) && !isWorkMode(c) {
+		p.City = collect.CityName(c)
 	}
 	if cc := strings.ToUpper(strings.TrimSpace(deref(e.Country))); len(cc) == 2 {
-		p.Country = cc
+		p.Country = model.CountryCode(cc)
 	}
 	if d := deref(e.Deadline); d != "" {
-		if t, err := time.ParseInLocation("2006-01-02", d, trTZ); err == nil && t.Year() >= now.Year()-1 && t.Year() <= now.Year()+2 && need("deadline") {
+		t, err := time.ParseInLocation("2006-01-02", d, trTZ)
+		if err == nil {
+			t = statedYear(t, haystack, textnorm.Key(verified["deadline"]), now)
+		}
+		if err == nil && t.Year() >= now.Year()-1 && t.Year() <= now.Year()+2 && need("deadline") {
 			p.DeadlineAt = model.FormatTime(model.EndOfDay(t))
 		}
 	}
@@ -304,6 +311,30 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 	return p, dropped
 }
 
+// statedYear corrects the year of a deadline the posting gives without one
+// ("Son başvuru: 15 Ocak"): the model does not know today's date and fills in
+// a year of its own. The date nearest to now is meant. text and quote are
+// folded with textnorm.Key.
+func statedYear(t time.Time, text, quote string, now time.Time) time.Time {
+	day := func(w string) bool { // "15", "05", "15th"
+		n := strings.TrimLeft(w, "0")
+		rest, ok := strings.CutPrefix(n, strconv.Itoa(t.Day()))
+		return ok && (rest == "" || rest[0] < '0' || rest[0] > '9')
+	}
+	if strings.Contains(text, strconv.Itoa(t.Year())) || strings.Contains(" "+text+" ", t.Format(" 02 01 06 ")) ||
+		strings.Contains(" "+text+" ", t.Format(" 2 1 06 ")) || !slices.ContainsFunc(strings.Fields(quote), day) {
+		return t
+	}
+	best := t
+	for y := now.Year() - 1; y <= now.Year()+1; y++ {
+		c := time.Date(y, t.Month(), t.Day(), 0, 0, 0, 0, t.Location())
+		if c.Day() == t.Day() && c.Sub(now).Abs() < best.Sub(now).Abs() { // 29 February
+			best = c
+		}
+	}
+	return best
+}
+
 // isPlaceholder reports whether s is a model's way of saying "not stated".
 func isPlaceholder(s string) bool {
 	switch strings.ToLower(s) {
@@ -311,6 +342,12 @@ func isPlaceholder(s string) bool {
 		return true
 	}
 	return false
+}
+
+// isWorkMode reports whether a "city" is a way of working: "Remote", "Hibrit".
+func isWorkMode(s string) bool {
+	city, _ := collect.ResolvePlace(s, "", "")
+	return city == "" && collect.ClassifyRemote("", s, "") != model.RemoteUnknown
 }
 
 func deref(s *string) string {

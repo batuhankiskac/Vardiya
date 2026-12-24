@@ -50,6 +50,18 @@ func Lstat(name string) (st os.FileInfo, err error) {
 	return st, err
 }
 
+// PrivateDir creates dir for this user only and closes one that others on this
+// computer can read: it holds CVs, notes and the database.
+func PrivateDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if st, err := os.Stat(dir); err == nil && st.Mode().Perm()&0o077 != 0 {
+		_ = os.Chmod(dir, 0o700) // a disk without permissions must not stop the app
+	}
+	return nil
+}
+
 // WriteFile is os.WriteFile.
 func WriteFile(name string, data []byte, perm os.FileMode) error {
 	return retry(func() error { return changing(func() error { return os.WriteFile(name, data, perm) }) })

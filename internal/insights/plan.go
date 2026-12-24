@@ -31,7 +31,8 @@ type Engine struct {
 	LLM     Runner
 	Now     func() time.Time
 
-	mu sync.Mutex // read and write of a plan's progress
+	mu        sync.Mutex // read and write of a plan's progress
+	planLocks sync.Map   // skill key -> *sync.Mutex, held while its plan is generated
 }
 
 func (e *Engine) now() time.Time {
@@ -274,6 +275,12 @@ func (e *Engine) GeneratePlan(ctx context.Context, skill string, demand int, exa
 	if cs := norm.Canon(skill); len(cs) > 0 && cs[0].Known {
 		display = cs[0].Display
 	}
+	// A second request for a skill waits, and then finds the plan of the first
+	// one: a call costs money, and storing it again would reset the ticked tasks.
+	v, _ := e.planLocks.LoadOrStore(key, &sync.Mutex{})
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
 	if !force {
 		if p, err := e.GetPlan(ctx, key); err != nil || p != nil {
 			return p, err

@@ -28,6 +28,8 @@ type MatchRow struct {
 	Status  string
 	Profile string // profile version of the stored result
 	Hash    string // match_hash of the stored result
+	Forced  bool   // scored on request although a hard filter excludes the job
+	Reread  bool   // the AI read the posting (again) after the stored result
 }
 
 // MatchRows loads jobs for matching (no HTML) in the order of ids. Missing
@@ -42,11 +44,13 @@ func (s *Store) MatchRows(ctx context.Context, ids []int64) ([]MatchRow, error) 
 		err := s.db.QueryRowContext(ctx, `SELECT id, source, url, title, company, department, location_text, city, country, remote,
 			employment_type, seniority, description_text, deadline_at, language, closed, user_state, role_category, summary,
 			COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''), extraction_status, field_src,
-			match_status, match_profile, match_hash FROM jobs WHERE id = ?`, id).Scan(
+			match_status, match_profile, match_hash,
+			COALESCE(CASE WHEN json_valid(match_reasons) THEN json_extract(match_reasons, '$.forced') END, 0),
+			COALESCE(extracted_at, '') > COALESCE(matched_at, '') FROM jobs WHERE id = ?`, id).Scan(
 			&j.ID, &src, &j.URL, &j.Title, &j.Company, &j.Department, &j.LocationText, &j.City, &j.Country, &remote,
 			&et, &j.Seniority, &j.DescriptionText, &j.DeadlineAt, &j.Language, &closed, &state, &j.RoleCategory, &j.Summary,
 			&skillsReq, &skillsNice, &reqs, &j.ExtractionStatus, &fieldSrc,
-			&r.Status, &r.Profile, &r.Hash)
+			&r.Status, &r.Profile, &r.Hash, &r.Forced, &r.Reread)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
@@ -136,9 +140,19 @@ func (s *Store) UpdateMatchScore(ctx context.Context, id int64, score float64, r
 // those are stale. Closed and hidden jobs are not matched again by default, so
 // they do not count as stale; merged copies do not count at all.
 func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleExpr+` AND j.closed = 0 AND j.user_state <> 'hidden'), 0)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleOpen+`), 0)
 		FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)`).Scan(&matched, &stale)
 	return
+}
+
+// staleOpen is a stale result that is matched again.
+const staleOpen = staleExpr + ` AND j.closed = 0 AND j.user_state <> 'hidden'`
+
+// StaleMatchIDs returns the jobs MatchCounts reports as stale, newest first
+// (max limit).
+func (s *Store) StaleMatchIDs(ctx context.Context, limit int) ([]int64, error) {
+	return s.jobIDs(ctx, `SELECT j.id FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)
+		AND `+staleOpen+` ORDER BY j.id DESC LIMIT ?`, limit)
 }
 
 // JobIDs returns the ids of jobs matching f in the filter's order (max limit).
@@ -148,6 +162,10 @@ func (s *Store) JobIDs(ctx context.Context, f model.JobFilter, limit int) ([]int
 	if limit > 0 {
 		q += fmt.Sprintf(` LIMIT %d`, limit)
 	}
+	return s.jobIDs(ctx, q, args...)
+}
+
+func (s *Store) jobIDs(ctx context.Context, q string, args ...any) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
@@ -214,11 +232,12 @@ func decodeVec(b []byte) []float32 {
 	return v
 }
 
-// UnscoredIDs returns the ids of open, untriaged jobs that were never matched
-// (match_status is empty), newest first. total is the full count; ids is capped at
+// UnscoredIDs returns the ids of open, untriaged jobs without a score, newest
+// first: never matched, or only pre-filtered because the run stopped before
+// them or the provider gave no answer. Those without a text cannot be scored. total is the full count; ids is capped at
 // limit so callers can bound the work they do per id.
 func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
-	const where = `closed = 0 AND user_state = 'new' AND match_status = '' AND id NOT IN (SELECT job_id FROM job_merges)`
+	const where = `closed = 0 AND user_state = 'new' AND (match_status = '' OR match_status = 'prefiltered' AND length(description_text) >= 20) AND id NOT IN (SELECT job_id FROM job_merges)`
 	// The total and the id page are one logical read; run both in a single
 	// short transaction so a concurrent commit cannot tear them.
 	tx, err := s.db.BeginTx(ctx, nil)
