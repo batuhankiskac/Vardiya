@@ -80,7 +80,7 @@ func (s *Store) ListResponseTargets(ctx context.Context) ([]model.ResponseTarget
 		j.user_state, COALESCE(c.website, ''),
 		COALESCE((SELECT MAX(h.at) FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'), '')
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
-		WHERE (j.user_state IN ('applied', 'interview', 'offer', 'rejected')
+		WHERE (j.user_state IN (`+sqlStates(model.AppliedStates)+`)
 			OR EXISTS (SELECT 1 FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'))
 			AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY j.id`)

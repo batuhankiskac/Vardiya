@@ -72,7 +72,7 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 		case e.State == string(model.StateApplied) && !seenApplied[e.JobID]:
 			seenApplied[e.JobID] = true
 			d.Applied = append(d.Applied, e)
-		case (e.State == string(model.StateInterview) || e.State == string(model.StateOffer) || e.State == string(model.StateRejected)) && (from == string(model.StateApplied) || from == string(model.StateInterview)):
+		case model.UserState(from).IsAnswer(model.UserState(e.State)):
 			k := fmt.Sprintf("%d:%s", e.JobID, e.State)
 			if !seenResp[k] {
 				seenResp[k] = true

@@ -16,6 +16,15 @@ var trackerStates = []model.UserState{
 	model.StateSaved, model.StatePreparing, model.StateApplied, model.StateInterview, model.StateOffer, model.StateRejected,
 }
 
+// sqlStates is the inside of an SQL IN (...) list of states.
+func sqlStates(states []model.UserState) string {
+	q := make([]string, len(states))
+	for i, s := range states {
+		q[i] = "'" + string(s) + "'"
+	}
+	return strings.Join(q, ",")
+}
+
 func now() string { return model.FormatTime(time.Now()) }
 
 // setStateTx changes jobs.user_state and appends a history row when the state
@@ -185,8 +194,8 @@ func (s *Store) WeeklySummary(ctx context.Context, since string) (model.WeeklySu
 	w := model.WeeklySummary{Since: since}
 	err := s.db.QueryRowContext(ctx, `SELECT
 		COUNT(DISTINCT CASE WHEN h.to_state = 'applied'
-			AND j.user_state NOT IN ('new','saved','hidden','preparing') THEN h.job_id END),
-		COUNT(DISTINCT CASE WHEN h.to_state IN ('interview','offer','rejected') AND h.from_state IN ('applied','interview') THEN h.job_id END),
+			AND j.user_state IN (`+sqlStates(model.AppliedStates)+`) THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN h.to_state IN (`+sqlStates(model.AnsweredStates)+`) AND h.from_state IN (`+sqlStates(model.OpenStates)+`) THEN h.job_id END),
 		COUNT(DISTINCT CASE WHEN h.to_state = 'interview' THEN h.job_id END),
 		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' THEN h.job_id END)
 		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
@@ -208,6 +217,6 @@ func (s *Store) MarkNotified(ctx context.Context, key string, at time.Time) erro
 	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO notified(key, at) VALUES (?, ?)`, key, model.FormatTime(at)); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM notified WHERE at < ? AND key NOT LIKE 'followup:%' AND key NOT LIKE 'program:open:%'`, model.FormatTime(at.AddDate(0, 0, -60)))
+	_, err := s.db.ExecContext(ctx, `DELETE FROM notified WHERE at < ? AND key NOT LIKE '`+model.NoticeFollowUpPrefix+`%' AND key NOT LIKE '`+model.NoticeProgramOpenPrefix+`%'`, model.FormatTime(at.AddDate(0, 0, -60)))
 	return err
 }

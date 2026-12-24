@@ -695,11 +695,11 @@ func nextResponseState(kind emailimport.ResponseKind, current model.UserState) (
 			return model.StateInterview, true
 		}
 	case emailimport.ResponseOffer:
-		if current == model.StateApplied || current == model.StateInterview {
+		if current.IsOpen() {
 			return model.StateOffer, true
 		}
 	case emailimport.ResponseRejected:
-		if current == model.StateApplied || current == model.StateInterview {
+		if current.IsOpen() {
 			return model.StateRejected, true
 		}
 	}

@@ -264,7 +264,7 @@ func longerNames(hints []string, matched, targets []model.ResponseTarget) []mode
 
 // OpenTarget: only a job in applied or interview can be advanced.
 func OpenTarget(t model.ResponseTarget) bool {
-	return t.State == string(model.StateApplied) || t.State == string(model.StateInterview)
+	return model.UserState(t.State).IsOpen()
 }
 
 var (

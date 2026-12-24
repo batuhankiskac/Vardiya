@@ -42,3 +42,11 @@ const SettingTypstPath = "typst.path"
 // backup may carry its name). SQL and Windows key names do not tell
 // capitals apart, so comparisons lowercase first.
 const KeyEmailIMAPPrefix = "email-imap-"
+
+// Prefixes of the keys in the notified table whose notice stays due for a long
+// time: store.MarkNotified never drops these records, or the notice would be
+// shown again.
+const (
+	NoticeFollowUpPrefix    = "followup:"     // built by tracker, read back by remind
+	NoticeProgramOpenPrefix = "program:open:" // built by programs
+)
