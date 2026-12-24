@@ -1,5 +1,6 @@
 // Helpers between Go's UTC "…Z" timestamps and local "YYYY-MM-DDTHH:mm" values (see DateFields.tsx).
 import { fmtDate, t } from "../../i18n";
+import { isEndOfDayIso } from "../../lib/format";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -25,7 +26,7 @@ export function fromLocalInput(v: string): string {
  * here, not a day later east of Turkey or in the afternoon west of it.
  */
 function at(iso: string): Date {
-  return new Date(iso.endsWith("T20:59:59Z") ? `${iso.slice(0, 10)}T23:59:59` : iso);
+  return new Date(isEndOfDayIso(iso) ? `${iso.slice(0, 10)}T23:59:59` : iso);
 }
 
 /** Whole local calendar days from today to iso (negative = past). */

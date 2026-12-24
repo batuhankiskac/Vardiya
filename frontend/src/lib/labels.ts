@@ -7,6 +7,12 @@
 // useLocale(); code that caches a label (useMemo, state) must include the
 // locale in its dependencies.
 import { dict, fmtRegion, interpolate, type Dict } from "../i18n";
+import { aggregatorSources, declPrefix, seniorityOrder, type RoleCategory, type SeniorityLevel } from "./vocab.generated";
+
+// Lists whose source of truth is Go are re-exported from the generated file
+// (cmd/genvocab); they are not re-declared here. aggregatorSources feeds the
+// "via <source>" attribution in JobDetail; seniorityOrder drives the seniority pickers.
+export { aggregatorSources, seniorityOrder };
 
 type Labels = Dict["labels"];
 
@@ -33,11 +39,8 @@ export const typeLabels: Record<string, string> = localized((l) => l.type);
 export const remoteLabels: Record<string, string> = localized((l) => l.remote);
 export const sourceLabels: Record<string, string> = localized((l) => l.source);
 
-/** Sources that are feeds of other employers' jobs: the UI says "via <source>" and links back (their terms ask for attribution). */
-export const aggregatorSources = ["remotive", "remoteok", "arbeitnow", "himalayas", "weworkremotely", "hackernews"];
-
-/** True for sources defined by a YAML file (ATS id "x-<id>", see docs/SOURCES.md). */
-export const isCustomSource = (ats: string) => ats.startsWith("x-");
+/** True for sources defined by a YAML file (ATS id "x-<id>", see docs/SOURCES.md); the prefix is model.DeclPrefix (generated). */
+export const isCustomSource = (ats: string) => ats.startsWith(declPrefix);
 
 /** What the per-source "queries" list means for a source (hidden when absent). */
 export const queryLabels: Record<string, { title: string; hint: string }> = localized((l) => l.query);
@@ -55,25 +58,38 @@ export const addableATS: { value: string; label: string; hint: string }[] = [
 export const roleLabels: Record<string, string> = localized((l) => l.role);
 
 type RoleGroupId = keyof Labels["roleGroup"];
-const roleGroupDefs: { id: RoleGroupId; roles: string[] }[] = [
+// The grouping itself is UI policy (Go has no group concept); the member values
+// are checked against roles.All (generated) at compile time — see labelKeyCoverage.
+const roleGroupDefs = [
   { id: "tech", roles: ["software", "data", "devops-cloud", "security", "hardware-embedded", "product-design"] },
   { id: "healthEdu", roles: ["healthcare", "education"] },
   { id: "businessFinance", roles: ["finance-accounting", "sales-marketing", "hr-admin", "customer-service", "legal"] },
   { id: "fieldService", roles: ["operations-logistics", "manufacturing-trades", "hospitality-retail"] },
   { id: "otherFields", roles: ["engineering", "media-creative", "public-social", "other"] },
-];
+] as const satisfies readonly { id: RoleGroupId; roles: readonly string[] }[];
 
-/** Role groups for pickers (onboarding, profile, filters). Mirrors roles.All in Go; `business` is legacy and omitted. `title` follows the UI language. */
+type GroupedRole = (typeof roleGroupDefs)[number]["roles"][number];
+
+/** Role groups for pickers (onboarding, profile, filters). Member values mirror roles.All in Go (generated); `business` is legacy and omitted. `title` follows the UI language. */
 export const roleGroups: { id: string; title: string; roles: string[] }[] = roleGroupDefs.map((g) => ({
   id: g.id,
-  roles: g.roles,
+  roles: [...g.roles],
   get title() {
     return dict().labels.roleGroup[g.id];
   },
 }));
 
-/** Seniority levels in ascending order (mirrors profile.SeniorityLevels). */
-export const seniorityOrder = ["intern", "junior", "mid", "senior", "lead", "manager", "director"];
+/**
+ * Compile-time guards: a Go vocabulary change fails tsc here instead of silently
+ * drifting — every Go seniority/role value needs a dictionary key, and every
+ * roles.All value must stay grouped (and no unknown value may be grouped).
+ */
+export const labelKeyCoverage: {
+  seniority: Exclude<SeniorityLevel, keyof Dict["labels"]["seniority"]> extends never ? true : never;
+  roles: Exclude<RoleCategory, keyof Dict["labels"]["role"]> extends never ? true : never;
+  ungroupedRoles: Exclude<RoleCategory, GroupedRole> extends never ? true : never;
+  unknownGroupedRoles: Exclude<GroupedRole, RoleCategory> extends never ? true : never;
+} = { seniority: true, roles: true, ungroupedRoles: true, unknownGroupedRoles: true };
 
 export const seniorityLabels: Record<string, string> = localized((l) => l.seniority);
 export const careerStageLabels: Record<string, string> = localized((l) => l.careerStage);

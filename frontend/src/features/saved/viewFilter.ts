@@ -1,28 +1,17 @@
 import { model } from "../../lib/api";
+import { jobFilterFieldDefaults } from "../../lib/vocab.generated";
+
+/**
+ * UI policy defaults: what "no filters" means (closed/stale postings hidden,
+ * newest first). The field set and the zero values come from Go —
+ * jobFilterFieldDefaults is generated from model.JobFilter by cmd/genvocab, so
+ * a new Go field fails tsc until the file is regenerated and normalizeFilter
+ * (which iterates these keys) can never miss it.
+ */
+const uiPolicyDefaults = { hideClosed: true, hideStale: true, sort: "newest" } as const;
 
 /** The inbox's default filter (what "no filters" means). */
-export const defaultFilter = (): model.JobFilter => ({
-  types: [],
-  remote: [],
-  cities: [],
-  countries: [],
-  companies: [],
-  sources: [],
-  states: [],
-  roleCategories: [],
-  seniority: [],
-  homeCountry: "",
-  query: "",
-  hideClosed: true,
-  sort: "newest",
-  minScore: 0,
-  hideFilteredOut: false,
-  hideSuspicious: false,
-  hideStale: true,
-  levels: [],
-  places: [],
-  hideSenior: false,
-});
+export const defaultFilter = (): model.JobFilter => ({ ...jobFilterFieldDefaults(), ...uiPolicyDefaults });
 
 /** Fills missing array fields (Go nil slices arrive as null) so the filter panel can read them. */
 export function normalizeFilter(f: Partial<model.JobFilter> | null | undefined): model.JobFilter {

@@ -1,5 +1,15 @@
 // Date/time helpers for job lists and details, in the current UI language.
 import { fmtDate, fmtDecimal, fmtRelative, t } from "../i18n";
+import { endOfDaySuffix } from "./vocab.generated";
+
+/**
+ * True for the stored form of a deadline that names only a date (model.EndOfDay:
+ * 23:59:59 Turkish time). The suffix is generated from Go by cmd/genvocab, so the
+ * two sides cannot drift apart.
+ */
+export function isEndOfDayIso(iso: string): boolean {
+  return iso.endsWith(endOfDaySuffix);
+}
 
 function parse(iso: string): Date | null {
   if (!iso) return null;
@@ -39,7 +49,7 @@ export function formatDate(iso: string): string {
  * 23:59:59 Turkish time (model.EndOfDay); it is that day in every time zone.
  */
 export function formatDeadlineDate(iso: string): string {
-  return formatDate(iso.endsWith("T20:59:59Z") ? iso.slice(0, 10) : iso);
+  return formatDate(isEndOfDayIso(iso) ? iso.slice(0, 10) : iso);
 }
 
 /** "12 Ara 14:05" / "12 Dec, 14:05". */

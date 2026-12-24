@@ -64,6 +64,16 @@ export function DeleteVariant(slug: string): $CancellablePromise<void> {
 }
 
 /**
+ * DeriveStage computes the stage facts of p with the Go rules (profile.Stage,
+ * profile.StudentMode, profile.WantedSeniority). now is a model.TimeFormat
+ * timestamp; empty or invalid means the current time. It is a pure computation:
+ * nothing is loaded or saved, so the UI can call it for unsaved drafts too.
+ */
+export function DeriveStage(p: profile$0.Profile, now: string): $CancellablePromise<$models.StageInfo> {
+    return $Call.ByID(865659782, p, now);
+}
+
+/**
  * Example returns the fictional example profile (not saved) so the user can
  * look at the format or try matching.
  */

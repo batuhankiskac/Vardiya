@@ -11,6 +11,7 @@ import { Select } from "../../components/ui/select";
 import { tRich, useLocale, useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
+import { deriveStageInfo, DraftStageContext, type StageInfo } from "../../lib/stage";
 import { cn } from "../../lib/cn";
 import { ImportDialog } from "./ImportDialog";
 import { MatchSettings } from "./MatchSettings";
@@ -67,6 +68,9 @@ export function ProfilePage({ active }: { active: boolean }) {
   const t = useT();
   const locale = useLocale();
   const [draft, setDraft] = useState<profile.Profile | null>(null);
+  // The Go-derived stage facts of the draft (lib/stage); set together with the
+  // draft so the sections never read a cold cache.
+  const [stageInfo, setStageInfo] = useState<StageInfo | null>(null);
   const [savedJson, setSavedJson] = useState("");
   const [exists, setExists] = useState(false);
   const [issues, setIssues] = useState<profile.Issue[]>([]);
@@ -90,11 +94,12 @@ export function ProfilePage({ active }: { active: boolean }) {
   const matchingSeen = useRef(false);
   if (tab === "matching") matchingSeen.current = true;
 
-  const adopt = useCallback((doc: ProfileDoc) => {
+  const adopt = useCallback(async (doc: ProfileDoc) => {
     checkSeq.current++; // invalidate pending YAML validations of the previous variant
     if (doc.loadError) {
       // The empty draft is never saved: dirty stays false until the YAML parses.
       const p = emptyProfile();
+      const info = await deriveStageInfo(p);
       setDraft(clone(p));
       setSavedJson(JSON.stringify(p));
       setExists(true);
@@ -102,11 +107,15 @@ export function ProfilePage({ active }: { active: boolean }) {
       setLoadError(doc.loadError);
       setYamlText(doc.yaml);
       setYamlCheck({ ok: false, error: doc.loadError, issues: [], profile: null });
+      setStageInfo(info);
       setTab("yaml");
       return;
     }
     setLoadError("");
     const p = doc.profile ?? emptyProfile();
+    // Derive the stage facts from Go before the draft reaches the sections, so
+    // their synchronous reads (via DraftStageContext) are never stale on adopt.
+    const info = await deriveStageInfo(p);
     setDraft(clone(p));
     setSavedJson(JSON.stringify(p));
     setExists(doc.exists);
@@ -115,6 +124,7 @@ export function ProfilePage({ active }: { active: boolean }) {
     // variant's text, not the previous variant's editor buffer.
     setYamlText(doc.yaml ?? "");
     setYamlCheck(null);
+    setStageInfo(info);
   }, []);
 
   const loadVariants = useCallback(() => {
@@ -184,6 +194,11 @@ export function ProfilePage({ active }: { active: boolean }) {
         .then((y) => ProfileService.CheckYAML(y))
         .then((c) => my === checkSeq.current && setIssues(c.issues ?? []))
         .catch(() => {});
+      // The stage facts follow the draft on the same debounce (the issue list
+      // already lags edits the same way).
+      deriveStageInfo(draft).then((info) => {
+        if (my === checkSeq.current) setStageInfo(info);
+      });
     }, 350);
     return () => clearTimeout(timer);
   }, [draft]);
@@ -326,7 +341,7 @@ export function ProfilePage({ active }: { active: boolean }) {
   const yamlIssues = tab === "yaml" && yamlCheck ? yamlCheck.issues ?? [] : issues;
   const errorCount = useMemo(() => yamlIssues.filter((i) => i.severity === "error").length, [yamlIssues]);
 
-  const body = !draft ? null : (() => {
+  const body = !draft || !stageInfo ? null : (() => {
     switch (tab) {
       case "basics":
         return <BasicsSection p={draft} set={set} />;
@@ -471,7 +486,7 @@ export function ProfilePage({ active }: { active: boolean }) {
                 </ul>
               </details>
             )}
-            {body}
+            <DraftStageContext.Provider value={stageInfo}>{body}</DraftStageContext.Provider>
             {matchingSeen.current && (
               <div hidden={tab !== "matching"}>
                 <MatchSettings active={active && tab === "matching"} />

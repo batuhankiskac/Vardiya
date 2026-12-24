@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX, SlidersHorizontal } from "lucide-react";
 import { JobService, ProfileService, SavedSearchService, SourceService, model, type profile } from "../../lib/api";
-import { isStudentMode, wantedSeniority } from "../../lib/stage";
+import { deriveStageInfo, isStudentMode, wantedSeniority } from "../../lib/stage";
 import { seniorityLabels } from "../../lib/labels";
 import { Button } from "../../components/ui/button";
 import { topDialog } from "../../components/ui/dialog";
@@ -185,9 +185,13 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   useEffect(() => {
     let alive = true;
     ProfileService.Get()
-      .then((p) => {
+      .then(async (p) => {
         if (!alive) return;
-        prefsRef.current = p?.exists ? (p.profile ?? null) : null;
+        const prof = p?.exists ? (p.profile ?? null) : null;
+        prefsRef.current = prof;
+        // Warm the Go stage cache before baseline() reads wantedSeniority synchronously.
+        if (prof) await deriveStageInfo(prof);
+        if (!alive) return;
         if (!fitRef.current) return;
         setFilter((f) => (sameFilter(f, { ...defaultFilter(), hideSenior: true } as model.JobFilter) ? baseline() : f));
       })

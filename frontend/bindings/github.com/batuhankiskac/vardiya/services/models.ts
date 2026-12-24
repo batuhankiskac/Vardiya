@@ -468,6 +468,29 @@ export interface SettingsSnapshot {
 }
 
 /**
+ * StageInfo is the derived career-stage facts of a profile, as internal/profile
+ * computes them. The UI reads it through ProfileService.DeriveStage so the
+ * stage rules (stage.go, facts.go) stay single-sourced in Go instead of being
+ * copied into the frontend.
+ */
+export interface StageInfo {
+    /**
+     * profile.Stage: the explicit preference or the derived stage
+     */
+    "stage": string;
+
+    /**
+     * profile.StudentMode: student-only features apply
+     */
+    "studentMode": boolean;
+
+    /**
+     * profile.WantedSeniority: the explicit list or the stage default
+     */
+    "wantedSeniority": string[] | null;
+}
+
+/**
  * StrengthenProposal is an improved bullet with validator flags.
  */
 export interface StrengthenProposal {

@@ -34,7 +34,8 @@ export function CancelPending(): $CancellablePromise<void> {
 
 /**
  * ExportBackup asks where to save, then writes the zip (database copy,
- * profile.yaml, applications folder; never API keys).
+ * profile.yaml, profile variants, sources/*.yaml, applications folder; never
+ * API keys).
  */
 export function ExportBackup(): $CancellablePromise<$models.ExportResult> {
     return $Call.ByID(37922660);
@@ -92,7 +93,8 @@ export function Quit(): $CancellablePromise<void> {
 
 /**
  * ResetDB takes an automatic backup, then stages a database reset (jobs,
- * settings, providers). The profile and applications folder are kept.
+ * settings, providers). The profile — including profile.active and the named
+ * variants — and the applications folder are kept.
  */
 export function ResetDB(): $CancellablePromise<$models.PendingResult> {
     return $Call.ByID(3762394933);

@@ -8,7 +8,7 @@ import { CopyButton } from "../../components/CopyButton";
 import { RolePicker } from "../../components/RolePicker";
 import { careerStageHints, careerStageLabels, experienceTypeLabels, langLevelOptions, seniorityLabels, seniorityOrder, skillLevelLabels, typeLabels } from "../../lib/labels";
 import { useT } from "../../i18n";
-import { defaultSeniority, isStudentMode, stageOf } from "../../lib/stage";
+import { defaultSeniority, useDraftStage } from "../../lib/stage";
 import { BulletsEditor } from "./BulletsEditor";
 import { CardList, Field, IdTag, NumberInput, TagsInput, TextArea, Toolbar, moved } from "./fields";
 
@@ -73,7 +73,7 @@ export function BasicsSection({ p, set }: SectionProps) {
 export function EducationSection({ p, set }: SectionProps) {
   const t = useT();
   // Class year only makes sense while studying.
-  const student = isStudentMode(p);
+  const { studentMode: student } = useDraftStage(p);
   return (
     <CardList
       title={t("profile.edu.title")}
@@ -351,8 +351,7 @@ function toggle(list: string[] | null, v: string, on: boolean): string[] {
 export function PreferencesSection({ p, set }: SectionProps) {
   const t = useT();
   const pr = p.preferences;
-  const stage = stageOf(p);
-  const student = isStudentMode(p);
+  const { stage, studentMode: student } = useDraftStage(p);
   const seniority = pr.seniorityLevels ?? [];
   return (
     <div className="space-y-4">

@@ -76,6 +76,7 @@ export type {
     RemindOpen,
     SaveResult,
     SettingsSnapshot,
+    StageInfo,
     StrengthenProposal,
     TestResult,
     YAMLCheck,
