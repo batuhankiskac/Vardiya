@@ -15,6 +15,7 @@ export default {
   confirmWizard: "Profilinde kaydedilmemiş değişiklikler var. Kurulum sihirbazı bunları siler. Devam edilsin mi?",
   themeToast: "Tema: {theme}",
   fetchStarted: "İlanlar çekiliyor…",
+  profileLoadError: "Profil yüklenemedi: {error}",
   palette: {
     goToScreen: "Ekrana git",
     viewCount: { one: "{count} ilan", other: "{count} ilan" },

@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link2, Mail, Plus } from "lucide-react";
 import { PipelineService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
-import { errText } from "../../lib/errors";
 import { useCommand } from "../../lib/commands";
+import { useConfirmedRun } from "./useConfirmedRun";
 import { AddUrlDialog } from "./AddUrlDialog";
 import { EmailImportDialog } from "./EmailImportDialog";
 import { useT } from "../../i18n";
@@ -23,46 +23,29 @@ interface Props {
  */
 export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   const t = useT();
-  const [confirm, setConfirm] = useState<number | null>(null);
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
-  // The confirmed count belongs to the filter it was asked for.
-  useEffect(() => setConfirm(null), [filter]);
-  const filterRef = useRef(filter);
-  filterRef.current = filter;
-
-  const timer = useRef(0);
-  const report = (text: string) => {
-    setMsg(text);
-    clearTimeout(timer.current); // of the message before
-    timer.current = window.setTimeout(() => setMsg(""), 6000);
-  };
+  // The shared count → confirm → run flow: filter guard, busy flag, message line.
+  const { confirm, setConfirm, busy, msg, report, askCount, track } = useConfirmedRun<number>(filter);
 
   const extractSelected = () => {
     if (selectedId == null) return;
-    setBusy(true);
-    PipelineService.ExtractJobs([selectedId], false)
-      .then((n) => {
+    track(() =>
+      PipelineService.ExtractJobs([selectedId], false).then((n) => {
         report(n > 0 ? t("inbox.extract.queued") : t("inbox.extract.alreadyQueued"));
         onQueued();
-      })
-      .catch((e) => report(errText(e)))
-      .finally(() => setBusy(false));
+      }),
+    );
   };
 
-  const askFiltered = () => {
-    setBusy(true);
-    PipelineService.CountExtractable(filter, false)
-      .then((n) => {
-        if (filterRef.current !== filter) return; // counted for an older filter
+  const askFiltered = () =>
+    askCount(
+      () => PipelineService.CountExtractable(filter, false),
+      (n) => {
         if (n === 0) report(t("inbox.extract.allDone"));
         else setConfirm(n);
-      })
-      .catch((e) => report(errText(e)))
-      .finally(() => setBusy(false));
-  };
+      },
+    );
 
   // Palette commands share the button flows (including the cost confirmation).
   useCommand("extract-filtered", askFiltered);
@@ -71,14 +54,12 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
 
   const doFiltered = () => {
     setConfirm(null);
-    setBusy(true);
-    PipelineService.ExtractFiltered(filter, false)
-      .then((n) => {
+    track(() =>
+      PipelineService.ExtractFiltered(filter, false).then((n) => {
         report(t("inbox.extract.queuedN", { count: n }));
         onQueued();
-      })
-      .catch((e) => report(errText(e)))
-      .finally(() => setBusy(false));
+      }),
+    );
   };
 
   // "Add" menu: URL and e-mail import share one button to keep the toolbar to one row.

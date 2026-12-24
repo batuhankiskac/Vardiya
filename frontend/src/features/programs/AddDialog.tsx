@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { useT } from "../../i18n";
 import { ProgramsService, ProgramType, monthLongName, programTypes, typeLabel } from "./api";
@@ -22,9 +23,9 @@ export function AddDialog({ open, onClose, onAdded, onLate }: { open: boolean; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const seq = useRef(0); // ignores the result of a cancelled request
+  const req = useLatestRequest(); // ignores the result of a cancelled request
   const close = () => {
-    seq.current++;
+    req.invalidate();
     setBusy(false);
     setError("");
     onClose();
@@ -38,17 +39,17 @@ export function AddDialog({ open, onClose, onAdded, onLate }: { open: boolean; o
     close();
   };
   const run = (fn: () => Promise<number>) => {
-    const my = ++seq.current;
+    const isLatest = req.begin();
     setBusy(true);
     setError("");
     fn()
       .then((id) => {
         toast(t("programs.add.added"), "success");
-        if (my === seq.current) done(id);
+        if (isLatest()) done(id);
         else onLate();
       })
-      .catch((e) => my === seq.current && setError(errText(e)))
-      .finally(() => my === seq.current && setBusy(false));
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(false));
   };
 
   return (

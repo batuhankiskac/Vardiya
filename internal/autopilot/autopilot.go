@@ -62,7 +62,10 @@ type Runner struct {
 	// Quiet reports the user's quiet hours; the notification waits for their
 	// end (nil = none).
 	Quiet func() bool
-	Now   func() time.Time
+	// Emit reports the trigger of a finished run, after its log row is
+	// committed (set by main to forward "autopilot:finished"; nil in tests).
+	Emit func(trigger string)
+	Now  func() time.Time
 
 	mu           sync.Mutex
 	running      bool
@@ -146,6 +149,12 @@ func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
 		r.mu.Lock()
 		r.running = false
 		r.mu.Unlock()
+		// Run returns after the log row is committed, so listeners can reload
+		// what the run wrote. Runs that never started (ErrRunning/ErrDisabled
+		// return above) do not emit; the active run emits when it ends.
+		if r.Emit != nil {
+			r.Emit(trigger)
+		}
 	}()
 
 	if trigger == "manual" {

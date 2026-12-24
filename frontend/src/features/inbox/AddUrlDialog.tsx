@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { PipelineService, type AddResult } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { useT } from "../../i18n";
 
 interface Props {
@@ -23,10 +24,10 @@ export function AddUrlDialog({ open, onClose, onAdded, onLate }: Props) {
   const [error, setError] = useState("");
   const [result, setResult] = useState<AddResult | null>(null);
 
-  const run = useRef(0); // ignores the result of a cancelled request
+  const req = useLatestRequest(); // ignores the result of a cancelled request
 
   const close = () => {
-    run.current++;
+    req.invalidate();
     setBusy(false);
     setUrl("");
     setError("");
@@ -36,17 +37,17 @@ export function AddUrlDialog({ open, onClose, onAdded, onLate }: Props) {
 
   const submit = () => {
     if (!url.trim() || busy) return;
-    const my = ++run.current;
+    const isLatest = req.begin();
     setBusy(true);
     setError("");
     PipelineService.AddByURL(url.trim())
       .then((r) => {
-        if (my !== run.current) return onLate();
+        if (!isLatest()) return onLate();
         setResult(r);
         onAdded(r.jobId, r.title);
       })
-      .catch((e) => my === run.current && setError(errText(e)))
-      .finally(() => my === run.current && setBusy(false));
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(false));
   };
 
   return (

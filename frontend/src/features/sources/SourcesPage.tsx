@@ -90,7 +90,8 @@ export function SourcesPage({ progress, active }: Props) {
     { kind: "ats", title: t("sources.groups.ats.title"), hint: t("sources.groups.ats.hint"), rows: [] },
   ];
   // Optional `pack` (e.g. "tech"): sources of a themed pack get their own section instead of their kind's.
-  const packOf = (r: model.SourceStatus) => ((r as unknown as { pack?: string }).pack || (r.company as unknown as { pack?: string }).pack || "").toString();
+  // Company.pack is filled by SourceService.ListSources from companies.yaml.
+  const packOf = (r: model.SourceStatus) => r.company.pack || "";
   const packGroups: typeof groups = [];
   for (const r of rows) {
     const pk = packOf(r);

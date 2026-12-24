@@ -54,6 +54,10 @@ export * as insights from "../../bindings/github.com/batuhankiskac/vardiya/inter
 export * as interview from "../../bindings/github.com/batuhankiskac/vardiya/internal/interview/models";
 export * as matchModels from "../../bindings/github.com/batuhankiskac/vardiya/internal/match/models";
 export { ApplyProgress, CollectProgress, MatchProgress, PipelineProgress, RemindOpen, UpdateAvailable } from "../../bindings/events";
+// Mirrors services.EventAutopilotFinished ("autopilot:finished", payload: the
+// run's trigger). The generated bindings/events gains the constant on the next
+// `wails3 generate bindings`; until then the name lives here.
+export const AutopilotFinished = "autopilot:finished";
 export * as emailimport from "../../bindings/github.com/batuhankiskac/vardiya/internal/emailimport/models";
 export type { DuplicateInfo, DuplicateRow } from "../../bindings/github.com/batuhankiskac/vardiya/internal/store/models";
 export * as remind from "../../bindings/github.com/batuhankiskac/vardiya/internal/remind/models";

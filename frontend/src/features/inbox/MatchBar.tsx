@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { MatchService, model, type MatchStatus, type profile } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
-import { errText } from "../../lib/errors";
 import { useCommand } from "../../lib/commands";
+import { useConfirmedRun } from "./useConfirmedRun";
 import { useT } from "../../i18n";
 
 interface Props {
@@ -28,55 +28,32 @@ interface Props {
 export function MatchBar({ filter, setFilter, progress, active, profile, selectedId, onOpenProfile, onChanged }: Props) {
   const t = useT();
   const [status, setStatus] = useState<MatchStatus | null>(null);
+  // The shared count → confirm → run flow: filter guard, busy flag, message line.
   // What the confirmed run looks at: the filtered list, or all out-of-date results.
-  const [confirm, setConfirm] = useState<{ count: number; stale: boolean } | null>(null);
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-  // The confirmed count belongs to the filter it was asked for.
-  useEffect(() => setConfirm(null), [filter]);
-  const filterRef = useRef(filter);
-  filterRef.current = filter;
+  const { confirm, setConfirm, busy, msg, report, askCount, track } = useConfirmedRun<{ count: number; stale: boolean }>(filter);
 
   // Refresh the counts when a run ends or the profile might have changed.
   useEffect(() => {
     if (!progress.active) MatchService.Status().then(setStatus).catch(() => {});
   }, [progress.active, progress.summary, active, profile]);
 
-  const timer = useRef(0);
-  const report = (text: string) => {
-    setMsg(text);
-    clearTimeout(timer.current); // of the message before
-    timer.current = window.setTimeout(() => setMsg(""), 7000);
-  };
-
-  const ask = () => {
-    setBusy(true);
-    MatchService.CountFiltered(filter)
-      .then((n) => {
-        if (filterRef.current !== filter) return; // counted for an older filter
+  const ask = () =>
+    askCount(
+      () => MatchService.CountFiltered(filter),
+      (n) => {
         if (n === 0) report(t("inbox.match.noJobs"));
         else setConfirm({ count: n, stale: false });
-      })
-      .catch((e) => report(errText(e)))
-      .finally(() => setBusy(false));
-  };
+      },
+    );
 
   const run = (stale: boolean) => {
     setConfirm(null);
-    setBusy(true);
-    (stale ? MatchService.StartStale() : MatchService.StartFiltered(filter, false))
-      .then(() => onChanged())
-      .catch((e) => report(errText(e)))
-      .finally(() => setBusy(false));
+    track(() => (stale ? MatchService.StartStale() : MatchService.StartFiltered(filter, false)).then(() => onChanged()));
   };
 
   const runSelected = () => {
     if (selectedId == null) return;
-    setBusy(true);
-    MatchService.Start([selectedId], true, true)
-      .then(() => onChanged())
-      .catch((e) => report(errText(e)))
-      .finally(() => setBusy(false));
+    track(() => MatchService.Start([selectedId], true, true).then(() => onChanged()));
   };
 
   const noProfile = status && !status.hasProfile;

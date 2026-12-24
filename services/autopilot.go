@@ -17,6 +17,11 @@ import (
 // (extraction finished in the background, budget reset at midnight).
 const autopilotTick = 30 * time.Second
 
+// EventAutopilotFinished is emitted with the trigger of a run when the run
+// ends (internal/autopilot.Runner.Emit). Run returns after the run row is
+// committed, so listeners can reload what the run wrote.
+const EventAutopilotFinished = "autopilot:finished"
+
 // AutopilotService serves Settings → Otomatik pilot and runs the funnel loop.
 // The funnel itself lives in internal/autopilot.
 type AutopilotService struct {

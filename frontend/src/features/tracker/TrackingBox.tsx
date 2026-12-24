@@ -7,6 +7,7 @@ import { DateTimeSelect } from "./DateFields";
 import { Select } from "../../components/ui/select";
 import { stateLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { formatDeadlineDate, formatDateTime } from "../../lib/format";
 import { JobService, TrackerService, type TrackingInfo } from "./api";
@@ -44,19 +45,21 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
   const [saved, setSaved] = useState(false);
 
   // Edit counter and the count the server has: a reload never replaces unsaved text.
-  const rev = useRef(0);
+  // The counter is a latest-request turn: every edit invalidates in-flight loads,
+  // and a save compares the turn it started at (version()).
+  const edits = useLatestRequest();
   const savedRev = useRef(0);
   const sentRev = useRef(0); // the count of the last save, finished or not
   // Fields the user changed here: only these are written, the rest keep the stored value.
   const edited = useRef(new Set<Field>());
 
   const load = () => {
-    const at = rev.current;
+    const unchanged = edits.current();
     return TrackerService.GetTracking(jobId)
       .then((tr) => {
         setInfo(tr);
         setError("");
-        if (at !== rev.current || rev.current !== savedRev.current) return;
+        if (!unchanged() || edits.version() !== savedRev.current) return;
         setNotes(tr.notes);
         setAction(tr.nextAction);
         setActionAt(toLocalInput(tr.nextActionAt));
@@ -69,7 +72,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
 
   useEffect(() => {
     setInfo(null);
-    savedRev.current = rev.current;
+    savedRev.current = edits.version();
     edited.current.clear();
     load();
     const onOther = (e: Event) => (e as CustomEvent).detail === jobId && void load();
@@ -86,7 +89,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
   const edit = <T,>(field: Field, set: (v: T) => void) => (v: T) => {
     set(v);
     edited.current.add(field);
-    rev.current++;
+    edits.invalidate();
     setDirty(true);
     setSaved(false);
   };
@@ -94,7 +97,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
   const gone = useRef(false);
   const save = () => {
     if (!dirty) return;
-    const at = rev.current;
+    const at = edits.version();
     sentRev.current = at;
     const has = (f: Field) => edited.current.has(f);
     const [n, a, c] = [has("notes"), has("nextAction"), has("contact")];
@@ -111,7 +114,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
       )
       .then(() => {
         savedRev.current = at;
-        if (at === rev.current) {
+        if (at === edits.version()) {
           edited.current.clear();
           setDirty(false);
           setSaved(true);
@@ -133,7 +136,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
     gone.current = false;
     return () => {
       gone.current = true;
-      if (rev.current !== savedRev.current && rev.current !== sentRev.current) saveRef.current();
+      if (edits.version() !== savedRev.current && edits.version() !== sentRev.current) saveRef.current();
     };
   }, []);
 

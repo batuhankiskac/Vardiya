@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Events } from "@wailsio/runtime";
 import { CalendarClock, EyeOff, FileText, Hourglass, Loader2, Target, X, Bookmark, RefreshCw, FileDown } from "lucide-react";
-import { AutopilotService, JobService, MatchService, TodayService, autopilot, model } from "../../lib/api";
+import { AutopilotFinished, AutopilotService, JobService, MatchService, TodayService, autopilot, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
@@ -368,12 +369,29 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
       });
   };
 
+  // RunNow only starts the funnel (it returns before the run ends); the run's
+  // end arrives as the "autopilot:finished" event, emitted after the run row is
+  // committed. The spinner therefore follows the real run, and the reload reads
+  // committed data — no sleep guesses when the backend's writes land.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  useEffect(() => {
+    const off = Events.On(AutopilotFinished, () => {
+      setRunning(false);
+      // Off-screen the next activation reloads anyway (see the active effect).
+      if (activeRef.current) load();
+    });
+    return off;
+  }, [load]);
+
   const runNow = () => {
     setRunning(true);
     AutopilotService.RunNow()
       .then(() => toast(t("today.autopilot.running")))
-      .catch((e) => toast(errText(e), "error"))
-      .finally(() => setTimeout(() => (setRunning(false), load()), 1500));
+      .catch((e) => {
+        toast(errText(e), "error");
+        setRunning(false);
+      });
   };
 
   const exportDigest = (format: "md" | "html") => {

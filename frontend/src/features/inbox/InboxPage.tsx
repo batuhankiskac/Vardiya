@@ -27,6 +27,16 @@ import { fmtNumber, t as translate, tRich, useT } from "../../i18n";
 const FILTERS_KEY = "vardiya.inbox-filters";
 const FIT_KEY = "vardiya.inbox-fit";
 
+/**
+ * Coalescing window for progress-driven refetches. The progress events are
+ * emitted after the backend committed the writes they report (collect emits
+ * after fetchOne's store writes, the pipeline's publish reads the committed
+ * queue counts, match publishes after SaveMatch + CompleteItem), so this delay
+ * no longer covers an emit/commit race: it only merges bursts of events from
+ * concurrent workers into one refetch.
+ */
+const PROGRESS_DEBOUNCE_MS = 250;
+
 /** The remembered "Fits me" choice; on unless the user switched to "All". */
 function readFitPref(): boolean {
   try {
@@ -357,16 +367,32 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     setDetailVersion((v) => v + 1);
   }, [active]);
 
-  // Refresh when a fetch run finishes, and every few companies while it runs
-  // so new postings show up without waiting for the whole run.
+  // One debounced refetch for all progress feeds (see PROGRESS_DEBOUNCE_MS).
+  // `detail` also refreshes the open job: extraction and matching change its
+  // fields, a fetch only adds rows to the list.
+  const refreshTimer = useRef(0);
+  const detailPending = useRef(false);
+  const scheduleRefresh = useCallback((detail: boolean) => {
+    detailPending.current = detailPending.current || detail;
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = window.setTimeout(() => {
+      const withDetail = detailPending.current;
+      detailPending.current = false;
+      reloadRef.current();
+      if (withDetail) setDetailVersion((v) => v + 1);
+    }, PROGRESS_DEBOUNCE_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+
+  // Fetch: new postings appear as companies finish, and the run's end flushes
+  // the rest. Every finished company refetches (debounced), not every fifth.
   const lastDone = useRef(0);
   useEffect(() => {
     if (!progress.startedAt) return;
-    if (!progress.running || progress.done - lastDone.current >= 5) {
-      lastDone.current = progress.running ? progress.done : 0;
-      reload();
-    }
-  }, [progress.running, progress.done, progress.startedAt, reload]);
+    if (progress.running && progress.done === lastDone.current) return;
+    lastDone.current = progress.running ? progress.done : 0;
+    scheduleRefresh(false);
+  }, [progress.running, progress.done, progress.startedAt, scheduleRefresh]);
 
   // Extraction results change badges, role categories and details: refetch
   // the list (and the open detail) as items finish and when the queue drains.
@@ -375,15 +401,11 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   useEffect(() => {
     if (finished === lastFinished.current) return;
     lastFinished.current = finished;
-    const t = setTimeout(() => {
-      reload();
-      setDetailVersion((v) => v + 1);
-    }, 400);
-    return () => clearTimeout(t);
-  }, [finished, pipeline.active, reload]);
+    scheduleRefresh(true);
+  }, [finished, scheduleRefresh]);
 
   // Matching changes scores, badges and the detail's rubric: refetch while a
-  // run works (every few jobs) and when it ends.
+  // run works and when it ends.
   const matchTick = matching.done + matching.reranked + (matching.active ? 0 : 1);
   const lastMatchTick = useRef(-1);
   useEffect(() => {
@@ -393,12 +415,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
     }
     if (matchTick === lastMatchTick.current) return;
     lastMatchTick.current = matchTick;
-    const t = setTimeout(() => {
-      reload();
-      setDetailVersion((v) => v + 1);
-    }, 500);
-    return () => clearTimeout(t);
-  }, [matchTick, reload]);
+    scheduleRefresh(true);
+  }, [matchTick, scheduleRefresh]);
 
   // Keep a valid selection: first row by default, or the row that took the
   // place of a job that left the list (hidden / filtered out).

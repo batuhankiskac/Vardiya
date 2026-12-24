@@ -56,6 +56,7 @@ func init() {
 	application.RegisterEvent[services.ApplyProgress](services.EventApplyProgress)
 	application.RegisterEvent[services.RemindOpen](services.EventRemindOpen)
 	application.RegisterEvent[update.Result](services.EventUpdateAvailable)
+	application.RegisterEvent[string](services.EventAutopilotFinished)
 }
 
 // dataDir returns os.UserConfigDir()/Vardiya, creating it. All local data
@@ -269,6 +270,13 @@ func main() {
 	// Autopilot: filters, extracts and reranks only the jobs a fetch brought
 	// in, within daily budgets. It owns extraction of new jobs while it is on.
 	ap := autopilot.New(st, profFile.Load, pipe, engine)
+	// Every funnel run ends with "autopilot:finished" (after its log row is
+	// committed), so the Today screen can reload what the run wrote.
+	ap.Emit = func(trigger string) {
+		if app != nil {
+			app.Event.Emit(services.EventAutopilotFinished, trigger)
+		}
+	}
 	ap.Busy = func() string {
 		switch {
 		case collector.Progress().Running:

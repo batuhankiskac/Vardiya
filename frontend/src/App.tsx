@@ -115,7 +115,9 @@ export default function App() {
   const [wizardOpen, setWizardOpen] = useState(false);
   // The wizard may write the profile and providers behind the mounted pages' back; remount them after it.
   const [epoch, setEpoch] = useState(0);
-  const userProfile = useProfile(`${epoch}:${screen === "profile"}`);
+  // A failed load keeps the last known profile (and toasts the error), so the
+  // stage derivation below never reads an error as a blank profile.
+  const { profile: userProfile } = useProfile(`${epoch}:${screen === "profile"}`);
   const studentMode = isStudentMode(userProfile);
   // Programs (internship/new-grad programmes) only make sense for students and new graduates.
   const visibleNav = useMemo(() => nav.filter((n) => n.id !== "programs" || studentMode), [studentMode]);
@@ -226,14 +228,24 @@ export default function App() {
   }, [go, screenIds]);
 
   // The inbox owns the filter, so inbox-bound actions switch to it and then
-  // hand over to the screen's own confirm flow.
+  // hand over to the screen's own confirm flow. The command goes out from an
+  // effect, i.e. after React committed the screen switch: handlers that touch
+  // the DOM (focusing the search box) need the inbox visible, and a command
+  // whose screen is not mounted yet waits in the bus queue instead of getting
+  // lost. No arbitrary delay is involved.
+  const [pendingCommand, setPendingCommand] = useState<CommandName | null>(null);
   const inboxAction = useCallback(
     (cmd: CommandName) => {
       go("inbox");
-      setTimeout(() => emitCommand(cmd), 30);
+      setPendingCommand(cmd);
     },
     [go],
   );
+  useEffect(() => {
+    if (pendingCommand === null) return;
+    setPendingCommand(null);
+    emitCommand(pendingCommand);
+  }, [pendingCommand]);
 
   const items: PaletteItem[] = useMemo(() => {
     const screens: PaletteItem[] = visibleNav.map(({ id, icon: Icon }, i) => ({

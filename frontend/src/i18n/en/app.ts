@@ -17,6 +17,7 @@ export default {
   confirmWizard: "Your profile has unsaved changes. The setup wizard discards them. Continue?",
   themeToast: "Theme: {theme}",
   fetchStarted: "Fetching jobs…",
+  profileLoadError: "Profile could not be loaded: {error}",
   palette: {
     goToScreen: "Go to screen",
     viewCount: { one: "{count} job", other: "{count} jobs" },

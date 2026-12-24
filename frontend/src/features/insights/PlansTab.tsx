@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, BookmarkCheck, BookmarkPlus, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { InsightsService, SystemService, insights } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { cn } from "../../lib/cn";
 import { fmtPercent, tDynamic, tRich, useT } from "../../i18n";
 
@@ -134,7 +135,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   const [error, setError] = useState("");
 
   // Only the newest request may change what is shown.
-  const seq = useRef(0);
+  const req = useLatestRequest();
 
   const loadSaved = useCallback(() => {
     InsightsService.Plans()
@@ -147,23 +148,23 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
 
   const generate = useCallback(
     (skill: string, demand: number, force: boolean) => {
-      const my = ++seq.current;
+      const isLatest = req.begin();
       setBusy(true);
       setGenerating(skill);
       setError("");
       InsightsService.GeneratePlan(skill, demand, force)
         .then((p) => {
-          if (p && my === seq.current) setCurrent(p);
+          if (p && isLatest()) setCurrent(p);
           loadSaved();
         })
-        .catch((e) => my === seq.current && setError(errText(e)))
+        .catch((e) => isLatest() && setError(errText(e)))
         .finally(() => {
-          if (my !== seq.current) return;
+          if (!isLatest()) return;
           setBusy(false);
           setGenerating("");
         });
     },
-    [loadSaved],
+    [loadSaved, req],
   );
 
   // A request from the skills tab: show the stored plan or generate one.
@@ -174,16 +175,16 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   }, [nonce]);
 
   const apply = (p: Promise<insights.Plan | null>) => {
-    const my = ++seq.current;
+    const isLatest = req.begin();
     setGenerating("");
     setBusy(true);
     setError("");
     p.then((pl) => {
-      if (my === seq.current) setCurrent(pl);
+      if (isLatest()) setCurrent(pl);
       loadSaved();
     })
-      .catch((e) => my === seq.current && setError(errText(e)))
-      .finally(() => my === seq.current && setBusy(false));
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(false));
   };
 
   return (

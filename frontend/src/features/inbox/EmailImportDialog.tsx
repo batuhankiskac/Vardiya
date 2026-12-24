@@ -9,6 +9,7 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { formatDate } from "../../lib/format";
 import { label, sourceLabels } from "../../lib/labels";
 import { useT } from "../../i18n";
@@ -59,7 +60,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   // has moved on, so this is the only time these jobs are offered.
   const [late, setLate] = useState<EmailPreview | null>(null);
   const fromMailbox = useRef(false); // the preview has jobs of a mailbox check
-  const run = useRef(0); // ignores the result of a cancelled request
+  const req = useLatestRequest(); // ignores the result of a cancelled request
 
   const reset = useCallback(() => {
     fromMailbox.current = false;
@@ -70,7 +71,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   }, []);
 
   const close = () => {
-    run.current++;
+    req.invalidate();
     setBusy("");
     setText("");
     reset();
@@ -96,34 +97,34 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   }, [open, late, preview, result, busy]);
 
   const readMailbox = (job: Promise<EmailPreview>) => {
-    const my = run.current + 1; // read's number for this check
+    const my = req.version() + 1; // this check's number once read() claims it
     read(job, true);
-    job.then((p) => my !== run.current && (p.candidates ?? []).length > 0 && setLate((l) => (l ? mergePreviews(l, p) : p))).catch(() => {});
+    job.then((p) => my !== req.version() && (p.candidates ?? []).length > 0 && setLate((l) => (l ? mergePreviews(l, p) : p))).catch(() => {});
   };
 
   const read = (job: Promise<EmailPreview>, mailbox = false) => {
-    const my = ++run.current;
+    const isLatest = req.begin();
     setBusy("read");
     setError("");
-    job.then((p) => my === run.current && show(p, mailbox))
-      .catch((e) => my === run.current && setError(errText(e)))
-      .finally(() => my === run.current && setBusy(""));
+    job.then((p) => isLatest() && show(p, mailbox))
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(""));
   };
 
   const add = () => {
     if (!preview) return;
     const items = (preview.candidates ?? []).filter((c) => picked.has(c.key));
     if (items.length === 0) return;
-    const my = ++run.current;
+    const isLatest = req.begin();
     setBusy("add");
     setError("");
     EmailService.AddCandidates(items)
       .then((r) => {
         if (r.created > 0) onAdded();
-        if (my === run.current) setResult(r);
+        if (isLatest()) setResult(r);
       })
-      .catch((e) => my === run.current && setError(errText(e)))
-      .finally(() => my === run.current && setBusy(""));
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(""));
   };
 
   const candidates = preview?.candidates ?? [];

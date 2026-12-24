@@ -9,6 +9,7 @@ import { MatchSegments } from "../../components/MatchMeter";
 import { formatDate, formatDeadlineDate, relativeTime } from "../../lib/format";
 import { aggregatorSources, isCustomSource, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { cn } from "../../lib/cn";
@@ -246,7 +247,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
   const [watchBusySlug, setWatchBusySlug] = useState<string | null>(null);
   const [watchError, setWatchError] = useState<{ slug: string; text: string }>({ slug: "", text: "" });
   const [watchReload, setWatchReload] = useState(0);
-  const watchSeq = useRef(0);
+  const watchReq = useLatestRequest();
   // Inline "Score" next to the empty match bar (same call as the Fit section).
   const [scoring, setScoring] = useState(false);
   const [scoreError, setScoreError] = useState("");
@@ -282,33 +283,29 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
   const watchErr = watchError.slug === watchSlug ? watchError.text : "";
 
   useEffect(() => {
-    const seq = ++watchSeq.current;
+    const isLatest = watchReq.begin();
     setWatchBusySlug(null);
     setWatchError({ slug: watchSlug, text: "" });
     if (!watchSlug) {
       setWatchLoadingSlug(null);
       setWatchState({ slug: "", watched: false });
-      return () => {
-        watchSeq.current++;
-      };
+      return () => watchReq.invalidate();
     }
     setWatchLoadingSlug(watchSlug);
     SourceService.Watchlist()
       .then((list) => {
-        if (seq !== watchSeq.current) return;
+        if (!isLatest()) return;
         setWatchState({ slug: watchSlug, watched: (list ?? []).some((w) => w.slug === watchSlug) });
         setWatchLoadingSlug((cur) => (cur === watchSlug ? null : cur));
       })
       .catch((e) => {
-        if (seq !== watchSeq.current) return;
+        if (!isLatest()) return;
         setWatchState({ slug: watchSlug, watched: false });
         setWatchLoadingSlug((cur) => (cur === watchSlug ? null : cur));
         setWatchError({ slug: watchSlug, text: errText(e) });
       });
-    return () => {
-      watchSeq.current++;
-    };
-  }, [watchSlug, job?.id, watchReload, active]);
+    return () => watchReq.invalidate();
+  }, [watchSlug, job?.id, watchReload, active, watchReq]);
 
   const scoreJob = () => {
     if (!job || scoring) return;
@@ -332,12 +329,12 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
     const slug = job.employerSlug;
     const name = job.company || slug;
     const next = !watched;
-    const seq = ++watchSeq.current;
+    const isLatest = watchReq.begin();
     setWatchBusySlug(slug);
     setWatchError({ slug, text: "" });
     (next ? SourceService.WatchCompany(slug, name) : SourceService.UnwatchCompany(slug))
       .then(() => {
-        if (seq !== watchSeq.current) return;
+        if (!isLatest()) return;
         setWatchState({ slug, watched: next });
         setWatchBusySlug((cur) => (cur === slug ? null : cur));
         toast(
@@ -346,7 +343,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
         );
       })
       .catch((e) => {
-        if (seq !== watchSeq.current) return;
+        if (!isLatest()) return;
         const msg = errText(e);
         setWatchBusySlug((cur) => (cur === slug ? null : cur));
         setWatchError({ slug, text: msg });
