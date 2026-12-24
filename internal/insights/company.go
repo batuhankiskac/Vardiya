@@ -114,8 +114,10 @@ func Company(ctx context.Context, st *store.Store, slug string) (CompanyCard, er
 		}
 	}
 	c.Jobs = append(open, closed...)
-	if cs, err := st.Companies(ctx); err == nil {
-		for _, co := range cs {
+	// Sources the user switched off count too: their jobs are still in the pool.
+	if cs, err := st.SourceStatuses(ctx); err == nil {
+		for _, s := range cs {
+			co := s.Company
 			if co.Slug == slug || !co.ATS.IsFeed() && store.EmployerSlug(co.Name) == slug {
 				c.Name, c.Website = co.Name, co.Website
 			}

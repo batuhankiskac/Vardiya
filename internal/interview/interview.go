@@ -523,8 +523,10 @@ func companyPrompt(name, website, notes string) string {
 func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, error) {
 	name, website, notes := job.Company, "", ""
 	if job.CompanySlug != "" {
-		if cs, err := e.Store.Companies(ctx); err == nil {
-			for _, co := range cs {
+		// Sources the user switched off count too: their jobs are still in the pool.
+		if cs, err := e.Store.SourceStatuses(ctx); err == nil {
+			for _, s := range cs {
+				co := s.Company
 				if !co.ATS.IsFeed() && (co.Slug == job.CompanySlug || store.EmployerSlug(co.Name) == job.EmployerSlug) {
 					if strings.TrimSpace(co.Name) != "" {
 						name = co.Name

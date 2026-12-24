@@ -10,3 +10,14 @@ func Quiet(cmd *exec.Cmd) *exec.Cmd {
 	quiet(cmd)
 	return cmd
 }
+
+// SelectInExplorer shows a file selected in its folder (Windows). Explorer only
+// reads quotes around the path itself, while Go would quote the whole argument
+// of a path with a space, so the command line is written by hand.
+func SelectInExplorer(path string) *exec.Cmd {
+	cmd := exec.Command("explorer.exe")
+	setCmdLine(cmd, selectLine(path))
+	return cmd
+}
+
+func selectLine(path string) string { return `explorer.exe /select,"` + path + `"` }
