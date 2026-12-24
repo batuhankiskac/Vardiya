@@ -572,7 +572,7 @@ func shownSpan(start, end string) string {
 	if start != "" && end == "" {
 		return start + "–" + i18n.L("profile.import.ongoing")
 	}
-	return span(start, end)
+	return span(start, end, nil)
 }
 
 func gpaLine(e Education) string {

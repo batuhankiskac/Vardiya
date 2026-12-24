@@ -90,6 +90,19 @@ func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter
 	return len(ids), s.Start(ctx, ids, false, force)
 }
 
+// StartStale matches again every result the status counts as stale (max 2000),
+// whatever the inbox filter shows, and returns how many jobs it will look at.
+func (s *MatchService) StartStale(ctx context.Context) (int, error) {
+	ids, err := s.store.StaleMatchIDs(ctx, maxMatchBatch)
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, i18n.NewError("match.err.noJobs")
+	}
+	return len(ids), s.Start(ctx, ids, false, false)
+}
+
 // CountFiltered says how many jobs "Eşleştir" would look at for the filter.
 func (s *MatchService) CountFiltered(ctx context.Context, filter model.JobFilter) (int, error) {
 	ids, err := s.store.JobIDs(ctx, filter, maxMatchBatch)

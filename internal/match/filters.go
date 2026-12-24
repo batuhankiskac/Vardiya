@@ -166,7 +166,11 @@ func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
 			return pass, ""
 		}
 	}
-	return fail, i18n.L("match.filter.roleFail", j.RoleCategory)
+	name := j.RoleCategory
+	if i18n.Has("match.role." + name) {
+		name = i18n.L("match.role." + name)
+	}
+	return fail, i18n.L("match.filter.roleFail", name)
 }
 
 func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {

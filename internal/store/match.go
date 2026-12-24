@@ -140,9 +140,19 @@ func (s *Store) UpdateMatchScore(ctx context.Context, id int64, score float64, r
 // those are stale. Closed and hidden jobs are not matched again by default, so
 // they do not count as stale; merged copies do not count at all.
 func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleExpr+` AND j.closed = 0 AND j.user_state <> 'hidden'), 0)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleOpen+`), 0)
 		FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)`).Scan(&matched, &stale)
 	return
+}
+
+// staleOpen is a stale result that is matched again.
+const staleOpen = staleExpr + ` AND j.closed = 0 AND j.user_state <> 'hidden'`
+
+// StaleMatchIDs returns the jobs MatchCounts reports as stale, newest first
+// (max limit).
+func (s *Store) StaleMatchIDs(ctx context.Context, limit int) ([]int64, error) {
+	return s.jobIDs(ctx, `SELECT j.id FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)
+		AND `+staleOpen+` ORDER BY j.id DESC LIMIT ?`, limit)
 }
 
 // JobIDs returns the ids of jobs matching f in the filter's order (max limit).
@@ -152,6 +162,10 @@ func (s *Store) JobIDs(ctx context.Context, f model.JobFilter, limit int) ([]int
 	if limit > 0 {
 		q += fmt.Sprintf(` LIMIT %d`, limit)
 	}
+	return s.jobIDs(ctx, q, args...)
+}
+
+func (s *Store) jobIDs(ctx context.Context, q string, args ...any) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

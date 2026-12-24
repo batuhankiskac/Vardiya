@@ -568,7 +568,10 @@ func (e *Engine) view(ctx context.Context, row store.PrepRow) *Prep {
 	p := &Prep{JobID: row.JobID, Questions: d.Questions, Ask: ask, Language: d.Language, Facts: map[string]string{},
 		GeneratedBy: d.GeneratedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Disclaimer: i18n.L(disclaimerKey)}
 	if prof, err := e.Profile(); err == nil && prof != nil {
-		idx := factIndex(prof)
+		idx := map[string]string{}
+		for _, f := range profile.DisplayFacts(prof) {
+			idx[f.ID] = f.Text
+		}
 		for _, q := range p.Questions {
 			for _, id := range q.FactIDs {
 				if t, ok := idx[id]; ok {

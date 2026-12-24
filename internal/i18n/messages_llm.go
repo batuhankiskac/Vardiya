@@ -19,6 +19,8 @@ func init() {
 		"preset.opencode_zen.name": "OpenCode Zen (kullandıkça öde)",
 		"preset.cli_claude.name":   "Claude Code (abonelik)",
 		"preset.ollama.name":       "Ollama (yerel)",
+		"preset.gemini.name":       "Gemini (OpenAI uyumlu)",
+		"preset.cohere.name":       "Cohere (uyumluluk API'si)",
 		"preset.lmstudio.name":     "LM Studio (yerel)",
 
 		"preset.cli_codex.note":    "ChatGPT Plus/Pro/Business girişini kullanır; boş model = Codex varsayılanı.",
@@ -73,6 +75,8 @@ func init() {
 		"preset.opencode_zen.name": "OpenCode Zen (pay as you go)",
 		"preset.cli_claude.name":   "Claude Code (subscription)",
 		"preset.ollama.name":       "Ollama (local)",
+		"preset.gemini.name":       "Gemini (OpenAI compatible)",
+		"preset.cohere.name":       "Cohere (compatibility API)",
 		"preset.lmstudio.name":     "LM Studio (local)",
 
 		"preset.cli_codex.note":    "Uses your ChatGPT Plus/Pro/Business sign-in; empty model = Codex default.",

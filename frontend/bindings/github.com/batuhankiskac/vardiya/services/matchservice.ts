@@ -81,6 +81,14 @@ export function StartFiltered(filter: model$0.JobFilter, force: boolean): $Cance
 }
 
 /**
+ * StartStale matches again every result the status counts as stale (max 2000),
+ * whatever the inbox filter shows, and returns how many jobs it will look at.
+ */
+export function StartStale(): $CancellablePromise<number> {
+    return $Call.ByID(270873958);
+}
+
+/**
  * StartUnscored matches the open, untriaged jobs that were never scored and
  * pass the hard filters (the "Bugün" next-step button). It goes through the
  * same engine run as "Eşleştir": local prefilter, then the best topN go to the

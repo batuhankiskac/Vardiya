@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -227,8 +228,8 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 		count(an.Flags)
 	}
 	v.FolderPath = e.folder(j)
-	if n := untranslated(p, a.Lang); n > 0 {
-		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, LangName(a.Lang)))
+	if n := toTranslate(p, a.Lang); n > 0 {
+		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L("apply.langName."+a.Lang)))
 	}
 	return v
 }
@@ -871,6 +872,40 @@ func dedupe(in []string) []string {
 // untranslated counts the profile labels that have no variant in lang and are
 // not technology names (those read the same in every language).
 func untranslated(p *profile.Profile, lang string) int {
+	return countUntranslated(p, lang, func(profile.Label) bool { return true })
+}
+
+// toTranslate is untranslated without the labels that already are in lang: a
+// profile written in the language of the package has nothing to translate.
+// In an English profile only labels with Turkish letters count (names of
+// schools and companies keep them).
+func toTranslate(p *profile.Profile, lang string) int {
+	own := profileLang(p) == lang
+	return countUntranslated(p, lang, func(l profile.Label) bool {
+		return !own ||
+			lang == "en" && l.Kind != "Okul" && l.Kind != "Şirket" && strings.ContainsAny(l.Base, "ığşçöüİĞŞÇÖÜ")
+	})
+}
+
+// profileLang guesses the language the facts are written in ("other": too
+// little text to tell).
+func profileLang(p *profile.Profile) string {
+	var sb strings.Builder
+	sb.WriteString(p.Basics.Summary)
+	for _, e := range p.Experience {
+		for _, b := range e.Bullets {
+			sb.WriteString(" " + b.Text)
+		}
+	}
+	for _, e := range p.Projects {
+		for _, b := range e.Bullets {
+			sb.WriteString(" " + b.Text)
+		}
+	}
+	return collect.DetectLanguage(sb.String())
+}
+
+func countUntranslated(p *profile.Profile, lang string, want func(profile.Label) bool) int {
 	n := 0
 	for _, l := range profile.MissingLabels(p, lang) {
 		if l.Kind == "Beceri" && IsBuiltinTech(l.Base) {
@@ -879,7 +914,9 @@ func untranslated(p *profile.Profile, lang string) int {
 		if l.Kind == "Derece" && lang == "en" && degreeLabel(l.Base, "en") != l.Base {
 			continue // translated by the built-in mapping
 		}
-		n++
+		if want(l) {
+			n++
+		}
 	}
 	return n
 }

@@ -276,7 +276,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 		}
 		bullets, err := g.Rephrase(ctx, p, j, lang, sel)
 		if err != nil {
-			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), LangName(lang), err)
+			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), i18n.L("apply.langName."+lang), err)
 		}
 		b2.Lang, b2.Bullets = lang, bullets
 	}
@@ -293,7 +293,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 	if err := os.WriteFile(path, res.PDF, 0o644); err != nil {
 		return LangVariant{}, err
 	}
-	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Missing: untranslated(p, lang)}
+	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Missing: toTranslate(p, lang)}
 	lx := NewLexicon(p)
 	idx, _ := FactIndex(p)
 	for _, b := range b2.Bullets {

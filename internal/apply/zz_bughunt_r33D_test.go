@@ -24,7 +24,7 @@ func TestBughuntR33DVariantMissingLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := untranslated(p, "tr")
+	want := toTranslate(p, "tr")
 	if all := len(profile.MissingLabels(p, "tr")); all == want {
 		t.Fatal("the example has no technology name")
 	}
