@@ -94,7 +94,7 @@ func LicenceText(l Licence) string {
 	}
 	class := ""
 	if l.Class != "" {
-		class = "sınıf/class " + l.Class
+		class = "sınıf/class " + l.ClassCode()
 	}
 	exp := ""
 	if l.Expires != "" {

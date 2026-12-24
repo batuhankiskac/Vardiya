@@ -173,7 +173,7 @@ func Normalize(p *Profile) {
 
 	lics := []Licence{}
 	for _, e := range p.Licences {
-		e.Name, e.Class, e.Issuer = strings.TrimSpace(e.Name), licenceClass(e.Class), strings.TrimSpace(e.Issuer)
+		e.Name, e.Class, e.Issuer = strings.TrimSpace(e.Name), strings.TrimSpace(e.Class), strings.TrimSpace(e.Issuer)
 		e.ID = strings.TrimSpace(e.ID)
 		e.Date, e.Expires = strings.TrimSpace(e.Date), strings.TrimSpace(e.Expires)
 		if e.Name == "" && e.Class == "" && e.Issuer == "" && e.Date == "" && e.Expires == "" {
@@ -341,8 +341,9 @@ func slug(name string) string {
 
 var reClassWord = regexp.MustCompile(`(?i)^class\s+|([\p{L}\d])\s+(?:s[ıi]n[ıi]f[ıi]?|class)$`)
 
-// licenceClass is the class alone: every reader adds the word itself, so
-// "B sınıfı" became "B sınıfı sınıfı".
-func licenceClass(s string) string {
-	return reClassWord.ReplaceAllString(strings.TrimSpace(s), "$1")
+// ClassCode is the class alone ("B" of "B sınıfı"): every reader adds the word
+// itself. Normalize keeps the text as written: another text would change
+// MatchVersion and mark every score and package of the user as outdated.
+func (l Licence) ClassCode() string {
+	return reClassWord.ReplaceAllString(strings.TrimSpace(l.Class), "$1")
 }

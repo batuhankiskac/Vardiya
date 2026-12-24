@@ -224,9 +224,9 @@ func licenceTitle(l profile.Licence, lang string) string {
 		return name
 	}
 	if lang == "tr" {
-		return name + " (" + l.Class + ")"
+		return name + " (" + l.ClassCode() + ")"
 	}
-	return name + " (Class " + l.Class + ")"
+	return name + " (Class " + l.ClassCode() + ")"
 }
 
 // licenceDates is the issue date, plus the expiry when there is one.

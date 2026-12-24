@@ -35,10 +35,7 @@ func TestBughuntR32BLicenceClass(t *testing.T) {
 		"B sınıfı": "B", "Class B": "B", "B Sınıf": "B", "B, C SINIFI": "B, C", "b class": "b", "B": "B", "SRC-2": "SRC-2", "": "",
 		"1. sınıf": "1. sınıf", "Sınıf öğretmenliği": "Sınıf öğretmenliği",
 	} {
-		p := New()
-		p.Licences = []Licence{{Name: "Sürücü belgesi", Class: in}}
-		Normalize(p)
-		if got := p.Licences[0].Class; got != want {
+		if got := (Licence{Class: in}).ClassCode(); got != want {
 			t.Errorf("class %q -> %q, want %q", in, got, want)
 		}
 	}

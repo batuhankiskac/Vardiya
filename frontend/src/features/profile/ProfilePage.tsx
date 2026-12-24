@@ -137,6 +137,28 @@ export function ProfilePage({ active }: { active: boolean }) {
       unsaved = false;
     };
   }, [dirty]);
+  // The file can be edited outside the app while this page stays mounted: without
+  // unsaved edits show the file as it is now, or the next save would undo them.
+  const clean = useRef("");
+  clean.current = draft != null && !dirty && !loadError && !busy && !variantBusy ? savedJson : "";
+  useEffect(() => {
+    if (!active) return;
+    const reread = () => {
+      const before = clean.current;
+      if (!before) return;
+      ProfileService.Get()
+        .then((doc) => {
+          // A file that is missing or half written keeps the form as it is.
+          if (clean.current !== before || !doc.exists || doc.loadError || JSON.stringify(doc.profile) === before) return;
+          adopt(doc);
+          void loadVariants();
+        })
+        .catch(() => {});
+    };
+    reread();
+    window.addEventListener("focus", reread);
+    return () => window.removeEventListener("focus", reread);
+  }, [active, adopt, loadVariants]);
   const hasErrors = issues.some((i) => i.severity === "error");
 
   const activeSlug = variants.find((v) => v.active)?.slug ?? "";

@@ -72,8 +72,11 @@ func nonNilIssues(i []profile.Issue) []profile.Issue {
 	return i
 }
 
-// Get returns the stored profile (empty when none exists yet).
+// Get returns the stored profile (empty when none exists yet). The file may have
+// been edited outside the app: scores of the profile before that are stale then.
 func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	p, err := s.file.Load()
 	if err != nil {
 		raw, rerr := fsx.ReadFile(s.file.ActivePath())
@@ -82,7 +85,11 @@ func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
 		}
 		return ProfileDoc{YAML: string(raw), Issues: []profile.Issue{}, Exists: true, LoadError: err.Error()}, nil
 	}
-	return doc(p, s.file.Exists()), nil
+	d := doc(p, s.file.Exists())
+	if d.Exists && s.store != nil {
+		_ = s.store.SetSetting(ctx, store.SettingProfileVersion, d.Version)
+	}
+	return d, nil
 }
 
 // Variants lists the default profile plus every named variant.

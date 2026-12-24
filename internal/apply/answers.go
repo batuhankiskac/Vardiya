@@ -143,7 +143,7 @@ func isDrivingLicence(l profile.Licence) bool {
 	driving := slices.ContainsFunc([]string{"ehliyet", "surucu", "driving", "driver"}, func(k string) bool { return strings.Contains(n, k) })
 	if driving && hasKeyword(n, []string{"forklift", "is makine", "operator"}) {
 		// "Forklift ehliyeti" alone does not allow anybody to drive a car.
-		return drivingClass(l.Class) || slices.ContainsFunc(strings.Fields(reNonWord.ReplaceAllString(n, " ")), drivingClass)
+		return drivingClass(l.ClassCode()) || slices.ContainsFunc(strings.Fields(reNonWord.ReplaceAllString(n, " ")), drivingClass)
 	}
 	if driving {
 		return true
@@ -158,7 +158,7 @@ func isDrivingLicence(l profile.Licence) bool {
 			}
 		}
 	}
-	return drivingClass(l.Class)
+	return drivingClass(l.ClassCode())
 }
 
 func drivingClass(s string) bool {
@@ -200,7 +200,7 @@ func profileAnswerFor(p *profile.Profile, key, lang string) (text, note string) 
 				continue
 			}
 			if l.Class != "" {
-				parts = append(parts, pick(l.Class+" sınıfı", "class "+l.Class))
+				parts = append(parts, pick(l.ClassCode()+" sınıfı", "class "+l.ClassCode()))
 			} else {
 				classes = false
 				parts = append(parts, profile.Pick(lang, l.Name, l.NameEN, l.NameTR))

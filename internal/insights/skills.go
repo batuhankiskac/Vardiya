@@ -313,7 +313,7 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 		add(l.NameTR, l.ID)
 		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) {
 			// "Sürücü belgesi" class "B" proves "B sınıfı ehliyet".
-			add(l.Class+" sınıfı ehliyet", l.ID)
+			add(l.ClassCode()+" sınıfı ehliyet", l.ID)
 		}
 	}
 	for _, e := range p.Experience {
