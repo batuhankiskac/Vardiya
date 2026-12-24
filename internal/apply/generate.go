@@ -135,7 +135,7 @@ func jobPrompt(j model.Job, maxChars int) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
 	if loc := firstNonEmpty(j.LocationText, j.City); loc != "" {
-		sb.WriteString("Location: " + loc + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(loc) + "\n")
 	}
 	if len(j.SkillsRequired) > 0 {
 		sb.WriteString("Required skills (extracted): " + strings.Join(j.SkillsRequired, ", ") + "\n")

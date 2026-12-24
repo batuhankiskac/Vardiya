@@ -660,3 +660,19 @@ func EndOfDay(t time.Time) time.Time {
 
 // IsEndOfDay reports whether t is a date-only deadline made by EndOfDay.
 func IsEndOfDay(t time.Time) bool { return !t.IsZero() && t.Equal(EndOfDay(t.UTC())) }
+
+// PromptPlaces is the location text for a prompt. An opening merged from
+// hundreds of towns would cost more than the posting itself, and every town
+// added or closed would score it again.
+func PromptPlaces(loc string) string {
+	const most = 1000 // all 81 provinces fit
+	r := []rune(loc)
+	if len(r) <= most {
+		return loc
+	}
+	cut := string(r[:most])
+	if i := strings.LastIndex(cut, " / "); i > 0 {
+		cut = cut[:i]
+	}
+	return cut + " / … (and more places)"
+}

@@ -443,7 +443,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
               )}
             </div>
             <h1 className="mt-1 text-[24px] leading-tight font-[750] tracking-tight">{job.title}</h1>
-            <div className="mt-1 text-[13px] text-muted">{placeText(job)}</div>
+            <div className="mt-1 line-clamp-3 text-[13px] text-muted" title={placeText(job)}>{placeText(job)}</div>
           </div>
 
           {/* The memorable thing: the segmented match bar, filling once per opened job. */}

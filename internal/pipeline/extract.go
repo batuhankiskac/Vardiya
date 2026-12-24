@@ -151,7 +151,7 @@ func BuildPrompt(in store.ExtractionInput) string {
 	sb.WriteString("Title: " + in.Title + "\n")
 	sb.WriteString("Company: " + in.Company + "\n")
 	if in.LocationText != "" {
-		sb.WriteString("Location: " + in.LocationText + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(in.LocationText) + "\n")
 	}
 	if len(in.Structured) > 0 {
 		sb.WriteString("Known facts from the page's structured data (authoritative, do not contradict):")

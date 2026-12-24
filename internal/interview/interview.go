@@ -454,7 +454,7 @@ func jobPrompt(j model.Job) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
 	if j.LocationText != "" {
-		sb.WriteString("Location: " + j.LocationText + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(j.LocationText) + "\n")
 	}
 	if j.Language != "" {
 		sb.WriteString("Posting language: " + j.Language + "\n")

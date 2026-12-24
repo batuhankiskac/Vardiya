@@ -70,11 +70,14 @@ func itoa(n int) string {
 // slots lists pointers to every label and its variants (empty base values
 // are skipped).
 func slots(p *Profile) []labelSlot {
+	return slices.DeleteFunc(allSlots(p), func(s labelSlot) bool { return strings.TrimSpace(*s.base) == "" })
+}
+
+// allSlots is slots with the empty base values.
+func allSlots(p *Profile) []labelSlot {
 	var out []labelSlot
 	add := func(key, kind, item string, base, en, tr *string) {
-		if strings.TrimSpace(*base) != "" {
-			out = append(out, labelSlot{key, kind, item, base, en, tr})
-		}
+		out = append(out, labelSlot{key, kind, item, base, en, tr})
 	}
 	for i := range p.Education {
 		e := &p.Education[i]
@@ -201,7 +204,7 @@ func SetLabels(p *Profile, lang string, edits []LabelEdit) int {
 }
 
 // DropStaleLabels removes from next the translations of labels whose text was
-// changed since prev: the CV in the other language would go on showing the old
+// changed or cleared since prev: the CV in the other language would go on showing the old
 // job title or school. A translation that was changed too stays, and so does one
 // whose label only got its spelling (case, accents, punctuation) corrected.
 func DropStaleLabels(prev, next *Profile) {
@@ -215,7 +218,7 @@ func DropStaleLabels(prev, next *Profile) {
 			}
 		}
 	}
-	for _, s := range slots(next) {
+	for _, s := range allSlots(next) { // a cleared label too: the CV would show its translation
 		now := textnorm.SignedKey(*s.base)
 		for lang, v := range map[string]*string{"en": s.en, "tr": s.tr} {
 			if old := was[variant{s.kind, s.item, lang, *v}]; len(old) > 0 && !slices.Contains(old, now) {

@@ -83,7 +83,7 @@ func jobPromptText(j model.Job) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
 	if j.LocationText != "" || j.City != "" {
-		sb.WriteString("Location: " + firstNonEmpty(j.LocationText, j.City) + "\n")
+		sb.WriteString("Location: " + model.PromptPlaces(firstNonEmpty(j.LocationText, j.City)) + "\n")
 	}
 	if j.EmploymentType != "" && j.EmploymentType != model.EmploymentUnknown {
 		sb.WriteString("Type: " + string(j.EmploymentType) + "\n")

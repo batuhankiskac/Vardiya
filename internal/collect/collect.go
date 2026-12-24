@@ -396,6 +396,7 @@ func (c *Collector) alignEmployerKeys(ctx context.Context, jobs []model.Job) []m
 // posted_at, and collecting every posting and place. Order of first appearance is kept.
 func Dedup(jobs []model.Job) []model.Job {
 	idx := map[string]int{}
+	places := map[int]map[string]bool{} // folded places of out[i], once it has a duplicate
 	out := make([]model.Job, 0, len(jobs))
 	for _, j := range jobs {
 		i, ok := idx[j.CanonicalKey]
@@ -405,7 +406,10 @@ func Dedup(jobs []model.Job) []model.Job {
 			continue
 		}
 		p := &out[i]
-		p.LocationText = addPlaces(p.LocationText, j.LocationText, p.City)
+		if places[i] == nil {
+			places[i] = map[string]bool{}
+		}
+		p.LocationText = addPlaces(p.LocationText, j.LocationText, p.City, places[i])
 		for _, np := range j.Postings {
 			dup := false
 			for _, ep := range p.Postings {
@@ -443,14 +447,17 @@ func Dedup(jobs []model.Job) []model.Job {
 // addPlaces appends the places of more that text does not name yet, so that an
 // opening listed once per town ("Store Manager" in Nashville and in Phoenix,
 // towns Normalize does not know) stays findable in each. Other spellings of
-// the job's own city are left out.
-func addPlaces(text, more, city string) string {
+// the job's own city are left out. has holds the places seen so far; it is
+// filled here, so that a chain with thousands of towns is not read again for each.
+func addPlaces(text, more, city string, has map[string]bool) string {
 	if text == "" {
 		return more
 	}
-	has := map[string]bool{"": true}
-	for _, p := range strings.Split(text, " / ") {
-		has[textnorm.Key(p)] = true
+	if len(has) == 0 {
+		has[""] = true
+		for _, p := range strings.Split(text, " / ") {
+			has[textnorm.Key(p)] = true
+		}
 	}
 	for _, p := range strings.Split(more, " / ") {
 		if k := textnorm.Key(p); !has[k] {

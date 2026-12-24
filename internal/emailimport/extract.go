@@ -191,7 +191,7 @@ var reTitleGoesOn = regexp.MustCompile(`^[^\n]*(?:[-–&/]\n|\n\()`)
 
 // reIntro: a greeting or a sentence above the first posting. "Satış Müdür Yrd."
 // and "Nurses needed!" are titles.
-var reIntro = regexp.MustCompile(`(?i)[:,]$|^(?:hi|hello|merhaba|selam)\b.*[.!]$|\b(?:you|your|jobs|size|sizin)\b.*[.!]$`)
+var reIntro = regexp.MustCompile(`(?i)[:,]$|^(?:hi|hello|dear|good morning|here are|merhaba|selam|günaydın|[iİ]yi günler)\b.*[.!]$|\b(?:you|your|jobs|matches|vacancies|size|sizin)\b.*[.!]$|(?:[iİ]lanlar|yeni ilan).*[.!]$`)
 
 // cardLines returns the text of a link: one line, or title, company, place and
 // so on when the link holds a whole job card. A card that starts with the

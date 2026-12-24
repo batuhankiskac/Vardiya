@@ -296,7 +296,11 @@ func Parse(text string) (Result, bool) {
 // isRange reports whether a and the next number b are the two ends of a range.
 func isRange(f string, a, b numTok) bool {
 	between := f[a.end:b.start]
-	if m := reBasis.FindAllString(basisBefore.FindString(f[:a.start])+" "+between+" "+basisAfter.FindString(f[b.end:]), -1); slices.Contains(m, "net") && (slices.Contains(m, "brut") || slices.Contains(m, "gross")) {
+	after := ""
+	if m := basisAfter.FindStringIndex(f[b.end:]); m != nil && !basisOfNext.MatchString(f[b.end+m[1]:]) {
+		after = f[b.end:][:m[1]]
+	}
+	if m := reBasis.FindAllString(basisBefore.FindString(f[:a.start])+" "+between+" "+after, -1); slices.Contains(m, "net") && (slices.Contains(m, "brut") || slices.Contains(m, "gross")) {
 		return false // "Net 42.000 TL / Brüt 55.000 TL" is one pay, said twice
 	}
 	plain := isRangeJoin(between)
@@ -610,7 +614,9 @@ var (
 var (
 	reBasis     = regexp.MustCompile(`\b(net|brut|gross)\b`)
 	basisBefore = regexp.MustCompile(`\b(net|brut|gross)(\s+[a-z]+)?\s*[:=]?\s*[₺$€£]?\s*$`)
-	basisAfter  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b)?\s*(net|brut|gross)\b`)
+	basisAfter  = regexp.MustCompile(`^[ \t]*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b)?[ \t]*(net|brut|gross)\b`)
+	// "Net 40.000 - 50.000 TL Brüt 55.000 - 70.000 TL": the word belongs to the next amount.
+	basisOfNext = regexp.MustCompile(`^(\s+[a-z]+)?\s*[:=]?\s*[₺$€£]?\s*\d`)
 )
 
 var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true, "ve": true}
