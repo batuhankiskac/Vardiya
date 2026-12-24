@@ -393,7 +393,7 @@ func (c *Collector) alignEmployerKeys(ctx context.Context, jobs []model.Job) []m
 
 // Dedup merges jobs with the same canonical key, keeping the first one's
 // fields, filling its gaps from later duplicates, keeping the earliest
-// posted_at, and collecting every posting. Order of first appearance is kept.
+// posted_at, and collecting every posting and place. Order of first appearance is kept.
 func Dedup(jobs []model.Job) []model.Job {
 	idx := map[string]int{}
 	out := make([]model.Job, 0, len(jobs))
@@ -405,6 +405,7 @@ func Dedup(jobs []model.Job) []model.Job {
 			continue
 		}
 		p := &out[i]
+		p.LocationText = addPlaces(p.LocationText, j.LocationText, p.City)
 		for _, np := range j.Postings {
 			dup := false
 			for _, ep := range p.Postings {
@@ -437,6 +438,29 @@ func Dedup(jobs []model.Job) []model.Job {
 		}
 	}
 	return out
+}
+
+// addPlaces appends the places of more that text does not name yet, so that an
+// opening listed once per town ("Store Manager" in Nashville and in Phoenix,
+// towns Normalize does not know) stays findable in each. Other spellings of
+// the job's own city are left out.
+func addPlaces(text, more, city string) string {
+	if text == "" {
+		return more
+	}
+	has := map[string]bool{"": true}
+	for _, p := range strings.Split(text, " / ") {
+		has[textnorm.Key(p)] = true
+	}
+	for _, p := range strings.Split(more, " / ") {
+		if k := textnorm.Key(p); !has[k] {
+			has[k] = true
+			if c, _ := ResolvePlace(p, "", ""); c == "" || c != city {
+				text += " / " + p
+			}
+		}
+	}
+	return text
 }
 
 // ProbeResult summarizes one test fetch of a board (the "test" button of

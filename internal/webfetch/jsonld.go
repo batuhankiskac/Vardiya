@@ -232,6 +232,9 @@ func salaryText(m map[string]any) string {
 	}
 	amount := func(k string) string {
 		s := str(val[k])
+		if v, ok := val[k].(float64); ok {
+			s = sources.PayAmount(v)
+		}
 		if !strings.ContainsAny(s, "123456789") {
 			return "" // zero, or words ("Competitive")
 		}

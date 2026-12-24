@@ -251,6 +251,8 @@ func remoteFromText(s string) model.Remote {
 		return model.RemoteHybrid
 	case strings.Contains(k, "not remote") || strings.Contains(k, "non-remote") || strings.Contains(k, "non remote"):
 		return model.RemoteUnknown
+	case strings.Contains(k, "home office") || strings.Contains(k, "home-office") || strings.Contains(k, "home ofis"): // not the office below
+		return model.RemoteRemote
 	case strings.Contains(k, "onsite") || strings.Contains(k, "on-site") || strings.Contains(k, "on site") || strings.Contains(k, "office") || strings.Contains(k, "ofis"):
 		return model.RemoteOnsite
 	case k == "true" || k == "yes" || k == "1" || strings.Contains(k, "remote") || strings.Contains(k, "uzaktan") || strings.Contains(k, "anywhere"):

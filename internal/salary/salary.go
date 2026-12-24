@@ -296,6 +296,9 @@ func Parse(text string) (Result, bool) {
 // isRange reports whether a and the next number b are the two ends of a range.
 func isRange(f string, a, b numTok) bool {
 	between := f[a.end:b.start]
+	if m := reBasis.FindAllString(basisBefore.FindString(f[:a.start])+" "+between+" "+basisAfter.FindString(f[b.end:]), -1); slices.Contains(m, "net") && (slices.Contains(m, "brut") || slices.Contains(m, "gross")) {
+		return false // "Net 42.000 TL / Brüt 55.000 TL" is one pay, said twice
+	}
 	plain := isRangeJoin(between)
 	if !plain && !joinsWithPeriods(between, f[b.end:]) {
 		return false
@@ -591,6 +594,7 @@ func joinsWithPeriods(between, after string) bool {
 	for _, c := range rePeriods {
 		s = c.ReplaceAllString(s, "")
 	}
+	s = strings.ReplaceAll(s, ".", "") // "$16.90/hr. - $19.50/hr."
 	return s != between && (strings.ContainsAny(s, "-–—~") || reJoinWord.MatchString(s)) && isRangeJoin(s) &&
 		!reTimeAfter.MatchString(after) && !reAllowance.MatchString(after) && !reBonusAfter.MatchString(after)
 }
@@ -600,6 +604,13 @@ var (
 	reJoinWord   = regexp.MustCompile(`\b(ile|ila|to|and|ve)\b`)
 	reTimeAfter  = regexp.MustCompile(`^\s*(hours?|hrs?|days?|weeks?|months?|saat|gun|hafta|ay)\b`)
 	reBonusAfter = regexp.MustCompile(`^\s*(tl|try|eur|usd|gbp|[€$£₺])?\s*(\S+ )?(bonus|prim)`)
+)
+
+// The word that calls an amount net or gross, on either side of a range.
+var (
+	reBasis     = regexp.MustCompile(`\b(net|brut|gross)\b`)
+	basisBefore = regexp.MustCompile(`\b(net|brut|gross)(\s+[a-z]+)?\s*[:=]?\s*[₺$€£]?\s*$`)
+	basisAfter  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|eur|usd|gbp)\b)?\s*(net|brut|gross)\b`)
 )
 
 var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true, "ve": true}

@@ -360,6 +360,11 @@ func ResolvePlace(location, cityHint, countryHint string) (city, country string)
 // Brazil" is not the known city.
 func countryAfter(location, city string) (name, country string) {
 	for _, place := range strings.FieldsFunc(strings.ReplaceAll(location, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' }) {
+		for n, cc := range namesakes {
+			if strings.HasPrefix(n, city+",") && strings.HasSuffix(textnorm.Fold(strings.TrimSpace(place)), n) {
+				return knownCities[city].name, cc
+			}
+		}
 		parts := strings.Split(place, ",")
 		last := textnorm.Fold(strings.TrimSpace(parts[len(parts)-1]))
 		if len(parts) < 2 || !strings.Contains(textnorm.Fold(place), city) {
@@ -389,6 +394,16 @@ func countryAfter(location, city string) (name, country string) {
 	return "", ""
 }
 
+// namesakes are towns of the US and Canada, as their boards write them, with
+// the name of a known city. Only these pairs: "Milano, MI", "Madrid, MD" and
+// "Utrecht, UT" are no US states.
+var namesakes = map[string]string{
+	"athens, ga": "US", "athens, oh": "US", "dublin, ca": "US", "dublin, ga": "US", "dublin, oh": "US",
+	"geneva, il": "US", "geneva, ny": "US", "london, on": "CA", "manchester, ct": "US", "manchester, nh": "US",
+	"melbourne, fl": "US", "paris, tx": "US", "rome, ga": "US", "rome, ny": "US", "valencia, ca": "US",
+	"vancouver, wa": "US", "vienna, va": "US",
+}
+
 // rePlacePrefix: words before a city that are no part of its name.
 var rePlacePrefix = regexp.MustCompile(`^(office|greater|central|downtown|remote|hybrid|onsite|near|in|city of|metro|north|south|east|west)\b`)
 
@@ -397,6 +412,13 @@ var reWorkMode = regexp.MustCompile(`^(fully )?(remote|hybrid|uzaktan|hibrit)( (
 
 // countryIn finds a country name in folded location text.
 func countryIn(fl string) string {
+	if cc := countryOf(fl); cc != "" || !strings.Contains(fl, "·") {
+		return cc
+	}
+	return countryOf(strings.ReplaceAll(fl, "·", ";")) // "Remote · USA Only", as the feeds are written
+}
+
+func countryOf(fl string) string {
 	for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
 		return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
 	}) {
