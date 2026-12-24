@@ -24,12 +24,15 @@ type Scheduler struct {
 	LastRun func(ctx context.Context) (time.Time, bool)
 	// Busy reports a fetch started elsewhere (manual run, Youthall crawl).
 	Busy func() bool
-	// Run performs one full refresh and returns when it is finished. A
-	// returned error still counts as an attempt (no hot retry loop).
+	// Run performs one full refresh and returns when it is finished. When it
+	// did not move LastRun it is tried again after retryAfter.
 	Run func(ctx context.Context) error
 
 	last time.Time
 }
+
+// retryAfter is the pause after a refresh that reached no source.
+const retryAfter = time.Hour
 
 // NewScheduler starts the activity clock at the persisted last full run, or at
 // now (app start) when there is none. After a restart the next run is thus due
@@ -63,6 +66,11 @@ func (s *Scheduler) Step(ctx context.Context) bool {
 	}
 	_ = s.Run(ctx)
 	s.last = s.now()
+	if at, ok := s.LastRun(ctx); !ok || at.Before(now.Truncate(time.Second)) {
+		// Not a full run: no source could be reached. A laptop that is offline
+		// every morning would otherwise never refresh.
+		s.last = s.last.Add(min(retryAfter-time.Duration(h)*time.Hour, 0))
+	}
 	return true
 }
 

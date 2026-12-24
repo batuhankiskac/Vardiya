@@ -102,15 +102,24 @@ func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
 	return nil
 }
 
-// notifyOpen sends "Başvurular açık" once per program and year of opening.
+// notifyOpen sends "Başvurular açık" once per opening. A page that loses its
+// button for some days and shows it again is the same opening: the notices of
+// the two months before count too. Two openings in one year are both announced.
 func (c *Checker) notifyOpen(ctx context.Context, p Program, openedAt, now time.Time) error {
 	if c.Send == nil {
 		return nil
 	}
-	key := fmt.Sprintf("program:live:%d:%d", p.ID, openedAt.Year())
+	month := time.Date(openedAt.Year(), openedAt.Month(), 1, 0, 0, 0, 0, time.UTC)
+	live := func(back int) string {
+		return fmt.Sprintf("program:live:%d:%s", p.ID, month.AddDate(0, -back, 0).Format("2006-01"))
+	}
+	key := live(0)
 	if c.Notified != nil {
-		if done, err := c.Notified(ctx, key); err != nil || done {
-			return err
+		// The last one is the key of older versions.
+		for _, k := range []string{key, live(1), live(2), fmt.Sprintf("program:live:%d:%d", p.ID, openedAt.Year())} {
+			if done, err := c.Notified(ctx, k); err != nil || done {
+				return err
+			}
 		}
 	}
 	if err := c.Send(tracker.Notice{Key: key, Title: i18n.L("programs.openTitle"), Body: i18n.L("programs.applicationsForAreOpen", p.Company, p.Name)}); err != nil {

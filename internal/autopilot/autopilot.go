@@ -235,6 +235,16 @@ func (r *Runner) setStage(ctx context.Context, id int64, stage, reason string, p
 	return err
 }
 
+// cameBack selects the jobs that left the funnel or missed their notice
+// because they were closed, hidden or saved, and are open and new again: a
+// board that answered with nothing or a part once, or a click taken back.
+const cameBack = `(stage = 'skipped' AND reason IN (?, ?) OR notified_at = '` + goneNotified + `') AND discovered_at >= ?
+	AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_id AND j.closed = 0 AND j.user_state = 'new') AND job_id NOT IN (SELECT job_id FROM job_merges)`
+
+func (r *Runner) cameBackArgs() []any {
+	return []any{i18n.T(i18n.TR, "autopilot.skip.notNew"), i18n.T(i18n.EN, "autopilot.skip.notNew"), model.FormatTime(r.Now().Add(-readyTimeout))}
+}
+
 // discover takes jobs first seen since the autopilot was enabled, and not
 // seen by it before, into the funnel.
 func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) error {
@@ -242,6 +252,10 @@ func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) err
 		return nil
 	}
 	now := model.FormatTime(r.Now())
+	if _, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = CASE stage WHEN 'skipped' THEN 'new' ELSE stage END,
+		reason = '', notified_at = '', updated_at = ? WHERE `+cameBack, append([]any{now}, r.cameBackArgs()...)...); err != nil {
+		return err
+	}
 	res, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_jobs(job_id, stage, discovered_at, updated_at)
 		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
 		AND j.id NOT IN (SELECT job_id FROM job_merges)
@@ -660,6 +674,9 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 // no longer new, notifications off).
 const notNotified = "-"
 
+// goneNotified marks a good job that was closed when its notice was due.
+const goneNotified = "closed"
+
 // notify announces ranked jobs above the user's score threshold, once. The
 // jobs are marked only after the notification was shown, so a failed send is
 // retried; a successful one is never repeated, across restarts too.
@@ -677,7 +694,7 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 		score          float64
 	}
 	var good []cand
-	var dead []int64
+	var dead, gone []int64
 	for rows.Next() {
 		var c cand
 		var state, status string
@@ -686,10 +703,13 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 			rows.Close()
 			return err
 		}
-		if status == model.MatchRanked && int(c.score+0.5) >= threshold && state == string(model.StateNew) && closed == 0 {
-			good = append(good, c)
-		} else {
+		switch {
+		case status != model.MatchRanked || int(c.score+0.5) < threshold || state != string(model.StateNew):
 			dead = append(dead, c.id)
+		case closed == 1:
+			gone = append(gone, c.id)
+		default:
+			good = append(good, c)
 		}
 	}
 	rows.Close()
@@ -699,6 +719,11 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 	}
 	for _, id := range dead {
 		if err := mark(id, notNotified); err != nil {
+			return err
+		}
+	}
+	for _, id := range gone {
+		if err := mark(id, goneNotified); err != nil {
 			return err
 		}
 	}
@@ -755,7 +780,7 @@ func (r *Runner) logRun(ctx context.Context, trigger string, started time.Time, 
 }
 
 // HasWork reports whether a run could make progress: unfinished funnel stages,
-// ranked jobs still to announce, or new jobs not yet taken in.
+// ranked jobs still to announce, new jobs not yet taken in, or jobs that came back.
 func (r *Runner) HasWork(ctx context.Context) bool {
 	cfg := LoadSettings(ctx, r.Store)
 	if !cfg.Enabled {
@@ -766,7 +791,8 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 		(SELECT COUNT(*) FROM autopilot_jobs WHERE stage IN ('new','candidate','extracting','ready') OR (stage = 'ranked' AND notified_at = ''))
 		+ (SELECT COUNT(*) FROM jobs j WHERE ? <> '' AND j.closed = 0 AND j.user_state = 'new' AND j.first_seen_at >= ?
 		   AND j.id NOT IN (SELECT job_id FROM job_merges)
-		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))`, cfg.EnabledAt, cfg.EnabledAt).Scan(&n)
+		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))
+		+ (SELECT COUNT(*) FROM autopilot_jobs WHERE `+cameBack+`)`, append([]any{cfg.EnabledAt, cfg.EnabledAt}, r.cameBackArgs()...)...).Scan(&n)
 	return n > 0
 }
 
