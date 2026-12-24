@@ -12,7 +12,8 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
 
-// Two years of a tracked programme that opens once or twice a year. The page
+// Three years of a tracked programme that opens once a year (a second opening in
+// one year is not announced, PG-15). The page
 // fails, says nothing for a day or drops its button for a while, notices are
 // held back or fail, the computer is off for days. The user hears of every
 // opening once.
@@ -30,7 +31,7 @@ func TestBughuntR39CProgrammeYears(t *testing.T) {
 			told     int
 		}
 		var seasons []*season
-		for from := start.AddDate(0, 0, 3+r.Intn(60)); from.Before(start.AddDate(2, 0, 0)); from = from.AddDate(0, 0, 100+r.Intn(260)) {
+		for from := start.AddDate(0, 0, 3+r.Intn(60)); from.Before(start.AddDate(3, 0, 0)); from = from.AddDate(1, 0, r.Intn(30)) {
 			seasons = append(seasons, &season{from: from, to: from.AddDate(0, 0, 20+r.Intn(30))})
 		}
 		now, page, quiet, broken := start, "", false, false
@@ -72,7 +73,7 @@ func TestBughuntR39CProgrammeYears(t *testing.T) {
 			return nil
 		}
 		glitch := 0
-		for now.Before(start.AddDate(2, 0, 0)) {
+		for now.Before(start.AddDate(3, 0, 0)) {
 			s := at(now)
 			page = `<p>Başvurular sona erdi.</p>`
 			if s != nil && now.Before(s.to) {
