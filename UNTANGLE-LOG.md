@@ -13,3 +13,6 @@ base: `8beb119`
 6. Final checks and summary.
 
 ## Progress
+- Baseline on `8beb119`: all packages outside `build/` build, vet and test green on Linux (GTK/WebKit dev packages installed). `build/ios` never links with `go build ./...` (CI excludes it).
+- Done: fetch runs have one owner in `SourceService`; the waitIdle sleep-poll is gone.
+- Next: application-stage rule (SQL + Go copies), notification keys, rerank class, minimum posting text, CI step, timing tests.

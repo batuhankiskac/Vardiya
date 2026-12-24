@@ -106,7 +106,7 @@ func waitIdle(t *testing.T, e *match.Engine) {
 // fakeFirstJobs records what the orchestrator did.
 type fakeFirstJobs struct {
 	mu          sync.Mutex
-	fetching    bool
+	fetching    chan struct{} // open while a fetch started elsewhere runs
 	scoring     bool
 	last        time.Time
 	fullFetches int
@@ -119,12 +119,12 @@ type fakeFirstJobs struct {
 
 func (f *fakeFirstJobs) deps() firstJobsDeps {
 	return firstJobsDeps{
-		fetchRunning:  func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.fetching },
+		activeFetch:   func() <-chan struct{} { f.mu.Lock(); defer f.mu.Unlock(); return f.fetching },
 		lastFullFetch: func(context.Context) time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.last },
 		startFullFetch: func(context.Context) (<-chan struct{}, error) {
 			f.mu.Lock()
 			defer f.mu.Unlock()
-			if f.fetching {
+			if f.fetching != nil {
 				return nil, ErrFetchRunning
 			}
 			f.fullFetches++
@@ -183,7 +183,7 @@ func newTestOnboarding(f *fakeFirstJobs) *OnboardingService {
 // A fetch already running (the first-launch fetch) is waited for, never
 // doubled; then only the pack delta is fetched and scoring starts.
 func TestFirstJobsWaitsForRunningFetch(t *testing.T) {
-	f := &fakeFirstJobs{fetching: true}
+	f := &fakeFirstJobs{fetching: make(chan struct{})}
 	s := newTestOnboarding(f)
 	if err := s.StartFirstJobs(10); err != nil {
 		t.Fatal(err)
@@ -192,7 +192,7 @@ func TestFirstJobsWaitsForRunningFetch(t *testing.T) {
 	if st := s.FirstJobs(); st.Phase != "fetch" || !st.WaitingFetch {
 		t.Fatalf("status while fetch runs = %+v", st)
 	}
-	f.set(func() { f.fetching = false })
+	f.set(func() { close(f.fetching); f.fetching = nil })
 	st := waitPhase(t, s, "score")
 	if st.Scoring != 42 && st.Scoring != 0 {
 		t.Fatalf("scoring = %d", st.Scoring)

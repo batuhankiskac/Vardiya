@@ -221,7 +221,7 @@ func TestSourceRunNotifiesWithoutAfterRun(t *testing.T) {
 		return nil
 	}
 	// AfterRun stays nil: the notification must still run after the fetch run.
-	if err := svc.start(func(ctx context.Context) error {
+	if _, err := svc.start(ctx, func(ctx context.Context) error {
 		_, _, err := st.UpsertJobs(ctx, model.FormatTime(time.Now()), []model.Job{
 			watchTestJob("acme", "Fresh Intern"),
 		})
@@ -282,7 +282,7 @@ func TestWatchlistScanRunsAfterFailedOrCanceledFetch(t *testing.T) {
 			svc.ctx = c
 			svc.mu.Unlock()
 		}
-		if err := svc.start(func(ctx context.Context) error {
+		if _, err := svc.start(ctx, func(ctx context.Context) error {
 			commitCtx := ctx
 			if canceled {
 				// The job was committed just before the crawl was cancelled.
@@ -311,7 +311,7 @@ func TestWatchlistScanRunsAfterFailedOrCanceledFetch(t *testing.T) {
 			t.Fatalf("notification not marked: %v, %v", ok, err)
 		}
 		// A later failing run must not retry an already-notified job.
-		if err := svc.start(func(context.Context) error { return fetchErr }); err != nil {
+		if _, err := svc.start(ctx, func(context.Context) error { return fetchErr }); err != nil {
 			t.Fatal(err)
 		}
 		waitAfter()

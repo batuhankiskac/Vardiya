@@ -61,6 +61,7 @@ type SourceService struct {
 
 	mu        sync.Mutex
 	ctx       context.Context
+	fetch     chan struct{} // open while a collector run is active, nil otherwise (mu)
 	watchMu   sync.Mutex
 	watchRuns int // fetch runs whose jobs are not announced yet (watchMu)
 }
@@ -90,8 +91,8 @@ func (s *SourceService) runScheduledRefresh(ctx context.Context) error {
 		return s.refresh(ctx)
 	}
 	return scheduleRefresh(ctx, refreshHooks{
-		fetchAll:      func(context.Context) error { return s.FetchAll() },
-		waitIdle:      s.waitIdle,
+		fetchAll:      s.StartFullFetch,
+		activeFetch:   s.activeFetch,
 		fetchYouthall: s.scheduledYouthall,
 	})
 }
@@ -336,7 +337,7 @@ func (s *SourceService) watchRunStarts(since string) {
 
 // retryWatched sends the watchlist notifications of earlier runs that are late.
 func (s *SourceService) retryWatched(ctx context.Context) {
-	if s.collector != nil && s.collector.Progress().Running || s.ytRunning.Load() {
+	if s.activeFetch() != nil || s.ytRunning.Load() {
 		return // the run sends them when it ends
 	}
 	if v, err := s.store.GetSetting(ctx, settingWatchSince); err == nil && v != "" {
@@ -352,16 +353,8 @@ func allFailed(p model.FetchProgress) bool { return p.Total > 0 && p.Failed >= p
 
 // FetchAll starts fetching every company in the background.
 func (s *SourceService) FetchAll() error {
-	if err := s.ApplyPackDefaults(context.Background()); err != nil {
-		slog.Warn("pack defaults", "err", err)
-	}
-	return s.start(func(ctx context.Context) error {
-		p, err := s.collector.FetchAll(ctx)
-		if err == nil && !allFailed(p) {
-			_ = s.store.SetSetting(context.Background(), settingLastFullFetch, model.FormatTime(time.Now()))
-		}
-		return err
-	})
+	_, err := s.StartFullFetch(context.Background())
+	return err
 }
 
 // FetchCompany starts fetching one company in the background.
@@ -369,26 +362,53 @@ func (s *SourceService) FetchCompany(slug string) error {
 	if _, err := s.store.Company(context.Background(), slug); err != nil {
 		return err
 	}
-	return s.start(func(ctx context.Context) error {
+	_, err := s.start(context.Background(), func(ctx context.Context) error {
 		_, err := s.collector.FetchCompanies(ctx, slug)
 		return err
 	})
+	return err
 }
 
-func (s *SourceService) start(run func(context.Context) error) error {
-	if s.collector.Progress().Running {
-		return ErrFetchRunning
+// start claims the one collector run and executes run in the background. The
+// run counts as active from this call on, before the collector itself reports
+// progress. It stops with the app or when ctx (the caller's own run) ends;
+// done closes when run returns. ErrFetchRunning means another run is active:
+// activeFetch says when that one ends.
+func (s *SourceService) start(ctx context.Context, run func(context.Context) error) (<-chan struct{}, error) {
+	done := make(chan struct{})
+	s.mu.Lock()
+	if s.fetch != nil {
+		s.mu.Unlock()
+		return nil, ErrFetchRunning
 	}
-	ctx := s.lifetime()
-	s.runTracked(ctx, func(string) error { return run(ctx) }, func(err error) {
+	s.fetch = done
+	life := s.ctx
+	s.mu.Unlock()
+	s.runTracked(life, func(string) error {
+		defer func() {
+			s.mu.Lock()
+			s.fetch = nil
+			s.mu.Unlock()
+			close(done)
+		}()
+		rctx, stop := context.WithCancel(life)
+		defer stop()
+		defer context.AfterFunc(ctx, stop)()
+		return run(rctx)
+	}, func(err error) {
 		if err != nil && !errors.Is(err, context.Canceled) {
-			if errors.Is(err, collect.ErrBusy) {
-				return
-			}
 			slog.Error("fetch failed", "err", err)
 		}
 	})
-	return nil
+	return done, nil
+}
+
+// activeFetch returns a channel that closes when the active collector run
+// ends, or nil when none is active.
+func (s *SourceService) activeFetch() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.fetch
 }
 
 // runTracked runs run in a background goroutine under the tracking every
@@ -411,33 +431,15 @@ func (s *SourceService) runTracked(ctx context.Context, run func(since string) e
 	}()
 }
 
-// startCancellable is start with a done channel and a run that also stops
-// when ctx (the caller's run) is cancelled.
-func (s *SourceService) startCancellable(ctx context.Context, run func(context.Context) error) (<-chan struct{}, error) {
-	done := make(chan struct{})
-	err := s.start(func(life context.Context) error {
-		defer close(done)
-		rctx, stop := context.WithCancel(life)
-		defer stop()
-		unhook := context.AfterFunc(ctx, stop)
-		defer unhook()
-		return run(rctx)
-	})
-	if err != nil {
-		return nil, err
-	}
-	return done, nil
-}
-
-// StartFullFetch runs a full fetch in the background for the onboarding: it
-// applies the pack defaults first, reports completion on the returned channel
-// and stops when ctx ends, so the onboarding can cancel its own run instead
-// of the service lifetime.
+// StartFullFetch runs a full fetch in the background: it applies the pack
+// defaults first, reports completion on the returned channel and stops when
+// ctx ends, so a caller can cancel its own run instead of the service
+// lifetime.
 func (s *SourceService) StartFullFetch(ctx context.Context) (<-chan struct{}, error) {
 	if err := s.ApplyPackDefaults(ctx); err != nil {
 		slog.Warn("pack defaults", "err", err)
 	}
-	return s.startCancellable(ctx, func(rctx context.Context) error {
+	return s.start(ctx, func(rctx context.Context) error {
 		p, err := s.collector.FetchAll(rctx)
 		if err == nil && !allFailed(p) {
 			_ = s.store.SetSetting(context.WithoutCancel(rctx), settingLastFullFetch, model.FormatTime(time.Now()))
@@ -486,7 +488,7 @@ func (s *SourceService) FetchPackDelta(ctx context.Context) (<-chan struct{}, er
 	if len(added) == 0 {
 		return nil, nil
 	}
-	return s.startCancellable(ctx, func(rctx context.Context) error {
+	return s.start(ctx, func(rctx context.Context) error {
 		_, err := s.collector.FetchCompanies(rctx, added...)
 		return err
 	})

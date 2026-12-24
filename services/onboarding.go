@@ -41,7 +41,8 @@ type FirstJobsStatus struct {
 // firstJobsDeps is what the orchestration needs from sources and matching;
 // tests replace it with fakes.
 type firstJobsDeps struct {
-	fetchRunning  func() bool
+	// activeFetch closes when the fetch running now ends (nil = none).
+	activeFetch   func() <-chan struct{}
 	lastFullFetch func(ctx context.Context) time.Time
 	// startFullFetch starts a full fetch; done closes when it ended.
 	startFullFetch func(ctx context.Context) (done <-chan struct{}, err error)
@@ -73,7 +74,7 @@ type OnboardingService struct {
 // their public methods only.
 func NewOnboardingService(src *SourceService, m *MatchService) *OnboardingService {
 	return &OnboardingService{poll: 500 * time.Millisecond, deps: firstJobsDeps{
-		fetchRunning: func() bool { return src.Progress().Running },
+		activeFetch: src.activeFetch,
 		lastFullFetch: func(ctx context.Context) time.Time {
 			t, _ := src.LastFullFetch(ctx)
 			return t
@@ -165,6 +166,7 @@ func (s *OnboardingService) wait(ctx context.Context, busy func() bool) error {
 	return ctx.Err()
 }
 
+// waitDone waits until done closes (nil = nothing to wait for) or ctx ends.
 func waitDone(ctx context.Context, done <-chan struct{}) error {
 	if done == nil {
 		return ctx.Err()
@@ -226,29 +228,25 @@ func (s *OnboardingService) run(ctx context.Context, topN int) {
 // fetchPhase makes sure a fetch has run for the saved profile, without ever
 // starting a second fetch next to a running one.
 func (s *OnboardingService) fetchPhase(ctx context.Context) error {
-	if s.deps.fetchRunning() {
-		s.set(func(st *FirstJobsStatus) { st.WaitingFetch = true })
-		if err := s.wait(ctx, s.deps.fetchRunning); err != nil {
-			return err
+	active := s.deps.activeFetch()
+	if active == nil {
+		if last := s.deps.lastFullFetch(ctx); !last.IsZero() && time.Since(last).Abs() < firstFetchFresh {
+			return s.fetchPackDelta(ctx)
 		}
-		return s.fetchPackDelta(ctx)
-	}
-	if last := s.deps.lastFullFetch(ctx); !last.IsZero() && time.Since(last).Abs() < firstFetchFresh {
-		return s.fetchPackDelta(ctx)
-	}
-	done, err := s.deps.startFullFetch(ctx)
-	if errors.Is(err, ErrFetchRunning) {
-		// Lost a race with the scheduler: wait for its run instead.
-		s.set(func(st *FirstJobsStatus) { st.WaitingFetch = true })
-		if err := s.wait(ctx, s.deps.fetchRunning); err != nil {
-			return err
+		done, err := s.deps.startFullFetch(ctx)
+		if !errors.Is(err, ErrFetchRunning) {
+			if err != nil {
+				return err
+			}
+			return waitDone(ctx, done)
 		}
-		return s.fetchPackDelta(ctx)
+		active = s.deps.activeFetch() // lost a race with the scheduler: wait for its run instead
 	}
-	if err != nil {
+	s.set(func(st *FirstJobsStatus) { st.WaitingFetch = true })
+	if err := waitDone(ctx, active); err != nil {
 		return err
 	}
-	return waitDone(ctx, done)
+	return s.fetchPackDelta(ctx)
 }
 
 // fetchPackDelta fetches the sources the saved profile switched on (e.g. the

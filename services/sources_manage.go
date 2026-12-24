@@ -173,38 +173,28 @@ func (s *SourceService) LastFullFetch(ctx context.Context) (time.Time, bool) {
 // injected so tests can cover ordering and error continuation without sleep
 // or network calls.
 type refreshHooks struct {
-	fetchAll      func(context.Context) error
-	waitIdle      func(context.Context)
+	fetchAll      func(context.Context) (<-chan struct{}, error)
+	activeFetch   func() <-chan struct{}
 	fetchYouthall func() error
 }
 
-// scheduleRefresh runs "fetch all -> wait idle -> Youthall". Youthall is
-// still attempted when FetchAll fails or reports a run already active; in the
-// busy case the existing run is waited for first so the two never overlap.
-// An already-running Youthall is skipped (not an error). Errors are joined
-// and returned for logging/tests; collect.Scheduler treats the pass as one
+// scheduleRefresh runs "fetch all -> wait for its end -> Youthall". Youthall
+// is still attempted when the full fetch cannot start or another run is
+// active; that run is waited for first so the two never overlap. An
+// already-running Youthall is skipped (not an error). Errors are joined and
+// returned for logging/tests; collect.Scheduler treats the pass as one
 // attempt either way, so a failure cannot cause a hot retry loop.
 func scheduleRefresh(ctx context.Context, h refreshHooks) error {
-	var errAll error
-	if h.fetchAll != nil {
-		errAll = h.fetchAll(ctx)
+	done, errAll := h.fetchAll(ctx)
+	if errors.Is(errAll, ErrFetchRunning) {
+		done, errAll = h.activeFetch(), nil
 	}
-	busy := errors.Is(errAll, ErrFetchRunning)
-	if busy {
-		errAll = nil
+	if err := waitDone(ctx, done); err != nil {
+		return errors.Join(errAll, err)
 	}
-	if h.waitIdle != nil && (errAll == nil || busy) {
-		h.waitIdle(ctx)
-	}
-	if ctx.Err() != nil {
-		return errors.Join(errAll, ctx.Err())
-	}
-	var errYT error
-	if h.fetchYouthall != nil {
-		errYT = h.fetchYouthall()
-		if errors.Is(errYT, ErrFetchRunning) {
-			errYT = nil
-		}
+	errYT := h.fetchYouthall()
+	if errors.Is(errYT, ErrFetchRunning) {
+		errYT = nil
 	}
 	return errors.Join(errAll, errYT)
 }
@@ -218,7 +208,7 @@ func (s *SourceService) newScheduler() *collect.Scheduler {
 		Now:     time.Now,
 		Hours:   s.AutoRefreshHours,
 		LastRun: s.LastFullFetch,
-		Busy:    func() bool { return s.collector.Progress().Running || s.ytRunning.Load() },
+		Busy:    func() bool { return s.activeFetch() != nil || s.ytRunning.Load() },
 		Run:     s.runScheduledRefresh,
 	})
 }
@@ -231,21 +221,4 @@ func (s *SourceService) startScheduler(ctx context.Context) {
 		defer t.Stop()
 		sch.Loop(ctx, t.C)
 	}()
-}
-
-// waitIdle blocks until the collector is no longer running.
-func (s *SourceService) waitIdle(ctx context.Context) {
-	for range 3 { // let the goroutine started by FetchAll flip Running
-		if s.collector.Progress().Running {
-			break
-		}
-		time.Sleep(time.Second)
-	}
-	for s.collector.Progress().Running {
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(2 * time.Second):
-		}
-	}
 }

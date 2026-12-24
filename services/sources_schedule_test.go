@@ -13,6 +13,47 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
+// endsLater is a fetch run that ends on its own a little later, noted in
+// events, or never.
+func endsLater(events *[]string, never bool) <-chan struct{} {
+	done := make(chan struct{})
+	if never {
+		*events = append(*events, "cancelled")
+		return done
+	}
+	go func() {
+		time.Sleep(5 * time.Millisecond)
+		*events = append(*events, "fetchEnds")
+		close(done)
+	}()
+	return done
+}
+
+// A run is active from the moment it is started, so whoever comes next waits
+// for its end instead of guessing when the collector begins.
+func TestStartClaimsTheRunAtOnce(t *testing.T) {
+	svc := NewSourceService(openWatchStore(t), nil, nil)
+	release := make(chan struct{})
+	block := func(context.Context) error { <-release; return nil }
+	done, err := svc.start(context.Background(), block)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.start(context.Background(), block); !errors.Is(err, ErrFetchRunning) {
+		t.Fatalf("second run: %v, want ErrFetchRunning", err)
+	}
+	active := svc.activeFetch()
+	if active == nil {
+		t.Fatal("a started run is not active")
+	}
+	close(release)
+	<-active
+	<-done
+	if svc.activeFetch() != nil {
+		t.Fatal("an ended run is still active")
+	}
+}
+
 func TestScheduleRefreshOrderingAndErrorContinuation(t *testing.T) {
 	errFetch := errors.New("fetch all failed")
 	errYT := errors.New("youthall failed")
@@ -27,7 +68,7 @@ func TestScheduleRefreshOrderingAndErrorContinuation(t *testing.T) {
 	}{
 		{
 			name:       "success fetch all then youthall",
-			wantEvents: []string{"fetchAll", "waitIdle", "fetchYouthall"},
+			wantEvents: []string{"fetchAll", "fetchEnds", "fetchYouthall"},
 		},
 		{
 			name:       "fetch all error still attempts youthall",
@@ -38,12 +79,12 @@ func TestScheduleRefreshOrderingAndErrorContinuation(t *testing.T) {
 		{
 			name:       "fetch all busy waits then attempts youthall",
 			fetchErr:   ErrFetchRunning,
-			wantEvents: []string{"fetchAll", "waitIdle", "fetchYouthall"},
+			wantEvents: []string{"fetchAll", "fetchEnds", "fetchYouthall"},
 		},
 		{
 			name:        "already running youthall is not an error",
 			youthallErr: ErrFetchRunning,
-			wantEvents:  []string{"fetchAll", "waitIdle", "fetchYouthall"},
+			wantEvents:  []string{"fetchAll", "fetchEnds", "fetchYouthall"},
 		},
 		{
 			name:        "both errors are reported",
@@ -56,7 +97,7 @@ func TestScheduleRefreshOrderingAndErrorContinuation(t *testing.T) {
 		{
 			name:       "cancelled context stops before youthall",
 			cancel:     true,
-			wantEvents: []string{"fetchAll", "waitIdle", "cancelled"},
+			wantEvents: []string{"fetchAll", "cancelled"},
 		},
 	}
 	for _, tc := range cases {
@@ -69,16 +110,14 @@ func TestScheduleRefreshOrderingAndErrorContinuation(t *testing.T) {
 				cancel()
 			}
 			h := refreshHooks{
-				fetchAll: func(context.Context) error {
+				fetchAll: func(context.Context) (<-chan struct{}, error) {
 					events = append(events, "fetchAll")
-					return tc.fetchErr
-				},
-				waitIdle: func(context.Context) {
-					events = append(events, "waitIdle")
-					if tc.cancel {
-						events = append(events, "cancelled")
+					if tc.fetchErr != nil {
+						return nil, tc.fetchErr
 					}
+					return endsLater(&events, tc.cancel), nil
 				},
+				activeFetch: func() <-chan struct{} { return endsLater(&events, tc.cancel) },
 				fetchYouthall: func() error {
 					events = append(events, "fetchYouthall")
 					return tc.youthallErr
