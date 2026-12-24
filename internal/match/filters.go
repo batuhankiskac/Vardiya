@@ -229,16 +229,24 @@ func abroad(j model.Job, home string) bool {
 }
 
 // timezoneRemoteRe marks remote postings phrased by time zone rather than a
-// country ("UTC+0 to +3"): open beyond one country.
-var timezoneRemoteRe = regexp.MustCompile(`\b(utc|gmt|cet|timezone)\b`)
+// country ("UTC+0 to +3"): open beyond one country. The words come from
+// model.RemoteTimezoneTerms, the same list the store's "remote" place filter
+// builds its SQL clause from, so the two sides of the rule cannot drift.
+var timezoneRemoteRe = func() *regexp.Regexp {
+	terms := model.RemoteTimezoneTerms()
+	for i, t := range terms {
+		terms[i] = regexp.QuoteMeta(t)
+	}
+	return regexp.MustCompile(`\b(` + strings.Join(terms, "|") + `)\b`)
+}()
 
 // remoteRestrictedAbroad reports a remote posting whose location names a
 // single foreign country ("Remote · India", "Remote - US"). Such roles almost
 // always require residence there, so they should not be ranked for a user
 // living elsewhere (a live autopilot run scored an India-only intern at 80).
 // home is the profile's ISO-2 country ("" = TR); the terms that make a
-// posting "open" come from model.RemoteOpenTerms (shared with the store's
-// "remote" place filter).
+// posting "open" come from model.RemoteOpenTerms and model.RemoteTimezoneTerms
+// (shared with the store's "remote" place filter).
 func remoteRestrictedAbroad(j model.Job, home string) bool {
 	home = model.HomeCountryOr(home)
 	if !abroad(j, home) {
@@ -601,7 +609,7 @@ func checkDeadline(j model.Job, now time.Time) (verdict, string) {
 	if t.IsZero() {
 		return unknown, i18n.L("match.filter.deadlineUnparsed")
 	}
-	if t.Equal(t.Truncate(24 * time.Hour)) {
+	if model.IsDateOnly(t) {
 		t = model.EndOfDay(t) // a date without a time is open for the whole day
 	}
 	if model.DeadlineIn(t, now.Location()).Before(now) {

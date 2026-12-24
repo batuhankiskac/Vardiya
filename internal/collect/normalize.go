@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/microcosm-cc/bluemonday"
 
@@ -72,10 +71,12 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 func plainField(s string) string { return textnorm.Plain(s) }
 
 // endOfDay moves a deadline that is a bare date (00:00 UTC) to the last second
-// of that day, the form extraction and the user interface store too.
+// of that day, the form extraction and the user interface store too. What
+// counts as date-only is model.IsDateOnly, the same rule match.checkDeadline
+// and programs.DetectOpen apply; anything else keeps its original string.
 func endOfDay(ts string) string {
 	t := model.ParseTime(ts)
-	if t.IsZero() || !t.Equal(t.Truncate(24*time.Hour)) {
+	if !model.IsDateOnly(t) {
 		return ts
 	}
 	return model.FormatTime(model.EndOfDay(t))

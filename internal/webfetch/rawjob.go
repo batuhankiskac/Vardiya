@@ -108,11 +108,16 @@ func employmentHint(vals []string) model.EmploymentType {
 }
 
 // reWholeDay: midnight, or the last minute without a real zone, stands for a
-// whole day.
+// whole day. It recognizes the ISO shapes schema.org JSON-LD uses; board
+// timestamps have their own recognizer (sources.reWholeDay, which also takes
+// bare dates and " UTC" words but no 23:59). The patterns stay per-domain on
+// purpose: merging them would change which strings parse on both sides. What
+// a whole-day deadline means is one rule, in model (IsDateOnly, EndOfDay).
 var reWholeDay = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[T ](00:00(:00(\.0+)?)?(Z|[+-]\d{2}:?\d{2})?|23:59(:\d{2}(\.\d+)?)?(Z|\+00:?00)?)$`)
 
 // Deadline is ldTime for the last day of a posting: such a value becomes the
-// bare date (midnight UTC), which collect.Normalize moves to the end of that day.
+// bare date (midnight UTC), which collect.Normalize moves to the end of that
+// day (model.EndOfDay via model.IsDateOnly).
 func Deadline(s string) string {
 	if m := reWholeDay.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
 		s = m[1]

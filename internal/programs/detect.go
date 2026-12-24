@@ -39,17 +39,19 @@ var applyLabels = map[string]bool{
 }
 
 // DetectOpen reads a program page and decides whether applications are open.
-// Signals in order: JSON-LD validThrough (future = open, past = closed), a
+// Signals in order: JSON-LD validThrough (future = open, past = closed; one
+// that names only a date is open through the end of that day on the user's
+// own clock, the same rule match.checkDeadline applies to job deadlines), a
 // closed phrase, an apply link or an InStock Offer. Unknown means "no signal",
 // which never flips a stored status. pageURL resolves relative apply links.
 func DetectOpen(doc, pageURL string, now time.Time) Detection {
 	for _, b := range webfetch.LDBlocks(doc) {
 		if v, ok := b["validThrough"].(string); ok && v != "" {
 			if end := model.ParseTime(webfetch.Deadline(v)); !end.IsZero() {
-				if end.Equal(end.Truncate(24 * time.Hour)) {
-					end = end.Add(24 * time.Hour) // a date is valid through that whole day
+				if model.IsDateOnly(end) {
+					end = model.EndOfDay(end) // a date is valid through that whole day
 				}
-				if end.After(now) {
+				if model.DeadlineIn(end, now.Location()).After(now) {
 					return Detection{Status: StatusOpen, ApplyURL: ldURL(b), Signal: "validThrough"}
 				}
 				return Detection{Status: StatusClosed, Signal: "validThrough geçmiş"}

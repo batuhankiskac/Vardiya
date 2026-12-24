@@ -52,6 +52,25 @@ func TestDetectOpenRelativeApplyLink(t *testing.T) {
 	}
 }
 
+// A validThrough that names only a date is open through the end of that day
+// on the user's own clock (model.DeadlineIn, the rule match.checkDeadline
+// applies to job deadlines), not until midnight UTC of the next day.
+func TestDetectOpenDateOnlyEndsOnTheDay(t *testing.T) {
+	tr := time.FixedZone("TRT", 3*3600)
+	doc := `<script type="application/ld+json">{"@type":"JobPosting","title":"x","validThrough":"2026-03-31"}</script>`
+	// Late evening of the last day in Turkey: still open.
+	now := time.Date(2026, 3, 31, 23, 30, 0, 0, tr)
+	if d := DetectOpen(doc, "https://example.com", now); d.Status != StatusOpen {
+		t.Errorf("last day 23:30 local: %+v, want open", d)
+	}
+	// The next day at 02:00 in Turkey: closed. The old add-24h rule read the
+	// date as open until 03:00 local of the next day.
+	now = time.Date(2026, 4, 1, 2, 0, 0, 0, tr)
+	if d := DetectOpen(doc, "https://example.com", now); d.Status != StatusClosed {
+		t.Errorf("next day 02:00 local: %+v, want closed", d)
+	}
+}
+
 func TestParseYouthall(t *testing.T) {
 	p, ok := ParseYouthall(fixture(t, "youthall_closed.html"), "https://www.youthall.com/tr/yetenek-programlari/aselsan-test")
 	if !ok {

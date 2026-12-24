@@ -5,6 +5,12 @@
 // Timestamps are strings in UTC "2006-01-02T15:04:05Z" form (see TimeFormat).
 // That form sorts lexicographically, which the store relies on for range
 // comparisons in SQL, and it avoids time.Time zero values leaking to the UI.
+//
+// Some domain rule tables live here as well (homeCountryTerms, Nationwide,
+// RemoteOpenTerms, RemoteTimezoneTerms, the EndOfDay deadline rule): the match
+// filters and the store's SQL clauses must apply the very same words, and model
+// is the one package both sides import without cycles. Domain packages derive
+// from these tables, never redefine them.
 package model
 
 import (
@@ -444,6 +450,20 @@ func RemoteOpenTerms(cc string) []string {
 	return out
 }
 
+// remoteTimezoneTerms are the folded words that phrase a remote posting by
+// time zone rather than by a country ("UTC+0 to +3", "GMT+2"): such a posting
+// is open beyond one country, so it never counts as restricted to a single
+// foreign one. match.remoteRestrictedAbroad builds its matcher and the
+// store's "remote" place filter builds its SQL clause from this one list, so
+// the two sides of the rule cannot drift apart.
+var remoteTimezoneTerms = []string{"utc", "gmt", "cet", "timezone"}
+
+// RemoteTimezoneTerms returns the folded time-zone words that make a remote
+// posting count as open beyond one country (see remoteTimezoneTerms).
+func RemoteTimezoneTerms() []string {
+	return append([]string(nil), remoteTimezoneTerms...)
+}
+
 // Page is offset pagination. Limit is clamped by the store.
 type Page struct {
 	Offset int `json:"offset"`
@@ -654,6 +674,15 @@ type ApplicationSummary struct {
 	ApplyURL       string `json:"applyUrl"`
 	DeadlineAt     string `json:"deadlineAt"`
 	UserState      string `json:"userState"`
+}
+
+// IsDateOnly reports whether t is a deadline that names only a date, in the
+// raw form boards and JSON-LD produce for one: midnight UTC of the named day.
+// collect.Normalize, match.checkDeadline and programs.DetectOpen all
+// recognize it here and read it as the whole day (EndOfDay); a real
+// timestamp passes through untouched.
+func IsDateOnly(t time.Time) bool {
+	return !t.IsZero() && t.Equal(t.Truncate(24*time.Hour))
 }
 
 // EndOfDay is the stored form of a deadline that names only a date: 23:59:59

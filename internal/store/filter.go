@@ -89,8 +89,10 @@ const unknownIn = PlaceUnknown + ":"
 
 // remoteOpenSQL is the clause for "remote postings open to the home
 // country": no country, the home country, or a location text naming a region
-// wider than one foreign country (model.RemoteOpenTerms). It mirrors
-// match.remoteRestrictedAbroad.
+// wider than one foreign country or phrased by time zone rather than a
+// country. It mirrors match.remoteRestrictedAbroad; both sides derive their
+// terms from model (RemoteOpenTerms, RemoteTimezoneTerms), so the two
+// cannot drift apart.
 func remoteOpenSQL(home string, args *[]any) string {
 	return "(j.remote = 'remote' AND " + openSQL(home, args) + ")"
 }
@@ -100,10 +102,19 @@ func openSQL(home string, args *[]any) string {
 	home = model.HomeCountryOr(home)
 	ors := []string{"j.country IN ('', ?)"}
 	*args = append(*args, home)
-	for _, t := range model.RemoteOpenTerms(home) {
-		// Whole words: "us" is also inside "Austria", "india" inside "Indiana".
+	// Whole words: "us" is also inside "Austria", "india" inside "Indiana".
+	termClause := func(t string) {
 		ors = append(ors, "(j.location_text LIKE ? AND ' ' || vardiya_key(j.location_text) || ' ' LIKE ?)")
 		*args = append(*args, "%"+t+"%", "% "+t+" %")
+	}
+	for _, t := range model.RemoteOpenTerms(home) {
+		termClause(t)
+	}
+	// Time-zone wording ("UTC+0 to +3") reads as open beyond one country,
+	// the same rule match.remoteRestrictedAbroad applies with these words;
+	// the list is model's, so the two sides cannot drift.
+	for _, t := range model.RemoteTimezoneTerms() {
+		termClause(t)
 	}
 	// LIKE folds ASCII case only; add the Turkish written forms for TR.
 	if home == "TR" {
