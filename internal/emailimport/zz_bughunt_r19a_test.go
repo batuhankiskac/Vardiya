@@ -3,7 +3,8 @@ package emailimport
 import (
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/speedtest"
 )
 
 func r19aCheck(t *testing.T, cases [][3]string) {
@@ -101,9 +102,6 @@ func TestBughuntR19APreheader(t *testing.T) {
 }
 
 func TestBughuntR19ALongText(t *testing.T) {
-	start := time.Now()
-	ClassifyResponse(Message{Subject: "Your application", Text: strings.Repeat("candidates who not selected cannot offer position until ", 10000)})
-	if d := time.Since(start); d > 20*time.Second {
-		t.Errorf("took %v", d)
-	}
+	m := Message{Subject: "Your application", Text: strings.Repeat("candidates who not selected cannot offer position until ", 10000)}
+	speedtest.Limit(t, 1000, func() { ClassifyResponse(m) })
 }

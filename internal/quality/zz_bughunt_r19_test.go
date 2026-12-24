@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/batuhankiskac/vardiya/internal/speedtest"
 )
 
 func r19Jobs(n int) []Job {
@@ -26,13 +28,12 @@ func r19Jobs(n int) []Job {
 // The scan runs at startup, after every fetch and before Merge answers.
 func TestBughuntR19AssessIsFast(t *testing.T) {
 	jobs := r19Jobs(2000)
-	start := time.Now()
-	for _, j := range jobs {
-		Assess(j, start)
-	}
-	if d := time.Since(start); d > 2*time.Second {
-		t.Fatalf("2000 ordinary postings took %v, want < 2s", d)
-	}
+	now := time.Now()
+	speedtest.Limit(t, 200, func() {
+		for _, j := range jobs {
+			Assess(j, now)
+		}
+	})
 }
 
 func TestBughuntR19DuplicatesMemory(t *testing.T) {
