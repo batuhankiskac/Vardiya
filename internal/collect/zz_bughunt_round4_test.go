@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -104,8 +105,8 @@ func TestBughuntCO5(t *testing.T) {
 		{"Remote Sensing Specialist", "Ankara"},
 		{"Accountant", "Ankara (no remote)"},
 	} {
-		if got := ClassifyRemote(x[0], x[1], ""); got == model.RemoteRemote {
-			t.Errorf("ClassifyRemote(%q, %q) = %s", x[0], x[1], got)
+		if got := contract.ClassifyRemote(x[0], x[1], ""); got == model.RemoteRemote {
+			t.Errorf("contract.ClassifyRemote(%q, %q) = %s", x[0], x[1], got)
 		}
 	}
 }

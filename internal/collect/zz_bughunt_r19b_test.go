@@ -3,6 +3,7 @@ package collect
 import (
 	"testing"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -29,7 +30,7 @@ func TestBughuntR19BContractTitles(t *testing.T) {
 
 func TestBughuntR19BSaoPaulo(t *testing.T) {
 	for _, in := range []string{"São Paulo, Brazil", "Sao Paulo", "Remote - São Paulo"} {
-		if city, country := ResolvePlace(in, "", ""); city != "São Paulo" || country != "BR" {
+		if city, country := contract.ResolvePlace(in, "", ""); city != "São Paulo" || country != "BR" {
 			t.Errorf("%q: %q %q", in, city, country)
 		}
 	}

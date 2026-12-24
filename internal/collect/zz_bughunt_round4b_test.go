@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 )
@@ -45,8 +46,8 @@ func TestBughuntCO4Keys(t *testing.T) {
 
 func TestBughuntCO5Remote(t *testing.T) {
 	for _, x := range [][2]string{{"Engineer", "Distributed"}, {"Engineer", "Remote - EU"}, {"Remote Sensing Analyst", "Remote"}, {"Uzaktan Destek Uzmanı", ""}} {
-		if got := ClassifyRemote(x[0], x[1], ""); got != model.RemoteRemote {
-			t.Errorf("ClassifyRemote(%q, %q) = %s, want remote", x[0], x[1], got)
+		if got := contract.ClassifyRemote(x[0], x[1], ""); got != model.RemoteRemote {
+			t.Errorf("contract.ClassifyRemote(%q, %q) = %s, want remote", x[0], x[1], got)
 		}
 	}
 }

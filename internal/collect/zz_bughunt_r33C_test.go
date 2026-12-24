@@ -3,6 +3,7 @@ package collect
 import (
 	"testing"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 )
@@ -35,7 +36,7 @@ func TestBughuntR33CPlace(t *testing.T) {
 		{"Dublin", "Dublin", "IE"},
 		{"London, Ontario or London", "London", "GB"},
 	} {
-		if city, country := ResolvePlace(c.loc, "", ""); city != c.city || country != c.country {
+		if city, country := contract.ResolvePlace(c.loc, "", ""); city != c.city || country != c.country {
 			t.Errorf("%q = %q %q, want %q %q", c.loc, city, country, c.city, c.country)
 		}
 	}

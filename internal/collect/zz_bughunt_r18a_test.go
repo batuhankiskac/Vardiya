@@ -1,6 +1,9 @@
 package collect
 
-import "testing"
+import (
+	"github.com/batuhankiskac/vardiya/internal/contract"
+	"testing"
+)
 
 // Regressions of CO-18: Georgia is a state here, and "New London" is not London.
 func TestBughuntR18APlaces(t *testing.T) {
@@ -12,7 +15,7 @@ func TestBughuntR18APlaces(t *testing.T) {
 		{"New London, CT, United States", "New London", "US"},
 		{"New Berlin, WI, United States", "New Berlin", "US"},
 	} {
-		if city, cc := ResolvePlace(c[0], "", ""); city != c[1] || cc != c[2] {
+		if city, cc := contract.ResolvePlace(c[0], "", ""); city != c[1] || cc != c[2] {
 			t.Errorf("%s: %s/%s, want %s/%s", c[0], city, cc, c[1], c[2])
 		}
 	}

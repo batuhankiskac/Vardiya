@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -100,12 +101,12 @@ func TestBughuntR10BCityAndCountryAgree(t *testing.T) {
 
 func TestBughuntR10BCityNameKeepsDottedI(t *testing.T) {
 	for _, c := range []string{"İzmit", "İskenderun", "İnegöl"} {
-		if got, _ := ResolvePlace(c, c, "TR"); got != c {
+		if got, _ := contract.ResolvePlace(c, c, "TR"); got != c {
 			t.Errorf("city %q stored as %q", c, got)
 		}
 	}
 	for in, want := range map[string]string{"KIRIKKALE": "Kırıkkale", "BALIKESİR": "Balıkesir"} {
-		if got, _ := ResolvePlace(in, in, "TR"); got != want {
+		if got, _ := contract.ResolvePlace(in, in, "TR"); got != want {
 			t.Errorf("city %q stored as %q, want %q", in, got, want)
 		}
 	}

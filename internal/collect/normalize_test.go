@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
 )
@@ -84,7 +85,7 @@ func TestClassifyRemote(t *testing.T) {
 		{"Engineer (Remote)", "Berlin", "", model.RemoteRemote},
 	}
 	for _, c := range cases {
-		if got := ClassifyRemote(c.title, c.loc, c.hint); got != c.want {
+		if got := contract.ClassifyRemote(c.title, c.loc, c.hint); got != c.want {
 			t.Errorf("%q/%q hint %q = %q, want %q", c.title, c.loc, c.hint, got, c.want)
 		}
 	}
@@ -107,7 +108,7 @@ func TestResolvePlace(t *testing.T) {
 		{"New York, NY", "", "United States", "New York", "US"},
 	}
 	for _, c := range cases {
-		city, country := ResolvePlace(c.loc, c.cityHint, c.countryHint)
+		city, country := contract.ResolvePlace(c.loc, c.cityHint, c.countryHint)
 		if city != c.city || country != c.country {
 			t.Errorf("%q (%q,%q) = (%q,%q), want (%q,%q)", c.loc, c.cityHint, c.countryHint, city, country, c.city, c.country)
 		}
@@ -132,10 +133,10 @@ func TestSanitizeHTML(t *testing.T) {
 }
 
 func TestDetectLanguage(t *testing.T) {
-	if got := DetectLanguage("Yazılım geliştirme ekibimiz için deneyimli ve takım çalışmasına yatkın bir mühendis arıyoruz"); got != "tr" {
+	if got := contract.DetectLanguage("Yazılım geliştirme ekibimiz için deneyimli ve takım çalışmasına yatkın bir mühendis arıyoruz"); got != "tr" {
 		t.Errorf("tr text = %q", got)
 	}
-	if got := DetectLanguage("We are looking for an engineer with experience in Go and the cloud"); got != "en" {
+	if got := contract.DetectLanguage("We are looking for an engineer with experience in Go and the cloud"); got != "en" {
 		t.Errorf("en text = %q", got)
 	}
 }

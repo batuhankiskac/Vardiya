@@ -12,7 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/batuhankiskac/vardiya/docs"
-	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/doctext"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -386,7 +386,7 @@ func suggestPrefs(p *profile.Profile, now time.Time) PrefSuggestion {
 	}
 	if c := strings.TrimSpace(p.Basics.City); c != "" {
 		out.Cities = append(out.Cities, c)
-		_, out.Country = collect.ResolvePlace(c, "", "")
+		_, out.Country = contract.ResolvePlace(c, "", "")
 	}
 	return out
 }

@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -902,7 +902,7 @@ func profileLang(p *profile.Profile) string {
 			sb.WriteString(" " + b.Text)
 		}
 	}
-	return collect.DetectLanguage(sb.String())
+	return contract.DetectLanguage(sb.String())
 }
 
 func countUntranslated(p *profile.Profile, lang string, want func(profile.Label) bool) int {

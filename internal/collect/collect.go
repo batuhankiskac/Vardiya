@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/sources"
@@ -364,7 +365,7 @@ func inCountries(want []string, j model.Job) bool {
 	}
 	places := strings.FieldsFunc(strings.ReplaceAll(j.LocationText, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' })
 	return len(places) > 1 && slices.ContainsFunc(places, func(p string) bool {
-		_, country := ResolvePlace(strings.TrimSpace(p), "", "")
+		_, country := contract.ResolvePlace(strings.TrimSpace(p), "", "")
 		return slices.Contains(want, country)
 	})
 }
@@ -466,7 +467,7 @@ func addPlaces(text, more, city string, has map[string]bool) string {
 	for _, p := range strings.Split(more, " / ") {
 		if k := textnorm.Key(p); !has[k] {
 			has[k] = true
-			if c, _ := ResolvePlace(p, "", ""); c == "" || c != city {
+			if c, _ := contract.ResolvePlace(p, "", ""); c == "" || c != city {
 				text += " / " + p
 			}
 		}

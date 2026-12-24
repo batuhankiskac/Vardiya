@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/store"
@@ -32,7 +32,7 @@ func TestBughuntR38DOnsiteInOtherCountry(t *testing.T) {
 		p := &profile.Profile{}
 		p.Preferences.Cities = tc.cities
 		j := model.Job{LocationText: tc.loc, Remote: model.RemoteOnsite}
-		j.City, j.Country = collect.ResolvePlace(tc.loc, "", "")
+		j.City, j.Country = contract.ResolvePlace(tc.loc, "", "")
 		if v, d := checkLocation(p, j); v != tc.want {
 			t.Errorf("wants %v, job in %q (%s): %v %q, want %v", tc.cities, tc.loc, j.Country, v, d, tc.want)
 		}

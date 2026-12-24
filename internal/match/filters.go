@@ -21,7 +21,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/batuhankiskac/vardiya/internal/collect"
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -226,10 +226,10 @@ func otherCountry(cities []string, home string, j model.Job) bool {
 // PlaceCountry returns the country of a preferred city, "" when unknown or when
 // the home country has a town of that name.
 func PlaceCountry(c, home string) string {
-	if collect.IsNamesake(c, model.HomeCountryOr(home)) {
+	if contract.IsNamesake(c, model.HomeCountryOr(home)) {
 		return ""
 	}
-	_, country := collect.ResolvePlace(c, "", "")
+	_, country := contract.ResolvePlace(c, "", "")
 	return country
 }
 
@@ -252,7 +252,7 @@ func PlaceKeys(c, home string) []string {
 // region: "Austin, Texas" does not ask for the jobs in Houston.
 func cityParts(c, home string) []string {
 	out := []string{c}
-	city, country := collect.ResolvePlace(c, "", "")
+	city, country := contract.ResolvePlace(c, "", "")
 	turkish := country == "TR" || country == "" && model.HomeCountryOr(home) == "TR"
 	if city != "" { // "Kadıköy İstanbul", "Berlin or remote"
 		out = append(out, city)
@@ -270,8 +270,8 @@ func cityParts(c, home string) []string {
 	region := !strings.ContainsAny(c, "/;|") && (!turkish || city != "" && strings.Contains(c, "("))
 	first := true
 	for _, p := range parts {
-		name, country := collect.ResolvePlace(p, "", "")
-		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && (country != "" || collect.ClassifyRemote("", p, "") != model.RemoteUnknown) {
+		name, country := contract.ResolvePlace(p, "", "")
+		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && (country != "" || contract.ClassifyRemote("", p, "") != model.RemoteUnknown) {
 			continue // "DE", the centre of any province, a country, "hibrit"
 		}
 		if first || name != "" || !region {
