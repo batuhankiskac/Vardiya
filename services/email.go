@@ -819,9 +819,10 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 	if len(matched) == 0 {
 		matched = companyTargets(resp.Mentioned, "", "", "", targets, true)
 	}
-	named := titledTargets(resp, matched)
-	if len(named) == 0 {
-		named = titledTargets(resp, longerNames(resp, hints, matched, targets))
+	// Together: "Nurse - Leeds" at the longer name goes before "Nurse" at the shorter.
+	named := titledTargets(resp, append(slices.Clone(matched), longerNames(hints, matched, targets)...))
+	if here := slices.DeleteFunc(slices.Clone(named), func(t model.ResponseTarget) bool { return !slices.Contains(matched, t) }); len(here) > 0 {
+		named = here
 	}
 	if len(named) == 1 {
 		return named[0], true, false // open or not: the log shows the job
@@ -870,16 +871,16 @@ func titledTargets(resp emailimport.Response, targets []model.ResponseTarget) []
 	return out
 }
 
-// longerNames returns the targets with the title of the mail at an employer whose
-// name goes on after the one the mail gives: jobs at "Acme" matched, but the one
-// it names was found at "Acme Teknoloji". A mail of "Acme Foods" names neither.
-func longerNames(resp emailimport.Response, hints []string, matched, targets []model.ResponseTarget) []model.ResponseTarget {
-	if len(matched) == 0 || resp.Title == "" {
+// longerNames returns the targets at an employer whose name goes on after the one
+// the mail gives: jobs at "Acme" matched, but the one it names may be found at
+// "Acme Teknoloji". A mail of "Acme Foods" names neither.
+func longerNames(hints []string, matched, targets []model.ResponseTarget) []model.ResponseTarget {
+	if len(matched) == 0 {
 		return nil
 	}
 	name := quality.CompanyName(matched[0].Company)
 	if len([]rune(name)) < 3 || slices.ContainsFunc(matched, func(t model.ResponseTarget) bool {
-		return quality.CompanyName(t.Company) != name || titleFits(resp.Title, t.Title)
+		return quality.CompanyName(t.Company) != name
 	}) || slices.ContainsFunc(hints, func(h string) bool {
 		h, _, _ = strings.Cut(h, ". ") // it may run into the next sentence
 		return strings.HasPrefix(quality.CompanyName(h), name+" ")
