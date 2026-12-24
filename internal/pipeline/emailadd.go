@@ -84,6 +84,9 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 		slug = "email-" + string(link.Site) + "-" + link.ID
 	}
 	job := collect.Normalize(model.Company{Slug: slug, Name: org, ATS: model.ATS(source)}, raw)
+	// Two shops of a chain both look for a "Nurse", and an alert knows little more:
+	// one job per posting. A copy on another site is flagged as a duplicate.
+	job.CanonicalKey += "|" + string(link.Site) + ":" + strings.ToLower(link.ID)
 	ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
 	if err != nil {
 		return res, err

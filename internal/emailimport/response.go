@@ -30,6 +30,7 @@ type Response struct {
 	Mentioned []string `json:"-"`
 	Title     string   `json:"title"`
 	Excerpt   string   `json:"excerpt"`
+	Text      string   `json:"-"` // subject and body, without quoted earlier mails
 }
 
 // normWords folds Turkish/English text and keeps only letters, digits and a
@@ -244,6 +245,16 @@ func ownText(subject, s string) string {
 	return out
 }
 
+// IsForward reports a message that passes on another one.
+func IsForward(m Message) bool {
+	if reForwarded.MatchString(m.Subject) {
+		return true
+	}
+	body := rawBody(m)
+	loc := reQuoteHead.FindStringIndex(body)
+	return loc != nil && reForwardTop.MatchString(body[:loc[0]])
+}
+
 func messageBody(m Message) string {
 	if h := reBlockquote.ReplaceAllString(m.HTML, " "); h != m.HTML {
 		cut := m
@@ -319,7 +330,7 @@ func ClassifyResponse(m Message) (Response, bool) {
 		return Response{}, false
 	}
 	body := messageBody(m)
-	full := m.Subject + "\n" + body
+	full := m.Subject + " |\n" + body // no name runs from one into the other
 	sig := signalText(m.Subject + "\n\n" + body)
 	norm := sig.norm
 	words := strings.Fields(norm)
@@ -333,7 +344,7 @@ func ClassifyResponse(m Message) (Response, bool) {
 	}
 
 	mk := func(kind ResponseKind) (Response, bool) {
-		r := Response{Kind: kind, Excerpt: excerptOf(body)}
+		r := Response{Kind: kind, Excerpt: excerptOf(body), Text: full}
 		r.Company, r.CompanyHints = companyHints(m, full)
 		r.Mentioned = mentioned(full, r.CompanyHints)
 		r.Title = titleHint(m.Subject, body)
@@ -1163,6 +1174,8 @@ var JobBoardDomains = map[string]bool{
 	"secretcv.com": true, "eleman.net": true, "yenibiris.com": true, "isinolsun.com": true,
 	"iskur.gov.tr": true, "stepstone.de": true, "stepstone.co.uk": true, "totaljobs.com": true,
 	"reed.co.uk": true, "monster.com": true, "ziprecruiter.com": true,
+	"kariyerkapisi.gov.tr": true, "usajobs.gov": true, "trac.jobs": true, "jobs.nhs.uk": true,
+	"civilservicejobs.service.gov.uk": true,
 }
 
 // SharedATSHosts serve every customer from a subdomain (acme.bamboohr.com), so

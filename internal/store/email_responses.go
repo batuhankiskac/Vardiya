@@ -73,14 +73,16 @@ func (s *Store) ListEmailResponses(ctx context.Context, limit int) ([]model.Emai
 	return out, rows.Err()
 }
 
-// ListResponseTargets returns tracked jobs a response e-mail can advance:
-// those currently in "applied" or "interview".
+// ListResponseTargets returns the jobs a response e-mail can be about: all the
+// user applied to. Only those in "applied" or "interview" can be advanced.
 func (s *Store) ListResponseTargets(ctx context.Context) ([]model.ResponseTarget, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.url, j.source,
 		j.user_state, COALESCE(c.website, ''),
 		COALESCE((SELECT MAX(h.at) FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'), '')
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
-		WHERE j.user_state IN ('applied', 'interview')
+		WHERE (j.user_state IN ('applied', 'interview', 'offer', 'rejected')
+			OR EXISTS (SELECT 1 FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'))
+			AND j.id NOT IN (SELECT job_id FROM job_merges)
 		ORDER BY j.id`)
 	if err != nil {
 		return nil, err
