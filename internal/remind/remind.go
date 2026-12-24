@@ -156,13 +156,8 @@ func tightest(leads []time.Duration, remaining time.Duration) (time.Duration, bo
 	return best, found
 }
 
-// Candidates returns every reminder due at now, before config and dedup,
-// with Turkish texts. See CandidatesIn.
-func Candidates(jobs []model.TrackedJob, now time.Time) []Candidate {
-	return CandidatesIn(jobs, now, i18n.Default)
-}
-
-// CandidatesIn is Candidates with titles and bodies in lang (keys are the same in every language).
+// CandidatesIn returns every reminder due at now, before config and dedup,
+// with titles and bodies in lang (keys are the same in every language).
 func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candidate {
 	var out []Candidate
 	byID := map[int64]model.TrackedJob{}

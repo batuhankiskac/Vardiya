@@ -36,6 +36,17 @@ func migrationFiles(t *testing.T) (versions []int, files map[int]string) {
 	return
 }
 
+// schemaVersion reads the highest applied migration straight from the DB, so
+// the migration tests observe the database state itself.
+func schemaVersion(t *testing.T, st *store.Store) int {
+	t.Helper()
+	var v int
+	if err := st.DB().QueryRow(`SELECT MAX(version) FROM schema_migrations`).Scan(&v); err != nil {
+		t.Fatalf("schema version: %v", err)
+	}
+	return v
+}
+
 // A database created by the v0.3 release (migrations 0001-0003 only) holding
 // real-looking rows must open with the current code, apply every later
 // migration, keep its data, and open again without changes.
@@ -103,7 +114,7 @@ func TestMigrationUpgradeFromV03(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open with current code: %v", err)
 	}
-	ver, _ := st.SchemaVersion(ctx)
+	ver := schemaVersion(t, st)
 	if ver != versions[len(versions)-1] {
 		t.Errorf("schema version = %d, want %d", ver, versions[len(versions)-1])
 	}
@@ -169,7 +180,7 @@ func TestMigrationUpgradeFromV03(t *testing.T) {
 	defer st2.Close()
 	var nMig2 int
 	st2.DB().QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&nMig2)
-	if v2, _ := st2.SchemaVersion(ctx); v2 != ver || nMig2 != nMig {
+	if v2 := schemaVersion(t, st2); v2 != ver || nMig2 != nMig {
 		t.Errorf("reopen changed the schema: %d/%d -> %d/%d", ver, nMig, v2, nMig2)
 	}
 	if l, _ := st2.ListJobs(ctx, model.JobFilter{States: []model.UserState{model.StateNew, model.StateSaved, model.StateApplied, model.StateInterview, model.StateHidden}}, model.Page{}); l.Total != 4 {
@@ -189,7 +200,7 @@ func TestMigrationsOnEmptyDBAreIdempotent(t *testing.T) {
 	versions, _ := migrationFiles(t)
 	st, _ := store.Open(path)
 	defer st.Close()
-	if v, _ := st.SchemaVersion(ctx); v != versions[len(versions)-1] {
+	if v := schemaVersion(t, st); v != versions[len(versions)-1] {
 		t.Errorf("version %d", v)
 	}
 }

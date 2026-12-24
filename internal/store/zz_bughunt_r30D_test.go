@@ -85,7 +85,7 @@ func TestBughuntR30DSearchAmpersand(t *testing.T) {
 			t.Fatalf("%q: %v", q, err)
 		}
 		if l.Total != want {
-			t.Errorf("search %q: %d jobs, want %d (%s)", q, l.Total, want, FTSQuery(q))
+			t.Errorf("search %q: %d jobs, want %d (%s)", q, l.Total, want, ftsQuery(q))
 		}
 	}
 }

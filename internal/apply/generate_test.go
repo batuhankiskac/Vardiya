@@ -197,12 +197,17 @@ func TestEntailStoresVerdictByHash(t *testing.T) {
 	p, _ := fixtureProfile(t)
 	f := &fakeRunner{answers: map[string]string{"apply_entail": `{"results":[{"id":"exp.atolye.b1","verdict":"partial","reason":"ölçek kaynakta yok"}]}`}}
 	g := &Generator{LLM: f, Entailment: true}
-	bs := []Bullet{{FactID: "exp.atolye.b1", Text: "Added pagination to a large Go REST service.", Generated: "x"}, {FactID: "exp.atolye.b2", Text: MasterTextForTest(p, "exp.atolye.b2")}}
+	// b2 carries its master text verbatim (fixture in validate_test.go), so
+	// Entail must skip it; b1 is an edit and must be judged.
+	bs := []Bullet{{FactID: "exp.atolye.b1", Text: "Added pagination to a large Go REST service.", Generated: "x"}, {FactID: "exp.atolye.b2", Text: "İki kişilik ekipte testleri CI hattında çalıştırdı ve süreyi 12 dakikadan 8 dakikaya indirdi."}}
 	if err := g.Entail(context.Background(), p, bs); err != nil {
 		t.Fatal(err)
 	}
 	if bs[0].Entail == nil || bs[0].Entail.Verdict != "partial" || bs[1].Entail != nil {
 		t.Fatalf("entail: %+v / %+v", bs[0].Entail, bs[1].Entail)
+	}
+	if strings.Contains(f.users["apply_entail"], "exp.atolye.b2") {
+		t.Errorf("a bullet identical to its master text must not be sent to entailment:\n%s", f.users["apply_entail"])
 	}
 	lx := NewLexicon(p)
 	if fl := BulletFlags(p, lx, bs[0]); !strings.Contains(kinds(fl), "entail") {

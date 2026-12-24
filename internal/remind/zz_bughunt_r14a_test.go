@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
@@ -19,7 +20,7 @@ func TestBughuntR14ATodayAfterQuietHours(t *testing.T) {
 		if DefaultConfig().InQuiet(now) {
 			continue
 		}
-		if len(Candidates(jobs, now)) > 0 {
+		if len(CandidatesIn(jobs, now, i18n.Default)) > 0 {
 			most = max(most, TodayCount(jobs, now, DefaultConfig()))
 		}
 	}

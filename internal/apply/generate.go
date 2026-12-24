@@ -125,12 +125,6 @@ func FactIndex(p *profile.Profile) (map[string]FactInfo, []string) {
 	return m, order
 }
 
-// MasterText is the master profile text of a bullet fact ("" if unknown).
-func MasterText(p *profile.Profile, id string) string {
-	idx, _ := FactIndex(p)
-	return idx[id].Text
-}
-
 // ---- job text --------------------------------------------------------
 
 // jobPrompt renders the posting for a prompt.

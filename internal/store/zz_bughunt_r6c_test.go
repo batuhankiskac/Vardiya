@@ -30,7 +30,7 @@ func TestBughuntR6cSearchCpp(t *testing.T) {
 		}
 		for _, it := range r.Items {
 			if it.Title == "Cashier" {
-				t.Errorf("search %q returns Cashier (total %d, match %q)", q, r.Total, FTSQuery(q))
+				t.Errorf("search %q returns Cashier (total %d, match %q)", q, r.Total, ftsQuery(q))
 			}
 		}
 	}

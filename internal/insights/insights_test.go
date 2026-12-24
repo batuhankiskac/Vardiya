@@ -345,7 +345,11 @@ func TestPlanLifecycle(t *testing.T) {
 	if _, err := e.GeneratePlan(ctx, "Kubernetes", 7, nil, false); err != nil || f.calls != 1 {
 		t.Fatalf("cache: calls=%d err=%v", f.calls, err)
 	}
-	if list, _ := e.ListPlans(ctx); len(list) != 0 {
+	list, err := e.ListPlans(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 0 {
 		t.Errorf("unsaved suggestions are not listed: %v", list)
 	}
 	if _, err := e.SetSaved(ctx, "kubernetes", true); err != nil {
@@ -357,7 +361,10 @@ func TestPlanLifecycle(t *testing.T) {
 	if _, err := e.SetTaskDone(ctx, "kubernetes", "w9t9", true); err == nil {
 		t.Error("unknown task id must fail")
 	}
-	got, _ := e.GetPlan(ctx, "kubernetes")
+	got, err := e.GetPlan(ctx, "kubernetes")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !got.Saved || len(got.Done) != 1 || got.Done[0] != "w1t2" {
 		t.Fatalf("progress = %+v", got)
 	}
@@ -366,11 +373,21 @@ func TestPlanLifecycle(t *testing.T) {
 	if err != nil || !again.Saved || len(again.Done) != 0 || f.calls != 2 {
 		t.Fatalf("regenerate: %+v err=%v calls=%d", again, err, f.calls)
 	}
-	if list, _ := e.ListPlans(ctx); len(list) != 1 {
+	list, err = e.ListPlans(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 {
 		t.Errorf("saved list = %v", list)
 	}
-	e.SetSaved(ctx, "kubernetes", false)
-	if p, _ := e.GetPlan(ctx, "kubernetes"); p != nil {
+	if _, err := e.SetSaved(ctx, "kubernetes", false); err != nil {
+		t.Fatal(err)
+	}
+	p, err = e.GetPlan(ctx, "kubernetes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p != nil {
 		t.Error("unsaving deletes the plan")
 	}
 }

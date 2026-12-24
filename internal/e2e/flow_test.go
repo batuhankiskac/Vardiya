@@ -325,7 +325,7 @@ func checkBackupRoundTrip(t *testing.T, w *world, jobID int64) {
 		t.Errorf("profile not restored: %v", err)
 	}
 	// The restored copy keeps working: a fetch against it needs no migration.
-	if v, _ := st2.SchemaVersion(ctx); v == 0 {
+	if v := schemaVersion(t, st2); v == 0 {
 		t.Error("schema version missing")
 	}
 	_ = pipeline.KindExtract

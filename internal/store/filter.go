@@ -32,12 +32,12 @@ const (
 	dimRoles     = "roles"
 )
 
-// FTSQuery turns free user text into a safe FTS5 MATCH expression: every
+// ftsQuery turns free user text into a safe FTS5 MATCH expression: every
 // word is folded, quoted (so FTS operators in user input are inert) and
 // prefix-matched; words are ANDed. Letters joined by "&" ("H&M", "R&D") are
 // one phrase: apart they would match nearly every posting. Returns "" when
 // there is nothing to match.
-func FTSQuery(q string) string {
+func ftsQuery(q string) string {
 	var parts []string
 	for _, w := range strings.Fields(q) {
 		words := strings.Fields(textnorm.Key(w))
@@ -328,7 +328,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE "+word+"(instr(title, ?) > 0 OR instr(company, ?) > 0 OR instr(description_text, ?) > 0))")
 		args = append(args, w, w, w)
 	}
-	if q := FTSQuery(words); q != "" {
+	if q := ftsQuery(words); q != "" {
 		where = append(where, "j.id IN (SELECT rowid FROM jobs_fts WHERE jobs_fts MATCH ?)")
 		args = append(args, q)
 	}

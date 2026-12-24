@@ -12,5 +12,3 @@ func modelJob(required ...string) model.Job {
 func profileAnswer(id, q, a string) profile.Answer {
 	return profile.Answer{ID: id, Question: q, Answer: a}
 }
-
-func MasterTextForTest(p *profile.Profile, id string) string { return MasterText(p, id) }

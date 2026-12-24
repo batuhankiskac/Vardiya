@@ -38,9 +38,12 @@ func TestMigrationsIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		v, err := s.SchemaVersion(ctx)
-		if err != nil || v != KnownSchemaVersion() {
-			t.Fatalf("version = %d, %v", v, err)
+		var v int
+		if err := s.DB().QueryRowContext(ctx, `SELECT MAX(version) FROM schema_migrations`).Scan(&v); err != nil {
+			t.Fatal(err)
+		}
+		if v != KnownSchemaVersion() {
+			t.Fatalf("version = %d", v)
 		}
 		s.Close()
 	}
@@ -286,8 +289,8 @@ func TestFTSQuery(t *testing.T) {
 		`a"b OR`:           `"a"* "b"* "or"*`,
 	}
 	for in, want := range cases {
-		if got := FTSQuery(in); got != want {
-			t.Errorf("FTSQuery(%q) = %q, want %q", in, got, want)
+		if got := ftsQuery(in); got != want {
+			t.Errorf("ftsQuery(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
