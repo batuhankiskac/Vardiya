@@ -101,6 +101,9 @@ type Notice struct {
 	Key   string
 	Title string
 	Body  string
+	// JobID and Days (the milestone) are set on follow-up notices.
+	JobID int64
+	Days  int
 }
 
 // Due returns the notices due at now: deadlines within DeadlineWindow (not yet

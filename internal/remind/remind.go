@@ -222,18 +222,10 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		})
 	}
 	for _, n := range tracker.FollowUpNotices(jobs, now) {
-		id, ok := JobIDFromKey(n.Key)
-		if !ok {
-			continue
-		}
-		j := byID[id]
-		title, body := n.Title, n.Body
-		// The key ends with the milestone in days ("followup:<id>:<appliedAt>:<days>").
-		if days, err := strconv.Atoi(n.Key[strings.LastIndex(n.Key, ":")+1:]); err == nil {
-			title = i18n.T(lang, "remind.followUp.title", days)
-			body = i18n.T(lang, "remind.followUp.body", j.Company, j.Title, days)
-		}
-		out = append(out, Candidate{Key: n.Key, Kind: KindFollowUp, JobID: id, Title: title, Body: body, State: j.State, JobTitle: j.Title})
+		j := byID[n.JobID]
+		title := i18n.T(lang, "remind.followUp.title", n.Days)
+		body := i18n.T(lang, "remind.followUp.body", j.Company, j.Title, n.Days)
+		out = append(out, Candidate{Key: n.Key, Kind: KindFollowUp, JobID: n.JobID, Title: title, Body: body, State: j.State, JobTitle: j.Title})
 	}
 	return out
 }
@@ -246,8 +238,8 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 func JobIDFromKey(key string) (id int64, ok bool) {
 	var rest string
 	switch {
-	case strings.HasPrefix(key, "followup:"):
-		rest = key[len("followup:"):]
+	case strings.HasPrefix(key, model.NoticeFollowUpPrefix):
+		rest = key[len(model.NoticeFollowUpPrefix):]
 	case strings.HasPrefix(key, "remind:"):
 		rest = key[len("remind:"):]
 		// The kind segment is lowercase letters (deadline, interview).

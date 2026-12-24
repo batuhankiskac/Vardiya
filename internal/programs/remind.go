@@ -69,7 +69,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 		state := w.StateAt(now)
 		if state == StateOpen && !open.IsZero() && !openedSince(it.Tracking, open.AddDate(0, -6, 0)) {
 			out = append(out, tracker.Notice{
-				Key:   fmt.Sprintf("program:open:%d:%s", it.Program.ID, w.Open),
+				Key:   fmt.Sprintf(model.NoticeProgramOpenPrefix+"%d:%s", it.Program.ID, w.Open),
 				Title: i18n.L("programs.openedTitle"),
 				Body:  i18n.L("programs.theApplicationPeriodMayHave", label, est),
 			})

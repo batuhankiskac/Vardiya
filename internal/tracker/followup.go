@@ -49,10 +49,12 @@ func FollowUpNotices(jobs []model.TrackedJob, now time.Time) []Notice {
 			continue
 		}
 		out = append(out, Notice{
-			Key:   fmt.Sprintf("followup:%d:%s:%d", j.ID, j.AppliedAt, milestone),
+			Key:   fmt.Sprintf(model.NoticeFollowUpPrefix+"%d:%s:%d", j.ID, j.AppliedAt, milestone),
 			Title: i18n.L("remind.followUp.title", milestone),
 			Body: i18n.L("remind.followUp.body",
 				j.Company, j.Title, milestone),
+			JobID: j.ID,
+			Days:  milestone,
 		})
 	}
 	return out
