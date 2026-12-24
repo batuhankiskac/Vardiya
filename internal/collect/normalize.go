@@ -168,6 +168,9 @@ func ClassifyEmployment(title string, hint model.EmploymentType) model.Employmen
 	return model.EmploymentUnknown
 }
 
+// technicalWork: the occupations with the level "staff".
+const technicalWork = `(engineer|developer|scientist|architect|designer|researcher|programmer)`
+
 var reSeniority = []struct {
 	re    *regexp.Regexp
 	value string
@@ -178,11 +181,12 @@ var reSeniority = []struct {
 	// Values are the closed set intern|junior|mid|senior|lead|manager|director
 	// (pipeline.SeniorityLevels, profile.SeniorityLevels). Staff/principal
 	// individual contributors count as senior; outside the technical ladder
-	// "staff" is no level ("Staff Nurse", "Kitchen Staff", "Staff Accountant").
+	// "staff" is no level ("Staff Nurse", "Kitchen Staff", "Staff Accountant"); in it
+	// the word stands anywhere ("Staff+ Engineer", "Software Engineer, Staff").
 	{regexp.MustCompile(`\b(director|direktor\w*|head of|vp|vice president|chief|genel mudur\w*|cxo|ceo|cfo|cto|coo)\b`), "director"},
 	{regexp.MustCompile(`\b(manager|mudur\w*|yonetici|yoneticisi|sef|sefi|supervisor|amir\w*)\b`), "manager"},
 	{regexp.MustCompile(`\b(lead|tech lead|team lead|takim lideri|ekip lideri|ustabasi)\b`), "lead"},
-	{regexp.MustCompile(`\b(principal|distinguished|fellow|staff ([\w/+#.-]+ ){0,3}(engineer|developer|scientist|architect|designer|researcher|programmer)|senior|sr|kidemli|iii|iv)\b`), "senior"},
+	{regexp.MustCompile(`\b(principal|distinguished|fellow|staff\b.*\b` + technicalWork + `|` + technicalWork + `\b.*\bstaff|senior|sr|kidemli|iii|iv)\b`), "senior"},
 	{regexp.MustCompile(`\b(mid|mid-level|intermediate|ii)\b`), "mid"},
 	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|associate|uzman yardimcisi|i)\b`), "junior"},
 }
@@ -413,6 +417,18 @@ var namesakes = map[string]string{
 	"geneva, il": "US", "geneva, ny": "US", "london, on": "CA", "manchester, ct": "US", "manchester, nh": "US",
 	"melbourne, fl": "US", "paris, tx": "US", "rome, ga": "US", "rome, ny": "US", "valencia, ca": "US",
 	"vancouver, wa": "US", "vienna, va": "US",
+}
+
+// IsNamesake reports whether a town of country cc has the name of the known
+// city: for somebody in the US "Manchester" may be the one in New Hampshire.
+func IsNamesake(city, cc string) bool {
+	k := textnorm.Fold(strings.TrimSpace(city)) + ","
+	for n, country := range namesakes {
+		if country == cc && strings.HasPrefix(n, k) {
+			return true
+		}
+	}
+	return false
 }
 
 // rePlacePrefix: words before a city that are no part of its name.

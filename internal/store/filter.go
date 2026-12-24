@@ -166,7 +166,7 @@ func (s *Store) withHome(f model.JobFilter) model.JobFilter {
 			places = append(places, textnorm.Key(p))
 			places = append(places, s.PlaceKeys(p, f.HomeCountry)...)
 			if s.PlaceCountry != nil {
-				countries = append(countries, unknownIn+s.PlaceCountry(p))
+				countries = append(countries, unknownIn+s.PlaceCountry(p, f.HomeCountry))
 			}
 		}
 		// Without a city, a country none of the places is in excludes a posting.
@@ -250,7 +250,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		}
 	}
 	if len(f.Places) > 0 {
-		var ors []string
+		var ors, names []string
 		for _, p := range f.Places {
 			if p == PlaceRemote {
 				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
@@ -267,10 +267,13 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 				ors = append(ors, "(j.remote <> 'remote' AND (j.city = '' AND "+open+" OR "+all[0]+" AND j.country IN ('', ?)))")
 				continue
 			}
+			names = append(names, textnorm.Key(p))
+		}
+		if len(names) > 0 {
 			// Folded whole words, as in match.checkLocation: "Istanbul" finds
 			// "İstanbul" and "Van" does not find "Vancouver".
-			ors = append(ors, "instr(' ' || vardiya_key(j.city || ' ' || j.location_text) || ' ', ?) > 0")
-			args = append(args, " "+textnorm.Key(p)+" ")
+			ors = append(ors, "vardiya_names(j.city || ' ' || j.location_text, ?)")
+			args = append(args, strings.Join(names, "|"))
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")
 	}

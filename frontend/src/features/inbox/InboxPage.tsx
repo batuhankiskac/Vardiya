@@ -244,9 +244,17 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   const toggleIn = (key: "levels" | "places", value: string) => {
     keepJump();
+    const fits = fitRef.current;
     setFilter((f) => {
       const cur = (f[key] ?? []) as string[];
-      return { ...f, [key]: cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value] } as model.JobFilter;
+      let next = cur.includes(value) ? cur.filter((v) => v !== value) : [...cur, value];
+      if (key === "places" && (fits || cur.includes("unknown"))) {
+        // "unknown" has no chip: it comes and goes with the cities. Left alone it
+        // would show nothing but the postings without a city.
+        const cities = next.filter((v) => v !== "unknown" && v !== "remote");
+        next = [...cities, ...(cities.length ? ["unknown"] : []), ...next.filter((v) => v === "remote")];
+      }
+      return { ...f, [key]: next } as model.JobFilter;
     });
   };
 

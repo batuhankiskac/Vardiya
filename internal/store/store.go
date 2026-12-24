@@ -41,7 +41,7 @@ type Store struct {
 	// carry (match.PlaceKeys, set by main; nil in tests: the name as written).
 	PlaceKeys func(place, home string) []string
 	// PlaceCountry returns the country of a place, "" when unknown (match.PlaceCountry).
-	PlaceCountry func(place string) string
+	PlaceCountry func(place, home string) string
 }
 
 func init() {
@@ -67,6 +67,19 @@ func init() {
 			return "", nil
 		})
 	}
+	// vardiya_names(text, places) is 1 when the text has one of the folded places,
+	// separated by "|", as whole words. It folds the text once for all of them.
+	sqlite.MustRegisterDeterministicScalarFunction("vardiya_names", 2, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		text, _ := args[0].(string)
+		places, _ := args[1].(string)
+		text = " " + textnorm.Key(text) + " "
+		for p := range strings.SplitSeq(places, "|") {
+			if p != "" && strings.Contains(text, " "+p+" ") {
+				return int64(1), nil
+			}
+		}
+		return int64(0), nil
+	})
 }
 
 // URIPath escapes a file path for a SQLite "file:" URI.

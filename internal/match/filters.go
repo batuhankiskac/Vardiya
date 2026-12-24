@@ -203,7 +203,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	if j.Remote == model.RemoteRemote {
 		return fail, i18n.L("match.filter.remoteAbroad", j.Country)
 	}
-	if j.City == "" && otherCountry(cities, j) {
+	if j.City == "" && otherCountry(cities, p.Basics.Country, j) {
 		return fail, i18n.L("match.filter.cityFail", cmp.Or(j.LocationText, j.Country))
 	}
 	if j.City == "" || slices.Contains(model.Nationwide, textnorm.Key(j.City)) && !abroad(j, p.Basics.Country) {
@@ -214,17 +214,21 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 
 // otherCountry reports a posting in a country none of the wanted cities is in:
 // its own city ("Stuttgart, Germany") need not be a known one then.
-func otherCountry(cities []string, j model.Job) bool {
+func otherCountry(cities []string, home string, j model.Job) bool {
 	for _, c := range cities {
-		if country := PlaceCountry(c); country == "" || !remoteRestrictedAbroad(j, country) {
+		if country := PlaceCountry(c, home); country == "" || !remoteRestrictedAbroad(j, country) {
 			return false
 		}
 	}
 	return true
 }
 
-// PlaceCountry returns the country of a preferred city, "" when unknown.
-func PlaceCountry(c string) string {
+// PlaceCountry returns the country of a preferred city, "" when unknown or when
+// the home country has a town of that name.
+func PlaceCountry(c, home string) string {
+	if collect.IsNamesake(c, model.HomeCountryOr(home)) {
+		return ""
+	}
 	_, country := collect.ResolvePlace(c, "", "")
 	return country
 }
