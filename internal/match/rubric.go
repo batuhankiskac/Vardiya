@@ -265,7 +265,10 @@ func buildRows(r rubricResult, valid map[string]bool) []model.RubricRow {
 		}
 		seen := map[string]bool{}
 		for _, id := range q.FactIDs {
-			id = strings.Trim(id, "[] ") // copied with the brackets of the prompt
+			// Copied with the brackets of the prompt. The cutset is narrower
+			// than profile.CopiedFactID's ("[] " vs "[] \t\n", used by apply and
+			// interview); unifying them would change which copied IDs validate.
+			id = strings.Trim(id, "[] ")
 			if valid[id] && !seen[id] {
 				seen[id] = true
 				row.FactIDs = append(row.FactIDs, id)

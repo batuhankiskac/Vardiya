@@ -11,6 +11,8 @@ import (
 )
 
 // bulletSuffix is the ".bN" tail of a bullet ID; trimming it gives the item.
+// The tail format is assigned by profile's normBullets ("<item>.b<N>"), the
+// single owner of the fact-ID format (see profile.CopiedFactID).
 var bulletSuffix = regexp.MustCompile(`\.b\d+$`)
 
 // parentID returns the item ID of a bullet ID ("proj.x.b2" -> "proj.x"),

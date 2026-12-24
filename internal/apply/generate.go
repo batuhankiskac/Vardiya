@@ -20,12 +20,11 @@ import (
 )
 
 // Prompt versions are part of the LLM cache key: bump one when its prompt or
-// schema changes.
+// schema changes. AnswersVersion lives in answers.go next to its prompt.
 const (
 	SelectVersion   = "apply-select-v2"
 	RephraseVersion = "apply-rephrase-v2"
 	LetterVersion   = "apply-letter-v2"
-	AnswersVersion  = "apply-answers-v2"
 	EntailVersion   = "apply-entail-v1"
 )
 
@@ -195,7 +194,7 @@ func NormalizeSelection(p *profile.Profile, factIDs, skills []string) Selection 
 	perItem := map[string]int{}
 	total := 0
 	for _, id := range factIDs {
-		id = factID(id)
+		id = profile.CopiedFactID(id)
 		if id == "" || seen[id] {
 			continue
 		}
@@ -219,7 +218,7 @@ func NormalizeSelection(p *profile.Profile, factIDs, skills []string) Selection 
 	}
 	seenSkill := map[string]bool{}
 	for _, id := range skills {
-		id = factID(id)
+		id = profile.CopiedFactID(id)
 		if seenSkill[id] {
 			continue
 		}
@@ -359,7 +358,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 			got := map[string]bool{}
 			for _, b := range r.Bullets {
 				if strings.TrimSpace(b.Text) != "" {
-					got[factID(b.FactID)] = true
+					got[profile.CopiedFactID(b.FactID)] = true
 				}
 			}
 			var missing []string
@@ -382,7 +381,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 			return nil, err
 		}
 		for _, b := range r.Bullets {
-			b.FactID = factID(b.FactID)
+			b.FactID = profile.CopiedFactID(b.FactID)
 			if _, ok := idx[b.FactID]; ok && rewritten[b.FactID] == "" {
 				rewritten[b.FactID] = cleanLine(b.Text)
 			}
@@ -404,9 +403,6 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 	}
 	return out, nil
 }
-
-// factID cleans an id the model copied together with the prompt's brackets.
-func factID(s string) string { return strings.Trim(s, "[] \t\n") }
 
 // noBold drops the Markdown bold marks some models put around names and numbers:
 // the CV and the letter are plain text.
@@ -482,7 +478,7 @@ func (g *Generator) Entail(ctx context.Context, p *profile.Profile, bullets []Bu
 		return err
 	}
 	for _, v := range r.Results {
-		if i, ok := pos[factID(v.ID)]; ok {
+		if i, ok := pos[profile.CopiedFactID(v.ID)]; ok {
 			bullets[i].Entail = &Entailment{Hash: TextHash(bullets[i].Text), Verdict: v.Verdict, Reason: strings.TrimSpace(v.Reason)}
 		}
 	}
@@ -642,7 +638,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 	l := Letter{Text: strings.TrimSpace(noBold(r.Text)), FactIDs: []string{}, Note: note}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
-		id = factID(id)
+		id = profile.CopiedFactID(id)
 		if valid[id] && !seen[id] {
 			seen[id] = true
 			l.FactIDs = append(l.FactIDs, id)

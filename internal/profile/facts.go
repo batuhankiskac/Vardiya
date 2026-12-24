@@ -112,6 +112,13 @@ func FactIDs(p *Profile) map[string]bool {
 	return m
 }
 
+// CopiedFactID returns the fact ID inside a string the model copied from a
+// prompt: PromptText renders every fact as "[id] text" and models echo the
+// brackets back, so consumers trim them before validating against FactIDs.
+// The ID format itself (<prefix>.<slug>, bullets "<item>.bN") is assigned in
+// normalize.go; this helper, PromptText and normBullets must change together.
+func CopiedFactID(s string) string { return strings.Trim(s, "[] \t\n") }
+
 // factWord gives a word of a fact text: the Turkish one or the message of key.
 type factWord func(tr, key string) string
 

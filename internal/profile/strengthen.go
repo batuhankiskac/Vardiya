@@ -18,7 +18,8 @@ import (
 // profile as the bullet's Evidence, so the fabrication validator can ground
 // the new numbers later.
 
-// Versions are part of the LLM cache keys.
+// Versions are part of the LLM cache keys: bump one when its prompt
+// (questionsSystem, strengthenSystem below) or schema changes.
 const (
 	QuestionsVersion  = "strengthen-questions-v2"
 	StrengthenVersion = "strengthen-v2"

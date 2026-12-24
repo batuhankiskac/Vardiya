@@ -269,6 +269,15 @@ func (p *Pipeline) extractOnce(ctx context.Context, queueID, jobID int64, check 
 // EnqueueExtraction queues extraction for the given jobs, skipping ones
 // already queued. A finished one is read again: the cache answers unless its
 // text changed. It returns how many were queued.
+//
+// The force parameter is intentionally unread: re-queueing a finished job is
+// unconditional here because store.Enqueue owns that reset ("a done or failed
+// key is reset to pending"), and the force that genuinely changes behavior
+// lives one level up, in store.ExtractionTargets (EnqueueFiltered's selection
+// step). The parameter stays in the signature for the callers that still pass
+// it — services.PipelineService.ExtractJobs (a wails binding that cannot be
+// regenerated) and autopilot.Extractor. TestR18CFailedRereadKeepsDone locks
+// this contract: force=false still re-queues a done job.
 func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, priority int) (int, error) {
 	if len(ids) == 0 {
 		return 0, nil

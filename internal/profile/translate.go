@@ -11,7 +11,8 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/llm"
 )
 
-// TranslateVersion is part of the LLM cache key of the label translation task.
+// TranslateVersion is part of the LLM cache key of the label translation task:
+// bump it when labelSystem or labelSchema below changes.
 const TranslateVersion = "labels-v2"
 
 // LabelProposal is one proposed translation of a label, shown to the user for

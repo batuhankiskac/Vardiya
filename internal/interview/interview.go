@@ -33,7 +33,8 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
-// Prompt versions are part of the LLM cache key.
+// Prompt versions are part of the LLM cache key: bump one when its prompt
+// (questionsSystem, feedbackSystem below) or schema changes.
 const (
 	QuestionsVersion = "interview-questions-v3"
 	FeedbackVersion  = "interview-feedback-v3"
@@ -359,7 +360,7 @@ func validator(idx map[string]string, allowedAsk map[string]bool, stated ...grou
 				return fmt.Errorf("question %d: empty text", i+1)
 			}
 			for _, id := range q.FactIDs {
-				if _, ok := idx[cleanID(id)]; !ok {
+				if _, ok := idx[profile.CopiedFactID(id)]; !ok {
 					return fmt.Errorf("question %d cites unknown fact ID %q: use only IDs from the candidate profile", i+1, id)
 				}
 			}
@@ -395,14 +396,11 @@ func validator(idx map[string]string, allowedAsk map[string]bool, stated ...grou
 	}
 }
 
-// cleanID drops the brackets of the prompt around a copied fact ID.
-func cleanID(s string) string { return strings.Trim(s, "[] \t\n") }
-
 func dedupe(in []string) []string {
 	seen := map[string]bool{}
 	out := []string{}
 	for _, s := range in {
-		s = cleanID(s)
+		s = profile.CopiedFactID(s)
 		if s != "" && !seen[s] {
 			seen[s] = true
 			out = append(out, s)

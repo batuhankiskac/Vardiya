@@ -429,6 +429,10 @@ func availabilityAnswer(p *profile.Profile, j model.Job, lang string, now time.T
 	return s
 }
 
+// AnswersVersion is part of the LLM cache key: bump it when answersSystem or
+// answersSchema below changes (a stale version serves stale cached answers).
+const AnswersVersion = "apply-answers-v2"
+
 var answersSchema = json.RawMessage(`{
  "type":"object","additionalProperties":false,
  "required":["answers"],
@@ -502,7 +506,7 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 			out[i].Text, out[i].Source = text, SourceGenerated
 			out[i].Note = ""
 			for _, id := range a.FactIDs {
-				if id = factID(id); valid[id] {
+				if id = profile.CopiedFactID(id); valid[id] {
 					out[i].FactIDs = append(out[i].FactIDs, id)
 				}
 			}

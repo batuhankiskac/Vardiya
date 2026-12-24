@@ -88,7 +88,8 @@ func (e *Engine) PlainText(ctx context.Context, jobID int64) (string, error) {
 
 // ---- LinkedIn --------------------------------------------------------
 
-// LinkedInVersion is part of the LLM cache key.
+// LinkedInVersion is part of the LLM cache key: bump it when linkedinSystem
+// or the LinkedIn schema below changes.
 const LinkedInVersion = "apply-linkedin-v2"
 
 // Limits of the LinkedIn profile fields we suggest for.
@@ -181,7 +182,7 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 	out := LinkedInResult{Lang: lang, Headline: strings.TrimSpace(noBold(r.Headline)), About: strings.TrimSpace(noBold(r.About)), FactIDs: []string{}}
 	seen := map[string]bool{}
 	for _, id := range r.FactIDs {
-		id = factID(id)
+		id = profile.CopiedFactID(id)
 		if valid[id] && !seen[id] {
 			seen[id] = true
 			out.FactIDs = append(out.FactIDs, id)

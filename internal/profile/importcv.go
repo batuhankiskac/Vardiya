@@ -16,7 +16,8 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
-// ImportVersion is part of the LLM cache key of the CV import task.
+// ImportVersion is part of the LLM cache key of the CV import task: bump it
+// when importSystem or the import schema below changes.
 const ImportVersion = "cvimport-v2"
 
 // maxCVChars bounds the pasted CV text sent to the model.
