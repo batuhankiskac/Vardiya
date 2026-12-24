@@ -72,6 +72,9 @@ const settingWatchSince = "watch.pending_since"
 // watchRetryEvery is how often late watchlist notifications are tried again.
 const watchRetryEvery = 5 * time.Minute
 
+// watchNoticeFor is how long a new posting of a watched employer is still announced.
+const watchNoticeFor = 14 * 24 * time.Hour
+
 // NewSourceService binds the service to a store and collector.
 func NewSourceService(st *store.Store, c *collect.Collector, yt *youthall.Crawler) *SourceService {
 	s := &SourceService{store: st, collector: c, youthall: yt, ctx: context.Background()}
@@ -215,7 +218,8 @@ func (s *SourceService) notifyWatchedJobs(ctx context.Context, since string) {
 	}
 	s.watchMu.Lock()
 	defer s.watchMu.Unlock()
-	since = s.keepWatchSince(ctx, since)
+	// Notifications that did not work for months must not announce old postings once they do.
+	since = max(s.keepWatchSince(ctx, since), model.FormatTime(model.ParseTime(since).Add(-watchNoticeFor)))
 	if s.Quiet != nil && s.Quiet() {
 		return
 	}
@@ -306,7 +310,7 @@ func (s *SourceService) retryWatched(ctx context.Context) {
 		return // the run sends them when it ends
 	}
 	if v, err := s.store.GetSetting(ctx, settingWatchSince); err == nil && v != "" {
-		s.notifyWatchedJobs(ctx, v)
+		s.notifyWatchedJobs(ctx, model.FormatTime(time.Now()))
 	}
 }
 

@@ -192,7 +192,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		hay = textnorm.Key(j.City) // corrected
 	}
 	for _, c := range cities {
-		for _, part := range cityParts(c) {
+		for _, part := range cityParts(c, p.Basics.Country) {
 			for _, k := range cityNames(textnorm.Key(part)) {
 				if k != "" && strings.Contains(" "+hay+" ", " "+k+" ") {
 					return pass, ""
@@ -208,19 +208,34 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 
 // cityParts returns a preferred city and, when it is written like an address
 // ("Kadıköy / İstanbul", "İzmir, Türkiye", as CVs do), the places it names
-// without the country.
-func cityParts(c string) []string {
+// without the country. A Turkish address ends with the city, others with the
+// region: "Austin, Texas" does not ask for the jobs in Houston.
+func cityParts(c, home string) []string {
 	out := []string{c}
-	parts := strings.FieldsFunc(c, func(r rune) bool { return strings.ContainsRune(",/()|", r) })
+	city, country := collect.ResolvePlace(c, "", "")
+	turkish := country == "TR" || country == "" && model.HomeCountryOr(home) == "TR"
+	if city != "" { // "Kadıköy İstanbul", "Berlin or remote"
+		out = append(out, city)
+	}
+	seps := ",/()|;"
+	if turkish {
+		seps += "-–"
+	}
+	parts := strings.FieldsFunc(c, func(r rune) bool { return strings.ContainsRune(seps, r) })
 	if len(parts) < 2 {
 		return out
 	}
+	region := !strings.Contains(c, "/") && (city != "" || !turkish) // what follows the city by a comma
+	first := true
 	for _, p := range parts {
-		city, country := collect.ResolvePlace(p, "", "")
-		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || city == "" && country != "" {
+		name, country := collect.ResolvePlace(p, "", "")
+		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && country != "" {
 			continue // "DE", the centre of any province, a country
 		}
-		out = append(out, p)
+		if first || name != "" || !region {
+			out = append(out, p)
+		}
+		first = false
 	}
 	return out
 }

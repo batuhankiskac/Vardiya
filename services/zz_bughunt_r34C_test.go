@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -12,7 +13,9 @@ import (
 // app closed during the fetch) come later, also after a restart, and only once.
 func TestBughuntR34CLateWatchNotifications(t *testing.T) {
 	ctx := context.Background()
-	since := "2026-12-11T00:00:00Z"
+	now := time.Now()
+	daysAgo := func(n int) string { return model.FormatTime(now.AddDate(0, 0, -n)) }
+	since := daysAgo(3)
 	for name, first := range map[string]func(s *SourceService){
 		"failed send": func(s *SourceService) {
 			s.Notify = func(_, _, _ string) error { return errors.New("not authorized") }
@@ -35,7 +38,7 @@ func TestBughuntR34CLateWatchNotifications(t *testing.T) {
 		}
 		hidden := watchTestJob("acme", "Hidden Role")
 		hidden.CanonicalKey += "|hidden"
-		ids, _, err := st.UpsertJobs(ctx, "2026-12-12T00:00:00Z", []model.Job{watchTestJob("acme", "New Role"), hidden})
+		ids, _, err := st.UpsertJobs(ctx, daysAgo(2), []model.Job{watchTestJob("acme", "New Role"), hidden})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +52,7 @@ func TestBughuntR34CLateWatchNotifications(t *testing.T) {
 		again.Notify = func(_, _, _ string) error { sent++; return nil }
 		again.retryWatched(ctx)
 		again.retryWatched(ctx)
-		again.notifyWatchedJobs(ctx, "2026-12-13T00:00:00Z")
+		again.notifyWatchedJobs(ctx, daysAgo(1))
 		if sent != 1 {
 			t.Errorf("%s: %d notifications after the restart, want 1", name, sent)
 		}

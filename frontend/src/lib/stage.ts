@@ -19,19 +19,21 @@ function studying(e: profile.Education, now: Date): boolean {
   return end !== null && end >= now.getTime() - 86400000;
 }
 
-/** Mirrors profile.workMonths: freelance, seasonal and untyped jobs added up. */
+/** Mirrors profile.workMonths: freelance, seasonal and untyped jobs added up, a month once and only when it is over. */
 function workMonths(exp: profile.Experience[], now: Date): number {
   const month = (s: string) => {
     const m = /^(\d{4})(?:-(\d{2})(?:-\d{2})?)?$/.exec(s);
     return m ? Number(m[1]) * 12 + Number(m[2] ?? 1) - 1 : null;
   };
-  let n = 0;
+  const today = now.getFullYear() * 12 + now.getMonth();
+  const worked = new Set<number>();
   for (const x of exp) {
     const start = month(x.start ?? "");
-    const end = x.end ? month(x.end) : now.getFullYear() * 12 + now.getMonth();
-    if (x.company && ["", "freelance", "seasonal"].includes(x.type ?? "") && start !== null && end !== null) n += Math.max(0, end - start);
+    const end = x.end ? month(x.end) : today;
+    if (!x.company || !["", "freelance", "seasonal"].includes(x.type ?? "") || start === null || end === null) continue;
+    for (let m = start; m < Math.min(end, today); m++) worked.add(m);
   }
-  return n;
+  return worked.size;
 }
 
 /**

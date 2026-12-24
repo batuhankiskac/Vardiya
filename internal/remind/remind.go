@@ -203,13 +203,16 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 			continue
 		}
 		when := i18n.ShortDateTime(lang, at)
+		if it.Kind == "deadline" && model.IsEndOfDay(at) { // a date only: that day in every time zone, as on the screens
+			when = strings.TrimSuffix(i18n.ShortDateTime(lang, at.UTC()), at.UTC().Format(" 15:04"))
+		}
 		title := i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now)))
 		if dateOnly {
 			when = strings.TrimSuffix(when, " 00:00")
 			if at.After(now) {
 				lead = max(lead, 24*time.Hour) // the last reminder comes on the day itself
 				ny, nm, nd := now.Date()
-				title = i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(time.Date(ny, nm, nd, 0, 0, 0, 0, now.Location()))))
+				title = i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(time.Date(ny, nm, nd, 0, 0, 0, 0, now.Location())).Round(24*time.Hour))) // whole days, also when the clock changes
 			} else {
 				title = i18n.T(lang, "remind.titleToday", name)
 			}

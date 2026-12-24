@@ -37,9 +37,11 @@ func (p *Profile) Stage(now time.Time) string {
 
 // workMonths adds up the jobs whose type does not settle the stage: freelance and
 // seasonal work, and entries without a type (a CV rarely names one). One of them
-// may be an old internship, two years of them are not.
+// may be an old internship, two years of them are not. A month counts once, and
+// only when it is over: two jobs side by side or a contract that runs on add nothing.
 func workMonths(p *Profile, now time.Time) int {
-	n := 0
+	index := func(t time.Time) int { return t.Year()*12 + int(t.Month()) }
+	worked := map[int]bool{}
 	for _, x := range p.Experience {
 		start, ok := parseDate(x.Start)
 		if !ok || x.Company == "" || x.Type != "" && x.Type != "freelance" && x.Type != "seasonal" {
@@ -51,9 +53,11 @@ func workMonths(p *Profile, now time.Time) int {
 				continue
 			}
 		}
-		n += max(0, (end.Year()-start.Year())*12+int(end.Month())-int(start.Month()))
+		for m := index(start); m < min(index(end), index(now)); m++ {
+			worked[m] = true
+		}
 	}
-	return n
+	return len(worked)
 }
 
 // StudentMode reports whether student-only features apply.
