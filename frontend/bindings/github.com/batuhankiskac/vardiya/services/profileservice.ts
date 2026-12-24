@@ -88,7 +88,8 @@ export function ExampleNames(): $CancellablePromise<string[] | null> {
 }
 
 /**
- * Get returns the stored profile (empty when none exists yet).
+ * Get returns the stored profile (empty when none exists yet). The file may have
+ * been edited outside the app: scores of the profile before that are stale then.
  */
 export function Get(): $CancellablePromise<$models.ProfileDoc> {
     return $Call.ByID(4261040281);
