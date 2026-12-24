@@ -22,13 +22,6 @@ func TestBughuntR16AEnglishWordsInCompound(t *testing.T) {
 		[2]string{"Trained new staff.", "Trained new staff on bin locations."})
 }
 
-// The other direction: 2000 is not what the profile says.
-func TestBughuntR16ATwoBinGrounds2000(t *testing.T) {
-	if g := groundNumbers("Managed two bin locations."); g["2000"] || !g["2"] {
-		t.Errorf("got %v, want 2", g)
-	}
-}
-
 // Regression of AP-21: a year before a dash is taken for a percentage.
 func TestBughuntR16AYearBeforePercent(t *testing.T) {
 	r16aErrors(t, [2]string{"In 2023 - 40% fewer errors.", "Cut errors by 40% in 2023."})

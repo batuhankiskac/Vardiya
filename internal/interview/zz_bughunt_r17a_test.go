@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/batuhankiskac/vardiya/internal/apply"
+	"github.com/batuhankiskac/vardiya/internal/grounding"
 )
 
 // Regression of IV-5: names such as 3PL and 2FA count as claimed numbers, so one
@@ -14,7 +14,7 @@ func TestBughuntR17ANameIsNoNumber(t *testing.T) {
 	if err := json.Unmarshal([]byte(reply(goodQ)), &r); err != nil {
 		t.Fatal(err)
 	}
-	allowed := apply.Numbers("Depo ve lojistik stajyeri", true)
+	allowed := grounding.Numbers("Depo ve lojistik stajyeri", true)
 	for _, ask := range []string{"Hangi 3PL firmalarıyla çalışıyorsunuz?", "Do you run regular 1on1 meetings?", "Do you use 2FA for the warehouse system?"} {
 		r["ask"] = []string{ask}
 		raw, _ := json.Marshal(r)

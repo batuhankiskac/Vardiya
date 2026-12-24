@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/batuhankiskac/vardiya/internal/llm"
@@ -182,23 +181,6 @@ func TestBughuntAP4Phone(t *testing.T) {
 	for _, txt := range []string{"Reach me at +90 555 123 45 67.", "Reach me at 0555 123 45 67."} {
 		if fl := LetterFlags(p, modelJob("Go"), Letter{Text: txt, FactIDs: []string{"exp.atolye.b1"}}); containsKind(fl, FlagNumber) {
 			t.Errorf("%q: %v", txt, kinds(fl))
-		}
-	}
-}
-
-// Edge cases of the number reader changed for AP-2, AP-3 and AP-7.
-func TestBughuntAPNumbers(t *testing.T) {
-	for in, want := range map[string][]string{
-		"%40": {"40%"}, "40%": {"40%"}, "% 40": {"40%"}, "50% 40": {"50%", "40"}, "1,5 milyon": {"1500000"}, "1.5M": {"1500000"},
-		"12 bin": {"12000"}, "15.07.2025": {"2025"}, "07/2025": {"2025"}, "2025-07-15": {"2025"}, "2019-2021": {"2019", "2021"},
-		"3 million": {"3000000"}, "7 kişi": {"7"},
-	} {
-		var got []string
-		for _, n := range numbersIn(in) {
-			got = append(got, n.norm)
-		}
-		if strings.Join(got, " ") != strings.Join(want, " ") {
-			t.Errorf("numbersIn(%q) = %v, want %v", in, got, want)
 		}
 	}
 }

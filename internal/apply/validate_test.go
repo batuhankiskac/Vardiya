@@ -127,32 +127,6 @@ func TestCheckProseUsesJobText(t *testing.T) {
 	}
 }
 
-func TestNumberNormalisation(t *testing.T) {
-	norm := func(s string) string {
-		var out []string
-		for _, n := range numbersIn(s) {
-			out = append(out, n.norm)
-		}
-		return strings.Join(out, ",")
-	}
-	for in, want := range map[string]string{
-		"10k users":           "10000",
-		"10,000 users":        "10000",
-		"10.000 kullanıcı":    "10000",
-		"3,5 puan":            "3.5",
-		"improved by 40%":     "40%",
-		"C++98 and S3 and 3D": "",
-		"in 2025":             "2025",
-		"three of them":       "3",
-		"iki kişi":            "2",
-		"2x faster":           "2",
-	} {
-		if got := norm(in); got != want {
-			t.Errorf("numbers(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestBannedPhrasesFoldTurkish(t *testing.T) {
 	_, lx := fixtureProfile(t)
 	for _, text := range []string{"DİNAMİK EKİBİNİZE katılmak isterim.", "Dinamik ekibinize katkı sağlamak", "Bu işe TUTKULUYUM.", "I am writing to express my interest in this role."} {

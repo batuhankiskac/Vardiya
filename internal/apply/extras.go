@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
+	"github.com/batuhankiskac/vardiya/internal/grounding"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
@@ -199,7 +200,7 @@ func LinkedInFlags(p *profile.Profile, r LinkedInResult, allowed []string) []Fla
 		cited = append(cited, r.FactIDs...)
 	}
 	c := corpusFor(p, cited, basicsTexts(p))
-	c.ContactIsSource, c.Stated = true, StatedBy(p, time.Now())
+	c.ContactIsSource, c.Stated = true, grounding.StatedBy(p, time.Now())
 	fl := Check(lx, r.Headline+"\n"+r.About, c)
 	// The facts are Turkish and the text may be English (or the reverse):
 	// capitalised words such as "Student" or a translated field name look like

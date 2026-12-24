@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/grounding"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -37,9 +38,9 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 	texts := factTexts(p)
 	named := map[string]bool{} // skills written in lower case
 	for _, n := range append(skillNames(p), techNames(p)...) {
-		for _, w := range tokenize(n) {
-			if w.text == strings.ToLower(w.text) {
-				named[textnorm.Fold(w.text)] = true
+		for _, w := range grounding.Tokenize(n) {
+			if w.Text == strings.ToLower(w.Text) {
+				named[textnorm.Fold(w.Text)] = true
 			}
 		}
 	}

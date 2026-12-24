@@ -1,4 +1,4 @@
-package apply
+package grounding
 
 import (
 	"maps"
@@ -42,11 +42,11 @@ func TestBughuntR16MWords(t *testing.T) {
 		"two and three": "2 3", "hundred and one of": "101", "20 to 40%": "20% 40%", "3 to 5 people": "3 5", "%15 ile 20 kişi": "15% 20",
 	} {
 		got := ""
-		for i, n := range numbersIn(in) {
+		for i, n := range NumbersIn(in) {
 			if i > 0 {
 				got += " "
 			}
-			got += n.norm
+			got += n.Norm
 		}
 		if got != want {
 			t.Errorf("%q: %q want %q", in, got, want)

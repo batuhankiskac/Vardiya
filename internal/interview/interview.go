@@ -24,8 +24,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/batuhankiskac/vardiya/internal/apply"
 	"github.com/batuhankiskac/vardiya/internal/contract"
+	"github.com/batuhankiskac/vardiya/internal/grounding"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -340,7 +340,7 @@ func cleanAsk(in []string) []string {
 // and no invented numbers in the interviewer questions (allowedAsk is the
 // number set found in the job posting and company context). stated is what
 // an outline may say without a fact.
-func validator(idx map[string]string, allowedAsk map[string]bool, stated ...apply.Stated) func(json.RawMessage) error {
+func validator(idx map[string]string, allowedAsk map[string]bool, stated ...grounding.Stated) func(json.RawMessage) error {
 	return func(raw json.RawMessage) error {
 		var r rawQuestions
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -375,8 +375,8 @@ func validator(idx map[string]string, allowedAsk map[string]bool, stated ...appl
 			for _, st := range stated {
 				corpus, text = corpus+strings.Join(st.Texts, "\n"), st.WithoutYears(text)
 			}
-			allowed := apply.Numbers(corpus, true)
-			for n := range apply.Numbers(text, false) {
+			allowed := grounding.Numbers(corpus, true)
+			for n := range grounding.Numbers(text, false) {
 				if !allowed[n] {
 					return fmt.Errorf("question %d outline contains the number %s which the cited facts do not state", i+1, n)
 				}
@@ -384,7 +384,7 @@ func validator(idx map[string]string, allowedAsk map[string]bool, stated ...appl
 		}
 		if allowedAsk != nil {
 			for i, a := range r.Ask {
-				for n := range apply.Numbers(a, false) {
+				for n := range grounding.Numbers(a, false) {
 					if !allowedAsk[n] {
 						return fmt.Errorf("ask question %d contains the number %s which the job/company context does not state", i+1, n)
 					}
@@ -623,10 +623,10 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	}
 	idx := factIndex(prof)
 	jobText := jobPrompt(job)
-	allowedAsk := apply.Numbers(jobText+"\n"+company, true)
+	allowedAsk := grounding.Numbers(jobText+"\n"+company, true)
 	user := "JOB\n" + jobText + "\n\n" + company + "\nOutput language: " + langName(lang) + " (" + lang + ")\n\nCANDIDATE PROFILE\n" +
 		profile.PromptText(prof, e.now())
-	check := validator(idx, allowedAsk, apply.StatedBy(prof, e.now()))
+	check := validator(idx, allowedAsk, grounding.StatedBy(prof, e.now()))
 	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check, Fresh: force}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: questionsSystem, User: user, Schema: questionsSchema, SchemaName: "interview_prep", MaxTokens: 5500})
 	if err != nil {
@@ -860,16 +860,16 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		Rubric: r.rubric(), At: model.FormatTime(e.now())}
 	profNums := map[string]bool{}
 	for _, f := range profile.Facts(prof) {
-		for n := range apply.Numbers(f.Text, true) {
+		for n := range grounding.Numbers(f.Text, true) {
 			profNums[n] = true
 		}
 	}
-	stated := apply.StatedBy(prof, e.now())
+	stated := grounding.StatedBy(prof, e.now())
 	// And what the profile states elsewhere, and "Where do you see yourself in 5 years?".
-	for n := range apply.Numbers(strings.Join(append(stated.Texts, q.Text), "\n"), true) {
+	for n := range grounding.Numbers(strings.Join(append(stated.Texts, q.Text), "\n"), true) {
 		profNums[n] = true
 	}
-	for n := range apply.Numbers(stated.WithoutYears(q.Answer), false) {
+	for n := range grounding.Numbers(stated.WithoutYears(q.Answer), false) {
 		if profNums[n] {
 			continue
 		}
