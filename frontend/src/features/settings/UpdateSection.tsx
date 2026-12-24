@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { SystemService, UpdateService, type update } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
 import { useT } from "../../i18n";
 
 type Result = update.Result;
@@ -64,7 +65,10 @@ export function UpdateSection() {
           onChange={(e) => {
             const next = e.target.checked;
             setAuto(next);
-            UpdateService.SetAutoEnabled(next).catch(() => setAuto(!next));
+            UpdateService.SetAutoEnabled(next).catch((err) => {
+              setAuto(!next);
+              toast(errText(err), "error");
+            });
           }}
         />
         <span>

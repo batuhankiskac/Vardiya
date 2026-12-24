@@ -9,7 +9,7 @@ import { errText } from "../../lib/errors";
 import { formatDate } from "../../lib/format";
 import { dragStyle, isMac, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
-import { openExternal } from "../inbox/JobDetail";
+import { openExternal } from "../../lib/openExternal";
 import { programStatus } from "../../lib/vocab.generated";
 import { fmtDecimal, useT } from "../../i18n";
 import { DateSelect } from "../tracker/DateFields";

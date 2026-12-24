@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Bell, BellOff, EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, Loader2, MessageSquareText, Building2, MoreHorizontal, Target } from "lucide-react";
-import { JobService, MatchService, PipelineService, SourceService, SystemService, model } from "../../lib/api";
+import { JobService, MatchService, PipelineService, SourceService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Kbd } from "../../components/ui/kbd";
@@ -9,6 +9,7 @@ import { MatchSegments } from "../../components/MatchMeter";
 import { formatDate, formatDeadlineDate, relativeTime } from "../../lib/format";
 import { aggregatorSources, isCustomSource, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
+import { openExternal } from "../../lib/openExternal";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { dragStyle, headerClass } from "../../lib/platform";
@@ -35,10 +36,6 @@ interface Props {
   onPrepare: (id: number) => void;
   /** A match result or a hand edit changed the job: refetch the list. */
   onMatched: () => void;
-}
-
-export function openExternal(url: string) {
-  if (url) SystemService.OpenURL(url).catch((e) => console.error(e));
 }
 
 /**

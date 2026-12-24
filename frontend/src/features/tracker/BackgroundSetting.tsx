@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
+import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
 import { TrackerService } from "./api";
 
 /** Settings toggle: closing the window hides it to the tray instead of quitting. */
@@ -16,8 +18,12 @@ export function BackgroundSetting() {
         className="mt-0.5"
         checked={on}
         onChange={(e) => {
-          setOn(e.target.checked);
-          TrackerService.SetBackgroundEnabled(e.target.checked).catch(() => setOn(!e.target.checked));
+          const next = e.target.checked;
+          setOn(next);
+          TrackerService.SetBackgroundEnabled(next).catch((err) => {
+            setOn(!next);
+            toast(errText(err), "error");
+          });
         }}
       />
       <span>

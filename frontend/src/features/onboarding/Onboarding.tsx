@@ -21,8 +21,8 @@ import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { RolePicker } from "../../components/RolePicker";
 import { careerStageHints, careerStageLabels, seniorityLabels, seniorityOrder, typeLabels } from "../../lib/labels";
-import { defaultSeniority, type Stage } from "../../lib/stage";
-import { careerStages, prefEmploymentTypes, studentStages } from "../../lib/vocab.generated";
+import { defaultSeniority, offeredEmploymentTypes, type Stage } from "../../lib/stage";
+import { careerStages, studentStages } from "../../lib/vocab.generated";
 import { dragStyle, isMac } from "../../lib/platform";
 import { useModalFocus } from "../../lib/modalFocus";
 import { useLatestRequest } from "../../lib/useLatestRequest";
@@ -724,7 +724,7 @@ function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current: PrefsD
   };
   const pickStage = (st: Stage) => edit({ careerStage: st, seniorityLevels: defaultSeniority(st) });
 
-  const types = prefEmploymentTypes.filter((ty) => studentLike || (ty !== "internship" && ty !== "new_grad") || (prefs.employmentTypes ?? []).includes(ty));
+  const types = offeredEmploymentTypes(studentLike, prefs.employmentTypes);
 
   return (
     <div>

@@ -366,6 +366,7 @@ export default function App() {
           <TodayPage
             active={screen === "today" && !paletteOpen && !wizardOpen}
             refreshKey={tick}
+            matching={matching}
             studentMode={studentMode}
             onOpenJob={(id, title, userState) => {
               go("inbox");

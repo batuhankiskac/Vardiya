@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, ExternalLink, Loader2 } from "lucide-react";
-import { InsightsService, SystemService, insights } from "../../lib/api";
+import { InsightsService, insights } from "../../lib/api";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { TextArea } from "../profile/fields";
 import { errText } from "../../lib/errors";
+import { openExternal } from "../../lib/openExternal";
 import { formatDate, formatDateTime, relativeTime } from "../../lib/format";
 import { label, stateLabels, typeLabels } from "../../lib/labels";
 import { useT } from "../../i18n";
@@ -104,7 +105,7 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
                   </Badge>
                 ))}
               {card.website && (
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => SystemService.OpenURL(card.website).catch(() => {})}>
+                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => openExternal(card.website)}>
                   <ExternalLink size={12} />
                   {t("insights.company.careerPage")}
                 </Button>

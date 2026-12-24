@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
-import { ApplyService, SystemService, model } from "../../lib/api";
+import { ApplyService, model } from "../../lib/api";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { useT } from "../../i18n";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
+import { openExternal } from "../../lib/openExternal";
 import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { EmptyState } from "../../components/EmptyState";
@@ -109,7 +110,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
                     className="text-[12px] font-semibold text-lacivert hover:underline"
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (r.url) SystemService.OpenURL(r.url).catch(() => {});
+                      openExternal(r.url);
                     }}
                   >
                     {t("applications.list.posting")}

@@ -17,16 +17,9 @@ import { toast } from "../../lib/toast";
 import { fmtDate, fmtNumber, useT } from "../../i18n";
 import { whenLabel } from "../tracker/time";
 import { ProgramsService, type ProgramView } from "../programs/api";
+import { daysUntil } from "../programs/dates";
 
-const DAY = 24 * 3600 * 1000;
 const WINDOW_DAYS = 30;
-
-function dayDiff(date: string): number | null {
-  const ms = Date.parse(`${date}T00:00:00`);
-  if (Number.isNaN(ms)) return null;
-  const now = new Date();
-  return Math.round((ms - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
-}
 
 interface ProgramItem {
   v: ProgramView;
@@ -38,8 +31,8 @@ interface ProgramItem {
 function upcomingPrograms(list: ProgramView[]): ProgramItem[] {
   const out: ProgramItem[] = [];
   for (const v of list) {
-    const open = v.window.open ? dayDiff(v.window.open) : null;
-    const close = v.window.close ? dayDiff(v.window.close) : null;
+    const open = v.window.open ? daysUntil(v.window.open) : null;
+    const close = v.window.close ? daysUntil(v.window.close) : null;
     const tracked = v.tracking.tracked;
     if (!tracked && v.eligibility.verdict === "no") continue;
     if (v.state === programState.Open && close !== null && close >= 0 && close <= WINDOW_DAYS && tracked) {
@@ -62,6 +55,7 @@ interface Props {
   active: boolean;
   /** Changes whenever a fetch/extraction run ended, so the page reloads. */
   refreshKey: string;
+  matching: model.MatchProgress;
   onOpenJob: (id: number, title: string, userState: string) => void;
   onPrepare: (id: number) => void;
   onOpenSettings: () => void;
@@ -295,7 +289,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
 }
 
 /** Bugün: the landing screen. Everything here is read from local data; the only actions are triage buttons. */
-export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepare, onOpenSettings, onOpenTracker }: Props) {
+export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob, onPrepare, onOpenSettings, onOpenTracker }: Props) {
   const t = useT();
   const [data, setData] = useState<autopilot.Today | null>(null);
   const [error, setError] = useState("");
@@ -303,7 +297,6 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
   const [exporting, setExporting] = useState("");
   const [progs, setProgs] = useState<ProgramItem[]>([]);
   const [progsErr, setProgsErr] = useState("");
-  const [matchProg, setMatchProg] = useState<model.MatchProgress | null>(null);
   const [starting, setStarting] = useState(false);
   const [topN, setTopN] = useState(40);
 
@@ -328,34 +321,18 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
     load();
     const timer = setInterval(load, 20000);
     return () => clearInterval(timer);
-  }, [active, load, refreshKey]);
+  }, [active, load, refreshKey, matching.active]); // a run that ended brought new scores
 
-  // Matching progress: poll while a run is active so the row shows it and the list reloads when it ends.
-  const scoring = !!matchProg?.active;
-  const wasScoring = useRef(false);
   useEffect(() => {
     if (!active) return;
-    const poll = () =>
-      MatchService.Progress()
-        .then((p) => {
-          // A run just ended: reload so fresh scores appear without waiting for the 20 s refresh.
-          if (wasScoring.current && !p.active) load();
-          wasScoring.current = p.active;
-          setMatchProg(p);
-        })
-        .catch(() => {});
-    poll();
     MatchService.GetSettings()
       .then((s) => setTopN(s.topN))
       .catch(() => {});
-    const timer = setInterval(poll, scoring ? 1500 : 10000);
-    return () => clearInterval(timer);
-  }, [active, scoring, load]);
+  }, [active]);
 
   const startScoring = () => {
     setStarting(true);
     MatchService.StartUnscored()
-      .then(() => MatchService.Progress().then((p) => ((wasScoring.current = p.active), setMatchProg(p))))
       .catch((e) => toast(errText(e), "error"))
       .finally(() => setStarting(false));
   };
@@ -461,7 +438,7 @@ export function TodayPage({ active, refreshKey, studentMode, onOpenJob, onPrepar
 
           <Section title={t("today.matches.title")}>
             {data && data.unscored > 0 && (
-              <UnscoredRow data={data} progress={matchProg} topN={topN} busy={starting} onStart={startScoring} onOpenSettings={onOpenSettings} />
+              <UnscoredRow data={data} progress={matching} topN={topN} busy={starting} onStart={startScoring} onOpenSettings={onOpenSettings} />
             )}
             {data && matches.length === 0 && (
               <Empty>

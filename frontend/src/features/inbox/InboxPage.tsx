@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, Loader2, Bookmark, BookmarkCheck, Inbox as InboxIcon, SearchX, SlidersHorizontal } from "lucide-react";
 import { JobService, SavedSearchService, SourceService, model, type profile } from "../../lib/api";
-import { isStudentMode, wantedSeniority } from "../../lib/stage";
+import { isStudentMode, levelsFrom, wantedSeniority } from "../../lib/stage";
 import { seniorityLabels } from "../../lib/labels";
 import { Button } from "../../components/ui/button";
 import { topDialog } from "../../components/ui/dialog";
@@ -14,7 +14,8 @@ import { isTyping } from "../../lib/dom";
 import { cn } from "../../lib/cn";
 import { FilterPanel } from "./FilterPanel";
 import { JobList, type JobListHandle } from "./JobList";
-import { JobDetail, openExternal } from "./JobDetail";
+import { JobDetail } from "./JobDetail";
+import { openExternal } from "../../lib/openExternal";
 import { useJobs } from "./useJobs";
 import { ExtractBar } from "./ExtractBar";
 import { MatchBar } from "./MatchBar";
@@ -63,7 +64,7 @@ function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
   const cities = prefs?.cities ?? [];
   const places = cities.length ? [...cities, "unknown", ...(prefs?.remoteOk ? ["remote"] : [])] : [];
   // Senior postings are hidden only when the user does not want senior-or-above levels.
-  const wantsSenior = wantedSeniority(p).some((l) => ["senior", "lead", "manager", "director"].includes(l));
+  const wantsSenior = wantedSeniority(p).some((l) => levelsFrom("senior").includes(l));
   return {
     types: types.length ? ([...types, "unknown"] as model.EmploymentType[]) : [],
     roleCategories: roles.length ? [...roles, "other", ""] : [],
@@ -89,7 +90,7 @@ function levelChipsFor(p: profile.Profile | null): { value: string; label: strin
     chips.push({ value: "internship", label: t("inbox.page.chipInternship") }, { value: "new_grad", label: t("inbox.page.chipNewGrad") });
   }
   if (wanted.includes("junior") || wanted.includes("intern")) chips.push({ value: "junior", label: t("inbox.page.chipEntry") });
-  for (const l of ["mid", "senior", "lead", "manager", "director"]) {
+  for (const l of levelsFrom("mid")) {
     if (wanted.includes(l)) chips.push({ value: l, label: seniorityLabels[l] });
   }
   return chips;

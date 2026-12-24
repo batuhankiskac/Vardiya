@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Building2, Check, ExternalLink, FolderOpen, Loader2, MessageSquareText, Send, Sparkles, Download, Undo2 } from "lucide-react";
 import { Events } from "@wailsio/runtime";
-import { ApplyProgress, ApplyService, JobService, SystemService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
+import { ApplyProgress, ApplyService, JobService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
@@ -9,6 +9,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
 import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
+import { openExternal } from "../../lib/openExternal";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
 import { cn } from "../../lib/cn";
@@ -24,8 +25,6 @@ import { variantLabel } from "./shared";
 
 type Section = "cv" | "letter" | "answers";
 type Tab = "cv" | "letter" | "answers" | "keywords" | "ats" | "export";
-
-const open = (url: string) => url && SystemService.OpenURL(url).catch((e) => console.error(e));
 
 const statusKey = { draft: "applications.list.statusDraft", ready: "applications.list.statusReady", applied: "applications.list.statusApplied" } as const;
 
@@ -229,13 +228,13 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
           </>
         )}
         {view && j?.url && (
-          <Button size="sm" variant="ghost" onClick={() => open(j.url)}>
+          <Button size="sm" variant="ghost" onClick={() => openExternal(j.url)}>
             <ExternalLink size={12} />
             {t("applications.pkg.goPosting")}
           </Button>
         )}
         {view && j?.applyUrl && j.applyUrl !== j.url && (
-          <Button size="sm" variant="ghost" onClick={() => open(j.applyUrl)}>
+          <Button size="sm" variant="ghost" onClick={() => openExternal(j.applyUrl)}>
             <Send size={12} />
             {t("applications.pkg.applyPage")}
           </Button>

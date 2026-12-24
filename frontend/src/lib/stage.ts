@@ -11,7 +11,7 @@
 import { createContext, useContext } from "react";
 import { ProfileService } from "./api";
 import type { profile } from "./api";
-import { careerStages, seniorityOrder, stageSeniorityDefaults, studentStages } from "./vocab.generated";
+import { careerStages, prefEmploymentTypes, seniorityOrder, stageSeniorityDefaults, studentStages } from "./vocab.generated";
 
 /** Career stages the profile can name explicitly (profile.CareerStages in Go, generated). */
 export type Stage = (typeof careerStages)[number];
@@ -36,6 +36,16 @@ function isBlankProfile(p: profile.Profile | null | undefined): boolean {
 /** Seniority levels to preselect for a stage: profile.WantedSeniority's defaults, computed by Go at generation time (cmd/genvocab). */
 export function defaultSeniority(stage: string): string[] {
   return [...(stageSeniorityDefaults[stage] ?? seniorityOrder)];
+}
+
+/** The seniority levels from one level up. */
+export function levelsFrom(level: (typeof seniorityOrder)[number]): string[] {
+  return seniorityOrder.slice(seniorityOrder.indexOf(level));
+}
+
+/** The employment types to offer: the student ones only to students, or while still chosen. */
+export function offeredEmploymentTypes(student: boolean, chosen: readonly string[] | null | undefined) {
+  return prefEmploymentTypes.filter((k) => student || (k !== "internship" && k !== "new_grad") || (chosen ?? []).includes(k));
 }
 
 /** The blank-profile guard above, as a StageInfo (explicit choices respected). */

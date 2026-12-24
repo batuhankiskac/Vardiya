@@ -6,7 +6,7 @@ import { Badge } from "../../components/ui/badge";
 import { errText } from "../../lib/errors";
 import { label, sourceLabels } from "../../lib/labels";
 import { flagMeta } from "./FlagBadges";
-import { openExternal } from "./JobDetail";
+import { openExternal } from "../../lib/openExternal";
 import { useT } from "../../i18n";
 
 interface Props {

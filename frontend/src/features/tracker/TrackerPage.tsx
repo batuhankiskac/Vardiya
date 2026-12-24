@@ -7,7 +7,7 @@ import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { dragStyle, headerClass, isMac, noDragStyle } from "../../lib/platform";
-import { openExternal } from "../inbox/JobDetail";
+import { openExternal } from "../../lib/openExternal";
 import { useT } from "../../i18n";
 import { JobService, TrackerService, type CalendarExport, type DeadlineGroups, type TrackedJob, type WeeklySummary } from "./api";
 import { BoardView } from "./BoardView";

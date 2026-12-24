@@ -5,6 +5,7 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { errText } from "../../lib/errors";
 import { remoteLabels, roleLabels, seniorityLabels, typeLabels } from "../../lib/labels";
+import { endOfDaySuffix } from "../../lib/vocab.generated";
 import { fmtDate, useT } from "../../i18n";
 
 interface Props {
@@ -148,7 +149,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
           <Select value={job.roleCategory} onValueChange={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
         </Row>
         <Row manual={src.deadline === "user"} label={t("inbox.fields.deadline")}>
-          <DateSelect value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}T20:59:59Z` : "")} />
+          <DateSelect value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}${endOfDaySuffix}` : "")} />
         </Row>
         {/* Student-style requirements only appear when the posting actually states them. */}
         {(!!req.classYears || src.class_years === "user") && (

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, BookmarkCheck, BookmarkPlus, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
-import { InsightsService, SystemService, insights } from "../../lib/api";
+import { InsightsService, insights } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
+import { openExternal } from "../../lib/openExternal";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { cn } from "../../lib/cn";
 import { fmtPercent, tDynamic, tRich, useT } from "../../i18n";
@@ -90,7 +91,7 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
                 <li key={i} className="flex items-center gap-1.5">
                   <Badge tone="outline">{kindLabel(r.kind)}</Badge>
                   {r.url ? (
-                    <button type="button" className="inline-flex items-center gap-1 rounded-sm text-lacivert hover:underline cursor-default" onClick={() => SystemService.OpenURL(r.url).catch(() => {})}>
+                    <button type="button" className="inline-flex items-center gap-1 rounded-sm text-lacivert hover:underline cursor-default" onClick={() => openExternal(r.url)}>
                       {r.title}
                       <ExternalLink size={10} />
                     </button>
