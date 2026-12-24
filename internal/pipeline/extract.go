@@ -290,11 +290,11 @@ func BuildPatch(e Extraction, postingText string, now time.Time) (p store.Patch,
 	// given and never parses (FAZ 6C).
 	if q := strings.TrimSpace(deref(e.SalaryText)); q != "" && len(q) <= 200 &&
 		strings.Contains(" "+haystack+" ", " "+textnorm.Key(q)+" ") { // whole words: "5.000 TL" is not in "35.000 TL"
-		if r, ok := salary.Parse(q); ok {
+		j := model.Job{SalaryText: q}
+		if salary.ApplyToJob(&j); j.SalaryMin != nil {
 			p.SalaryText = q
-			min, max := r.Min, r.Max
-			p.SalaryMin, p.SalaryMax = &min, &max
-			p.SalaryCurrency, p.SalaryPeriod, p.SalaryNet = r.Currency, r.Period, r.Net
+			p.SalaryMin, p.SalaryMax = j.SalaryMin, j.SalaryMax
+			p.SalaryCurrency, p.SalaryPeriod, p.SalaryNet = j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet
 		}
 	}
 

@@ -1,13 +1,5 @@
 package model
 
-// EmailResponse kinds, mirroring internal/emailimport.ResponseKind.
-const (
-	ResponseKindInterview = "interview"
-	ResponseKindOffer     = "offer"
-	ResponseKindRejected  = "rejected"
-	ResponseKindReceived  = "received"
-)
-
 // EmailResponse is one processed application-response e-mail. JobTitle and
 // Company are joined from jobs for display; JobID is 0 when the e-mail could
 // not be matched unambiguously.

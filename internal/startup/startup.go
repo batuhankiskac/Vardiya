@@ -35,9 +35,9 @@ func BackfillSalaries(ctx context.Context, st *store.Store) (int, error) {
 	}
 	var vals []store.SalaryValue
 	for _, r := range rows {
-		if res, ok := salary.Parse(r.Text); ok {
-			min, max := res.Min, res.Max
-			vals = append(vals, store.SalaryValue{ID: r.ID, Min: &min, Max: &max, Currency: res.Currency, Period: res.Period, Net: res.Net})
+		j := model.Job{SalaryText: r.Text}
+		if salary.ApplyToJob(&j); j.SalaryMin != nil {
+			vals = append(vals, store.SalaryValue{ID: r.ID, Min: j.SalaryMin, Max: j.SalaryMax, Currency: j.SalaryCurrency, Period: j.SalaryPeriod, Net: j.SalaryNet})
 		}
 	}
 	if len(vals) == 0 {

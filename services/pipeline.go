@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -84,8 +85,10 @@ func (s *PipelineService) ExtractNewSince(ctx context.Context, since string) {
 		return
 	}
 	ids, err := s.pipe.Store.ExtractionTargetsSince(ctx, since, 200)
-	if err != nil || len(ids) == 0 {
-		return
+	if err == nil && len(ids) > 0 {
+		_, err = s.pipe.EnqueueExtraction(ctx, ids, false, store.PriorityBackground)
 	}
-	_, _ = s.pipe.EnqueueExtraction(ctx, ids, false, store.PriorityBackground)
+	if err != nil {
+		slog.Info("new jobs not queued for extraction", "err", err) // also: no provider chosen
+	}
 }

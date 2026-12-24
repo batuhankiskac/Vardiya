@@ -124,6 +124,24 @@ const (
 	LanguageOther = "other"
 )
 
+// WritingLanguage is the language an application for the job is written and
+// prepared in unless the user picks one: Turkish for a Turkish posting,
+// English for any other.
+func (j Job) WritingLanguage() string {
+	if strings.EqualFold(strings.TrimSpace(j.Language), LanguageTR) {
+		return LanguageTR
+	}
+	return LanguageEN
+}
+
+// PromptLanguage is the name of a writing language in prompts.
+func PromptLanguage(lang string) string {
+	if lang == LanguageTR {
+		return "Turkish"
+	}
+	return "English"
+}
+
 // EmploymentType is the normalized contract type of a job.
 type EmploymentType string
 

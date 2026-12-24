@@ -33,11 +33,10 @@ import (
 
 // Limits protect the app from a hostile or accidentally huge file.
 const (
-	maxPartBytes   = 8 << 20 // one decoded text part
-	maxMimeDepth   = 8
-	maxMessages    = 2000 // per input (mbox)
-	maxMimeParts   = 64
-	maxHeaderBytes = 1 << 20
+	maxPartBytes = 8 << 20 // one decoded text part
+	maxMimeDepth = 8
+	maxMessages  = 2000 // per input (mbox)
+	maxMimeParts = 64
 )
 
 // Message is one parsed e-mail, reduced to what candidate extraction needs.

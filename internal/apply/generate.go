@@ -63,22 +63,6 @@ func (g *Generator) now() time.Time {
 	return time.Now()
 }
 
-// LangName is the language name used in prompts.
-func LangName(lang string) string {
-	if lang == "tr" {
-		return "Turkish"
-	}
-	return "English"
-}
-
-// DefaultLang picks the application language from the posting language.
-func DefaultLang(j model.Job) string {
-	if j.Language == model.LanguageTR {
-		return model.LanguageTR
-	}
-	return model.LanguageEN
-}
-
 // ---- fact index ------------------------------------------------------
 
 // FactInfo describes one citable bullet or item of experience/projects.
@@ -349,7 +333,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 	out := make([]Bullet, 0, len(sel.FactIDs))
 	rewritten := map[string]string{}
 	if len(ids) > 0 {
-		user := fmt.Sprintf("LANGUAGE: %s\n\nJOB\n%s\n\nFACTS\n%s", LangName(lang), jobPrompt(j, 2500), sb.String())
+		user := fmt.Sprintf("LANGUAGE: %s\n\nJOB\n%s\n\nFACTS\n%s", model.PromptLanguage(lang), jobPrompt(j, 2500), sb.String())
 		task := llm.Task{Class: llm.ClassQuality, Name: "apply_rephrase", PromptVersion: RephraseVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 			var r rephraseResult
 			if err := json.Unmarshal(raw, &r); err != nil {
@@ -603,7 +587,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 		valid[id] = true
 	}
 	user := fmt.Sprintf("LANGUAGE: %s\nCANDIDATE NAME: %s\nCANDIDATE STAGE: %s\nAVAILABILITY (state only this): %s\nMOTIVATION NOTE (user's own words): %s\n\nJOB\n%s\n\nFACTS\n%s",
-		LangName(lang), p.Basics.Name, stageLine(p, j, g.now()), contract.FirstNonEmpty(availabilityLine(p, j, g.now()), "not stated: do not state any date"), contract.FirstNonEmpty(note, "(none)"), jobPrompt(j, 3000), facts)
+		model.PromptLanguage(lang), p.Basics.Name, stageLine(p, j, g.now()), contract.FirstNonEmpty(availabilityLine(p, j, g.now()), "not stated: do not state any date"), contract.FirstNonEmpty(note, "(none)"), jobPrompt(j, 3000), facts)
 	task := llm.Task{Class: llm.ClassQuality, Name: "apply_letter", PromptVersion: LetterVersion, Fresh: g.Fresh, Validate: func(raw json.RawMessage) error {
 		var r struct {
 			Text string `json:"text"`

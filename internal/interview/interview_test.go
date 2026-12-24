@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -526,11 +527,14 @@ func TestFeedbackLanguageFollowsPrep(t *testing.T) {
 		warning      string
 		forbidden    string
 	}{
-		{"english", "en", "Output language: English (en)", "not in your profile", "profilinde"},
-		{"turkish", "tr", "Output language: Turkish (tr)", "profilinde geçmiyor", "not in your profile"},
+		{"english", "en", "Output language: English (en)", "not appear in your profile", "profilinde"},
+		{"turkish", "tr", "Output language: Turkish (tr)", "profilinde geçmiyor", "in your profile"},
 	}
+	defer i18n.SetCurrent(i18n.Current())
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			// The UI in the other language must not matter.
+			i18n.SetCurrent(map[string]string{"en": "tr", "tr": "en"}[c.lang])
 			f := &fakeRunner{answers: map[string]string{
 				"interview_questions": reply(goodQ),
 				"interview_feedback": `{"summary":"ok","strengths":[],"improve":[],"unsupported":[],

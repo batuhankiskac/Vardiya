@@ -290,8 +290,9 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		}
 		if len(names) > 0 {
 			// Folded whole words, as in match.checkLocation: "Istanbul" finds
-			// "İstanbul" and "Van" does not find "Vancouver".
-			ors = append(ors, "vardiya_names(j.city || ' ' || j.location_text, ?)")
+			// "İstanbul" and "Van" does not find "Vancouver". A city the user
+			// corrected counts instead of the posting's own text.
+			ors = append(ors, "vardiya_names(CASE WHEN j.field_src LIKE '%\"city\":\""+SrcUser+"\"%' THEN j.city ELSE j.city || ' ' || j.location_text END, ?)")
 			args = append(args, strings.Join(names, "|"))
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")

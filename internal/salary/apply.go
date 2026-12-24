@@ -9,8 +9,8 @@ import (
 // call the structured fields always reflect SalaryText: a text Parse cannot
 // read clears them (nil/""), the same columns the store used to clear itself.
 // Callers that hand a job to the store (collect.Normalize and every
-// UpsertJobs/ApplyFetch path) run this first; the startup backfill
-// (services.BackfillSalaries) parses the same way row by row.
+// UpsertJobs/ApplyFetch path) run this first; the extraction and the startup
+// backfill copy the fields from here.
 func ApplyToJob(j *model.Job) {
 	r, ok := Parse(j.SalaryText)
 	if !ok {

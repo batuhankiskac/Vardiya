@@ -391,9 +391,12 @@ func (s *EmailService) CheckIMAP(ctx context.Context) (EmailPreview, error) {
 	}
 	var msgs []emailimport.Message
 	for _, raw := range res.Messages {
-		if m, err := emailimport.ParseMessage(raw); err == nil {
-			msgs = append(msgs, m)
+		m, err := emailimport.ParseMessage(raw)
+		if err != nil {
+			slog.Warn("unreadable e-mail skipped", "bytes", len(raw)) // the error may quote the mail
+			continue
 		}
+		msgs = append(msgs, m)
 	}
 	pv, err := s.preview(ctx, msgs)
 	if err != nil {
@@ -552,6 +555,7 @@ func (s *EmailService) checkResponsesOnce(ctx context.Context) (model.EmailRespo
 		}
 		m, err := emailimport.ParseMessage(raw)
 		if err != nil {
+			slog.Warn("unreadable e-mail skipped", "bytes", len(raw))
 			continue
 		}
 		sum.Scanned++

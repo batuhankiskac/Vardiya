@@ -31,13 +31,12 @@ const (
 	Week  = "week"
 )
 
-// Minimum wage in Turkey (monthly, TRY). UPDATE EVERY JANUARY: both values
+// Minimum wage in Turkey (monthly, TRY). UPDATE EVERY JANUARY: the value
 // and the year. "asgari ücret" in a posting resolves to the NET figure
 // (that is what the phrase means to candidates).
 const (
-	MinimumWageYear         = 2026
-	MinimumWageNetMonthly   = 28075.50
-	MinimumWageGrossMonthly = 33030.00
+	MinimumWageYear       = 2026
+	MinimumWageNetMonthly = 28075.50
 )
 
 // Conversion assumptions used by Monthly (documented in the Maaşlar tab).

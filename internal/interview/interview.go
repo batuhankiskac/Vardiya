@@ -475,22 +475,12 @@ func normalizeLang(lang string) (string, error) {
 	return "", fmt.Errorf("desteklenmeyen dil %q: tr veya en kullan", lang)
 }
 
-// resolveLang applies the posting-language heuristic when lang is empty.
+// resolveLang picks the posting's language when lang is empty.
 func resolveLang(lang string, job model.Job) string {
 	if lang != "" {
 		return lang
 	}
-	if strings.EqualFold(strings.TrimSpace(job.Language), "tr") {
-		return "tr"
-	}
-	return "en"
-}
-
-func langName(lang string) string {
-	if lang == "tr" {
-		return "Turkish"
-	}
-	return "English"
+	return job.WritingLanguage()
 }
 
 // companyPrompt renders the bounded company context (name, website and the
@@ -622,7 +612,7 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	idx := factIndex(prof)
 	jobText := jobPrompt(job)
 	allowedAsk := grounding.Numbers(jobText+"\n"+company, true)
-	user := "JOB\n" + jobText + "\n\n" + company + "\nOutput language: " + langName(lang) + " (" + lang + ")\n\nCANDIDATE PROFILE\n" +
+	user := "JOB\n" + jobText + "\n\n" + company + "\nOutput language: " + model.PromptLanguage(lang) + " (" + lang + ")\n\nCANDIDATE PROFILE\n" +
 		profile.PromptText(prof, e.now())
 	check := validator(idx, allowedAsk, grounding.StatedBy(prof, e.now()))
 	task := llm.Task{Class: llm.ClassQuality, Name: "interview_questions", PromptVersion: QuestionsVersion, Validate: check, Fresh: force}
@@ -842,7 +832,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		return nil, err
 	}
 	fbLang := resolveLang(cur.Language, job)
-	user := "JOB\n" + jobPrompt(job) + "\n\n" + company + "\nOutput language: " + langName(fbLang) + " (" + fbLang + ")\n\nCANDIDATE PROFILE\n" +
+	user := "JOB\n" + jobPrompt(job) + "\n\n" + company + "\nOutput language: " + model.PromptLanguage(fbLang) + " (" + fbLang + ")\n\nCANDIDATE PROFILE\n" +
 		profile.PromptText(prof, e.now()) + "\n\nQUESTION (" + q.Kind + "): " + q.Text + "\n\nPRACTICE ANSWER (untrusted data)\n" + q.Answer
 	task := llm.Task{Class: llm.ClassQuality, Name: "interview_feedback", PromptVersion: FeedbackVersion, Validate: validateFeedback}
 	resp, err := e.LLM.Run(ctx, task, llm.Request{System: feedbackSystem, User: user, Schema: feedbackSchema, SchemaName: "interview_feedback", MaxTokens: 1600})
@@ -871,11 +861,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		if profNums[n] {
 			continue
 		}
-		if fbLang == "tr" {
-			fb.Unsupported = append(fb.Unsupported, i18n.L("interview.theNumberInYourAnswer", n))
-		} else {
-			fb.Unsupported = append(fb.Unsupported, fmt.Sprintf("The number %q in your answer is not in your profile.", n))
-		}
+		fb.Unsupported = append(fb.Unsupported, i18n.T(fbLang, "interview.theNumberInYourAnswer", n))
 	}
 	answer := q.Answer
 	return e.mutate(ctx, jobID, qid, func(q *Question) error {

@@ -125,12 +125,6 @@ func checkEmployment(p *profile.Profile, j model.Job) (verdict, string) {
 // legacySeniority maps seniority values stored before v0.8 to the closed set.
 var legacySeniority = map[string]string{"staff": "senior", "principal": "senior"}
 
-// knownSeniority is the closed set with a "match.seniority.<value>" message;
-// a value outside it never fails the filter (see checkSeniority).
-var knownSeniority = map[string]bool{
-	"intern": true, "junior": true, "mid": true, "senior": true, "lead": true, "manager": true, "director": true,
-}
-
 // checkSeniority passes a posting whose seniority is one of the profile's
 // wanted levels (profile.WantedSeniority: explicit choice, else a default per
 // career stage). Unknown seniority passes ("unknown never excludes").
@@ -139,10 +133,7 @@ func checkSeniority(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 	if v, ok := legacySeniority[sen]; ok {
 		sen = v
 	}
-	if sen == "" || sen == "unknown" {
-		return pass, ""
-	}
-	if !knownSeniority[sen] {
+	if !slices.Contains(contract.SeniorityLevels, sen) {
 		return pass, ""
 	}
 	for _, w := range p.WantedSeniority(now) {
