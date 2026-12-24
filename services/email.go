@@ -42,6 +42,7 @@ const (
 
 	maxImportFileBytes = 64 << 20
 	maxAddBatch        = 200
+	maxResponseRounds  = 30 // fetches in one check for responses
 )
 
 // EmailService serves "E-posta ile ekle": parsing alert e-mails (files,
@@ -492,7 +493,31 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		return sum, i18n.NewError("svc.aReplyScanIsAlready")
 	}
 	defer s.responseChecking.Unlock()
+	// One fetch is a small part of a full mailbox, the oldest mails first: go on
+	// until the newest are read as well.
+	for round := range maxResponseRounds {
+		part, err := s.checkResponsesOnce(ctx)
+		if err != nil {
+			if round == 0 || ctx.Err() != nil {
+				return sum, err
+			}
+			slog.Warn("email response check", "err", err) // what was read is saved
+			break
+		}
+		sum.Scanned += part.Scanned
+		sum.Detected += part.Detected
+		sum.Updated += part.Updated
+		sum.Unmatched += part.Unmatched
+		sum.Duplicates += part.Duplicates
+		if sum.More = part.More; !sum.More {
+			break
+		}
+	}
+	return sum, nil
+}
 
+func (s *EmailService) checkResponsesOnce(ctx context.Context) (model.EmailResponseSummary, error) {
+	var sum model.EmailResponseSummary
 	cfg, _ := s.loadIMAP(ctx)
 	if cfg.Host == "" {
 		return sum, i18n.NewError("svc.saveTheImapSettingsFirst")
@@ -542,6 +567,15 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		sum.Detected++
 
 		target, matched, _ := matchResponseTarget(resp, m, targetsFor(m, targets))
+		if matched && resp.Title != "" && !hasWords(target.Title, resp.Title) && !titleFits(resp.Title, target.Title) {
+			// The mail may name another job of this employer, one that already has
+			// its answer or was never marked as applied.
+			others, err := s.store.EmployerJobTitles(ctx, target.Company, target.JobID)
+			if err != nil {
+				return sum, err
+			}
+			matched = !slices.ContainsFunc(others, func(t string) bool { return titleFits(resp.Title, t) })
+		}
 		rec := model.EmailResponse{
 			MessageID:  mid,
 			Kind:       string(resp.Kind),
@@ -664,11 +698,7 @@ func nextResponseState(kind emailimport.ResponseKind, current model.UserState) (
 	return current, false
 }
 
-var jobBoardHosts = map[string]bool{
-	"linkedin.com": true, "indeed.com": true, "glassdoor.com": true, "kariyer.net": true,
-	"youthall.com": true, "greenhouse.io": true, "lever.co": true, "ashbyhq.com": true,
-	"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
-}
+var jobBoardHosts = emailimport.JobBoardDomains
 
 // sharedATSHosts serve every customer from a subdomain, so the registrable domain
 // says nothing about the company; only the exact host does.
@@ -776,14 +806,9 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 		return model.ResponseTarget{}, false, false
 	}
 	if len(matched) > 1 && strings.TrimSpace(resp.Title) != "" {
-		tk := textnorm.Key(resp.Title)
 		var narrowed []model.ResponseTarget
 		for _, t := range matched {
-			jk := textnorm.Key(t.Title)
-			if jk == "" || tk == "" {
-				continue
-			}
-			if jk == tk || strings.HasPrefix(jk, tk+" ") || strings.HasPrefix(tk, jk+" ") {
+			if titleFits(resp.Title, t.Title) {
 				narrowed = append(narrowed, t)
 			}
 		}
@@ -795,6 +820,17 @@ func matchResponseTarget(resp emailimport.Response, m emailimport.Message, targe
 		return model.ResponseTarget{}, false, true
 	}
 	return matched[0], true, false
+}
+
+// titleFits reports whether the title a mail names is the title of a job, or one
+// begins with the other.
+func titleFits(named, title string) bool {
+	tk, jk := textnorm.Key(named), textnorm.Key(title)
+	return tk != "" && jk != "" && (jk == tk || strings.HasPrefix(jk, tk+" ") || strings.HasPrefix(tk, jk+" "))
+}
+
+func hasWords(title, named string) bool {
+	return strings.Contains(" "+textnorm.Key(title)+" ", " "+textnorm.Key(named)+" ")
 }
 
 // companyTargets returns the open jobs whose company one of the names or the

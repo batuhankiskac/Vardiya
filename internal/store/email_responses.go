@@ -76,7 +76,7 @@ func (s *Store) ListEmailResponses(ctx context.Context, limit int) ([]model.Emai
 // ListResponseTargets returns tracked jobs a response e-mail can advance:
 // those currently in "applied" or "interview".
 func (s *Store) ListResponseTargets(ctx context.Context) ([]model.ResponseTarget, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.url,
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.url, j.source,
 		j.user_state, COALESCE(c.website, ''),
 		COALESCE((SELECT MAX(h.at) FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'), '')
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
@@ -89,7 +89,35 @@ func (s *Store) ListResponseTargets(ctx context.Context) ([]model.ResponseTarget
 	out := []model.ResponseTarget{}
 	for rows.Next() {
 		var t model.ResponseTarget
-		if err := rows.Scan(&t.JobID, &t.Title, &t.Company, &t.CompanySlug, &t.URL, &t.State, &t.Website, &t.AppliedAt); err != nil {
+		var src model.ATS
+		if err := rows.Scan(&t.JobID, &t.Title, &t.Company, &t.CompanySlug, &t.URL, &src, &t.State, &t.Website, &t.AppliedAt); err != nil {
+			return nil, err
+		}
+		if manyEmployers(src) { // slug, link and website are those of the platform
+			t.CompanySlug, t.URL, t.Website = EmployerSlug(t.Company), "", ""
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// EmployerJobTitles returns the titles of the other jobs of an employer, in any
+// state and from any source.
+func (s *Store) EmployerJobTitles(ctx context.Context, company string, except int64) ([]string, error) {
+	key := EmployerSlug(company)
+	if key == "" {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT j.title FROM jobs j
+		WHERE `+employerExpr+` = ? AND j.id <> ? AND j.id NOT IN (SELECT job_id FROM job_merges)`, key, except)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var t string
+		if err := rows.Scan(&t); err != nil {
 			return nil, err
 		}
 		out = append(out, t)

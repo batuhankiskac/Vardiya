@@ -617,13 +617,15 @@ func urlInCV(raw, cvText string) string {
 	return raw
 }
 
-// sameName compares names loosely: folded, and one contains the other.
+// sameName compares names loosely: folded, and one contains the other from the
+// start of a word ("Ege Üniv." is in "Ege Üniversitesi", "Shop" not in "Workshop").
 func sameName(a, b string) bool {
 	ka, kb := textnorm.Key(a), textnorm.Key(b)
 	if ka == "" || kb == "" {
 		return false
 	}
-	return ka == kb || strings.Contains(ka, kb) || strings.Contains(kb, ka)
+	ka, kb = " "+ka, " "+kb
+	return strings.Contains(ka, kb) || strings.Contains(kb, ka)
 }
 
 func sameKey(a, b string) bool { return textnorm.Key(a) == textnorm.Key(b) }

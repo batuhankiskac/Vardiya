@@ -1154,10 +1154,15 @@ var freeMailDomains = map[string]bool{
 	"yandex.com": true, "yandex.ru": true, "gmx.com": true, "aol.com": true,
 }
 
-var jobBoardDomains = map[string]bool{
+// JobBoardDomains belong to boards and applicant systems that write for many
+// employers: such a sender or job link says nothing about the company.
+var JobBoardDomains = map[string]bool{
 	"linkedin.com": true, "indeed.com": true, "glassdoor.com": true, "kariyer.net": true,
 	"youthall.com": true, "greenhouse.io": true, "lever.co": true, "ashbyhq.com": true,
 	"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
+	"secretcv.com": true, "eleman.net": true, "yenibiris.com": true, "isinolsun.com": true,
+	"iskur.gov.tr": true, "stepstone.de": true, "stepstone.co.uk": true, "totaljobs.com": true,
+	"reed.co.uk": true, "monster.com": true, "ziprecruiter.com": true,
 }
 
 // SharedATSHosts serve every customer from a subdomain (acme.bamboohr.com), so
@@ -1186,7 +1191,7 @@ func hostIsAny(host string, domains map[string]bool) bool {
 // "hr@mail.acme.com" -> "acme", free mail and job-board domains -> "".
 func domainCompany(domain string) string {
 	domain = strings.ToLower(strings.TrimSpace(domain))
-	if domain == "" || hostIsAny(domain, freeMailDomains) || hostIsAny(domain, jobBoardDomains) {
+	if domain == "" || hostIsAny(domain, freeMailDomains) || hostIsAny(domain, JobBoardDomains) {
 		return ""
 	}
 	labels := strings.Split(domain, ".")
