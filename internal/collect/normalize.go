@@ -294,6 +294,15 @@ var countryNames = map[string]string{
 	"mexico": "MX", "argentina": "AR", "belgium": "BE",
 }
 
+// CityName returns the spelling the boards' cities are stored with ("Istanbul"
+// is "İstanbul"), or name itself for a city that is not in the list.
+func CityName(name string) string {
+	if ci, ok := knownCities[textnorm.Fold(strings.TrimSpace(name))]; ok {
+		return ci.name
+	}
+	return name
+}
+
 var cityPatterns struct {
 	once sync.Once
 	re   *regexp.Regexp

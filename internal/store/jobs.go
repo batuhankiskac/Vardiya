@@ -393,6 +393,16 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 			return 0, false, err
 		}
 	}
+	gone, err := dropUnquoted(ctx, tx, id, j, src)
+	if err != nil {
+		return 0, false, err
+	}
+	if gone["deadline"] {
+		cur.deadline = ""
+	}
+	if gone["remote"] {
+		cur.remote = string(model.RemoteUnknown)
+	}
 	if j.DescriptionHTML == "" && j.DescriptionText == "" && (cur.descHTML != "" || cur.descText != "") {
 		j.DescriptionHTML, j.DescriptionText = cur.descHTML, cur.descText
 		if cur.language != "" {
@@ -464,6 +474,56 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		_, err = writeSalary(ctx, tx, id, j.SalaryText)
 	}
 	return id, false, err
+}
+
+// dropUnquoted clears the deadline, work mode and pay the AI read from a
+// posting when the employer rewrote its text and the quoted words are gone
+// ("Son başvuru: 31 Aralık" became "15 Ocak"). The fields leave src too, so a
+// value of the board or of the next reading takes their place.
+func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src map[string]string) (map[string]bool, error) {
+	if j.DescriptionText == "" || src["deadline"] != SrcLLM && src["remote"] != SrcLLM && src["salary_text"] != SrcLLM {
+		return nil, nil
+	}
+	var source, sourceID, title, text, evidence, pay string
+	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, title, description_text, COALESCE(evidence, ''), salary_text FROM jobs WHERE id = ?`, id).
+		Scan(&source, &sourceID, &title, &text, &evidence, &pay); err != nil {
+		return nil, err
+	}
+	if model.ATS(source) != j.Source || sourceID != j.SourceID || text == j.DescriptionText {
+		return nil, nil // the copy on another board has its own words
+	}
+	was, is := textnorm.Key(title+"\n"+text), textnorm.Key(j.Title+"\n"+j.DescriptionText)
+	lost := func(quote string) bool {
+		k := textnorm.Key(quote)
+		return k != "" && strings.Contains(was, k) && !strings.Contains(is, k)
+	}
+	gone := map[string]bool{}
+	kept := []model.Evidence{}
+	for _, e := range decodeEvidence(evidence) {
+		if (e.Field == "deadline" || e.Field == "remote") && src[e.Field] == SrcLLM && lost(e.Quote) {
+			gone[e.Field] = true
+			continue
+		}
+		kept = append(kept, e)
+	}
+	if src["salary_text"] == SrcLLM && lost(pay) {
+		gone["salary_text"] = true
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = '' WHERE id = ?`, id); err != nil {
+			return nil, err
+		}
+		if _, err := writeSalary(ctx, tx, id, ""); err != nil {
+			return nil, err
+		}
+	}
+	for f := range gone {
+		delete(src, f)
+	}
+	if gone["deadline"] || gone["remote"] {
+		_, err := tx.ExecContext(ctx, `UPDATE jobs SET evidence = ?, deadline_at = CASE WHEN ? THEN '' ELSE deadline_at END WHERE id = ?`,
+			mustJSON(kept), gone["deadline"], id)
+		return gone, err
+	}
+	return gone, nil
 }
 
 // keepEmployerPosting puts the text and links of the employer's own posting,
