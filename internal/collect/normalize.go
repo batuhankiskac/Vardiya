@@ -191,6 +191,10 @@ var reSeniority = []struct {
 	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|associate|uzman yardimcisi|i)\b`), "junior"},
 }
 
+// noLevel: a field of work, and what some employers call everybody ("Member of
+// Technical Staff, Software Engineer").
+var noLevel = strings.NewReplacer("lead generation", " ", "member of technical staff", " ", "member of the technical staff", " ")
+
 // ClassifySeniority guesses seniority from the title; internships and new
 // grad roles are "intern" / "junior" regardless of title words.
 func ClassifySeniority(title string, et model.EmploymentType) string {
@@ -200,7 +204,7 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 	case model.EmploymentNewGrad:
 		return "junior"
 	}
-	t := strings.ReplaceAll(textnorm.Fold(title), "lead generation", " ") // a field of work
+	t := noLevel.Replace(textnorm.Fold(title))
 	for _, s := range reSeniority {
 		if s.re.MatchString(t) {
 			return s.value // "" for the no-guess patterns

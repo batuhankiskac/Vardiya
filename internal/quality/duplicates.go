@@ -101,6 +101,7 @@ const (
 type prepared struct {
 	job     Job
 	title   map[string]bool
+	noCity  map[string]bool // the title without the city of the job
 	company []string
 	desc    map[string]bool // see shingles
 	hasDesc bool
@@ -131,7 +132,7 @@ func FindDuplicates(jobs []Job) map[int64]int64 {
 		if len(toks) == 0 {
 			continue
 		}
-		p := &prepared{job: j, title: titleTokens(j.Title), company: toks}
+		p := &prepared{job: j, title: titleTokens(j.Title), noCity: tokenSet(withoutCity(j)), company: toks}
 		buckets[toks[0]] = append(buckets[toks[0]], p)
 	}
 	parent := map[int64]int64{}
@@ -193,7 +194,7 @@ func likelyDuplicate(a, b *prepared) bool {
 		return false
 	}
 	ts := jaccard(a.title, b.title)
-	if ts == 1 {
+	if ts == 1 || len(a.noCity) > 0 && maps.Equal(a.noCity, b.noCity) {
 		return true
 	}
 	if ts < titleLoose || !sameWork(a, b) {
@@ -213,7 +214,17 @@ func titleTokens(title string) map[string]bool {
 	return tokenSet(reGender.ReplaceAllString(title, " "))
 }
 
-// sameWork: one title is the other with a remark set apart at its start or end.
+// withoutCity is the title without the city of the job: "Verkäufer (m/w/d) in
+// Berlin" is "Verkäufer".
+func withoutCity(j Job) string {
+	t := " " + textnorm.Fold(reGender.ReplaceAllString(j.Title, " ")) + " "
+	if city := textnorm.Key(j.City); city != "" {
+		t = strings.ReplaceAll(strings.ReplaceAll(t, " in "+city+" ", " "), " "+city+" ", " ")
+	}
+	return t
+}
+
+// sameWork: one title is the other with a remark set apart.
 // Words within a title make another job, even below one text for all openings:
 // "Senior Engineer" and "Engineer", or "Cashier - Kadıköy" and "Cashier - Şişli".
 func sameWork(a, b *prepared) bool {
@@ -222,9 +233,9 @@ func sameWork(a, b *prepared) bool {
 		short, long = long, short
 	}
 	parts := reTitlePart.Split(reGender.ReplaceAllString(long.job.Title, " "), -1)
-	for i := 1; i < len(parts); i++ {
-		for _, side := range [][]string{parts[:i], parts[i:]} {
-			if maps.Equal(tokenSet(strings.Join(side, " ")), short.title) {
+	for i := range parts { // without parts i to k
+		for k := i + 1; k <= len(parts); k++ {
+			if maps.Equal(tokenSet(strings.Join(parts[:i], " ")+" "+strings.Join(parts[k:], " ")), short.title) {
 				return true
 			}
 		}

@@ -145,9 +145,9 @@ var (
 	dutyVerb  = regexp.MustCompile(`(^\s*|:\s*|\b(will|to|for|and|include|includes|including) )(collect|explain|review|process|calculat|handl|track|reconcil|manag|record)(e|ing)?\b(\s[^\s:]+){0,4}\s*$`)
 	// dutyLine, matched on the rest of the sentence: a line of duties ends in the
 	// infinitive of what is done ("ön ödeme koşullarını müzakere etmek"). Paying
-	// (dutyPay), or an amount, may be asked of the candidate.
+	// (dutyPay), an amount, or a fee before one starts, may be asked of the candidate.
 	dutyLine = regexp.MustCompile(`\s([a-z]+m[ae]k)\s*$`)
-	dutyPay  = regexp.MustCompile(`\d|\b(ode([ynrd]|mek)|yatir|gonder|karsila|birak|havale|satin almak)|\bodeme(si|sini)? yapmak\s*$|\b(ucret|bedel|masraf|depozito|teminat|odeme)\w* vermek\s*$`)
+	dutyPay  = regexp.MustCompile(`\d|\b(ode([ynrd]|mek)|yatir|gonder|karsila|birak|havale|satin al(mak|arak|ip)|(ver|yap)(erek|arak|ip)|baslamak)|\bodeme(si|sini)? yapmak\s*$|\b(ucret|bedel|masraf|depozito|teminat|odeme)\w* vermek\s*$`)
 	// rePaid: money that goes to the employee, when payPaid stands before or in it.
 	rePaid  = regexp.MustCompile(`yatiril|^paid|^send you\b`)
 	youWill = regexp.MustCompile(`\byou('ll| will)\b`)
@@ -218,7 +218,7 @@ func asks(re *regexp.Regexp, text string) bool {
 		if duty.MatchString(line) || dutyBefore.MatchString(own) || rePaid.MatchString(text[loc[0]:loc[1]]) && payPaid.MatchString(own+text[loc[0]:loc[1]]) {
 			continue
 		}
-		if (dutyAfter.MatchString(clause) || dutyLine.MatchString(line) && !dutyPay.MatchString(own+line) && !feeAsked.MatchString(line) || strings.HasSuffix(text[loc[0]:loc[1]], "yatirmak")) && !feeAsked.MatchString(own+clause) ||
+		if (dutyAfter.MatchString(clause) || dutyLine.MatchString(line) && !dutyPay.MatchString(own+line) && !feeAsked.MatchString(line) && !feeVerb.MatchString(line) || strings.HasSuffix(text[loc[0]:loc[1]], "yatirmak")) && !feeAsked.MatchString(own+clause) ||
 			dutyVerb.MatchString(own) && !feeAsked.MatchString(youWill.ReplaceAllString(own, "will ")+clause) {
 			continue
 		}
