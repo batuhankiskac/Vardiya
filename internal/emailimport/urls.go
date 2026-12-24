@@ -71,9 +71,106 @@ func Classify(raw string) (Link, bool) {
 	return Link{}, false
 }
 
-func hostIs(host, domain string) bool {
-	host = strings.ToLower(host)
-	return host == domain || strings.HasSuffix(host, "."+domain)
+// HostUnder reports whether host is one of domains itself or a subdomain of
+// one: the comparison is case-insensitive and ignores a trailing dot.
+func HostUnder(host string, domains map[string]bool) bool {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	for d := range domains {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
+// hostOf returns the host of a URL or a bare host name, lower-cased and
+// without a leading "www.".
+func hostOf(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimPrefix(u.Hostname(), "www."))
+}
+
+// boardDomains maps each site whose job links Classify parses to the domains
+// it answers on. JobBoardDomains (response.go) contains all of them plus the
+// boards whose links are not parsed: a board is added in one place only.
+var boardDomains = map[Site]map[string]bool{
+	SiteLinkedIn:   {"linkedin.com": true},
+	SiteIndeed:     {"indeed.com": true},
+	SiteGlassdoor:  {"glassdoor.com": true}, // the country TLDs: reGlassdoor below
+	SiteKariyerNet: {"kariyer.net": true},
+	SiteYouthall:   {"youthall.com": true},
+}
+
+// multiLabelSuffixes are common public suffixes made of two labels: the
+// registrable domain of acme.com.tr is acme.com.tr, not com.tr.
+var multiLabelSuffixes = map[string]bool{
+	"com.tr": true, "org.tr": true, "net.tr": true, "gov.tr": true, "edu.tr": true,
+	"gen.tr": true, "biz.tr": true, "info.tr": true, "av.tr": true, "dr.tr": true,
+	"bel.tr": true, "pol.tr": true, "k12.tr": true,
+	"co.uk": true, "org.uk": true, "me.uk": true, "ltd.uk": true, "plc.uk": true,
+	"net.uk": true, "ac.uk": true, "gov.uk": true, "edu.uk": true,
+	"com.au": true, "net.au": true, "org.au": true, "edu.au": true, "gov.au": true,
+	"asn.au": true, "id.au": true,
+	"co.nz": true, "net.nz": true, "org.nz": true, "govt.nz": true, "ac.nz": true,
+	"com.de": true, "com.br": true, "net.br": true, "org.br": true,
+	"co.jp": true, "ne.jp": true, "or.jp": true, "ac.jp": true, "go.jp": true,
+	"co.in": true, "net.in": true, "org.in": true, "gov.in": true, "ac.in": true,
+	"co.za": true, "org.za": true, "com.mx": true, "com.sg": true, "com.hk": true,
+	"com.tw": true, "com.cn": true, "net.cn": true, "org.cn": true, "com.ar": true,
+	"com.ua": true, "com.ru": true, "co.kr": true, "or.kr": true, "ac.kr": true,
+	"com.pl": true,
+}
+
+// genericSuffixSLDs are second-level labels that form a two-label public
+// suffix with any two-letter country-code TLD ("com.pl", "com.fr"): the rule
+// covers the long tail of country suffixes multiLabelSuffixes lists only in
+// part. domainCompany used to keep this rule as its own switch.
+var genericSuffixSLDs = map[string]bool{
+	"co": true, "com": true, "org": true, "net": true,
+	"edu": true, "gov": true, "ac": true, "gen": true,
+}
+
+// suffixLabels returns how many trailing labels of host form its public
+// suffix: two for a two-label suffix ("com.tr", "com.pl"), one otherwise.
+// host must be lower-cased and free of a trailing dot. It is the single rule
+// both Registrable and domainCompany use.
+func suffixLabels(host string) int {
+	parts := strings.Split(host, ".")
+	if len(parts) < 2 {
+		return 1
+	}
+	if multiLabelSuffixes[parts[len(parts)-2]+"."+parts[len(parts)-1]] {
+		return 2
+	}
+	if genericSuffixSLDs[parts[len(parts)-2]] && len([]rune(parts[len(parts)-1])) == 2 {
+		return 2
+	}
+	return 1
+}
+
+// Registrable returns the registrable domain of host: acme.com.tr for
+// mail.acme.com.tr, not com.tr.
+func Registrable(host string) string {
+	host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(host), "."))
+	parts := strings.Split(host, ".")
+	if len(parts) < 2 {
+		return host
+	}
+	take := suffixLabels(host) + 1
+	if len(parts) < take {
+		return host
+	}
+	return strings.Join(parts[len(parts)-take:], ".")
 }
 
 var (
@@ -93,7 +190,7 @@ func classifyDirect(u *url.URL) (Link, bool) {
 	path := u.Path
 	q := u.Query()
 	switch {
-	case hostIs(host, "linkedin.com"):
+	case HostUnder(host, boardDomains[SiteLinkedIn]):
 		if m := reLinkedInView.FindStringSubmatch(path); m != nil {
 			return linkedinLink(m[1]), true
 		}
@@ -102,7 +199,7 @@ func classifyDirect(u *url.URL) (Link, bool) {
 				return linkedinLink(id), true
 			}
 		}
-	case hostIs(host, "indeed.com"):
+	case HostUnder(host, boardDomains[SiteIndeed]):
 		jk := q.Get("jk")
 		if reJK.MatchString(jk) && indeedPath(path) {
 			h := host
@@ -120,11 +217,11 @@ func classifyDirect(u *url.URL) (Link, bool) {
 			}
 			return Link{Site: SiteGlassdoor, ID: id, URL: "https://" + h + "/job-listing/j?jl=" + id}, true
 		}
-	case hostIs(host, "kariyer.net"):
+	case HostUnder(host, boardDomains[SiteKariyerNet]):
 		if m := reKariyerPath.FindStringSubmatch(path); m != nil {
 			return Link{Site: SiteKariyerNet, ID: m[1], URL: "https://www.kariyer.net" + strings.TrimRight(path, "/")}, true
 		}
-	case hostIs(host, "youthall.com"):
+	case HostUnder(host, boardDomains[SiteYouthall]):
 		m := reYouthallPath.FindStringSubmatch(path)
 		if m == nil {
 			m = reYouthallJob.FindStringSubmatch(path)

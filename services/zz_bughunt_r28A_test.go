@@ -39,7 +39,7 @@ func TestBughuntR28AJobAtSisterCompany(t *testing.T) {
 			t.Errorf("no interview (%v): %s", r.Kind, c.text)
 			continue
 		}
-		if got, _, _ := matchResponseTarget(r, m, targets); got.JobID != c.want {
+		if got, _, _ := emailimport.MatchResponseTarget(r, m, targets); got.JobID != c.want {
 			t.Errorf("job %d, want %d: %s | %s", got.JobID, c.want, c.subject, c.text)
 		}
 	}

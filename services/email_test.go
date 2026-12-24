@@ -365,23 +365,23 @@ func TestMatchResponseTargetRequiresCompanyMatchAndHandlesAmbiguity(t *testing.T
 	m := emailimport.Message{From: "hr@acme.com"}
 	// Wrong company must not match even when the title is similar.
 	resp := emailimport.Response{Kind: emailimport.ResponseInterview, CompanyHints: []string{"Acme Teknoloji"}, Title: "Yazılım Stajyeri"}
-	got, ok, ambiguous := matchResponseTarget(resp, m, targets)
+	got, ok, ambiguous := emailimport.MatchResponseTarget(resp, m, targets)
 	if !ok || ambiguous || got.JobID != 1 {
 		t.Fatalf("title disambiguation: %+v ok=%v amb=%v", got, ok, ambiguous)
 	}
 	// No title hint: two Acme jobs are ambiguous.
 	resp.Title = ""
-	if _, ok, ambiguous := matchResponseTarget(resp, m, targets); ok || !ambiguous {
+	if _, ok, ambiguous := emailimport.MatchResponseTarget(resp, m, targets); ok || !ambiguous {
 		t.Fatalf("expected ambiguous, got ok=%v ambiguous=%v", ok, ambiguous)
 	}
 	// Domain mismatch/unknown company: no match.
 	resp = emailimport.Response{Kind: emailimport.ResponseInterview, CompanyHints: []string{"Acne"}, Title: "Yazılım Stajyeri"}
-	if _, ok, _ := matchResponseTarget(resp, emailimport.Message{From: "hr@acne.com"}, targets); ok {
+	if _, ok, _ := emailimport.MatchResponseTarget(resp, emailimport.Message{From: "hr@acne.com"}, targets); ok {
 		t.Fatal("fuzzy company match accepted")
 	}
 	// Sender domain matching the job website is a valid company signal.
 	resp = emailimport.Response{Kind: emailimport.ResponseOffer, CompanyHints: []string{"Globex"}, Title: ""}
-	got, ok, _ = matchResponseTarget(resp, emailimport.Message{From: "hr@globex.com"}, targets)
+	got, ok, _ = emailimport.MatchResponseTarget(resp, emailimport.Message{From: "hr@globex.com"}, targets)
 	if !ok || got.JobID != 3 {
 		t.Fatalf("domain match: %+v ok=%v", got, ok)
 	}
@@ -394,20 +394,20 @@ func TestMatchResponseTargetMultiLabelPublicSuffixes(t *testing.T) {
 	}
 	// domaintest.com.tr vs domaintest.com.tr: unrelated companies must not collide.
 	resp := emailimport.Response{Kind: emailimport.ResponseInterview}
-	got, ok, ambiguous := matchResponseTarget(resp, emailimport.Message{From: "hr@globex.com.tr"}, targets)
+	got, ok, ambiguous := emailimport.MatchResponseTarget(resp, emailimport.Message{From: "hr@globex.com.tr"}, targets)
 	if !ok || ambiguous || got.JobID != 5 {
 		t.Fatalf("globex.com.tr match = %+v ok=%v ambiguous=%v", got, ok, ambiguous)
 	}
-	if _, ok, _ := matchResponseTarget(resp, emailimport.Message{From: "hr@acme.com.tr"}, targets[:1]); !ok {
+	if _, ok, _ := emailimport.MatchResponseTarget(resp, emailimport.Message{From: "hr@acme.com.tr"}, targets[:1]); !ok {
 		t.Fatal("acme.com.tr should match acme.com.tr target")
 	}
 	// A subdomain sender matches the company's registrable acme.com.tr.
-	got, ok, ambiguous = matchResponseTarget(resp, emailimport.Message{From: "hr@mail.acme.com.tr"}, targets)
+	got, ok, ambiguous = emailimport.MatchResponseTarget(resp, emailimport.Message{From: "hr@mail.acme.com.tr"}, targets)
 	if !ok || ambiguous || got.JobID != 4 {
 		t.Fatalf("mail.acme.com.tr match = %+v ok=%v ambiguous=%v", got, ok, ambiguous)
 	}
 	// Multi-label suffix isolation: globex.com.tr must not match acme.com.tr.
-	if _, ok, _ := matchResponseTarget(resp, emailimport.Message{From: "hr@globex.com.tr"}, targets[:1]); ok {
+	if _, ok, _ := emailimport.MatchResponseTarget(resp, emailimport.Message{From: "hr@globex.com.tr"}, targets[:1]); ok {
 		t.Fatal("globex.com.tr matched acme.com.tr target")
 	}
 }
@@ -432,7 +432,7 @@ func TestRegistrableDomain(t *testing.T) {
 		"ACME.COM.TR.":       "acme.com.tr",
 	}
 	for host, want := range cases {
-		if got := registrable(host); got != want {
+		if got := emailimport.Registrable(host); got != want {
 			t.Errorf("registrable(%q) = %q, want %q", host, got, want)
 		}
 	}

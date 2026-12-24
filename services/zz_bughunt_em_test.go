@@ -14,7 +14,7 @@ func TestBughuntEM10(t *testing.T) {
 	if !ok {
 		t.Fatal("not classified")
 	}
-	if got, matched, _ := matchResponseTarget(resp, m, targets); matched {
+	if got, matched, _ := emailimport.MatchResponseTarget(resp, m, targets); matched {
 		t.Errorf("Globex reply matched job of %s", got.Company)
 	}
 }

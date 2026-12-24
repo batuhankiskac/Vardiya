@@ -19,6 +19,12 @@ const (
 	ResponseReceived  ResponseKind = "received" // acknowledgement, no state change
 )
 
+// ResponseTextSep separates the subject from the body in Response.Text.
+// titlesIn (match.go) reads the subject as the first line, up to the
+// separator's newline; both sides use this constant so the format has one
+// definition.
+const ResponseTextSep = " |\n"
+
 // Response is what ClassifyResponse found in one message. Company/Title are
 // best-effort hints: the caller decides whether they match a tracked job.
 type Response struct {
@@ -30,7 +36,7 @@ type Response struct {
 	Mentioned []string `json:"-"`
 	Title     string   `json:"title"`
 	Excerpt   string   `json:"excerpt"`
-	Text      string   `json:"-"` // subject and body, without quoted earlier mails
+	Text      string   `json:"-"` // subject + ResponseTextSep + body, without quoted earlier mails
 }
 
 // normWords folds Turkish/English text and keeps only letters, digits and a
@@ -330,7 +336,7 @@ func ClassifyResponse(m Message) (Response, bool) {
 		return Response{}, false
 	}
 	body := messageBody(m)
-	full := m.Subject + " |\n" + body // no name runs from one into the other
+	full := m.Subject + ResponseTextSep + body // no name runs from one into the other
 	sig := signalText(m.Subject + "\n\n" + body)
 	norm := sig.norm
 	words := strings.Fields(norm)
@@ -1166,17 +1172,27 @@ var freeMailDomains = map[string]bool{
 }
 
 // JobBoardDomains belong to boards and applicant systems that write for many
-// employers: such a sender or job link says nothing about the company.
-var JobBoardDomains = map[string]bool{
-	"linkedin.com": true, "indeed.com": true, "glassdoor.com": true, "kariyer.net": true,
-	"youthall.com": true, "greenhouse.io": true, "lever.co": true, "ashbyhq.com": true,
-	"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
-	"secretcv.com": true, "eleman.net": true, "yenibiris.com": true, "isinolsun.com": true,
-	"iskur.gov.tr": true, "stepstone.de": true, "stepstone.co.uk": true, "totaljobs.com": true,
-	"reed.co.uk": true, "monster.com": true, "ziprecruiter.com": true,
-	"kariyerkapisi.gov.tr": true, "usajobs.gov": true, "trac.jobs": true, "jobs.nhs.uk": true,
-	"civilservicejobs.service.gov.uk": true,
-}
+// employers: such a sender or job link says nothing about the company. It
+// holds the domains of every site boardDomains (urls.go) parses links for,
+// plus the boards whose links are not parsed; a new board is added in one
+// place only.
+var JobBoardDomains = func() map[string]bool {
+	domains := map[string]bool{
+		"greenhouse.io": true, "lever.co": true, "ashbyhq.com": true,
+		"workable.com": true, "smartrecruiters.com": true, "recruitee.com": true,
+		"secretcv.com": true, "eleman.net": true, "yenibiris.com": true, "isinolsun.com": true,
+		"iskur.gov.tr": true, "stepstone.de": true, "stepstone.co.uk": true, "totaljobs.com": true,
+		"reed.co.uk": true, "monster.com": true, "ziprecruiter.com": true,
+		"kariyerkapisi.gov.tr": true, "usajobs.gov": true, "trac.jobs": true, "jobs.nhs.uk": true,
+		"civilservicejobs.service.gov.uk": true,
+	}
+	for _, site := range boardDomains {
+		for d := range site {
+			domains[d] = true
+		}
+	}
+	return domains
+}()
 
 // SharedATSHosts serve every customer from a subdomain (acme.bamboohr.com), so
 // the registrable domain says nothing about the company; only the exact host does.
@@ -1190,43 +1206,25 @@ var SharedATSHosts = map[string]bool{
 	"jobs.cz": true, "hrpeak.com": true, "rippling.com": true, "hibob.com": true, "factorialhr.com": true,
 }
 
-func hostIsAny(host string, domains map[string]bool) bool {
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
-	for d := range domains {
-		if host == d || strings.HasSuffix(host, "."+d) {
-			return true
-		}
-	}
-	return false
-}
-
 // domainCompany returns the likely company label of a sender domain:
 // "hr@mail.acme.com" -> "acme", free mail and job-board domains -> "".
 func domainCompany(domain string) string {
 	domain = strings.ToLower(strings.TrimSpace(domain))
-	if domain == "" || hostIsAny(domain, freeMailDomains) || hostIsAny(domain, JobBoardDomains) {
+	if domain == "" || HostUnder(domain, freeMailDomains) || HostUnder(domain, JobBoardDomains) {
 		return ""
 	}
 	labels := strings.Split(domain, ".")
 	if len(labels) < 2 {
 		return ""
 	}
-	// Drop the TLD (and a two-label public suffix such as com.tr / co.uk).
-	if len(labels) >= 3 {
-		sld, tld := labels[len(labels)-2], labels[len(labels)-1]
-		switch sld {
-		case "co", "com", "org", "net", "edu", "gov", "ac", "gen":
-			if len([]rune(tld)) == 2 {
-				labels = labels[:len(labels)-2]
-			} else {
-				labels = labels[:len(labels)-1]
-			}
-		default:
-			labels = labels[:len(labels)-1]
-		}
-	} else {
-		labels = labels[:1]
+	// Drop the public suffix: one label, or two for a two-label suffix such as
+	// com.tr / co.uk / com.pl — suffixLabels, the same rule Registrable uses.
+	// A domain that is nothing but a suffix keeps its first label.
+	drop := suffixLabels(domain)
+	if drop > len(labels)-1 {
+		drop = len(labels) - 1
 	}
+	labels = labels[:len(labels)-drop]
 	// Drop generic mail/recruiting subdomains in front.
 	for len(labels) > 1 {
 		switch labels[len(labels)-1] {
@@ -1366,7 +1364,7 @@ func companyHints(m Message, full string) (string, []string) {
 	// A company with its own mail domain has said who it is: a name in its text
 	// counts only as the place of the job ("the Clerk position at Acme"), not as
 	// the reader's past ("your time at Acme") or a town ("an interview at Leeds").
-	own := domainCompany(m.FromDomain()) != "" && !hostIsAny(m.FromDomain(), SharedATSHosts)
+	own := domainCompany(m.FromDomain()) != "" && !HostUnder(m.FromDomain(), SharedATSHosts)
 	for _, loc := range reAtCompany.FindAllStringSubmatchIndex(full, 6) {
 		if before := full[:loc[2]]; !own || reJobAt.MatchString(before) && !reEarlierJob.MatchString(before) {
 			add(full[loc[2]:loc[3]])

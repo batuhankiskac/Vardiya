@@ -24,7 +24,7 @@ func TestBughuntR27DMentionedCompany(t *testing.T) {
 		if !ok || r.Kind != emailimport.ResponseInterview {
 			t.Fatalf("no interview: %s", text)
 		}
-		if got, _, _ := matchResponseTarget(r, m, targets); got.JobID != want {
+		if got, _, _ := emailimport.MatchResponseTarget(r, m, targets); got.JobID != want {
 			t.Errorf("job %d, want %d: %s", got.JobID, want, text)
 		}
 	}

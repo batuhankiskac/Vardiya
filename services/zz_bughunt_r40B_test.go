@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/emailimport"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -341,7 +342,7 @@ func r40BRun(t *testing.T, runs int, show func(string, ...any)) (table, kinds ma
 				}
 				continue
 			case e.close != nil:
-				if e.close.entered && openTarget(model.ResponseTarget{State: string(r35CState(t, st, e.close.id))}) {
+				if e.close.entered && emailimport.OpenTarget(model.ResponseTarget{State: string(r35CState(t, st, e.close.id))}) {
 					if err := st.SetUserState(context.Background(), e.close.id, model.StateRejected); err != nil {
 						t.Fatal(err)
 					}
@@ -351,7 +352,7 @@ func r40BRun(t *testing.T, runs int, show func(string, ...any)) (table, kinds ma
 			m := *e.mail
 			open := map[int64]bool{}
 			for _, a := range list {
-				open[a.id] = openTarget(model.ResponseTarget{State: string(r35CState(t, st, a.id))})
+				open[a.id] = emailimport.OpenTarget(model.ResponseTarget{State: string(r35CState(t, st, a.id))})
 			}
 			human, verdict := r40BHuman(m, list, open)
 			r35CScan(t, s, m.raw)
