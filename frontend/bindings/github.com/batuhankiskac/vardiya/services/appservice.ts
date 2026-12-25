@@ -17,7 +17,8 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * GetUIState reads a UI preference ("" when unset). Keys start with "ui.".
+ * GetUIState reads a UI preference ("" when unset). Keys start with the UI
+ * prefix (model.SettingUIPrefix).
  */
 export function GetUIState(key: string): $CancellablePromise<string> {
     return $Call.ByID(3846568766, key);
@@ -41,8 +42,8 @@ export function SetOnboardingDone(done: boolean): $CancellablePromise<void> {
 }
 
 /**
- * SetUIState stores a UI preference. Keys start with "ui."; the window
- * geometry key is written only by the Go side.
+ * SetUIState stores a UI preference. Keys start with the UI prefix; the
+ * window geometry key is written only by the Go side.
  */
 export function SetUIState(key: string, value: string): $CancellablePromise<void> {
     return $Call.ByID(3298039810, key, value);

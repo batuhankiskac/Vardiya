@@ -33,7 +33,7 @@ export function AutoExtract(): $CancellablePromise<boolean> {
 
 /**
  * CountExtractable says how many jobs of the filter an "Ayrıştır" would queue
- * (for the confirmation text), capped at maxBatch.
+ * (for the confirmation text), capped at contract.MaxJobBatch.
  */
 export function CountExtractable(filter: model$0.JobFilter, force: boolean): $CancellablePromise<number> {
     return $Call.ByID(2740149582, filter, force);
@@ -48,7 +48,9 @@ export function ExtractFiltered(filter: model$0.JobFilter, force: boolean): $Can
 
 /**
  * ExtractJobs queues extraction for the given jobs. force re-runs jobs that
- * are already done (served from the LLM cache when nothing changed).
+ * are already done (served from the LLM cache when nothing changed). One
+ * request is capped at contract.MaxJobBatch so a click on a huge list cannot
+ * queue an unbounded amount of paid work by accident.
  */
 export function ExtractJobs(ids: number[] | null, force: boolean): $CancellablePromise<number> {
     return $Call.ByID(352945823, ids, force);

@@ -70,11 +70,30 @@ export function FetchCompany(slug: string): $CancellablePromise<void> {
 }
 
 /**
+ * FetchPackDelta fetches, in the background, the sources the pack defaults
+ * newly switched on for the saved profile: it diffs the enabled slugs around
+ * ApplyPackDefaults and fetches only the added ones. The returned done is nil
+ * when no source switched on. The run stops when ctx ends.
+ */
+export function FetchPackDelta(): $CancellablePromise<any> {
+    return $Call.ByID(153178248);
+}
+
+/**
  * FetchYouthall starts an incremental Youthall run in the background (at
  * least 2 s between requests; at most the crawler's per-run page cap).
  */
 export function FetchYouthall(): $CancellablePromise<void> {
     return $Call.ByID(2645577197);
+}
+
+/**
+ * LastFullFetch returns the end time of the last finished full fetch and
+ * whether it was stored and parseable. It is the single reader of
+ * settingLastFullFetch, so the parse lives in one place.
+ */
+export function LastFullFetch(): $CancellablePromise<[string, boolean]> {
+    return $Call.ByID(2577614936);
 }
 
 /**
@@ -131,6 +150,16 @@ export function SetSourceConfig(slug: string, keywords: string[] | null, queries
  */
 export function SetSourceEnabled(slug: string, enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(912267827, slug, enabled);
+}
+
+/**
+ * StartFullFetch runs a full fetch in the background: it applies the pack
+ * defaults first, reports completion on the returned channel and stops when
+ * ctx ends, so a caller can cancel its own run instead of the service
+ * lifetime.
+ */
+export function StartFullFetch(): $CancellablePromise<any> {
+    return $Call.ByID(3028387918);
 }
 
 /**

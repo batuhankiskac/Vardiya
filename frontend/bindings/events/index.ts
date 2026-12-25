@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const ApplyProgress = "apply:progress";
 
 /**
+ * Name of the custom event "autopilot:finished".
+ */
+export const AutopilotFinished = "autopilot:finished";
+
+/**
  * Name of the custom event "collect:progress".
  */
 export const CollectProgress = "collect:progress";

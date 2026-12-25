@@ -448,7 +448,7 @@ export interface Job {
     "salaryNet": boolean | null;
 
     /**
-     * tr | en | other
+     * LanguageTR | LanguageEN | LanguageOther
      */
     "language": string;
     "firstSeenAt": string;

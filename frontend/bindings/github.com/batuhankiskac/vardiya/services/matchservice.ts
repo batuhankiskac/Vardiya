@@ -73,16 +73,17 @@ export function Start(ids: number[] | null, selected: boolean, force: boolean): 
 }
 
 /**
- * StartFiltered matches every job of the inbox filter (max 2000) and returns
- * how many jobs it will look at.
+ * StartFiltered matches every job of the inbox filter (max contract.MaxJobBatch)
+ * and returns how many jobs it will look at.
  */
 export function StartFiltered(filter: model$0.JobFilter, force: boolean): $CancellablePromise<number> {
     return $Call.ByID(2380726622, filter, force);
 }
 
 /**
- * StartStale matches again every result the status counts as stale (max 2000),
- * whatever the inbox filter shows, and returns how many jobs it will look at.
+ * StartStale matches again every result the status counts as stale (max
+ * contract.MaxJobBatch), whatever the inbox filter shows, and returns how many
+ * jobs it will look at.
  */
 export function StartStale(): $CancellablePromise<number> {
     return $Call.ByID(270873958);
