@@ -104,6 +104,11 @@ func (r *Repo) Add(ctx context.Context, p Program, now time.Time) (int64, error)
 	if p.Key == "" || p.Company == "" || p.Name == "" || !ValidType(p.Type) {
 		return 0, i18n.NewError("programs.companyProgramNameAndType")
 	}
+	if p.Source == SourceYouthall { // the shipped list has some of these pages
+		if id, err := r.byPage(ctx, p.URL); err != nil || id != 0 {
+			return id, err
+		}
+	}
 	if _, err := r.DB.ExecContext(ctx, `
 INSERT OR IGNORE INTO programs(key, company, name, type, classes, new_grad_ok, min_gpa, departments, location, start_month, end_month, url, source, notes, created_at)
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -114,6 +119,33 @@ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 	var id int64
 	err := r.DB.QueryRowContext(ctx, `SELECT id FROM programs WHERE key = ?`, p.Key).Scan(&id)
 	return id, err
+}
+
+// byPage finds the program whose page has this address (0 = none).
+func (r *Repo) byPage(ctx context.Context, page string) (int64, error) {
+	rows, err := r.DB.QueryContext(ctx, `SELECT id, url FROM programs WHERE url <> '' ORDER BY id`)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var u string
+		if err := rows.Scan(&id, &u); err != nil {
+			return 0, err
+		}
+		if pageKey(u) == pageKey(page) {
+			return id, nil
+		}
+	}
+	return 0, rows.Err()
+}
+
+func pageKey(u string) string {
+	u, _, _ = strings.Cut(strings.ToLower(strings.TrimSpace(u)), "#")
+	u, _, _ = strings.Cut(u, "?")
+	_, u, _ = strings.Cut(u, "://")
+	return strings.TrimSuffix(strings.TrimPrefix(u, "www."), "/")
 }
 
 // Delete removes a user or Youthall program (seed rows are managed by the

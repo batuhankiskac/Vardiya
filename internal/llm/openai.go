@@ -35,6 +35,8 @@ type OpenAICompat struct {
 	APIKey     string
 	StructMode string // StructSchema | StructJSONObject | StructPrompt
 	HTTPClient *http.Client
+	// OnEmbed is told what a call of Embed used (nil = nobody counts).
+	OnEmbed func(ctx context.Context, model string, u Usage, err error, d time.Duration)
 
 	chat       openai.ChatService
 	embeddings openai.EmbeddingService
@@ -220,6 +222,9 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rul
 	if refusal := strings.TrimSpace(res.Choices[0].Message.Refusal); refusal != "" && strings.TrimSpace(out.Text) == "" {
 		return out, PermanentItem(i18n.NewError("llm.err.refused", contract.Clip(refusal, 300)))
 	}
+	if res.Choices[0].FinishReason == "content_filter" && strings.TrimSpace(out.Text) == "" {
+		return out, PermanentItem(i18n.NewError("llm.err.refused", "content_filter"))
+	}
 	out.Truncated = res.Choices[0].FinishReason == "length"
 	if strings.TrimSpace(out.Text) == "" && !out.Truncated {
 		// DeepSeek JSON mode occasionally returns an empty body: retryable.
@@ -230,10 +235,18 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rul
 
 // Embed calls /embeddings (supported by OpenAI, Mistral, Gemini, Ollama...).
 func (a *OpenAICompat) Embed(ctx context.Context, model string, in []string) ([][]float32, error) {
+	start := time.Now()
 	res, err := a.embeddings.New(ctx, openai.EmbeddingNewParams{
 		Model: openai.EmbeddingModel(model),
 		Input: openai.EmbeddingNewParamsInputUnion{OfArrayOfStrings: in},
 	})
+	if a.OnEmbed != nil {
+		var u Usage
+		if err == nil {
+			u.In = int(res.Usage.PromptTokens)
+		}
+		a.OnEmbed(ctx, model, u, err, time.Since(start))
+	}
 	if err != nil {
 		return nil, a.apiError(err)
 	}

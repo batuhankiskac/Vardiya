@@ -40,6 +40,12 @@ func (s *Store) SyncCompanies(ctx context.Context, list []model.Company) error {
 			return err
 		}
 	}
+	// A board the user had added before the list did is fetched once, by the
+	// user's own entry. With a country filter the listed one is something else.
+	if _, err := tx.ExecContext(ctx, `UPDATE companies SET enabled = 0 WHERE user_added = 0 AND countries = '' AND EXISTS (SELECT 1 FROM companies u
+		WHERE u.user_added = 1 AND u.ats = companies.ats AND lower(u.board) = lower(companies.board) AND u.region = companies.region)`); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 

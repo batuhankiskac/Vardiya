@@ -669,7 +669,9 @@ var (
 	reAsAJob      = regexp.MustCompile(`(?:^| )as (?:an?|our|the) .*$`)
 	reForADay     = regexp.MustCompile(`(?:^| )(?:for|at|on|during) (?:(?:\S+ ){0,3}(?:interviews?|trials?|assessments?|events?|call|webinar)|(?:an?|one|the|our) (?:\S+ )?(?:day|shift)|(?:two|three|\d|a few|a couple of) (?:\S+ )?(?:days|shifts)(?: (?:next|this|in|on|from|at|to)|$))(?: |$)`)
 	// Behind the job only the trial itself tells: "for our events team", "on call".
-	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:(?:\S+ ){0,3}?(?:interview|(?:trial|taster|assessment) (?:shift|day|session)s?)|an? (?:(?:paid|unpaid|short|free|half|full|one|two|three|\d+|day|week|hour|month)s? ){0,3}(?:trial|assessment))(?: |$)`)
+	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:(?:\S+ ){0,3}?(?:interviews?|(?:trial|taster|assessment) (?:shift|day|session)s?) |(?:an?|our|your) (?:\S+ ){0,3}?(?:trial|assessment) (?:(?:on|at|in|for|next|this|tomorrow|cent(?:re|er)|days?) .*)?$)`)
+	// reWorkTrial: a trial or an assessment that is the work.
+	reWorkTrial = regexp.MustCompile(` (?:clinical|medical|drug|research|field) (?:trial|assessment)s? `)
 )
 
 // reGladOffer: glad to offer the job itself; in group 1 stands what else is given
@@ -687,7 +689,7 @@ func madeOffer(s string) bool {
 		if isConditional(n) {
 			return false
 		}
-		if j := reOfferToJoin.FindStringSubmatch(n); j != nil && !reForADay.MatchString(reAsAJob.ReplaceAllString(j[1], " ")) && !reForATrial.MatchString(" "+j[1]) {
+		if j := reOfferToJoin.FindStringSubmatch(n); j != nil && !reForADay.MatchString(reAsAJob.ReplaceAllString(j[1], " ")) && (!reForATrial.MatchString(" "+j[1]) || reWorkTrial.MatchString(" "+j[1])) {
 			return true
 		}
 		m := reGladOffer.FindStringSubmatch(n)

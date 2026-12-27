@@ -447,6 +447,14 @@ func (e *Engine) Execute(ctx context.Context, req RunRequest) (Result, error) {
 	// Choose who goes to the LLM.
 	sort.SliceStable(cands, func(i, j int) bool { return cands[i].pre > cands[j].pre })
 	top := cands
+	if !req.Selected { // a posting without a text cannot be scored and takes no place
+		top = nil
+		for _, c := range cands {
+			if contract.HasPostingText(c.row.Job.DescriptionText) {
+				top = append(top, c)
+			}
+		}
+	}
 	topN := cfg.TopN
 	if req.Limit > 0 {
 		topN = req.Limit

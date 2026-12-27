@@ -99,15 +99,14 @@ var (
 	reHNJob   = regexp.MustCompile(`^(?:[\w&/'’.+-]+ ){0,4}(?:specialist|executive|nurse|writer|bookkeeper|recruiter|accountant|assistant|associate|coordinator|representative|consultant|technician|teacher|marketer|editor|operator|officer|advis[eo]r|buyer|clerk|cook|chef|driver|lawyer|counsel|attorney|paralegal|physician|doctor|therapist|pharmacist|mechanic|electrician|planner|producer|strategist|instructor|trainer|supervisor|receptionist|salesperson|controller|sdr|bdr|csm|cfo|coo|cmo|vp|president|generalist|evangelist|advocate|copywriter|translator|economist|biologist|chemist|geologist|machinist|welder|assembler)s?$`)
 	reHNProse = regexp.MustCompile(`\b(?:for|that|the|your|our|we|with|by|is|are)\b`)
 	// reHNNoTitle: pay, funding stage or web address.
-	reHNPay     = regexp.MustCompile(`[$£€]\s?\d[\d.,]*\s?[km]?\b|\b\d[\d.,]*k\b|\b(?:usd|eur|gbp|cad|base|equity|ote|salary|per|year|yr|annum|and|up to)\b`)
-	reHNLetters = regexp.MustCompile(`[a-z]{2}`)
-	reHNProduct = regexp.MustCompile(`\b(?:ai|open[- ]source|apps?|cod(?:e|ing)|tools?|platform|software|video)\b`)
+	reHNAmount  = regexp.MustCompile(`^(?:up to )?(?:[$£€]\s?\d|\d[\d.,]*k\b)`)
+	reHNProduct = regexp.MustCompile(`\b(?:ai|open[- ]source|apps?|cod(?:e|ing))\b.*\b(?:assistant|editor|writer|operator|producer|planner|trainer|instructor|controller|assembler|translator|advocate)s?$`) // software, no person
 	reHNNoTitle = regexp.MustCompile(`^(?:pre-?)?seed\b|^series [a-h]\b|^(?:yc|y combinator)\b|^bootstrapped$|^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/\S*)?$`)
 )
 
-// noHNTitle: nothing but pay, a funding stage or a web address.
+// noHNTitle: pay, a funding stage or a web address.
 func noHNTitle(folded string) bool {
-	return !reHNLetters.MatchString(reHNPay.ReplaceAllString(folded, " ")) ||
+	return reHNAmount.MatchString(folded) ||
 		reHNNoTitle.MatchString(folded) && !strings.HasSuffix(folded, ".js") && !strings.HasSuffix(folded, ".net")
 }
 

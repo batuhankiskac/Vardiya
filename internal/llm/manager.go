@@ -150,6 +150,11 @@ func (m *Manager) get(ctx context.Context, id string) (*entry, error) {
 		n = DefaultConcurrency(Kind(cfg.Kind), cfg.Preset)
 	}
 	e := &entry{cfg: cfg, p: p, sem: make(chan struct{}, n)}
+	if a, ok := p.(*OpenAICompat); ok { // billed like the calls that go through RunOn
+		a.OnEmbed = func(ctx context.Context, mdl string, u Usage, err error, d time.Duration) {
+			m.logCall(ctx, e, Task{Name: "embed"}, Request{Model: mdl}, Response{Usage: u}, err, d)
+		}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if existing, ok := m.entries[id]; ok {

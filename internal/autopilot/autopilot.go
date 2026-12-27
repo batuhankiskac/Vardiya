@@ -69,10 +69,15 @@ type Runner struct {
 	mu           sync.Mutex
 	running      bool
 	notifyFailed time.Time
-	// While the provider refuses or cannot be reached, extraction and scoring
-	// wait until pausedUntil and then ask with one posting; the pause doubles.
-	pausedUntil time.Time
-	failures    int
+	// While its provider refuses or cannot be reached, extraction or scoring
+	// (they may use different ones) waits and then asks with one posting.
+	pauses map[string]pause // by ClassExtract, ClassRerank
+	// stoppedUntil: the user pressed Stop. Only time ends it.
+	stoppedUntil time.Time
+	// read counts extracted jobs; unread holds that count before a job's first
+	// reading that failed at the provider: see givenUp.
+	read   int
+	unread map[int64]readFailure
 	// ranked counts scored jobs, triedAt holds that count before a job's first
 	// call that failed at the provider: see afterRerank.
 	ranked  int
@@ -80,6 +85,14 @@ type Runner struct {
 	// aheadSince: since when the autopilot seems switched on in the future.
 	aheadSince time.Time
 }
+
+// pause ends at until and doubles with every failure in a row.
+type pause struct {
+	until    time.Time
+	failures int
+}
+
+type readFailure struct{ first, count int }
 
 // switchedOnAhead reports that the autopilot was switched on while the
 // computer's clock was ahead: it would find no job until that day. When jobs
@@ -190,7 +203,10 @@ func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
 
 	if trigger == "manual" {
 		r.mu.Lock()
-		r.pausedUntil = time.Time{} // the user may just have fixed the key
+		r.stoppedUntil = time.Time{} // the user may just have fixed the key
+		for class, p := range r.pauses {
+			r.pauses[class] = pause{failures: p.failures}
+		}
 		r.mu.Unlock()
 	}
 	started := r.Now()
@@ -396,11 +412,16 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		items = append(items, it)
 	}
 	rows.Close()
-	failed, answered := false, false
+	failed, answered := false, 0
+	for _, it := range items {
+		if it.state == model.ExtractionDone {
+			answered++
+		}
+	}
+	r.read += answered
 	for _, it := range items {
 		switch it.state {
 		case model.ExtractionDone:
-			answered = true
 			err = r.setStage(ctx, it.id, StageReady, "", r.preOf(ctx, it.id))
 		case model.ExtractionFailed:
 			code := r.Store.ExtractionProviderFailed(ctx, it.id)
@@ -410,6 +431,10 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 			}
 			// The posting was not judged: give the call back and ask again later.
 			failed = true
+			if r.givenUp(it.id, answered) {
+				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
+				break
+			}
 			if t := model.ParseTime(it.updated); !t.IsZero() {
 				_ = r.budget().Release(ctx, Reservation{Class: ClassExtract, Day: DayKey(t.In(r.Now().Location())), Granted: 1}, 1)
 			}
@@ -425,33 +450,55 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 			return err
 		}
 	}
-	r.noteProvider(answered, failed)
+	r.noteProvider(ClassExtract, answered > 0, failed)
 	return nil
+}
+
+// givenUp reports whether the readings of a job keep failing while the provider
+// answers for others (answered of them just now): then it is the posting's fault.
+func (r *Runner) givenUp(id int64, answered int) bool {
+	f, tried := r.unread[id]
+	if !tried {
+		if r.unread == nil {
+			r.unread = map[int64]readFailure{}
+		}
+		f.first = r.read - answered
+	} else if r.read > f.first {
+		f.count++
+	}
+	r.unread[id] = f
+	return f.count >= maxRerankAttempts
 }
 
 // noteProvider ends the pause after an answer and starts a longer one after a
 // provider failure.
-func (r *Runner) noteProvider(answered, failed bool) {
+func (r *Runner) noteProvider(class string, answered, failed bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	switch {
+	if r.pauses == nil {
+		r.pauses = map[string]pause{}
+	}
+	switch p := r.pauses[class]; {
 	case answered:
-		r.failures, r.pausedUntil = 0, time.Time{}
+		delete(r.pauses, class)
 	case failed:
-		r.pausedUntil = r.Now().Add(min(minProviderPause<<min(r.failures, 10), maxProviderPause))
-		r.failures++
+		r.pauses[class] = pause{r.Now().Add(min(minProviderPause<<min(p.failures, 10), maxProviderPause)), p.failures + 1}
 	}
 }
 
-// providerPause returns the end of the current pause (zero = none) and
-// how often in a row the provider has failed.
-func (r *Runner) providerPause() (until time.Time, failures int) {
+// providerPause returns the end of the current pause of a class (zero = none)
+// and how often in a row its provider has failed.
+func (r *Runner) providerPause(class string) (until time.Time, failures int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.Now().Before(r.pausedUntil) {
-		until = r.pausedUntil
+	p := r.pauses[class]
+	if until = p.until; until.Before(r.stoppedUntil) {
+		until = r.stoppedUntil
 	}
-	return until, r.failures
+	if !r.Now().Before(until) {
+		until = time.Time{}
+	}
+	return until, p.failures
 }
 
 // queued reports whether a queue entry still waits or runs (the app may have
@@ -520,7 +567,7 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 	if len(need) == 0 {
 		return nil
 	}
-	until, failures := r.providerPause()
+	until, failures := r.providerPause(ClassExtract)
 	if !until.IsZero() {
 		return nil
 	}
@@ -601,7 +648,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		return nil
 	}
 	sortByPre(elig)
-	until, failures := r.providerPause()
+	until, failures := r.providerPause(ClassRerank)
 	if !until.IsZero() {
 		return nil
 	}
@@ -619,7 +666,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	}
 	mres, merr := r.Match.RunExclusive(ctx, match.RunRequest{IDs: batch, Limit: len(batch)})
 	spent := mres.Ranked + mres.Failed - mres.Unjudged // a refused call costs nothing
-	r.noteProvider(mres.Ranked > 0, mres.Aborted || mres.Unjudged > 0)
+	r.noteProvider(ClassRerank, mres.Ranked > 0, mres.Aborted || mres.Unjudged > 0)
 	if errors.Is(merr, context.Canceled) {
 		// Quitting leaves the open reranks in the queue; the next start runs them.
 		for _, id := range batch {
@@ -632,7 +679,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		if ctx.Err() == nil {
 			// The user pressed Stop: the next tick must not start over.
 			r.mu.Lock()
-			r.pausedUntil = r.Now().Add(maxProviderPause)
+			r.stoppedUntil = r.Now().Add(maxProviderPause)
 			r.mu.Unlock()
 		}
 	}

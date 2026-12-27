@@ -24,6 +24,7 @@ const (
 type Person struct {
 	ClassYear int     // 1-7 while a student, 0 = unknown
 	Student   bool    // currently enrolled (ClassYear is meaningful)
+	Postgrad  bool    // the current education is a master's or doctorate
 	Graduated bool    // the latest education ended
 	GPA       float64 // normalized to a 4.0 scale, 0 = unknown
 	Field     string  // field of study of the current/latest education
@@ -41,6 +42,8 @@ type Eligibility struct {
 func Check(p Program, who Person) Eligibility {
 	var no, unk []string
 	switch {
+	case who.Student && who.Postgrad && (len(p.Classes) > 0 || p.NewGradOK):
+		unk = append(unk, i18n.L("programs.elig.postgrad")) // class years are those of a bachelor's degree
 	case who.Student && who.ClassYear > 0 && len(p.Classes) > 0:
 		if !containsInt(p.Classes, who.ClassYear) {
 			no = append(no, i18n.L("programs.yearTheProgramIsOpen", who.ClassYear, joinInts(p.Classes)))
@@ -125,7 +128,7 @@ func PersonFrom(pr *profile.Profile, now time.Time) Person {
 	if !ok {
 		return who
 	}
-	who.Field = e.Field
+	who.Field, who.Postgrad = e.Field, profile.IsPostgrad(e.Degree)
 	if !who.Student {
 		if end, ok := profile.StudyEnd(e.End); ok && end.Before(now.AddDate(0, 0, -1)) {
 			who.Graduated = true

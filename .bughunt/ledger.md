@@ -1127,6 +1127,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 50 | fixes of round 49, tracker, reminders and merging, first run, profile editor and sources | 26 | 26 | 0 | 3 high, 9 medium | 3 reviewers + main |
 | 51 | fixes of round 50, HN and YAML sources, CV output, start on a locked disk, plans, exports | 25 | 25 | 0 | 2 high, 11 medium | 3 reviewers + main |
 | 52 | fixes of round 51, inbox and search, applications and learning plans | 24 | 24 | 0 | 1 high, 14 medium | 3 reviewers + main |
+| 53 | fixes of round 52, matching/providers/autopilot, programmes/sources/onboarding | 22 | 22 | 0 | 2 high, 14 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1208,6 +1209,16 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 53, fixed (tests: `zz_bughunt_r53*_test.go`, `round53c.spec.ts`):
+- Rules of round 52 (8, one high): trial phrases in replies, driving licence answers, grade next to pay, "get rich"/homeward phrases, recruiter as a head word, HN titles; the city of a job is always searchable (`indexedPlace`, migration 1249).
+- Autopilot: a posting whose reading always fails at the provider was sent without end (`givenUp`); a failing extraction provider paused scoring and hid behind it, Stop was undone by an answer (`pauses` per class, `stoppedUntil`).
+- Matching: postings without a text took places of the top N; 500 excluded newer postings hid suitable older ones (`maxUnscoredRead`).
+- Providers: an empty answer cut by a content filter was retried as an outage; embedding calls were missing in the usage log (`OnEmbed`).
+- Onboarding: job sites were never searched for the target roles entered in the wizard (high, `profileChangedQueries`); a provider connected during the collecting never led to scoring.
+- Sources: a company added during a run was never fetched (`waiting`), and errors of actions were wiped by the next reload; a stopped run reported failed sources; a shipped board the user had added was fetched twice.
+- Programmes: a master's year was compared with bachelor class years; the page of a listed programme became a second one.
+- Test only: round50 "6 moving or deleting" read the focus one frame too early.
 
 Round 52, fixed (tests: `zz_bughunt_r52*_test.go`, `round52b.spec.ts`, `round52c.spec.ts`):
 - Rules of round 51: an offer "at our Dayton plant" was no offer (high); "Entry level 18 - 25 USD" lost its low end; footers of a posting with two links; HN titles with pay; "Get rich working from home"; "from home to dialysis"; numbers in the name of a skill; "Civil Engineer / Lecturer".

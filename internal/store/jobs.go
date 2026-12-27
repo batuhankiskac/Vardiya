@@ -622,8 +622,9 @@ func indexJob(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
 }
 
 // indexedPlace is the place of a job in the search index: the city filter and
-// the search box must find the same jobs.
-const indexedPlace = `vardiya_fold(CASE WHEN ` + cityByUser + ` THEN j.city ELSE j.location_text || ' ' || j.city END)`
+// the search box must find the same jobs. The text stays beside a corrected
+// city: it also names the country.
+const indexedPlace = `vardiya_fold(j.location_text || ' ' || j.city)`
 
 // indexPlace brings the place in the index up to date after a change of the city.
 func indexPlace(ctx context.Context, tx *sql.Tx, id int64) error {

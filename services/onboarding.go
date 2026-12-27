@@ -96,15 +96,16 @@ func NewOnboardingService(src *SourceService, m *MatchService) *OnboardingServic
 
 // StartFirstJobs fetches (or waits for / reuses a recent fetch) and then
 // scores the best topN eligible unscored jobs. topN <= 0 only fetches (no
-// provider configured yet). A run already active is left alone.
+// provider configured yet). A run that still collects takes over a higher topN.
 func (s *OnboardingService) StartFirstJobs(topN int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	topN = min(topN, maxUnscoredTop)
 	if s.st.Active {
+		if s.st.Phase == "fetch" { // the provider was connected while it collects
+			s.st.TopN = max(s.st.TopN, topN)
+		}
 		return nil
-	}
-	if topN > maxUnscoredTop {
-		topN = maxUnscoredTop
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
@@ -112,7 +113,7 @@ func (s *OnboardingService) StartFirstJobs(topN int) error {
 	s.st = FirstJobsStatus{Active: true, Phase: "fetch", TopN: max(topN, 0)}
 	go func() {
 		defer cancel() // release this run's context only (a later run has its own)
-		s.run(ctx, topN)
+		s.run(ctx)
 	}()
 	return nil
 }
@@ -191,7 +192,7 @@ func (s *OnboardingService) finishFetched(msg string) {
 	s.finish("done", msg, "")
 }
 
-func (s *OnboardingService) run(ctx context.Context, topN int) {
+func (s *OnboardingService) run(ctx context.Context) {
 	if err := s.fetchPhase(ctx); err != nil {
 		if errors.Is(err, context.Canceled) {
 			s.finish("cancelled", i18n.L("svc.stopped"), "")
@@ -200,6 +201,7 @@ func (s *OnboardingService) run(ctx context.Context, topN int) {
 		// A failed fetch still leaves whatever was fetched before: go on.
 		slog.Warn("onboarding fetch", "err", err)
 	}
+	topN := s.FirstJobs().TopN
 	if topN <= 0 {
 		s.finishFetched(i18n.L("svc.jobsFetched"))
 		return

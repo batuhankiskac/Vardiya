@@ -193,7 +193,7 @@ func (c *Collector) run(ctx context.Context, companies []model.Company, enabledO
 					p.Current = co.Slug
 					p.JobsSeen += seen
 					p.NewJobs += inserted
-					if err != nil {
+					if err != nil && ctx.Err() == nil { // stopped: not the source's fault
 						p.Failed++
 						p.LastError = co.Name + ": " + err.Error()
 					}

@@ -94,7 +94,9 @@ export function FirstJobsStep({
         if (!alive) return;
         const r = { profile: m.hasProfile, provider: o.hasProvider };
         setReady(r);
-        if (autoStart && !started.current && !s?.active) {
+        // Back from connecting a provider while the run still only collects.
+        const scoreToo = !!s?.active && s.phase === "fetch" && s.topN === 0 && r.profile && r.provider;
+        if (!started.current && (scoreToo || (autoStart && !s?.active))) {
           started.current = true;
           start(r);
         }

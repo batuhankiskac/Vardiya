@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -61,7 +62,9 @@ type SourceService struct {
 
 	mu        sync.Mutex
 	ctx       context.Context
-	fetch     chan struct{} // open while a collector run is active, nil otherwise (mu)
+	fetch     chan struct{}       // open while a collector run is active, nil otherwise (mu)
+	asked     map[string][]string // slug -> queries of its last fetch (mu)
+	waiting   []string            // slugs to fetch when the active run ends (mu)
 	watchMu   sync.Mutex
 	watchRuns int // fetch runs whose jobs are not announced yet (watchMu)
 }
@@ -357,7 +360,8 @@ func (s *SourceService) FetchAll() error {
 	return err
 }
 
-// FetchCompany starts fetching one company in the background.
+// FetchCompany starts fetching one company in the background, or right after the
+// run that is active: its list of companies is fixed.
 func (s *SourceService) FetchCompany(slug string) error {
 	if _, err := s.store.Company(context.Background(), slug); err != nil {
 		return err
@@ -366,7 +370,33 @@ func (s *SourceService) FetchCompany(slug string) error {
 		_, err := s.collector.FetchCompanies(ctx, slug)
 		return err
 	})
+	if errors.Is(err, ErrFetchRunning) {
+		s.mu.Lock()
+		running := s.fetch != nil
+		if running && !slices.Contains(s.waiting, slug) {
+			s.waiting = append(s.waiting, slug)
+		}
+		s.mu.Unlock()
+		if !running { // it ended just now
+			return s.FetchCompany(slug)
+		}
+		return nil
+	}
 	return err
+}
+
+// endRun marks the active run as ended, or returns the companies that wait for
+// it and are fetched first.
+func (s *SourceService) endRun(life context.Context) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.waiting
+	s.waiting = nil
+	if len(next) == 0 || life.Err() != nil {
+		s.fetch = nil
+		return nil
+	}
+	return next
 }
 
 // start claims the one collector run and executes run in the background. The
@@ -386,9 +416,11 @@ func (s *SourceService) start(ctx context.Context, run func(context.Context) err
 	s.mu.Unlock()
 	s.runTracked(life, func(string) error {
 		defer func() {
-			s.mu.Lock()
-			s.fetch = nil
-			s.mu.Unlock()
+			for next := s.endRun(life); next != nil; next = s.endRun(life) {
+				if _, err := s.collector.FetchCompanies(life, next...); err != nil {
+					slog.Warn("fetch of an added company", "err", err)
+				}
+			}
 			close(done)
 		}()
 		rctx, stop := context.WithCancel(life)
@@ -464,9 +496,10 @@ func (s *SourceService) enabledSlugs(ctx context.Context) (map[string]bool, erro
 }
 
 // FetchPackDelta fetches, in the background, the sources the pack defaults
-// newly switched on for the saved profile: it diffs the enabled slugs around
-// ApplyPackDefaults and fetches only the added ones. The returned done is nil
-// when no source switched on. The run stops when ctx ends.
+// newly switched on for the saved profile, and the job sites that were last
+// searched without its roles and cities: it diffs the enabled slugs around
+// ApplyPackDefaults and fetches only those. The returned done is nil
+// when there is none. The run stops when ctx ends.
 func (s *SourceService) FetchPackDelta(ctx context.Context) (<-chan struct{}, error) {
 	before, err := s.enabledSlugs(ctx)
 	if err != nil {
@@ -483,6 +516,15 @@ func (s *SourceService) FetchPackDelta(ctx context.Context) (<-chan struct{}, er
 	for slug := range after {
 		if !before[slug] {
 			added = append(added, slug)
+		}
+	}
+	list, err := s.store.Companies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, co := range list {
+		if before[co.Slug] && s.profileChangedQueries(co) {
+			added = append(added, co.Slug)
 		}
 	}
 	if len(added) == 0 {

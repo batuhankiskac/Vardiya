@@ -119,11 +119,12 @@ test("6 moving or deleting an entry keeps the keyboard focus", async ({ page }) 
   expect(await focus()).toBe("BUTTON"); // control
   await page.keyboard.press("Enter");
   await expect(heads.first()).toHaveText(before[1]); // control: moved
-  expect.soft(await focus(), "after a move").not.toBe("BODY");
+  // The focus follows one frame after the change.
+  await expect.poll(focus, { message: "after a move", timeout: 1_000 }).not.toBe("BODY");
   await main(page).getByTitle("Delete", { exact: true }).filter({ visible: true }).first().focus();
   await page.keyboard.press("Enter");
   await expect(heads).toHaveCount(before.length - 1); // control: deleted
-  expect.soft(await focus(), "after a deletion").not.toBe("BODY");
+  await expect.poll(focus, { message: "after a deletion", timeout: 1_000 }).not.toBe("BODY");
 });
 
 test("7 a profile file repaired outside the app is read again", async ({ browser }) => {

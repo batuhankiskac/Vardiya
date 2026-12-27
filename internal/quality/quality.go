@@ -130,7 +130,7 @@ var suspiciousRules = []rule{
 	// An hourly or yearly wage beside "no experience needed" is an ordinary job.
 	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk (\d[\d.,]* ?(tl|₺|lira|dolar|usd|euro|eur)|[₺$€£] ?\d[\d.,]*).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit (sistem|satis)\w*|network marketing|multi.?level marketing|\bmlm\b|earn (up to )?[$£€]?\d[\d.,]*.{0,25}(per|a|each) ((day|week) online|(day|hour|week)( at home|.{0,30}from (the comfort of )?(your (own )?)?home|.{0,30}(work|working|jobs?) online))|work from home and earn|no experience (needed|required).{0,40}(earn|\$).{0,30}(\d( daily| weekly| (per|a|each) (day|week)| ?/ ?(day|week))|from home))\b`), "quality.sus.getRich",
 		[]string{"evden para", "evden gelir", "pasif gelir", "gunluk ", "hemen zengin", "ag pazarlama", "piramit ", "network marketing", "level marketing", "mlm", "work from home and earn", "no experience ", "earn $", "earn £", "earn €", "earn up to", "earn 0", "earn 1", "earn 2", "earn 3", "earn 4", "earn 5", "earn 6", "earn 7", "earn 8", "earn 9"}},
-	{regexp.MustCompile(`\bget rich\b`), "quality.sus.getRich",
+	{regexp.MustCompile(`\bget rich( ((with|by|in|from|working|trading|selling|while|without) |(quick|fast|easy|easily|now|today|online|overnight)\b)| ?[,!.;:]|\s*$)`), "quality.sus.getRich",
 		[]string{"get rich"}},
 }
 
@@ -177,13 +177,13 @@ var (
 	// notPyramid: "network marketing işi değildir".
 	notPyramid = regexp.MustCompile(`^(ag pazarlama|piramit|network marketing|multi.?level marketing|mlm)[^.!?,;\n]{0,40}\bdegil(dir|iz)?\b`)
 	notNeeded  = regexp.MustCompile(`\b(deneyim|tecrube|bilgi|sart|gerekli|zorunlu|onemli)`) // "network marketing deneyimi şart değil"
-	// richNoun: "you will get rich experience in patient care".
-	richNoun = regexp.MustCompile(`^get rich(,| and|-)? ?([a-z-]+,? ){0,5}(experience|knowledge|training|rewards?|benefits?|content|insights?|exposure|opportunit|learning|hands-on|feedback|culture|media|support|development|work\b|mentor|variety|environment|programme|program\b)`)
-	richLure = regexp.MustCompile(`^get rich (with|by|in|from|working|trading|selling|while|without|quick|fast|easy|easily|now|today) `)
+	// richNoun: "get rich, varied experience in patient care".
+	richNoun = regexp.MustCompile(`^get rich, (\S+ )?(hands-on|practical|varied|diverse|in-depth|meaningful|relevant|experience|training|support|learning|insights?|feedback|content)\b`)
 	// homeward, matched behind a lure: "driving patients from home to hospital".
-	homeward = regexp.MustCompile(`^ (to|town|city|visits?|care|address(es)?)\b`)
-	// homeGoal: "from home to support your family" is what the lure promises.
-	homeGoal = regexp.MustCompile(`^ to (support|boost|earn|make|pay|supplement|increase|help|fund|get|gain|achieve|have|enjoy|start|build|grow|add|top|cover|save|feed|improve|reach|be|become|live|secure|give|change)\b`)
+	homeward = regexp.MustCompile(`^ (town|city|visits?|care|address(es)?|to (the )?(hospitals?|schools?|clinics?|appointments?|town|city))\b`)
+	// homeJourney: "driving patients from home to dialysis" is the work, "from home
+	// to support your family" the lure.
+	homeJourney = regexp.MustCompile(`\b(driv|tak|transport|escort|accompan|bring|collect|deliver|mov)[a-z]* [^.!?]*from home$`)
 	// feeBack: the employer pays the fee back. "Refunded" alone is what a lure says
 	// too, except for the fee of a professional register.
 	feeBack     = regexp.MustCompile(`^(registration|training|application|processing) fees? (will be |is |are )?(fully )?reimbursed\b`)
@@ -234,8 +234,8 @@ func asks(re *regexp.Regexp, text string) bool {
 		before, clause := text[start:loc[0]], text[loc[0]:end]
 		own := before[strings.LastIndexAny(before, ",;")+1:]
 		denied := notPyramid.FindString(text[loc[0]:])
-		if denied != "" && !notNeeded.MatchString(denied) || richNoun.MatchString(text[loc[0]:]) && !richLure.MatchString(text[loc[0]:]) ||
-			strings.HasPrefix(text[loc[0]:], "earn ") && strings.HasSuffix(text[:loc[1]], "home") && homeward.MatchString(text[loc[1]:]) && !homeGoal.MatchString(text[loc[1]:]) || feeBack.MatchString(clause) || feeRegister.MatchString(own+clause) || feePerk.MatchString(clause) {
+		if denied != "" && !notNeeded.MatchString(denied) || richNoun.MatchString(text[loc[0]:]) ||
+			strings.HasPrefix(text[loc[0]:], "earn ") && strings.HasSuffix(text[:loc[1]], "home") && (homeward.MatchString(text[loc[1]:]) || homeJourney.MatchString(text[loc[0]:loc[1]])) || feeBack.MatchString(clause) || feeRegister.MatchString(own+clause) || feePerk.MatchString(clause) {
 			continue
 		}
 		refused := false

@@ -28,6 +28,8 @@ export function SourcesPage({ progress, active }: Props) {
   const t = useT();
   const [rows, setRows] = useState<model.SourceStatus[]>([]);
   const [error, setError] = useState("");
+  // Apart from error: a reload after every source must not wipe what an action said.
+  const [loadError, setLoadError] = useState("");
   const [yt, setYt] = useState<YouthallInfo | null>(null);
   const [hours, setHours] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -40,9 +42,9 @@ export function SourcesPage({ progress, active }: Props) {
       .then((r) => {
         if (!isLatest()) return; // an older list would undo a switch
         setRows(r ?? []);
-        setError("");
+        setLoadError("");
       })
-      .catch((e) => isLatest() && setError(errText(e)));
+      .catch((e) => isLatest() && setLoadError(errText(e)));
   }, [listReq]);
 
   // Reload on mount and after every company finishes (progress.done moves).
@@ -70,19 +72,25 @@ export function SourcesPage({ progress, active }: Props) {
     });
   };
 
-  const toggle = (slug: string, enabled: boolean) =>
+  const toggle = (slug: string, enabled: boolean) => {
+    setError("");
     SourceService.SetSourceEnabled(slug, enabled)
       .then(load)
       .catch((e) => setError(errText(e)));
+  };
 
   const remove = async (r: model.SourceStatus) => {
     if (!(await confirmAction(t("sources.page.confirmRemove", { name: r.company.name }), t("common.delete")))) return;
+    setError("");
     SourceService.RemoveCompany(r.company.slug)
       .then(load)
       .catch((e) => setError(errText(e)));
   };
 
-  const start = (fn: () => Promise<void>) => fn().catch((e) => setError(errText(e)));
+  const start = (fn: () => Promise<void>) => {
+    setError("");
+    fn().catch((e) => setError(errText(e)));
+  };
 
   const running = progress.running;
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
@@ -163,7 +171,7 @@ export function SourcesPage({ progress, active }: Props) {
           </div>
         </div>
       )}
-      {error && <div className="px-6 pb-2 text-[13px] text-risk selectable">{error}</div>}
+      {(error || loadError) && <div className="px-6 pb-2 text-[13px] text-risk selectable">{error || loadError}</div>}
       {yt && (
         <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-t border-grid bg-paper px-6 py-3 text-[13px]">
           <div>

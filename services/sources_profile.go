@@ -37,6 +37,26 @@ func (s *SourceService) loadProfile() *profile.Profile {
 // adjustCompany fills the queries of a general platform from the profile when
 // the user has not configured any. User-configured queries are never touched.
 func (s *SourceService) adjustCompany(_ context.Context, co model.Company) model.Company {
+	co = s.withProfileQueries(co)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.asked == nil {
+		s.asked = map[string][]string{}
+	}
+	s.asked[co.Slug] = co.Queries
+	return co
+}
+
+// profileChangedQueries reports whether a source would now be searched for
+// something else than in its last fetch, which ran before the profile was saved.
+func (s *SourceService) profileChangedQueries(co model.Company) bool {
+	now := s.withProfileQueries(co)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(co.Queries) == 0 && len(now.Queries) > 0 && !slices.Equal(now.Queries, s.asked[co.Slug])
+}
+
+func (s *SourceService) withProfileQueries(co model.Company) model.Company {
 	if len(co.Queries) > 0 {
 		return co
 	}
