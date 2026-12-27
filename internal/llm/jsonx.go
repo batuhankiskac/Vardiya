@@ -24,6 +24,9 @@ func ExtractJSON(text string) (json.RawMessage, error) {
 	if text == "" {
 		return nil, errors.New("empty response")
 	}
+	if strings.HasPrefix(text, "<think>") && !strings.Contains(text, "</think>") {
+		return nil, errors.New("the response ends inside the reasoning")
+	}
 	// Some chat templates open the think block in the prompt.
 	if i := strings.LastIndex(text, "</think>"); i >= 0 {
 		if raw, err := ExtractJSON(text[i+len("</think>"):]); err == nil {

@@ -3,6 +3,7 @@ package quality
 import (
 	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -38,8 +39,9 @@ func CompanyName(name string) string {
 	return strings.Join(w, " ")
 }
 
-// sameCompany: equal token sets, or one is a subset of the other with the
-// same first word ("Acme" vs "Acme Teknoloji").
+// sameCompany: the same words, or one name is the start of the other ("Acme" vs
+// "Acme Teknoloji"). A word in between makes another employer: "İstanbul
+// Üniversitesi" and "İstanbul Teknik Üniversitesi".
 func sameCompany(a, b []string) bool {
 	if len(a) == 0 || len(b) == 0 || a[0] != b[0] {
 		return false
@@ -48,16 +50,13 @@ func sameCompany(a, b []string) bool {
 	if len(small) > len(big) {
 		small, big = big, small
 	}
-	set := map[string]bool{}
-	for _, w := range big {
-		set[w] = true
+	if slices.Equal(small, big[:len(small)]) {
+		return true
 	}
-	for _, w := range small {
-		if !set[w] {
-			return false
-		}
-	}
-	return true
+	x, y := slices.Clone(small), slices.Clone(big)
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(slices.Compact(x), slices.Compact(y))
 }
 
 func tokenSet(s string) map[string]bool {
@@ -136,6 +135,7 @@ func FindDuplicates(jobs []Job) map[int64]int64 {
 		buckets[toks[0]] = append(buckets[toks[0]], p)
 	}
 	parent := map[int64]int64{}
+	members := map[int64][]*prepared{} // by group
 	var find func(int64) int64
 	find = func(x int64) int64 {
 		if p, ok := parent[x]; ok && p != x {
@@ -145,15 +145,30 @@ func FindDuplicates(jobs []Job) map[int64]int64 {
 		}
 		return x
 	}
-	union := func(a, b int64) {
-		ra, rb := find(a), find(b)
+	group := func(p *prepared, id int64) []*prepared {
+		if m := members[id]; m != nil {
+			return m
+		}
+		return []*prepared{p}
+	}
+	union := func(a, b *prepared) {
+		ra, rb := find(a.job.ID), find(b.job.ID)
 		if ra == rb {
 			return
 		}
+		// A copy without a city must not join the openings of two cities.
+		ga, gb := group(a, ra), group(b, rb)
+		for _, x := range ga {
+			if slices.ContainsFunc(gb, func(y *prepared) bool { return apart(x, y) }) {
+				return
+			}
+		}
+		all := slices.Concat(ga, gb)
 		if ra > rb {
 			ra, rb = rb, ra
 		}
-		parent[rb] = ra
+		parent[rb], members[ra] = ra, all
+		delete(members, rb)
 		if _, ok := parent[ra]; !ok {
 			parent[ra] = ra
 		}
@@ -171,7 +186,7 @@ func FindDuplicates(jobs []Job) map[int64]int64 {
 		for i := 0; i < len(b); i++ {
 			for j := i + 1; j < len(b); j++ {
 				if likelyDuplicate(b[i], b[j]) {
-					union(b[i].job.ID, b[j].job.ID)
+					union(b[i], b[j])
 				}
 			}
 		}
@@ -183,14 +198,14 @@ func FindDuplicates(jobs []Job) map[int64]int64 {
 	return out
 }
 
+// apart: two openings of one source, or in two known cities.
+func apart(a, b *prepared) bool {
+	return a.job.Source == b.job.Source ||
+		a.job.City != "" && b.job.City != "" && textnorm.Key(a.job.City) != textnorm.Key(b.job.City)
+}
+
 func likelyDuplicate(a, b *prepared) bool {
-	if a.job.Source == b.job.Source {
-		return false
-	}
-	if !sameCompany(a.company, b.company) {
-		return false
-	}
-	if a.job.City != "" && b.job.City != "" && textnorm.Key(a.job.City) != textnorm.Key(b.job.City) {
+	if apart(a, b) || !sameCompany(a.company, b.company) {
 		return false
 	}
 	ts := jaccard(a.title, b.title)

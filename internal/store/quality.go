@@ -26,6 +26,7 @@ type QualityJobRow struct {
 	ApplyURL    string
 	Description string
 	PostedAt    string
+	DeadlineAt  string // the user's own first
 	LastSeenAt  string
 	Closed      bool
 	// CompanyLastSuccess is the time of the last successful fetch of the
@@ -38,7 +39,8 @@ type QualityJobRow struct {
 // missing from.
 func (s *Store) QualityJobRows(ctx context.Context) ([]QualityJobRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.title, j.company, j.company_slug, j.city,
-		j.url, j.apply_url, substr(j.description_text, 1, ?), j.posted_at, j.last_seen_at, j.closed,
+		j.url, j.apply_url, substr(j.description_text, 1, ?), j.posted_at,
+		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), j.deadline_at), j.last_seen_at, j.closed,
 		CASE WHEN EXISTS (SELECT 1 FROM job_merges m JOIN job_sources s ON s.job_id = m.job_id WHERE m.into_id = j.id AND s.active = 1)
 			THEN '' ELSE COALESCE(c.last_success_at, '') END
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
@@ -52,7 +54,7 @@ func (s *Store) QualityJobRows(ctx context.Context) ([]QualityJobRow, error) {
 		var j QualityJobRow
 		var closed int
 		if err := rows.Scan(&j.ID, &j.Source, &j.Title, &j.Company, &j.CompanySlug, &j.City,
-			&j.URL, &j.ApplyURL, &j.Description, &j.PostedAt, &j.LastSeenAt, &closed, &j.CompanyLastSuccess); err != nil {
+			&j.URL, &j.ApplyURL, &j.Description, &j.PostedAt, &j.DeadlineAt, &j.LastSeenAt, &closed, &j.CompanyLastSuccess); err != nil {
 			return nil, err
 		}
 		j.Closed = closed == 1
@@ -91,11 +93,12 @@ func (s *Store) ReplaceFlags(ctx context.Context, flags map[int64][]model.JobFla
 
 // CloseCandidate is one job the scan may close: it carries the flag code and
 // was new, open, dated, untracked and unapplied when read. PostedAt is the
-// stored posted_at, re-checked by CloseGuarded so a concurrent refresh that
-// changed the date wins.
+// stored posted_at, DeadlineAt the deadline; CloseGuarded re-checks both, so a
+// concurrent refresh that changed one wins.
 type CloseCandidate struct {
-	ID       int64
-	PostedAt string
+	ID         int64
+	PostedAt   string
+	DeadlineAt string
 }
 
 // CloseCandidates returns the jobs carrying flagCode that are candidates for
@@ -103,7 +106,7 @@ type CloseCandidate struct {
 // tracking row and no application. Which of them are actually old enough is
 // the caller's rule, not the store's.
 func (s *Store) CloseCandidates(ctx context.Context, flagCode string) ([]CloseCandidate, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.posted_at
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.posted_at, j.deadline_at
 		FROM jobs j
 		JOIN job_flags f ON f.job_id = j.id AND f.code = ?
 		WHERE j.user_state = 'new' AND j.closed = 0 AND j.posted_at <> ''
@@ -116,7 +119,7 @@ func (s *Store) CloseCandidates(ctx context.Context, flagCode string) ([]CloseCa
 	var out []CloseCandidate
 	for rows.Next() {
 		var c CloseCandidate
-		if err := rows.Scan(&c.ID, &c.PostedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.PostedAt, &c.DeadlineAt); err != nil {
 			return nil, err
 		}
 		out = append(out, c)
@@ -139,7 +142,7 @@ func (s *Store) CloseGuarded(ctx context.Context, cands []CloseCandidate, flagCo
 	}
 	defer tx.Rollback()
 	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs SET closed = 1
-		WHERE id = ? AND user_state = 'new' AND closed = 0 AND posted_at = ?
+		WHERE id = ? AND user_state = 'new' AND closed = 0 AND posted_at = ? AND deadline_at = ?
 			AND EXISTS (SELECT 1 FROM job_flags WHERE job_id = ? AND code = ?)
 			AND NOT EXISTS (SELECT 1 FROM job_tracking WHERE job_id = ?)
 			AND NOT EXISTS (SELECT 1 FROM applications WHERE job_id = ?)`)
@@ -149,7 +152,7 @@ func (s *Store) CloseGuarded(ctx context.Context, cands []CloseCandidate, flagCo
 	defer stmt.Close()
 	closed := 0
 	for _, c := range cands {
-		res, err := stmt.ExecContext(ctx, c.ID, c.PostedAt, c.ID, flagCode, c.ID, c.ID)
+		res, err := stmt.ExecContext(ctx, c.ID, c.PostedAt, c.DeadlineAt, c.ID, flagCode, c.ID, c.ID)
 		if err != nil {
 			return 0, err
 		}

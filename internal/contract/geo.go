@@ -115,6 +115,11 @@ var countryNames = map[string]string{
 	"nigeria": "NG", "ghana": "GH", "senegal": "SN", "ivory coast": "CI", "cote d'ivoire": "CI", "cameroon": "CM", "angola": "AO", "zambia": "ZM", "zimbabwe": "ZW", "mozambique": "MZ", "namibia": "NA", "botswana": "BW",
 	"south africa": "ZA", "mauritius": "MU", "madagascar": "MG", "mali": "ML", "benin": "BJ", "togo": "TG", "gabon": "GA", "malawi": "MW",
 	"colombia": "CO", "chile": "CL", "peru": "PE", "ecuador": "EC", "bolivia": "BO", "paraguay": "PY", "uruguay": "UY", "venezuela": "VE",
+	// Turkish names
+	"almanya": "DE", "hollanda": "NL", "fransa": "FR", "ispanya": "ES", "portekiz": "PT", "italya": "IT", "isvicre": "CH", "avusturya": "AT", "belcika": "BE",
+	"polonya": "PL", "cekya": "CZ", "macaristan": "HU", "romanya": "RO", "bulgaristan": "BG", "yunanistan": "GR", "isvec": "SE", "norvec": "NO", "danimarka": "DK", "finlandiya": "FI",
+	"ingiltere": "GB", "birlesik krallik": "GB", "irlanda": "IE", "ukrayna": "UA", "rusya": "RU", "kibris": "CY", "kktc": "CY", "azerbaycan": "AZ", "gurcistan": "GE",
+	"katar": "QA", "kuveyt": "KW", "suudi arabistan": "SA", "birlesik arap emirlikleri": "AE", "misir": "EG", "abd": "US", "amerika birlesik devletleri": "US", "kanada": "CA", "japonya": "JP", "cin": "CN", "hindistan": "IN",
 	"costa rica": "CR", "panama": "PA", "guatemala": "GT", "honduras": "HN", "el salvador": "SV", "nicaragua": "NI", "dominican republic": "DO", "jamaica": "JM", "trinidad and tobago": "TT", "cuba": "CU", "haiti": "HT",
 }
 
@@ -268,10 +273,25 @@ func countryIn(fl string) string {
 var cityStates = map[string]bool{"SG": true, "HK": true, "LU": true, "MC": true, "KW": true, "PA": true, "MT": true}
 
 // reUSTown: "Lebanon, New Hampshire, United States" is a town.
-var reUSTown = regexp.MustCompile(`^[^,/;|·]+,(?:[^,/;|·]+,)+\s*(?:usa|us|u\.s\.a?\.?|united states(?: of america)?)\s*$`)
+var reUSTown = regexp.MustCompile(`^[^,/;|·]+,((?:[^,/;|·]+,)+)\s*(?:usa|us|u\.s\.a?\.?|united states(?: of america)?)\s*$`)
+
+// inUSTown: "Turkey, Romania, United States" is a list of countries.
+func inUSTown(fl string) bool {
+	m := reUSTown.FindStringSubmatch(fl)
+	if m == nil {
+		return false
+	}
+	for _, part := range strings.Split(strings.TrimSuffix(m[1], ","), ",") {
+		part = strings.TrimSpace(part)
+		if _, country := countryNames[reWorkMode.ReplaceAllString(part, "")]; country && part != "georgia" || part == "remote" || part == "hybrid" {
+			return false
+		}
+	}
+	return true
+}
 
 func countryOf(fl string) string {
-	if reUSTown.MatchString(fl) {
+	if inUSTown(fl) {
 		return "US"
 	}
 	for _, part := range strings.FieldsFunc(fl, func(r rune) bool {

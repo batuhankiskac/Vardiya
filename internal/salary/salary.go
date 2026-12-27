@@ -298,6 +298,8 @@ func Parse(text string) (Result, bool) {
 	return Result{Min: round2(lo), Max: round2(hi), Currency: cur, Period: period, Net: netAt(f, first.start, end, net)}, true
 }
 
+var reSignEnd = regexp.MustCompile(`[$£€₺]\s*$`)
+
 var reRankBefore = regexp.MustCompile(`\b(band|grade|level|scale|kademe|derece|yas)\s*:?\s*$`)
 
 // lowEnd is the lower end of a range that ends with b: in "45-60 bin" and
@@ -316,6 +318,7 @@ func lowEnd(a, b numTok) float64 {
 // reAsgariPlus: "asgari ücret + 5.000 TL", with what the amount is for.
 var (
 	reAsgariPlus = regexp.MustCompile(`asgari ucret\w*\s*(?:net\s*)?(?:\+|\barti\b)\s*(₺)?\s*(\d[\d.,]*)\s*(bin\b)?\s*(₺|(?:tl|try|lira)\b)?`)
+	rePlusApart  = regexp.MustCompile(`^\s*\(\s*(?:[^\s()]+\s+){1,4}(?:haric|excluded|not included)`) // "(yemek hariç)": the amount is pay
 	rePlusOther  = regexp.MustCompile(`^\s*\(?\s*(?:[-–/]|gunluk|gunde|saat|haftalik|ila\b|ile\b)|^\s*\(?\s*(?:[a-z]+\s+){0,2}(?:prim|bonus|yemek|yol|ikramiye|mesai|komisyon)`)
 )
 
@@ -332,7 +335,10 @@ func asgariPlus(f string) (extra float64, ok bool) {
 	v, ok := parseNum(num)
 	after := f[m[4]+len(num):m[5]] + f[m[1]:] // the comma of "5.000, yemek" parts two things
 	bare := m[2] < 0 && m[8] < 0              // no currency: "+ 45 saat mesai" is no money
-	other := rePlusOther.FindString(after)
+	other := ""
+	if !rePlusApart.MatchString(after) {
+		other = rePlusOther.FindString(after)
+	}
 	if !ok || bare && strings.TrimSpace(after) != "" && !(v >= 1000 && reAfterPay.MatchString(after)) || other != "" && !reApart.MatchString(other) ||
 		reAllowance.MatchString(after) || isBudget(after) || reCapPost.MatchString(after) || rePieceAfter.MatchString(after) {
 		return 0, true
@@ -377,8 +383,9 @@ func isRange(f string, a, b numTok) bool {
 		return false
 	}
 	lo := lowEnd(a, b)
-	if a.mult == 1 && a.raw < 1000 && a.value*20 < b.value && reRankBefore.MatchString(f[:a.start]) {
-		return false // "Grade 12 - $45,000"
+	// "Salary band: 45-55k" is a range; a sign at the second number only is not.
+	if grade := a.raw < 100 && b.mult == 1 || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
+		return false // "Grade 12 - $45,000", "Band 5 - £15.50 per hour"
 	}
 	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {
 		return false // "Band 6 - £37,338"

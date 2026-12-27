@@ -49,6 +49,7 @@ type Job struct {
 	ApplyURL    string
 	Description string // plain text
 	PostedAt    string // model.TimeFormat or ""
+	DeadlineAt  string
 	LastSeenAt  string
 	Closed      bool
 	// CompanyLastSuccess is the time of the last successful fetch of the
@@ -77,8 +78,17 @@ func hasHTTP(u string) bool {
 	return strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
 }
 
+// maxDeadline: a date further off ("2099-12-31") only says that there is none.
+const maxDeadline = 180 * 24 * time.Hour
+
+// StillOpen: the posting names a deadline that has not passed, so its age says nothing.
+func StillOpen(deadline string, now time.Time) bool {
+	d := model.ParseTime(deadline)
+	return !d.IsZero() && !model.DeadlineIn(d, now.Location()).Before(now) && d.Sub(now) < maxDeadline
+}
+
 func stale(j Job, now time.Time) (Flag, bool) {
-	if p := model.ParseTime(j.PostedAt); !p.IsZero() && now.Sub(p) > StaleAfter {
+	if p := model.ParseTime(j.PostedAt); !p.IsZero() && now.Sub(p) > StaleAfter && !StillOpen(j.DeadlineAt, now) {
 		days := int(now.Sub(p).Hours() / 24)
 		return Flag{Code: CodeStale, Detail: i18n.L("quality.stale.age", days)}, true
 	}
@@ -118,8 +128,11 @@ var suspiciousRules = []rule{
 	{regexp.MustCompile(`\b(send|sending|buy|buying|purchase|forward|deposit)\b[^.!?,;\n]{0,60}\b(bitcoin|gift cards?|wire transfer|western union|moneygram)\b|\b(pay|paid|payment)\b[^.!?,;\n]{0,40}\b(by|in|with|via|through|using|as) (an? )?(\S+ )?(bitcoin|gift cards?|wire transfer|western union|moneygram)\b|\b(bitcoin|gift cards?|wire transfer|western union|moneygram)\b[^.!?\n]{0,60}\b(send|forward|codes)\b|\b(western union|moneygram) (ile|uzerinden)\b[^.!?\n]{0,40}\b(gonderin|gondermeniz|yatir\w*|odeyin|odemeniz)\b`), "quality.sus.upfront",
 		[]string{"bitcoin", "gift card", "wire transfer", "western union", "moneygram"}},
 	// An hourly or yearly wage beside "no experience needed" is an ordinary job.
-	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk \d+ ?(tl|dolar|usd).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit (sistem|satis)\w*|network marketing|multi.?level marketing|\bmlm\b|earn \$?\d+.{0,25}(per|a|each) ((day|week) online|(day|hour|week).{0,30}(home|(work|working|jobs?) online))|work from home and earn|get rich|no experience (needed|required).{0,40}(earn|\$).{0,30}(\d( daily| weekly| (per|a|each) (day|week)| ?/ ?(day|week))|from home))\b`), "quality.sus.getRich",
-		[]string{"evden para", "evden gelir", "pasif gelir", "gunluk ", "hemen zengin", "ag pazarlama", "piramit ", "network marketing", "level marketing", "mlm", "work from home and earn", "get rich", "no experience ", "earn $", "earn 0", "earn 1", "earn 2", "earn 3", "earn 4", "earn 5", "earn 6", "earn 7", "earn 8", "earn 9"}},
+	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk (\d[\d.,]* ?(tl|₺|lira|dolar|usd|euro|eur)|[₺$€£] ?\d[\d.,]*).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit (sistem|satis)\w*|network marketing|multi.?level marketing|\bmlm\b|earn (up to )?[$£€]?\d[\d.,]*.{0,25}(per|a|each) ((day|week) online|(day|hour|week)( at home|.{0,30}from (the comfort of )?(your (own )?)?home|.{0,30}(work|working|jobs?) online))|work from home and earn|no experience (needed|required).{0,40}(earn|\$).{0,30}(\d( daily| weekly| (per|a|each) (day|week)| ?/ ?(day|week))|from home))\b`), "quality.sus.getRich",
+		[]string{"evden para", "evden gelir", "pasif gelir", "gunluk ", "hemen zengin", "ag pazarlama", "piramit ", "network marketing", "level marketing", "mlm", "work from home and earn", "no experience ", "earn $", "earn £", "earn €", "earn up to", "earn 0", "earn 1", "earn 2", "earn 3", "earn 4", "earn 5", "earn 6", "earn 7", "earn 8", "earn 9"}},
+	// "You will get rich experience" is no lure.
+	{regexp.MustCompile(`\bget rich( *($|[\n.!?])| (quick|fast|easy|easily|now|today|overnight|online|with (us|me|this|our)|from home|without|while)\b)`), "quality.sus.getRich",
+		[]string{"get rich"}},
 }
 
 const statePays = `\b(iskur|devlet|bakanlik|belediye|universite|vakif)\w* tarafindan( \S+){0,2} (karsilanan|odenen)\b`
@@ -162,6 +175,15 @@ var (
 )
 
 var (
+	// notPyramid: "network marketing işi değildir".
+	notPyramid = regexp.MustCompile(`^(ag pazarlama|piramit|network marketing|multi.?level marketing|mlm)[^.!?,;\n]{0,40}\bdegil(dir|iz)?\b`)
+	// feeBack: the employer pays the fee back. "Refunded" alone is what a lure says
+	// too, except for the fee of a professional register.
+	feeBack     = regexp.MustCompile(`^(registration|training|application|processing) fees? (will be |is |are )?(fully )?reimbursed\b`)
+	feeRegister = regexp.MustCompile(`\b(nmc|pin|hcpc|gmc|gphc|sra|professional|nursing) registration fees? (will be |is |are )?(fully )?refunded\b`)
+	// feePerk: "avans ve ön ödeme imkanı vardır".
+	feePerk = regexp.MustCompile(`^on odeme (imkan|olanag|kolaylig|destegi)`)
+
 	// feeRefused: "we never ask for ..." covers the whole list after it.
 	feeRefused = regexp.MustCompile(`\b(never|not|don't|won't|doesn't)( ever)? (ask|charge|request|demand|collect)\b`)
 	feeBut     = regexp.MustCompile(`\b(but|only|just|except)\b`)
@@ -204,6 +226,9 @@ func asks(re *regexp.Regexp, text string) bool {
 		}
 		before, clause := text[start:loc[0]], text[loc[0]:end]
 		own := before[strings.LastIndexAny(before, ",;")+1:]
+		if notPyramid.MatchString(text[loc[0]:]) || feeBack.MatchString(clause) || feeRegister.MatchString(own+clause) || feePerk.MatchString(clause) {
+			continue
+		}
 		refused := false
 		if m := feeRefused.FindAllStringIndex(before, -1); m != nil {
 			refused = !feeBut.MatchString(before[m[len(m)-1][1]:])
@@ -239,7 +264,9 @@ func suspicious(j Job) (Flag, bool) {
 	text := textnorm.Fold(j.Title + "\n" + j.Description)
 	for _, r := range suspiciousRules {
 		if containsAny(text, r.words) && asks(r.re, text) {
-			reasons = append(reasons, i18n.L(r.reason))
+			if why := i18n.L(r.reason); !slices.Contains(reasons, why) {
+				reasons = append(reasons, why)
+			}
 		}
 	}
 	if (j.ApplyURL == "" || j.ApplyURL == j.URL) && strings.Contains(text, "@") {

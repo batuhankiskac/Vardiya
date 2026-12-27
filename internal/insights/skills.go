@@ -164,6 +164,10 @@ func spellKey(s string) string {
 }
 
 var noisePrefixes = []string{"experience with ", "knowledge of ", "proficiency in ", "familiarity with ", "strong ", "good ", "basic ", "advanced ", "solid ", "understanding of "}
+
+// reNamed: here "basic", "advanced" and "good" are part of the name.
+var reNamed = regexp.MustCompile(`^(basic|advanced|good) (([a-z]+ ){0,2}life support|(manufacturing|clinical|laboratory|distribution|hygiene|agricultural|documentation|pharmacy) practices?|first aid|food hygiene)\b`)
+
 var noiseSuffixes = []string{" experience", " knowledge", " skills", " bilgisi", " tecrübesi", " deneyimi", " becerisi", " hakimiyeti"}
 
 // clean strips parenthesised remarks and filler words around a skill.
@@ -186,7 +190,7 @@ func clean(raw string) string {
 	for changed := true; changed && len(rs) == len(low); {
 		changed = false
 		for _, p := range noisePrefixes {
-			if n := len([]rune(p)); len(low) > n && string(low[:n]) == p {
+			if n := len([]rune(p)); len(low) > n && string(low[:n]) == p && !reNamed.MatchString(string(low)) {
 				rs, low, changed = rs[n:], low[n:], true
 			}
 		}
@@ -306,6 +310,11 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 		}
 	}
 	for _, l := range p.Licences {
+		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) && strings.ContainsAny(l.ClassCode()[:1], "AMFG") {
+			// "Driver's License" alone means a car; this one is for a motorcycle or tractor.
+			add(l.ClassCode()+" sınıfı ehliyet", l.ID)
+			continue
+		}
 		add(l.Name, l.ID)
 		if l.NameEN != "" {
 			add(l.NameEN, l.ID)

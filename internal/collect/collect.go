@@ -357,9 +357,10 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 }
 
 // inCountries reports whether j is open in one of the wanted countries. An
-// opening in several places carries the country of the first one only.
+// opening in several places carries the country of the first one only. One that
+// names no place at all ("Remote") may be open there.
 func inCountries(want []string, j model.Job) bool {
-	if slices.Contains(want, j.Country) {
+	if slices.Contains(want, j.Country) || j.Country == "" && j.City == "" && noPlace[textnorm.Key(j.LocationText)] {
 		return true
 	}
 	places := strings.FieldsFunc(placeJoins.Replace(j.LocationText), func(r rune) bool { return r == ';' || r == '|' })
@@ -371,6 +372,8 @@ func inCountries(want []string, j model.Job) bool {
 		return slices.Contains(want, country)
 	})
 }
+
+var noPlace = map[string]bool{"": true, "remote": true, "fully remote": true, "100 remote": true, "hybrid": true, "uzaktan": true, "hibrit": true, "anywhere": true, "worldwide": true, "remote worldwide": true, "remote anywhere": true}
 
 var placeJoins = strings.NewReplacer(" / ", ";", " or ", ";", " veya ", ";", " & ", ";")
 

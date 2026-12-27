@@ -2,8 +2,10 @@ package sources
 
 import (
 	"context"
+	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -58,6 +60,28 @@ func (r *RemoteOK) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	return res, nil
 }
 
+// reTwiceEncoded is a letter whose UTF-8 bytes were taken for letters.
+var reTwiceEncoded = regexp.MustCompile(`[\x{C2}-\x{DF}][\x{80}-\x{BF}]|[\x{E0}-\x{EF}][\x{80}-\x{BF}]{2}|[\x{F0}-\x{F4}][\x{80}-\x{BF}]{3}`)
+
+// onceEncoded repairs a text that was encoded as UTF-8 twice, as RemoteOK sends
+// many descriptions. Only control characters, or a "Â" before a fixed space, give
+// such a text away: a real "Â£" stays.
+func onceEncoded(s string) string {
+	if !strings.Contains(s, "\u00c2\u00a0") && !strings.ContainsFunc(s, func(r rune) bool { return r >= 0x80 && r <= 0x9f }) {
+		return s
+	}
+	return reTwiceEncoded.ReplaceAllStringFunc(s, func(m string) string {
+		var b []byte
+		for _, r := range m {
+			b = append(b, byte(r))
+		}
+		if !utf8.Valid(b) {
+			return m
+		}
+		return string(b)
+	})
+}
+
 // remoteOKRaw builds the RawJob of one RemoteOK posting.
 func remoteOKRaw(id, position, company, date, location, desc, url string, tags []string, smin, smax float64) RawJob {
 	return RawJob{
@@ -68,7 +92,7 @@ func remoteOKRaw(id, position, company, date, location, desc, url string, tags [
 		FilterText:      strings.Join(tags, " "),
 		LocationText:    joinNonEmpty(" · ", "Remote", location),
 		RemoteHint:      model.RemoteRemote,
-		DescriptionHTML: desc,
+		DescriptionHTML: onceEncoded(desc),
 		PostedAt:        timeFrom(date),
 		SalaryText:      salaryText(smin, smax, "USD"),
 	}

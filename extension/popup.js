@@ -10,7 +10,9 @@ function pageHTML() {
   // A Greenhouse posting set into the employer's page: this page has no access to
   // the frame. Without a text of its own there is nothing to send.
   const frame = [...document.querySelectorAll("iframe[src]")].find((f) => /\/embed\/job_app\?/.test(f.src))?.src;
-  const own = (document.querySelector("main") ?? document.body).innerText.length > 1500
+  const main = document.querySelector("main") ?? document.body;
+  const around = [...main.querySelectorAll("header, nav, footer, aside")].filter((e) => !e.parentElement.closest("header, nav, footer, aside"));
+  const own = main.innerText.length - around.reduce((n, e) => n + e.innerText.length, 0) > 1500
     || [...document.querySelectorAll("script[type='application/ld+json']")].some((s) => /JobPosting/.test(s.textContent));
   if (frame && !own) return { frame };
   const root = document.documentElement.cloneNode(true);

@@ -37,6 +37,7 @@ type himalayasResponse struct {
 		Description          string   `json:"description"`
 		Excerpt              string   `json:"excerpt"`
 		PubDate              int64    `json:"pubDate"`
+		ExpiryDate           int64    `json:"expiryDate"` // the posting goes offline
 		ApplicationLink      string   `json:"applicationLink"`
 		GUID                 string   `json:"guid"`
 	} `json:"jobs"`
@@ -73,6 +74,7 @@ func (h *Himalayas) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 					EmploymentHint:  employmentFromLabel(j.EmploymentType),
 					DescriptionHTML: j.Description,
 					PostedAt:        timeFromEpoch(j.PubDate),
+					DeadlineAt:      timeFromEpoch(j.ExpiryDate),
 					SalaryText:      salaryText(j.MinSalary, j.MaxSalary, j.Currency),
 				}
 				if rj.SalaryText != "" {

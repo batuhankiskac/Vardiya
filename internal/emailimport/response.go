@@ -660,7 +660,14 @@ var reBeforeOffer = regexp.MustCompile(` teklif (?:asama|surec)\S* (?:gecmeden|g
 var reOfferMail = regexp.MustCompile(` (?:will|ll) (?:\S+ ){0,2}(?:send|receive|get|share|issue|email) (?:\S+ ){0,4}offer (?:letter )?`)
 
 // reMadeOffer: the mail gives the job, whatever letter follows.
-var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you (?:\S+ )?got the job|(?:pleased|happy|delighted|thrilled|excited|glad) to (?:extend|offer) (?:\S+ ){0,3}(?:opportunity|chance) to join (?:(?:our|the) (?:\S+ )?team|\S+ (?:\S+ )?as)|you (?:have been|ve been) (?:hired|selected for the (?:\S+ )?(?:position|role|job))|welcome to the team) `)
+var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you (?:\S+ )?got the job|you (?:have been|ve been) (?:hired|selected for the (?:\S+ )?(?:position|role|job))|welcome to the team) `)
+
+// reOfferToJoin: "happy to offer you the opportunity to join our team", but not
+// for a day on trial.
+var (
+	reOfferToJoin = regexp.MustCompile(` (?:pleased|happy|delighted|thrilled|excited|glad) to (?:extend to|offer) you (?:the|an) (?:\S+ )?(?:opportunity|chance) to join (?:(?:our|the) (?:\S+ )?team|\S+ (?:\S+ )?as) (.*)$`)
+	reForADay     = regexp.MustCompile(`(?:^| )(?:for|at|on|during) (?:\S+ ){0,3}(?:interviews?|trials?|shifts?|days?|assessments?|events?|call|webinar) `)
+)
 
 // reGladOffer: glad to offer the job itself; in group 1 stands what else is given
 // ("an interview", "an invitation").
@@ -676,6 +683,9 @@ func madeOffer(s string) bool {
 		n := normWords(sent)
 		if isConditional(n) {
 			return false
+		}
+		if j := reOfferToJoin.FindStringSubmatch(n); j != nil && !reForADay.MatchString(j[1]) {
+			return true
 		}
 		m := reGladOffer.FindStringSubmatch(n)
 		return reMadeOffer.MatchString(n) || m != nil && !reOtherGift.MatchString(m[1])

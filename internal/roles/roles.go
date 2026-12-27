@@ -118,6 +118,13 @@ func mk(cat, pattern string) rule {
 var rules = []rule{
 	// --- narrow overrides ---
 	mk(Engineering, `is sagligi\w*|is guvenli[gk]\w*|isg|hse|ehs|osha|yapi denetim\w*|quantity surveyor|metraj\w*`),
+	mk(HRAdmin, `(bordro|ozluk)\w*( isleri)? ve sosyal guvenlik`),
+	mk(Public, `sosyal guvenlik|social security`),
+	mk(SalesMarket, `network marketing|ag pazarlama\w*`),
+	mk(Engineering, `insaat muhendis\w*|civil engineer\w*|(food|environmental|soil|forensic|materials?|polymer|formulation|plant|animal|crop) scientist`),
+	mk(Healthcare, `biomedical scientist`),
+	mk(Manufacturing, `(plant|pipe|gas|tyre|kitchen|bathroom|maintenance) fitter|mobile (plant|crane)`),
+	mk(Hospitality, `hardware store|nalbur\w*`),
 	mk(Security, `siber guvenlik (personeli|elemani|amiri|sefi)`),
 	mk(Other, `guvenlik (gorevlisi|personeli|elemani|amiri|sefi)|sila(hli|hsiz) guvenlik|security guard|^security officer|ozel guvenlik\w*`),
 	mk(HRAdmin, `veri giris\w*|data entry|veri kayit\w*`),
@@ -135,6 +142,7 @@ var rules = []rule{
 	mk(Hardware, `embedded|gomulu|firmware|fpga|asic|vlsi|hardware|donanim|elektronik|electronics|electrical|elektrik|pcb|rtl|mekatronik|mechatronics?|robotics?|robotik|otomasyon|iot|plc|telecom|telekom\w*|rf|antenna|anten`),
 	mk(DevOps, `devops|devsecops|sre|site reliability|cloud|bulut|platform engineer\w*|infrastructure|altyapi|sysadmin|system administrator|system admin|sistem yonetici\w*|sistem muhendis\w*|network|ag muhendis\w*|kubernetes|mlops|dba|database administrator|veritabani yonetici\w*`),
 	mk(Data, `data|veri|machine learning|makine ogrenme\w*|ml|ai|yapay zeka|analytics|analitik|bi|business intelligence|nlp|computer vision|goruntu isleme|deep learning|derin ogrenme|llm|istatistik|statistic\w*|quant\w*|scientist|etl`),
+	mk(Engineering, `(kalip|makine|mekanik|urun|celik|statik|yapi|tesisat|fikstur|aparat)( \w+)? tasarim muhendis\w*|(mechanical|structural|piping|hvac|tool|mould|mold) design engineer\w*`),
 	mk(Product, `product manager|product owner|product management|urun yonetici\w*|urun muduru|urun sahibi|product analyst|designer|design|tasarim\w*|ux|ui|grafik|graphic|creative|yaratici|animator|animasyon|illustrator|art director|3d artist|game design\w*|oyun tasarim\w*|product (specialist|operations?|marketing|owner|ops|associate|lead|support)|urun (uzmani|operasyon\w*|pazarlama\w*)`),
 	mk(Software, `software|yazilim\w*|developer|gelistirici|programmer|programlama|programci|backend|back-end|frontend|front-end|full ?stack|web|mobile|mobil uygulama\w*|android|ios|flutter|react|java|python|golang|node|dotnet|c\+\+|c#|qa|sdet|test engineer|test muhendis\w*|quality assurance|game programmer|gameplay|unity|unreal|sde|swe|bilgisayar muhendis\w*|computer engineer\w*|product engineer\w*|solutions? architect|cozum mimar\w*`),
 

@@ -66,6 +66,9 @@ func (l *Lever) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 	if nm {
 		return res, nil
 	}
+	if body == nil { // "null"; an empty board is "[]"
+		return Result{}, errNoList
+	}
 	for _, p := range body {
 		var desc strings.Builder
 		desc.WriteString(p.Description)

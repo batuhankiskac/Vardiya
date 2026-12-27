@@ -111,9 +111,15 @@ var countryForms = [][]string{
 	{"cyprus", "kibris"}, {"australia", "avustralya"}, {"south africa", "guney afrika"}, {"nigeria", "nijerya"},
 }
 
+// rePolish: "Polish" inside a sentence. At the start of a line or bullet it is what
+// a cleaner does ("Polish floors daily"), unless a word for people, trade or
+// language follows.
+var rePolish = regexp.MustCompile(`[\p{L}\d,;:)&/("“][ \t]*(?:[–-][ \t]*)?Polish(?:[^\p{L}]|$)` +
+	`|(?m:(?:^|[•*–-])[ \t]*Polish(?:[ \t]*(?:$|[(:/–-])|[ \t]+(?:\p{L}+[ \t]+)?(?:(?i:customer|supplier|client|partner|compan|speak|market|language|team|student|citizen|national|branch|office|subsidiar|patient|guest|tourist|translat|literature|embassy|law|tax|vat)|(?:and|&)[ \t]+\p{Lu})))`)
+
 // reCapitals: "us" and "uk" are countries in capitals only ("rated us best"),
 // "Polish" with one inside a sentence ("Polished floors"), "macar" is no macaroni.
-var reCapitals = map[string]*regexp.Regexp{"polish": regexp.MustCompile(`[\p{L}\d,;:)&/(•"“–-]\s*Polish(?:[^\p{L}]|$)`), "macar": regexp.MustCompile(`(?i)(?:^|[^\p{L}])macar(?:lar\p{L}*)?(?:[^\p{L}]|$)`),
+var reCapitals = map[string]*regexp.Regexp{"polish": rePolish, "macar": regexp.MustCompile(`(?i)(?:^|[^\p{L}])macar(?:lar\p{L}*)?(?:[^\p{L}]|$)`),
 	"us": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?S\.?(?:[^\p{L}\d]|$)`), "uk": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?K\.?(?:[^\p{L}\d]|$)`)}
 
 // countryWords are the folded words of text that name a country, or its people,

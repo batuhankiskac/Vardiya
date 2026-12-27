@@ -228,7 +228,7 @@ dark and light themes.
   Jobs get source `email:<site>`, the e-mail date as `posted_at` (an upper bound) and the e-mail text as description. LinkedIn, Indeed and
   Glassdoor pages are never fetched; Kariyer.net and Youthall pages are fetched through the polite fetcher and fall back to the e-mail data.
   The UI payload is not trusted: `Pipeline.AddEmailJob` re-classifies the link and derives the fetch policy from it.
-- **Quality flags** (`internal/quality`, pure Go; `internal/qualityscan` stores them in `job_flags`): `stale` (posted > 60 days, or not seen
+- **Quality flags** (`internal/quality`, pure Go; `internal/qualityscan` stores them in `job_flags`): `stale` (posted > 60 days and no deadline to come, or not seen
   in the board's last successful fetch), `duplicate` (same company, different source, near-identical title or similar title + description;
   group id = lowest job id), `suspicious` (no company, fees/deposits, free-mail-only contact, "ücret karşılığı eğitim" style wording),
   `no_apply_link`. Flags are hints; the inbox filter "Şüphelileri gizle" uses them. Rescans run at startup, after every fetch run and after

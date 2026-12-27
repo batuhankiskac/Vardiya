@@ -123,14 +123,20 @@ func hidden(n *html.Node) bool {
 
 func readable(start *html.Node) string {
 	var sb strings.Builder
+	edge, own := 0, false // own: there is text outside headers and footers
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		if n.Type == html.ElementNode && skipTags[n.Data] && !(n.Data == "form" && pageForm(n)) && !ofPosting(n) {
 			return
 		}
+		if n.Type == html.ElementNode && (n.Data == "header" || n.Data == "footer") {
+			edge++
+			defer func() { edge-- }()
+		}
 		if n.Type == html.TextNode {
 			sb.WriteString(n.Data)
 			sb.WriteByte(' ')
+			own = own || edge == 0 && strings.TrimSpace(n.Data) != ""
 		}
 		isBlock := n.Type == html.ElementNode && blockTags[n.Data]
 		if isBlock {
@@ -144,18 +150,26 @@ func readable(start *html.Node) string {
 		}
 	}
 	walk(start)
+	if !own {
+		return ""
+	}
 	return tidy(sb.String())
 }
 
 // ofPosting: a header or footer inside the main part belongs to the posting
-// (employer, place, deadline), not to the site.
+// (employer, place, deadline), not to the site. A <main> may hold the whole
+// site, though: there only an <article>, the heading or missing links tell.
 func ofPosting(n *html.Node) bool {
 	if n.Data != "header" && n.Data != "footer" {
 		return false
 	}
 	for p := n.Parent; p != nil; p = p.Parent {
-		if p.Data == "main" || p.Data == "article" {
+		if p.Data == "article" {
 			return true
+		}
+		if p.Data == "main" {
+			is := func(tag string) func(*html.Node) bool { return func(c *html.Node) bool { return c.Data == tag } }
+			return hasNode(n, is("h1")) || !hasNode(p, is("article")) && !hasNode(n, is("nav")) && !hasNode(n, is("a"))
 		}
 	}
 	return false

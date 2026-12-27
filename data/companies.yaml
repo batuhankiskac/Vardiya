@@ -10,7 +10,7 @@
 # Fields: slug (our id), name, ats (greenhouse|lever|ashby|workable|
 # smartrecruiters|recruitee), board (ATS-side slug), region ("eu" for Lever EU
 # accounts), country (HQ, ISO-2), countries (optional ISO-2 filter: keep only
-# postings located there), note (why it is here), website, pack (optional;
+# postings located there or naming no place), note (why it is here), website, pack (optional;
 # "tech" = Teknoloji paketi: tech-only aggregators, on by default only for
 # tech profiles on new installs; "public" = kamu kaynakları, a UI group only,
 # on for every profile).

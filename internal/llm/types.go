@@ -215,7 +215,7 @@ func FaultOf(err error) Fault {
 				return FaultRejected
 			}
 			return FaultItem
-		case 401, 402, 403:
+		case 401, 402, 403, 404: // 404: a retired model or a wrong address
 			return FaultRejected
 		}
 	}

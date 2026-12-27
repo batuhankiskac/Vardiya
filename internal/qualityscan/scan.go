@@ -33,7 +33,7 @@ func ruleJobs(rows []store.QualityJobRow) []quality.Job {
 		jobs[i] = quality.Job{
 			ID: r.ID, Source: r.Source, Title: r.Title, Company: r.Company, CompanySlug: r.CompanySlug,
 			City: r.City, URL: r.URL, ApplyURL: r.ApplyURL, Description: r.Description,
-			PostedAt: r.PostedAt, LastSeenAt: r.LastSeenAt, Closed: r.Closed,
+			PostedAt: r.PostedAt, DeadlineAt: r.DeadlineAt, LastSeenAt: r.LastSeenAt, Closed: r.Closed,
 			CompanyLastSuccess: r.CompanyLastSuccess,
 		}
 	}
@@ -81,11 +81,11 @@ func Run(ctx context.Context, st *store.Store, now time.Time) (Result, error) {
 
 // StaleDue keeps the candidates whose posted_at is known and older than
 // quality.StaleAfter: jobs merely missing from a board scan (posted recently
-// or with an unknown date) stay open.
+// or with an unknown date) stay open, and so does one whose deadline is to come.
 func StaleDue(cands []store.CloseCandidate, now time.Time) []store.CloseCandidate {
 	var due []store.CloseCandidate
 	for _, c := range cands {
-		if p := model.ParseTime(c.PostedAt); !p.IsZero() && now.Sub(p) > quality.StaleAfter {
+		if p := model.ParseTime(c.PostedAt); !p.IsZero() && now.Sub(p) > quality.StaleAfter && !quality.StillOpen(c.DeadlineAt, now) {
 			due = append(due, c)
 		}
 	}
