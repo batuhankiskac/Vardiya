@@ -40,4 +40,10 @@ export default {
     matching: "Matching…",
     ready: "Ready",
   },
+  typstInstall: {
+    intro: "Saving the CV as a PDF needs a free tool called Typst.",
+    button: "Install the PDF tool (about {size} MB)",
+    busy: "Installing…",
+    manual: "Install it yourself instead",
+  },
 } satisfies Messages<typeof trComponents>;

@@ -4,6 +4,7 @@ export {
   ApplyService,
   AppService,
   AutopilotService,
+  ClipService,
   DataService,
   EmailService,
   InsightsService,
@@ -23,6 +24,7 @@ export {
 } from "../../bindings/github.com/batuhankiskac/vardiya/services";
 export type {
   ApplyStatus,
+  ClipStatus,
   CVFile,
   FirstJobsStatus,
   PrefSuggestion,
@@ -53,7 +55,7 @@ export * as apply from "../../bindings/github.com/batuhankiskac/vardiya/internal
 export * as insights from "../../bindings/github.com/batuhankiskac/vardiya/internal/insights/models";
 export * as interview from "../../bindings/github.com/batuhankiskac/vardiya/internal/interview/models";
 export * as matchModels from "../../bindings/github.com/batuhankiskac/vardiya/internal/match/models";
-export { ApplyProgress, CollectProgress, MatchProgress, PipelineProgress, RemindOpen, UpdateAvailable } from "../../bindings/events";
+export { ApplyProgress, CollectProgress, JobsClipped, MatchProgress, PipelineProgress, RemindOpen, UpdateAvailable } from "../../bindings/events";
 // Mirrors services.EventAutopilotFinished ("autopilot:finished", payload: the
 // run's trigger). The generated bindings/events gains the constant on the next
 // `wails3 generate bindings`; until then the name lives here.

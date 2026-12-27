@@ -71,6 +71,15 @@ export function Get(jobID: number): $CancellablePromise<apply$0.View | null> {
 }
 
 /**
+ * InstallTypst downloads the pinned typst release into the app data folder.
+ * It runs only on the user's click. A custom path that does not work is
+ * cleared, or it would keep hiding the installed copy.
+ */
+export function InstallTypst(): $CancellablePromise<$models.ApplyStatus> {
+    return $Call.ByID(3538451489);
+}
+
+/**
  * LinkedIn suggests a headline and About text grounded on the CV's facts;
  * fresh asks for a new one.
  */

@@ -4,6 +4,7 @@
 import * as AppService from "./appservice.js";
 import * as ApplyService from "./applyservice.js";
 import * as AutopilotService from "./autopilotservice.js";
+import * as ClipService from "./clipservice.js";
 import * as DataService from "./dataservice.js";
 import * as EmailService from "./emailservice.js";
 import * as InsightsService from "./insightsservice.js";
@@ -26,6 +27,7 @@ export {
     AppService,
     ApplyService,
     AutopilotService,
+    ClipService,
     DataService,
     EmailService,
     InsightsService,
@@ -52,6 +54,7 @@ export type {
     ApplyStatus,
     AutoBackupInfo,
     CVFile,
+    ClipStatus,
     CustomSourcesInfo,
     DataInfo,
     DigestExport,

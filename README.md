@@ -46,7 +46,7 @@ On first launch a short wizard asks where you are in your career, what you are l
 ## Build from source
 
 Requirements: Go 1.26+, Node 20+, the Wails CLI v3.1.0 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`, with `~/go/bin` on `PATH`)
-and optionally [Typst](https://typst.app) for PDF CVs (`brew install typst` / `winget install --id Typst.Typst`).
+and optionally [Typst](https://typst.app) for PDF CVs (the app can install it with one click; `brew install typst` / `winget install --id Typst.Typst` also work).
 
 ```sh
 wails3 dev        # development mode (Vite + live reload)

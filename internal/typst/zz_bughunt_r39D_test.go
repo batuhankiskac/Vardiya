@@ -23,7 +23,7 @@ func TestBughuntR39DDatesAfterRightToLeftName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		text, _, err := pdftext.Extract(context.Background(), res.PDF)
+		text, _, err := pdftext.ExtractRendered(context.Background(), res.PDF)
 		if err != nil {
 			t.Fatal(err)
 		}

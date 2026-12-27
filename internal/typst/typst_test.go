@@ -46,7 +46,7 @@ func TestRenderAndExtract(t *testing.T) {
 		if res.Pages != 1 || len(res.PDF) < 1000 || string(res.PDF[:4]) != "%PDF" {
 			t.Fatalf("%s: pages=%d len=%d", lang, res.Pages, len(res.PDF))
 		}
-		text, _, err := pdftext.Extract(context.Background(), res.PDF)
+		text, _, err := pdftext.ExtractRendered(context.Background(), res.PDF)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +114,7 @@ func TestRenderSummaryAndLicences(t *testing.T) {
 		if res.Pages != 1 {
 			t.Fatalf("%s: pages=%d", lang, res.Pages)
 		}
-		text, _, err := pdftext.Extract(context.Background(), res.PDF)
+		text, _, err := pdftext.ExtractRendered(context.Background(), res.PDF)
 		if err != nil {
 			t.Fatal(err)
 		}

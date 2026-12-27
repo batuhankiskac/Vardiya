@@ -8,6 +8,7 @@ require (
 	github.com/ledongthuc/pdf v0.0.0-20261209143936-5d80f2d4399e
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/openai/openai-go/v4 v4.11.0
+	github.com/ulikunitz/xz v0.5.18
 	github.com/wailsapp/wails/v3 v3.1.0
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/net v0.65.0

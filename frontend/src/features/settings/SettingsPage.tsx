@@ -12,6 +12,7 @@ import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { ProviderForm, type ProviderTest } from "./ProviderForm";
 import { TypstSection } from "./TypstSection";
+import { ExtensionSection } from "./ExtensionSection";
 import { DataSection } from "./DataSection";
 import { AutopilotSection } from "./AutopilotSection";
 import { RemindersSection } from "./RemindersSection";
@@ -198,6 +199,10 @@ export function SettingsPage({ active }: { active: boolean }) {
 
           <Section title={t("settings.autopilot.title")} hint={t("settings.autopilot.hint")}>
             <AutopilotSection active={active} />
+          </Section>
+
+          <Section title={t("settings.extension.title")} hint={t("settings.extension.hint")}>
+            <ExtensionSection />
           </Section>
 
           <Section title={t("settings.providers.title")}>

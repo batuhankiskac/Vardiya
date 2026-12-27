@@ -24,6 +24,11 @@ export const AutopilotFinished = "autopilot:finished";
 export const CollectProgress = "collect:progress";
 
 /**
+ * Name of the custom event "jobs:clipped".
+ */
+export const JobsClipped = "jobs:clipped";
+
+/**
  * Name of the custom event "match:progress".
  */
 export const MatchProgress = "match:progress";

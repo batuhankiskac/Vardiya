@@ -58,6 +58,7 @@ func init() {
 	application.RegisterEvent[services.RemindOpen](services.EventRemindOpen)
 	application.RegisterEvent[update.Result](services.EventUpdateAvailable)
 	application.RegisterEvent[string](services.EventAutopilotFinished)
+	application.RegisterEvent[pipeline.AddResult](services.EventJobClipped)
 }
 
 // dataDir returns os.UserConfigDir()/Vardiya, creating it. All local data
@@ -72,8 +73,11 @@ func dataDir() (string, error) {
 }
 
 // notificationsSupported reports whether native notifications can start: on
-// macOS only from inside an .app bundle.
+// macOS only from inside an .app bundle, never in the server build.
 func notificationsSupported() bool {
+	if serverMode {
+		return false // no desktop session
+	}
 	if runtime.GOOS != "darwin" {
 		return true
 	}
@@ -227,6 +231,12 @@ func main() {
 			app.Event.Emit(services.EventApplyProgress, p)
 		}
 	}
+	clipSvc := services.NewClipService(st, pipe, llm.Keychain{})
+	clipSvc.Emit = func(r pipeline.AddResult) {
+		if app != nil {
+			app.Event.Emit(services.EventJobClipped, r)
+		}
+	}
 	insightsSvc := services.NewInsightsService(
 		&insights.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr},
 		&interview.Engine{Store: st, Profile: profFile.Load, LLM: llmMgr},
@@ -354,6 +364,7 @@ func main() {
 		application.NewService(services.NewDataService(st, dir, Version)),
 		application.NewService(services.NewEmailService(st, pipe, fetcher, llm.Keychain{})),
 		application.NewService(services.NewQualityService(st)),
+		application.NewService(clipSvc),
 	}
 	if notifier != nil {
 		svcs = append(svcs, application.NewService(notifier))

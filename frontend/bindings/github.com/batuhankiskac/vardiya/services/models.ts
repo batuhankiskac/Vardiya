@@ -62,6 +62,13 @@ export interface ApplyStatus {
      * holds the profile's own bullets (GenerateLocal).
      */
     "hasProvider": boolean;
+
+    /**
+     * CanInstall says InstallTypst has a build for this platform;
+     * InstallSizeMB is its download size, rounded.
+     */
+    "canInstall": boolean;
+    "installSizeMB": number;
 }
 
 /**
@@ -93,6 +100,19 @@ export interface CVFile {
      * text layer); the UI then offers the paste fallback.
      */
     "warning": string;
+}
+
+/**
+ * ClipStatus is the state of the browser extension link.
+ */
+export interface ClipStatus {
+    "enabled": boolean;
+    "running": boolean;
+
+    /**
+     * why it does not run although it is on
+     */
+    "error": string;
 }
 
 /**

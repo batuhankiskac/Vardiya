@@ -11,8 +11,9 @@
 //     output is the same on macOS and Windows. If the build lacks it, Render
 //     fails loudly instead of silently substituting a different font.
 //   - The binary is found on PATH first, then in the usual install
-//     directories: a GUI app started from Finder or the Start menu does not
-//     inherit the shell PATH.
+//     directories (a GUI app started from Finder or the Start menu does not
+//     inherit the shell PATH), and last in the copy Install put in the app's
+//     data directory.
 package typst
 
 import (
@@ -111,8 +112,12 @@ type Binary struct {
 }
 
 // Find locates typst: the custom path when given, else PATH, else the usual
-// install directories. The error is Turkish and carries the install hint.
-func Find(custom string) (Binary, error) {
+// install directories. The error is localised and carries the install hint.
+func Find(custom string) (Binary, error) { return FindIn(custom, "") }
+
+// FindIn is Find with the app-managed copy under dataDir (see Installer) as
+// the last resort.
+func FindIn(custom, dataDir string) (Binary, error) {
 	if custom = strings.TrimSpace(custom); custom != "" {
 		if st, err := os.Stat(custom); err != nil || st.IsDir() {
 			return Binary{}, fmt.Errorf(i18n.L("typst.theGivenPathIsInvalid"), ErrNotFound, custom, InstallHint())
@@ -123,6 +128,12 @@ func Find(custom string) (Binary, error) {
 		return probe(p)
 	}
 	for _, p := range candidates() {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return probe(p)
+		}
+	}
+	if dataDir != "" {
+		p := ManagedPath(dataDir)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
 			return probe(p)
 		}

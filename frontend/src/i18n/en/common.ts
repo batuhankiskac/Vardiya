@@ -27,6 +27,7 @@ export default {
     years: "{n} y",
   },
   toast: {
+    clipped: "Added from the browser: {title}",
     fetchDone: { one: "Fetch finished: {count} new job", other: "Fetch finished: {count} new jobs" },
     fetchFailedSources: { one: ", {count} source failed", other: ", {count} sources failed" },
     errorsSuffix: { one: ", {count} error", other: ", {count} errors" },

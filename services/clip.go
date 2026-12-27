@@ -108,7 +108,7 @@ func (s *ClipService) Token() (string, error) { return s.token() }
 // NewToken replaces the token: an extension with the old one is refused.
 func (s *ClipService) NewToken(ctx context.Context) (ClipStatus, error) {
 	if err := s.keys.Set(keyClipToken, clip.NewToken()); err != nil {
-		return ClipStatus{}, i18n.WrapError(err, "svc.clipKeychain")
+		return ClipStatus{}, i18n.NewError("svc.clipKeychain", err)
 	}
 	s.mu.Lock()
 	if s.srv != nil {
@@ -126,11 +126,11 @@ func (s *ClipService) token() (string, error) {
 		return tok, nil
 	}
 	if err != nil && !errors.Is(err, llm.ErrNoKey) {
-		return "", i18n.WrapError(err, "svc.clipKeychain")
+		return "", i18n.NewError("svc.clipKeychain", err)
 	}
 	tok = clip.NewToken()
 	if err := s.keys.Set(keyClipToken, tok); err != nil {
-		return "", i18n.WrapError(err, "svc.clipKeychain")
+		return "", i18n.NewError("svc.clipKeychain", err)
 	}
 	return tok, nil
 }
@@ -144,7 +144,7 @@ func (s *ClipService) start() {
 	}
 	srv, _, err := clip.Start(s.port, tok, s.add)
 	if err != nil {
-		s.err = i18n.WrapError(err, "svc.clipPort", s.port)
+		s.err = i18n.NewError("svc.clipPort", s.port, err)
 		return
 	}
 	s.srv, s.err = srv, nil

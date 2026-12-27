@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "version": "1.0.0",
+  "default_locale": "tr",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "action": { "default_popup": "popup.html", "default_title": "__MSG_send__" },
+  "icons": { "128": "icon.png" },
+  "browser_specific_settings": { "gecko": { "id": "vardiya@batuhankiskac.github.io", "strict_min_version": "121.0" } }
+}

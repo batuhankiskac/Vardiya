@@ -38,6 +38,20 @@ jobs:
       - run: go vet -tags server $(go list ./internal/... ./data/... ./cmd/... | grep -v /internal/tray)
       # The frontend's shared vocabulary is generated from the Go sources.
       - run: go run ./cmd/genvocab -check
+      # The CV tests skip without these. Same release and checksum as
+      # internal/typst/install.go (a test there checks it).
+      - name: Install typst and pdftotext
+        env:
+          TYPST_VERSION: 0.15.1
+          TYPST_SHA256: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          cd "$RUNNER_TEMP"
+          curl -sSfL -O "https://github.com/typst/typst/releases/download/v$TYPST_VERSION/typst-x86_64-unknown-linux-musl.tar.xz"
+          echo "$TYPST_SHA256  typst-x86_64-unknown-linux-musl.tar.xz" | sha256sum -c -
+          tar -xJf typst-x86_64-unknown-linux-musl.tar.xz
+          sudo install -m 755 typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst
       - run: go test -tags server $(go list ./internal/... ./data/... | grep -v /internal/tray)
 
   frontend:

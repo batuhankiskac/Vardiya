@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Building2, Check, ExternalLink, FileText, FolderOpen, Loader2, MessageSquareText, Send, Sparkles, Download, Undo2 } from "lucide-react";
 import { Events } from "@wailsio/runtime";
 import { ApplyProgress, ApplyService, JobService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
+import { TypstInstall } from "../../components/TypstInstall";
 import { Badge } from "../../components/ui/badge";
 import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
@@ -301,7 +302,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
             )}
             {typstMissing && (
               <div className="selectable border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
-                {status!.typstError}{" "}
+                <TypstInstall status={status!} onStatus={setStatus} />
                 <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={onOpenSettings}>
                   {t("applications.pkg.fixInSettings")}
                 </button>

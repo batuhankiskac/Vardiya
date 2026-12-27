@@ -1,0 +1,50 @@
+{
+  "name": {
+    "message": "Vardiya: ilanı gönder"
+  },
+  "description": {
+    "message": "Tarayıcıda açık olan iş ilanını bu bilgisayardaki Vardiya uygulamasına ekler."
+  },
+  "send": {
+    "message": "Vardiya'ya gönder"
+  },
+  "sending": {
+    "message": "Gönderiliyor…"
+  },
+  "setupHint": {
+    "message": "Vardiya'da Ayarlar > Tarayıcı eklentisi'ni aç, anahtarı kopyala ve buraya yapıştır."
+  },
+  "tokenPlaceholder": {
+    "message": "Eklenti anahtarı"
+  },
+  "saveToken": {
+    "message": "Kaydet"
+  },
+  "changeToken": {
+    "message": "Anahtarı değiştir"
+  },
+  "added": {
+    "message": "Eklendi: $1"
+  },
+  "updated": {
+    "message": "Zaten havuzdaydı, güncellendi: $1"
+  },
+  "errApp": {
+    "message": "Vardiya'ya ulaşılamadı. Uygulama açık mı, Ayarlar > Tarayıcı eklentisi açık mı?"
+  },
+  "errToken": {
+    "message": "Anahtar kabul edilmedi. Vardiya'dan yeniden kopyala."
+  },
+  "errPage": {
+    "message": "Bu sayfa okunamıyor. İlan sayfasını açıp yeniden dene."
+  },
+  "errPermission": {
+    "message": "Vardiya'ya bağlanma izni verilmedi."
+  },
+  "errSize": {
+    "message": "Sayfa gönderilemeyecek kadar büyük."
+  },
+  "errOther": {
+    "message": "Gönderilemedi (kod $1)."
+  }
+}

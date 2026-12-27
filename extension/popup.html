@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      :root { color-scheme: light dark; }
+      body { width: 280px; margin: 0; padding: 14px; font: 13px/1.45 system-ui, sans-serif; }
+      h1 { margin: 0 0 8px; font-size: 15px; }
+      p { margin: 0 0 10px; overflow-wrap: anywhere; }
+      button, input { box-sizing: border-box; width: 100%; padding: 7px 10px; font: inherit; }
+      button { font-weight: 600; }
+      input { margin-bottom: 8px; }
+      .link { width: auto; margin-top: 10px; padding: 0; border: 0; background: none; font-weight: 400; text-decoration: underline; }
+      #status { margin: 10px 0 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Vardiya</h1>
+    <form id="setup" hidden>
+      <p data-msg="setupHint"></p>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" required />
+      <button data-msg="saveToken"></button>
+    </form>
+    <div id="main" hidden>
+      <p id="title"></p>
+      <button id="send" type="button" data-msg="send"></button>
+      <button id="change" type="button" class="link" data-msg="changeToken"></button>
+    </div>
+    <p id="status" role="status"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

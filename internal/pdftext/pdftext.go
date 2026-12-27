@@ -100,8 +100,21 @@ func pageTree(r *pdf.Reader) ([]pdf.Value, error) {
 // Extract returns the text in reading order and the method used
 // ("pdftotext" or "go-pdf").
 func Extract(ctx context.Context, data []byte) (text, method string, err error) {
+	return extract(ctx, data)
+}
+
+// ExtractRendered is Extract for a CV we rendered ourselves, whose content
+// stream is already in reading order. pdftotext is told to keep that order
+// (-raw): its layout analysis, right for unknown multi-column files, reads the
+// right-aligned dates as a column of their own and moves some of them to the
+// end of the document.
+func ExtractRendered(ctx context.Context, data []byte) (text, method string, err error) {
+	return extract(ctx, data, "-raw")
+}
+
+func extract(ctx context.Context, data []byte, flags ...string) (text, method string, err error) {
 	if p, lerr := exec.LookPath("pdftotext"); lerr == nil {
-		if t, perr := viaPdftotext(ctx, p, data); perr == nil && strings.TrimSpace(t) != "" {
+		if t, perr := viaPdftotext(ctx, p, data, flags...); perr == nil && strings.TrimSpace(t) != "" {
 			return t, "pdftotext", nil
 		}
 	}
@@ -109,7 +122,7 @@ func Extract(ctx context.Context, data []byte) (text, method string, err error) 
 	return t, "go-pdf", err
 }
 
-func viaPdftotext(ctx context.Context, bin string, data []byte) (string, error) {
+func viaPdftotext(ctx context.Context, bin string, data []byte, flags ...string) (string, error) {
 	f, err := os.CreateTemp("", "vardiya-ats-*.pdf")
 	if err != nil {
 		return "", err
@@ -122,7 +135,7 @@ func viaPdftotext(ctx context.Context, bin string, data []byte) (string, error) 
 	f.Close()
 	ctx, cancel := context.WithTimeout(ctx, maxExtractTime)
 	defer cancel()
-	out, err := procutil.Quiet(exec.CommandContext(ctx, bin, "-enc", "UTF-8", f.Name(), "-")).Output()
+	out, err := procutil.Quiet(exec.CommandContext(ctx, bin, append(flags, "-enc", "UTF-8", f.Name(), "-")...)).Output()
 	return string(out), err
 }
 

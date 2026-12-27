@@ -10,6 +10,9 @@ import type { Events } from "@wailsio/runtime";
 import type * as model$0 from "../../../../batuhankiskac/vardiya/internal/model/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as pipeline$0 from "../../../../batuhankiskac/vardiya/internal/pipeline/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as update$0 from "../../../../batuhankiskac/vardiya/internal/update/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -21,6 +24,7 @@ declare module "@wailsio/runtime" {
             "apply:progress": services$0.ApplyProgress;
             "autopilot:finished": string;
             "collect:progress": model$0.FetchProgress;
+            "jobs:clipped": pipeline$0.AddResult;
             "match:progress": model$0.MatchProgress;
             "pipeline:progress": model$0.PipelineProgress;
             "remind:open": services$0.RemindOpen;

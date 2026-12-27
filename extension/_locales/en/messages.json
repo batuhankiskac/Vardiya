@@ -1,0 +1,50 @@
+{
+  "name": {
+    "message": "Vardiya: send the job"
+  },
+  "description": {
+    "message": "Adds the job posting open in your browser to the Vardiya app on this computer."
+  },
+  "send": {
+    "message": "Send to Vardiya"
+  },
+  "sending": {
+    "message": "Sending…"
+  },
+  "setupHint": {
+    "message": "In Vardiya, open Settings > Browser extension, copy the token and paste it here."
+  },
+  "tokenPlaceholder": {
+    "message": "Extension token"
+  },
+  "saveToken": {
+    "message": "Save"
+  },
+  "changeToken": {
+    "message": "Change the token"
+  },
+  "added": {
+    "message": "Added: $1"
+  },
+  "updated": {
+    "message": "Already in the pool, updated: $1"
+  },
+  "errApp": {
+    "message": "Could not reach Vardiya. Is the app open and Settings > Browser extension switched on?"
+  },
+  "errToken": {
+    "message": "The token was not accepted. Copy it from Vardiya again."
+  },
+  "errPage": {
+    "message": "This page cannot be read. Open the job page and try again."
+  },
+  "errPermission": {
+    "message": "Permission to connect to Vardiya was not given."
+  },
+  "errSize": {
+    "message": "The page is too large to send."
+  },
+  "errOther": {
+    "message": "Could not send (code $1)."
+  }
+}

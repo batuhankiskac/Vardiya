@@ -28,7 +28,8 @@ import { cn } from "./lib/cn";
 import { isTyping } from "./lib/dom";
 import { useProfile } from "./lib/useProfile";
 import { isStudentMode } from "./lib/stage";
-import { AppService, SavedSearchService, SourceService, SystemService, model } from "./lib/api";
+import { AppService, JobsClipped, SavedSearchService, SourceService, SystemService, model } from "./lib/api";
+import { Events } from "@wailsio/runtime";
 import { useFetchProgress } from "./lib/useFetchProgress";
 import { usePipelineProgress } from "./lib/usePipelineProgress";
 import { useMatchProgress } from "./lib/useMatchProgress";
@@ -88,6 +89,15 @@ export default function App() {
   const pipeline = usePipelineProgress();
   const matching = useMatchProgress();
   useBackgroundToasts(progress, pipeline, matching);
+  // The browser extension added a posting: say so and show it in the inbox.
+  useEffect(
+    () =>
+      Events.On(JobsClipped, (ev) => {
+        toast(t("common.toast.clipped", { title: ev.data.title }), "success");
+        setInboxRefresh((v) => v + 1);
+      }),
+    [],
+  );
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(() => {

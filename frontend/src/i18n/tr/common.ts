@@ -26,6 +26,7 @@ export default {
     years: "{n} yıl",
   },
   toast: {
+    clipped: "Tarayıcıdan eklendi: {title}",
     fetchDone: { one: "Çekme bitti: {count} yeni ilan", other: "Çekme bitti: {count} yeni ilan" },
     fetchFailedSources: { one: ", {count} kaynakta hata", other: ", {count} kaynakta hata" },
     errorsSuffix: { one: ", {count} hata", other: ", {count} hata" },
