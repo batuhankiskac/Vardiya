@@ -125,7 +125,7 @@ export default {
   },
   typst: {
     title: "Başvuru paketi",
-    hint: "CV'yi PDF'e çeviren Typst aracı ve doğrulama ayarı. Typst yoksa: macOS'ta brew install typst, Windows'ta winget install --id Typst.Typst.",
+    hint: "CV'yi PDF'e çeviren Typst aracı ve doğrulama ayarı.",
     found: "Typst bulundu.",
     pathPlaceholder: "Özel typst yolu (boş bırakırsan PATH'te aranır)",
     entailment: "Yeniden yazılan CV maddelerini ucuz modelle de doğrula",

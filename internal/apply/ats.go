@@ -48,7 +48,7 @@ func squash(s string) string {
 // found and nothing looks garbled. cv is what was rendered (the expected
 // text); keySkills are skills worth finding (emphasised + posting overlap).
 func CheckPDF(ctx context.Context, pdf []byte, cv typst.CV, keySkills []string) (ATSReport, error) {
-	text, method, err := pdftext.Extract(ctx, pdf)
+	text, method, err := pdftext.ExtractRendered(ctx, pdf)
 	if err != nil {
 		return ATSReport{}, fmt.Errorf(i18n.L("apply.couldNotExtractTextFrom"), err)
 	}

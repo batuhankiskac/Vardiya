@@ -56,6 +56,13 @@ export interface ApplyStatus {
     "hasProfile": boolean;
     "entailment": boolean;
     "installHint": string;
+
+    /**
+     * CanInstall says InstallTypst has a build for this platform;
+     * InstallSizeMB is its download size, rounded.
+     */
+    "canInstall": boolean;
+    "installSizeMB": number;
 }
 
 /**

@@ -36,13 +36,16 @@ type ApplyService struct {
 	eng   *apply.Engine
 	store *store.Store
 	file  profile.File
+	// installing holds one token: a second "install typst" call waits for the
+	// first and then finds the finished copy.
+	installing chan struct{}
 	// Emit publishes progress events (set by main; nil in tests).
 	Emit func(ApplyProgress)
 }
 
 // NewApplyService binds the service.
 func NewApplyService(eng *apply.Engine, st *store.Store, f profile.File) *ApplyService {
-	return &ApplyService{eng: eng, store: st, file: f}
+	return &ApplyService{eng: eng, store: st, file: f, installing: make(chan struct{}, 1)}
 }
 
 // ApplyStatus tells the UI what is ready for package generation.
@@ -55,11 +58,18 @@ type ApplyStatus struct {
 	HasProfile   bool   `json:"hasProfile"`
 	Entailment   bool   `json:"entailment"`
 	InstallHint  string `json:"installHint"`
+	// CanInstall says InstallTypst has a build for this platform;
+	// InstallSizeMB is its download size, rounded.
+	CanInstall    bool `json:"canInstall"`
+	InstallSizeMB int  `json:"installSizeMB"`
 }
 
 // Status reports typst, profile and settings.
 func (s *ApplyService) Status(ctx context.Context) ApplyStatus {
 	st := ApplyStatus{InstallHint: typst.InstallHint(), Entailment: true}
+	if size, ok := typst.DownloadSize(runtime.GOOS, runtime.GOARCH); ok {
+		st.CanInstall, st.InstallSizeMB = true, int((size+500_000)/1_000_000)
+	}
 	st.CustomPath, _ = s.store.GetSetting(ctx, model.SettingTypstPath)
 	if v, err := s.store.GetSetting(ctx, apply.SettingEntailment); err == nil && v == "0" {
 		st.Entailment = false
@@ -80,6 +90,30 @@ func (s *ApplyService) Status(ctx context.Context) ApplyStatus {
 func (s *ApplyService) SetTypstPath(ctx context.Context, path string) (ApplyStatus, error) {
 	if err := s.store.SetSetting(ctx, model.SettingTypstPath, path); err != nil {
 		return ApplyStatus{}, err
+	}
+	return s.Status(ctx), nil
+}
+
+// InstallTypst downloads the pinned typst release into the app data folder.
+// It runs only on the user's click. A custom path that does not work is
+// cleared, or it would keep hiding the installed copy.
+func (s *ApplyService) InstallTypst(ctx context.Context) (ApplyStatus, error) {
+	select {
+	case s.installing <- struct{}{}:
+		defer func() { <-s.installing }()
+	case <-ctx.Done():
+		return ApplyStatus{}, ctx.Err()
+	}
+	if _, err := (&typst.Installer{Dir: s.eng.DataDir}).Install(ctx); err != nil {
+		return ApplyStatus{}, err
+	}
+	custom, _ := s.store.GetSetting(ctx, model.SettingTypstPath)
+	if custom != "" {
+		if _, err := typst.Find(custom); err != nil {
+			if err := s.store.SetSetting(ctx, model.SettingTypstPath, ""); err != nil {
+				return ApplyStatus{}, err
+			}
+		}
 	}
 	return s.Status(ctx), nil
 }

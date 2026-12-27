@@ -3,6 +3,7 @@ import { ApplyService, type ApplyStatus } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { TypstInstall } from "../../components/TypstInstall";
 import { errText } from "../../lib/errors";
 import { useLocale, useT, whenLocaleSaved } from "../../i18n";
 
@@ -42,7 +43,18 @@ export function TypstSection() {
         {st && (st.typstOk ? <Badge tone="success">{st.typstVersion}</Badge> : <Badge tone="danger">{t("settings.providers.notFound")}</Badge>)}
         {st?.typstOk && <span className="min-w-0 truncate text-[12px] text-subtle">{st.typstPath}</span>}
       </div>
-      {st && !st.typstOk && <p className="selectable text-[12px] text-warning">{st.typstError || st.installHint}</p>}
+      {st && !st.typstOk && (
+        <div className="text-[12px]">
+          <TypstInstall
+            status={st}
+            onStatus={(s) => {
+              setSt(s);
+              setPath(s.customPath);
+              setMsg(s.typstOk ? t("settings.typst.found") : "");
+            }}
+          />
+        </div>
+      )}
       <div className="flex items-center gap-2">
         <Input className="flex-1" value={path} placeholder={t("settings.typst.pathPlaceholder")} spellCheck={false} onChange={(e) => setPath(e.target.value)} />
         <Button size="sm" variant="outline" onClick={savePath}>

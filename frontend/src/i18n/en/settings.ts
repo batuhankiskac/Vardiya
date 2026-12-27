@@ -126,7 +126,7 @@ export default {
   },
   typst: {
     title: "Application package",
-    hint: "The Typst tool that turns the CV into a PDF, and the verification setting. Without Typst: brew install typst on macOS, winget install --id Typst.Typst on Windows.",
+    hint: "The Typst tool that turns the CV into a PDF, and the verification setting.",
     found: "Typst found.",
     pathPlaceholder: "Custom typst path (empty = searched in PATH)",
     entailment: "Also verify rewritten CV bullets with the cheap model",

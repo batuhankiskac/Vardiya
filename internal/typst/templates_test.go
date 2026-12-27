@@ -43,7 +43,7 @@ func TestTemplatesTurkishAndLigatures(t *testing.T) {
 			if res.Pages != 1 {
 				t.Errorf("%s/%s: %d pages", tpl, lang, res.Pages)
 			}
-			text, _, err := pdftext.Extract(context.Background(), res.PDF)
+			text, _, err := pdftext.ExtractRendered(context.Background(), res.PDF)
 			if err != nil {
 				t.Fatal(err)
 			}

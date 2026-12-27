@@ -703,10 +703,11 @@ func (e *Engine) Delete(ctx context.Context, jobID int64) error {
 
 // ---- rendering -------------------------------------------------------
 
-// Binary locates typst (custom path from settings, else detection).
+// Binary locates typst (custom path from settings, else detection, else the
+// copy the app installed in DataDir).
 func (e *Engine) Binary(ctx context.Context) (typst.Binary, error) {
 	custom, _ := e.Store.GetSetting(ctx, model.SettingTypstPath)
-	return typst.Find(custom)
+	return typst.FindIn(custom, e.DataDir)
 }
 
 // PreviewResult is the live preview: PNG data URLs, one per page.

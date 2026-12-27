@@ -38,4 +38,10 @@ export default {
     matching: "Eşleştiriliyor…",
     ready: "Hazır",
   },
+  typstInstall: {
+    intro: "CV'yi PDF olarak kaydetmek için Typst adlı ücretsiz bir araç gerekiyor.",
+    button: "PDF aracını kur (yaklaşık {size} MB)",
+    busy: "Kuruluyor…",
+    manual: "Kendin kurmak istersen",
+  },
 };
