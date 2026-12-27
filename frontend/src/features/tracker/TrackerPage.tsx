@@ -82,7 +82,10 @@ export function TrackerPage({ active }: { active: boolean }) {
   const select = (id: number | null) => {
     if (id !== null) opener.current = document.activeElement as HTMLElement | null;
     setSelected(id);
-    if (id === null && opener.current?.isConnected) opener.current.focus();
+    if (id !== null) return;
+    // A card whose job changed its state is a new one in another column.
+    const card = opener.current?.isConnected ? opener.current : document.querySelector<HTMLElement>(`main [data-job-id="${selected}"]`);
+    card?.focus();
   };
   useEffect(() => {
     if (!active || selected === null) return;

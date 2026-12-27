@@ -195,7 +195,10 @@ func profileAnswerFor(p *profile.Profile, key, lang string) (text, note string) 
 		return "", i18n.L("apply.note.salaryMissing")
 	case QNoticePeriod:
 		if pr.NoticePeriod != "" {
-			return pick("İhbar sürem: "+pr.NoticePeriod+".", "My notice period is "+pr.NoticePeriod+"."), i18n.L("apply.note.noticeFromProfile")
+			if s := noticeSentence(pr.NoticePeriod, lang); s != "" {
+				return s, i18n.L("apply.note.noticeFromProfile")
+			}
+			return "", i18n.L("apply.note.noticeOtherLanguage", pr.NoticePeriod)
 		}
 		return "", i18n.L("apply.note.noticeMissing")
 	case QDrivingLicence:
@@ -367,6 +370,47 @@ func startPassed(start string, now time.Time) bool {
 	return false
 }
 
+var (
+	reNotice     = regexp.MustCompile(`^(\d+) ?(gun|hafta|ay|days?|weeks?|months?)( notice)?$`)
+	reNoNotice   = regexp.MustCompile(`^(hemen( baslayabilirim)?|derhal|yok|immediate(ly)?|none|no notice( period)?|0 (gun|days?))$`)
+	reNoticeInTR = regexp.MustCompile(`\b(gun|hafta|ay|ihbar|hemen|sonra)\w*\b`)
+	reNoticeInEN = regexp.MustCompile(`\b(days?|weeks?|months?|notice|immediate\w*|after)\b`)
+	noticeUnits  = map[string][2]string{"gun": {"gün", "day"}, "day": {"gün", "day"}, "hafta": {"hafta", "week"}, "week": {"hafta", "week"}, "ay": {"ay", "month"}, "month": {"ay", "month"}}
+)
+
+func noticeKey(s string) string { return strings.TrimRight(strings.TrimSpace(textnorm.Fold(s)), ".! ") }
+
+// noNotice reports a notice period that says the user is free at once.
+func noNotice(s string) bool { return reNoNotice.MatchString(noticeKey(s)) }
+
+// noticeSentence states the notice period in lang. The field is free text: what
+// is written in the other language and cannot be put into this one gives "".
+func noticeSentence(notice, lang string) string {
+	k, tr := noticeKey(notice), lang == "tr"
+	if reNoNotice.MatchString(k) {
+		if tr {
+			return "Hemen başlayabilirim."
+		}
+		return "I can start immediately."
+	}
+	text := strings.TrimRight(strings.TrimSpace(notice), ".")
+	if m := reNotice.FindStringSubmatch(k); m != nil {
+		unit := noticeUnits[strings.TrimSuffix(m[2], "s")]
+		text = m[1] + " " + unit[0]
+		if !tr {
+			if text = m[1] + " " + unit[1]; m[1] != "1" {
+				text += "s"
+			}
+		}
+	} else if inTR, inEN := reNoticeInTR.MatchString(k), reNoticeInEN.MatchString(k); tr && inEN && !inTR || !tr && inTR && !inEN {
+		return ""
+	}
+	if tr {
+		return "İhbar sürem: " + text + "."
+	}
+	return "My notice period is " + text + "."
+}
+
 // availabilityAnswer composes the availability answer from the stated
 // preferences only (no model involved). The internship length is mentioned
 // only for an internship posting and a student/new-grad profile.
@@ -390,17 +434,13 @@ func availabilityAnswer(p *profile.Profile, j model.Job, lang string, now time.T
 			s = "I can start from " + when + "."
 		}
 		if pr.NoticePeriod != "" && !p.StudentMode(now) {
-			if lang == "tr" {
-				s += " İhbar sürem: " + pr.NoticePeriod + "."
-			} else {
-				s += " My notice period is " + pr.NoticePeriod + "."
+			if n := noticeSentence(pr.NoticePeriod, lang); n != "" && !noNotice(pr.NoticePeriod) {
+				s += " " + n
 			}
 		}
 	case pr.NoticePeriod != "":
-		if lang == "tr" {
-			s = "İhbar sürem: " + pr.NoticePeriod + "."
-		} else {
-			s = "My notice period is " + pr.NoticePeriod + "."
+		if s = noticeSentence(pr.NoticePeriod, lang); s == "" {
+			return ""
 		}
 	default:
 		return ""

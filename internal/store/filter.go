@@ -34,14 +34,14 @@ const (
 
 // ftsQuery turns free user text into a safe FTS5 MATCH expression: every
 // word is folded, quoted (so FTS operators in user input are inert) and
-// prefix-matched; words are ANDed. Letters joined by "&" ("H&M", "R&D") are
-// one phrase: apart they would match nearly every posting. Returns "" when
+// prefix-matched; words are ANDed. Short parts of one word ("H&M", "Ar-Ge",
+// "e-ticaret") are a phrase: apart they would match nearly every posting. Returns "" when
 // there is nothing to match.
 func ftsQuery(q string) string {
 	var parts []string
 	for _, w := range strings.Fields(q) {
 		words := strings.Fields(textnorm.Key(w))
-		if strings.Contains(w, "&") && slices.ContainsFunc(words, func(s string) bool { return utf8.RuneCountInString(s) == 1 }) {
+		if strings.ContainsAny(w, "&-.") && slices.ContainsFunc(words, func(s string) bool { return utf8.RuneCountInString(s) <= 2 }) {
 			words = []string{strings.Join(words, " ")}
 		}
 		for _, k := range words {

@@ -44,10 +44,21 @@ var (
 // wordNumbers reads number words, compounds included ("yirmi beş",
 // "twenty-five", "iki yüz"). weak holds single words that may not be numbers.
 func wordNumbers(s string) (claims, weak []Number) {
-	ws := Tokenize(s)
+	type part struct{ raw, fold string } // raw is empty in the rest of a joined word
+	var ws []part
+	for _, w := range Tokenize(s) {
+		f := textnorm.Fold(w.Text)
+		for i, p := range turkishNumber(f) {
+			if i == 0 {
+				ws = append(ws, part{w.Text, p})
+			} else {
+				ws = append(ws, part{"", p})
+			}
+		}
+	}
 	fold := func(i int) string {
 		if i >= 0 && i < len(ws) {
-			return textnorm.Fold(ws[i].Text)
+			return ws[i].fold
 		}
 		return ""
 	}
@@ -98,7 +109,9 @@ func wordNumbers(s string) (claims, weak []Number) {
 		}
 		var raw []string
 		for k := i; k < j; k++ {
-			raw = append(raw, ws[k].Text)
+			if ws[k].raw != "" {
+				raw = append(raw, ws[k].raw)
+			}
 		}
 		n := Number{Raw: strings.Join(raw, " "), Norm: strconv.Itoa(total + cur)}
 		percent := i > 0 && fold(i-1) == "yuzde" || fold(j) == "percent" || fold(j) == "per" && fold(j+1) == "cent"
@@ -115,6 +128,50 @@ func wordNumbers(s string) (claims, weak []Number) {
 		i = j
 	}
 	return claims, weak
+}
+
+// The endings a Turkish number word takes ("yirmiden fazla", "ellinin
+// üzerinde"). The weak words stay as they are ("yüzden" is "because of"), and
+// so do the words that only look like a number with an ending.
+var (
+	reNumberEnding = regexp.MustCompile(`^(iki|dor[td]|bes|sekiz|dokuz|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|milyon)(?:[dt][ae]n?|y?[aeiu]|n?[iu]n|s?[ae]r|l[iu]k)$`)
+	notNumbers     = map[string]bool{"besi": true, "besin": true, "beste": true, "beser": true, "binbir": true}
+	turkishNumbers = []string{"bir", "iki", "uc", "dort", "bes", "alti", "yedi", "sekiz", "dokuz", "on", "yirmi", "otuz", "kirk", "elli", "altmis",
+		"yetmis", "seksen", "doksan", "yuz", "bin", "milyon"}
+)
+
+// turkishNumber returns the number words in one folded word: "yirmibes" is
+// "yirmi", "bes", "yirmiden" is "yirmi". Any other word is returned as it is.
+func turkishNumber(w string) []string {
+	if numberWords[w] > 0 || notNumbers[w] {
+		return []string{w}
+	}
+	if m := reNumberEnding.FindStringSubmatch(w); m != nil {
+		return []string{strings.Replace(m[1], "dord", "dort", 1)}
+	}
+	var split func(rest string, last int) []string
+	split = func(rest string, last int) []string {
+		for _, n := range turkishNumbers {
+			v := numberWords[n]
+			if !strings.HasPrefix(rest, n) || last > 0 && !(v >= 100 && v != last || last >= 100 || last >= 10 && v < 10) {
+				continue
+			}
+			if rest == n {
+				return []string{n}
+			}
+			if more := split(rest[len(n):], v); more != nil {
+				return append([]string{n}, more...)
+			}
+		}
+		if m := reNumberEnding.FindStringSubmatch(rest); m != nil && last >= 10 {
+			return []string{strings.Replace(m[1], "dord", "dort", 1)}
+		}
+		return nil
+	}
+	if parts := split(w, 0); len(parts) > 1 {
+		return parts
+	}
+	return []string{w}
 }
 
 const turkishLetters = "çğışöüİÇĞŞÖÜ"
@@ -221,7 +278,9 @@ func NumbersIn(s string) []Number {
 // digitNumbers reads the numbers written in digits; rest is s without the
 // scale words that belong to them.
 func digitNumbers(s string) (out []Number, rest string) {
-	s = percentSigns(s)
+	s = percentSigns(withHalves(reSpacedThousands.ReplaceAllStringFunc(s, func(m string) string {
+		return m[:1] + reSpaces.ReplaceAllString(m[1:len(m)-1], "") + m[len(m)-1:]
+	})))
 	// Month and day digits of a date are not quantities ("2025-07" grounds the
 	// year, not a count of 7); months are checked by monthsIn.
 	s = numericDate.ReplaceAllString(monthYear.ReplaceAllString(s, "$1"), "$1")
@@ -293,6 +352,29 @@ func digitNumbers(s string) (out []Number, rest string) {
 	return out, string(rs)
 }
 
+// reSpacedThousands finds "10 000", but no part of a date or a phone number.
+var (
+	reSpacedThousands = regexp.MustCompile(`(?:^[1-9]|[\s(₺$€£][1-9])\d{0,2}(?:[ \x{00A0}\x{2009}\x{202F}]\d{3})+(?:[^\d]|$)`)
+	reSpaces          = regexp.MustCompile(`[ \x{00A0}\x{2009}\x{202F}]`)
+	reHalf            = regexp.MustCompile(`(?i)(^|[^\p{L}\d])(\d+|\p{L}+)(?:\s+bu[çc]uk|(\s+|-)and(?:\s+|-)a(?:\s+|-)half)([^\p{L}]|$)`)
+	reHalfMillion     = regexp.MustCompile(`(?i)(^|[^\p{L}])(?:yar[ıi]m\s+(milyon|milyar)|half\s+an?\s+(million|billion))`)
+)
+
+// withHalves writes "2 buçuk milyon", "two and a half" and "half a million" in digits.
+func withHalves(s string) string {
+	s = reHalfMillion.ReplaceAllString(s, "${1}0.5 $2$3")
+	return reHalf.ReplaceAllStringFunc(s, func(m string) string {
+		g := reHalf.FindStringSubmatch(m)
+		n, err := strconv.Atoi(g[2])
+		if err != nil {
+			if n = numberWords[textnorm.Fold(g[2])]; n == 0 || n > 100 {
+				return m
+			}
+		}
+		return g[1] + strconv.Itoa(n) + ".5" + g[4]
+	})
+}
+
 var (
 	monthYear   = regexp.MustCompile(`\b(?:\d{1,2}[./-])?(?:0?[1-9]|1[0-2])[./-]((?:19|20)\d\d)\b`)
 	numericDate = regexp.MustCompile(`\b((?:19|20)\d\d)-(?:0[1-9]|1[0-2])(?:-\d\d)?\b`)
@@ -344,12 +426,15 @@ func isOrdinalSuffix(rs []rune, j int) bool {
 
 // parseNumber reads "1.234", "1,234", "3.5", "3,5", "10000" and drops
 // thousands separators (a separator followed by exactly three digits and no
-// other separator is a thousands separator).
+// other separator is a thousands separator). Of several, a last one of the
+// other kind is the decimal sign ("1,250,000.00").
 func parseNumber(raw string) (float64, bool) {
 	if strings.ContainsAny(raw, ".,") {
 		parts := strings.FieldsFunc(raw, func(r rune) bool { return r == '.' || r == ',' })
 		if len(parts) == 2 && len(parts[1]) == 3 && len(parts[0]) <= 3 && len(parts[0]) > 0 {
 			raw = parts[0] + parts[1]
+		} else if i := strings.LastIndexAny(raw, ".,"); len(parts) > 2 && !strings.Contains(raw[:i], raw[i:i+1]) {
+			raw = strings.Join(parts[:len(parts)-1], "") + "." + parts[len(parts)-1]
 		} else if len(parts) > 2 {
 			raw = strings.Join(parts, "")
 		} else {

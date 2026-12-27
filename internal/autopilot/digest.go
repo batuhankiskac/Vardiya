@@ -57,24 +57,25 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 	if d.Summary, err = st.WeeklySummary(ctx, fromS); err != nil {
 		return d, err
 	}
-	rows, err := st.DB().QueryContext(ctx, `SELECT h.job_id, j.title, j.company, h.from_state, h.to_state, h.at
-		FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE h.at >= ? AND (`+store.StandingApplication+` OR `+store.StandingAnswer+` AND `+store.StandingOutcome+`) ORDER BY h.at, h.id`, fromS)
+	rows, err := st.DB().QueryContext(ctx, `SELECT h.job_id, j.title, j.company, h.to_state, h.at
+		FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE h.at >= ? AND (`+store.StandingApplication+` OR `+store.StandingResponse+`) ORDER BY h.at, h.id`, fromS)
 	if err != nil {
 		return d, err
 	}
 	seenApplied, seenResp := map[int64]bool{}, map[string]bool{}
 	for rows.Next() {
 		var e DigestEvent
-		var from string
-		if err := rows.Scan(&e.JobID, &e.Title, &e.Company, &from, &e.State, &e.At); err != nil {
+		if err := rows.Scan(&e.JobID, &e.Title, &e.Company, &e.State, &e.At); err != nil {
 			rows.Close()
 			return d, err
 		}
 		switch {
-		case e.State == string(model.StateApplied) && !seenApplied[e.JobID]:
-			seenApplied[e.JobID] = true
-			d.Applied = append(d.Applied, e)
-		case model.UserState(from).IsAnswer(model.UserState(e.State)):
+		case e.State == string(model.StateApplied):
+			if !seenApplied[e.JobID] {
+				seenApplied[e.JobID] = true
+				d.Applied = append(d.Applied, e)
+			}
+		default:
 			k := fmt.Sprintf("%d:%s", e.JobID, e.State)
 			if !seenResp[k] {
 				seenResp[k] = true

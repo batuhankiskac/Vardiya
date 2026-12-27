@@ -49,6 +49,15 @@ var termPairs = [][2]string{
 	{"municipality", "belediye"}, {"ministry", "bakanlik"}, {"public", "kamu"}, {"social", "sosyal"}, {"worker", "calisan"},
 	{"apprentice", "cirak"}, {"apprenticeship", "ciraklik"}, {"seasonal", "sezonluk"}, {"self", "serbest"}, {"licence", "ehliyet"},
 	{"license", "ehliyet"}, {"licence", "lisans"}, {"certificate", "sertifika"}, {"safety", "guvenlik"}, {"occupational", "is"},
+	// countries and regions
+	{"germany", "almanya"}, {"france", "fransa"}, {"netherlands", "hollanda"}, {"holland", "hollanda"}, {"england", "ingiltere"}, {"uk", "ingiltere"},
+	{"britain", "ingiltere"}, {"kingdom", "krallik"}, {"united", "birlesik"}, {"united", "amerika"}, {"united", "abd"}, {"states", "amerika"}, {"states", "abd"}, {"usa", "abd"}, {"us", "abd"}, {"america", "amerika"},
+	{"united", "ingiltere"}, {"kingdom", "ingiltere"}, {"italy", "italya"}, {"spain", "ispanya"}, {"greece", "yunanistan"}, {"russia", "rusya"}, {"ukraine", "ukrayna"},
+	{"poland", "polonya"}, {"austria", "avusturya"}, {"switzerland", "isvicre"}, {"belgium", "belcika"}, {"sweden", "isvec"}, {"norway", "norvec"},
+	{"denmark", "danimarka"}, {"finland", "finlandiya"}, {"romania", "romanya"}, {"bulgaria", "bulgaristan"}, {"georgia", "gurcistan"}, {"iraq", "irak"},
+	{"syria", "suriye"}, {"egypt", "misir"}, {"china", "cin"}, {"japan", "japonya"}, {"india", "hindistan"}, {"cyprus", "kibris"}, {"qatar", "katar"},
+	{"saudi", "suudi"}, {"arabia", "arabistan"}, {"emirates", "emirlik"}, {"uae", "bae"}, {"europe", "avrupa"}, {"european", "avrupa"}, {"asia", "asya"},
+	{"africa", "afrika"}, {"middle", "orta"}, {"east", "dogu"}, {"balkans", "balkan"}, {"eu", "ab"},
 }
 
 // genericCVWords are capitalised words that only name a section or degree and

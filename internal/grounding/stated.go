@@ -15,21 +15,30 @@ import (
 type Stated struct {
 	Texts []string // start date with its day, notice period, expected pay, total years
 	years map[string]bool
+	// months are the same lengths in months, class is the year of study (0 = none).
+	months map[int]bool
+	class  int
 }
 
 // StatedBy reads it from the profile. The years are the total work experience and
 // the time in each job and with each employer, computed from the dates.
 func StatedBy(p *profile.Profile, now time.Time) Stated {
 	pr := p.Preferences
-	st := Stated{Texts: []string{pr.EarliestStart, pr.NoticePeriod, pr.SalaryExpectation}, years: map[string]bool{}}
+	st := Stated{Texts: []string{pr.EarliestStart, pr.NoticePeriod, pr.SalaryExpectation}, years: map[string]bool{}, months: map[int]bool{}}
+	st.class, _ = profile.ClassYearAt(p, now)
 	if d, err := time.Parse(time.DateOnly, pr.EarliestStart); err == nil {
 		st.Texts = append(st.Texts, strconv.Itoa(d.Day())) // "15 March 2027"
 	}
 	span := func(p *profile.Profile) {
-		y := profile.ExperienceYears(p, now) // 10.5 years are "over 10" and "nearly 11"
-		for _, n := range []float64{y, math.Floor(y), math.Ceil(y)} {
+		y, exact := profile.ExperienceYears(p, now), profile.WorkedYears(p, now) // 10.5 years are "over 10" and "nearly 11"
+		for _, n := range []float64{y, math.Floor(y), math.Ceil(y), math.Floor(exact), math.Ceil(exact)} {
 			if n > 0 {
 				st.years[strconv.FormatFloat(n, 'f', -1, 64)] = true
+			}
+		}
+		for _, n := range []float64{math.Floor(exact * 12), math.Ceil(exact * 12)} {
+			if n > 0 {
+				st.months[int(n)] = true
 			}
 		}
 	}
@@ -52,10 +61,49 @@ func StatedBy(p *profile.Profile, now time.Time) Stated {
 
 var reYears = regexp.MustCompile(`(?i)(?:%\s?|\p{L}+[ -])?[\p{L}\d][\p{L}\d.,]*\+?(?: full| tam)?[ -](?:years?|yrs?|y[ıi]l\p{L}*|sene\p{L}*)`)
 
-// WithoutYears blanks the lengths of time that are right ("for seven years"), so
-// that they are not read as invented numbers. Any other "seven" stays: "7
-// yıldızlı otel" is about stars, "%7 yıllık artış" about a rate.
+var (
+	reMonths = regexp.MustCompile(`(?i)[\p{L}\d]+[ -](?:months?|ay|ayl[ıi]k|ayd[ıi]r|ay[ıi]n?)(?:[^\p{L}]|$)`)
+	// "3 yıl 10 ay", "3 years and 10 months"
+	reYearsMonths = regexp.MustCompile(`(?i)([\p{L}\d]+)[ -](?:years?|yrs?|y[ıi]l|sene),?(?: and| ve)? ([\p{L}\d]+)[ -](?:months?|ay|ayl[ıi]k|ayd[ıi]r)(?:[^\p{L}]|$)`)
+	// "3. sınıf öğrencisi", "3rd-year student", "class year 3"
+	reClass = regexp.MustCompile(`(?i)([1-7])(?:\.? ?s[ıi]n[ıi]f\p{L}*|(?:st|nd|rd|th)[ -]year)|(?:class )?year ([1-7])\b`)
+)
+
+// count reads one number, written in digits or as a word; the ambiguous words
+// ("altı") are numbers here, beside a unit.
+func count(s string) int {
+	if n, err := strconv.Atoi(s); err == nil {
+		return n
+	}
+	return numberWords[textnorm.Fold(s)]
+}
+
+// WithoutYears blanks the lengths of time that are right ("for seven years") and
+// the own year of study, so that they are not read as invented numbers. Any
+// other "seven" stays: "7 yıldızlı otel" is about stars, "%7 yıllık artış" about a rate.
 func (st Stated) WithoutYears(text string) string {
+	if len(st.years)+len(st.months) > 0 {
+		text = withHalves(text)
+	}
+	text = reClass.ReplaceAllStringFunc(text, func(m string) string {
+		if g := reClass.FindStringSubmatch(m); st.class > 0 && g[1]+g[2] == strconv.Itoa(st.class) {
+			return " "
+		}
+		return m
+	})
+	text = reYearsMonths.ReplaceAllStringFunc(text, func(m string) string {
+		g := reYearsMonths.FindStringSubmatch(m)
+		if y, mo := count(g[1]), count(g[2]); y > 0 && mo > 0 && mo < 12 && st.months[y*12+mo] {
+			return " "
+		}
+		return m
+	})
+	text = reMonths.ReplaceAllStringFunc(text, func(m string) string {
+		if w, _, _ := strings.Cut(strings.ReplaceAll(m, "-", " "), " "); st.months[count(w)] {
+			return " "
+		}
+		return m
+	})
 	return reYears.ReplaceAllStringFunc(text, func(m string) string {
 		if m[0] == '%' || strings.Contains(textnorm.Fold(m), "yildiz") {
 			return m

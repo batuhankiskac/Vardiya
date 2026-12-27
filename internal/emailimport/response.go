@@ -644,6 +644,21 @@ func tentative(n string) bool {
 		reStages.MatchString(n) && len(reStage.FindAllString(n, 3)) == 3 && !has(n, invitesNow)
 }
 
+// reOfferToCome: the offer is being prepared, waits for something or is somebody
+// else's. In group 1 stands what is sent instead of it.
+var reOfferToCome = regexp.MustCompile(` teklif\S* ((?:\S+ ){0,2})(?:hazirla|ilet|gonder|paylas|sun|yap|olustur)\S*(?:ece[gk]|aca[gk])\S* ` +
+	`| teklif\S* (?:\S+ ){0,2}hazirla(?:niyor|nmakta|maktayiz)\S* | teklif\S* (?:\S+ ){0,2}hazirliyoruz | teklif (?:asama|surec)\S* ` +
+	`| (?:once|after|when|before|as soon as|upon|following) (?:\S+ )*(?:will|ll) (?:\S+ )?(?:send|prepare|make|issue|extend|draft) (?:\S+ ){0,4}offer ` +
+	`| offer (?:letter )?is (?:\S+ )?being | (?:candidate|applicant) (?:declines|withdraws|refuses|does not accept) (?:\S+ )*offer you | has been offered `)
+
+func offerToCome(n string) bool {
+	m := reOfferToCome.FindStringSubmatch(n)
+	if m == nil || reGivesNow.MatchString(n) || reFirm.MatchString(n) {
+		return false
+	}
+	return !hasWord(strings.Fields(m[1]), "var", "kabul", "sozlesme", "detay", "ekte") && !strings.Contains(n, " offered to you ")
+}
+
 // reInformal and formal turn "başvurun", "seninle" into the polite forms the
 // rules are written in.
 var reInformal = regexp.MustCompile(` (?:seninle|seni|sana|senin|basvurun|basvurunu|basvuruna|profilin|profilini)\b`)
@@ -743,9 +758,10 @@ func signalText(s string) (sig signals) {
 		decided, passed, open := verdict(n)
 		negated, passedOver = negated || decided, passedOver || passed
 		sig.jobGone = sig.jobGone || passed && reJobGone.MatchString(n)
-		vague := tentative(n)
+		toCome := offerToCome(n)
+		vague := toCome || tentative(n)
 		stillOpen = stillOpen || reStillOpen.MatchString(n)
-		otherOffer = otherOffer || vague && (reOtherOffer.MatchString(n) || reTheyOffer.MatchString(n))
+		otherOffer = otherOffer || toCome || vague && (reOtherOffer.MatchString(n) || reTheyOffer.MatchString(n))
 		firm = firm || (reGivesNow.MatchString(n) || reFirm.MatchString(n)) && givesNow(n, false) && !hasWord(w, sideWords...)
 		if open {
 			gives := reGivesNow.MatchString(n)

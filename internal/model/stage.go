@@ -20,8 +20,3 @@ func (s UserState) IsApplied() bool { return slices.Contains(AppliedStates, s) }
 
 // IsOpen reports whether the application can still get an answer.
 func (s UserState) IsOpen() bool { return slices.Contains(OpenStates, s) }
-
-// IsAnswer reports whether the move from s to the state to is an employer's answer.
-func (s UserState) IsAnswer(to UserState) bool {
-	return s.IsOpen() && slices.Contains(AnsweredStates, to)
-}

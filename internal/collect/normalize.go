@@ -64,6 +64,9 @@ func Normalize(c model.Company, r sources.RawJob) model.Job {
 	} else {
 		j.CanonicalKey = CanonicalKey(c.Slug, title, j.City)
 	}
+	if c.ATS.IsFeed() && c.ATS != model.ATSYouthall && r.SourceID != "" && textnorm.Key(j.Company) == textnorm.Key(c.Name) && !strings.HasSuffix(j.CanonicalKey, "|"+r.SourceID) {
+		j.CanonicalKey += "|" + r.SourceID // the source does not name the employer either
+	}
 	j.Postings = []model.Posting{{Source: c.ATS, SourceID: r.SourceID, URL: r.URL, ApplyURL: r.ApplyURL, Active: true}}
 	// The structured salary is parsed here, at ingestion, so the store only
 	// writes columns (FAZ 6C: no domain rules inside the store).
@@ -147,12 +150,29 @@ var (
 	reContractSure = regexp.MustCompile(`\b(freelance|freelancer|temporary|sozlesmeli|proje bazli|fixed term|fixed-term|contract (position|role|basis)|contract to hire)\b|(^|[-–—,(|[/:] ?)((\d+[ -]?(day|week|month|year)s?|(short|long)[ -]term)[ -])?contract(or)? ?([-–—,:)|\]]|$)|\b\d+[ -]?(week|month|year)s?[ -]contract\b`)
 )
 
+// reNoInternship: a lawyer who has finished the training, and whoever runs a
+// programme for interns or beginners.
+var reNoInternship = regexp.MustCompile(`\bstajini (tamamla|bitir|yap)\w*|\b(staj|intern|interns|internships?|apprenticeships?|early[ -]careers?|graduate)( program\w*)? (koordinator|sorumlu|uzman|coordinator|manager|specialist|recruiter)\w*`)
+
+// reCoOpTerm: "co-op" as a term of work during one's studies.
+var reCoOpTerm = regexp.MustCompile(`\w (co-op|\(co-op\))|\b(engineer(ing)?|developer|scientist|analyst|designer|student|spring|summer|fall|autumn|winter|semester|months?|20\d\d)\b`)
+
+var reFullTime = regexp.MustCompile(`\b(full[ -]?time|tam zamanli|tam sureli|tam ?(/|-|veya|ya da) ?(yari|yarim|kismi))\b`)
+
 // ClassifyEmployment decides the employment type. Title keywords win for the
 // early-career types (an "Intern" posting is often labelled "Full-time" by
 // the board because it is a full-time internship); otherwise the board hint
 // is used, unless the title says part-time or contract.
 func ClassifyEmployment(title string, hint model.EmploymentType) model.EmploymentType {
-	t := textnorm.Fold(title)
+	t := reNoInternship.ReplaceAllString(textnorm.Fold(title), " ")
+	labelled := hint != "" && hint != model.EmploymentUnknown && hint != model.EmploymentInternship
+	if labelled && !reCoOpTerm.MatchString(t) {
+		t = strings.ReplaceAll(t, "co-op", " ") // the shops of the Co-op
+	}
+	either := rePartTime.MatchString(t) && reFullTime.MatchString(t) // the applicant chooses
+	if either && hint == model.EmploymentPartTime {
+		hint = model.EmploymentUnknown
+	}
 	switch {
 	case reInternship.MatchString(t):
 		return model.EmploymentInternship
@@ -160,7 +180,7 @@ func ClassifyEmployment(title string, hint model.EmploymentType) model.Employmen
 		return model.EmploymentNewGrad
 	case hint == model.EmploymentInternship:
 		return model.EmploymentInternship
-	case rePartTime.MatchString(t):
+	case !either && rePartTime.MatchString(t):
 		return model.EmploymentPartTime
 	case reContractSure.MatchString(t):
 		return model.EmploymentContract
@@ -179,8 +199,11 @@ var reSeniority = []struct {
 	re    *regexp.Regexp
 	value string
 }{
-	// Assistant titles name the boss's level, not the job's: no guess. A
-	// "Yönetici Adayı" is a beginner.
+	// Assistants, secretaries and drivers carry the boss's title: no guess. A
+	// "Yönetici Adayı" is a beginner; "Junior / Senior" is either.
+	{regexp.MustCompile(`\b(mudur|direktor|yonetici|baskan|ceo|cfo|cto|coo)\w*('\w+)? (asistan|sekreter|sofor)\w*|\b(director|manager|principal|ceo|cfo|cto|coo)('?s)? (assistant|secretary|driver)\b|\b(assistant|secretary|driver) to (the )?|^(junior|jr)\b\.? ?(/|-|to|or|and|&) ?(senior|sr)\b`), ""},
+	// The level in front is that of the job: "Junior Product Manager".
+	{regexp.MustCompile(`^(junior|jr|entry[ -]level)\b|^associate (product|project|account|program|programme|marketing|brand|category) manager\b`), "junior"},
 	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant|(yonetici|mudur|sef)\w* aday\w*)\b`), ""},
 	// Values are the closed set intern|junior|mid|senior|lead|manager|director
 	// (contract.SeniorityLevels). Staff/principal
@@ -195,6 +218,10 @@ var reSeniority = []struct {
 	{regexp.MustCompile(`\b(junior|jr|entry level|entry-level|associate|uzman yardimcisi|i)\b`), "junior"},
 }
 
+// reOffice: a head office or department, not its head ("Genel Müdürlük Güvenlik
+// Görevlisi").
+var reOffice = regexp.MustCompile(`\b(genel )?mudurlu[kg]\w*`)
+
 // noLevel: a field of work, and what some employers call everybody ("Member of
 // Technical Staff, Software Engineer").
 var noLevel = strings.NewReplacer("lead generation", " ", "member of technical staff", " ", "member of the technical staff", " ")
@@ -208,7 +235,7 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 	case model.EmploymentNewGrad:
 		return "junior"
 	}
-	t := noLevel.Replace(textnorm.Fold(title))
+	t := reOffice.ReplaceAllString(noLevel.Replace(textnorm.Fold(title)), " ")
 	for _, s := range reSeniority {
 		if s.re.MatchString(t) {
 			return s.value // "" for the no-guess patterns

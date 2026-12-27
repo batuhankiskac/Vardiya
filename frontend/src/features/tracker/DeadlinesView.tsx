@@ -18,6 +18,7 @@ function Row({ it, danger, onSelect }: { it: DeadlineItem; danger: boolean; onSe
   return (
     <button
       type="button"
+      data-job-id={it.jobId}
       onClick={() => onSelect(it.jobId)}
       className="grid w-full cursor-default grid-cols-[16px_130px_minmax(0,1fr)_auto] items-center gap-x-3 border-b border-grid px-2 py-2 text-left text-[13px] hover:bg-hover"
     >

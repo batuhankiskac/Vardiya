@@ -355,11 +355,30 @@ func inCountries(want []string, j model.Job) bool {
 	if slices.Contains(want, j.Country) {
 		return true
 	}
-	places := strings.FieldsFunc(strings.ReplaceAll(j.LocationText, " / ", ";"), func(r rune) bool { return r == ';' || r == '|' })
+	places := strings.FieldsFunc(placeJoins.Replace(j.LocationText), func(r rune) bool { return r == ';' || r == '|' })
+	if len(places) == 1 {
+		places = cityList(places[0])
+	}
 	return len(places) > 1 && slices.ContainsFunc(places, func(p string) bool {
 		_, country := contract.ResolvePlace(strings.TrimSpace(p), "", "")
 		return slices.Contains(want, country)
 	})
+}
+
+var placeJoins = strings.NewReplacer(" / ", ";", " or ", ";", " veya ", ";", " & ", ";")
+
+// cityList splits "Berlin, Istanbul, Remote". A comma mostly parts the lines of
+// one address, so every part must be a city by itself.
+func cityList(s string) []string {
+	parts := strings.Split(s, ",")
+	for _, p := range parts {
+		if k := textnorm.Key(p); k != "remote" && k != "hybrid" {
+			if city, _ := contract.ResolvePlace(strings.TrimSpace(p), "", ""); city == "" || textnorm.Key(city) != k {
+				return nil
+			}
+		}
+	}
+	return parts
 }
 
 // alignEmployerKeys makes a feed posting of a curated company share the

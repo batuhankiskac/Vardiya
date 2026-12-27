@@ -185,6 +185,16 @@ var (
 	reYouthallJob = regexp.MustCompile(`^/(?:tr|en)/([^/?#]+/[^/?#]+_\d+)/?$`)
 )
 
+// ClassifyDirect is Classify for the address of the page itself, not for one it
+// carries in a parameter.
+func ClassifyDirect(raw string) (Link, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" {
+		return Link{}, false
+	}
+	return classifyDirect(u)
+}
+
 func classifyDirect(u *url.URL) (Link, bool) {
 	host := strings.ToLower(u.Hostname())
 	path := u.Path

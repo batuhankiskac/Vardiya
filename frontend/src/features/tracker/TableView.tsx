@@ -73,7 +73,7 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
               <td className="py-2 pr-3">{j.company}</td>
               <td className="py-2 pr-3 font-semibold">
                 {/* The row's click opens the job; the button is for the keyboard. */}
-                <button type="button" className="cursor-default rounded-sm text-left">
+                <button type="button" data-job-id={j.id} className="cursor-default rounded-sm text-left">
                   {j.title}
                 </button>
               </td>

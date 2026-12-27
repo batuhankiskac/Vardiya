@@ -56,8 +56,8 @@ export function useInboxKeys({ active, move, selected, setState, searchRef }: Ar
           break;
         case "o":
         case "Enter":
-          // Enter on a focused button or link presses that control.
-          if (e.key === "Enter" && (e.target as HTMLElement).closest?.("button, a, summary, [role=button]")) break;
+          // Enter on a focused control is meant for that control.
+          if (e.key === "Enter" && (e.target as HTMLElement).closest?.("button, a, input, summary, [role=button]")) break;
           if (selected) JobService.GetJob(selected.id).then((j) => openExternal(j.url));
           break;
       }

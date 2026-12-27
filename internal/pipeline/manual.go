@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -76,10 +77,19 @@ func route(f string) string {
 	if !strings.ContainsAny(f, "/!=") {
 		return ""
 	}
-	if strings.Contains(f, "/") || strings.HasPrefix(f, "!") {
-		return f
+	head, query, asked := strings.Cut(f, "?")
+	if strings.Contains(head, "/") || strings.HasPrefix(head, "!") {
+		if query = keptParams(query); asked && query != "" {
+			head += "?" + query
+		}
+		return head
 	}
-	parts := slices.DeleteFunc(strings.Split(f, "&"), func(p string) bool {
+	return keptParams(f)
+}
+
+// keptParams drops the parameters that only say where the visitor came from.
+func keptParams(q string) string {
+	parts := slices.DeleteFunc(strings.Split(q, "&"), func(p string) bool {
 		k, _, _ := strings.Cut(p, "=")
 		return visitParam(k)
 	})
@@ -100,7 +110,7 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	job := collect.Normalize(model.Company{Slug: "manual-" + slug, Name: org, ATS: model.ATSManual}, raw)
 	job.CanonicalKey += "|" + pageKey(pageURL) // two branches of a hospital both look for a "Nurse"
 	res.Title, res.Company = job.Title, job.Company
-	known, err := p.collectedJob(ctx, pageURL, job, fromLD && ownOrg)
+	known, err := p.collectedJob(ctx, pageURL, job, fromLD, ownOrg)
 	if err != nil {
 		return res, err
 	}
@@ -134,8 +144,9 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 // collectedJob finds the open job a source has already brought from this page
 // (0 = none). The title must agree too, as some boards give all their jobs one
 // address, unless the site's own number of the posting says it. A page the user
-// added before stays the user's own job. orgKnown: the page names the employer.
-func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.Job, orgKnown bool) (int64, error) {
+// added before stays the user's own job. fromLD: the page describes the job as
+// data, and names the employer when ownOrg is set too.
+func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.Job, fromLD, ownOrg bool) (int64, error) {
 	u, err := url.Parse(pageURL)
 	if err != nil {
 		return 0, nil
@@ -143,13 +154,13 @@ func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.J
 	if own, err := p.Store.HasCanonicalKey(ctx, job.CanonicalKey); err != nil || own {
 		return 0, err
 	}
-	if link, ok := emailimport.Classify(pageURL); ok {
+	if link, ok := emailimport.ClassifyDirect(pageURL); ok {
 		id, found, err := p.Store.JobIDBySource(ctx, emailimport.SourceFor(link.Site), link.URL)
 		if err != nil {
 			return 0, err
 		}
 		if found {
-			if id, err = p.fillFromPage(ctx, id, job, orgKnown); err != nil || id != 0 {
+			if id, err = p.fillFromPage(ctx, id, job, fromLD, ownOrg); err != nil || id != 0 {
 				return id, err
 			}
 		}
@@ -161,7 +172,7 @@ func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.J
 	key := pageKey(pageURL)
 	for _, s := range posts {
 		if textnorm.Key(s.Title) == textnorm.Key(job.Title) && (pageKey(s.URL) == key || pageKey(s.ApplyURL) == key) {
-			if id, err := p.fillFromPage(ctx, s.JobID, job, orgKnown); err != nil || id != 0 {
+			if id, err := p.fillFromPage(ctx, s.JobID, job, fromLD, ownOrg); err != nil || id != 0 {
 				return id, err
 			}
 		}
@@ -171,8 +182,9 @@ func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.J
 
 // fillFromPage returns the job that stands for id (0 = it is closed). One known
 // from an alert mail has no text of its own and takes that of the page; what the
-// mail said of employer and place stays where the page says nothing.
-func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, orgKnown bool) (int64, error) {
+// mail said of employer and place stays where the page says nothing. A page that
+// does not name the job (a login wall) adds nothing.
+func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, fromLD, ownOrg bool) (int64, error) {
 	id, err := p.Store.KeptJob(ctx, id)
 	if err != nil {
 		return 0, err
@@ -186,7 +198,13 @@ func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, o
 	}
 	page.Source, page.CompanySlug, page.SourceID, page.CanonicalKey = j.Source, j.CompanySlug, j.SourceID, j.CanonicalKey
 	page.URL, page.ApplyURL = j.URL, j.ApplyURL
-	if !orgKnown && j.Company != "" {
+	if !strings.Contains(" "+postingTitle(page.Title)+" ", " "+postingTitle(j.Title)+" ") && j.Title != "" {
+		return id, nil
+	}
+	if !fromLD && j.Title != "" {
+		page.Title = j.Title // the page's may be "Nurse | Acme | LinkedIn"
+	}
+	if !(fromLD && ownOrg) && j.Company != "" {
 		page.Company = j.Company
 	}
 	if page.LocationText == "" {
@@ -285,6 +303,9 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 		}
 	}
 	if best >= 0 {
+		if h1 != "" && otherPosting(jps[best].ApplyURL, pageURL) {
+			return nil // "Nurse" of before, on the page of the "Senior Nurse"
+		}
 		return &jps[best]
 	}
 	// Its own address often differs harmlessly (a canonical link), so only one
@@ -298,6 +319,23 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 	}
 	return &jps[0]
 }
+
+// otherPosting reports an address on the same site that names another posting
+// than the page's: by another number, or by another name in the same place.
+func otherPosting(ldURL, pageURL string) bool {
+	a, err := url.Parse(ldURL)
+	b, err2 := url.Parse(pageURL)
+	if err != nil || err2 != nil || a.Path == "" || strings.TrimPrefix(a.Host, "www.") != strings.TrimPrefix(b.Host, "www.") {
+		return false
+	}
+	na, nb := digitRuns.FindAllString(a.RequestURI(), -1), digitRuns.FindAllString(b.RequestURI(), -1)
+	if len(na) > 0 && len(nb) > 0 {
+		return !slices.ContainsFunc(na, func(n string) bool { return slices.Contains(nb, n) })
+	}
+	return len(na)+len(nb) == 0 && path.Dir(a.Path) == path.Dir(b.Path) && path.Base(a.Path) != path.Base(b.Path)
+}
+
+var digitRuns = regexp.MustCompile(`\d+`)
 
 var titleExtras = regexp.MustCompile(`\([^)]*\)|\[[^\]]*\]`)
 

@@ -29,6 +29,7 @@ function Card({ job, selected, onSelect }: { job: TrackedJob; selected: boolean;
       tabIndex={0}
       role="button"
       aria-pressed={selected}
+      data-job-id={job.id}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();

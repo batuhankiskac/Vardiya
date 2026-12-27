@@ -106,6 +106,60 @@ func (h *hay) hasLanguage(tr, en string) bool {
 	return hasKeyword(h.folded, keys)
 }
 
+// quantity is a claim of size made without a number. in reports whether a text
+// states it too, in either language or as a number.
+type quantity struct {
+	re  *regexp.Regexp
+	num func(float64, bool) bool // value, percent
+}
+
+func (q quantity) in(h *hay) bool {
+	if q.re.MatchString(h.orig) {
+		return true
+	}
+	for n := range h.nums {
+		v, err := strconv.ParseFloat(strings.TrimSuffix(n, "%"), 64)
+		if err == nil && q.num(v, strings.HasSuffix(n, "%")) {
+			return true
+		}
+	}
+	return false
+}
+
+var quantities = func() []quantity {
+	word := func(p string) *regexp.Regexp {
+		return regexp.MustCompile(`(?i)(?:^|[^\p{L}\d])(?:` + p + `)(?:[^\p{L}\d]|$)`)
+	}
+	times := func(n string) string { // "iki katına", "iki kat arttı"; not "iki katlı bina"
+		return `|(?:` + n + `) kat[ıi]na|(?:` + n + `) kat (?:art|daha|fazla|b[üu]y[üu])\p{L}*`
+	}
+	from := func(least float64) func(float64, bool) bool {
+		return func(v float64, pct bool) bool { return !pct && v >= least && (v < 1950 || v > 2100) }
+	}
+	return []quantity{
+		{word(`doubled|doubling|two-?fold|[iİ]kiye katla\p{L}*` + times(`[iİ]ki|2`)), func(v float64, pct bool) bool { return pct && v == 100 || !pct && v == 2 }},
+		{word(`tripled|tripling|three-?fold|[üu][çc]e katla\p{L}*` + times(`[üu][çc]|3`)), func(v float64, pct bool) bool { return pct && v == 200 || !pct && v == 3 }},
+		{word(`halved|halving|by half|yar[ıi] yar[ıi]ya|yar[ıi]ya (?:indir|d[üu][şs])\p{L}*`), func(v float64, pct bool) bool { return pct && v == 50 }},
+		{word(`dozens of|tens of|onlarca|d[üu]zinelerce`), from(20)},
+		{word(`hundreds of|y[üu]zlerce`), from(100)},
+		{word(`(?:tens of |hundreds of )?thousands of|binlerce`), from(1000)},
+	}
+}()
+
+// currencies are the names and codes of one currency.
+var currencies = [][]string{{"tl", "try", "lira", "₺"}, {"usd", "dolar", "dollar", "$"}, {"eur", "euro", "avro", "€"}, {"gbp", "sterlin", "pound", "£"}}
+
+// sameCurrency reports whether h names the currency f in another way.
+func sameCurrency(h *hay, f string) bool {
+	for _, g := range currencies {
+		if !slices.ContainsFunc(g[:3], func(n string) bool { return f == n || len(n) > 3 && strings.HasPrefix(f, n) }) {
+			continue
+		}
+		return strings.Contains(h.orig, g[3]) || slices.ContainsFunc(g[:3], func(n string) bool { return h.words[stem(n)] })
+	}
+	return false
+}
+
 // Check validates one generated text against the corpus. Pure function: no I/O.
 func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	src, prof, job := newHay(c.Source), newHay(c.Profile, c.Contact...), newHay(c.Job)
@@ -122,8 +176,28 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		}
 	}
 
+	// Quantities said in a word ("doubled", "hundreds of").
+	counted := text
+	for _, q := range quantities {
+		m := q.re.FindString(text)
+		if m == "" {
+			continue
+		}
+		counted = q.re.ReplaceAllString(counted, " ")
+		m = strings.TrimFunc(m, notWord)
+		switch {
+		case q.in(src):
+		case q.in(prof):
+			add(Flag{FlagNumber, SevWarn, m, i18n.L("apply.isNotInTheSource", m)})
+		case c.JobCounts && q.in(job):
+			add(Flag{FlagNumber, SevWarn, m, i18n.L("apply.isNotInTheProfile", m)})
+		default:
+			add(Flag{FlagNumber, SevError, m, i18n.L("apply.isNotInTheProfile2", m)})
+		}
+	}
+
 	// Numbers, percentages, years.
-	for _, n := range grounding.NumbersIn(c.Stated.WithoutYears(withoutContact(text, c.Contact))) {
+	for _, n := range grounding.NumbersIn(c.Stated.WithoutYears(withoutContact(counted, c.Contact))) {
 		switch {
 		case src.nums[n.Norm]:
 		case prof.nums[n.Norm]:
@@ -141,7 +215,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 			continue
 		}
 		sev := SevError
-		if prof.months[m] || monthNumberIn(c.Profile, m) {
+		if prof.months[m] || monthNumberIn(c.Profile, m) || c.JobCounts && job.months[m] {
 			sev = SevWarn
 		}
 		add(Flag{FlagDate, sev, raw, i18n.L("apply.theMonthDoesNotAppear", raw)})
@@ -166,8 +240,10 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	}
 
 	// Capitalised names and acronyms that are not technologies.
-	for _, w := range grounding.Tokenize(text) {
-		if !w.Proper {
+	words := grounding.Tokenize(text)
+	months := monthWords(words)
+	for i, w := range words {
+		if !w.Proper || months[i] > 0 {
 			continue
 		}
 		f := textnorm.Fold(w.Text)
@@ -194,11 +270,11 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		switch {
 		case src.words[st]:
 		case c.JobCounts && job.words[st]:
-		case genericCVWords[f] || translatedIn(src, st):
+		case genericCVWords[f] || translatedIn(src, st) || sameCurrency(src, f):
 			// plain translation of a cited fact's word / section heading
 		case prof.words[st]:
 			add(Flag{FlagProper, SevWarn, w.Text, i18n.L("apply.isNotInTheSource", w.Text)})
-		case translatedIn(prof, st):
+		case translatedIn(prof, st) || sameCurrency(prof, f):
 			add(Flag{FlagProper, SevWarn, w.Text, i18n.L("apply.isNotInTheSource2", w.Text)})
 		default:
 			add(Flag{FlagProper, SevError, w.Text, i18n.L("apply.flag.unknownName", w.Text)})
@@ -314,7 +390,7 @@ func hasInflation(folded, w string) bool {
 // stopProper are capitalised words that are not claims: language and
 // nationality names, weekdays, pronouns. Folded.
 var stopProper = map[string]bool{
-	"english": true, "turkish": true, "turkiye": true, "turkce": true, "ingilizce": true, "almanca": true, "fransizca": true, "german": true,
+	"english": true, "turkish": true, "turkiye": true, "turkey": true, "turkce": true, "ingilizce": true, "almanca": true, "fransizca": true, "german": true,
 	"french": true, "spanish": true, "arabic": true, "monday": true, "tuesday": true, "wednesday": true, "thursday": true, "friday": true,
 	"saturday": true, "sunday": true, "pazartesi": true, "sali": true, "carsamba": true, "persembe": true, "cuma": true, "cumartesi": true,
 	"pazar": true, "dear": true, "sincerely": true, "regards": true, "best": true, "kind": true, "sayin": true, "saygilarimla": true,
@@ -379,21 +455,58 @@ var shortMonths = map[string]int{
 	"oca": 1, "sub": 2, "nis": 4, "haz": 6, "tem": 7, "agu": 8, "eyl": 9, "eki": 10, "kas": 11, "ara": 12,
 }
 
+// everydayMonths are ordinary words too ("Ocak ve fırın temizliği", "ekim ve
+// hasat"): they are months beside a date, another month or a word of time.
+var (
+	everydayMonths = map[string]int{"ocak": 1, "mart": 3, "march": 3, "nisan": 4, "may": 5, "ekim": 10}
+	beforeMonth    = map[string]bool{"in": true, "since": true, "from": true, "until": true, "till": true, "by": true, "early": true, "late": true, "mid": true, "of": true, "every": true, "last": true, "next": true, "gecen": true, "gelecek": true}
+	afterMonth     = map[string]bool{"ayi": true, "ayin": true, "ayinda": true, "ayindan": true, "ayina": true, "sonu": true, "sonunda": true, "basi": true, "basinda": true, "itibariyla": true}
+	monthJoin      = map[string]bool{"and": true, "or": true, "to": true, "ve": true, "veya": true, "ile": true}
+)
+
+// monthWords maps the index of every word that names a month to its number.
+func monthWords(ws []grounding.Word) map[int]int {
+	fold := func(i int) string {
+		if i < 0 || i >= len(ws) {
+			return ""
+		}
+		return textnorm.Fold(ws[i].Text)
+	}
+	dated := func(s string) bool {
+		n, err := strconv.Atoi(strings.TrimRight(s, "stndrh"))
+		return err == nil && (n >= 1 && n <= 31 || n >= 1950 && n <= 2100)
+	}
+	out := map[int]int{}
+	for i, w := range ws {
+		f := fold(i)
+		next := i + 1
+		if monthJoin[fold(next)] {
+			next++
+		}
+		prev := i - 1
+		if monthJoin[fold(prev)] {
+			prev--
+		}
+		if m, ok := everydayMonths[f]; ok {
+			if w.Suffixed || w.Proper && beforeMonth[fold(i-1)] || afterMonth[fold(i+1)] || dated(fold(i-1)) || dated(fold(i+1)) ||
+				w.Proper && (monthNames[fold(prev)] > 0 || monthNames[fold(next)] > 0) {
+				out[i] = m
+			}
+		} else if m, ok := monthNames[f]; ok {
+			out[i] = m
+		} else if m, ok := shortMonths[f]; ok && i+1 < len(ws) && isYear(ws[i+1].Text) {
+			out[i] = m
+		}
+	}
+	return out
+}
+
 // monthsIn maps month number -> the raw month word found in s.
 func monthsIn(s string) map[int]string {
 	out := map[int]string{}
 	ws := grounding.Tokenize(s)
-	for i, w := range ws {
-		f := textnorm.Fold(w.Text)
-		if m, ok := monthNames[f]; ok {
-			// "Mart" and "Nisan" are also ordinary Turkish words; they only
-			// count as months when capitalised or followed by a year.
-			out[m] = w.Text
-			continue
-		}
-		if m, ok := shortMonths[f]; ok && i+1 < len(ws) && isYear(ws[i+1].Text) {
-			out[m] = w.Text
-		}
+	for i, m := range monthWords(ws) {
+		out[m] = ws[i].Text
 	}
 	return out
 }

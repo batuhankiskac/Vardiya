@@ -309,9 +309,14 @@ func stageText(stage string) string {
 var paidTypes = map[string]bool{"": true, "full_time": true, "part_time": true, "freelance": true, "self_employed": true, "seasonal": true, "apprenticeship": true}
 
 // ExperienceYears is the total length of paid work experience in years,
-// rounded to halves, with overlapping periods counted once. Entries without
-// a parseable start are skipped; an empty end means "until now".
+// rounded to halves.
 func ExperienceYears(p *Profile, now time.Time) float64 {
+	return math.Round(WorkedYears(p, now)*2) / 2
+}
+
+// WorkedYears is the same as it is, with overlapping periods counted once.
+// Entries without a parseable start are skipped; an empty end means "until now".
+func WorkedYears(p *Profile, now time.Time) float64 {
 	type iv struct{ a, b time.Time }
 	var ivs []iv
 	for _, e := range p.Experience {
@@ -361,8 +366,7 @@ func ExperienceYears(p *Profile, now time.Time) float64 {
 	if len(ivs) > 0 {
 		total += cur.b.Sub(cur.a)
 	}
-	years := total.Hours() / 24 / 365.25
-	return math.Round(years*2) / 2
+	return total.Hours() / 24 / 365.25
 }
 
 // LatestExperience is the ongoing (or most recently ended) experience entry.

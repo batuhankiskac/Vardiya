@@ -104,7 +104,7 @@ func TestBughuntR32BPastStart(t *testing.T) {
 	for _, c := range []struct{ start, notice, tr, en, line string }{
 		{"2026-06", "", "Hemen başlayabilirim.", "I can start immediately.", "earliest start: immediately"},
 		{"2026-12-23", "", "Hemen başlayabilirim.", "I can start immediately.", "earliest start: immediately"},
-		{"2026-06", "2 hafta", "İhbar sürem: 2 hafta.", "My notice period is 2 hafta.", "notice period: 2 hafta"},
+		{"2026-06", "2 hafta", "İhbar sürem: 2 hafta.", "My notice period is 2 weeks.", "notice period: 2 hafta"},
 		{"2027-02", "", "Şubat 2027 tarihinden itibaren başlayabilirim.", "I can start from February 2027.", "earliest start: 2027-02"},
 		{"2026-12-28", "", "28 Aralık 2026 tarihinden itibaren başlayabilirim.", "I can start from 28 December 2026.", "earliest start: 2026-12-28"},
 	} {

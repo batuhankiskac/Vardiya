@@ -46,8 +46,20 @@ func (s *Store) setStateTx(ctx context.Context, id int64, state model.UserState,
 	if old == string(state) {
 		return nil
 	}
+	if old == string(model.StateHidden) { // the job goes on from where it was hidden
+		before, err := dropHiding(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if before != "" {
+			old = string(before)
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, string(state), id); err != nil {
 		return err
+	}
+	if old == string(state) {
+		return tx.Commit()
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, ?, ?, ?)`,
 		id, old, string(state), model.FormatTime(at)); err != nil {
@@ -56,43 +68,39 @@ func (s *Store) setStateTx(ctx context.Context, id int64, state model.UserState,
 	return tx.Commit()
 }
 
-// Unhide takes the hiding of a job back: it has the state it had before, and the
-// history does not show a second application or answer. Returns that state.
-func (s *Store) Unhide(ctx context.Context, id int64) (model.UserState, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return "", err
-	}
-	defer tx.Rollback()
-	var state model.UserState
-	if err := tx.QueryRowContext(ctx, `SELECT user_state FROM jobs WHERE id = ?`, id).Scan(&state); errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	} else if err != nil {
-		return "", err
-	}
-	if state != model.StateHidden {
-		return state, nil
-	}
+// dropHiding takes the hiding of a hidden job out of its history, which then does
+// not show a second application or answer. Returns the state before ("" = the
+// history does not say).
+func dropHiding(ctx context.Context, tx *sql.Tx, id int64) (model.UserState, error) {
 	var row int64
 	var from, to model.UserState
-	err = tx.QueryRowContext(ctx, `SELECT id, from_state, to_state FROM job_state_history WHERE job_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&row, &from, &to)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	err := tx.QueryRowContext(ctx, `SELECT id, from_state, to_state FROM job_state_history WHERE job_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&row, &from, &to)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil || to != model.StateHidden || from == model.StateHidden || !model.ValidUserState(from) {
 		return "", err
 	}
-	state = model.StateNew
-	if to == model.StateHidden && from != "" && from != model.StateHidden && model.ValidUserState(from) {
-		state = from
-		if _, err := tx.ExecContext(ctx, `DELETE FROM job_state_history WHERE id = ?`, row); err != nil {
-			return "", err
-		}
-	} else if _, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, 'hidden', 'new', ?)`,
-		id, model.FormatTime(time.Now())); err != nil {
-		return "", err
+	_, err = tx.ExecContext(ctx, `DELETE FROM job_state_history WHERE id = ?`, row)
+	return from, err
+}
+
+// Unhide takes the hiding of a job back: it has the state it had before ("new"
+// when that is not known). Returns that state.
+func (s *Store) Unhide(ctx context.Context, id int64) (model.UserState, error) {
+	var state, before model.UserState
+	err := s.db.QueryRowContext(ctx, `SELECT user_state, COALESCE((SELECT CASE WHEN to_state = 'hidden' THEN from_state END
+		FROM job_state_history WHERE job_id = jobs.id ORDER BY id DESC LIMIT 1), '') FROM jobs WHERE id = ?`, id).Scan(&state, &before)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, string(state), id); err != nil {
-		return "", err
+	if err != nil || state != model.StateHidden {
+		return state, err
 	}
-	return state, tx.Commit()
+	if before == model.StateHidden || !model.ValidUserState(before) {
+		before = model.StateNew
+	}
+	return before, s.SetUserState(ctx, id, before)
 }
 
 // StateHistory returns a job's state changes, oldest first.
@@ -232,13 +240,19 @@ var (
 			OR NOT EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id < h.id AND e.to_state = 'applied')))`
 	// StandingApplication: the user applied and has not taken it back.
 	StandingApplication = `(` + realApplication + ` AND j.user_state IN (` + sqlStates(model.AppliedStates) + `))`
-	// StandingAnswer: no later step puts the job back to waiting. Hiding it does not.
-	StandingAnswer = `(h.to_state IN (` + sqlStates(model.AnsweredStates) + `) AND NOT EXISTS (SELECT 1 FROM job_state_history e
-		WHERE e.job_id = h.job_id AND e.id > h.id AND e.to_state IN ('applied', 'preparing', 'saved', 'new')))`
-	// StandingOutcome: an offer or a rejection that was not taken back to an
-	// earlier step. Any other state passes.
-	StandingOutcome = `NOT EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id > h.id
-		AND (h.to_state = 'offer' AND e.to_state = 'interview' OR h.to_state = 'rejected' AND e.to_state IN ('interview', 'offer')))`
+	// StandingAnswer: an answer of the employer that was not taken back. A later
+	// step back to waiting takes it back (hiding the job does not), and so does
+	// one from an offer or a rejection to an earlier answer; that step itself is
+	// no new interview.
+	StandingAnswer = `(h.to_state IN (` + sqlStates(model.AnsweredStates) + `)
+		AND NOT EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id > h.id
+			AND (e.to_state IN ('applied', 'preparing', 'saved', 'new')
+				OR h.to_state = 'offer' AND e.to_state = 'interview' OR h.to_state = 'rejected' AND e.to_state IN ('interview', 'offer')))
+		AND NOT (h.to_state = 'interview' AND h.from_state IN ('offer', 'rejected')
+			AND EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id < h.id AND e.to_state = 'interview')))`
+	// StandingResponse: such an answer to an application. A refusal after an
+	// offer is mostly the applicant's own.
+	StandingResponse = `(` + StandingAnswer + ` AND h.from_state IN (` + sqlStates(model.AppliedStates) + `) AND NOT (h.from_state = 'offer' AND h.to_state = 'rejected'))`
 )
 
 // WeeklySummary counts distinct jobs that moved into the given states at or
@@ -251,9 +265,9 @@ func (s *Store) WeeklySummary(ctx context.Context, since string) (model.WeeklySu
 	w := model.WeeklySummary{Since: since}
 	err := s.db.QueryRowContext(ctx, `SELECT
 		COUNT(DISTINCT CASE WHEN `+StandingApplication+` THEN h.job_id END),
-		COUNT(DISTINCT CASE WHEN `+StandingAnswer+` AND h.from_state IN (`+sqlStates(model.OpenStates)+`) THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN `+StandingResponse+` THEN h.job_id END),
 		COUNT(DISTINCT CASE WHEN h.to_state = 'interview' AND `+StandingAnswer+` THEN h.job_id END),
-		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' AND `+StandingAnswer+` AND `+StandingOutcome+` THEN h.job_id END)
+		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' AND `+StandingAnswer+` THEN h.job_id END)
 		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
 		WHERE h.at >= ?`, since).Scan(&w.Applied, &w.Responses, &w.Interviews, &w.Offers)
 	return w, err

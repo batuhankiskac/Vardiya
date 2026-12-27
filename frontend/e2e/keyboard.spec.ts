@@ -91,6 +91,50 @@ test("shortcuts work after a click on a filter", async ({ page }) => {
   await expect(detail(page).getByRole("heading", { level: 1, name: "Yoğun Bakım Hemşiresi", exact: true })).toHaveCount(0);
 });
 
+test("a choice taken back before the reload is stored", async ({ page }) => {
+  await open(page, "Takip");
+  await page.getByRole("button", { name: /Servis Hemşiresi/ }).click();
+  const state = panel(page).locator("select").first();
+  await expect(state).toBeVisible();
+  const was = await state.inputValue();
+  await page.route("**/wails/**", async (r) => { await new Promise((f) => setTimeout(f, 300)); await r.continue(); });
+  await state.selectOption("rejected");
+  await page.waitForTimeout(100);
+  await state.selectOption(was);
+  await page.waitForTimeout(3000);
+  await expect(state).toHaveValue(was, { timeout: 1000 }); // received "rejected"
+});
+
+test("Enter on a filter checkbox does not open the posting", async ({ page }) => {
+  await open(page, "Gelen Kutusu");
+  await page.getByRole("button", { name: "Tümü", exact: true }).click();
+  await row(page, "Fizyoterapist").click();
+  await expect(detail(page).getByRole("heading", { level: 1, name: "Fizyoterapist" })).toBeVisible();
+  let calls: string[] = [];
+  page.on("request", (r) => calls.push(r.postData() ?? ""));
+  const box = page.locator("label").filter({ hasText: "Tam zamanlı" }).locator("input[type=checkbox]").locator("visible=true").first();
+  await box.focus();
+  await page.waitForTimeout(500);
+  calls = [];
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(700);
+  expect(calls.filter((c) => c.includes("ilan.example.com"))).toEqual([]); // received OpenURL("https://ilan.example.com/1006")
+});
+
+test("closing the panel after a state change gives the focus back", async ({ page }) => {
+  await open(page, "Takip");
+  const card = page.getByRole("button", { name: /Örnek Çelik/ });
+  await card.focus();
+  await page.keyboard.press("Enter");
+  const state = panel(page).locator("select").first();
+  const was = await state.inputValue();
+  await state.selectOption(was === "applied" ? "interview" : "applied");
+  await page.waitForTimeout(700);
+  await panel(page).getByRole("button", { name: "Kapat" }).press("Enter");
+  await expect(panel(page).getByRole("button", { name: "Kapat" })).toHaveCount(0);
+  await expect(card).toBeFocused({ timeout: 1000 });
+});
+
 test("closing the tracker panel gives the focus back", async ({ page }) => {
   await open(page, "Takip");
   const card = page.getByRole("button", { name: /Örnek Çelik/ });

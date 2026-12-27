@@ -21,14 +21,29 @@ export function SettledSelect({ value, options, onCommit }: Props) {
   const timer = useRef(0);
   const byKey = useRef(false);
 
+  // The choice on its way to the store: until it is there, value is the old one.
+  const sent = useRef<string | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
   const commit = () => {
     window.clearTimeout(timer.current);
     const v = waiting.current;
     waiting.current = null;
     if (v === null) return;
-    const done = () => waiting.current === null && setShown(null);
-    if (v === value) done();
-    else void Promise.resolve(onCommit(v)).finally(done);
+    if (v === (sent.current ?? value)) {
+      if (sent.current === null) setShown(null);
+      return;
+    }
+    sent.current = v;
+    const mine: Promise<unknown> = queue.current
+      .then(() => onCommit(v))
+      .catch(() => undefined)
+      .then(() => {
+        if (queue.current !== mine) return; // another choice follows
+        sent.current = null;
+        if (waiting.current === null) setShown(null);
+      });
+    queue.current = mine;
   };
   const latest = useRef(commit);
   latest.current = commit;

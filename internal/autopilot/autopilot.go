@@ -77,6 +77,33 @@ type Runner struct {
 	// call that failed at the provider: see afterRerank.
 	ranked  int
 	triedAt map[int64]int
+	// aheadSince: since when the autopilot seems switched on in the future.
+	aheadSince time.Time
+}
+
+// switchedOnAhead reports that the autopilot was switched on while the
+// computer's clock was ahead: it would find no job until that day. When jobs
+// were seen "later than now" too, the clock may be the one that is wrong, just
+// after a start with an empty battery; that is put right within the hour.
+func (r *Runner) switchedOnAhead(ctx context.Context, cfg Settings) bool {
+	now := r.Now()
+	r.mu.Lock()
+	if cfg.EnabledAt <= model.FormatTime(now) {
+		r.aheadSince = time.Time{}
+		r.mu.Unlock()
+		return false
+	}
+	if r.aheadSince.IsZero() || now.Before(r.aheadSince) {
+		r.aheadSince = now
+	}
+	waited := now.Sub(r.aheadSince) >= time.Hour
+	r.mu.Unlock()
+	if waited {
+		return true
+	}
+	var later bool
+	err := r.Store.DB().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE first_seen_at > ?)`, model.FormatTime(now)).Scan(&later)
+	return err == nil && !later
 }
 
 // Pauses after a provider failure.
@@ -137,8 +164,10 @@ func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
 	if !cfg.Enabled {
 		return rep, ErrDisabled
 	}
-	if err := cfg.fixClock(ctx, r.Store, r.Now()); err != nil {
-		return rep, err
+	if r.switchedOnAhead(ctx, cfg) {
+		if err := cfg.startNow(ctx, r.Store, r.Now()); err != nil {
+			return rep, err
+		}
 	}
 	r.mu.Lock()
 	if r.running {
@@ -796,7 +825,7 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 	if !cfg.Enabled {
 		return false
 	}
-	if cfg.EnabledAt > model.FormatTime(r.Now()) {
+	if r.switchedOnAhead(ctx, cfg) {
 		return true // a run puts it right
 	}
 	var n int
