@@ -69,7 +69,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
     const present = new Set(list.map((f) => f.value));
     const rows = [...list, ...sel.filter((v) => !present.has(v)).map((v) => ({ value: v, label: v, count: 0 }))];
     const open = expanded[key];
-    const shown = open ? rows : rows.slice(0, limit);
+    const shown = open ? rows : rows.filter((f, i) => i < limit || sel.includes(f.value));
     return (
       <>
         {shown.map((f) => (

@@ -157,12 +157,12 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
     <div className="space-y-2.5" onBlur={save}>
       <div>
         <span className={label}>{t("tracker.box.state")}</span>
-        <SettledSelect value={info.state} options={stateOptions} onCommit={setState} />
+        <SettledSelect aria-label={t("tracker.box.state")} value={info.state} options={stateOptions} onCommit={setState} />
       </div>
       <div className="flex flex-wrap gap-2">
         <div className="min-w-44 flex-1">
           <span className={label}>{t("tracker.box.nextAction")}</span>
-          <Input value={action} placeholder={t("tracker.box.nextActionPlaceholder")} onChange={(e) => edit("nextAction", setAction)(e.target.value)} />
+          <Input aria-label={t("tracker.box.nextAction")} value={action} placeholder={t("tracker.box.nextActionPlaceholder")} onChange={(e) => edit("nextAction", setAction)(e.target.value)} />
         </div>
         <div>
           <span className={label}>{t("tracker.box.when")}</span>

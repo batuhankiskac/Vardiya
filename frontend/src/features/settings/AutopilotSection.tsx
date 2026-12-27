@@ -33,7 +33,8 @@ export function AutopilotSection({ active }: { active: boolean }) {
   const [s, setS] = useState<autopilot.Settings | null>(null);
   const [saved, setSaved] = useState<autopilot.Settings | null>(null);
   const [status, setStatus] = useState<autopilot.Status | null>(null);
-  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false); // stored; said until the next edit
 
   const load = useCallback(() => {
     Promise.all([AutopilotService.Settings(), AutopilotService.Status()])
@@ -42,7 +43,7 @@ export function AutopilotSection({ active }: { active: boolean }) {
         setSaved(cfg);
         setStatus(st);
       })
-      .catch((e) => setMsg(errText(e)));
+      .catch((e) => setError(errText(e)));
   }, []);
   useEffect(load, [load]);
   useEffect(() => {
@@ -50,7 +51,7 @@ export function AutopilotSection({ active }: { active: boolean }) {
     if (active) whenLocaleSaved().then(() => AutopilotService.Status()).then(setStatus).catch(() => {});
   }, [active, locale]);
 
-  if (!s || !saved) return <div className="text-[12px] text-subtle">{msg || t("common.loading")}</div>;
+  if (!s || !saved) return <div className="text-[12px] text-subtle">{error || t("common.loading")}</div>;
   const dirty = JSON.stringify({ ...s, enabledAt: "" }) !== JSON.stringify({ ...saved, enabledAt: "" });
 
   const save = (next: autopilot.Settings) =>
@@ -58,10 +59,14 @@ export function AutopilotSection({ active }: { active: boolean }) {
       .then((r) => {
         setS(r);
         setSaved(r);
-        setMsg(t("common.saved"));
+        setError("");
+        setDone(true);
         return AutopilotService.Status().then(setStatus);
       })
-      .catch((e) => setMsg(errText(e)));
+      .catch((e) => {
+        setDone(false);
+        setError(errText(e));
+      });
 
   return (
     <div className="space-y-3">
@@ -101,7 +106,7 @@ export function AutopilotSection({ active }: { active: boolean }) {
         <Button variant={dirty ? "primary" : "outline"} disabled={!dirty} onClick={() => save(s)}>
           {t("common.save")}
         </Button>
-        {msg && <span className="text-[12px] text-muted">{msg}</span>}
+        {(error || (done && !dirty)) && <span className={error ? "text-[12px] text-risk" : "text-[12px] text-muted"}>{error || t("common.saved")}</span>}
       </div>
     </div>
   );

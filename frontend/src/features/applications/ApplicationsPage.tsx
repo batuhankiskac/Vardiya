@@ -90,8 +90,8 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
           )}
           <ul>
             {(rows ?? []).map((r) => (
-              <li key={r.id}>
-                <button type="button" onClick={() => onOpen(r.jobId)} className="flex w-full items-center gap-3 border-b border-grid px-2 py-2.5 text-left cursor-default hover:bg-hover">
+              <li key={r.id} className="flex items-center gap-3 border-b border-grid pr-2 hover:bg-hover">
+                <button type="button" onClick={() => onOpen(r.jobId)} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-2 text-left cursor-default">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[13px] font-semibold">{r.title}</div>
                     <div className="flex gap-3 truncate text-[12px] text-muted">
@@ -105,16 +105,9 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
                   <Badge tone="outline">{r.lang === "tr" ? "TR" : "EN"}</Badge>
                   <Badge tone={statusTone[r.status] ?? "neutral"}>{r.status in statusKey ? t(statusKey[r.status as keyof typeof statusKey]) : r.status}</Badge>
                   <span className="w-[84px] text-right text-[12px] text-muted">{relativeTime(r.updatedAt)}</span>
-                  <span
-                    role="link"
-                    className="text-[12px] font-semibold text-lacivert hover:underline"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openExternal(r.url);
-                    }}
-                  >
-                    {t("applications.list.posting")}
-                  </span>
+                </button>
+                <button type="button" className="shrink-0 cursor-default rounded-sm text-[12px] font-semibold text-lacivert hover:underline" onClick={() => openExternal(r.url)}>
+                  {t("applications.list.posting")}
                 </button>
               </li>
             ))}

@@ -4,6 +4,7 @@ import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { SettledSelect } from "../../components/ui/settled-select";
 import { errText } from "../../lib/errors";
+import { useWantedDay } from "../../lib/wantedDay";
 import { remoteLabels, roleLabels, seniorityLabels, typeLabels } from "../../lib/labels";
 import { endOfDaySuffix } from "../../lib/vocab.generated";
 import { fmtDate, useT } from "../../i18n";
@@ -38,21 +39,19 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
   const years: number[] = [];
   for (let y = Math.min(thisYear - 1, storedYear); y <= Math.max(thisYear + 3, storedYear); y++) years.push(y);
 
+  const day = useWantedDay();
+  const pad = (n: number) => String(n).padStart(2, "0");
   const update = (next: { y: string; m: string; d: string }) => {
     // Clamp the day to the month's length (31 Feb -> 28/29 Feb).
-    if (next.y && next.m && next.d) {
-      const last = new Date(Number(next.y), Number(next.m), 0).getDate();
-      if (Number(next.d) > last) next = { ...next, d: String(last).padStart(2, "0") };
-    }
+    if (next.y && next.m && next.d) next = { ...next, d: pad(day.fit(next.y, next.m, next.d)) };
     setParts(next);
     if (next.y && next.m && next.d) onChange(`${next.y}-${next.m}-${next.d}`);
     else if (!next.y && !next.m && !next.d) onChange("");
   };
-  const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <span className="flex flex-wrap items-center gap-1" role="group">
-      <select className={selectClass} value={parts.d} onChange={(e) => update({ ...parts, d: e.target.value })} aria-label={t("inbox.fields.day")}>
+    <span className="flex flex-wrap items-center gap-1" role="group" onBlur={day.onBlur}>
+      <select className={selectClass} value={parts.d} onChange={(e) => (day.forget(), update({ ...parts, d: e.target.value }))} aria-label={t("inbox.fields.day")}>
         <option value="">–</option>
         {Array.from({ length: 31 }, (_, i) => pad(i + 1)).map((d) => (
           <option key={d} value={d}>
@@ -89,7 +88,9 @@ function Row({ manual, label, children }: { manual: boolean; label: string; chil
         {label}
         {manual && <Badge tone="accent">{t("inbox.fields.manual")}</Badge>}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0" role="group" aria-label={label}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -119,10 +120,10 @@ export function FieldsEditor({ job, onChanged }: Props) {
       <p className="mb-2 max-w-[72ch] text-[12px] text-muted">{t("inbox.fields.hint")}</p>
       <div className="grid gap-x-3 gap-y-1.5 @[340px]:grid-cols-[150px_minmax(0,1fr)]">
         <Row manual={src.employment_type === "user"} label={t("inbox.fields.type")}>
-          <SettledSelect value={job.employmentType} onCommit={(v) => save("employment_type", v)} options={opts(typeLabels)} />
+          <SettledSelect aria-label={t("inbox.fields.type")} value={job.employmentType} onCommit={(v) => save("employment_type", v)} options={opts(typeLabels)} />
         </Row>
         <Row manual={src.remote === "user"} label={t("inbox.fields.workMode")}>
-          <SettledSelect value={job.remote} onCommit={(v) => save("remote", v)} options={opts(remoteLabels)} />
+          <SettledSelect aria-label={t("inbox.fields.workMode")} value={job.remote} onCommit={(v) => save("remote", v)} options={opts(remoteLabels)} />
         </Row>
         <Row manual={src.city === "user"} label={t("inbox.fields.city")}>
           {text("city", job.city)}
@@ -131,10 +132,10 @@ export function FieldsEditor({ job, onChanged }: Props) {
           {text("country", job.country, "TR")}
         </Row>
         <Row manual={src.seniority === "user"} label={t("inbox.fields.seniority")}>
-          <SettledSelect value={job.seniority} onCommit={(v) => save("seniority", v)} options={opts(seniorityLabels, t("inbox.fields.unknown"))} />
+          <SettledSelect aria-label={t("inbox.fields.seniority")} value={job.seniority} onCommit={(v) => save("seniority", v)} options={opts(seniorityLabels, t("inbox.fields.unknown"))} />
         </Row>
         <Row manual={src.language === "user"} label={t("inbox.fields.language")}>
-          <SettledSelect
+          <SettledSelect aria-label={t("inbox.fields.language")}
             value={job.language}
             onCommit={(v) => save("language", v)}
             options={[
@@ -146,7 +147,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
           />
         </Row>
         <Row manual={src.role_category === "user"} label={t("inbox.fields.role")}>
-          <SettledSelect value={job.roleCategory} onCommit={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
+          <SettledSelect aria-label={t("inbox.fields.role")} value={job.roleCategory} onCommit={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
         </Row>
         <Row manual={src.deadline === "user"} label={t("inbox.fields.deadline")}>
           <DateSelect value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}${endOfDaySuffix}` : "")} />

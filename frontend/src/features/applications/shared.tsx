@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
@@ -45,7 +45,11 @@ export function ConfirmButton({
 }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
-  if (asking) {
+  // Something else runs by now: the question is out of date.
+  useEffect(() => {
+    if (disabled) setAsking(false);
+  }, [disabled]);
+  if (asking && !disabled) {
     return (
       <span className="inline-flex items-center gap-1.5 text-[12px]">
         <span className="text-warning">{warn}</span>

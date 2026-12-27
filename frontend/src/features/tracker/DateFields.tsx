@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fmtDate, useT } from "../../i18n";
+import { useWantedDay } from "../../lib/wantedDay";
 
 /**
  * Locale-independent date pickers built from native selects.
@@ -37,10 +38,11 @@ export function DateSelect({ value, onChange, label, className }: { value: strin
     setP(parseDate(value));
   }, [value]);
 
+  const wanted = useWantedDay();
   const update = (next: Parts) => {
     let v = "";
     if (next.y && next.m && next.d) {
-      const day = Math.min(Number(next.d), daysIn(Number(next.y), Number(next.m)));
+      const day = wanted.fit(next.y, next.m, next.d);
       next = { ...next, d: String(day) };
       v = `${next.y}-${pad(next.m)}-${pad(day)}`;
     }
@@ -58,8 +60,8 @@ export function DateSelect({ value, onChange, label, className }: { value: strin
   const maxDay = p.y && p.m ? daysIn(Number(p.y), Number(p.m)) : 31;
 
   return (
-    <span className={className ?? "flex items-center gap-1"} role="group" aria-label={label}>
-      <select className={selectClass} value={p.d} onChange={(e) => update({ ...p, d: e.target.value })} aria-label={`${label}: ${t("tracker.date.day")}`}>
+    <span className={className ?? "flex items-center gap-1"} role="group" aria-label={label} onBlur={wanted.onBlur}>
+      <select className={selectClass} value={p.d} onChange={(e) => (wanted.forget(), update({ ...p, d: e.target.value }))} aria-label={`${label}: ${t("tracker.date.day")}`}>
         <option value="">{t("tracker.date.day")}</option>
         {Array.from({ length: maxDay }, (_, i) => (
           <option key={i + 1} value={String(i + 1)}>

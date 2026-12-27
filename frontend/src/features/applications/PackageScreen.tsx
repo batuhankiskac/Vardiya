@@ -180,6 +180,11 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
     if (!generating.has(jobId)) track(ApplyService.GenerateLocal(jobId, lang), "all");
   };
 
+  /** One model call per job at a time: a second would unlock the section the first still writes. */
+  const regenerate = (part: Section, note = "") => {
+    if (!generating.has(jobId)) track(ApplyService.Regenerate(jobId, part, note), part);
+  };
+
   const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
 
   /** Runs the edits that still wait for the autosave; Go renders from the stored package. */
@@ -433,17 +438,17 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
       <div className="flex min-h-0 flex-1">
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
           <fieldset className="contents" disabled={rewriting === "cv" || rewriting === "all"}>
-            <CvTab key={"cv" + epochs.cv} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
+            <CvTab key={"cv" + epochs.cv} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => regenerate("cv")} />
           </fieldset>
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
           <fieldset className="contents" disabled={rewriting === "letter" || rewriting === "all"}>
-            <LetterTab noProvider={noProvider} key={"l" + epochs.letter} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
+            <LetterTab noProvider={noProvider} key={"l" + epochs.letter} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => regenerate("letter", n)} />
           </fieldset>
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
           <fieldset className="contents" disabled={rewriting === "answers" || rewriting === "all"}>
-            <AnswersTab noProvider={noProvider} key={"a" + epochs.answers} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
+            <AnswersTab noProvider={noProvider} key={"a" + epochs.answers} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => regenerate("answers")} />
           </fieldset>
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>

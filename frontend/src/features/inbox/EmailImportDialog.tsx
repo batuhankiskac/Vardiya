@@ -60,6 +60,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   // has moved on, so this is the only time these jobs are offered.
   const [late, setLate] = useState<EmailPreview | null>(null);
   const fromMailbox = useRef(false); // the preview has jobs of a mailbox check
+  const [seenImap, setSeenImap] = useState(false); // keeps the settings typed there while the other tab shows
   const req = useLatestRequest(); // ignores the result of a cancelled request
 
   const reset = useCallback(() => {
@@ -74,6 +75,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
     req.invalidate();
     setBusy("");
     setText("");
+    setSeenImap(tab === "imap");
     reset();
     onClose();
   };
@@ -138,17 +140,23 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
         <div className="space-y-3">
           <Tabs
             value={tab}
-            onChange={setTab}
+            onChange={(id) => {
+              setTab(id);
+              if (id === "imap") setSeenImap(true);
+            }}
             items={[
               { id: "file", label: t("inbox.email.tabFile") },
               { id: "imap", label: t("inbox.email.tabImap") },
             ]}
           />
 
-          {tab === "file" ? (
+          {tab === "file" && (
             <FileTab text={text} setText={setText} busy={busy === "read"} onRead={(p) => read(p)} onError={setError} />
-          ) : (
-            <ImapTab busy={busy === "read"} onRead={readMailbox} onError={setError} />
+          )}
+          {(seenImap || tab === "imap") && (
+            <div hidden={tab !== "imap"}>
+              <ImapTab busy={busy === "read"} onRead={readMailbox} onError={setError} />
+            </div>
           )}
 
           {error && <div className="selectable text-[13px] text-risk">{error}</div>}

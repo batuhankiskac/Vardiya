@@ -1122,6 +1122,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 45 | fixes of round 44, pay texts and insights, UI with slow, failing and AI answers | 24 | 24 | 0 | 5 high, 12 medium | 3 reviewers + main |
 | 46 | fixes of round 45, mail reading and CV import, UI with late answers | 25 | 25 | 0 | 0 high, 12 medium | 3 reviewers + main |
 | 47 | fixes of round 46, data after a cut-off, feeds and matching | 22 | 22 | 0 | 1 high, 12 medium | 3 reviewers + main |
+| 48 | fixes of round 47, extension and file reading, UI state and accessibility | 22 | 22 | 0 | 1 high, 11 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1181,6 +1182,11 @@ Round 47, fixed (tests: `zz_bughunt_r47*_test.go` in emailimport, salary, pipeli
 - Cut-off and unwritable data: a backup in the applications folder packed itself without end; linked variants left out of the backup, a linked profile replaced by a save; a job "queued" with nothing in the queue; a notice shown each minute while the database is locked (`Store.MarkNotified` remembers it); scores finished by Resume needed a new budget; an opening announced again in another time zone.
 - Feeds: jobs of a feed keep their row when the employer's own board is added (`RenameEmployerKeys`; rows that were split before stay split); about 90 more countries; "Hybrid Cloud Engineer" is no work mode; a second Greenhouse type field; Recruitee pay (values assumed, the capture has nulls); `levelRank` compiled its patterns per call; Arbeitnow follows `links.next` instead of guessing the page size.
 - Open, low: `writeAtomic` does not fsync; Ashby `secondaryLocations[].address` is not used (no capture with values).
+
+Round 48, fixed (tests: `zz_bughunt_r48*_test.go`, `frontend/e2e/round48.spec.ts`, two in `frontend/e2e/extension.spec.ts`):
+- Rules of round 47: `RenameEmployerKeys` gave jobs that a board lists to a second board of the same employer (high); "offer you the opportunity to join" was no offer; a job scored by hand skipped the hard filters of the autopilot; city states as wanted cities; "Lebanon, New Hampshire, United States"; the English number "ten"; "Polish" after a sign; an allowance in brackets, a pay grade of three digits; CV sections sorted by a comparator that was no order.
+- Reading: header and footer inside `main`/`article` belong to the posting; class years of Youthall programmes; a CV with a password said "malformed" (now `pdftext.ErrProtected`); extension: a Greenhouse frame, a token that is no token; a window cut to a smaller screen hung over its edge.
+- UI: an open "regenerate" question started a second rewrite and unlocked the first (typed letter lost); CV preview cut off at 960 px; mailbox settings lost on a tab change; ticked values below "show all"; day cut by the months passed (both date controls, `useWantedDay`); names for selects; "Posting" reachable by keyboard; "Saved" after a further edit.
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).

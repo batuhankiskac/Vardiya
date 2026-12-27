@@ -106,7 +106,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
   const anyEdited = !!view.selection?.edited || (view.bulletViews ?? []).some((b) => b.edited) || dirty;
 
   return (
-    <div className="flex min-h-0 flex-1 gap-0">
+    <div className="flex min-h-0 min-w-0 flex-1 gap-0">
       <ScrollArea className="min-w-0 flex-1 border-r border-border">
         <div className="space-y-3 px-5 py-4">
           <div className="flex flex-wrap items-center gap-2">
