@@ -83,7 +83,7 @@ func ownClass(class, after string) bool {
 }
 
 var (
-	reMyClass = regexp.MustCompile(`sinif(?:im|(?:ta|inda)(?:yim|sin|siniz|yken|ydim)?)$`)
+	reMyClass = regexp.MustCompile(`sinif(?:im|(?:ta|inda)(?:yim|sin|siniz|yken|ydim))$`)
 	reStudent = regexp.MustCompile(`^(?:\s+\pL+){0,4}?\s+(?:ogrenci(?:si)?(?:yim|sin|siniz|yiz|yken|ydim|ydin|dir)?|ogrencilig\pL*|oku(?:yorum|yorsun|yorsunuz|rken|makta\pL*)|devam)(?:\P{L}|$)`)
 )
 
