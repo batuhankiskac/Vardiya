@@ -86,13 +86,11 @@ func joinNonEmpty(sep string, parts ...string) string {
 // employmentHint maps schema.org employmentType values to ours; "" when none
 // of them is informative.
 func employmentHint(vals []string) model.EmploymentType {
+	// Sites also write "Full-time", "FULLTIME" and "FULL_TIME, PART_TIME".
+	text := strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToUpper(strings.Join(vals, ",")))
 	has := func(s string) bool {
-		for _, v := range vals {
-			if v == s {
-				return true
-			}
-		}
-		return false
+		s = strings.ReplaceAll(s, "_", "")
+		return slices.ContainsFunc(strings.Split(text, ","), func(v string) bool { return v == s || s == "INTERN" && v == "INTERNSHIP" })
 	}
 	switch {
 	case has("INTERN"):

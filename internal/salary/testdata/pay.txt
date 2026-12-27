@@ -1065,7 +1065,7 @@ none|15.000 AZN
 90000-110000 USD year|$90-110K DOE
 90000-110000 USD year|USD 90,000 – 110,000 per annum
 56151 TRY month net|2 asgari ücret
-none|Asgari ücret + 5.000 TL prim
+28075.5 TRY month net|Asgari ücret + 5.000 TL prim
 none|Maaş görüşmede belirlenecektir, 0532 000 00 00
 none|Haftada 45 saat, SGK 2024
 400 TRY hour|400 TL saat ücreti, günde 6 saat

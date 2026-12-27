@@ -140,7 +140,61 @@ func (g *dialGuard) DialContext(ctx context.Context, network, addr string) (net.
 	}
 	// Dial the validated IP literal, not the hostname: no second resolution
 	// can swap the address after the check (that swap is the rebinding attack).
-	return g.dial(ctx, network, net.JoinHostPort(ips[0].String(), port))
+	return g.dialAny(ctx, network, port, ips)
+}
+
+// nextAddress is how long an address may stay silent before the next one is
+// tried beside it, as net.Dialer does for host names.
+const nextAddress = 300 * time.Millisecond
+
+// dialAny connects to the first of ips that answers: networks that announce IPv6
+// without a route are common.
+func (g *dialGuard) dialAny(ctx context.Context, network, port string, ips []net.IP) (net.Conn, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type result struct {
+		conn net.Conn
+		err  error
+	}
+	results := make(chan result, len(ips))
+	started, pending := 0, 0
+	start := func() {
+		addr := net.JoinHostPort(ips[started].String(), port)
+		started, pending = started+1, pending+1
+		go func() {
+			c, err := g.dial(ctx, network, addr)
+			results <- result{c, err}
+		}()
+	}
+	start()
+	wait := time.NewTicker(nextAddress)
+	defer wait.Stop()
+	var errs []error
+	for pending > 0 {
+		select {
+		case r := <-results:
+			pending--
+			if r.err == nil {
+				go func(n int) { // the late ones
+					for range n {
+						if l := <-results; l.err == nil {
+							l.conn.Close()
+						}
+					}
+				}(pending)
+				return r.conn, nil
+			}
+			errs = append(errs, r.err)
+			if started < len(ips) {
+				start()
+			}
+		case <-wait.C:
+			if started < len(ips) {
+				start()
+			}
+		}
+	}
+	return nil, errors.Join(errs...)
 }
 
 // PublicTransport returns an *http.Transport equivalent to

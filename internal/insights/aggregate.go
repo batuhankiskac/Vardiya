@@ -1,10 +1,12 @@
 package insights
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -56,11 +58,10 @@ type DemandReport struct {
 	Missing    []SkillStat `json:"missing"` // top demanded skills the profile lacks
 }
 
-// WeekStart returns the Monday 00:00 UTC of t's week.
+// WeekStart returns the Monday 00:00 of t's week, in t's time zone.
 func WeekStart(t time.Time) time.Time {
-	t = t.UTC()
 	d := (int(t.Weekday()) + 6) % 7 // Monday = 0
-	return time.Date(t.Year(), t.Month(), t.Day()-d, 0, 0, 0, 0, time.UTC)
+	return time.Date(t.Year(), t.Month(), t.Day()-d, 0, 0, 0, 0, t.Location())
 }
 
 // WeekIndex returns the bucket (0 = oldest of n weeks ending with now's week)
@@ -70,7 +71,7 @@ func WeekIndex(t, now time.Time, n int) int {
 		return -1
 	}
 	cur := WeekStart(now)
-	w := WeekStart(t)
+	w := WeekStart(t.In(now.Location()))
 	if w.After(cur) {
 		return -1
 	}
@@ -156,7 +157,7 @@ func contains(list []string, v string) bool {
 func cityIn(cities []string, city string) bool {
 	k := textnorm.Key(city)
 	for _, c := range cities {
-		if textnorm.Key(c) == k {
+		if slices.Contains(contract.PlaceKeys(c, ""), k) { // as the inbox and the hard filters
 			return true
 		}
 	}

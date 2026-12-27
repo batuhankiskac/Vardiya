@@ -151,8 +151,8 @@ var (
 
 	// rePieceAfter, rePieceBefore: pay per piece ("paket başı 60 TL", "$0.65 per
 	// mile") says nothing about a month or an hour.
-	rePieceAfter  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(((per|an?|each)\s+|/\s*)(mile|visit|session|article|word|piece|delivery|drop|lesson|class|shift|unit|parcel)\b|/?\s*(paket|parca|teslimat|sefer|seans|siparis|kargo) bas)`)
-	rePieceBefore = regexp.MustCompile(`\b(paket|parca|teslimat|sefer|seans|siparis|kargo) basi(na)?\s*(ucret\w*|kazanc\w*)?\s*[:=]?\s*(net\s+)?₺?\s*$`)
+	rePieceAfter  = regexp.MustCompile(`^\s*(₺|\$|€|£|(tl|try|lira|eur|euro|usd|gbp)\b)?\s*(((per|an?|each)\s+|/\s*)(mile|visit|session|article|word|piece|delivery|drop|lesson|class|shift|unit|parcel)\b|/?\s*(paket|parca|teslimat|sefer|seans|siparis|kargo|nobet|vardiya|ders|etut|hasta|muayene) bas)`)
+	rePieceBefore = regexp.MustCompile(`\b(paket|parca|teslimat|sefer|seans|siparis|kargo|nobet|vardiya|ders|etut|hasta|muayene) basi(na)?\s*(ucret\w*|kazanc\w*)?\s*[:=]?\s*(net\s+)?₺?\s*$`)
 	// reBinRest: "47 bin 500 TL" is one number.
 	reBinRest = regexp.MustCompile(`\b(\d{1,3}) ?bin (\d{3})\b`)
 	// reTwoWeeks: a period we do not know.
@@ -219,7 +219,8 @@ func Parse(text string) (Result, bool) {
 
 	// "asgari ücret" (minimum wage), optionally "2 kat". Only when the text
 	// carries no explicit currency amount of its own.
-	if reAsgari.MatchString(f) && !hasCur {
+	extra, plus := asgariPlus(f)
+	if reAsgari.MatchString(f) && (!hasCur || plus && cur == TRY) {
 		factor := 1.0
 		if m := reKat.FindStringSubmatch(f); m != nil {
 			if v, ok := parseNum(m[1]); ok && v > 0 && v <= 10 {
@@ -235,7 +236,7 @@ func Parse(text string) (Result, bool) {
 			}
 		}
 		yes := true
-		v := round2(MinimumWageNetMonthly * factor)
+		v := round2(MinimumWageNetMonthly*factor + extra)
 		return Result{Min: v, Max: v, Currency: TRY, Period: Month, Net: &yes, MinimumWage: true}, true
 	}
 
@@ -257,10 +258,7 @@ func Parse(text string) (Result, bool) {
 	if at+1 < len(toks) && isRange(f, first, toks[at+1]) {
 		second := toks[at+1]
 		end = second.end
-		// "45-60 bin": the first figure shares the second's multiplier.
-		if first.mult == 1 && second.mult > 1 && first.raw < second.raw {
-			lo = first.raw * second.mult
-		}
+		lo = lowEnd(first, second)
 		hi = second.value
 		if lo > hi {
 			lo, hi = hi, lo
@@ -297,7 +295,59 @@ func Parse(text string) (Result, bool) {
 			return Result{}, false // "$2,885 bi-weekly"
 		}
 	}
-	return Result{Min: round2(lo), Max: round2(hi), Currency: cur, Period: period, Net: net}, true
+	return Result{Min: round2(lo), Max: round2(hi), Currency: cur, Period: period, Net: netAt(f, first.start, end, net)}, true
+}
+
+// lowEnd is the lower end of a range that ends with b: in "45-60 bin" and
+// "45-60.000" the thousands of the second figure count for both.
+func lowEnd(a, b numTok) float64 {
+	switch {
+	case a.mult == 1 && b.mult > 1 && a.raw < b.raw:
+		return a.raw * b.mult
+	case a.mult == 1 && b.mult == 1 && a.raw >= 1 && a.raw < 1000 && a.raw == math.Trunc(a.raw) && math.Mod(b.value, 1000) == 0 &&
+		a.raw < b.value/1000 && a.raw*1000 >= b.value/4:
+		return a.raw * 1000
+	}
+	return a.value
+}
+
+// reAsgariPlus: "asgari ücret + 5.000 TL", with what the amount is for.
+var reAsgariPlus = regexp.MustCompile(`asgari ucret\w*\s*(?:net\s*)?(?:\+|\barti\b)\s*₺?\s*(\d[\d.,]*\d)\s*(bin\b)?`)
+
+// asgariPlus returns what is paid on top of the minimum wage; a bonus or a meal
+// card counts for nothing.
+func asgariPlus(f string) (extra float64, ok bool) {
+	m := reAsgariPlus.FindStringSubmatchIndex(f)
+	if m == nil {
+		return 0, false
+	}
+	v, ok := parseNum(f[m[2]:m[3]])
+	if after := f[m[1]:]; !ok || reAllowance.MatchString(after) || isBudget(after) {
+		return 0, ok
+	}
+	if m[4] >= 0 {
+		v *= 1000
+	}
+	return v, true
+}
+
+// netAt is net for the amount f[start:end] of a text that says both ("Net
+// 42.000 TL (Brüt 55.000 TL)"): the word beside it.
+func netAt(f string, start, end int, net *bool) *bool {
+	if net != nil || !reNet.MatchString(f) || !reGross.MatchString(f) {
+		return net
+	}
+	word := basisBefore.FindString(f[:start])
+	if word == "" {
+		if m := basisAfter.FindStringIndex(f[end:]); m != nil && !basisOfNext.MatchString(f[end+m[1]:]) {
+			word = f[end:][:m[1]]
+		}
+	}
+	if word == "" {
+		return nil
+	}
+	isNet := reNet.MatchString(word)
+	return &isNet
 }
 
 // isRange reports whether a and the next number b are the two ends of a range.
@@ -314,6 +364,10 @@ func isRange(f string, a, b numTok) bool {
 	if !plain && !joinsWithPeriods(between, f[b.end:]) {
 		return false
 	}
+	lo := lowEnd(a, b)
+	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {
+		return false // "Band 6 - £37,338"
+	}
 	if !reAnd.MatchString(between) && plain {
 		return true
 	}
@@ -321,10 +375,6 @@ func isRange(f string, a, b numTok) bool {
 		return false
 	}
 	// "$120,000 per year and $500 monthly" are two amounts.
-	lo := a.value
-	if a.mult == 1 && b.mult > 1 && a.raw < b.raw {
-		lo = a.raw * b.mult
-	}
 	return b.value >= lo && b.value <= 4*lo
 }
 
@@ -534,7 +584,7 @@ func guessPeriod(cur string, mid float64) string {
 		return Month
 	}
 	switch {
-	case mid < 500:
+	case mid < 300: // "€400" is an allowance for interns
 		return Hour
 	case mid >= 15000:
 		return Year
@@ -626,12 +676,15 @@ var (
 	basisOfNext = regexp.MustCompile(`^(\s+[a-z]+)?\s*[:=]?\s*[₺$€£]?\s*\d`)
 )
 
+// reFromEnding: "40.000 TL'den 50.000 TL'ye kadar".
+var reFromEnding = regexp.MustCompile(`['’]?\s?([dt][ae]n)\b`)
+
 var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true, "ve": true}
 
 // isRangeJoin reports whether the text between two numbers only joins a
 // range ("-", "–", "ile", "to", "TL -", "€ –").
 func isRangeJoin(between string) bool {
-	s := strings.NewReplacer("-", "", "–", "", "—", "", "~", "", "/", "").Replace(between)
+	s := strings.NewReplacer("-", "", "–", "", "—", "", "~", "", "/", "").Replace(reFromEnding.ReplaceAllString(between, ""))
 	for _, c := range []*regexp.Regexp{reTRY, reEUR, reUSD, reGBP, reNet, reGross} {
 		s = c.ReplaceAllString(s, "")
 	}
