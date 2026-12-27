@@ -97,6 +97,10 @@ func pageTree(r *pdf.Reader) ([]pdf.Value, error) {
 	return pages, nil
 }
 
+// ErrProtected is returned for a file that opens with a password only, or whose
+// encryption the reader does not know.
+var ErrProtected = i18n.NewError("pdftext.protected")
+
 // Extract returns the text in reading order and the method used
 // ("pdftotext" or "go-pdf").
 func Extract(ctx context.Context, data []byte) (text, method string, err error) {
@@ -160,6 +164,9 @@ func viaGoContext(ctx context.Context, data []byte) (text string, err error) {
 			} else if ctx.Err() != nil {
 				err = i18n.NewError("pdftext.couldNotExtractTextFrom")
 			}
+		}
+		if err != nil && strings.Contains(err.Error(), "encrypt") {
+			err = ErrProtected
 		}
 	}()
 	r, err := pdf.NewReader(bytes.NewReader(data), int64(len(data)))

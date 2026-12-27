@@ -38,6 +38,9 @@
   "errPage": {
     "message": "This page cannot be read. Open the job page and try again."
   },
+  "errFrame": {
+    "message": "The posting stands in a separate frame of this page. Open this address in its own tab and send it from there: $1"
+  },
   "errPermission": {
     "message": "Permission to connect to Vardiya was not given."
   },

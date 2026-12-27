@@ -13,6 +13,7 @@ const posting = `<!doctype html><title>Hemşire</title><style>p{color:red}</styl
 <script type="application/ld+json">{"@type":"JobPosting"}</script><h1>Hemşire</h1><p>İlan metni</p><input value="yazdığım"><form><input type="hidden" name="__VIEWSTATE" value="uzun"><div contenteditable>mektubum</div></form>`;
 
 let profileDir: string, ctx: BrowserContext, site: Server, app: Server | undefined, popup: Page;
+let shown = posting;
 let got: { req: IncomingMessage; body: { url: string; html: string } }[] = [];
 
 function listen(s: Server, port: number): Promise<number> {
@@ -32,7 +33,8 @@ async function startReceiver(status: number, answer: object) {
 
 test.beforeEach(async () => {
   got = [];
-  site = createServer((_, res) => res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(posting));
+  shown = posting;
+  site = createServer((_, res) => res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(shown));
   const url = `http://127.0.0.1:${await listen(site, 0)}/ilan/1`;
   profileDir = mkdtempSync(path.join(tmpdir(), "vardiya-ext-"));
   ctx = await chromium.launchPersistentContext(profileDir, {
@@ -105,4 +107,23 @@ test("says when the app is not running", async () => {
   await popup.locator("#send").click();
   await expect(popup.locator("#status")).toContainText("Vardiya");
   await expect(popup.locator("#send")).toBeEnabled();
+});
+
+test("a posting inside a frame is not dropped without a word", async () => {
+  await startReceiver(200, { title: "Kariyer", created: true });
+  shown = `<title>Kariyer | Acme</title><main><p>Acme'de çalışmak harika.</p><iframe id="grnhse_iframe" src="/embed/job_app?for=acme&amp;token=123"></iframe></main>`;
+  await ctx.pages().find((p) => p.url().endsWith("/ilan/1"))!.reload();
+  await popup.locator("#send").click();
+  await expect(popup.locator("#status")).toContainText("/embed/job_app?for=acme&token=123");
+  expect(got).toHaveLength(0);
+});
+
+test("a pasted text that is no token is reported as a wrong token", async () => {
+  await startReceiver(200, { title: "Hemşire", created: true });
+  await popup.locator("#change").click();
+  await popup.locator("#token").fill("Yarın saat 10'da görüşme");
+  await popup.locator("#setup button").click();
+  await popup.locator("#send").click();
+  await expect(popup.locator("#status")).toContainText(/anahtar|token/i);
+  await expect(popup.locator("#token")).toBeVisible();
 });

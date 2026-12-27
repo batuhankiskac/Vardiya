@@ -340,7 +340,8 @@ func BuildRawJob(page, pageURL string) (raw sources.RawJob, org string, ok bool)
 	if c, found := webfetch.ParseCourse(page); found {
 		raw = sources.RawJob{
 			SourceID: "program:" + lastSegment(pageURL), URL: pageURL, ApplyURL: pageURL, Title: c.Name,
-			DescriptionHTML: webfetch.TextToHTML(text),
+			// The classes and places it takes stand above the text, in the header.
+			DescriptionHTML: webfetch.TextToHTML(strings.TrimSpace(strings.Join(webfetch.YouthallTags(page), "\n") + "\n" + text)),
 		}
 		if len(c.Locations) > 0 {
 			l := c.Locations[0]

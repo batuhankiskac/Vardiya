@@ -125,7 +125,7 @@ func readable(start *html.Node) string {
 	var sb strings.Builder
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
-		if n.Type == html.ElementNode && skipTags[n.Data] && !(n.Data == "form" && pageForm(n)) {
+		if n.Type == html.ElementNode && skipTags[n.Data] && !(n.Data == "form" && pageForm(n)) && !ofPosting(n) {
 			return
 		}
 		if n.Type == html.TextNode {
@@ -145,6 +145,20 @@ func readable(start *html.Node) string {
 	}
 	walk(start)
 	return tidy(sb.String())
+}
+
+// ofPosting: a header or footer inside the main part belongs to the posting
+// (employer, place, deadline), not to the site.
+func ofPosting(n *html.Node) bool {
+	if n.Data != "header" && n.Data != "footer" {
+		return false
+	}
+	for p := n.Parent; p != nil; p = p.Parent {
+		if p.Data == "main" || p.Data == "article" {
+			return true
+		}
+	}
+	return false
 }
 
 // pageForm: ASP.NET puts the whole page into one form, which has this field.

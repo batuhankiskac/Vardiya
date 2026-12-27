@@ -1,7 +1,6 @@
 package programs
 
 import (
-	"html"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,25 +16,11 @@ import (
 // no machine-readable application dates, so the month is only a hint and the
 // resulting window is always estimated.
 
-var heroTag = regexp.MustCompile(`(?s)c-tpd-hero__tag">(.*?)</li>`)
-var htmlTag = regexp.MustCompile(`<[^>]+>`)
 var classTag = regexp.MustCompile(`^(\d)\.\s*S[ıi]n[ıi]f$`)
 
 var monthByName = map[string]int{
 	"ocak": 1, "subat": 2, "mart": 3, "nisan": 4, "mayis": 5, "haziran": 6,
 	"temmuz": 7, "agustos": 8, "eylul": 9, "ekim": 10, "kasim": 11, "aralik": 12,
-}
-
-// heroTags returns the cleaned text of the hero tag strip.
-func heroTags(doc string) []string {
-	var out []string
-	for _, m := range heroTag.FindAllStringSubmatch(doc, -1) {
-		t := strings.Join(strings.Fields(html.UnescapeString(htmlTag.ReplaceAllString(m[1], " "))), " ")
-		if t != "" {
-			out = append(out, t)
-		}
-	}
-	return out
 }
 
 // ParseYouthall builds a Program from a Youthall talent-program page. ok is
@@ -52,7 +37,7 @@ func ParseYouthall(doc, pageURL string) (Program, bool) {
 	if p.Company == "" {
 		p.Company = i18n.L("programs.unknownCompany")
 	}
-	for _, tag := range heroTags(doc) {
+	for _, tag := range webfetch.YouthallTags(doc) {
 		fold := textnorm.Key(strings.Fields(tag + " ")[0])
 		if m := classTag.FindStringSubmatch(tag); m != nil {
 			n, _ := strconv.Atoi(m[1])

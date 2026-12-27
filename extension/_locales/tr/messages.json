@@ -38,6 +38,9 @@
   "errPage": {
     "message": "Bu sayfa okunamıyor. İlan sayfasını açıp yeniden dene."
   },
+  "errFrame": {
+    "message": "İlan bu sayfanın içinde ayrı bir çerçevede duruyor. Şu adresi kendi sekmesinde açıp oradan gönder: $1"
+  },
   "errPermission": {
     "message": "Vardiya'ya bağlanma izni verilmedi."
   },

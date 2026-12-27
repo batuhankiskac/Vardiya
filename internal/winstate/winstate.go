@@ -62,11 +62,12 @@ func (s State) Fit(screens []Rect) (fitted State, posOK bool) {
 	cx, cy := s.X+s.Width/2, s.Y+20
 	for _, r := range screens {
 		if cx >= r.X && cx < r.X+r.Width && cy >= r.Y && cy < r.Y+r.Height {
+			// Cut to the screen, it starts at its edge, else it hangs over the other.
 			if fitted.Width > r.Width {
-				fitted.Width = r.Width
+				fitted.Width, fitted.X = r.Width, r.X
 			}
 			if fitted.Height > r.Height {
-				fitted.Height = r.Height
+				fitted.Height, fitted.Y = r.Height, r.Y
 			}
 			return fitted, true
 		}

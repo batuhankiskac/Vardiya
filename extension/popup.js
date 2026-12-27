@@ -7,6 +7,12 @@ const msg = (key, ...args) => api.i18n.getMessage(key, args);
 
 /** Runs in the page: its address and its HTML without what the app does not read or the user typed. */
 function pageHTML() {
+  // A Greenhouse posting set into the employer's page: this page has no access to
+  // the frame. Without a text of its own there is nothing to send.
+  const frame = [...document.querySelectorAll("iframe[src]")].find((f) => /\/embed\/job_app\?/.test(f.src))?.src;
+  const own = (document.querySelector("main") ?? document.body).innerText.length > 1500
+    || [...document.querySelectorAll("script[type='application/ld+json']")].some((s) => /JobPosting/.test(s.textContent));
+  if (frame && !own) return { frame };
   const root = document.documentElement.cloneNode(true);
   const drop = "script:not([type='application/ld+json']), style, link, svg, canvas, iframe, video, audio, img, textarea, select,"
     + " input:not([name='__VIEWSTATE']), [contenteditable]:not([contenteditable='false']), [role='textbox']";
@@ -33,7 +39,12 @@ async function send(tab) {
     } catch {
       throw new Error(msg("errPage"));
     }
+    if (page.frame) throw new Error(msg("errFrame", page.frame));
     const { token } = await api.storage.local.get("token");
+    if (!/^[\x21-\x7e]+$/.test(token)) { // some other text was pasted; fetch would not send it
+      show(true);
+      throw new Error(msg("errToken"));
+    }
     let res;
     try {
       res = await fetch(APP, {

@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"golang.org/x/text/encoding/charmap"
 	"io"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -50,6 +51,11 @@ func Extract(ctx context.Context, name string, data []byte) (text, method string
 	case ext == ".pdf" || bytes.HasPrefix(data, []byte("%PDF")):
 		t, m, err := pdftext.Extract(ctx, data)
 		if err != nil {
+			var known *i18n.Error
+			if !errors.As(err, &known) && ctx.Err() == nil { // English words of the reader
+				slog.Warn("cv pdf", "err", err)
+				err = i18n.NewError("doctext.pdfIsDamaged")
+			}
 			return "", m, fmt.Errorf(i18n.L("doctext.couldNotReadThePdf"), err)
 		}
 		return clean(t), m, nil
@@ -71,6 +77,9 @@ func Extract(ctx context.Context, name string, data []byte) (text, method string
 // footers last (CVs often keep the name and contact line there): paragraphs become lines,
 // tabs and breaks are kept, table cells are separated by tabs.
 func Docx(data []byte) (string, error) {
+	if bytes.HasPrefix(data, []byte("\xD0\xCF\x11\xE0")) { // Word wraps a file with a password in the old format
+		return "", i18n.NewError("doctext.docxIsProtected")
+	}
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
 		return "", i18n.NewError("doctext.couldNotOpenTheDocx")
