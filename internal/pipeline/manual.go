@@ -44,7 +44,26 @@ func (p *Pipeline) AddByURL(ctx context.Context, f *webfetch.Fetcher, rawURL str
 	if err != nil {
 		return res, err
 	}
-	res.FromLD = fromLD
+	return p.addManual(ctx, pageURL, raw, org, fromLD)
+}
+
+// AddPage is AddByURL for a page the user has open in the browser and sent to
+// the app: html is what the browser shows, so nothing is downloaded.
+func (p *Pipeline) AddPage(ctx context.Context, rawURL, html string) (AddResult, error) {
+	pageURL, ok := webfetch.ValidHTTPURL(rawURL)
+	if !ok {
+		return AddResult{}, i18n.NewError("pipeline.enterAValidHttpS")
+	}
+	raw, org, fromLD, err := rawJobFromPage(pageURL, html)
+	if err != nil {
+		return AddResult{}, err
+	}
+	return p.addManual(ctx, pageURL, raw, org, fromLD)
+}
+
+// addManual stores a job the user added by hand and queues its extraction.
+func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.RawJob, org string, fromLD bool) (AddResult, error) {
+	res := AddResult{FromLD: fromLD}
 	raw.SourceID = pageURL // one manual job per URL
 	if org == "" {
 		if u, err := url.Parse(pageURL); err == nil {
@@ -108,8 +127,13 @@ func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw 
 	case err != nil:
 		return raw, "", false, err
 	}
-	meta, text := webfetch.ReadableText(pg.HTML)
-	if jps := webfetch.ParseJobPostings(pg.HTML); len(jps) > 0 {
+	return rawJobFromPage(pageURL, pg.HTML)
+}
+
+// rawJobFromPage reads the posting out of a page's HTML.
+func rawJobFromPage(pageURL, html string) (raw sources.RawJob, org string, fromLD bool, err error) {
+	meta, text := webfetch.ReadableText(html)
+	if jps := webfetch.ParseJobPostings(html); len(jps) > 0 {
 		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true, nil
 	}
 	title := contract.FirstNonEmpty(meta.H1, meta.Title)
