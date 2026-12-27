@@ -1,5 +1,9 @@
 // Words shared across screens. Add here only what is truly generic; screen text goes in its own namespace.
 export default {
+  sortBy: "Sıralama",
+  whichJobs: "Hangi ilanlar",
+  kind: "Tür",
+  remindMe: "Ne zaman hatırlatılsın",
   add: "Ekle",
   apply: "Uygula",
   cancel: "Vazgeç",

@@ -58,7 +58,7 @@ export function AddDialog({ open, onClose, onAdded, onLate }: { open: boolean; o
         <div className="space-y-1.5">
           <label className="text-[12px] text-muted">{t("programs.add.urlLabel")}</label>
           <div className="flex gap-2">
-            <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youthall.com/tr/yetenek-programlari/…" className="flex-1" />
+            <Input aria-label={t("programs.add.urlLabel")} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.youthall.com/tr/yetenek-programlari/…" className="flex-1" />
             <Button variant="primary" disabled={busy || !url.trim()} onClick={() => run(() => ProgramsService.AddFromURL(url))}>
               {t("common.add")}
             </Button>
@@ -69,7 +69,7 @@ export function AddDialog({ open, onClose, onAdded, onLate }: { open: boolean; o
           <Input value={company} onChange={(e) => setCompany(e.target.value)} placeholder={t("programs.add.company")} />
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("programs.add.name")} />
           <div className="flex gap-2">
-            <Select className="flex-1" value={type} onValueChange={setType} options={typeOptions} />
+            <Select aria-label={t("common.kind")} className="flex-1" value={type} onValueChange={setType} options={typeOptions} />
             <Select className="flex-1" value={month} onValueChange={setMonth} options={monthOptions} title={t("programs.add.typicalMonth")} />
           </div>
           <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder={t("programs.add.officialPage")} />

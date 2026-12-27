@@ -16,6 +16,7 @@ export function LanguageSetting() {
         <div className="text-[12px] text-subtle">{t("settings.language.dataNote")}</div>
       </div>
       <Select
+        aria-label={t("settings.language.label")}
         className="w-[200px] shrink-0"
         value={locale}
         onValueChange={(v) => setLocale(v as Locale)}

@@ -173,7 +173,14 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
                       <Trash2 size={12} />
                     </Button>
                   </div>
-                  <TextArea rows={2} value={d.text} onChange={(e) => setText(i, e.target.value)} />
+                  <TextArea
+                    rows={2}
+                    aria-label={`${bv?.item ?? ""} ${d.factId}`.trim()}
+                    value={d.text}
+                    onChange={(e) => setText(i, e.target.value)}
+                    // An empty text is stored as the profile's: show what the CV says.
+                    onBlur={() => !d.text.trim() && master && setText(i, master)}
+                  />
                   <Flags flags={flags} />
                   {changed && (
                     <details className="mt-1.5">
@@ -193,6 +200,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
           {addable.length > 0 && (
             <div className="flex items-center gap-2 pt-1">
               <select
+                aria-label={t("applications.cv.addFromProfile")}
                 className="h-7 min-w-0 flex-1 rounded-sm border border-grid-strong/70 bg-field px-2 text-[13px] focus:border-lacivert"
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}

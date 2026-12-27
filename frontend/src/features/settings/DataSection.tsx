@@ -184,6 +184,7 @@ export function DataSection() {
           }
         >
           <Select
+            aria-label={t("settings.data.auto")}
             className="w-[120px]"
             value={String(auto?.hours ?? 0)}
             disabled={busy !== ""}
@@ -262,9 +263,7 @@ export function DataSection() {
         {resetStep === 2 && (
           <div className="text-[13px]">
             <p>{tRich("settings.data.typeToConfirm", { word: <span className="font-semibold">{resetWord}</span> })}</p>
-            <Input
-              className="mt-2"
-              autoFocus
+            <Input aria-label={resetWord} className="mt-2" autoFocus
               value={resetText}
               onChange={(e) => setResetText(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && resetText === resetWord && doReset()}

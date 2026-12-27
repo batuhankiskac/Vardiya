@@ -54,13 +54,13 @@ export function SourceConfigDialog({ source, onClose, onSaved }: Props) {
         </p>
         <div>
           <div className="mb-1 font-semibold">{t("sources.config.keywords")}</div>
-          <textarea className={areaClass} rows={6} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder={t("sources.config.keywordsPlaceholder")} />
+          <textarea className={areaClass} aria-label={t("sources.config.keywords")} rows={6} value={keywords} onChange={(e) => setKeywords(e.target.value)} placeholder={t("sources.config.keywordsPlaceholder")} />
           <div className="mt-1 text-[12px] text-subtle">{t("sources.config.keywordsHint")}</div>
         </div>
         {q && (
           <div>
             <div className="mb-1 font-semibold">{q.title}</div>
-            <textarea className={areaClass} rows={4} value={queries} onChange={(e) => setQueries(e.target.value)} />
+            <textarea className={areaClass} aria-label={q.title} rows={4} value={queries} onChange={(e) => setQueries(e.target.value)} />
             <div className="mt-1 text-[12px] text-subtle">{t("sources.config.queriesHint", { hint: q.hint })}</div>
           </div>
         )}

@@ -28,6 +28,7 @@ export function ListToolbar({ filtersOpen, onToggleFilters, noFilters, loading, 
         {tRich("inbox.page.count", { count: <span className="font-semibold text-ink">{fmtNumber(total)}</span> }, total)}
       </span>
       <Select
+        aria-label={t("common.sortBy")}
         className="w-[150px]"
         value={sort || "newest"}
         onValueChange={onSort}

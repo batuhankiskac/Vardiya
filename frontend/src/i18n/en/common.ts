@@ -2,6 +2,10 @@ import type { Messages } from "../types";
 import type trCommon from "../tr/common";
 
 export default {
+  sortBy: "Sort by",
+  whichJobs: "Which jobs",
+  kind: "Type",
+  remindMe: "When to remind",
   add: "Add",
   apply: "Apply",
   cancel: "Cancel",

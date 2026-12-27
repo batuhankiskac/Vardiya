@@ -41,7 +41,7 @@ interface Props {
 }
 
 /** Subscribes to generation progress of one job. */
-function useApplyProgress(jobId: number): ApplyProgressData | null {
+function useApplyProgress(jobId: number): [ApplyProgressData | null, () => void] {
   const [p, setP] = useState<ApplyProgressData | null>(null);
   useEffect(() => {
     const off = Events.On(ApplyProgress, (ev) => {
@@ -50,7 +50,7 @@ function useApplyProgress(jobId: number): ApplyProgressData | null {
     });
     return off;
   }, [jobId]);
-  return p;
+  return [p, useCallback(() => setP(null), [])];
 }
 
 /** Generations and rewrites in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
@@ -71,6 +71,8 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   // package.
   const pendingSaves = useRef<Map<string, () => Promise<unknown>>>(new Map());
   const [busy, setBusy] = useState(false);
+  // The section being rewritten takes no edits: the result replaces its text.
+  const [rewriting, setRewriting] = useState<Section | "all" | null>(null);
   const shown = useRef(jobId);
   shown.current = jobId;
   const gone = useRef(false);
@@ -83,7 +85,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   const [lang, setLang] = useState("");
   const [note, setNote] = useState("");
   const [dialog, setDialog] = useState<"interview" | "company" | null>(null);
-  const progress = useApplyProgress(jobId);
+  const [progress, clearProgress] = useApplyProgress(jobId);
 
   // Leaving the screen (or switching jobs) within the autosave delay must not drop the last edit.
   useEffect(
@@ -100,6 +102,8 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
     setError("");
     setMsg("");
     setBusy(false);
+    setRewriting(null);
+    clearProgress();
     // A generation started before the screen was left is still running: show it.
     const running = generating.get(jobId);
     if (running) run(running.promise, running.part);
@@ -143,6 +147,8 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   const run = (p: Promise<apply.View | null>, regenerated?: Section | "all") => {
     const here = () => shown.current === jobId; // the screen may show another job by then
     setBusy(true);
+    setRewriting(regenerated ?? null);
+    clearProgress(); // the last stage of an earlier run
     setError("");
     setMsg("");
     p.then((v) => {
@@ -151,7 +157,11 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
       onChanged();
     })
       .catch((e) => here() && setError(errText(e)))
-      .finally(() => here() && setBusy(false));
+      .finally(() => {
+        if (!here()) return;
+        setBusy(false);
+        setRewriting(null);
+      });
   };
 
   /** Runs a model call that must survive leaving the screen. */
@@ -179,6 +189,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
 
   const savePDF = () => {
     setBusy(true);
+    clearProgress();
     setError("");
     flush()
       .then(() => ApplyService.SavePDF(jobId))
@@ -421,13 +432,19 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
       )}
       <div className="flex min-h-0 flex-1">
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "cv" ? "flex" : "hidden")}>
-          <CvTab key={"cv" + epochs.cv} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
+          <fieldset className="contents" disabled={rewriting === "cv" || rewriting === "all"}>
+            <CvTab key={"cv" + epochs.cv} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
+          </fieldset>
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
-          <LetterTab noProvider={noProvider} key={"l" + epochs.letter} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
+          <fieldset className="contents" disabled={rewriting === "letter" || rewriting === "all"}>
+            <LetterTab noProvider={noProvider} key={"l" + epochs.letter} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
+          </fieldset>
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
-          <AnswersTab noProvider={noProvider} key={"a" + epochs.answers} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
+          <fieldset className="contents" disabled={rewriting === "answers" || rewriting === "all"}>
+            <AnswersTab noProvider={noProvider} key={"a" + epochs.answers} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
+          </fieldset>
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />

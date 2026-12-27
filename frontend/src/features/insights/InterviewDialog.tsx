@@ -137,6 +137,10 @@ function Outline({ q, facts }: { q: interview.Question; facts: Record<string, st
   );
 }
 
+/** Feedback calls in progress by job and question, and the cards on screen: closing the dialog must not lose a paid call. */
+const reviewing = new Map<string, Promise<interview.Prep | null>>();
+const shownCards = new Set<string>();
+
 function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: Record<string, string>; jobId: number; q: interview.Question; facts: Record<string, string | undefined>; practice: boolean; onPrep: (p: interview.Prep) => void }) {
   const t = useT();
   const [text, setText] = useState(drafts[q.id] ?? q.answer);
@@ -166,6 +170,22 @@ function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: R
       .finally(() => setBusy(""));
   };
 
+  const card = `${jobId}:${q.id}`;
+  useEffect(() => {
+    shownCards.add(card);
+    const running = reviewing.get(card);
+    if (running) run("fb", running);
+    return () => void shownCards.delete(card);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card]);
+  const review = () => {
+    if (reviewing.has(card)) return;
+    const p = Promise.resolve(InsightsService.InterviewFeedback(jobId, q.id)).finally(() => reviewing.delete(card));
+    p.catch((e) => !shownCards.has(card) && toast(t("insights.interview.feedback") + ": " + errText(e), "error"));
+    reviewing.set(card, p);
+    run("fb", p);
+  };
+
   return (
     <li className="space-y-2 border-t border-grid pt-3">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -183,13 +203,13 @@ function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: R
         </Button>
       )}
       <div>
-        <TextArea rows={3} maxLength={4000} value={text} placeholder={t("insights.interview.answerPlaceholder")} onChange={(e) => setText(e.target.value)} />
+        <TextArea rows={3} maxLength={4000} aria-label={q.text} value={text} placeholder={t("insights.interview.answerPlaceholder")} onChange={(e) => setText(e.target.value)} />
         <div className="mt-1.5 flex items-center gap-2">
           <Button size="sm" variant="outline" disabled={!!busy || !dirty} onClick={() => run("save", InsightsService.SaveInterviewAnswer(jobId, q.id, text))}>
             {busy === "save" && <Loader2 size={12} className="animate-spin" />}
             {t("common.save")}
           </Button>
-          <Button size="sm" variant="outline" disabled={!!busy || dirty || !q.answer} onClick={() => run("fb", InsightsService.InterviewFeedback(jobId, q.id))} title={t("insights.interview.feedbackTitle")}>
+          <Button size="sm" variant="outline" disabled={!!busy || dirty || !q.answer} onClick={review} title={t("insights.interview.feedbackTitle")}>
             {busy === "fb" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
             {t("insights.interview.feedback")}
           </Button>
@@ -385,11 +405,14 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
               </Button>
             </div>
             <p className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-[12px] text-warning">{prep.disclaimer}</p>
+            {/* New questions replace these: no answers meanwhile. */}
+            <fieldset className="contents" disabled={busy}>
             <ul className={cn("space-y-3", busy && "opacity-60")}>
               {questions.map((q) => (
                 <QuestionCard key={q.id} jobId={jobId} q={q} facts={prep.facts ?? {}} practice={practice} onPrep={setPrep} drafts={drafts.current} />
               ))}
             </ul>
+            </fieldset>
             <AskSection ask={ask} />
           </>
         )}

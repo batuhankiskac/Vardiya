@@ -171,6 +171,7 @@ export default {
     tech: "Tools and technologies (comma separated)",
   },
   skills: {
+    levelOf: "level",
     title: "Skills",
     hint: "Set the level yourself; matching does not change it. Aliases catch other spellings in a job post (e.g. Postgres, PostgreSQL).",
     groupName: "Group name (Languages, Tools…)",

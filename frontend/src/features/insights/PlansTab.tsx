@@ -73,6 +73,7 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
             {(w.tasks ?? []).map((task) => (
               <li key={task.id} className="flex items-start gap-2 text-[13px]">
                 <input
+                  aria-labelledby={"task-" + task.id}
                   type="checkbox"
                   className="mt-0.5"
                   checked={done.has(task.id)}
@@ -81,7 +82,7 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
                   onChange={(e) => !busy && onToggle(task.id, e.target.checked)}
                   title={plan.saved ? "" : t("insights.plans.saveToTrack")}
                 />
-                <span className={cn("selectable", done.has(task.id) && "text-subtle line-through")}>{task.text}</span>
+                <span id={"task-" + task.id} className={cn("selectable", done.has(task.id) && "text-subtle line-through")}>{task.text}</span>
               </li>
             ))}
           </ul>

@@ -101,6 +101,7 @@ export function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void 
       <div className="text-[13px] font-semibold">{cliPresets.length > 0 ? t("onboarding.provider.orAddKey") : t("onboarding.provider.addKey")}</div>
       <p className="mb-2 text-[12px] text-muted">{t("onboarding.provider.keyNote")}</p>
       <Select
+        aria-label={t("settings.providers.pickKind")}
         className="w-[280px]"
         value={adding}
         onValueChange={setAdding}

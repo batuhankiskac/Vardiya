@@ -78,15 +78,16 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
         <p className="text-muted">{t("sources.add.intro")}</p>
         <div className="grid grid-cols-[110px_1fr] items-center gap-x-3 gap-y-2">
           <label>{t("sources.add.name")}</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("sources.add.namePlaceholder")} />
+          <Input aria-label={t("sources.add.name")} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("sources.add.namePlaceholder")} />
           <label>ATS</label>
-          <Select value={ats} onValueChange={setAts} options={addableATS.map((a) => ({ value: a.value, label: a.label }))} />
+          <Select aria-label="ATS" value={ats} onValueChange={setAts} options={addableATS.map((a) => ({ value: a.value, label: a.label }))} />
           <label>{t("sources.add.board")}</label>
-          <Input value={board} onChange={(e) => setBoard(e.target.value)} placeholder={t("sources.add.boardPlaceholder")} spellCheck={false} />
+          <Input aria-label={t("sources.add.board")} value={board} onChange={(e) => setBoard(e.target.value)} placeholder={t("sources.add.boardPlaceholder")} spellCheck={false} />
           {ats === "lever" && (
             <>
               <label>{t("sources.add.region")}</label>
               <Select
+                aria-label={t("sources.add.region")}
                 value={region}
                 onValueChange={setRegion}
                 options={[

@@ -126,6 +126,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
         <Section title={t("inbox.filter.view")}>
           <div className="px-1.5 pb-1">
             <Select
+              aria-label={t("inbox.filter.view")}
               value={stateValue}
               onValueChange={(v) => onChange({ ...filter, states: v ? [v as model.UserState] : [] } as model.JobFilter)}
               options={[

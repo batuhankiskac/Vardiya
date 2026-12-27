@@ -127,7 +127,7 @@ export function SalaryTab({ active, onOpenJob, onOpenInbox }: Props) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Select className="w-[230px]" value={scope} onValueChange={setScope} options={scopes} />
+        <Select aria-label={t("common.whichJobs")} className="w-[230px]" value={scope} onValueChange={setScope} options={scopes} />
         <span className="text-[12px] text-subtle">{t("insights.salary.note")}</span>
       </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Wand2 } from "lucide-react";
 import { ApplyService, ProfileService, type SaveResult, profile } from "../../lib/api";
 import type { StrengthenProposal } from "../../../bindings/github.com/batuhankiskac/vardiya/services";
@@ -81,7 +81,18 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
       .finally(() => setBusy(false));
   };
 
+  const answersOf = (id: string) => JSON.stringify([questions.find((b) => b.id === id)?.questions, answers[id]]);
+  const askedWith = useRef(new Map<string, string>()); // bullet -> the answers its suggestion was written from
+
   const propose = () => {
+    // A wording the user edited stays while its answers do.
+    const edited = proposals.filter((p) => texts[p.bulletId] !== p.text && askedWith.current.get(p.bulletId) === answersOf(p.bulletId));
+    if (edited.length > 0 && questions.every((b) => askedWith.current.get(b.id) === answersOf(b.id))) {
+      setError("");
+      setStep("review");
+      return;
+    }
+    const sent = new Map(questions.map((b) => [b.id, answersOf(b.id)]));
     setBusy(true);
     setError("");
     const payload = questions.map((b) => ({
@@ -90,10 +101,12 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
     })) as profile.BulletAnswers[];
     ProfileService.StrengthenPropose(payload)
       .then((r) => {
-        const list = r ?? [];
+        const kept = new Map(edited.map((p) => [p.bulletId, p]));
+        const list = [...(r ?? []).filter((p) => !kept.has(p.bulletId)), ...edited];
+        askedWith.current = sent;
         setProposals(list);
-        setTexts(Object.fromEntries(list.map((p) => [p.bulletId, p.text])));
-        setAccepted(new Set(list.filter((p) => !(p.flags ?? []).some((f) => f.severity === "error")).map((p) => p.bulletId)));
+        setTexts(Object.fromEntries(list.map((p) => [p.bulletId, kept.has(p.bulletId) ? texts[p.bulletId] : p.text])));
+        setAccepted(new Set(list.filter((p) => (kept.has(p.bulletId) ? accepted.has(p.bulletId) : !(p.flags ?? []).some((f) => f.severity === "error"))).map((p) => p.bulletId)));
         setStep("review");
       })
       .catch((e) => setError(errText(e)))
@@ -241,7 +254,7 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
                   {p.item}
                 </label>
                 <p className="selectable mb-1 text-[13px] text-risk line-through">{p.old}</p>
-                <TextArea rows={2} value={texts[p.bulletId] ?? ""} onChange={(e) => setTexts({ ...texts, [p.bulletId]: e.target.value })} />
+                <TextArea rows={2} aria-label={p.item} value={texts[p.bulletId] ?? ""} onChange={(e) => setTexts({ ...texts, [p.bulletId]: e.target.value })} />
                 <Flags flags={p.flags} />
                 <p className="selectable mt-1 text-[12px] text-subtle">{t("profile.strengthen.evidence", { text: p.evidence })}</p>
               </div>

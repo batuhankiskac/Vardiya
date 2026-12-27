@@ -8,6 +8,7 @@ export default {
     dataNote: "İlanlar, profilin ve üretilen CV'ler çevrilmez; tepsi menüsü ve bildirimler de bu dili kullanır.",
   },
   routes: {
+    provider: "sağlayıcı",
     title: "Görev yönlendirme",
     hint: "Her iş türü için hangi sağlayıcının ve modelin kullanılacağını seç. Toplu işler çok sayıda ve ucuz olmalı; kaliteli işler az ve önemlidir.",
     bulk: "Toplu işler",

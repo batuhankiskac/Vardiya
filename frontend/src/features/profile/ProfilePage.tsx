@@ -370,7 +370,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
             <p className="text-[12px] text-muted">
               {tRich("profile.page.yamlHint", { file: <code>profile.yaml</code> })}
             </p>
-            <TextArea className="h-[60vh] font-mono text-[12px] leading-relaxed" value={yamlText} spellCheck={false} onChange={(e) => onYaml(e.target.value)} />
+            <TextArea aria-label="profile.yaml" className="h-[60vh] font-mono text-[12px] leading-relaxed" value={yamlText} spellCheck={false} onChange={(e) => onYaml(e.target.value)} />
             {yamlCheck?.error && (
               <div className="selectable flex items-start gap-1.5 text-[13px] text-risk">
                 <AlertCircle size={13} className="mt-0.5 shrink-0" />

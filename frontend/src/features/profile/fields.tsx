@@ -47,6 +47,12 @@ export function TagsInput({ value, onChange, placeholder }: { value: string[] | 
         const next = splitTags(e.target.value);
         if (next.join(", ") !== joined) onChange(next);
       }}
+      onKeyDown={(e) => {
+        // Enter ends an entry like the comma does.
+        if (e.key !== "Enter" || e.nativeEvent.isComposing || !text.trim() || text.trimEnd().endsWith(",")) return;
+        e.preventDefault();
+        setText(text.trimEnd() + ", ");
+      }}
       onBlur={() => setText(joined)}
     />
   );

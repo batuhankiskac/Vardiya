@@ -65,9 +65,10 @@ export function SkillsTab({ active, onPlan, onOpenInbox }: Props) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Select className="w-[230px]" value={scope} onValueChange={setScope} options={scopes} />
+        <Select aria-label={t("common.whichJobs")} className="w-[230px]" value={scope} onValueChange={setScope} options={scopes} />
         {scope === "top" && (
           <Select
+            aria-label={t("common.whichJobs")}
             className="w-[110px]"
             value={String(topN)}
             onValueChange={(v) => setTopN(Number(v))}

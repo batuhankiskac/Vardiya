@@ -10,6 +10,7 @@ export default {
     dataNote: "Job postings, your profile and generated CVs are not translated; the tray menu and notifications use this language too.",
   },
   routes: {
+    provider: "provider",
     title: "Task routing",
     hint: "Choose which provider and model handles each kind of task. Bulk tasks are many and should be cheap; quality tasks are few and matter.",
     bulk: "Bulk tasks",

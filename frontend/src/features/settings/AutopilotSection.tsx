@@ -14,6 +14,7 @@ function Num({ label, hint, value, min, max, onChange }: { label: string; hint: 
         <div className="text-[12px] text-subtle">{hint}</div>
       </div>
       <Input
+        aria-label={label}
         type="number"
         className="w-[90px] shrink-0 text-right"
         min={min}

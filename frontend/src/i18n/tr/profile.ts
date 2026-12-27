@@ -169,6 +169,7 @@ export default {
     tech: "Araçlar ve teknolojiler (virgülle)",
   },
   skills: {
+    levelOf: "seviye",
     title: "Beceriler",
     hint: "Seviyeyi kendin belirle; eşleştirme bu seviyeyi değiştirmez. Takma adlar ilandaki farklı yazımları yakalar (örn. Postgres, PostgreSQL).",
     groupName: "Grup adı (Diller, Araçlar…)",

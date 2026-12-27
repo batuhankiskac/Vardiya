@@ -85,6 +85,9 @@ interface ReviewProps {
   listClassName?: string;
 }
 
+/** What was ticked in a proposal: it outlives the dialog, as the proposal does. */
+const picks = new WeakMap<profile.ImportProposal, Set<string>>();
+
 /**
  * Review of a CV import proposal: grouped changes, "zaten var" ones
  * unticked, and one button that applies the ticked ones and saves the
@@ -95,7 +98,7 @@ export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const changes = proposal.changes ?? [];
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(changes.filter((c) => !c.duplicate).map((c) => c.key)));
+  const [picked, setPicked] = useState<Set<string>>(() => picks.get(proposal) ?? new Set(changes.filter((c) => !c.duplicate).map((c) => c.key)));
 
   const grouped = useMemo(() => {
     const by = new Map<string, profile.ImportChange[]>();
@@ -158,6 +161,7 @@ export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabe
                       if (e.target.checked) n.add(c.key);
                       else n.delete(c.key);
                       setPicked(n);
+                      picks.set(proposal, n);
                     }}
                   />
                   <span className="min-w-0 flex-1 text-[13px]">

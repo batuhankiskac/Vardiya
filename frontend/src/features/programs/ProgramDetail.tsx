@@ -135,7 +135,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
             <h3 className="mb-1 text-[15px] font-bold">{t("programs.detail.tracking")}</h3>
             {it.tracking.tracked ? (
               <>
-                <Select value={lead} onValueChange={setLead} options={leadOptions} />
+                <Select aria-label={t("common.remindMe")} value={lead} onValueChange={setLead} options={leadOptions} />
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => ProgramsService.Track(p.id, Number(lead)), t("programs.detail.reminderUpdated"))}>
                     {t("programs.detail.update")}
@@ -156,7 +156,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
               </>
             ) : (
               <>
-                <Select value={lead} onValueChange={setLead} options={leadOptions} />
+                <Select aria-label={t("common.remindMe")} value={lead} onValueChange={setLead} options={leadOptions} />
                 <Button size="sm" variant="primary" disabled={busy} onClick={() => run(() => ProgramsService.Track(p.id, Number(lead)), t("programs.detail.nowTracking"))}>
                   <Bell size={13} /> {t("programs.detail.track")}
                 </Button>

@@ -7,6 +7,7 @@ import { TextArea } from "../profile/fields";
 import { CopyButton } from "../../components/CopyButton";
 import { tRich, useT } from "../../i18n";
 import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
 import { Flags } from "./shared";
 
 interface Props {
@@ -36,6 +37,13 @@ export function ExportTab({ jobId, view }: Props) {
     setVariant(null);
   }, [cv]);
 
+  // A call that fails after the screen was left is still told.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
+
   const ifCurrent = <T,>(set: (v: T) => void) => {
     const at = version.current;
     return (v: T) => {
@@ -47,7 +55,7 @@ export function ExportTab({ jobId, view }: Props) {
     setBusy((b) => [...b, key]);
     setError("");
     p.then(set)
-      .catch((e) => setError(errText(e)))
+      .catch((e) => (gone.current ? toast(errText(e), "error") : setError(errText(e))))
       .finally(() => setBusy((b) => b.filter((k) => k !== key)));
   };
 

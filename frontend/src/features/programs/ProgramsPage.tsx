@@ -83,7 +83,7 @@ export function ProgramsPage({ active }: { active: boolean }) {
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-grid bg-paper px-6 py-1.5">
-          <Select className="w-[160px]" value={type} onValueChange={setType} options={typeOptions} />
+          <Select aria-label={t("common.kind")} className="w-[160px]" value={type} onValueChange={setType} options={typeOptions} />
           <Checkbox checked={eligibleOnly} onChange={setEligibleOnly} label={t("programs.filter.eligible")} />
           <Checkbox checked={trackedOnly} onChange={setTrackedOnly} label={t("programs.filter.tracked")} />
           {view === "timeline" && (

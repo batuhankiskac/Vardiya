@@ -88,6 +88,7 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
         {error && <div className="text-[12px] text-danger">{error}</div>}
       </div>
       <Select
+        aria-label={`${title}: ${t("settings.routes.provider")}`}
         value={providerId}
         onValueChange={(id) => {
           setError("");
@@ -96,7 +97,7 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
         }}
         options={[{ value: "", label: t("settings.routes.none") }, ...providers.map((p) => ({ value: p.id, label: p.name }))]}
       />
-      <Input value={modelName} onChange={(e) => { setError(""); setModelName(e.target.value); }} placeholder={t("settings.routes.model")} spellCheck={false} />
+      <Input aria-label={`${title}: ${t("settings.routes.model")}`} value={modelName} onChange={(e) => { setError(""); setModelName(e.target.value); }} placeholder={t("settings.routes.model")} spellCheck={false} />
       <Button
         variant={dirty ? "primary" : "outline"}
         disabled={!dirty}
@@ -271,6 +272,7 @@ export function SettingsPage({ active }: { active: boolean }) {
 
             <div className="mt-3 flex items-center gap-2">
               <Select
+                aria-label={t("settings.providers.pickKind")}
                 className="w-[260px]"
                 value={pickPreset}
                 onValueChange={setPickPreset}

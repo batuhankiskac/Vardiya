@@ -75,8 +75,7 @@ export function AddUrlDialog({ open, onClose, onAdded, onLate }: Props) {
           <p className="text-[12px] text-muted">
             {t("inbox.addUrl.hint")}
           </p>
-          <Input
-            autoFocus
+          <Input aria-label={t("inbox.addUrl.hint")} autoFocus
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submit()}

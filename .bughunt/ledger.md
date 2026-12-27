@@ -1119,6 +1119,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 42 | fixes of round 41, digest and mail, backup, web pages and robots.txt, CLI providers, embeddings, Hacker News | 19 | 19 | 0 | 1 high, 9 medium | 3 reviewers + main |
 | 43 | fixes of round 42, settings with a provider, backup/time/queue, keyboard and small windows | 29 | 29 | 0 | 3 high, 13 medium | 4 reviewers + main |
 | 44 | fixes of round 43, applications and grounding, sources and response mails | 24 | 24 | 0 | 3 high, 15 medium | 3 reviewers + main |
+| 45 | fixes of round 44, pay texts and insights, UI with slow, failing and AI answers | 24 | 24 | 0 | 5 high, 12 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1155,6 +1156,14 @@ Round 44, fixed (tests: `zz_bughunt_r44*_test.go` in pipeline, autopilot, store,
 - Reported but not true as such: "Istanbul Street, Berlin, Germany" passes a TR filter. It does, but through the first place name found (old, rare); the test of the report used a source without an adapter and proved nothing.
 - No finding: 100 response mails besides EM-90, 85 role titles, 1,500 profile round trips, Typst special characters.
 - Open, low: a tab inside a bullet printed without a space; "Savannah, Georgia, USA" gets the country GE.
+
+Round 45, fixed (tests: `zz_bughunt_r45*_test.go` in salary, webfetch, insights, pipeline, emailimport, collect, apply; `e2e/answers.spec.ts` with a fake provider in `e2e/provider.ts`):
+- SA-45 "35-40.000 TL" shares the thousands; "Band 6 - £37,338" is no range; "€400" is an allowance per month; "asgari ücret + 5.000 TL" is the sum; "nöbet başı" is pay per piece; net is kept beside a gross amount. Migration 1245 reads the pay again.
+- WF-45 only the first address of a site was dialed; IN-45 insights did not know "Kadıköy / İstanbul"; week buckets in local time; closing reminder across a clock change; JSON-LD "Full-time".
+- Regressions of round 44: a page sent for a mail job was dropped under another title; migration 1244 cleared right levels (now `collect.ReadTitlesAgainOnce`, by the classifier itself); "Stajını Yapacak", "Accounting, Co-op"; months in Turkish lists; "in half", "twice as many"; "euro" supported "European"; "on iki buçuk" was 2.5; "teklif aşaması" hid an invitation.
+- FE-45 Enter in list fields; text typed in a section while it is rewritten; unticked import changes and edited bullet wordings kept; an emptied CV bullet shows the text the CV uses; running interview feedback survives closing; no progress of an earlier run; names for fields without a label.
+- Pattern: a fix by a wider pattern (LIKE, prefix, containment) needs control rows from the old behaviour, not only the reported case.
+- Not covered: provider errors in the Turkish UI, a systematic run with slow backend calls.
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).

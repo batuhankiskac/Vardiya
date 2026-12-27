@@ -219,6 +219,7 @@ export function SkillsSection({ p, set }: SectionProps) {
                 <div key={s.id || `ns-${si}`} className="flex flex-wrap items-center gap-2">
                   <Input className="w-[160px]" value={s.name} placeholder={t("profile.skills.skill")} onChange={(e) => set((d) => void (d.skills![gi].items![si].name = e.target.value))} />
                   <Select
+                    aria-label={`${s.name}: ${t("profile.skills.levelOf")}`}
                     className="w-[130px]"
                     value={s.level}
                     onValueChange={(v) => set((d) => void (d.skills![gi].items![si].level = v))}
