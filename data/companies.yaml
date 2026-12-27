@@ -1,7 +1,7 @@
 # Curated company -> ATS board list, embedded into the binary.
 #
 # Rule: only boards checked live (HTTP 200 with real postings) are listed.
-# Every entry below was verified on 2026-12-16 against the public endpoint of
+# Unless a comment gives a later date, every entry was verified on 2026-12-16 against the public endpoint of
 # its ATS; the comment after each entry records what the check returned
 # (total postings / postings located in Turkey). Re-verify before adding;
 # never guess a slug (e.g. Greenhouse "insider" is Business Insider, not
@@ -102,6 +102,55 @@ companies:
     countries: [TR]
     note: "Yemeksepeti'nin ana şirketi; yalnız Türkiye ilanları (?country=tr). Doğrulama: 13 Türkiye ilanı."
     website: https://jobs.smartrecruiters.com/DeliveryHero
+  # --- Outside tech: hotels, retail, security, industry, laboratories (verified 2026-12-27) ---
+  - slug: accor
+    name: Accor (Türkiye)
+    ats: smartrecruiters
+    board: AccorHotel
+    country: FR
+    countries: [TR]
+    note: "Otelcilik (Novotel, Mercure, ibis, Swissôtel ...): mutfak, ön büro, kat hizmetleri, satış. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 63 Türkiye ilanı."
+    website: https://jobs.smartrecruiters.com/AccorHotel
+  - slug: hm
+    name: H&M (Türkiye)
+    ats: smartrecruiters
+    board: HMGroup
+    country: SE
+    countries: [TR]
+    note: "Perakende mağazaları. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 6 Türkiye ilanı."
+    website: https://jobs.smartrecruiters.com/HMGroup
+  - slug: securitas
+    name: Securitas (Türkiye)
+    ats: smartrecruiters
+    board: Securitas
+    country: SE
+    countries: [TR]
+    note: "Güvenlik hizmetleri: saha, satış, destek. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 9 Türkiye ilanı."
+    website: https://jobs.smartrecruiters.com/Securitas
+  - slug: bosch
+    name: Bosch (Türkiye)
+    ats: smartrecruiters
+    board: BoschGroup
+    country: DE
+    countries: [TR]
+    note: "Üretim, kalite, lojistik, satış (Manisa, Bursa, İstanbul). Yalnız Türkiye ilanları (?country=tr). Doğrulama: 41 Türkiye ilanı."
+    website: https://jobs.smartrecruiters.com/BoschGroup
+  - slug: eurofins
+    name: Eurofins (Türkiye)
+    ats: smartrecruiters
+    board: Eurofins
+    country: LU
+    countries: [TR]
+    note: "Laboratuvar ve analiz; satın alma, muhasebe, satış. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 5 Türkiye ilanı."
+    website: https://jobs.smartrecruiters.com/Eurofins
+  - slug: sgs
+    name: SGS (Türkiye)
+    ats: smartrecruiters
+    board: SGS
+    country: CH
+    countries: [TR]
+    note: "Denetim, test ve belgelendirme. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 1 Türkiye ilanı."
+    website: https://jobs.smartrecruiters.com/SGS
   - slug: binance
     name: Binance (Türkiye)
     ats: greenhouse
