@@ -34,11 +34,16 @@ func TestR46OwnClassWithField(t *testing.T) {
 		"3. sınıf hemşirelik öğrencisiyim.",
 		"3. sınıf bilgisayar mühendisliği öğrencisiyim.",
 		"3. sınıf lisans öğrencisiyim.",
+		"3. sınıf hemşirelik öğrencisisin.",
+		"3. sınıftasın.",
 		"3. sınıftayım ve yarı zamanlı çalışmak istiyorum.",
 	} {
 		if n := grounding.NumbersIn(st.WithoutYears(s)); len(n) > 0 {
 			t.Errorf("%q: %v", s, n)
 		}
+	}
+	if n := grounding.NumbersIn(st.WithoutYears("3. sınıfta okuyan öğrencilere ders verdim.")); len(n) == 0 {
+		t.Error("the class of pupils is not flagged")
 	}
 	if n := grounding.NumbersIn(st.WithoutYears("2. sınıf hemşirelik öğrencisiyim.")); len(n) == 0 { // control
 		t.Error("another year is not flagged")
