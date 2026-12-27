@@ -69,6 +69,31 @@ jobs:
       - run: npm run build
         working-directory: frontend
 
+  # The frontend tests drive the server build of the app on demo data (cmd/demodata),
+  # and the browser extension in a real Chromium. No network, no provider.
+  e2e:
+    name: Frontend tests (Playwright)
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci && npm run build && npm run e2e:build
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run e2e -- --trace off
+        working-directory: frontend
+
   # Full vet + tests + Wails build on the real target OSes. Runs on main, tags and
   # manual dispatch; on PRs only macOS runs (the primary platform) to save minutes.
   # Windows is exercised on every PR by the cross-compile job below instead.

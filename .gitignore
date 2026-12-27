@@ -31,3 +31,10 @@ Thumbs.db
 
 # local release artifacts (scripts/release.sh)
 /dist/
+
+# Playwright
+frontend/test-results/
+frontend/playwright-report/
+
+# agent worktrees
+.claude/worktrees/

@@ -253,7 +253,8 @@ function UnscoredRow({
 function NoProviderRow({ data, onOpenSettings }: { data: autopilot.Today; onOpenSettings: () => void }) {
   const t = useT();
   return (
-    <p className="max-w-[72ch] border-b border-grid py-3 text-[13px]">
+    <div className="border-b border-grid py-3 text-[13px]">
+      <p className="max-w-[72ch]">
       {!data.hasProfile ? (
         <>
           <span className="font-semibold">{t("today.unscored.count", { count: data.unscored })}</span> {t("today.unscored.needProfile")}
@@ -268,7 +269,8 @@ function NoProviderRow({ data, onOpenSettings }: { data: autopilot.Today; onOpen
           </button>
         </>
       )}
-    </p>
+      </p>
+    </div>
   );
 }
 

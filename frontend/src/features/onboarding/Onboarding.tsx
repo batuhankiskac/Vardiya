@@ -88,7 +88,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   };
 
   return (
-    <div ref={panel} tabIndex={-1} className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet focus-visible:shadow-none focus-visible:outline-none">
+    <div ref={panel} role="dialog" aria-modal="true" aria-label={t("onboarding.title")} tabIndex={-1} className="anim-fade fixed inset-0 z-40 flex flex-col bg-sheet focus-visible:shadow-none focus-visible:outline-none">
       <div className={cn("flex shrink-0 items-center justify-between px-5", isMac ? "h-12 pt-3" : "h-10")} style={dragStyle}>
         <div className="text-[15px] font-[750] tracking-tight">{t("onboarding.title")}</div>
         <button

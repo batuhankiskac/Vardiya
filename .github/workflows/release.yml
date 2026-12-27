@@ -1,11 +1,14 @@
-name: Release
+name: Release artifacts
 
+# Builds the macOS and Windows files on clean runners and keeps them as workflow
+# artifacts. It never publishes: scripts/release.sh is the one release path
+# (docs/RELEASING.md). Running on every tag as well, it used to fail because the
+# script had already created the release.
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   WAILS_VERSION: v3.1.0
@@ -31,7 +34,7 @@ jobs:
       # `package` builds, creates bin/vardiya.app and ad-hoc signs it (no real signing).
       - run: wails3 package
       - name: Zip app
-        run: ditto -c -k --sequesterRsrc --keepParent bin/vardiya.app "Vardiya-${GITHUB_REF_NAME}-macos.zip"
+        run: ditto -c -k --sequesterRsrc --keepParent bin/vardiya.app "Vardiya-${GITHUB_SHA}-macos.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: macos
@@ -68,30 +71,10 @@ jobs:
         shell: bash
         run: |
           mkdir out
-          cp bin/vardiya.exe "out/Vardiya-${GITHUB_REF_NAME}-windows-amd64.exe"
-          cp bin/*-installer.exe "out/Vardiya-${GITHUB_REF_NAME}-windows-amd64-setup.exe"
+          cp bin/vardiya.exe "out/Vardiya-${GITHUB_SHA}-windows-amd64.exe"
+          cp bin/*-installer.exe "out/Vardiya-${GITHUB_SHA}-windows-amd64-setup.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: out/*
           if-no-files-found: error
-
-  publish:
-    name: GitHub Release
-    needs: [macos, windows]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      - name: Create release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          prerelease=""
-          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Vardiya $GITHUB_REF_NAME" \
-            --generate-notes $prerelease

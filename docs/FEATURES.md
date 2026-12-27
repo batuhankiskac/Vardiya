@@ -45,7 +45,7 @@ Detailed per-version behaviour notes, moved out of the README. Technical contrac
 - **Düzenleme**: her madde kimliğiyle ve ana olguyla farkıyla görünür; metni değiştirirsin, sıralar, çıkarır ya da profilden madde eklersin. Önizleme (PNG) düzenlemeyle yenilenir.
   Senin düzenlemen her zaman kazanır: yeniden oluşturma bölüm bazında ve onay sorar. "PDF'i kaydet" kayıt penceresi açar, "Klasörde göster" `Vardiya/applications/<şirket>-<ilan>-<id>/` klasörünü açar.
 - **Dil**: ilan diline göre TR/EN (değiştirilebilir). CV şablonu standart başlıklar kullanır (Education/Experience/... ya da Eğitim/Deneyim/...), tablo ve ikon yok, yazı tipi Typst'in gömülü Libertinus Serif'i (macOS ve Windows'ta aynı çıktı).
-- **Typst** PATH'te aranır; yoksa Ayarlar > Başvuru paketi'nden yol verilir. Canlı kontrol: `go run ./cmd/applycheck -db <KOPYA> -profile <KOPYA> -job <id> -max-calls 8` (`claude` CLI: kaliteli görev sonnet, kontrol haiku).
+- **Typst** PATH'te aranır; yoksa Başvuru ekranından ya da Ayarlar > Başvuru paketi'nden tek tıkla kurulur (sürümü sabit, SHA-256 doğrulanır) veya yol verilir. Canlı kontrol: `go run ./cmd/applycheck -db <KOPYA> -profile <KOPYA> -job <id> -max-calls 8` (`claude` CLI: kaliteli görev sonnet, kontrol haiku).
 
 
 ## Programlar (yetenek programları takvimi)
@@ -73,3 +73,10 @@ Detailed per-version behaviour notes, moved out of the README. Technical contrac
 - **Profil varyantları**: Profil ekranından rol bazlı varyant oluşturma (mevcut profili kopyalayarak), aktif varyantı değiştirme ve silme; varyantlar `profiles/<slug>.yaml` + `profile.active` olarak saklanır, aktif profil tüm eşleştirme/başvuru/içgörü işlerinde kullanılır, `profile.version` senkronlanır; başvuru kayıtları hangi varyantla üretildiğini taşır (migration 1003).
 - **Kaynaklar**: SecretCV (robots uyumlu kategori sayfaları + JSON-LD, sorgu aramaları çekilmez) ve İŞKUR (stateless form POST + ilan detayı, işveren adı girişsiz gizli → İŞKUR) platformları eklendi; Eleman.net ToS kopyalamayı açıkça yasakladığı için eklenmedi. Doğrulanmış Workable panoları (`vertigogames`, `rapsodo`, `oredata`, `complead`, `hyperlab`) `companies.yaml`'a eklendi. İlk açılış ve zamanlanmış yenileme Youthall'ı da çalıştırır; FetchAll hata verse bile Youthall denenir.
 - **Küçük iyileştirmeler**: Gelen kutusunda eski (stale) ilanlar varsayılan gizlenir ("Eskimiş ilanları gizle"), 60 günden eski ve dokunulmamış `new` ilanlar güvenli biçimde otomatik kapanır; cevap bankasından tek tek veya tüm cevapları kopyalama; Ayarlar > Veri'den günlük/haftalık otomatik yedek (son 10 `auto-*.zip` tutulur) ve tüm ilanları UTF-8 CSV olarak dışa aktarma (formül enjeksiyonu etkisizleştirilir).
+
+## Yapay zekâsız kullanım, tarayıcı eklentisi
+
+- **Yaklaşık uygunluk** (`internal/match/localfit.go`): sağlayıcı yokken "Eşleştir" hata vermez; ilanın meslek alanı (30), başlığın hedef unvanla örtüşmesi (30) ve ilanda geçen profil becerileri (en çok 30) toplanır. Üst sınır 90'dır, çünkü gereksinimler okunmamıştır. Gelen Kutusu'nda ve ayrıntıda `~` ile, soluk çubukla görünür; Bugün ekranı son 7 günün eşik üstü ilanlarını gösterir. Sağlayıcı bağlanınca yerini ayrıntılı puan alır.
+- **Yapay zekâsız paket** (`internal/apply/local.go`): ilanla en çok (ve en nadir) kelimeyi paylaşan maddeler profildeki yazımıyla seçilir; en son işin en az bir maddesi hep kalır. Metin yeniden yazılmaz ve çevrilmez, ön yazı kullanıcıya bırakılır; daha önce yazılmış ön yazı silinmez.
+- **Tarayıcı eklentisi** (`extension/`, `internal/clip`): kullanıcı düğmeye basınca açık sayfanın HTML'i uygulamaya gönderilir ve "URL ile ekle" ile aynı yoldan işlenir. Varsayılan kapalıdır; açıkken yalnız `127.0.0.1:47821` dinlenir, istek için eklenti kökeni, doğru `Host` ve anahtarlıkta duran 128 bit anahtar gerekir, CORS başlığı gönderilmez.
+- **Proxy**: sistem proxy'si yerel bir adresteyse de kaynaklar çalışır; proxy arkasındaki hedefler için özel ağ koruması sürer.

@@ -72,7 +72,7 @@ type ClipStatus struct {
 // Status returns the current state.
 func (s *ClipService) Status(ctx context.Context) (ClipStatus, error) {
 	on, err := s.store.GetSetting(ctx, settingClipEnabled)
-	if err != nil {
+	if err != nil && !errors.Is(err, store.ErrNoSetting) {
 		return ClipStatus{}, err
 	}
 	s.mu.Lock()

@@ -18,6 +18,7 @@ Please read [docs/SPEC.md](docs/SPEC.md) (rules and architecture) and [docs/GENE
 go vet ./...
 go test ./...                       # fixture-based, no network
 (cd frontend && npm run build)      # type-checks and builds the UI
+(cd frontend && npm run e2e:build && npm run e2e)  # drives the real app on demo data; once: npx playwright install chromium
 ```
 
 Windows check from any OS: `GOOS=windows go vet $(go list ./... | grep -v /build/)`.

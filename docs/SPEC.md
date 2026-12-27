@@ -172,7 +172,8 @@ dark and light themes.
   in every official typst build; `--ignore-system-fonts` makes macOS and Windows output identical, and a build without it fails loudly.
   **Ligatures are off**: with the Turkish locale the "fi" ligature was extracted as "fii" ("filtreleme" -> "fiiltreleme"), which is what an ATS
   would index. Font size steps down 10.5 -> 8.5 pt until the CV fits one page; if it never does, the preview warns.
-- **typst binary**: custom path (setting `typst.path`) > PATH > usual install dirs (a GUI app does not inherit the shell PATH). Missing:
+- **typst binary**: custom path (setting `typst.path`) > PATH > usual install dirs (a GUI app does not inherit the shell PATH) > the copy the app
+  installed itself (`internal/typst/install.go`: pinned version, SHA-256 checked, only on the user's click). Missing:
   Turkish error with `brew install typst` / `winget install --id Typst.Typst`.
 - **Generation** (`internal/apply`, quality route unless noted; each step is an `llm.Task` with its own prompt version):
   1. *select* (`apply-select-v1`): job + profile facts -> ordered bullet IDs, emphasised skill IDs. Code drops unknown IDs, education/skill/language

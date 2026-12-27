@@ -14,16 +14,17 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
 
-// Points of the approximate fit; they add up to 100.
+// Points of the approximate fit. They add up to 90, not 100: an estimate that
+// has not read the requirements must not claim a full match.
 const (
-	localFieldPoints = 35 // the posting is in the field of a target role
-	localTitlePoints = 35 // its title names a target role
+	localFieldPoints = 30 // the posting is in the field of a target role
+	localTitlePoints = 30 // its title names a target role
 	localSkillPoints = 30 // it mentions skills of the profile
 	localSkillsFull  = 3  // this many mentioned skills earn all skill points
 )
 
 // LocalFit estimates, without any provider, how well a posting fits the
-// profile (0-100) and names the profile skills the posting mentions. Unlike
+// profile (0-90) and names the profile skills the posting mentions. Unlike
 // the BM25 prefilter score, which only orders the jobs of one run, it depends
 // on nothing but the profile and the posting, so it can be shown and compared.
 func LocalFit(p *profile.Profile, j model.Job) (score int, skills []string) {

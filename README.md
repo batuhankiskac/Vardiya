@@ -9,8 +9,13 @@ them against your profile, shows *why* each one fits (or doesn't), and drafts an
 (tailored one-page CV, cover letter, form answers, missing-keyword check) that you edit and submit
 yourself. The UI is in Turkish and English.
 
-<!-- Screenshots: add images under docs/screenshots/ and link them here. -->
-*Screenshots: coming soon.*
+![Today: new jobs that roughly fit, without an AI provider](docs/screenshots/today.png)
+
+| Inbox | Application package |
+|---|---|
+| ![Inbox with approximate fit](docs/screenshots/inbox.png) | ![CV prepared from the profile](docs/screenshots/application.png) |
+
+*The person and the jobs in the screenshots are fictional.*
 
 ## Features
 
@@ -22,6 +27,9 @@ yourself. The UI is in Turkish and English.
   your profile calls for them.
 - **Explainable matching**: hard filters in code (type, city/remote, role, seniority, language, deadline), a free local pre-rank,
   then an LLM scores the best candidates requirement by requirement. Unknown never excludes a posting.
+- **Works without AI**: an approximate fit from your target roles and skills, and a CV made of your own bullets, are worked out
+  on your computer. A provider adds the detailed score, rewriting and the cover letter.
+- **Browser extension**: sends the job open in your browser to the app with one click ([extension/](extension/README.md)).
 - **No fabrication**: generated CVs and letters may only select, reorder and rephrase facts from your own profile; a validator
   flags numbers, dates and skills that are not in it.
 - **Tracking**: application states, deadlines, follow-up reminders, interview preparation, funnel insights, optional IMAP reply detection.
@@ -60,6 +68,7 @@ Checks (no network needed):
 go vet ./...
 go test ./...
 (cd frontend && npm run build)
+(cd frontend && npm run e2e:build && npm run e2e)   # browser tests; once: npx playwright install chromium
 ```
 
 ## AI providers: bring your own
@@ -75,15 +84,18 @@ account; you connect whatever you already have:
   Studio, MiniMax, Cohere, Azure OpenAI or any other OpenAI-compatible address.
 - **A local model**: Ollama, LM Studio.
 
-Without any provider the app still collects, searches and filters postings.
+Without any provider the app still collects, searches and filters postings, shows an approximate fit and prepares a CV from
+your own bullets.
 
 ## Privacy
 
 - All data (postings, profile, applications) stays on your computer, in your user config folder.
 - API keys are stored only in the operating system keychain, never in the database, backups or the repository.
 - Vardiya never submits an application and never fills a form on a website. It finds, ranks and drafts; you apply.
+- The browser extension link is off until you switch it on; then the app listens on this computer only (127.0.0.1) and accepts
+  only an extension that has your token.
 - The only network traffic is fetching public job pages, calls to the AI provider you configured, a daily check for a new
-  version on GitHub (can be switched off in the settings) and, if you set it up, reading your mailbox over IMAP.
+  version on GitHub (can be switched off in the settings), the Typst download when you click install and, if you set it up, reading your mailbox over IMAP.
 
 ## Project layout
 

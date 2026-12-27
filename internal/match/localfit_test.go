@@ -25,8 +25,8 @@ func TestLocalFit(t *testing.T) {
 	a, skills := LocalFit(nurse(), icu)
 	b, _ := LocalFit(nurse(), ward)
 	c, none := LocalFit(nurse(), books)
-	if a != 90 || b != 70 || c != 0 {
-		t.Errorf("fits = %d %d %d, want 90 70 0", a, b, c)
+	if a != 80 || b != 60 || c != 0 {
+		t.Errorf("fits = %d %d %d, want 80 60 0", a, b, c)
 	}
 	if !slices.Equal(skills, []string{"Mekanik ventilatör", "HBYS"}) || none == nil || len(none) != 0 {
 		t.Errorf("skills = %v / %v", skills, none)
