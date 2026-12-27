@@ -6,6 +6,7 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { useT } from "../../i18n";
 import { ProgramsService, programTypes, typeLabel, type ProgramView } from "./api";
@@ -36,14 +37,17 @@ export function ProgramsPage({ active }: { active: boolean }) {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState("");
 
+  const req = useLatestRequest();
   const reload = useCallback(() => {
+    const isLatest = req.begin();
     ProgramsService.List()
       .then((l) => {
+        if (!isLatest()) return;
         setItems(l ?? []);
         setError("");
       })
-      .catch((e) => setError(errText(e)));
-  }, []);
+      .catch((e) => isLatest() && setError(errText(e)));
+  }, [req]);
 
   // The screen stays mounted; refresh whenever it becomes visible again.
   useEffect(() => {

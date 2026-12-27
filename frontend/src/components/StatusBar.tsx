@@ -60,7 +60,7 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
         </span>
       )}
       {!fetch.running && !pipeline.active && !matching.active && !showDone && <span className="text-subtle">{t("components.status.ready")}</span>}
-      {pipeline.lastError && pipeline.failed > 0 && !pipeline.active && (
+      {pipeline.lastError && pipeline.failed > 0 && (
         <span className="flex min-w-0 items-center gap-1 text-danger" title={pipeline.lastError}>
           <AlertCircle size={11} className="shrink-0" />
           <span className="truncate">{pipeline.lastError}</span>

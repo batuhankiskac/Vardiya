@@ -205,7 +205,7 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rul
 		return Response{}, a.apiError(err)
 	}
 	if len(res.Choices) == 0 {
-		return Response{}, errors.New("empty choices in response")
+		return Response{}, i18n.NewError("llm.err.empty")
 	}
 	out := Response{
 		Text:     res.Choices[0].Message.Content,
@@ -223,7 +223,7 @@ func (a *OpenAICompat) complete(ctx context.Context, r Request, mode string, rul
 	out.Truncated = res.Choices[0].FinishReason == "length"
 	if strings.TrimSpace(out.Text) == "" && !out.Truncated {
 		// DeepSeek JSON mode occasionally returns an empty body: retryable.
-		return out, errors.New("empty completion")
+		return out, i18n.NewError("llm.err.empty")
 	}
 	return out, nil
 }

@@ -1120,6 +1120,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 43 | fixes of round 42, settings with a provider, backup/time/queue, keyboard and small windows | 29 | 29 | 0 | 3 high, 13 medium | 4 reviewers + main |
 | 44 | fixes of round 43, applications and grounding, sources and response mails | 24 | 24 | 0 | 3 high, 15 medium | 3 reviewers + main |
 | 45 | fixes of round 44, pay texts and insights, UI with slow, failing and AI answers | 24 | 24 | 0 | 5 high, 12 medium | 3 reviewers + main |
+| 46 | fixes of round 45, mail reading and CV import, UI with late answers | 25 | 25 | 0 | 0 high, 12 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1164,6 +1165,15 @@ Round 45, fixed (tests: `zz_bughunt_r45*_test.go` in salary, webfetch, insights,
 - FE-45 Enter in list fields; text typed in a section while it is rewritten; unticked import changes and edited bullet wordings kept; an emptied CV bullet shows the text the CV uses; running interview feedback survives closing; no progress of an earlier run; names for fields without a label.
 - Pattern: a fix by a wider pattern (LIKE, prefix, containment) needs control rows from the old behaviour, not only the reported case.
 - Not covered: provider errors in the Turkish UI, a systematic run with slow backend calls.
+
+Round 46, fixed (tests: `zz_bughunt_r46*_test.go` in apply, emailimport, pipeline, salary, collect, sources, profile, store; `e2e/slow.spec.ts`):
+- Rules of round 45 that were too wide: "doubled" from any two numbers with that ratio, own class year with a field between, nationality words, offer mails, login pages taken for the posting, minimum wage plus a cap or a piece rate, co-op shops, "on two and a half".
+- Mail: one FETCH for up to 100 mails started over at every check on a slow line (now batches, what was read counts); base64 with inner padding or a footer; a header line without a colon.
+- İŞKUR form words as a city (format assumed, not seen in a capture); an old deadline left in the Kariyer Kapısı text; imported jobs out of order; a skill group found by its translated name; migration 1233 deleted "Competitive - DOE".
+- UI, class "an answer asked for before a change is applied after it": inbox list, Bugün, tracker, programs, learning plans, YAML check. Every reload next to an optimistic change needs `useLatestRequest` and an `invalidate` at the change.
+- A double click on a row that leaves hit the next row; a refused API key was retried for minutes without a word; English library errors (LLM answer, YAML) in the Turkish UI; profile warnings kept the old language.
+- Found by the full run: "4. sınıf öğrencisisin" in interview outlines, broken by the narrower class rule.
+- Open, low: an employer named after a month ("Nisan Eczanesi") gives a warning; provider HTTP errors (429, 502 pages) are shown as the provider wrote them.
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).

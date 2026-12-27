@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // Adapters for the subscription CLIs added in Dec 2026. Each one runs the
@@ -342,7 +344,7 @@ func (c *CLI) runCopilot(ctx context.Context, r Request, dir string) (Response, 
 	if err != nil || text == "" {
 		msg := contract.FirstNonBlank(tail(se, 300), text)
 		if err == nil {
-			err = errors.New("empty output")
+			err = i18n.NewError("llm.err.empty")
 		}
 		return Response{}, authOrQuota(fmt.Errorf("copilot: %w: %s", err, msg), msg)
 	}

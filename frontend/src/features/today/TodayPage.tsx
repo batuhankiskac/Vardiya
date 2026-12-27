@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Events } from "@wailsio/runtime";
 import { CalendarClock, EyeOff, FileText, Hourglass, Loader2, Target, X, Bookmark, RefreshCw, FileDown } from "lucide-react";
 import { AutopilotFinished, AutopilotService, JobService, MatchService, TodayService, autopilot, model } from "../../lib/api";
@@ -8,6 +8,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { label, sourceLabels, stateLabels } from "../../lib/labels";
 import { programState } from "../../lib/vocab.generated";
@@ -290,6 +291,12 @@ interface RowItem {
   approx: boolean;
 }
 
+// The row leaves at the first click, and the second one of a double click would
+// land on the job below it.
+const once = (fn: () => void) => (e: MouseEvent) => {
+  if (e.detail < 2) fn();
+};
+
 function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: RowItem; onOpen: () => void; onSave: () => void; onHide: () => void; onPrepare: () => void }) {
   const t = useT();
   return (
@@ -317,11 +324,11 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: RowItem; onOpen
           <FileText size={12} />
           {t("today.match.prepare")}
         </Button>
-        <Button size="sm" variant="outline" onClick={onSave} title={t("common.save")}>
+        <Button size="sm" variant="outline" onClick={once(onSave)} title={t("common.save")}>
           <Bookmark size={12} />
           {t("common.save")}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onHide} title={t("today.match.hide")}>
+        <Button size="sm" variant="ghost" onClick={once(onHide)} title={t("today.match.hide")}>
           <EyeOff size={12} />
           {t("today.match.hide")}
         </Button>
@@ -343,13 +350,18 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
   const [topN, setTopN] = useState(40);
   const [hasProvider, setHasProvider] = useState(true); // until known, promise nothing less
 
+  // An answer asked for before a job was saved or hidden would bring it back.
+  const todayReq = useLatestRequest();
+
   const load = useCallback(() => {
+    const isLatest = todayReq.begin();
     TodayService.Get()
       .then((td) => {
+        if (!isLatest()) return;
         setData(td);
         setError("");
       })
-      .catch((e) => setError(errText(e)));
+      .catch((e) => isLatest() && setError(errText(e)));
     if (studentMode)
       ProgramsService.List()
         .then((l) => {
@@ -357,7 +369,7 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
           setProgsErr("");
         })
         .catch((e) => setProgsErr(errText(e)));
-  }, [studentMode]);
+  }, [studentMode, todayReq]);
 
   useEffect(() => {
     if (!active) return;
@@ -384,6 +396,7 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
   };
 
   const triage = (m: RowItem, state: string) => {
+    todayReq.invalidate();
     setData((d) => 
       !d
         ? d

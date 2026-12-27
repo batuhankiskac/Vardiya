@@ -127,7 +127,8 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 		p.settle(ctx, func() error { return p.Store.CompleteItem(bg, it.ID) })
 	} else {
 		var retryAt time.Time
-		if !llm.IsPermanent(err) {
+		// A refused key or an empty balance is no better in a minute.
+		if !llm.IsPermanent(err) && providerFault(err) != store.ProviderRejected {
 			retryAt = p.Now().Add(p.RetryDelay * time.Duration(it.Attempts))
 		}
 		final := false

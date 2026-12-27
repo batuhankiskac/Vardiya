@@ -8,6 +8,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { dragStyle, headerClass, isMac, noDragStyle } from "../../lib/platform";
 import { openExternal } from "../../lib/openExternal";
 import { useT } from "../../i18n";
@@ -38,16 +39,21 @@ export function TrackerPage({ active }: { active: boolean }) {
   const [exporting, setExporting] = useState(false);
   const [calendarMsg, setCalendarMsg] = useState("");
 
+  // An answer asked for before a card was moved would put it back.
+  const req = useLatestRequest();
+
   const reload = useCallback(() => {
+    const isLatest = req.begin();
     return Promise.all([TrackerService.ListTracked(), TrackerService.Deadlines(), TrackerService.WeeklySummary()])
       .then(([j, d, w]) => {
+        if (!isLatest()) return;
         setJobs(j ?? []);
         setDeadlines(d);
         setSummary(w);
         setError("");
       })
-      .catch((e) => setError(errText(e)));
-  }, []);
+      .catch((e) => isLatest() && setError(errText(e)));
+  }, [req]);
 
   // The screen stays mounted; refresh whenever it becomes visible again.
   useEffect(() => {
@@ -73,6 +79,7 @@ export function TrackerPage({ active }: { active: boolean }) {
 
   const move = (id: number, state: string) => {
     // Optimistic: the card jumps at once, reload reconciles (or reverts on error).
+    req.invalidate();
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, state: state as TrackedJob["state"] } : j)));
     JobService.SetUserState(id, state as never).then(changed, (e) => reload().then(() => setError(errText(e))));
   };

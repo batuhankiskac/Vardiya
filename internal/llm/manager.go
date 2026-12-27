@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -377,14 +378,15 @@ func (m *Manager) structured(ctx context.Context, e *entry, t Task, req Request)
 	}
 	resp2, err := m.call(ctx, e, t, repair)
 	if err != nil {
-		return resp2, fmt.Errorf("repair failed: %w (first problem: %v)", err, verr)
+		return resp2, fmt.Errorf(i18n.L("llm.err.secondTry"), err)
 	}
 	raw, verr2 := m.check(resp2.Text, req.Schema, t)
 	if verr2 != nil && resp2.Truncated {
 		return resp2, PermanentItem(i18n.NewError("llm.err.truncated"))
 	}
 	if verr2 != nil {
-		return resp2, PermanentItem(fmt.Errorf("invalid structured output after repair: %w", verr2))
+		slog.Warn("invalid structured output after repair", "provider", resp2.Provider, "err", verr2)
+		return resp2, PermanentItem(i18n.NewError("llm.err.unusable"))
 	}
 	resp2.JSON = raw
 	resp2.Usage.In += resp.Usage.In

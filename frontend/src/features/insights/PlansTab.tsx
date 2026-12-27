@@ -138,6 +138,9 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
 
   // Only the newest request may change what is shown.
   const req = useLatestRequest();
+  // The plan the user opened stays open when another one is ready.
+  const pick = useLatestRequest();
+  const [picked, setPicked] = useState(false); // opened while one is being generated
 
   const loadSaved = useCallback(() => {
     InsightsService.Plans()
@@ -151,12 +154,14 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   const generate = useCallback(
     (skill: string, demand: number, force: boolean) => {
       const isLatest = req.begin();
+      const stillOpen = pick.begin();
+      setPicked(false);
       setBusy(true);
       setGenerating(skill);
       setError("");
       InsightsService.GeneratePlan(skill, demand, force)
         .then((p) => {
-          if (p && isLatest()) setCurrent(p);
+          if (p && isLatest() && stillOpen()) setCurrent(p);
           loadSaved();
         })
         .catch((e) => isLatest() && setError(errText(e)))
@@ -166,7 +171,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
           setGenerating("");
         });
     },
-    [loadSaved, req],
+    [loadSaved, req, pick],
   );
 
   // A request from the skills tab: show the stored plan or generate one.
@@ -178,11 +183,12 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
 
   const apply = (p: Promise<insights.Plan | null>) => {
     const isLatest = req.begin();
+    const stillOpen = pick.current();
     setGenerating("");
     setBusy(true);
     setError("");
     p.then((pl) => {
-      if (isLatest()) setCurrent(pl);
+      if (isLatest() && stillOpen()) setCurrent(pl);
       loadSaved();
     })
       .catch((e) => isLatest() && setError(errText(e)))
@@ -200,7 +206,11 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
             <button
               key={p.skillKey}
               type="button"
-              onClick={() => setCurrent(p)}
+              onClick={() => {
+                pick.invalidate();
+                setPicked(true);
+                setCurrent(p);
+              }}
               className={cn("flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] cursor-default", current?.skillKey === p.skillKey ? "bg-selected font-semibold" : "hover:bg-hover")}
             >
               <span className="min-w-0 flex-1 truncate">{p.skill}</span>
@@ -223,7 +233,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
           </div>
         )}
         {!generating && !current && <p className="py-6 text-[13px] text-subtle">{t("insights.plans.pick")}</p>}
-        {!generating && current && (
+        {(!generating || picked) && current && (
           <PlanView
             key={current.skillKey}
             plan={current}
@@ -234,7 +244,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
             onDelete={() => {
               InsightsService.SavePlan(current.skillKey, false)
                 .then(() => {
-                  setCurrent(null);
+                  setCurrent((c) => (c?.skillKey === current.skillKey ? null : c));
                   loadSaved();
                 })
                 .catch((e) => setError(errText(e)));

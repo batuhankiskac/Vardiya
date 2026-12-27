@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -27,10 +29,40 @@ func Parse(text string) (*Profile, error) {
 		if errors.Is(err, io.EOF) {
 			return New(), nil // empty document
 		}
-		return nil, err
+		return nil, yamlError(err)
 	}
 	Normalize(&p)
 	return &p, nil
+}
+
+var (
+	reYAMLField = regexp.MustCompile(`^line (\d+): field (.+) not found in type `)
+	reYAMLType  = regexp.MustCompile(`^line (\d+): cannot unmarshal `)
+	reYAMLTwice = regexp.MustCompile(`^line (\d+): mapping key (.+) already defined at line (\d+)`)
+	reYAMLLine  = regexp.MustCompile(`^yaml: line (\d+): `)
+)
+
+// yamlError says in the user's language what the YAML library found, with the line.
+func yamlError(err error) error {
+	var te *yaml.TypeError
+	if !errors.As(err, &te) {
+		if m := reYAMLLine.FindStringSubmatch(err.Error()); m != nil {
+			return i18n.NewError("profile.yaml.syntax", m[1])
+		}
+		return i18n.NewError("profile.yaml.unreadable")
+	}
+	var lines []string
+	for _, e := range te.Errors {
+		if m := reYAMLField.FindStringSubmatch(e); m != nil {
+			e = i18n.L("profile.yaml.unknownField", m[1], m[2])
+		} else if m := reYAMLType.FindStringSubmatch(e); m != nil {
+			e = i18n.L("profile.yaml.wrongType", m[1])
+		} else if m := reYAMLTwice.FindStringSubmatch(e); m != nil {
+			e = i18n.L("profile.yaml.duplicate", m[1], m[2], m[3])
+		}
+		lines = append(lines, e)
+	}
+	return errors.New(strings.Join(lines, "; "))
 }
 
 // Marshal renders the profile as YAML.

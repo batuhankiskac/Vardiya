@@ -502,7 +502,7 @@ func parseClaudeOutput(b []byte) (claudeResult, error) {
 	b = bytes.TrimSpace(b)
 	var res claudeResult
 	if len(b) == 0 {
-		return res, errors.New("empty output")
+		return res, i18n.NewError("llm.err.empty")
 	}
 	if b[0] == '[' {
 		var arr []claudeResult
@@ -558,7 +558,7 @@ func (c *CLI) runVibe(ctx context.Context, r Request, dir string) (Response, err
 func parseVibeOutput(b []byte) (string, Usage, error) {
 	b = bytes.TrimSpace(b)
 	if len(b) == 0 {
-		return "", Usage{}, errors.New("empty output")
+		return "", Usage{}, i18n.NewError("llm.err.empty")
 	}
 	var v any
 	if err := json.Unmarshal(b, &v); err != nil {

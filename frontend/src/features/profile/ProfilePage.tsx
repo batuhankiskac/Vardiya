@@ -91,12 +91,17 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   const [variantError, setVariantError] = useState("");
   const [variantBusy, setVariantBusy] = useState(false);
   const checkReq = useLatestRequest();
+  // Text typed in the YAML tab that was not checked yet.
+  const yamlReq = useLatestRequest();
+  const [yamlPending, setYamlPending] = useState(false);
   // The matching form keeps typed values while another section is open.
   const matchingSeen = useRef(false);
   if (tab === "matching") matchingSeen.current = true;
 
   const adopt = useCallback(async (doc: ProfileDoc) => {
     checkReq.invalidate(); // invalidate pending YAML validations of the previous variant
+    yamlReq.invalidate();
+    setYamlPending(false);
     if (doc.loadError) {
       // The empty draft is never saved: dirty stays false until the YAML parses.
       const p = emptyProfile();
@@ -139,8 +144,8 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     void loadVariants();
   }, [adopt, loadVariants]);
 
-  // YAML text that does not parse is not in the draft: it is unsaved work of its own.
-  const yamlBroken = !loadError && tab === "yaml" && !!yamlCheck && !yamlCheck.profile;
+  // YAML text that does not parse, or was not checked yet, is not in the draft: it is unsaved work of its own.
+  const yamlBroken = !loadError && tab === "yaml" && (yamlPending || (!!yamlCheck && !yamlCheck.profile));
   const dirty = draft != null && (yamlBroken || JSON.stringify(draft) !== savedJson);
   useEffect(() => {
     unsaved = dirty;
@@ -160,7 +165,11 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       ProfileService.Get()
         .then((doc) => {
           // A file that is missing or half written keeps the form as it is.
-          if (clean.current !== before || !doc.exists || doc.loadError || JSON.stringify(doc.profile) === before) return;
+          if (clean.current !== before || !doc.exists || doc.loadError) return;
+          if (JSON.stringify(doc.profile) === before) {
+            setIssues(doc.issues ?? []); // in the language chosen meanwhile
+            return;
+          }
           adopt(doc);
           void loadVariants();
         })
@@ -331,12 +340,17 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
 
   const onYaml = (text: string) => {
     setYamlText(text);
-    const isLatest = checkReq.begin();
-    ProfileService.CheckYAML(text).then((c) => {
-      if (!isLatest()) return;
-      setYamlCheck(c);
-      if (c.profile) setDraft(clone(c.profile));
-    });
+    checkReq.invalidate();
+    const isLatest = yamlReq.begin();
+    setYamlPending(true);
+    ProfileService.CheckYAML(text)
+      .then((c) => {
+        if (!isLatest()) return;
+        setYamlCheck(c);
+        if (c.profile) setDraft(clone(c.profile));
+      })
+      .catch((e) => isLatest() && setMsg(errText(e)))
+      .finally(() => isLatest() && setYamlPending(false));
   };
 
   const yamlIssues = tab === "yaml" && yamlCheck ? yamlCheck.issues ?? [] : issues;
