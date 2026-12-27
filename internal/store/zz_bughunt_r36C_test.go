@@ -28,7 +28,7 @@ func TestBughuntR36COldCountryUK(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.db.Exec(`DELETE FROM schema_migrations WHERE version >= 1241`); err != nil {
+	if _, err := st.db.Exec(`DELETE FROM schema_migrations WHERE version BETWEEN 1241 AND 1245`); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.migrate(ctx); err != nil {

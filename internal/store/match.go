@@ -43,7 +43,8 @@ func (s *Store) MatchRows(ctx context.Context, ids []int64) ([]MatchRow, error) 
 		var src, remote, et, state, skillsReq, skillsNice, reqs, fieldSrc string
 		var closed int
 		err := s.db.QueryRowContext(ctx, `SELECT id, source, url, title, company, first_seen_at, department, location_text, city, country, remote,
-			employment_type, seniority, description_text, deadline_at, language, closed, user_state, role_category, summary,
+			employment_type, seniority, description_text,
+			COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), deadline_at), language, closed, user_state, role_category, summary,
 			COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''), extraction_status, field_src,
 			match_status, match_profile, match_hash,
 			COALESCE(CASE WHEN json_valid(match_reasons) THEN json_extract(match_reasons, '$.forced') END, 0),

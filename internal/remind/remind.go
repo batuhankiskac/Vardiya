@@ -287,7 +287,7 @@ func TodayCount(jobs []model.TrackedJob, now time.Time, cfg Config) int {
 	n := 0
 	for _, j := range jobs {
 		applied := model.ParseTime(j.AppliedAt)
-		if j.State != model.StateApplied || applied.IsZero() || model.ParseTime(j.NextActionAt).After(now) {
+		if !cfg.FollowUp || j.State != model.StateApplied || applied.IsZero() || model.ParseTime(j.NextActionAt).After(now) {
 			continue
 		}
 		for _, days := range tracker.FollowUpMilestones {
@@ -303,6 +303,9 @@ func TodayCount(jobs []model.TrackedJob, now time.Time, cfg Config) int {
 		}
 	}
 	for _, it := range tracker.Items(jobs) {
+		if it.Kind == "deadline" && !cfg.Deadline || it.Kind != "deadline" && !cfg.Interview {
+			continue // switched off: no reminder comes
+		}
 		at := tracker.ItemTime(it, now.Location())
 		if ay, am, ad := at.Date(); ay == y && am == m && ad == d {
 			n++

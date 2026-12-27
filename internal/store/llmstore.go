@@ -550,7 +550,7 @@ func (s *Store) CloseJobByURL(ctx context.Context, source, url string) error {
 	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE source = ? AND url = ?`, source, url); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+` WHERE closed = 0
 		AND id IN (SELECT job_id FROM job_sources WHERE source = ? AND url = ?)
 		`+noActivePosting, source, url); err != nil {
 		return err

@@ -79,7 +79,7 @@ func TestBughuntR18AMigrationClosesJobWithUserWork(t *testing.T) {
 // The user merged the starred copy into the other and took the star off the
 // kept job: the migration then prefers the copy, which no list shows.
 func TestBughuntR18AMigrationKeepsMergedCopy(t *testing.T) {
-	st := r18aUp(t, [][3]string{{r18aOld, "saved", "0"}, {r18aNew, "new", "0"}}, `INSERT INTO job_merges VALUES (1,2,'x')`)
+	st := r18aUp(t, [][3]string{{r18aOld, "saved", "0"}, {r18aNew, "new", "0"}}, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (1,2,'x')`)
 	var n int
 	st.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE closed = 0 AND id NOT IN (SELECT job_id FROM job_merges)`).Scan(&n)
 	if n == 0 {

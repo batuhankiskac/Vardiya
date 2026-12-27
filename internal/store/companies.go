@@ -314,7 +314,7 @@ func (s *Store) ExpireStale(ctx context.Context, source model.ATS, slug, cutoff 
 		string(source), slug, cutoff); err != nil {
 		return 0, err
 	}
-	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0
+	r, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+` WHERE closed = 0
 		AND id IN (SELECT job_id FROM job_sources WHERE source = ? AND company_slug = ?)
 		`+noActivePosting, string(source), slug)
 	if err != nil {

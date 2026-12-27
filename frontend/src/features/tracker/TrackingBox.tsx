@@ -11,7 +11,7 @@ import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { formatDeadlineDate, formatDateTime } from "../../lib/format";
 import { JobService, TrackerService, UserStateEnum, type TrackingInfo } from "./api";
-import { fromLocalInput, toLocalInput } from "./time";
+import { deadlineFromInput, deadlineToInput, fromLocalInput, toLocalInput } from "./time";
 
 /** Triage states from the generated model.UserState enum (Go: internal/model), in declaration order with "hidden" moved last — the display policy that keeps the destructive action at the bottom of the picker. A Go state change reaches this list on the next bindings/vocab regeneration instead of silently drifting. */
 const stateValues = [...Object.values(UserStateEnum).filter((v) => v !== "" && v !== UserStateEnum.StateHidden), UserStateEnum.StateHidden];
@@ -65,7 +65,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
         setAction(tr.nextAction);
         setActionAt(toLocalInput(tr.nextActionAt));
         setContact(tr.contact);
-        setDeadline(toLocalInput(tr.deadlineAt));
+        setDeadline(deadlineToInput(tr.deadlineAt));
         setDirty(false);
       })
       .catch((e) => setError(errText(e)));
@@ -110,7 +110,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
           nextAction: a ? action : cur.nextAction,
           nextActionAt: aa ? fromLocalInput(actionAt) : cur.nextActionAt,
           contact: c ? contact : cur.contact,
-          deadlineAt: d ? fromLocalInput(deadline) : cur.deadlineAt,
+          deadlineAt: d ? deadlineFromInput(deadline) : cur.deadlineAt,
         }),
       )
       .then(() => {

@@ -52,7 +52,7 @@ func seedWeek(t *testing.T, now time.Time) *store.Store {
 	if err := st.SetUserState(ctx, ids[4], model.StateSaved); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.DB().Exec(`UPDATE jobs SET closed = 1 WHERE id = ?`, ids[4]); err != nil {
+	if _, err := st.DB().Exec(`UPDATE jobs SET closed = 1, closed_at = last_seen_at WHERE id = ?`, ids[4]); err != nil {
 		t.Fatal(err)
 	}
 	// A deadline tomorrow for a saved job, and a next action today.

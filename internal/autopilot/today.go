@@ -175,7 +175,7 @@ func SinceYesterday(ctx context.Context, st *store.Store, now time.Time) (Since,
 	}
 	rows.Close()
 	crows, err := st.DB().QueryContext(ctx, `SELECT id, title, company, user_state FROM jobs
-		WHERE closed = 1 AND user_state IN ('`+string(model.StateSaved)+`','`+string(model.StatePreparing)+`') AND last_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY last_seen_at DESC LIMIT 20`,
+		WHERE closed = 1 AND user_state IN ('`+string(model.StateSaved)+`','`+string(model.StatePreparing)+`') AND closed_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY closed_at DESC LIMIT 20`,
 		model.FormatTime(now.Add(-3*24*time.Hour)))
 	if err != nil {
 		return s, err

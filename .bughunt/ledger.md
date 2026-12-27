@@ -1124,6 +1124,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 47 | fixes of round 46, data after a cut-off, feeds and matching | 22 | 22 | 0 | 1 high, 12 medium | 3 reviewers + main |
 | 48 | fixes of round 47, extension and file reading, UI state and accessibility | 22 | 22 | 0 | 1 high, 11 medium | 3 reviewers + main |
 | 49 | fixes of round 48, quality flags, insights, roles, interview numbers, feeds and LLM faults | 22 | 22 | 0 | 2 high, 14 medium | 3 reviewers + main |
+| 50 | fixes of round 49, tracker, reminders and merging, first run, profile editor and sources | 26 | 26 | 0 | 3 high, 9 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1195,6 +1196,16 @@ Round 49, fixed (tests: `zz_bughunt_r49*_test.go`, `frontend/e2e/popup.spec.ts`)
 - Insights, roles, interview: "Basic/Advanced Life Support" were one skill; a motorcycle licence proved class B; social security, food scientist, plant fitter and others were technology; ordinal words support their number.
 - Feeds and LLM: RemoteOK text encoded twice; Himalayas `expiryDate`; Lever `null` closed a board; a source with `countries` dropped postings that name no place (now kept, "Asia" is still dropped); Turkish country names; HTTP 404 of a provider is a refusal, not an outage; a draft inside unfinished `<think>` was the answer.
 - Open, low: "Koç" / "Koç Üniversitesi" are one employer; duplicates are not searched among more than 400 postings with one first word; "USA, Canada, USA timezones" gets CA.
+
+Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts`, one in `frontend/e2e/extension.spec.ts`):
+- Rules of round 49: ordinals supported any count (now only a school class), hourly bands lost their low end, offers that name the hours, the subject of a job over the job in roles, "and/ve/und" in company names, licence classes, pages that are mostly links.
+- Merging: a saved copy merged into a hidden job was lost; a deadline typed into the copy's fields was lost; undoing a merge kept the moved star (`job_merges.star_from`).
+- Deadlines: the user's own date left at 00:00 moved to another day in another time zone (now `model.EndOfDay`, `model.DeadlineEnd` for old rows); insights and the hard filter took it as past from midnight; matching ignored the user's own deadline.
+- Bugün: jobs that closed while the app was off were not named (`jobs.closed_at`, set by `closeJob`; no trigger, as backups with triggers are refused); the tray counted kinds of reminders that are switched off.
+- Profile and wizard: a section opened scrolled; why Save is off was out of sight; "Back" lost the CV reading that was paid for; focus lost after a move or a deletion; a repaired profile.yaml was not read again; Go texts in the old language.
+- Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
+- Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
+- Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).

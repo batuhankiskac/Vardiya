@@ -7,6 +7,8 @@ import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { addableATS } from "../../lib/labels";
 import { errText } from "../../lib/errors";
+import { toast } from "../../lib/toast";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { useT } from "../../i18n";
 
 interface Probe {
@@ -35,39 +37,48 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const req = useLatestRequest(); // an answer after closing must not touch the dialog opened again
+
   const key = `${ats}|${board.trim()}|${region}`;
   const tested = probe !== null && testedKey === key;
   const hint = addableATS.find((a) => a.value === ats)?.hint ?? "";
 
   const test = () => {
+    const isLatest = req.begin();
     setBusy(true);
     setError("");
     setProbe(null);
     SourceService.TestCompany(ats as model.ATS, board.trim(), ats === "lever" ? region : "")
       .then((r) => {
+        if (!isLatest()) return;
         setProbe({ ...r, sample: r.sample ?? [] });
         setTestedKey(key);
       })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(false));
   };
 
   const add = () => {
+    const isLatest = req.begin();
     setBusy(true);
     setError("");
     SourceService.AddCompany(name.trim(), ats as model.ATS, board.trim(), ats === "lever" ? region : "")
       .then((slug) => {
-        setName("");
-        setBoard("");
-        setProbe(null);
         onAdded(slug);
+        // The added company leaves the form; what was typed since stays.
+        setName((cur) => (cur === name ? "" : cur));
+        setBoard((cur) => (cur === board ? "" : cur));
+        if (!isLatest()) return;
+        setProbe(null);
         onClose();
       })
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .catch((e) => (isLatest() ? setError(errText(e)) : toast(errText(e), "error")))
+      .finally(() => isLatest() && setBusy(false));
   };
 
   const close = () => {
+    req.invalidate();
+    setBusy(false);
     setError("");
     onClose();
   };
@@ -99,7 +110,7 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
           )}
         </div>
         <div className="text-[12px] text-subtle">{hint}</div>
-        {probe && (
+        {tested && (
           <div className="border-l-2 border-ok py-1 pl-3">
             <div className="flex items-center gap-1.5 font-semibold text-ok">
               <CheckCircle2 size={14} /> {t("sources.add.works")}

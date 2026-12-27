@@ -118,7 +118,7 @@ export function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void 
               added.current[addPreset.id] = id;
               const s = await load();
               const p = s.providers?.find((x) => x.id === id);
-              setAdding("");
+              setAdding((cur) => (cur === addPreset.id ? "" : cur)); // not the form opened during the test
               if (!p) return;
               try {
                 await route(p.id, p.model);

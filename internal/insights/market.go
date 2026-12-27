@@ -93,7 +93,7 @@ func deadline(s string, loc *time.Location) time.Time {
 		return time.Time{}
 	}
 	if t := model.ParseTime(s); !t.IsZero() {
-		return model.DeadlineIn(t, loc)
+		return model.DeadlineEnd(t, loc)
 	}
 	if t, err := time.Parse("2006-01-02", s); err == nil {
 		return model.DeadlineIn(model.EndOfDay(t), loc)

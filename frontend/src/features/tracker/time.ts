@@ -1,3 +1,4 @@
+import { endOfDaySuffix } from "../../lib/vocab.generated";
 // Helpers between Go's UTC "…Z" timestamps and local "YYYY-MM-DDTHH:mm" values (see DateFields.tsx).
 import { fmtDate, t } from "../../i18n";
 import { isEndOfDayIso } from "../../lib/format";
@@ -53,4 +54,14 @@ export function whenLabel(iso: string): string {
 
 export function isOverdue(iso: string): boolean {
   return !!iso && dayDiff(iso) < 0;
+}
+
+/** A deadline for the picker; one without a time stands at 00:00. */
+export function deadlineToInput(iso: string): string {
+  return isEndOfDayIso(iso) ? `${iso.slice(0, 10)}T00:00` : toLocalInput(iso);
+}
+
+/** Left at 00:00, a deadline has no time: it is that day in every time zone (model.EndOfDay). */
+export function deadlineFromInput(v: string): string {
+  return v.endsWith("T00:00") ? v.slice(0, 10) + endOfDaySuffix : fromLocalInput(v);
 }

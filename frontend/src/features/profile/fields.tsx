@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -89,17 +89,43 @@ export function NumberInput({ value, onChange, step, min, max, placeholder }: { 
   );
 }
 
+/**
+ * A move to the first or last place disables the pressed arrow and a deletion
+ * removes the pressed button: the keyboard focus would fall to the page. It goes
+ * to the other arrow, or to the entry that took the place of the deleted one.
+ */
+function keepFocus(bar: HTMLElement) {
+  const section = bar.closest("section");
+  const bars = [...(section?.querySelectorAll<HTMLElement>("[data-toolbar]") ?? [])];
+  const at = bars.indexOf(bar);
+  requestAnimationFrame(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    if (bar.isConnected) return bar.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+    const next = [...bars.slice(at + 1), ...bars.slice(0, Math.max(at, 0)).reverse()].find((b) => b.isConnected);
+    (next?.querySelector<HTMLButtonElement>("button:last-child") ?? section?.querySelector<HTMLButtonElement>(":scope > button"))?.focus();
+  });
+}
+
 export function Toolbar({ index, count, onMove, onRemove }: { index: number; count: number; onMove: (delta: number) => void; onRemove: () => void }) {
   const t = useT();
+  const bar = useRef<HTMLSpanElement>(null);
+  const move = (delta: number) => {
+    if (bar.current) keepFocus(bar.current);
+    onMove(delta);
+  };
+  const remove = () => {
+    if (bar.current) keepFocus(bar.current);
+    onRemove();
+  };
   return (
-    <span className="flex shrink-0 items-center">
-      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index === 0} onClick={() => onMove(-1)} title={t("profile.fields.moveUp")}>
+    <span ref={bar} data-toolbar className="flex shrink-0 items-center">
+      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index === 0} onClick={() => move(-1)} title={t("profile.fields.moveUp")}>
         <ArrowUp size={13} />
       </Button>
-      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index >= count - 1} onClick={() => onMove(1)} title={t("profile.fields.moveDown")}>
+      <Button size="icon" variant="ghost" className="h-6 w-6" disabled={index >= count - 1} onClick={() => move(1)} title={t("profile.fields.moveDown")}>
         <ArrowDown size={13} />
       </Button>
-      <Button size="icon" variant="ghost" className="h-6 w-6 hover:text-danger" onClick={onRemove} title={t("common.delete")}>
+      <Button size="icon" variant="ghost" className="h-6 w-6 hover:text-danger" onClick={remove} title={t("common.delete")}>
         <Trash2 size={13} />
       </Button>
     </span>

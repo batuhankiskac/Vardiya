@@ -22,7 +22,7 @@ func TestBughuntR32CIndexOfCleanedNames(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := st.db.Exec(`DELETE FROM schema_migrations WHERE version >= 1239`); err != nil {
+	if _, err := st.db.Exec(`DELETE FROM schema_migrations WHERE version BETWEEN 1239 AND 1245`); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.migrate(ctx); err != nil {

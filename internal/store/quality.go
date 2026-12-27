@@ -141,7 +141,7 @@ func (s *Store) CloseGuarded(ctx context.Context, cands []CloseCandidate, flagCo
 		return 0, err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs SET closed = 1
+	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs SET `+closeJob+`
 		WHERE id = ? AND user_state = 'new' AND closed = 0 AND posted_at = ? AND deadline_at = ?
 			AND EXISTS (SELECT 1 FROM job_flags WHERE job_id = ? AND code = ?)
 			AND NOT EXISTS (SELECT 1 FROM job_tracking WHERE job_id = ?)
@@ -295,20 +295,20 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
-		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at`, dupID, intoID, now); err != nil {
+		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = ''`, dupID, intoID, now); err != nil {
 		return err
 	}
-	// A star on the duplicate moves to the job that stays visible.
 	if model.UserState(state) == model.StateSaved {
-		r, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = 'saved' WHERE id = ? AND user_state = 'new'`, intoID)
-		if err != nil {
+		if err := moveStar(ctx, tx, dupID, intoID, now); err != nil {
 			return err
 		}
-		if n, _ := r.RowsAffected(); n > 0 {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, 'new', 'saved', ?)`, intoID, now); err != nil {
-				return err
-			}
-		}
+	}
+	// So does a deadline the user typed into the fields of the copy.
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET deadline_at = d.deadline_at, field_src = json_set(CASE WHEN json_valid(jobs.field_src) THEN jobs.field_src ELSE '{}' END, '$.deadline', 'user')
+		FROM (SELECT deadline_at, field_src FROM jobs WHERE id = ?) d
+		WHERE jobs.id = ? AND d.deadline_at <> '' AND json_valid(d.field_src) AND json_extract(d.field_src, '$.deadline') = 'user'
+			AND COALESCE(CASE WHEN json_valid(jobs.field_src) THEN json_extract(jobs.field_src, '$.deadline') END, '') <> 'user'`, dupID, intoID); err != nil {
+		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
 		return err
@@ -320,6 +320,60 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	return tx.Commit()
 }
 
+// moveStar gives the star of a merged copy to the job that stays visible. A
+// hidden one comes back: with the application it had, or else as saved.
+func moveStar(ctx context.Context, tx *sql.Tx, dupID, intoID int64, now string) error {
+	var kept, before model.UserState
+	if err := tx.QueryRowContext(ctx, `SELECT user_state, COALESCE((SELECT CASE WHEN to_state = 'hidden' THEN from_state END
+		FROM job_state_history WHERE job_id = jobs.id ORDER BY id DESC LIMIT 1), '') FROM jobs WHERE id = ?`, intoID).Scan(&kept, &before); err != nil {
+		return err
+	}
+	switch {
+	case kept == model.StateHidden && before != model.StateNew && before != model.StateHidden && model.ValidUserState(before):
+		if _, err := dropHiding(ctx, tx, intoID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, before, intoID)
+		return err
+	case kept != model.StateNew && kept != model.StateHidden:
+		return nil
+	}
+	for _, st := range []struct {
+		q    string
+		args []any
+	}{
+		{`UPDATE jobs SET user_state = 'saved' WHERE id = ?`, []any{intoID}},
+		{`INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, ?, 'saved', ?)`, []any{intoID, kept, now}},
+		{`UPDATE job_merges SET star_from = ? WHERE job_id = ?`, []any{kept, dupID}},
+	} {
+		if _, err := tx.ExecContext(ctx, st.q, st.args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// takeStarBack undoes moveStar, unless the user has done something with the job
+// since or another copy merged into it was saved too.
+func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from string) error {
+	var row int64
+	err := tx.QueryRowContext(ctx, `SELECT h.id FROM job_state_history h JOIN jobs j ON j.id = h.job_id
+		WHERE j.id = ? AND j.user_state = 'saved' AND h.id = (SELECT MAX(id) FROM job_state_history WHERE job_id = j.id)
+			AND h.from_state = ? AND h.to_state = 'saved'
+			AND NOT EXISTS (SELECT 1 FROM job_merges m JOIN jobs d ON d.id = m.job_id WHERE m.into_id = j.id AND d.user_state = 'saved')`, kept, from).Scan(&row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM job_state_history WHERE id = ?`, row); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, from, kept)
+	return err
+}
+
 // UnmergeJob makes a merged job visible again.
 func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -328,7 +382,8 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback()
 	var kept int64
-	err = tx.QueryRowContext(ctx, `SELECT into_id FROM job_merges WHERE job_id = ?`, id).Scan(&kept)
+	var starFrom string
+	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from FROM job_merges WHERE job_id = ?`, id).Scan(&kept, &starFrom)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -338,9 +393,14 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_merges WHERE job_id = ?`, id); err != nil {
 		return err
 	}
+	if starFrom != "" {
+		if err := takeStarBack(ctx, tx, kept, starFrom); err != nil {
+			return err
+		}
+	}
 	// The copy may have been the only posting that kept the other job open, and
 	// its own posting may be gone since.
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE id IN (?, ?) AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id) `+noActivePosting, kept, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+` WHERE id IN (?, ?) AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id) `+noActivePosting, kept, id); err != nil {
 		return err
 	}
 	return tx.Commit()

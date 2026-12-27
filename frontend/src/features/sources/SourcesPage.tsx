@@ -3,6 +3,7 @@ import { RefreshCw, AlertCircle, Plus } from "lucide-react";
 import { confirmAction } from "../../lib/confirm";
 import { SourceService, model, type YouthallInfo } from "../../lib/api";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
@@ -32,14 +33,17 @@ export function SourcesPage({ progress, active }: Props) {
   const [adding, setAdding] = useState(false);
   const [configFor, setConfigFor] = useState<model.SourceStatus | null>(null);
 
+  const listReq = useLatestRequest();
   const load = useCallback(() => {
+    const isLatest = listReq.begin();
     SourceService.ListSources()
       .then((r) => {
+        if (!isLatest()) return; // an older list would undo a switch
         setRows(r ?? []);
         setError("");
       })
-      .catch((e) => setError(errText(e)));
-  }, []);
+      .catch((e) => isLatest() && setError(errText(e)));
+  }, [listReq]);
 
   // Reload on mount and after every company finishes (progress.done moves).
   useEffect(load, [load, progress.done, progress.running, active]);

@@ -7,7 +7,7 @@ import { dragStyle, isMac } from "../../lib/platform";
 import { useModalFocus } from "../../lib/modalFocus";
 import { useT, type MessageKey } from "../../i18n";
 import { Welcome } from "./WelcomeStep";
-import { CvStep } from "./CvStep";
+import { CvStep, type FoundCv } from "./CvStep";
 import { PrefsStep } from "./PreferencesStep";
 import { FirstJobsStep } from "./FirstJobsStep";
 import type { BeforeNext, PrefsDraft } from "./shared";
@@ -42,11 +42,12 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   const [firstActive, setFirstActive] = useState(false);
   const beforeNext = useRef<BeforeNext | null>(null);
   const [advancing, setAdvancing] = useState(false);
-  // Continue during the reading of the CV would leave the step without its result ("Skip" does).
+  // Continue and Back during the reading of the CV would leave the step without its result ("Skip" does).
   const [readingCv, setReadingCv] = useState(false);
   // Preferences picked but not saved yet: going back a step keeps them.
   const prefsDraft = useRef<PrefsDraft>({});
   const cvDraft = useRef("");
+  const cvFound = useRef<FoundCv | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   useModalFocus(panel, open);
 
@@ -57,6 +58,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
       setAutoStart(false);
       prefsDraft.current = {};
       cvDraft.current = "";
+      cvFound.current = null;
     }
   }, [open]);
 
@@ -118,6 +120,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
           {step === 1 && (
             <CvStep
               draft={cvDraft}
+              found={cvFound}
               onProviderChanged={() => setChanged(true)}
               onProfileSaved={profileSaved}
               onBusy={setReadingCv}
@@ -132,7 +135,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
           {step === 3 && <FirstJobsStep fetch={fetch} autoStart={autoStart} onStarted={() => setAutoStart(false)} onActive={setFirstActive} />}
         </div>
         <div className="mt-4 flex shrink-0 items-center justify-between border-t border-grid pt-3">
-          <Button variant="ghost" disabled={step === 0} onClick={() => goStep(step - 1)}>
+          <Button variant="ghost" disabled={step === 0 || readingCv} onClick={() => goStep(step - 1)}>
             {t("onboarding.back")}
           </Button>
           <div className="flex items-center gap-2">

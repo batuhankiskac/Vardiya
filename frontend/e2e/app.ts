@@ -20,13 +20,14 @@ function freePort(): Promise<number> {
 }
 
 /** Starts the app on a fresh data folder; the returned function ends it. */
-export async function startApp(args: string[]): Promise<{ url: string; stop: () => Promise<void> }> {
+export async function startApp(args: string[]): Promise<{ url: string; data: string; stop: () => Promise<void> }> {
   const home = mkdtempSync(path.join(tmpdir(), "vardiya-e2e-"));
   // A dead proxy keeps the tests off the network, whatever the app wants to fetch.
   const dead = "http://127.0.0.1:9";
   const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, "config"), AppData: path.join(home, "config"), HTTPS_PROXY: dead, HTTP_PROXY: dead, https_proxy: dead, http_proxy: dead };
   const config = process.platform === "darwin" ? path.join(home, "Library", "Application Support") : path.join(home, "config");
-  if (args[0] !== "empty") execFileSync(bin("demodata"), ["-dir", path.join(config, "Vardiya"), ...args], { cwd: root, env });
+  const data = path.join(config, "Vardiya");
+  if (args[0] !== "empty") execFileSync(bin("demodata"), ["-dir", data, ...args], { cwd: root, env });
   const port = await freePort();
   const app = spawn(bin("vardiya"), { cwd: home, env: { ...env, WAILS_SERVER_HOST: "127.0.0.1", WAILS_SERVER_PORT: String(port) }, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
@@ -41,7 +42,7 @@ export async function startApp(args: string[]): Promise<{ url: string; stop: () 
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
     if (app.exitCode !== null) break;
-    if (await fetch(url).then((r) => r.ok, () => false)) return { url, stop };
+    if (await fetch(url).then((r) => r.ok, () => false)) return { url, data, stop };
     await new Promise((r) => setTimeout(r, 100));
   }
   await stop();

@@ -5,7 +5,7 @@ import type { StrengthenProposal } from "../../../bindings/github.com/batuhankis
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
-import { useT } from "../../i18n";
+import { useLocale, useT, whenLocaleSaved } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { Flags } from "../applications/shared";
 import { TextArea } from "./fields";
@@ -27,6 +27,7 @@ type Step = "pick" | "ask" | "review";
  */
 export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: Props) {
   const t = useT();
+  const locale = useLocale();
   const [step, setStep] = useState<Step>("pick");
   const [weak, setWeak] = useState<profile.WeakBullet[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -45,7 +46,8 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
     ApplyService.Status()
       .then((s) => setNoProvider(!s.hasProvider))
       .catch(() => {});
-    ProfileService.WeakBullets()
+    whenLocaleSaved() // the reasons are written by Go in the stored language
+      .then(() => ProfileService.WeakBullets())
       .then((w) => {
         // Closing by accident must not throw the answers away: go on where it was
         // left, without the bullets that were deleted or rewritten meanwhile.
@@ -61,7 +63,7 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
       })
       .catch((e) => setError(errText(e)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, locale]);
 
   const byId = useMemo(() => new Map(weak.map((w) => [w.id, w])), [weak]);
 

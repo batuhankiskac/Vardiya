@@ -84,7 +84,7 @@ const maxDeadline = 180 * 24 * time.Hour
 // StillOpen: the posting names a deadline that has not passed, so its age says nothing.
 func StillOpen(deadline string, now time.Time) bool {
 	d := model.ParseTime(deadline)
-	return !d.IsZero() && !model.DeadlineIn(d, now.Location()).Before(now) && d.Sub(now) < maxDeadline
+	return !d.IsZero() && !model.DeadlineEnd(d, now.Location()).Before(now) && d.Sub(now) < maxDeadline
 }
 
 func stale(j Job, now time.Time) (Flag, bool) {

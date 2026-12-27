@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { startApp } from "./app";
 
 // The real extension in a real browser. A stand-in for the app answers on its
 // port and records what arrives (the app's own checks: internal/clip).
@@ -126,4 +127,23 @@ test("a pasted text that is no token is reported as a wrong token", async () => 
   await popup.locator("#send").click();
   await expect(popup.locator("#status")).toContainText(/anahtar|token/i);
   await expect(popup.locator("#token")).toBeVisible();
+});
+
+test("the settings say in the chosen language why the extension's port is not open", async ({ browser }) => {
+  await startReceiver(200, {}); // the port is taken
+  const vardiya = await startApp(["-lang", "en"]);
+  try {
+    const page = await browser.newPage();
+    await page.goto(vardiya.url);
+    await page.getByRole("complementary").first().getByRole("button", { name: /^Settings/ }).click();
+    const main = page.locator("main");
+    await main.getByLabel(/Allow adding jobs from the extension/).click();
+    const err = main.getByText(new RegExp(String(PORT)));
+    await expect(err).toContainText("could not open port");
+    await main.locator("select").filter({ has: page.locator('option[value="tr"]') }).filter({ visible: true }).first().selectOption("tr");
+    await expect(main.getByText("Eklentiyi nasıl kurarım?")).toBeVisible();
+    await expect(err).not.toContainText("could not open port");
+  } finally {
+    await vardiya.stop();
+  }
 });

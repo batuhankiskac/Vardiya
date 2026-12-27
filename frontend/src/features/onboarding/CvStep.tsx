@@ -25,24 +25,30 @@ function readAsDataURL(f: File): Promise<string> {
 const CV_ACCEPT = ".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain";
 const MAX_CV_BYTES = 15 * 1024 * 1024;
 
+export interface FoundCv {
+  proposal: profile.ImportProposal;
+  fileName: string;
+}
+
 /**
  * "CV'ni bırak": drop or pick a PDF/DOCX/TXT (paste stays as fallback), the
  * quality provider proposes profile facts with verbatim quotes, and one click
  * accepts them. Without a provider the step first offers a compact setup.
  */
-export function CvStep({ draft, setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { /** Pasted text, kept while the user goes back a step. */ draft: MutableRefObject<string>; setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
+export function CvStep({ draft, found, setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { /** Pasted text, kept while the user goes back a step. */ draft: MutableRefObject<string>; /** What the model read from the CV, kept the same way: it was paid for. */ found: MutableRefObject<FoundCv | null>; setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
   const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
   const [exists, setExists] = useState(false);
-  const [phase, setPhase] = useState<"idle" | "reading" | "analysing" | "review">("idle");
-  const [fileName, setFileName] = useState("");
+  const [phase, setPhase] = useState<"idle" | "reading" | "analysing" | "review">(found.current ? "review" : "idle");
+  const [fileName, setFileName] = useState(found.current?.fileName ?? "");
   const [text, setText] = useState(draft.current);
   useEffect(() => void (draft.current = text), [draft, text]);
   const [showPaste, setShowPaste] = useState(!!draft.current);
   const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
-  const [prop, setProp] = useState<profile.ImportProposal | null>(null);
+  const [prop, setProp] = useState<profile.ImportProposal | null>(found.current?.proposal ?? null);
+  useEffect(() => void (found.current = prop && { proposal: prop, fileName }), [found, prop, fileName]);
   const [over, setOver] = useState(false);
   const [msg, setMsg] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -158,7 +164,10 @@ export function CvStep({ draft, setBeforeNext, onProviderChanged, onProfileSaved
             setProp(null);
             setPhase("idle");
           }}
-          onApplied={() => onAccepted()}
+          onApplied={() => {
+            found.current = null;
+            onAccepted();
+          }}
         />
       </div>
     );

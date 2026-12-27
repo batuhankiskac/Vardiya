@@ -35,7 +35,7 @@ func TestR44FeedKeys(t *testing.T) {
 	feed.Source, feed.CompanySlug, feed.CanonicalKey = "x-ilan", "x-ilan", "ilan panosu|garson|"
 	feed.Postings = []model.Posting{{Source: "x-ilan", SourceID: "f1", URL: feed.URL}, {Source: "x-ilan", SourceID: "f2", URL: "https://x/f2"}}
 	r6cUpsert(t, st, feed)
-	if _, err := st.db.Exec(`DELETE FROM schema_migrations WHERE version >= 1244`); err != nil {
+	if _, err := st.db.Exec(`DELETE FROM schema_migrations WHERE version BETWEEN 1244 AND 1245`); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.migrate(ctx); err != nil {

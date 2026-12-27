@@ -6,20 +6,28 @@ import { Button } from "../../components/ui/button";
 import { copyText } from "../../lib/clipboard";
 import { errText } from "../../lib/errors";
 import { openExternal } from "../../lib/openExternal";
-import { useT } from "../../i18n";
+import { useLocale, useT, whenLocaleSaved } from "../../i18n";
 
 const GUIDE = "https://github.com/batuhankiskac/Vardiya/blob/main/extension/README.md";
 
 /** Switch and token of the browser extension that sends the open posting to the app. */
 export function ExtensionSection() {
   const t = useT();
+  const locale = useLocale();
   const [st, setSt] = useState<ClipStatus | null>(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    ClipService.Status().then(setSt).catch((e) => setError(errText(e)));
-  }, []);
+    // The error text is written by Go in the stored language.
+    whenLocaleSaved()
+      .then(() => ClipService.Status())
+      .then((s) => {
+        setSt(s);
+        setError("");
+      })
+      .catch((e) => setError(errText(e)));
+  }, [locale]);
 
   const act = (call: Promise<ClipStatus>, done = "") => {
     setMsg("");

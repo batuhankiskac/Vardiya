@@ -738,6 +738,16 @@ func DeadlineIn(t time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d, 23, 59, 59, 0, loc)
 }
 
+// DeadlineEnd is the moment a deadline has passed in loc. The date pickers start
+// at 00:00, so midnight on the user's clock is a date without a time too.
+func DeadlineEnd(t time.Time, loc *time.Location) time.Time {
+	at := DeadlineIn(t, loc)
+	if y, m, d := at.Date(); at.Equal(time.Date(y, m, d, 0, 0, 0, 0, loc)) {
+		return time.Date(y, m, d, 23, 59, 59, 0, loc)
+	}
+	return at
+}
+
 // PromptPlaces is the location text for a prompt. An opening merged from
 // hundreds of towns would cost more than the posting itself, and every town
 // added or closed would score it again.

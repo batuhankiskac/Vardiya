@@ -85,6 +85,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   const [yamlCheck, setYamlCheck] = useState<YAMLCheck | null>(null);
   // profile.yaml exists but does not parse: only the raw YAML tab works until it is repaired.
   const [loadError, setLoadError] = useState("");
+  const [brokenText, setBrokenText] = useState(""); // the text of that file
   const [variants, setVariants] = useState<profile.VariantInfo[]>([]);
   const [variantDialog, setVariantDialog] = useState(false);
   const [newSlug, setNewSlug] = useState("");
@@ -97,6 +98,9 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   // The matching form keeps typed values while another section is open.
   const matchingSeen = useRef(false);
   if (tab === "matching") matchingSeen.current = true;
+  // Every section opens at its top, not where the last one was scrolled to.
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => void form.current?.scrollTo(0, 0), [tab]);
 
   const adopt = useCallback(async (doc: ProfileDoc) => {
     checkReq.invalidate(); // invalidate pending YAML validations of the previous variant
@@ -112,6 +116,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       setIssues([]);
       setLoadError(doc.loadError);
       setYamlText(doc.yaml);
+      setBrokenText(doc.yaml);
       setYamlCheck({ ok: false, error: doc.loadError, issues: [], profile: null });
       setStageInfo(info);
       setTab("yaml");
@@ -145,7 +150,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   }, [adopt, loadVariants]);
 
   // YAML text that does not parse, or was not checked yet, is not in the draft: it is unsaved work of its own.
-  const yamlBroken = !loadError && tab === "yaml" && (yamlPending || (!!yamlCheck && !yamlCheck.profile));
+  const yamlBroken = tab === "yaml" && (loadError ? yamlText !== brokenText : yamlPending || (!!yamlCheck && !yamlCheck.profile));
   const dirty = draft != null && (yamlBroken || JSON.stringify(draft) !== savedJson);
   useEffect(() => {
     unsaved = dirty;
@@ -156,7 +161,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   // The file can be edited outside the app while this page stays mounted: without
   // unsaved edits show the file as it is now, or the next save would undo them.
   const clean = useRef("");
-  clean.current = draft != null && !dirty && !loadError && !busy && !variantBusy ? savedJson : "";
+  clean.current = draft != null && !dirty && !busy && !variantBusy ? (loadError ? `broken\n${brokenText}` : savedJson) : "";
   useEffect(() => {
     if (!active) return;
     const reread = () => {
@@ -166,7 +171,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
         .then((doc) => {
           // A file that is missing or half written keeps the form as it is.
           if (clean.current !== before || !doc.exists || doc.loadError) return;
-          if (JSON.stringify(doc.profile) === before) {
+          if (!loadError && JSON.stringify(doc.profile) === before) {
             setIssues(doc.issues ?? []); // in the language chosen meanwhile
             return;
           }
@@ -178,7 +183,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     reread();
     window.addEventListener("focus", reread);
     return () => window.removeEventListener("focus", reread);
-  }, [active, adopt, loadVariants]);
+  }, [active, adopt, loadVariants, loadError]);
   const hasErrors = issues.some((i) => i.severity === "error");
 
   const activeSlug = variants.find((v) => v.active)?.slug ?? "";
@@ -472,8 +477,9 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
             </button>
           ))}
         </nav>
-        <ScrollArea className="flex-1 border-t border-grid">
-          <div className="max-w-[800px] px-6 pt-4 pb-14">
+        <div className="flex min-w-0 flex-1 flex-col border-t border-grid">
+          {/* Above the scrolling form: why Save is off, or that it worked, is seen from every field. */}
+          <div className="max-w-[800px] shrink-0 px-6 pt-4 empty:hidden [&>:last-child]:mb-0">
             {loadError && (
               <div className="selectable mb-3 border-l-2 border-risk bg-risk/8 px-3 py-2 text-[13px] text-risk">
                 {t("profile.page.loadError")}
@@ -488,7 +494,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
                   {errorCount > 0 ? <span className="mr-3 font-semibold text-risk">{t("profile.page.errors", { count: errorCount })}</span> : null}
                   {yamlIssues.length > errorCount ? <span className="font-semibold text-warning">{t("profile.page.warnings", { count: yamlIssues.length - errorCount })}</span> : null}
                 </summary>
-                <ul className="mt-1.5 space-y-1">
+                <ul className="scroll-thin mt-1.5 max-h-28 space-y-1 overflow-auto">
                   {yamlIssues.map((i, k) => (
                     <li key={k} className="selectable flex items-start gap-1.5">
                       {i.severity === "error" ? <AlertCircle size={12} className="mt-0.5 shrink-0 text-danger" /> : <AlertTriangle size={12} className="mt-0.5 shrink-0 text-warning" />}
@@ -501,14 +507,18 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
                 </ul>
               </details>
             )}
+          </div>
+          <ScrollArea ref={form} className="flex-1">
+            <div className="max-w-[800px] px-6 pt-4 pb-14">
             <DraftStageContext.Provider value={stageInfo}>{body}</DraftStageContext.Provider>
             {matchingSeen.current && (
               <div hidden={tab !== "matching"}>
                 <MatchSettings active={active && tab === "matching"} />
               </div>
             )}
-          </div>
-        </ScrollArea>
+            </div>
+          </ScrollArea>
+        </div>
       </div>
       <TranslateDialog
         key={`translate-${activeSlug}`}

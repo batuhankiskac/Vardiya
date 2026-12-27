@@ -89,7 +89,7 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 
 	// A job seen on several boards carries the slug of only one of them.
 	const ofBoard = `(SELECT job_id FROM job_sources WHERE company_slug = ?)`
-	r, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1
+	r, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+`
 		WHERE closed = 0 AND (company_slug = ? OR id IN `+ofBoard+`)
 		`+noActivePosting, companySlug, companySlug)
 	if err != nil {
@@ -132,10 +132,14 @@ func savePostings(ctx context.Context, tx *sql.Tx, slug string, id int64, postin
 	return left, nil
 }
 
+// closeJob is the SET part that closes a job and notes when; one closed before
+// keeps its time.
+const closeJob = `closed = 1, closed_at = CASE WHEN closed = 1 THEN closed_at ELSE strftime('%Y-%m-%dT%H:%M:%SZ', 'now') END`
+
 // closeLeft closes the jobs whose last online posting now belongs to another job.
 func closeLeft(ctx context.Context, tx *sql.Tx, ids []int64) error {
 	for _, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE id = ? `+noActivePosting, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+` WHERE id = ? `+noActivePosting, id); err != nil {
 			return err
 		}
 		if err := followMerged(ctx, tx, `c.id = ?`, id); err != nil {
@@ -279,7 +283,7 @@ const noActivePosting = `AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job
 // may belong to another company board.
 func followMerged(ctx context.Context, tx *sql.Tx, where string, args ...any) error {
 	kept := `id IN (SELECT m.into_id FROM job_merges m JOIN jobs c ON c.id = m.job_id WHERE ` + where + `)`
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET closed = 1 WHERE closed = 0 AND `+kept+` `+noActivePosting, args...); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+` WHERE closed = 0 AND `+kept+` `+noActivePosting, args...); err != nil {
 		return err
 	}
 	return reopenMerged(ctx, tx, where, args...)

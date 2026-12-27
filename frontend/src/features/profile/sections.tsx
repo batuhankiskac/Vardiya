@@ -56,7 +56,7 @@ export function BasicsSection({ p, set }: SectionProps) {
           <div key={i} className="mb-1.5 flex items-center gap-2">
             <Input className="w-[140px]" value={l.label} placeholder={t("profile.basics.linkLabel")} onChange={(e) => set((d) => void (d.basics.links![i].label = e.target.value))} />
             <Input value={l.url} placeholder="https://…" spellCheck={false} onChange={(e) => set((d) => void (d.basics.links![i].url = e.target.value))} />
-            <Button size="icon" variant="ghost" className="hover:text-danger" onClick={() => set((d) => void d.basics.links!.splice(i, 1))}>
+            <Button size="icon" variant="ghost" className="hover:text-danger" title={t("common.delete")} onClick={() => set((d) => void d.basics.links!.splice(i, 1))}>
               <Trash2 size={13} />
             </Button>
           </div>
