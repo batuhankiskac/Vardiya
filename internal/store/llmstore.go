@@ -315,6 +315,18 @@ func (s *Store) ResetRunning(ctx context.Context) (int, error) {
 	return int(n), nil
 }
 
+// ReleaseQueuedJobs makes jobs readable again that say "queued" while nothing waits
+// for them: the app was cut off between the outcome of the item and that of the job.
+func (s *Store) ReleaseQueuedJobs(ctx context.Context) (int64, error) {
+	r, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = CASE WHEN COALESCE(extracted_at, '') <> '' THEN ? ELSE ? END
+		WHERE extraction_status = ? AND 'extract:' || id NOT IN (SELECT key FROM job_queue WHERE kind = ? AND state IN (?, ?))`,
+		model.ExtractionDone, model.ExtractionNone, model.ExtractionQueued, KindExtract, QueuePending, QueueRunning)
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
+}
+
 // ResetRunningKind is ResetRunning for one kind.
 func (s *Store) ResetRunningKind(ctx context.Context, kind string) (int, error) {
 	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='pending', attempts=MAX(0, attempts-1), updated_at=? WHERE state='running' AND kind = ?`,

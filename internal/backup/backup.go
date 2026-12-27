@@ -113,6 +113,11 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 	if err != nil {
 		return Manifest{}, err
 	}
+	self, err := out.Stat()
+	if err != nil {
+		out.Close()
+		return Manifest{}, err
+	}
 	zw := zip.NewWriter(out)
 	fail := func(err error) (Manifest, error) {
 		zw.Close()
@@ -144,7 +149,8 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 			return fail(err)
 		}
 		for _, e := range entries {
-			if !e.Type().IsRegular() {
+			p := followLink(filepath.Join(variantsRoot, e.Name())) // the app reads a linked variant too
+			if !isRegular(p) {
 				continue
 			}
 			entry := profilesDir + "/" + e.Name()
@@ -152,7 +158,7 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 				continue
 			}
 			// A file can be deleted while the backup runs.
-			if err := addFile(zw, entry, filepath.Join(variantsRoot, e.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := addFile(zw, entry, p); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fail(err)
 			}
 		}
@@ -202,6 +208,10 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 				return err
 			}
 			if !d.Type().IsRegular() { // skips symlinks, sockets, directories
+				return nil
+			}
+			// Saved into the applications folder, the backup would pack itself.
+			if st, err := d.Info(); err == nil && os.SameFile(st, self) {
 				return nil
 			}
 			rel, err := filepath.Rel(root, p)
@@ -716,7 +726,7 @@ func addFile(zw *zip.Writer, name, src string) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(w, f)
+	_, err = io.Copy(w, io.LimitReader(f, st.Size())) // a file that grows meanwhile has an end
 	return err
 }
 

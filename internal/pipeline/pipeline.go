@@ -62,6 +62,11 @@ func (p *Pipeline) Start(ctx context.Context) error {
 	} else if n > 0 {
 		slog.Info("pipeline resumed interrupted items", "count", n)
 	}
+	if n, err := p.Store.ReleaseQueuedJobs(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Info("pipeline released jobs without a queue item", "count", n)
+	}
 	workers := p.Workers
 	if workers <= 0 {
 		workers = 4

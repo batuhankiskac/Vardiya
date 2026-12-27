@@ -564,6 +564,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		return err
 	}
 	terms, fields := profileTerms(prof), match.TargetFields(prof) // a nurse's posting in another language shares no word
+	pv := profile.MatchVersion(prof)
 	var elig []scored
 	for _, row := range rows {
 		j := row.Job
@@ -571,6 +572,13 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		switch {
 		case j.Closed || j.UserState != model.StateNew:
 			stage, reason = StageSkipped, i18n.L("autopilot.skip.notNew")
+		case r.scored(ctx, j.ID, pv):
+			// The next start finished what quitting had left open: it is paid for
+			// and needs no budget to be announced.
+			if err := r.setStage(ctx, j.ID, StageRanked, "", r.preOf(ctx, j.ID)); err != nil {
+				return err
+			}
+			continue
 		case r.stale(ctx, j.ID):
 			stage, reason = StageSkipped, i18n.L("autopilot.skip.waitedTooLong")
 		default:
@@ -644,6 +652,13 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		return merr
 	}
 	return nil
+}
+
+// scored reports whether the job has a score for this version of the profile.
+func (r *Runner) scored(ctx context.Context, id int64, pv string) bool {
+	var status, with string
+	err := r.Store.DB().QueryRowContext(ctx, `SELECT match_status, match_profile FROM jobs WHERE id = ?`, id).Scan(&status, &with)
+	return err == nil && status == model.MatchRanked && with == pv
 }
 
 // stale reports whether a ready job has waited longer than readyTimeout.

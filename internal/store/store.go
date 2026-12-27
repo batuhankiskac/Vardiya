@@ -21,6 +21,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"modernc.org/sqlite"
 
@@ -37,6 +39,9 @@ type Store struct {
 	// HomeCountry returns the profile's country for filters that name none (set
 	// by main; nil in tests). It must not use the database.
 	HomeCountry func() string
+
+	notifiedMu sync.Mutex
+	shown      map[string]time.Time // notices shown while the database could not be written
 }
 
 func init() {

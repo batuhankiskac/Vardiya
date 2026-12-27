@@ -113,10 +113,14 @@ func (c *Checker) notifyOpen(ctx context.Context, p Program, openedAt, now time.
 	if c.Send == nil {
 		return nil
 	}
-	key := fmt.Sprintf("program:live:%d:%s", p.ID, openedAt.In(now.Location()).Format(DateLayout))
+	// The day in UTC: a trip to another time zone makes no new opening. It was the
+	// local day once.
+	key := fmt.Sprintf("program:live:%d:%s", p.ID, openedAt.UTC().Format(DateLayout))
 	if c.Notified != nil {
-		if done, err := c.Notified(ctx, key); err != nil || done {
-			return err
+		for _, k := range []string{key, fmt.Sprintf("program:live:%d:%s", p.ID, openedAt.In(now.Location()).Format(DateLayout))} {
+			if done, err := c.Notified(ctx, k); err != nil || done {
+				return err
+			}
 		}
 	}
 	if err := c.Send(tracker.Notice{Key: key, Title: i18n.L("programs.openTitle"), Body: i18n.L("programs.applicationsForAreOpen", p.Company, p.Name)}); err != nil {

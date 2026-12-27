@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -275,6 +276,12 @@ func (s *Store) WeeklySummary(ctx context.Context, since string) (model.WeeklySu
 
 // Notified reports whether a notification key was already shown.
 func (s *Store) Notified(ctx context.Context, key string) (bool, error) {
+	s.notifiedMu.Lock()
+	at, shown := s.shown[key]
+	s.notifiedMu.Unlock()
+	if shown {
+		return true, s.MarkNotified(ctx, key, at)
+	}
 	var n int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notified WHERE key = ?`, key).Scan(&n)
 	return n > 0, err
@@ -285,8 +292,20 @@ func (s *Store) Notified(ctx context.Context, key string) (bool, error) {
 // program stays due for longer and would be announced again.
 func (s *Store) MarkNotified(ctx context.Context, key string, at time.Time) error {
 	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO notified(key, at) VALUES (?, ?)`, key, model.FormatTime(at)); err != nil {
-		return err
+		// It was shown: showing it again every minute until the disk has room or
+		// another program lets go of the database would be worse than a lost record.
+		slog.Warn("notification not recorded", "key", key, "err", err)
+		s.notifiedMu.Lock()
+		if s.shown == nil {
+			s.shown = map[string]time.Time{}
+		}
+		s.shown[key] = at
+		s.notifiedMu.Unlock()
+		return nil
 	}
+	s.notifiedMu.Lock()
+	delete(s.shown, key)
+	s.notifiedMu.Unlock()
 	_, err := s.db.ExecContext(ctx, `DELETE FROM notified WHERE at < ? AND key NOT LIKE '`+model.NoticeFollowUpPrefix+`%' AND key NOT LIKE '`+model.NoticeProgramOpenPrefix+`%'`, model.FormatTime(at.AddDate(0, 0, -60)))
 	return err
 }

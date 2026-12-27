@@ -124,6 +124,9 @@ func writeAtomic(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
+	if t, err := filepath.EvalSymlinks(path); err == nil {
+		path = t // a linked profile stays where the user keeps it
+	}
 	tmp := path + ".tmp"
 	if err := fsx.WriteFile(tmp, data, 0o600); err != nil {
 		return err
