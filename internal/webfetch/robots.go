@@ -2,6 +2,7 @@ package webfetch
 
 import (
 	"bufio"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -56,7 +57,7 @@ func parseRobots(body, agent string) robotsRules {
 			if v == "" { // "Disallow:" with no value allows everything
 				continue
 			}
-			cur.rules = append(cur.rules, robotsRule{allow: k == "allow", pattern: v})
+			cur.rules = append(cur.rules, robotsRule{allow: k == "allow", pattern: escapedPath(v)})
 		default:
 			lastWasAgent = false
 		}
@@ -85,6 +86,7 @@ func parseRobots(body, agent string) robotsRules {
 
 // allowed applies the longest-match rule (Allow wins ties) to a path+query.
 func (r robotsRules) allowed(path string) bool {
+	path = escapedPath(path)
 	best, bestLen, allow := -1, -1, true
 	for i, rule := range r.rules {
 		if matchPattern(rule.pattern, path) {
@@ -96,6 +98,24 @@ func (r robotsRules) allowed(path string) bool {
 		}
 	}
 	return allow
+}
+
+// escapedPath writes a path or rule the one way they can be compared: letters
+// outside ASCII as %XX, the hex digits in upper case.
+func escapedPath(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		switch {
+		case s[i] >= 0x80:
+			fmt.Fprintf(&b, "%%%02X", s[i])
+		case s[i] == '%' && i+2 < len(s):
+			b.WriteString(strings.ToUpper(s[i : i+3]))
+			i += 2
+		default:
+			b.WriteByte(s[i])
+		}
+	}
+	return b.String()
 }
 
 // matchPattern implements robots wildcards: '*' matches any run, a trailing

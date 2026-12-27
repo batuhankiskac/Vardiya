@@ -1116,6 +1116,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | round | units | findings | confirmed | rejected | medium or higher | approx cost |
 |---|---|---|---|---|---|---|
 | 41 | code of the last session: matching and CV without a provider, Typst install, browser extension and receiver, proxy, split screens in the real app | 27 | 27 | 0 | 1 high, 15 medium | 4 reviewers + main |
+| 42 | fixes of round 41, digest and mail, backup, web pages and robots.txt, CLI providers, embeddings, Hacker News | 19 | 19 | 0 | 1 high, 9 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1125,6 +1126,14 @@ Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipelin
 - PX-1 the proxy's address in full-width letters was dialed; PX-2 one temporary DNS error switched the check of a host off.
 - UI-1 a wrong typst path gave no reason; UI-2 no install button on an existing package; UI-3 letter button without a provider ended in a routing error; UI-4 the approximate score vanished in the detail of a never matched job (the list row still shows none, accepted); UI-5 deadline cut off on "Bugün"; UI-6 pasted CV text lost on Back.
 - Closed: "SmartRecruiters may miss a posting when the list moves between two pages": the pages are read first and a shrunk list is an error. Left (low): a list that moves and keeps its length.
+
+Round 42, fixed (tests: `zz_bughunt_r42*_test.go` in match, pipeline, webfetch, sources, llm, apply, backup, autopilot; `match/skills_table_test.go`):
+- RV-1 (high, from EX-4) a page the user sent was thrown away when the job was known from an alert mail without text; RV-2 the page's own JSON-LD block refused over "(m/f/d)" or a canonical address; RV-3 a closed board job, or a board job instead of the user's own, was opened; RV-4 the lookup stopped at 500 postings and took `#utm_…` for a route.
+- RV-5..8 (from MF-1..2) skills missed in lists, other word order, other language, lower case; "Yazılı" = "Yazılım"; licences written another way. Class: rules on how a skill may be written are measured, not argued: 322 rows, false 37 -> 4, missed 53 -> 37 (round 41 alone: 5 and 106); the test holds both counts.
+- RV-9 the user's own answers were dropped when the posting no longer asks for them.
+- DG/BK (3) the digest counted what the tracker does not and let a title write Markdown; an automatic backup of a damaged database pushed good ones out.
+- NET-1 robots.txt rules with non-ASCII letters never matched; NET-2 a cancelled CLI provider left its child running; NET-3 empty embeddings were stored; NET-4 embeddings by position, not index; NET-5 a good answer lost over a left-over child; NET-6 "Join us" as a place; NET-7 identifier array.
+- No finding: mail model with switched mailboxes, 5000 generated JSON-LD pages, fuzzing of the page and answer parsers. `taskkill` on Windows only compiled, not run.
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).

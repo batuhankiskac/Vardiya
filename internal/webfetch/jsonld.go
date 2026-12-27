@@ -291,6 +291,14 @@ func ParseCourse(doc string) (CourseLD, bool) {
 // identifier reads schema.org identifier: a plain value or a PropertyValue
 // whose "value" is the id ("name" is just the issuer, e.g. "Youthall").
 func identifier(v any) string {
+	if list, ok := v.([]any); ok {
+		for _, e := range list {
+			if id := identifier(e); id != "" {
+				return id
+			}
+		}
+		return ""
+	}
 	if m, ok := v.(map[string]any); ok {
 		return str(m["value"])
 	}

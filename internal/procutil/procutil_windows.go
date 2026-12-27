@@ -4,6 +4,7 @@ package procutil
 
 import (
 	"os/exec"
+	"strconv"
 	"syscall"
 )
 
@@ -15,6 +16,15 @@ func quiet(cmd *exec.Cmd) {
 	}
 	cmd.SysProcAttr.HideWindow = true
 	cmd.SysProcAttr.CreationFlags |= createNoWindow
+}
+
+func killTree(cmd *exec.Cmd) {
+	cmd.Cancel = func() error {
+		if Quiet(exec.Command("taskkill", "/T", "/F", "/PID", strconv.Itoa(cmd.Process.Pid))).Run() == nil {
+			return nil
+		}
+		return cmd.Process.Kill()
+	}
 }
 
 func setCmdLine(cmd *exec.Cmd, line string) {

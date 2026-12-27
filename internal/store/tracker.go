@@ -184,6 +184,19 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 	return out, rows.Err()
 }
 
+// Conditions on a job_state_history row h of a job j that still stands. The
+// weekly numbers and the lists of the digest share them.
+var (
+	// StandingApplication: the user applied and has not taken it back. Coming
+	// back to "applied" from an answer set by mistake is no new application.
+	StandingApplication = `(h.to_state = 'applied' AND j.user_state IN (` + sqlStates(model.AppliedStates) + `)
+		AND (h.from_state NOT IN (` + sqlStates(model.AnsweredStates) + `)
+			OR NOT EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id < h.id AND e.to_state = 'applied')))`
+	// StandingAnswer: no later step puts the job back to waiting. Hiding it does not.
+	StandingAnswer = `(h.to_state IN (` + sqlStates(model.AnsweredStates) + `) AND NOT EXISTS (SELECT 1 FROM job_state_history e
+		WHERE e.job_id = h.job_id AND e.id > h.id AND e.to_state IN ('applied', 'preparing', 'saved', 'new')))`
+)
+
 // WeeklySummary counts distinct jobs that moved into the given states at or
 // after since (a TimeFormat string). An application that was later undone —
 // the job is back in a pre-applied state (new/saved/hidden/preparing) — is
@@ -193,11 +206,10 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 func (s *Store) WeeklySummary(ctx context.Context, since string) (model.WeeklySummary, error) {
 	w := model.WeeklySummary{Since: since}
 	err := s.db.QueryRowContext(ctx, `SELECT
-		COUNT(DISTINCT CASE WHEN h.to_state = 'applied'
-			AND j.user_state IN (`+sqlStates(model.AppliedStates)+`) THEN h.job_id END),
-		COUNT(DISTINCT CASE WHEN h.to_state IN (`+sqlStates(model.AnsweredStates)+`) AND h.from_state IN (`+sqlStates(model.OpenStates)+`) THEN h.job_id END),
-		COUNT(DISTINCT CASE WHEN h.to_state = 'interview' THEN h.job_id END),
-		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' THEN h.job_id END)
+		COUNT(DISTINCT CASE WHEN `+StandingApplication+` THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN `+StandingAnswer+` AND h.from_state IN (`+sqlStates(model.OpenStates)+`) THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN h.to_state = 'interview' AND `+StandingAnswer+` THEN h.job_id END),
+		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' AND `+StandingAnswer+` THEN h.job_id END)
 		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
 		WHERE h.at >= ?`, since).Scan(&w.Applied, &w.Responses, &w.Interviews, &w.Offers)
 	return w, err

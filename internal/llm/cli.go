@@ -360,7 +360,7 @@ func (c *CLI) Complete(ctx context.Context, r Request) (Response, error) {
 
 // run executes the binary and returns stdout. A context deadline kills it.
 func (c *CLI) run(ctx context.Context, dir string, stdin string, args ...string) (stdout, stderr []byte, err error) {
-	cmd := procutil.Quiet(exec.CommandContext(ctx, c.Path, args...))
+	cmd := procutil.KillTree(procutil.Quiet(exec.CommandContext(ctx, c.Path, args...)))
 	cmd.Dir = dir
 	cmd.Env = withPath(c.env(), c.Path)
 	switch c.K {
@@ -381,6 +381,9 @@ func (c *CLI) run(ctx context.Context, dir string, stdin string, args ...string)
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return so.Bytes(), se.Bytes(), fmt.Errorf("%s: %w", filepath.Base(c.Path), ctxErr)
+	}
+	if errors.Is(err, exec.ErrWaitDelay) {
+		err = nil // the program ended well; something it started still holds the output
 	}
 	return so.Bytes(), se.Bytes(), err
 }

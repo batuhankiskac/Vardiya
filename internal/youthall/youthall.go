@@ -84,7 +84,11 @@ func parseSitemap(b []byte) ([]sitemapEntry, error) {
 	if d.XMLName.Local != "urlset" && d.XMLName.Local != "sitemapindex" {
 		return nil, fmt.Errorf("unexpected root element <%s>", d.XMLName.Local)
 	}
-	return append(d.URLs, d.Sitemaps...), nil
+	all := append(d.URLs, d.Sitemaps...)
+	for i := range all {
+		all[i].Loc = strings.TrimSpace(all[i].Loc) // a pretty-printed file wraps it
+	}
+	return all, nil
 }
 
 type target struct {

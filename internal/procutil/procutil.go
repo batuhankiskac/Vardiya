@@ -11,6 +11,13 @@ func Quiet(cmd *exec.Cmd) *exec.Cmd {
 	return cmd
 }
 
+// KillTree makes the end of the command's context stop what the program has
+// started too: the command-line providers are often a script around the real one.
+func KillTree(cmd *exec.Cmd) *exec.Cmd {
+	killTree(cmd)
+	return cmd
+}
+
 // SelectInExplorer shows a file selected in its folder (Windows). Explorer only
 // reads quotes around the path itself, while Go would quote the whole argument
 // of a path with a space, so the command line is written by hand.

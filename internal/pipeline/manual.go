@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/contract"
+	"github.com/batuhankiskac/vardiya/internal/emailimport"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -66,7 +68,7 @@ func (p *Pipeline) AddPage(ctx context.Context, rawURL, html string) (AddResult,
 
 // routeFragment: a single-page app may keep the open posting behind the "#"
 // ("#/ilan/2", "#!job=2"); "#apply" is only a place on the page.
-func routeFragment(f string) bool { return strings.ContainsAny(f, "/!=") }
+func routeFragment(f string) bool { return strings.HasPrefix(f, "/") || strings.HasPrefix(f, "!") }
 
 // addManual stores a job the user added by hand and queues its extraction.
 func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.RawJob, org string, fromLD bool) (AddResult, error) {
@@ -81,7 +83,7 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	job := collect.Normalize(model.Company{Slug: "manual-" + slug, Name: org, ATS: model.ATSManual}, raw)
 	job.CanonicalKey += "|" + pageKey(pageURL) // two branches of a hospital both look for a "Nurse"
 	res.Title, res.Company = job.Title, job.Company
-	known, err := p.collectedJob(ctx, pageURL, job.Title)
+	known, err := p.collectedJob(ctx, pageURL, job)
 	if err != nil {
 		return res, err
 	}
@@ -108,22 +110,34 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	return res, nil
 }
 
-// collectedJob finds the job a source has already brought from this page (0 =
-// none). The title must agree too: some boards give all their jobs one address.
-func (p *Pipeline) collectedJob(ctx context.Context, pageURL, title string) (int64, error) {
+// collectedJob finds the open job a source has already brought from this page
+// (0 = none). The title must agree too: some boards give all their jobs one
+// address. A page the user added before stays the user's own job. A posting
+// known from an alert mail has no text of its own and takes that of the page.
+func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.Job) (int64, error) {
 	u, err := url.Parse(pageURL)
 	if err != nil {
 		return 0, nil
 	}
-	posts, err := p.Store.PostingsByURL(ctx, strings.TrimPrefix(u.Host, "www.")+u.EscapedPath())
+	if own, err := p.Store.HasCanonicalKey(ctx, job.CanonicalKey); err != nil || own {
+		return 0, err
+	}
+	posts, err := p.Store.OpenPostingsAt(ctx, strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."))
 	if err != nil {
 		return 0, err
 	}
 	key := pageKey(pageURL)
 	for _, s := range posts {
-		if textnorm.Key(s.Title) == textnorm.Key(title) && (pageKey(s.URL) == key || pageKey(s.ApplyURL) == key) {
-			return s.JobID, nil
+		if textnorm.Key(s.Title) != textnorm.Key(job.Title) || pageKey(s.URL) != key && pageKey(s.ApplyURL) != key {
+			continue
 		}
+		if strings.HasPrefix(s.Source, emailimport.SourcePrefix) && len(job.DescriptionText) > s.TextLen {
+			job.Source, job.CompanySlug, job.SourceID, job.CanonicalKey = model.ATS(s.Source), s.CompanySlug, s.SourceID, s.CanonicalKey
+			if _, _, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job}); err != nil {
+				return 0, err
+			}
+		}
+		return s.JobID, nil
 	}
 	return 0, nil
 }
@@ -193,10 +207,10 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 	}
 	page, _ := url.Parse(pageURL)
 	key := pageKey(pageURL)
-	heading := " " + textnorm.Key(meta.H1+" "+meta.Title) + " "
+	heading := postingTitle(meta.H1 + " " + meta.Title)
 	titled := func(jp webfetch.JobPostingLD) bool {
-		t := textnorm.Key(jp.Title)
-		return t != "" && strings.Contains(heading, " "+t+" ")
+		t := postingTitle(jp.Title)
+		return t != "" && (strings.Contains(" "+heading+" ", " "+t+" ") || meta.H1 != "" && strings.Contains(" "+t+" ", " "+postingTitle(meta.H1)+" "))
 	}
 	for i := range jps {
 		if jps[i].ApplyURL != "" && pageKey(jps[i].ApplyURL) == key {
@@ -216,3 +230,8 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 	}
 	return &jps[0]
 }
+
+var titleExtras = regexp.MustCompile(`\([^)]*\)|\[[^\]]*\]`)
+
+// postingTitle is a title for comparing, without "(m/f/d)" and the like.
+func postingTitle(s string) string { return textnorm.Key(titleExtras.ReplaceAllString(s, " ")) }

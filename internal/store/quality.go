@@ -352,15 +352,18 @@ func (s *Store) KeptJob(ctx context.Context, id int64) (int64, error) {
 
 // Posting is where a source has seen a job.
 type Posting struct {
-	JobID                int64
-	Title, URL, ApplyURL string
+	JobID                              int64
+	Title, URL, ApplyURL, CanonicalKey string
+	Source, CompanySlug, SourceID      string
+	TextLen                            int // of the job's text, in bytes
 }
 
-// PostingsByURL returns the collected postings (not those added by hand) whose
-// address or application link contains part (host and path of a page).
-func (s *Store) PostingsByURL(ctx context.Context, part string) ([]Posting, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT s.job_id, j.title, s.url, s.apply_url FROM job_sources s JOIN jobs j ON j.id = s.job_id
-		WHERE s.source <> 'manual' AND (instr(s.url, ?1) > 0 OR instr(s.apply_url, ?1) > 0) LIMIT 500`, part)
+// OpenPostingsAt returns the collected postings of open jobs (not those added
+// by hand) whose address or application link contains host.
+func (s *Store) OpenPostingsAt(ctx context.Context, host string) ([]Posting, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT s.job_id, j.title, s.url, s.apply_url, j.canonical_key, s.source, s.company_slug, s.source_id, length(CAST(j.description_text AS BLOB))
+		FROM job_sources s JOIN jobs j ON j.id = s.job_id
+		WHERE s.source <> 'manual' AND j.closed = 0 AND (instr(lower(s.url), ?1) > 0 OR instr(lower(s.apply_url), ?1) > 0)`, host)
 	if err != nil {
 		return nil, err
 	}
@@ -368,12 +371,19 @@ func (s *Store) PostingsByURL(ctx context.Context, part string) ([]Posting, erro
 	var out []Posting
 	for rows.Next() {
 		var p Posting
-		if err := rows.Scan(&p.JobID, &p.Title, &p.URL, &p.ApplyURL); err != nil {
+		if err := rows.Scan(&p.JobID, &p.Title, &p.URL, &p.ApplyURL, &p.CanonicalKey, &p.Source, &p.CompanySlug, &p.SourceID, &p.TextLen); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+// HasCanonicalKey reports whether a job has this key.
+func (s *Store) HasCanonicalKey(ctx context.Context, key string) (bool, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE canonical_key = ?`, key).Scan(&n)
+	return n > 0, err
 }
 
 // JobIDBySource finds the job a posting (source + source id) belongs to.

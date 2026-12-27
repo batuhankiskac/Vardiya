@@ -184,7 +184,7 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 
 // rePlace recognises the countries, regions and cities that dominate hiring
 // threads; a part matching none of them stays out of LocationText.
-var rePlace = regexp.MustCompile(`\b(usa|us|uk|canada|germany|france|spain|italy|netherlands|europe|eu|emea|turkey|istanbul|` +
+var rePlace = regexp.MustCompile(`\b(usa|uk|canada|germany|france|spain|italy|netherlands|europe|emea|turkey|istanbul|` +
 	`london|berlin|paris|amsterdam|new york|nyc|sf|san francisco|seattle|boston|austin|toronto|vancouver|worldwide|global|` +
 	`india|australia|singapore|israel|ireland|portugal|poland|switzerland|sweden|denmark|norway|finland|japan|brazil|mexico|` +
 	`chicago|los angeles|denver|munich|zurich|dublin)\b`)
@@ -192,8 +192,11 @@ var rePlace = regexp.MustCompile(`\b(usa|us|uk|canada|germany|france|spain|italy
 // reCityState matches "Berkeley, CA" style places (case-sensitive state code).
 var reCityState = regexp.MustCompile(`^[A-Z][A-Za-z. ]+, [A-Z]{2}\b`)
 
+// reUSEU: in lower case "us" is a pronoun ("Join us!").
+var reUSEU = regexp.MustCompile(`\b(US|EU)\b`)
+
 func looksLikePlace(s string) bool {
-	return len(s) <= 80 && (rePlace.MatchString(textnorm.Fold(s)) || reCityState.MatchString(s))
+	return len(s) <= 80 && (reUSEU.MatchString(s) || rePlace.MatchString(textnorm.Fold(s)) || reCityState.MatchString(s))
 }
 
 func firstRunes(s string, n int) string {

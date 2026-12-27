@@ -263,8 +263,9 @@ func PreBackup(ctx context.Context, db *sql.DB, dataDir, appVersion, reason stri
 		return "", err
 	}
 	dest := filepath.Join(dir, fmt.Sprintf("%s-%s.zip", reason, time.Now().Format("20060102-150405")))
-	// A damaged database must not stand in the way of its own repair.
-	if _, err := export(ctx, db, dataDir, appVersion, dest, true); err != nil {
+	// A damaged database must not stand in the way of its own repair. A
+	// scheduled copy of it would only push out the good ones (PruneAutoBackups).
+	if _, err := export(ctx, db, dataDir, appVersion, dest, reason != "auto"); err != nil {
 		return "", err
 	}
 	return dest, nil

@@ -237,12 +237,24 @@ func (a *OpenAICompat) Embed(ctx context.Context, model string, in []string) ([]
 	if err != nil {
 		return nil, a.apiError(err)
 	}
+	// The order is told by the index; some servers send 0 for every item.
 	out := make([][]float32, len(res.Data))
+	byIndex, seen := true, map[int64]bool{}
+	for _, d := range res.Data {
+		byIndex = byIndex && d.Index >= 0 && d.Index < int64(len(out)) && !seen[d.Index]
+		seen[d.Index] = true
+	}
 	for i, d := range res.Data {
+		if byIndex {
+			i = int(d.Index)
+		}
 		fl := d.Embedding.AsFloatArray()
 		v := make([]float32, len(fl))
 		for k, f := range fl {
 			v[k] = float32(f)
+		}
+		if len(v) == 0 || out[0] != nil && len(v) != len(out[0]) {
+			return nil, errors.New("embeddings: empty or uneven vectors") // stored, they would match nothing
 		}
 		out[i] = v
 	}

@@ -31,6 +31,9 @@ func EverydayUse(orig, folded string, sp [2]int) bool {
 	if sp[1]-sp[0] == 1 && letterLevel.MatchString(string(rs[sp[1]:min(len(rs), sp[1]+8)])) {
 		return true
 	}
+	if sp[1]-sp[0] > 1 { // "Word&Excel" is a list
+		return false
+	}
 	return strings.HasPrefix(after, "&") || sp[0] > 0 && rs[sp[0]-1] == '&' ||
 		strings.HasPrefix(after, " & d") && (len(after) == 4 || !unicode.IsLetter([]rune(after)[4]))
 }

@@ -37,7 +37,7 @@ var possessives = []string{"leri", "lari", "si", "su", "i", "u"}
 // synonyms folds Turkish posting vocabulary onto the English terms skills
 // are usually written in, so a Turkish posting matches an English profile.
 var synonyms = map[string]string{
-	"yazilim": "software", "gelistirici": "developer", "gelistirme": "development", "muhendis": "engineer",
+	"yazilim": "software", "yonetim": "management", "gelistirici": "developer", "gelistirme": "development", "muhendis": "engineer",
 	"muhendisligi": "engineering", "stajyer": "intern", "staj": "internship", "veri": "data", "yapay": "artificial",
 	"zeka": "intelligence", "makine": "machine", "ogrenmesi": "learning", "guvenlik": "security", "arayuz": "interface",
 	"uygulama": "application", "uygulamalari": "application", "sunucu": "server", "veritabani": "database",
@@ -70,17 +70,7 @@ func Tokens(s string) []string {
 		if len(w) == 1 && w != "c" && w != "r" {
 			continue
 		}
-		if syn, ok := synonyms[w]; ok {
-			w = syn
-		} else {
-			for _, end := range possessives { // "mühendisi", "verileri"
-				if syn, ok := synonyms[strings.TrimSuffix(w, end)]; ok {
-					w = syn
-					break
-				}
-			}
-		}
-		out = append(out, stem(w))
+		out = append(out, stem(inEnglish(w)))
 	}
 	return out
 }

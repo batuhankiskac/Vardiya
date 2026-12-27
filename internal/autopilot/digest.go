@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
 )
 
@@ -56,7 +58,7 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 		return d, err
 	}
 	rows, err := st.DB().QueryContext(ctx, `SELECT h.job_id, j.title, j.company, h.from_state, h.to_state, h.at
-		FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE h.at >= ? ORDER BY h.at, h.id`, fromS)
+		FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE h.at >= ? AND (`+store.StandingApplication+` OR `+store.StandingAnswer+`) ORDER BY h.at, h.id`, fromS)
 	if err != nil {
 		return d, err
 	}
@@ -130,6 +132,11 @@ func localTime(it model.DeadlineItem) string {
 
 func (d Digest) period() string { return local(d.From) + " – " + local(d.To) }
 
+var mdSpecial = regexp.MustCompile("[\\\\`*_\\[\\]<>#]")
+
+// mdText writes text of a posting or a model as one line of plain Markdown.
+func mdText(s string) string { return mdSpecial.ReplaceAllString(textnorm.Collapse(s), `\$0`) }
+
 // Markdown renders the digest.
 func (d Digest) Markdown() string {
 	var b strings.Builder
@@ -143,16 +150,16 @@ func (d Digest) Markdown() string {
 		b.WriteString(i18n.L("digest.topEmpty") + "\n\n")
 	}
 	for i, m := range d.TopMatches {
-		b.WriteString(i18n.L("digest.topLine", i+1, m.Company, m.Title, m.Score))
+		b.WriteString(i18n.L("digest.topLine", i+1, mdText(m.Company), mdText(m.Title), m.Score))
 		if m.City != "" {
-			fmt.Fprintf(&b, " — %s", m.City)
+			fmt.Fprintf(&b, " — %s", mdText(m.City))
 		}
 		b.WriteString("\n")
 		if m.Verdict != "" {
-			fmt.Fprintf(&b, "   %s\n", m.Verdict)
+			fmt.Fprintf(&b, "   %s\n", mdText(m.Verdict))
 		}
 		if m.URL != "" {
-			fmt.Fprintf(&b, "   %s\n", m.URL)
+			fmt.Fprintf(&b, "   %s\n", strings.NewReplacer("<", "%3C", ">", "%3E", "\n", "").Replace(m.URL))
 		}
 	}
 	if len(d.TopMatches) > 0 {
@@ -164,21 +171,21 @@ func (d Digest) Markdown() string {
 		b.WriteString(i18n.L("digest.appliedEmpty") + "\n")
 	}
 	for _, e := range d.Applied {
-		fmt.Fprintf(&b, "- %s · %s (%s)\n", e.Company, e.Title, local(e.At))
+		fmt.Fprintf(&b, "- %s · %s (%s)\n", mdText(e.Company), mdText(e.Title), local(e.At))
 	}
 	b.WriteString("\n## " + i18n.L("digest.responses") + "\n\n")
 	if len(d.Responses) == 0 {
 		b.WriteString(i18n.L("digest.responsesEmpty") + "\n")
 	}
 	for _, e := range d.Responses {
-		fmt.Fprintf(&b, "- %s · %s: %s (%s)\n", e.Company, e.Title, stateLabel(e.State), local(e.At))
+		fmt.Fprintf(&b, "- %s · %s: %s (%s)\n", mdText(e.Company), mdText(e.Title), stateLabel(e.State), local(e.At))
 	}
 	b.WriteString("\n## " + i18n.L("digest.upcoming") + "\n\n")
 	if len(d.Upcoming) == 0 {
 		b.WriteString(i18n.L("digest.upcomingEmpty") + "\n")
 	}
 	for _, it := range d.Upcoming {
-		fmt.Fprintf(&b, "- %s — %s · %s (%s)\n", localTime(it), it.Label, it.Company+" / "+it.Title, stateLabel(string(it.State)))
+		fmt.Fprintf(&b, "- %s — %s · %s (%s)\n", localTime(it), mdText(it.Label), mdText(it.Company+" / "+it.Title), stateLabel(string(it.State)))
 	}
 	return b.String()
 }

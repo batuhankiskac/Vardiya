@@ -505,6 +505,12 @@ func keepWritten(fresh, old []AnswerItem) []AnswerItem {
 			}
 		}
 	}
+	// What the user wrote stays also when the posting no longer asks for it.
+	for _, o := range old {
+		if o.Source == SourceUser && strings.TrimSpace(o.Text) != "" && !slices.ContainsFunc(fresh, func(f AnswerItem) bool { return f.Key == o.Key }) {
+			fresh = append(fresh, o)
+		}
+	}
 	return fresh
 }
 
