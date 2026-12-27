@@ -650,7 +650,7 @@ var reOfferToCome = regexp.MustCompile(` teklif\S* ((?:\S+ ){0,2})(?:hazirla|ile
 	`| teklif\S* (?:\S+ ){0,2}hazirla(?:niyor|nmakta|maktayiz)\S* | teklif\S* (?:\S+ ){0,2}hazirliyoruz | teklif (?:asama|surec)\S* ` +
 	`| teklif\S* (?:\S+ )?onay (?:asama|surec)\S* | teklif\S* (?:\S+ ){0,4}(?:ilet|gonder|sun|paylas|yap)m\S*[iu] (?:\S+ )?(?:planl|hedefl|dusun)\S* ` +
 	`| (?:once|after|when|before|as soon as|upon|following) (?:\S+ )*(?:will|ll) (?:\S+ )?(?:send|prepare|make|issue|extend|draft) (?:\S+ ){0,4}offer ` +
-	`| offer (?:letter )?is (?:\S+ )?being (?:drafted|prepared|finali[sz]ed|approved|reviewed|written|processed) | (?:candidate|applicant) (?:declines|withdraws|refuses|does not accept) (?:\S+ )*offer you | has been offered `)
+	`| offer (?:letter )?is (?:\S+ )?being | (?:candidate|applicant) (?:declines|withdraws|refuses|does not accept) (?:\S+ )*offer you | has been offered `)
 
 // reBeforeOffer: "teklif aşamasına geçmeden sizinle görüşmek istiyoruz" is about
 // the interview.
@@ -659,10 +659,22 @@ var reBeforeOffer = regexp.MustCompile(` teklif (?:asama|surec)\S* (?:gecmeden|g
 // reOfferMail: the letter follows. Beside congratulations it follows an offer.
 var reOfferMail = regexp.MustCompile(` (?:will|ll) (?:\S+ ){0,2}(?:send|receive|get|share|issue|email) (?:\S+ ){0,4}offer (?:letter )?`)
 
-var reCongrats = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*) `)
+// reMadeOffer: the mail gives the job, whatever letter follows.
+var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you (?:\S+ )?got the job|you (?:have been|ve been) (?:hired|selected for the (?:\S+ )?(?:position|role|job))|welcome to the team) ` +
+	`| (?:pleased|happy|delighted|thrilled|excited|glad) to (?:extend|make|offer) `)
+
+// reOfferSent: the offer has left, or its approval is over.
+var reOfferSent = regexp.MustCompile(` offer (?:letter )?is (?:\S+ )?being (?:\S+ )?(?:sent|issued|delivered|held|emailed) | teklif\S* (?:\S+ )?onay surec\S* (?:\S+ )?(?:gecti|gecmistir|tamamlan(?:di|mistir)|bitti) `)
+
+func madeOffer(s string) bool {
+	return slices.ContainsFunc(reSentenceEnd.Split(s, -1), func(sent string) bool {
+		n := normWords(sent)
+		return reMadeOffer.MatchString(n) && !isConditional(n)
+	})
+}
 
 func offerToCome(n string, made bool) bool {
-	if reMeet.MatchString(n) || interviewSignal(n) {
+	if reMeet.MatchString(n) || interviewSignal(n) || reOfferSent.MatchString(n) {
 		return false // "before the offer we would like to meet you on 5 January"
 	}
 	if !made && reOfferMail.MatchString(n) && !reGivesNow.MatchString(n) {
@@ -763,7 +775,7 @@ func signalText(s string) (sig signals) {
 	softTopic := false
 	passedOver, firm := false, false
 	stillOpen, otherOffer := false, false
-	made := reCongrats.MatchString(normWords(s))
+	made := madeOffer(s)
 	goesOn := reGoesOn.MatchString(normWords(s)) || reQuestion.MatchString(s)
 	farewell := reFarewell.MatchString(normWords(s)) && !goesOn
 	for i, sent := range reSentenceEnd.Split(s, -1) {

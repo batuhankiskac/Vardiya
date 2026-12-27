@@ -1,6 +1,7 @@
 package apply
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -96,38 +97,54 @@ func translatedIn(h *hay, st string) bool {
 
 // countryForms are the folded names of one country in both languages.
 var countryForms = [][]string{
-	{"germany", "almanya"}, {"france", "fransa"}, {"netherlands", "holland", "hollanda"}, {"italy", "italya"}, {"spain", "ispanya"}, {"portugal", "portekiz"},
-	{"united kingdom", "great britain", "britain", "england", "uk", "gb", "ingiltere", "birlesik krallik"}, {"scotland", "iskocya"}, {"ireland", "irlanda"},
-	{"united states of america", "united states", "america", "usa", "us", "abd", "amerika birlesik devletleri", "amerika"}, {"canada", "kanada"}, {"mexico", "meksika"},
-	{"brazil", "brezilya"}, {"argentina", "arjantin"}, {"greece", "yunanistan"}, {"russia", "rusya"}, {"ukraine", "ukrayna"}, {"poland", "polonya"},
-	{"austria", "avusturya"}, {"switzerland", "isvicre"}, {"belgium", "belcika"}, {"sweden", "isvec"}, {"norway", "norvec"}, {"denmark", "danimarka"},
-	{"finland", "finlandiya"}, {"romania", "romanya"}, {"bulgaria", "bulgaristan"}, {"hungary", "macaristan"}, {"czech republic", "czechia", "cekya", "cek cumhuriyeti"},
-	{"serbia", "sirbistan"}, {"croatia", "hirvatistan"}, {"bosnia", "bosna"}, {"albania", "arnavutluk"}, {"macedonia", "makedonya"}, {"georgia", "gurcistan"},
-	{"azerbaijan", "azerbaycan"}, {"armenia", "ermenistan"}, {"kazakhstan", "kazakistan"}, {"uzbekistan", "ozbekistan"}, {"turkmenistan"}, {"iraq", "irak"}, {"iran"},
-	{"syria", "suriye"}, {"lebanon", "lubnan"}, {"jordan", "urdun"}, {"israel", "israil"}, {"egypt", "misir"}, {"libya"}, {"algeria", "cezayir"}, {"morocco", "fas"},
-	{"tunisia", "tunus"}, {"saudi arabia", "suudi arabistan"}, {"united arab emirates", "uae", "birlesik arap emirlikleri", "bae"}, {"qatar", "katar"}, {"kuwait", "kuveyt"},
-	{"china", "cin"}, {"japan", "japonya"}, {"south korea", "korea", "guney kore", "kore"}, {"india", "hindistan"}, {"pakistan"}, {"afghanistan", "afganistan"},
+	{"germany", "german", "almanya", "alman"}, {"france", "french", "fransa", "fransiz"}, {"netherlands", "holland", "dutch", "hollanda"}, {"italy", "italian", "italya"}, {"spain", "spanish", "ispanya", "ispanyol"}, {"portugal", "portuguese", "portekiz"},
+	{"united kingdom", "great britain", "britain", "british", "england", "uk", "ingiltere", "ingiliz", "birlesik krallik"}, {"scotland", "scottish", "iskoc"}, {"ireland", "irish", "irlanda"},
+	{"united states of america", "united states", "america", "usa", "us", "abd", "amerika birlesik devletleri", "amerika"}, {"canada", "canadian", "kanada"}, {"mexico", "mexican", "meksika"},
+	{"brazil", "brezilya"}, {"argentin", "arjantin"}, {"greece", "greek", "yunan"}, {"russia", "rusya", "rus"}, {"ukrain", "ukrayna"}, {"poland", "polish", "polonya"},
+	{"austria", "avusturya"}, {"switzerland", "swiss", "isvicre"}, {"belgium", "belgian", "belcika"}, {"sweden", "swedish", "isvec"}, {"norway", "norwegian", "norvec"}, {"denmark", "danish", "danimarka"},
+	{"finland", "finnish", "finlandiya"}, {"romania", "romanya"}, {"bulgaria", "bulgar"}, {"hungar", "macar"}, {"czech republic", "czechia", "cekya", "cek cumhuriyeti"},
+	{"serbia", "sirbistan", "sirp"}, {"croatia", "hirvat"}, {"bosnia", "bosna"}, {"albania", "arnavutluk"}, {"macedonia", "makedonya"}, {"georgia", "gurcistan"},
+	{"azerbaijan", "azerbaycan"}, {"armenia", "ermenistan"}, {"kazakhstan", "kazakistan"}, {"uzbekistan", "ozbekistan"}, {"turkmenistan"}, {"iraq", "iraqi", "irak", "irakli"}, {"iran", "iranian", "iranli"},
+	{"syria", "suriye"}, {"lebanon", "lebanese", "lubnan"}, {"jordan", "urdun"}, {"israel", "israil"}, {"egypt", "misir"}, {"libya"}, {"algeria", "cezayir"}, {"morocc", "fas", "fasli"},
+	{"tunisia", "tunus"}, {"saudi arabia", "saudi", "suudi arabistan", "suudi"}, {"united arab emirates", "emirates", "uae", "birlesik arap emirlikleri", "bae"}, {"qatar", "katar"}, {"kuwait", "kuveyt"},
+	{"china", "chinese", "cin", "cinli"}, {"japan", "japonya"}, {"south korea", "korea", "guney kore", "kore", "koreli"}, {"india", "hindistan"}, {"pakistan"}, {"afghanistan", "afganistan"},
 	{"cyprus", "kibris"}, {"australia", "avustralya"}, {"south africa", "guney afrika"}, {"nigeria", "nijerya"},
 }
 
-// countryWords are the words of text that name a country h names too.
+// reCapitals: "us" and "uk" are countries in capitals only ("rated us best").
+var reCapitals = map[string]*regexp.Regexp{"us": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?S\.?(?:[^\p{L}\d]|$)`), "uk": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?K\.?(?:[^\p{L}\d]|$)`)}
+
+// countryWords are the folded words of text that name a country, or its people,
+// that h names too.
 func countryWords(text string, h *hay) map[string]bool {
 	out := map[string]bool{}
 	folded := textnorm.Fold(text)
-	names := func(s, name string) bool {
-		if len(name) < 5 { // "us" and "fas" stand alone
+	names := func(orig, s, name string) bool {
+		if re := reCapitals[name]; re != nil {
+			return re.MatchString(orig)
+		}
+		if len(name) < 5 { // "fas" stands alone
 			return len(grounding.TermSpans(s, name)) > 0
 		}
 		return hasKeyword(s, []string{name})
 	}
+	var words []string
+	for _, w := range grounding.Tokenize(text) {
+		words = append(words, textnorm.Fold(w.Text))
+	}
 	for _, forms := range countryForms {
-		if !slices.ContainsFunc(forms, func(f string) bool { return names(h.folded, f) }) {
+		if !slices.ContainsFunc(forms, func(f string) bool { return names(h.orig, h.folded, f) }) {
 			continue
 		}
 		for _, f := range forms {
-			if names(folded, f) {
-				for _, w := range strings.Fields(f) {
-					out[w] = true
+			if !names(text, folded, f) {
+				continue
+			}
+			for _, part := range strings.Fields(f) {
+				for _, w := range words {
+					if w == part || len(part) >= 5 && strings.HasPrefix(w, part) { // "Syrian", "Suriyeli"
+						out[w] = true
+					}
 				}
 			}
 		}

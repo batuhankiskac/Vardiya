@@ -1,6 +1,7 @@
 package apply
 
 import (
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -111,7 +112,7 @@ func (h *hay) hasLanguage(tr, en string) bool {
 type quantity struct {
 	re  *regexp.Regexp
 	num func(float64, bool) bool // value, percent
-	// ratio: two numbers of a source say it too ("from 100 to 200").
+	// ratio: a change in the source says it too ("from 100 to 200").
 	ratio float64
 }
 
@@ -128,15 +129,25 @@ func (q quantity) in(h *hay) bool {
 	if q.ratio == 0 {
 		return false
 	}
-	var vs []float64
-	for n := range h.nums {
-		if v, err := strconv.ParseFloat(n, 64); err == nil && v > 0 {
-			vs = append(vs, v)
+	for _, m := range reChange.FindAllStringSubmatch(h.orig, -1) {
+		a, b := changeNumber(m[1]+m[3]+m[5]), changeNumber(m[2]+m[4]+m[6])
+		if a > 0 && math.Abs(b-a*q.ratio) < a*1e-6 {
+			return true
 		}
 	}
-	return slices.ContainsFunc(vs, func(a float64) bool {
-		return slices.ContainsFunc(vs, func(b float64) bool { return a == b*q.ratio })
-	})
+	return false
+}
+
+// reChange: "from 100 to 200", "100'den 200'e", "100 → 200". Two numbers that
+// only stand in one text say nothing about growth.
+var reChange = regexp.MustCompile(`(?i)\bfrom\s+[^\d\s]{0,2}(\d[\d.,]*)(?:\s*\p{L}+)?\s+to\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)(?:\s*\p{L}+)?['’]?\s?[dt][ae]n\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)\s*(?:→|->)\s*(\d[\d.,]*)`)
+
+var reGrouped = regexp.MustCompile(`[.,](\d{3})\b`)
+
+func changeNumber(s string) float64 {
+	s = strings.ReplaceAll(reGrouped.ReplaceAllString(strings.TrimRight(s, ".,"), "$1"), ",", ".")
+	v, _ := strconv.ParseFloat(s, 64)
+	return v
 }
 
 var quantities = func() []quantity {
@@ -153,7 +164,7 @@ var quantities = func() []quantity {
 		{word(`doubled|doubling|two-?fold|twice (?:as|the)|[iİ]kiye katla\p{L}*` + times(`[iİ]ki|2`)), func(v float64, pct bool) bool { return pct && v == 100 || !pct && v == 2 }, 2},
 		{word(`tripled|tripling|three-?fold|three times (?:as|the)|[üu][çc]e katla\p{L}*` + times(`[üu][çc]|3`)), func(v float64, pct bool) bool { return pct && v == 200 || !pct && v == 3 }, 3},
 		{word(`quadrupled|quadrupling|four-?fold|d[öo]rde katla\p{L}*` + times(`d[öo]rt|4`)), func(v float64, pct bool) bool { return pct && v == 300 || !pct && v == 4 }, 4},
-		{word(`halved|halving|(?:by|in) half|yar[ıi] yar[ıi]ya|yar[ıi]ya (?:indir|d[üu][şs]|[çc]ek|in)\p{L}*|yar[ıi]la\p{L}*`), func(v float64, pct bool) bool { return pct && v == 50 }, 2},
+		{word(`halved|halving|(?:by|in) half|yar[ıi] yar[ıi]ya|yar[ıi]ya (?:indir|d[üu][şs]|[çc]ek|in)\p{L}*|yar[ıi]la\p{L}*`), func(v float64, pct bool) bool { return pct && v == 50 }, 0.5},
 		{word(`millions of|milyonlarca`), from(1e6), 0},
 		{word(`hundreds of thousands of|hundreds of thousands|y[üu]z ?binlerce`), from(1e5), 0},
 		{word(`tens of thousands of|tens of thousands|on ?binlerce`), from(1e4), 0},

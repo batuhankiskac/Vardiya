@@ -156,9 +156,12 @@ var reNoInternship = regexp.MustCompile(`\bstaj(i|ini)? ?(tamamlamis|tamamlayan|
 
 // reCoOpShop: the British shops and bank of that name, not a term of work during
 // one's studies ("Accounting, Co-op").
-var reCoOpShop = regexp.MustCompile(`\bco-op (bank|food\w*|funeral\w*|insurance|stores?|shops?|supermarket|retail|group|team)\b|\b(team member|team leader|store|shop|cashier|customer|driver|supervisor|stocker|clerk|baker|butcher)\b.*\bco-op`)
+var reCoOpShop = regexp.MustCompile(`\bco-op (bank|food\w*|funeral\w*|insurance|stores?|shops?|supermarket|retail|group|team)\b|\b(team member|team leader|(store|shop|sales) (manager|assistant|colleague|supervisor)|customer (assistant|service assistant)|cashier|(delivery|van|hgv|lorry) driver|supervisor|stocker|baker|butcher|guard|(warehouse )?operative|pharmacist|florist)\b.*\bco-op`)
 
-var reFullTime = regexp.MustCompile(`\b(full[ -]?time|tam zamanli|tam sureli|tam ?(/|-|veya|ya da) ?(yari|yarim|kismi)|full ?(/|-|or|and|&) ?part[ -]?time|(yari|yarim|kismi) ?(/|-|veya|ya da) ?tam)\b`)
+// reCoOpTerm: these are terms of work of students, whatever the job is called.
+var reCoOpTerm = regexp.MustCompile(`\b(fall|spring|summer|winter|20\d\d|student)\b`)
+
+var reFullTime = regexp.MustCompile(`\b(full[ -]?time|tam zamanli|tam sureli|tam ?(/|-|ve|veya|ya da) ?(yari|yarim|kismi)|full ?(/|-|or|and|&) ?part[ -]?time|(yari|yarim|kismi) ?(/|-|ve|veya|ya da) ?tam)\b`)
 
 // ClassifyEmployment decides the employment type. Title keywords win for the
 // early-career types (an "Intern" posting is often labelled "Full-time" by
@@ -167,7 +170,7 @@ var reFullTime = regexp.MustCompile(`\b(full[ -]?time|tam zamanli|tam sureli|tam
 func ClassifyEmployment(title string, hint model.EmploymentType) model.EmploymentType {
 	t := reNoInternship.ReplaceAllString(textnorm.Fold(title), " ")
 	labelled := hint != "" && hint != model.EmploymentUnknown && hint != model.EmploymentInternship
-	if labelled && reCoOpShop.MatchString(t) {
+	if labelled && reCoOpShop.MatchString(t) && !reCoOpTerm.MatchString(t) {
 		t = strings.ReplaceAll(t, "co-op", " ") // the shops of the Co-op
 	}
 	either := reFullTime.MatchString(t) && (rePartTime.MatchString(t) || strings.Contains(t, "part")) // the applicant chooses

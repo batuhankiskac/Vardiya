@@ -387,6 +387,9 @@ func withHalves(s string) string {
 				return m
 			}
 		}
+		if g[4] != "" && strings.EqualFold(g[2], "on") { // "worked on two and a half million"
+			return g[1] + g[2] + " " + strconv.Itoa(n) + ".5" + g[len(g)-1]
+		}
 		if g[2] != "" { // "on iki buçuk"
 			if n >= 10 {
 				return m

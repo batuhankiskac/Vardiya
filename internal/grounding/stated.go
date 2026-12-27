@@ -3,6 +3,7 @@ package grounding
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -66,14 +67,25 @@ var (
 	// "3 yıl 10 ay", "3 years and 10 months"
 	reYearsMonths = regexp.MustCompile(`(?i)([\p{L}\d]+)[ -](?:years?|yrs?|y[ıi]l|sene),?(?: and| ve)? ([\p{L}\d]+)[ -](?:months?|ay|ayl[ıi]k|ayd[ıi]r)(?:[^\p{L}]|$)`)
 	// "3. sınıf öğrencisi", "3rd-year student", "class year 3"
-	reClass = regexp.MustCompile(`(?i)([1-7])(?:\.? ?s[ıi]n[ıi]f\p{L}*(?:\s+(\p{L}+))?|(?:st|nd|rd|th)[ -]year)|(?:class )?year ([1-7])\b`)
+	reClass = regexp.MustCompile(`(?i)([1-7])(?:\.? ?s[ıi]n[ıi]f\p{L}*|(?:st|nd|rd|th)[ -]year)|(?:class )?year ([1-7])\b`)
 )
 
-// ownClass looks at the word behind "3. sınıf": the pupils one teaches and a hotel
-// are not the own year of study.
-func ownClass(next string) bool {
-	return next == "" || strings.HasPrefix(next, "ogrenci") && !strings.HasPrefix(next, "ogrenciler") || strings.HasPrefix(next, "oku") || strings.HasPrefix(next, "devam")
+// ownClass tells "3. sınıf hemşirelik öğrencisiyim" and "3. sınıftayım" from the
+// pupils one teaches and from a hotel, by the class and what follows it.
+func ownClass(class, after string) bool {
+	if !strings.Contains(class, "sinif") || reMyClass.MatchString(class) {
+		return true
+	}
+	if i := strings.IndexAny(after, ".,;:!?()\n"); i >= 0 {
+		after = after[:i]
+	}
+	return strings.TrimSpace(after) == "" || reStudent.MatchString(after)
 }
+
+var (
+	reMyClass = regexp.MustCompile(`sinif(?:tayim|indayim|im|tayken|indayken)$`)
+	reStudent = regexp.MustCompile(`^(?:\s+\pL+){0,4}?\s+(?:ogrenci(?:si|yim|siyim|yken|siyken|siydim|ydim)?|oku\pL*|devam)(?:\P{L}|$)`)
+)
 
 // Count reads one number, written in digits or as a word; the ambiguous words
 // ("altı") are numbers here, beside a unit.
@@ -91,12 +103,14 @@ func (st Stated) WithoutYears(text string) string {
 	if len(st.years)+len(st.months) > 0 {
 		text = withHalves(text)
 	}
-	text = reClass.ReplaceAllStringFunc(text, func(m string) string {
-		if g := reClass.FindStringSubmatch(m); st.class > 0 && g[1]+g[3] == strconv.Itoa(st.class) && ownClass(textnorm.Fold(g[2])) {
-			return " "
+	if locs := reClass.FindAllStringIndex(text, -1); st.class > 0 {
+		for _, loc := range slices.Backward(locs) {
+			m := text[loc[0]:loc[1]]
+			if g := reClass.FindStringSubmatch(m); g[1]+g[2] == strconv.Itoa(st.class) && ownClass(textnorm.Fold(m), textnorm.Fold(text[loc[1]:])) {
+				text = text[:loc[0]] + " " + text[loc[1]:]
+			}
 		}
-		return m
-	})
+	}
 	text = reYearsMonths.ReplaceAllStringFunc(text, func(m string) string {
 		g := reYearsMonths.FindStringSubmatch(m)
 		if y, mo := Count(g[1]), Count(g[2]); y > 0 && mo > 0 && mo < 12 && st.months[y*12+mo] {

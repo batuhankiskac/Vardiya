@@ -198,7 +198,7 @@ func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, f
 	}
 	page.Source, page.CompanySlug, page.SourceID, page.CanonicalKey = j.Source, j.CompanySlug, j.SourceID, j.CanonicalKey
 	page.URL, page.ApplyURL = j.URL, j.ApplyURL
-	if !fromLD && !shareWord(page.Title, j.Title) {
+	if !fromLD && !sameJob(page.Title, j.Title) {
 		return id, nil
 	}
 	if !fromLD && j.Title != "" {
@@ -217,21 +217,30 @@ func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, f
 	return id, err
 }
 
-// shareWord reports titles that may be of one job: alert mails shorten a title or
-// add the city, but "Join LinkedIn" has nothing of "Hemşire - Ankara".
-func shareWord(a, b string) bool {
+// sameJob reports titles that may be of one job: alert mails shorten a title or
+// add the city, so the words before the first separator of one have to be in the
+// other. One word is too little: "Security Verification" is no "Security Officer".
+func sameJob(a, b string) bool {
 	stems := func(s string) []string {
 		var out []string
 		for _, w := range strings.Fields(textnorm.Key(s)) {
-			if r := []rune(w); len(r) >= 3 {
+			if r := []rune(w); len(r) >= 3 && !titleFiller[w] {
 				out = append(out, string(r[:min(5, len(r))]))
 			}
 		}
 		return out
 	}
-	as, bs := stems(a), stems(b)
-	return len(as) == 0 || len(bs) == 0 || slices.ContainsFunc(as, func(w string) bool { return slices.Contains(bs, w) })
+	in := func(a, b string) bool {
+		if s := strings.TrimRight(a, ". "); strings.HasSuffix(s, "…") || strings.HasSuffix(a, "...") { // cut inside a word
+			a = s[:max(strings.LastIndex(s, " "), 0)]
+		}
+		head, all := stems(titleParts.Split(strings.TrimSpace(a), 2)[0]), stems(b)
+		return !slices.ContainsFunc(head, func(w string) bool { return !slices.Contains(all, w) })
+	}
+	return in(a, b) || in(b, a)
 }
+
+var titleFiller = map[string]bool{"the": true, "and": true, "for": true, "with": true, "ile": true, "icin": true, "job": true, "jobs": true, "ilan": true, "ilani": true}
 
 // visitParams say where a visitor came from, not which page is shown.
 var visitParams = []string{"gclid", "fbclid", "msclkid", "trk", "trackingid", "refid", "gh_src", "lever-source"}
@@ -319,7 +328,7 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 		}
 	}
 	if best >= 0 {
-		if h1 != "" && !leadsTitle(meta.H1, jps[best].Title) && otherPosting(jps[best].ApplyURL, pageURL) {
+		if h1 != "" && (!leadsTitle(meta.H1, jps[best].Title) || sameFolder(jps[best].ApplyURL, pageURL)) && otherPosting(jps[best].ApplyURL, pageURL) {
 			return nil // "Nurse" of before, on the page of the "Senior Nurse"
 		}
 		return &jps[best]
@@ -340,6 +349,14 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 func leadsTitle(h1, title string) bool {
 	first := strings.TrimSpace(titleParts.Split(h1, 2)[0])
 	return postingTitle(first) == postingTitle(title)
+}
+
+// sameFolder: "/ilan/1001" and "/ilan/1002" are two postings, whatever their
+// titles; a canonical address under another path may have a number of its own.
+func sameFolder(a, b string) bool {
+	x, err := url.Parse(a)
+	y, err2 := url.Parse(b)
+	return err == nil && err2 == nil && path.Dir(strings.TrimRight(x.Path, "/")) == path.Dir(strings.TrimRight(y.Path, "/"))
 }
 
 var titleParts = regexp.MustCompile(`\s[-–—]\s|[|,·]`)

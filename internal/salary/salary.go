@@ -298,6 +298,8 @@ func Parse(text string) (Result, bool) {
 	return Result{Min: round2(lo), Max: round2(hi), Currency: cur, Period: period, Net: netAt(f, first.start, end, net)}, true
 }
 
+var reRankBefore = regexp.MustCompile(`\b(band|grade|level|scale|kademe|derece|yas)\s*:?\s*$`)
+
 // lowEnd is the lower end of a range that ends with b: in "45-60 bin" and
 // "45-60.000" the thousands of the second figure count for both.
 func lowEnd(a, b numTok) float64 {
@@ -312,20 +314,26 @@ func lowEnd(a, b numTok) float64 {
 }
 
 // reAsgariPlus: "asgari ücret + 5.000 TL", with what the amount is for.
-var reAsgariPlus = regexp.MustCompile(`asgari ucret\w*\s*(?:net\s*)?(?:\+|\barti\b)\s*₺?\s*(\d[\d.,]*\d)\s*(bin\b)?`)
+var (
+	reAsgariPlus = regexp.MustCompile(`asgari ucret\w*\s*(?:net\s*)?(?:\+|\barti\b)\s*(₺)?\s*(\d[\d.,]*)\s*(bin\b)?\s*(₺|(?:tl|try|lira)\b)?`)
+	rePlusOther  = regexp.MustCompile(`^\s*(?:[-–/]|gunluk|gunde|saat|haftalik|ila\b|ile\b)|^\s*(?:[a-z]+\s+){0,2}(?:prim|bonus|yemek|yol|ikramiye|mesai|komisyon)`)
+)
 
-// asgariPlus returns what is paid on top of the minimum wage; a bonus or a meal
-// card counts for nothing.
+// asgariPlus returns what is paid each month on top of the minimum wage; a bonus,
+// a meal card, a cap, a range or pay per piece counts for nothing.
 func asgariPlus(f string) (extra float64, ok bool) {
 	m := reAsgariPlus.FindStringSubmatchIndex(f)
 	if m == nil {
 		return 0, false
 	}
-	v, ok := parseNum(f[m[2]:m[3]])
-	if after := f[m[1]:]; !ok || reAllowance.MatchString(after) || isBudget(after) {
-		return 0, ok
+	v, ok := parseNum(strings.TrimRight(f[m[4]:m[5]], ".,"))
+	after := f[m[1]:]
+	other := rePlusOther.FindString(after)
+	if !ok || m[2] < 0 && m[8] < 0 && strings.TrimSpace(after) != "" || other != "" && !reApart.MatchString(other) ||
+		reAllowance.MatchString(after) || isBudget(after) || reCapPost.MatchString(after) || rePieceAfter.MatchString(after) {
+		return 0, true
 	}
-	if m[4] >= 0 {
+	if m[6] >= 0 {
 		v *= 1000
 	}
 	return v, true
@@ -365,6 +373,9 @@ func isRange(f string, a, b numTok) bool {
 		return false
 	}
 	lo := lowEnd(a, b)
+	if reRankBefore.MatchString(f[:a.start]) {
+		return false // "Grade 12 - $45,000"
+	}
 	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {
 		return false // "Band 6 - £37,338"
 	}
