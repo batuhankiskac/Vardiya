@@ -45,10 +45,12 @@ type Store struct {
 }
 
 // RenameEmployerKeys moves the jobs keyed on one employer name to another. A job
-// whose new key is taken stays as it is.
+// whose new key is taken stays as it is, and so does one that a board lists: that
+// is another board of the same employer.
 func (s *Store) RenameEmployerKeys(ctx context.Context, from, to string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE OR IGNORE jobs SET canonical_key = ? || substr(canonical_key, length(?) + 1)
-		WHERE canonical_key >= ? AND canonical_key < ?`, to, from, from+"|", from+"}") // "}" follows "|"
+		WHERE canonical_key >= ? AND canonical_key < ?
+		AND NOT EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND vardiya_feed(s.source) <> '1')`, to, from, from+"|", from+"}") // "}" follows "|"
 	return err
 }
 

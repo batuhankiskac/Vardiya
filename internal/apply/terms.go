@@ -113,7 +113,7 @@ var countryForms = [][]string{
 
 // reCapitals: "us" and "uk" are countries in capitals only ("rated us best"),
 // "Polish" with one inside a sentence ("Polished floors"), "macar" is no macaroni.
-var reCapitals = map[string]*regexp.Regexp{"polish": regexp.MustCompile(`[\p{L}\d,;:)]\s+Polish(?:[^\p{L}]|$)`), "macar": regexp.MustCompile(`(?i)(?:^|[^\p{L}])macar(?:lar\p{L}*)?(?:[^\p{L}]|$)`),
+var reCapitals = map[string]*regexp.Regexp{"polish": regexp.MustCompile(`[\p{L}\d,;:)&/(•"“–-]\s*Polish(?:[^\p{L}]|$)`), "macar": regexp.MustCompile(`(?i)(?:^|[^\p{L}])macar(?:lar\p{L}*)?(?:[^\p{L}]|$)`),
 	"us": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?S\.?(?:[^\p{L}\d]|$)`), "uk": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?K\.?(?:[^\p{L}\d]|$)`)}
 
 // countryWords are the folded words of text that name a country, or its people,

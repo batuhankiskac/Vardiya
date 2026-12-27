@@ -204,7 +204,7 @@ func countryAfter(location, city string) (name, country string) {
 			continue
 		}
 		cc := countryNames[last]
-		if cc == "" || last == "georgia" || slices.ContainsFunc(cityRegexp().FindAllString(textnorm.Fold(place), -1), func(c string) bool { return c != city }) {
+		if cc == "" || cityStates[cc] || last == "georgia" || slices.ContainsFunc(cityRegexp().FindAllString(textnorm.Fold(place), -1), func(c string) bool { return c != city }) {
 			return "", "" // a state of the US, or several places
 		}
 		for _, p := range parts[:len(parts)-1] {
@@ -263,7 +263,17 @@ func countryIn(fl string) string {
 	return countryOf(strings.ReplaceAll(fl, "·", ";")) // "Remote · USA Only", as the feeds are written
 }
 
+// cityStates are countries whose name is a city as well: "Luxembourg / Brussels"
+// names two wanted cities, "London, Hong Kong" two offices.
+var cityStates = map[string]bool{"SG": true, "HK": true, "LU": true, "MC": true, "KW": true, "PA": true, "MT": true}
+
+// reUSTown: "Lebanon, New Hampshire, United States" is a town.
+var reUSTown = regexp.MustCompile(`^[^,/;|·]+,(?:[^,/;|·]+,)+\s*(?:usa|us|u\.s\.a?\.?|united states(?: of america)?)\s*$`)
+
 func countryOf(fl string) string {
+	if reUSTown.MatchString(fl) {
+		return "US"
+	}
 	for _, part := range strings.FieldsFunc(fl, func(r rune) bool {
 		return r == ',' || r == '/' || r == '(' || r == ')' || r == ';' || r == '-' || r == '|'
 	}) {
@@ -380,7 +390,7 @@ func cityParts(c, home string) []string {
 	first := true
 	for _, p := range parts {
 		name, country := ResolvePlace(p, "", "")
-		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && (country != "" || ClassifyRemote("", p, "") != model.RemoteUnknown) {
+		if k := textnorm.Key(p); len(k) < 3 || k == "merkez" || name == "" && (country != "" && !cityStates[country] || ClassifyRemote("", p, "") != model.RemoteUnknown) {
 			continue // "DE", the centre of any province, a country, "hibrit"
 		}
 		if first || name != "" || !region {

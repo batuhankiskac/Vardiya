@@ -316,7 +316,7 @@ func lowEnd(a, b numTok) float64 {
 // reAsgariPlus: "asgari ücret + 5.000 TL", with what the amount is for.
 var (
 	reAsgariPlus = regexp.MustCompile(`asgari ucret\w*\s*(?:net\s*)?(?:\+|\barti\b)\s*(₺)?\s*(\d[\d.,]*)\s*(bin\b)?\s*(₺|(?:tl|try|lira)\b)?`)
-	rePlusOther  = regexp.MustCompile(`^\s*(?:[-–/]|gunluk|gunde|saat|haftalik|ila\b|ile\b)|^\s*(?:[a-z]+\s+){0,2}(?:prim|bonus|yemek|yol|ikramiye|mesai|komisyon)`)
+	rePlusOther  = regexp.MustCompile(`^\s*\(?\s*(?:[-–/]|gunluk|gunde|saat|haftalik|ila\b|ile\b)|^\s*\(?\s*(?:[a-z]+\s+){0,2}(?:prim|bonus|yemek|yol|ikramiye|mesai|komisyon)`)
 )
 
 var reAfterPay = regexp.MustCompile(`^\s*(?:[,;.+(]|(?:net|brut|aylik)\b)`)
@@ -377,7 +377,7 @@ func isRange(f string, a, b numTok) bool {
 		return false
 	}
 	lo := lowEnd(a, b)
-	if a.mult == 1 && a.raw < 100 && reRankBefore.MatchString(f[:a.start]) {
+	if a.mult == 1 && a.raw < 1000 && a.value*20 < b.value && reRankBefore.MatchString(f[:a.start]) {
 		return false // "Grade 12 - $45,000"
 	}
 	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {

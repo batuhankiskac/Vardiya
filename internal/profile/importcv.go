@@ -844,7 +844,10 @@ func newestFirst(p *Profile, accepted []ImportChange) []ImportChange {
 		}
 	}
 	slices.SortStableFunc(add, func(a, b ImportChange) int {
-		if a.Section == b.Section && upwards[a.Section] {
+		if a.Section != b.Section {
+			return strings.Compare(a.Section, b.Section)
+		}
+		if upwards[a.Section] {
 			a, b = b, a
 		}
 		return strings.Compare(key(b), key(a))

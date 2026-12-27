@@ -146,7 +146,7 @@ func (q quantity) in(h *hay) bool {
 var reChange = regexp.MustCompile(`(?i)\bfrom\s+[^\d\s]{0,2}(\d[\d.,]*)[%+]?(?:\s*\p{L}+)?(?:\s+\p{L}+){0,2}\s+to\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)[%+]?(?:\s*\p{L}+)?(?:\s+\p{L}+){0,2}?['’]?\s?[dt][ae]n\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)\s*(?:→|->)\s*(\d[\d.,]*)`)
 
 // reNotFrom: English words that end like the Turkish "from" ("5 cooks and often 10 waiters").
-var reNotFrom = regexp.MustCompile(`(?i)\b(?:and|in|the|of|for|with|often|garden|kindergarten|written|ten)\b`)
+var reNotFrom = regexp.MustCompile(`(?i)\b(?:and|in|the|of|for|with|often|garden|kindergarten|written)\b|\sten\b`)
 
 var reGrouped = regexp.MustCompile(`[.,](\d{3})\b`)
 

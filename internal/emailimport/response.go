@@ -660,7 +660,7 @@ var reBeforeOffer = regexp.MustCompile(` teklif (?:asama|surec)\S* (?:gecmeden|g
 var reOfferMail = regexp.MustCompile(` (?:will|ll) (?:\S+ ){0,2}(?:send|receive|get|share|issue|email) (?:\S+ ){0,4}offer (?:letter )?`)
 
 // reMadeOffer: the mail gives the job, whatever letter follows.
-var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you (?:\S+ )?got the job|you (?:have been|ve been) (?:hired|selected for the (?:\S+ )?(?:position|role|job))|welcome to the team) `)
+var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you (?:\S+ )?got the job|(?:pleased|happy|delighted|thrilled|excited|glad) to (?:extend|offer) (?:\S+ ){0,3}(?:opportunity|chance) to join (?:(?:our|the) (?:\S+ )?team|\S+ (?:\S+ )?as)|you (?:have been|ve been) (?:hired|selected for the (?:\S+ )?(?:position|role|job))|welcome to the team) `)
 
 // reGladOffer: glad to offer the job itself; in group 1 stands what else is given
 // ("an interview", "an invitation").

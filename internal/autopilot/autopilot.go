@@ -572,7 +572,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		switch {
 		case j.Closed || j.UserState != model.StateNew:
 			stage, reason = StageSkipped, i18n.L("autopilot.skip.notNew")
-		case r.scored(ctx, j.ID, pv):
+		case r.scored(ctx, j.ID, pv) && match.HardFilters(prof, j, r.Now()).Passed:
 			// The next start finished what quitting had left open: it is paid for
 			// and needs no budget to be announced.
 			if err := r.setStage(ctx, j.ID, StageRanked, "", r.preOf(ctx, j.ID)); err != nil {
