@@ -300,6 +300,13 @@ func Parse(text string) (Result, bool) {
 
 var reSignEnd = regexp.MustCompile(`[$£€₺]\s*$`)
 
+// "Band 5 - 15.50 GBP" is a grade and its wage; "Salary band: 18-25" and "Pay
+// scale 15 - 20" are ranges.
+var (
+	reGradeBefore = regexp.MustCompile(`\b(band|grade|level|kademe|derece)\s*$`)
+	rePayBand     = regexp.MustCompile(`\b(salary|pay|wages?|ucret|maas) \S+\s*$`)
+)
+
 var reRankBefore = regexp.MustCompile(`\b(band|grade|level|scale|kademe|derece|yas)\s*:?\s*$`)
 
 // lowEnd is the lower end of a range that ends with b: in "45-60 bin" and
@@ -384,7 +391,7 @@ func isRange(f string, a, b numTok) bool {
 	}
 	lo := lowEnd(a, b)
 	// "Salary band: 45-55k" is a range; a sign at the second number only is not.
-	if grade := a.raw < 100 && b.mult == 1 && a.value*20 < b.value || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
+	if grade := a.raw < 100 && b.mult == 1 && (a.value*20 < b.value || reGradeBefore.MatchString(f[:a.start]) && !rePayBand.MatchString(f[:a.start])) || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
 		return false // "Grade 12 - $45,000", "Band 5 - £15.50 per hour"
 	}
 	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {

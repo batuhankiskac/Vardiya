@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/grounding"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -186,6 +187,9 @@ func buildPlan(key, skill string, r planResult) Plan {
 	}
 	p.Project = Project{Title: strings.TrimSpace(r.Project.Title), Description: strings.TrimSpace(r.Project.Description),
 		Deliverables: cleanList(r.Project.Deliverables), FactHint: strings.TrimSpace(r.Project.FactHint)}
+	if len(grounding.Numbers(p.Project.FactHint, false)) > 0 {
+		p.Project.FactHint = "" // a result nobody measured; the prompt forbids it
+	}
 	return p
 }
 
@@ -250,6 +254,11 @@ func (e *Engine) fromRow(ctx context.Context, r store.PlanRow) *Plan {
 		p.Done = []string{}
 	}
 	cur, _ := e.Store.GetSetting(ctx, model.SettingProfileVersion)
+	if e.Profile != nil { // the file may have been edited outside the app
+		if prof, err := e.Profile(); err == nil && prof != nil {
+			cur = profile.MatchVersion(prof)
+		}
+	}
 	p.Stale = r.ProfileVersion != "" && cur != "" && r.ProfileVersion != cur
 	return &p
 }

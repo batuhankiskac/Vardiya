@@ -83,7 +83,9 @@ func (s *ProgramsService) ServiceStartup(ctx context.Context, _ application.Serv
 		return err
 	}
 	if err := s.repo.SyncSeed(ctx, seed, time.Now()); err != nil {
-		return fmt.Errorf("program listesi: %w", err)
+		// A full or locked disk: the list of the last start is still there, and an
+		// error here would end the app.
+		slog.Error("programs: list not refreshed", "err", err)
 	}
 	go func() {
 		select {

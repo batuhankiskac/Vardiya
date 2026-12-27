@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/csv"
 	"io"
 	"strconv"
@@ -80,7 +81,7 @@ func (s *Store) jobsCSVBatch(ctx context.Context, after int64) (recs [][]string,
 	rows, err := s.db.QueryContext(ctx, `SELECT id, title, company, company_slug, source, url, apply_url,
 		city, country, remote, employment_type, seniority, role_category, language,
 		posted_at, COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), deadline_at),
-		first_seen_at, last_seen_at, closed, user_state, COALESCE(match_score, 0), match_status, notes
+		first_seen_at, last_seen_at, closed, user_state, CASE WHEN match_status NOT IN ('filtered_out', 'prefiltered') THEN match_score END, match_status, notes
 		FROM jobs WHERE id > ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY id LIMIT ?`, after, csvBatchSize)
 	if err != nil {
 		return nil, 0, err
@@ -92,19 +93,23 @@ func (s *Store) jobsCSVBatch(ctx context.Context, after int64) (recs [][]string,
 		var seniority, roleCategory, language, postedAt, deadlineAt, firstSeenAt, lastSeenAt string
 		var state, matchStatus, notes string
 		var closed int
-		var matchScore float64
+		var matchScore sql.NullFloat64
 		if err := rows.Scan(&id, &title, &company, &slug, &source, &url, &applyURL,
 			&city, &country, &remote, &employmentType, &seniority, &roleCategory, &language,
 			&postedAt, &deadlineAt, &firstSeenAt, &lastSeenAt, &closed, &state,
 			&matchScore, &matchStatus, &notes); err != nil {
 			return nil, 0, err
 		}
+		score := "" // never scored: 0 would be the worst match
+		if matchScore.Valid {
+			score = strconv.FormatFloat(matchScore.Float64, 'f', -1, 64)
+		}
 		recs = append(recs, []string{
 			strconv.FormatInt(id, 10), csvSafe(title), csvSafe(company), csvSafe(slug), csvSafe(source), csvSafe(url), csvSafe(applyURL),
 			csvSafe(city), csvSafe(country), csvSafe(remote), csvSafe(employmentType), csvSafe(seniority),
 			csvSafe(roleCategory), csvSafe(language), csvSafe(postedAt), csvSafe(deadlineAt), csvSafe(firstSeenAt),
 			csvSafe(lastSeenAt), strconv.FormatBool(closed == 1), csvSafe(state),
-			strconv.FormatFloat(matchScore, 'f', -1, 64), csvSafe(matchStatus), csvSafe(notes),
+			score, csvSafe(matchStatus), csvSafe(notes),
 		})
 		lastID = id
 	}

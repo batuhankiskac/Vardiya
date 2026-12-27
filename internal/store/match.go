@@ -25,12 +25,13 @@ const staleExpr = `(j.match_status <> '' AND j.match_profile <> COALESCE((SELECT
 // MatchRow is a job as the matcher needs it, with the bookkeeping of its
 // previous match result.
 type MatchRow struct {
-	Job     model.Job
-	Status  string
-	Profile string // profile version of the stored result
-	Hash    string // match_hash of the stored result
-	Forced  bool   // scored on request although a hard filter excludes the job
-	Reread  bool   // the AI read the posting (again) after the stored result
+	Job         model.Job
+	Status      string
+	Profile     string // profile version of the stored result
+	Hash        string // match_hash of the stored result
+	Forced      bool   // scored on request although a hard filter excludes the job
+	OwnDeadline bool   // the deadline is the one the user gave the application
+	Reread      bool   // the AI read the posting (again) after the stored result
 }
 
 // MatchRows loads jobs for matching (no HTML) in the order of ids. Missing
@@ -48,11 +49,12 @@ func (s *Store) MatchRows(ctx context.Context, ids []int64) ([]MatchRow, error) 
 			COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''), extraction_status, field_src,
 			match_status, match_profile, match_hash,
 			COALESCE(CASE WHEN json_valid(match_reasons) THEN json_extract(match_reasons, '$.forced') END, 0),
-			COALESCE(extracted_at, '') > COALESCE(matched_at, '') FROM jobs WHERE id = ?`, id).Scan(
+			COALESCE(extracted_at, '') > COALESCE(matched_at, ''),
+			EXISTS (SELECT 1 FROM job_tracking t WHERE t.job_id = jobs.id AND t.deadline_at <> '') FROM jobs WHERE id = ?`, id).Scan(
 			&j.ID, &src, &j.URL, &j.Title, &j.Company, &j.FirstSeenAt, &j.Department, &j.LocationText, &j.City, &j.Country, &remote,
 			&et, &j.Seniority, &j.DescriptionText, &j.DeadlineAt, &j.Language, &closed, &state, &j.RoleCategory, &j.Summary,
 			&skillsReq, &skillsNice, &reqs, &j.ExtractionStatus, &fieldSrc,
-			&r.Status, &r.Profile, &r.Hash, &r.Forced, &r.Reread)
+			&r.Status, &r.Profile, &r.Hash, &r.Forced, &r.Reread, &r.OwnDeadline)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}

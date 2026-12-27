@@ -158,12 +158,11 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 }
 
 // noGlyph lists the characters of s that the fonts inside typst lack: emoji, the
-// bullets of Word's symbol fonts (private use) and East Asian scripts.
+// bullets of Word's symbol fonts, many scripts.
 func noGlyph(s string) string {
 	var out []string
 	for _, r := range s {
-		if (r >= 0x1F000 && r < 0xE0000 && (r < 0x1F780 || r > 0x1F8FF) || strings.ContainsRune("✅❌✨❗❓", r) ||
-			unicode.In(r, unicode.Co, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Thai)) && !slices.Contains(out, string(r)) {
+		if !unicode.Is(typst.FontGlyphs, r) && !unicode.IsSpace(r) && !unicode.In(r, unicode.Cc, unicode.Cf, unicode.Variation_Selector) && !slices.Contains(out, string(r)) {
 			out = append(out, string(r))
 		}
 	}

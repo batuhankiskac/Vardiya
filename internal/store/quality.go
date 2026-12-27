@@ -295,7 +295,7 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
-		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = ''`, dupID, intoID, now); err != nil {
+		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_to = '', old_deadline = NULL, old_deadline_src = ''`, dupID, intoID, now); err != nil {
 		return err
 	}
 	if model.UserState(state) == model.StateSaved {
@@ -303,11 +303,7 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 			return err
 		}
 	}
-	// So does a deadline the user typed into the fields of the copy.
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET deadline_at = d.deadline_at, field_src = json_set(CASE WHEN json_valid(jobs.field_src) THEN jobs.field_src ELSE '{}' END, '$.deadline', 'user')
-		FROM (SELECT deadline_at, field_src FROM jobs WHERE id = ?) d
-		WHERE jobs.id = ? AND d.deadline_at <> '' AND json_valid(d.field_src) AND json_extract(d.field_src, '$.deadline') = 'user'
-			AND COALESCE(CASE WHEN json_valid(jobs.field_src) THEN json_extract(jobs.field_src, '$.deadline') END, '') <> 'user'`, dupID, intoID); err != nil {
+	if err := moveDeadline(ctx, tx, dupID, intoID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
@@ -333,44 +329,100 @@ func moveStar(ctx context.Context, tx *sql.Tx, dupID, intoID int64, now string) 
 		if _, err := dropHiding(ctx, tx, intoID); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, before, intoID)
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, before, intoID); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE job_merges SET star_from = 'hidden', star_to = ?,
+			star_row = COALESCE((SELECT MAX(id) FROM job_state_history WHERE job_id = ?), 0) WHERE job_id = ?`, before, intoID, dupID)
 		return err
 	case kept != model.StateNew && kept != model.StateHidden:
 		return nil
 	}
-	for _, st := range []struct {
-		q    string
-		args []any
-	}{
-		{`UPDATE jobs SET user_state = 'saved' WHERE id = ?`, []any{intoID}},
-		{`INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, ?, 'saved', ?)`, []any{intoID, kept, now}},
-		{`UPDATE job_merges SET star_from = ? WHERE job_id = ?`, []any{kept, dupID}},
-	} {
-		if _, err := tx.ExecContext(ctx, st.q, st.args...); err != nil {
-			return err
-		}
+	r, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, ?, 'saved', ?)`, intoID, kept, now)
+	if err != nil {
+		return err
 	}
-	return nil
+	row, err := r.LastInsertId()
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = 'saved' WHERE id = ?`, intoID); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE job_merges SET star_from = ?, star_row = ? WHERE job_id = ?`, kept, row, dupID)
+	return err
 }
 
 // takeStarBack undoes moveStar, unless the user has done something with the job
-// since or another copy merged into it was saved too.
-func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from string) error {
-	var row int64
-	err := tx.QueryRowContext(ctx, `SELECT h.id FROM job_state_history h JOIN jobs j ON j.id = h.job_id
-		WHERE j.id = ? AND j.user_state = 'saved' AND h.id = (SELECT MAX(id) FROM job_state_history WHERE job_id = j.id)
-			AND h.from_state = ? AND h.to_state = 'saved'
-			AND NOT EXISTS (SELECT 1 FROM job_merges m JOIN jobs d ON d.id = m.job_id WHERE m.into_id = j.id AND d.user_state = 'saved')`, kept, from).Scan(&row)
-	if errors.Is(err, sql.ErrNoRows) {
+// since. While another saved copy is merged into it the star is that one's.
+func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from, to string, row int64) error {
+	var last int64
+	var state string
+	if err := tx.QueryRowContext(ctx, `SELECT user_state, COALESCE((SELECT MAX(id) FROM job_state_history WHERE job_id = jobs.id), 0) FROM jobs WHERE id = ?`, kept).Scan(&state, &last); err != nil {
+		return err
+	}
+	want := to
+	if want == "" {
+		want = string(model.StateSaved)
+	}
+	if last != row || state != want {
 		return nil
+	}
+	r, err := tx.ExecContext(ctx, `UPDATE job_merges SET star_from = ?, star_to = ?, star_row = ? WHERE job_id =
+		(SELECT m.job_id FROM job_merges m JOIN jobs d ON d.id = m.job_id WHERE m.into_id = ? AND d.user_state = 'saved' ORDER BY m.job_id LIMIT 1)`, from, to, row, kept)
+	if err != nil {
+		return err
+	}
+	if n, _ := r.RowsAffected(); n > 0 {
+		return nil
+	}
+	if to != "" { // it was hidden with an application behind it
+		_, err = tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, ?, ?, ?)`, kept, to, from, now())
+	} else {
+		_, err = tx.ExecContext(ctx, `DELETE FROM job_state_history WHERE id = ?`, row)
 	}
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM job_state_history WHERE id = ?`, row); err != nil {
+	_, err = tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, from, kept)
+	return err
+}
+
+const deadlineSrc = `COALESCE(CASE WHEN json_valid(field_src) THEN json_extract(field_src, '$.deadline') END, '')`
+
+// moveDeadline gives a deadline the user typed into the fields of the copy to the
+// kept job, unless that has one of the user too.
+func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
+	var typed, src, old, oldSrc string
+	const read = `SELECT deadline_at, ` + deadlineSrc + ` FROM jobs WHERE id = ?`
+	if err := tx.QueryRowContext(ctx, read, dupID).Scan(&typed, &src); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, from, kept)
+	if err := tx.QueryRowContext(ctx, read, intoID).Scan(&old, &oldSrc); err != nil {
+		return err
+	}
+	if typed == "" || src != "user" || oldSrc == "user" {
+		return nil
+	}
+	if err := setDeadline(ctx, tx, intoID, typed, src); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE job_merges SET old_deadline = ?, old_deadline_src = ? WHERE job_id = ?`, old, oldSrc, dupID)
+	return err
+}
+
+// takeDeadlineBack undoes moveDeadline, unless the deadline was changed since.
+func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, oldSrc string) error {
+	var same bool
+	if err := tx.QueryRowContext(ctx, `SELECT deadline_at = (SELECT deadline_at FROM jobs WHERE id = ?) AND `+deadlineSrc+` = 'user' FROM jobs WHERE id = ?`, dupID, kept).Scan(&same); err != nil || !same {
+		return err
+	}
+	return setDeadline(ctx, tx, kept, old, oldSrc)
+}
+
+func setDeadline(ctx context.Context, tx *sql.Tx, id int64, at, src string) error {
+	_, err := tx.ExecContext(ctx, `UPDATE jobs SET deadline_at = ?1, field_src = CASE WHEN ?2 = '' THEN json_remove(f, '$.deadline') ELSE json_set(f, '$.deadline', ?2) END
+		FROM (SELECT CASE WHEN json_valid(field_src) THEN field_src ELSE '{}' END AS f FROM jobs WHERE id = ?3) WHERE id = ?3`, at, src, id)
 	return err
 }
 
@@ -382,8 +434,11 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback()
 	var kept int64
-	var starFrom string
-	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from FROM job_merges WHERE job_id = ?`, id).Scan(&kept, &starFrom)
+	var starFrom, starTo, oldSrc string
+	var starRow int64
+	var old sql.NullString
+	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_row, old_deadline, old_deadline_src FROM job_merges WHERE job_id = ?`, id).Scan(
+		&kept, &starFrom, &starTo, &starRow, &old, &oldSrc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -394,7 +449,12 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 		return err
 	}
 	if starFrom != "" {
-		if err := takeStarBack(ctx, tx, kept, starFrom); err != nil {
+		if err := takeStarBack(ctx, tx, kept, starFrom, starTo, starRow); err != nil {
+			return err
+		}
+	}
+	if old.Valid {
+		if err := takeDeadlineBack(ctx, tx, id, kept, old.String, oldSrc); err != nil {
 			return err
 		}
 	}

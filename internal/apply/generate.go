@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -401,9 +402,18 @@ var reBold = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
 // cleanLine trims bullet markers and whitespace.
 func cleanLine(s string) string {
 	s = strings.TrimSpace(noBold(s))
-	s = strings.TrimLeft(s, "-•*– \t")
+	for s != "" && !reBelowZero.MatchString(s) {
+		r, n := utf8.DecodeRuneInString(s)
+		if !strings.ContainsRune("-•*– \t", r) {
+			break
+		}
+		s = s[n:]
+	}
 	return strings.Join(strings.Fields(s), " ")
 }
+
+// reBelowZero: the minus belongs to a temperature ("-18 °C depoda ...").
+var reBelowZero = regexp.MustCompile(`^-\d+(?:[.,]\d+)?(?: ?/ ?-?\d+)? ?(?:°|º|℃|derece|degrees?\b|C\b)`)
 
 // ---- step 3: faithfulness check (optional, bulk model) ----------------
 

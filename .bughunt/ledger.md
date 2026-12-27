@@ -1125,6 +1125,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 48 | fixes of round 47, extension and file reading, UI state and accessibility | 22 | 22 | 0 | 1 high, 11 medium | 3 reviewers + main |
 | 49 | fixes of round 48, quality flags, insights, roles, interview numbers, feeds and LLM faults | 22 | 22 | 0 | 2 high, 14 medium | 3 reviewers + main |
 | 50 | fixes of round 49, tracker, reminders and merging, first run, profile editor and sources | 26 | 26 | 0 | 3 high, 9 medium | 3 reviewers + main |
+| 51 | fixes of round 50, HN and YAML sources, CV output, start on a locked disk, plans, exports | 25 | 25 | 0 | 2 high, 11 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1206,6 +1207,15 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 51, fixed (tests: `zz_bughunt_r51*_test.go`):
+- Rules of round 50: "join our team as a nurse for a trial shift" became an offer (high); "A2 sınıfı" proved a car licence (high); "Band 5 - 15.50 GBP" as a range; "working from home to support your family" no lure, "rich support" one; site footers inside `<main>`; ordinals of a year of study; "Civil Engineer, Hospital Projects" as healthcare.
+- Undoing a merge gives back exactly what it changed (`job_merges.star_row`, `star_to`, `old_deadline`); a deadline from the tracking box filters a job that has a score.
+- HN: roles outside technology were lost or replaced by pay, funding stage or address; "full-time or part-time" was part-time; "No remote" in YAML sources was remote; a control character or a byte order mark cost the whole feed.
+- CV: file names of names like "Zoë", "Łukasz", "Əli"; "-18 °C" lost its minus; characters drawn as boxes (`typst.FontGlyphs`, made by rendering: 25 characters are in a cmap and still become boxes).
+- Start: a full or locked disk ended the app in three places (company list, programmes, pipeline); tried with the real binary on a locked database. Daily update check (20 h), typst of an older app version, scores in the CSV, numbers in the fact hint of a plan, stale plans after an edit of profile.yaml.
+- Open: a database of a newer app is opened without a word, and its own backups are then refused. `log.Fatalf` before the window exists is seen by nobody; a refusal needs a dialog tried on the three desktops first.
+- Open, low: RSS deadline at midnight with a weekday; `<media:title>` joined to the title; an export name typed without its extension may replace a file.
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).

@@ -91,6 +91,28 @@ var (
 	reHNJobWord  = regexp.MustCompile(`(?i)\b(full[- ]?time|part[- ]?time|contract|visa|salary)\b`)
 )
 
+var (
+	// reHNSide is what stands beside a role in its part: type of work, workplace.
+	reHNSide = regexp.MustCompile(`\b(?:full[- ]?time|part[- ]?time|contract(?:or)?|remote|hybrid|on[- ]?site|visa)\b|\([^)]*\)`)
+	// reHNJob: a role outside technology, as the end of a short piece ("Senior
+	// Account Executive"). A sentence about the product is none.
+	reHNJob   = regexp.MustCompile(`^(?:[\w&/'’.+-]+ ){0,4}(?:specialist|executive|nurse|writer|bookkeeper|recruiter|accountant|assistant|associate|coordinator|representative|consultant|technician|teacher|marketer|editor|operator|officer|advis[eo]r|buyer|clerk|cook|chef|driver|lawyer|counsel|attorney|paralegal|physician|doctor|therapist|pharmacist|mechanic|electrician|planner|producer|strategist|instructor|trainer|supervisor|receptionist|salesperson|controller|sdr|bdr|csm|cfo|coo|cmo|vp|president|generalist|evangelist|advocate|copywriter|translator|economist|biologist|chemist|geologist|machinist|welder|assembler)s?$`)
+	reHNProse = regexp.MustCompile(`\b(?:for|that|the|your|our|we|with|by|is|are)\b`)
+	// reHNNoTitle: pay, funding stage or web address.
+	reHNNoTitle = regexp.MustCompile(`[$£€]\s?\d|\b\d{2,3}k\b|^(?:pre-?)?seed\b|^series [a-h]\b|^(?:yc|y combinator)\b|^bootstrapped$|^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/\S*)?$`)
+)
+
+// isHNJob reports whether a part names a role outside technology, maybe with its
+// place or type of work.
+func isHNJob(folded string) bool {
+	for _, p := range strings.FieldsFunc(reHNSide.ReplaceAllString(folded, " "), func(r rune) bool { return r == ',' || r == ';' }) {
+		if p = strings.Join(strings.Fields(p), " "); reHNJob.MatchString(p) && !reHNProse.MatchString(p) {
+			return true
+		}
+	}
+	return false
+}
+
 // dropNoInterns removes "we do not hire interns" from folded text.
 func dropNoInterns(s string) string {
 	return reHNNoIntern.ReplaceAllStringFunc(s, func(m string) string {
@@ -136,12 +158,14 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 	for _, p := range rest {
 		fp := textnorm.Fold(p)
 		switch {
+		case len(p) <= 120 && isHNJob(fp):
+			roles = append(roles, p)
 		case p == "" || strings.HasPrefix(fp, "http") || reHNJobWord.MatchString(p) && !reHNRole.MatchString(fp):
 		case reHNRole.MatchString(fp) && len(p) <= 120:
 			roles = append(roles, p)
 		case reHNRemote.MatchString(fp) || reHNOnsite.MatchString(fp) || reHNHybrid.MatchString(fp) || looksLikePlace(p):
 			places = append(places, p)
-		case len(p) <= 80 && !reHNJobWord.MatchString(p):
+		case len(p) <= 80 && !reHNJobWord.MatchString(p) && !reHNNoTitle.MatchString(fp):
 			others = append(others, p)
 		}
 	}

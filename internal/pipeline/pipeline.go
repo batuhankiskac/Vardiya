@@ -57,22 +57,21 @@ func New(st *store.Store, m *llm.Manager) *Pipeline {
 // Start resumes interrupted work and launches the workers. It returns
 // immediately; the workers stop when ctx is cancelled.
 func (p *Pipeline) Start(ctx context.Context) error {
-	if n, err := p.Store.ResetRunning(ctx); err != nil {
-		return err
-	} else if n > 0 {
-		slog.Info("pipeline resumed interrupted items", "count", n)
-	}
-	if n, err := p.Store.ReleaseQueuedJobs(ctx); err != nil {
-		return err
-	} else if n > 0 {
-		slog.Info("pipeline released jobs without a queue item", "count", n)
-	}
-	workers := p.Workers
-	if workers <= 0 {
-		workers = 4
-	}
-	for range workers {
-		go p.worker(ctx)
+	if err := p.recoverQueue(ctx); err != nil {
+		// A full or locked disk must not end the app: the work waits for it.
+		slog.Error("pipeline waits for the database", "err", err)
+		go func() {
+			for p.recoverQueue(ctx) != nil {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(30 * time.Second):
+				}
+			}
+			p.startWorkers(ctx)
+		}()
+	} else {
+		p.startWorkers(ctx)
 	}
 	go func() { // wake periodically so scheduled retries are picked up
 		t := time.NewTicker(5 * time.Second)
@@ -359,5 +358,31 @@ func (p *Pipeline) publish(ctx context.Context) {
 	p.mu.Unlock()
 	if p.Emit != nil {
 		p.Emit(pr)
+	}
+}
+
+// recoverQueue puts what the last run left unfinished back in the queue. Only
+// before the workers start: it cannot tell their items from interrupted ones.
+func (p *Pipeline) recoverQueue(ctx context.Context) error {
+	if n, err := p.Store.ResetRunning(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Info("pipeline resumed interrupted items", "count", n)
+	}
+	if n, err := p.Store.ReleaseQueuedJobs(ctx); err != nil {
+		return err
+	} else if n > 0 {
+		slog.Info("pipeline released jobs without a queue item", "count", n)
+	}
+	return nil
+}
+
+func (p *Pipeline) startWorkers(ctx context.Context) {
+	workers := p.Workers
+	if workers <= 0 {
+		workers = 4
+	}
+	for range workers {
+		go p.worker(ctx)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -99,6 +100,11 @@ func (g *Greenhouse) Fetch(ctx context.Context, c Doer, req Request) (Result, er
 	return res, nil
 }
 
+var (
+	reFullLabel = regexp.MustCompile(`fulltime|tamzamanli|tamsureli`)
+	rePartLabel = regexp.MustCompile(`parttime|yarizamanli|kismizamanli|kismisureli`)
+)
+
 // notIntern takes out the longer words that begin with "intern".
 var notIntern = strings.NewReplacer("international", "", "internal", "")
 
@@ -112,6 +118,8 @@ func employmentFromLabel(s string) model.EmploymentType {
 		return model.EmploymentUnknown
 	case strings.Contains(k, "intern") || strings.Contains(k, "staj") || strings.Contains(k, "trainee"):
 		return model.EmploymentInternship
+	case reFullLabel.MatchString(textnorm.Fold(k)) && rePartLabel.MatchString(textnorm.Fold(k)):
+		return model.EmploymentUnknown // "Full-time or part-time": either
 	case strings.Contains(k, "parttime"):
 		return model.EmploymentPartTime
 	case strings.Contains(k, "contract") || strings.Contains(k, "temporary") || strings.Contains(k, "freelance") || strings.Contains(k, "fixedterm"):

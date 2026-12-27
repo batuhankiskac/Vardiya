@@ -18,6 +18,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 
 	"golang.org/x/net/html/charset"
 )
@@ -243,14 +244,12 @@ func resolveURL(base, raw string) string {
 // remoteFromText maps free text or a boolean to a work-place mode; anything
 // unclear (including "false") is unknown.
 func remoteFromText(s string) model.Remote {
-	k := strings.ToLower(strings.TrimSpace(s))
+	k := strings.TrimSpace(strings.ReplaceAll(textnorm.StripNotRemote(textnorm.Fold(s)), "no office", ""))
 	switch {
 	case k == "" || k == "false" || k == "no" || k == "0":
 		return model.RemoteUnknown
 	case strings.Contains(k, "hybrid") || strings.Contains(k, "hibrit"):
 		return model.RemoteHybrid
-	case strings.Contains(k, "not remote") || strings.Contains(k, "non-remote") || strings.Contains(k, "non remote"):
-		return model.RemoteUnknown
 	case strings.Contains(k, "home office") || strings.Contains(k, "home-office") || strings.Contains(k, "home ofis"): // not the office below
 		return model.RemoteRemote
 	case strings.Contains(k, "onsite") || strings.Contains(k, "on-site") || strings.Contains(k, "on site") || strings.Contains(k, "office") || strings.Contains(k, "ofis"):
@@ -302,7 +301,7 @@ type jsonItem struct{ v any }
 type nullItems struct{ error }
 
 func jsonItems(body []byte, path string) ([]declItem, error) {
-	dec := json.NewDecoder(bytes.NewReader(body))
+	dec := json.NewDecoder(bytes.NewReader(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf"))))
 	dec.UseNumber() // keeps large numeric ids exact
 	var root any
 	if err := dec.Decode(&root); err != nil {
@@ -398,9 +397,27 @@ type xmlNode struct {
 
 type rssItem struct{ n *xmlNode }
 
+// reBadCharRef: a reference to a control character that XML forbids.
+var reBadCharRef = regexp.MustCompile(`&#(?:0*(?:[0-8]|1[124-9]|2\d|3[01])|[xX]0*(?:[0-8bBcCeEfF]|1[0-9a-fA-F]));`)
+
+// xmlChars takes out the control characters XML forbids (a line pasted from Word):
+// one of them would cost the whole feed.
+func xmlChars(body []byte) []byte {
+	if bytes.IndexByte(body, 0) >= 0 {
+		return body // UTF-16
+	}
+	out := bytes.Clone(body) // byte by byte: the feed may be in another encoding
+	for i, c := range out {
+		if c < 0x20 && c != '\t' && c != '\n' && c != '\r' && c != 0x1b { // ESC switches the letters of ISO-2022-JP
+			out[i] = ' '
+		}
+	}
+	return reBadCharRef.ReplaceAll(out, []byte(" "))
+}
+
 // rssItems parses RSS 2.0 (<item>) and Atom (<entry>) into items.
 func rssItems(body []byte) ([]declItem, error) {
-	body = bytes.TrimPrefix(body, []byte("\xef\xbb\xbf"))
+	body = xmlChars(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")))
 	dec := xml.NewDecoder(bytes.NewReader(body))
 	dec.Strict = false
 	dec.CharsetReader = charset.NewReaderLabel

@@ -20,7 +20,7 @@ const EventUpdateAvailable = "update:available"
 const (
 	settingUpdateAuto = "update.auto"       // "0" = off; anything else = on
 	settingUpdateLast = "update.last_check" // RFC3339 of the last automatic check
-	updateInterval    = 24 * time.Hour
+	updateInterval    = 20 * time.Hour      // "once a day", also when the app starts a little earlier than yesterday
 )
 
 // UpdateService checks GitHub for a newer release. It never downloads.

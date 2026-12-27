@@ -118,6 +118,8 @@ func mk(cat, pattern string) rule {
 var rules = []rule{
 	// --- narrow overrides ---
 	mk(Engineering, `is sagligi\w*|is guvenli[gk]\w*|isg|hse|ehs|osha|yapi denetim\w*|quantity surveyor|metraj\w*`),
+	// The job itself comes first; what follows is its place ("Hastane Projesi").
+	mk(Engineering, `^((senior|junior|kidemli|stajyer) )?(insaat muhendisi|civil engineer|food scientist)`),
 	mk(Security, `siber guvenlik (personeli|elemani|amiri|sefi)`),
 	mk(Other, `guvenlik (gorevlisi|personeli|elemani|amiri|sefi)|sila(hli|hsiz) guvenlik|security guard|^security officer|ozel guvenlik\w*`),
 	mk(HRAdmin, `veri giris\w*|data entry|veri kayit\w*`),

@@ -160,6 +160,12 @@ func (in *Installer) Install(ctx context.Context) (Binary, error) {
 		return Binary{}, i18n.NewError("typst.installWrite", err)
 	}
 	b.Path = dest
+	old, _ := filepath.Glob(filepath.Join(globEscape(tools), "typst-*"))
+	for _, d := range old { // of older app versions
+		if d != filepath.Dir(dest) {
+			_ = os.RemoveAll(d)
+		}
+	}
 	return b, nil
 }
 

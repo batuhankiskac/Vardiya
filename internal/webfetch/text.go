@@ -169,10 +169,27 @@ func ofPosting(n *html.Node) bool {
 		}
 		if p.Data == "main" {
 			is := func(tag string) func(*html.Node) bool { return func(c *html.Node) bool { return c.Data == tag } }
-			return hasNode(n, is("h1")) || !hasNode(p, is("article")) && !hasNode(n, is("nav")) && !mostlyLinks(n)
+			return hasNode(n, is("h1")) || !hasNode(p, is("article")) && !hasNode(n, is("nav")) && !mostlyLinks(n) && (n.Data != "footer" || !siteFooter(n))
 		}
 	}
 	return false
+}
+
+// siteFooter: legal pages or other postings are linked, or the site signs.
+func siteFooter(n *html.Node) bool {
+	links := 0
+	for c := range n.Descendants() {
+		if pageLink(c) {
+			links++
+		}
+	}
+	return links > 1 || strings.Contains(nodeText(n), "©")
+}
+
+func pageLink(n *html.Node) bool {
+	return n.Data == "a" && !slices.ContainsFunc(n.Attr, func(a html.Attribute) bool {
+		return a.Key == "href" && (strings.HasPrefix(a.Val, "mailto:") || strings.HasPrefix(a.Val, "tel:"))
+	})
 }
 
 // mostlyLinks: a menu. The employer may be a link too, and an address to write to
@@ -180,9 +197,7 @@ func ofPosting(n *html.Node) bool {
 func mostlyLinks(n *html.Node) bool {
 	links := 0
 	for c := range n.Descendants() {
-		if c.Data == "a" && !slices.ContainsFunc(c.Attr, func(a html.Attribute) bool {
-			return a.Key == "href" && (strings.HasPrefix(a.Val, "mailto:") || strings.HasPrefix(a.Val, "tel:"))
-		}) {
+		if pageLink(c) {
 			links += len(textnorm.Collapse(nodeText(c)))
 		}
 	}

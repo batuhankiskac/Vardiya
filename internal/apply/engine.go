@@ -15,6 +15,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
@@ -894,9 +897,29 @@ func writeSection(path, text string) error {
 	return nil
 }
 
-// PDFFileName is "<Name>-CV-<lang>.pdf" with an ASCII-safe name.
+// latin spells the letters that are no base letter with a mark.
+var latin = strings.NewReplacer("Ł", "L", "ł", "l", "Ø", "O", "ø", "o", "Đ", "D", "đ", "d", "Ð", "D", "ð", "d", "Þ", "Th", "þ", "th",
+	"Ə", "E", "ə", "e", "Æ", "Ae", "æ", "ae", "Œ", "Oe", "œ", "oe", "ß", "ss", "ẞ", "SS")
+
+// PDFFileName is "<Name>-CV-<lang>.pdf" with an ASCII-safe name. A name in
+// another script keeps its letters: every file system takes them.
 func PDFFileName(name, lang string) string {
-	return slug(name, 40) + "-cv-" + lang + ".pdf"
+	plain := strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(latin.Replace(name)))
+	n := slug(plain, 40)
+	if strings.ContainsFunc(plain, func(r rune) bool {
+		return r > unicode.MaxLatin1 && unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r)
+	}) {
+		r := []rune(strings.Join(strings.FieldsFunc(strings.ToLower(norm.NFC.String(name)), func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
+		}), "-"))
+		n = strings.Trim(string(r[:min(len(r), 40)]), "-")
+	}
+	return n + "-cv-" + lang + ".pdf"
 }
 
 // CheckATS renders the PDF and re-reads it like an ATS parser.

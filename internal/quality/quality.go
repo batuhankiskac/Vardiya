@@ -130,7 +130,7 @@ var suspiciousRules = []rule{
 	// An hourly or yearly wage beside "no experience needed" is an ordinary job.
 	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk (\d[\d.,]* ?(tl|₺|lira|dolar|usd|euro|eur)|[₺$€£] ?\d[\d.,]*).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit (sistem|satis)\w*|network marketing|multi.?level marketing|\bmlm\b|earn (up to )?[$£€]?\d[\d.,]*.{0,25}(per|a|each) ((day|week) online|(day|hour|week)( at home|.{0,30}from (the comfort of )?(your (own )?)?home|.{0,30}(work|working|jobs?) online))|work from home and earn|no experience (needed|required).{0,40}(earn|\$).{0,30}(\d( daily| weekly| (per|a|each) (day|week)| ?/ ?(day|week))|from home))\b`), "quality.sus.getRich",
 		[]string{"evden para", "evden gelir", "pasif gelir", "gunluk ", "hemen zengin", "ag pazarlama", "piramit ", "network marketing", "level marketing", "mlm", "work from home and earn", "no experience ", "earn $", "earn £", "earn €", "earn up to", "earn 0", "earn 1", "earn 2", "earn 3", "earn 4", "earn 5", "earn 6", "earn 7", "earn 8", "earn 9"}},
-	{regexp.MustCompile(`\bget rich\b`), "quality.sus.getRich",
+	{regexp.MustCompile(`\bget rich( *($|[\n.!?])| in \d+ (days|weeks|months)\b| by \w+ing\b| (quick|fast|easy|easily|now|today|overnight|online|with (us|me|this|our)|from home|without|while)\b)`), "quality.sus.getRich",
 		[]string{"get rich"}},
 }
 
@@ -181,7 +181,7 @@ var (
 	richNoun = regexp.MustCompile(`^get rich(,| and|-)? ?([a-z-]+ ){0,2}(experience|knowledge|training|rewards?|benefits?|content|insights?|exposure|opportunit|learning|hands-on|feedback|culture|media)`)
 	richLure = regexp.MustCompile(`^get rich (with|by|in|from|quick|fast|easy|easily|now|today) `)
 	// homeward, matched behind a lure: "driving patients from home to hospital".
-	homeward = regexp.MustCompile(`^ (to|town|city|visits?|care|address(es)?)\b`)
+	homeward = regexp.MustCompile(`^ (to ((the|our|your|their|an?) )?(\S+ )?(hospitals?|work|schools?|offices?|clinics?|appointments?|airport|sites?|hotels?|care|treatment|surgery|nursery|college|station|centres?|centers?)|town|city|visits?|care|address(es)?)\b`)
 	// feeBack: the employer pays the fee back. "Refunded" alone is what a lure says
 	// too, except for the fee of a professional register.
 	feeBack     = regexp.MustCompile(`^(registration|training|application|processing) fees? (will be |is |are )?(fully )?reimbursed\b`)

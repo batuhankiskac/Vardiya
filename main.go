@@ -155,7 +155,7 @@ func main() {
 	}
 	companies = append(companies, declared.Companies()...)
 	if err := st.SyncCompanies(context.Background(), companies); err != nil {
-		log.Fatalf("sync companies: %v", err)
+		log.Printf("sync companies: %v", err) // a full or locked disk: what is stored can still be read
 	}
 
 	if n, err := startup.BackfillRoleCategories(context.Background(), st); err != nil {

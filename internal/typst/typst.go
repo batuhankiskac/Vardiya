@@ -28,6 +28,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -130,6 +131,10 @@ func FindIn(custom, dataDir string) (Binary, error) {
 	}
 	if dataDir != "" {
 		paths = append(paths, ManagedPath(dataDir))
+		// The copy an older app version installed still makes PDFs.
+		old, _ := filepath.Glob(filepath.Join(globEscape(dataDir), "tools", "typst-*", exeName()))
+		slices.Reverse(old)
+		paths = append(paths, old...)
 	}
 	var first error // a copy that does not run must not hide one that does
 	for _, p := range paths {
@@ -148,6 +153,14 @@ func FindIn(custom, dataDir string) (Binary, error) {
 		return Binary{}, first
 	}
 	return Binary{}, fmt.Errorf("%w. %s", ErrNotFound, InstallHint())
+}
+
+// globEscape keeps a folder name with "[" from being read as a pattern.
+func globEscape(dir string) string {
+	if runtime.GOOS == "windows" {
+		return dir // no escaping there; "[" would only miss the old copy
+	}
+	return strings.NewReplacer(`\`, `\\`, "[", `\[`, "*", `\*`, "?", `\?`).Replace(dir)
 }
 
 func candidates() []string {

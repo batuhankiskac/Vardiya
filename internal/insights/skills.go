@@ -12,7 +12,6 @@ package insights
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 	"unicode"
 
@@ -283,13 +282,23 @@ func (n *Normalizer) Key(raw string) string {
 	return cs[0].Key
 }
 
-var reNoCar = regexp.MustCompile(`^(A[12M]?|M|F|G)$`)
+var (
+	reNoCar       = regexp.MustCompile(`^(a[12m]?|m|f|g|motosiklet\w*|motorcycles?|motorbikes?|mopeds?|traktor\w*|tractors?)$`)
+	reClassFiller = regexp.MustCompile(`^(ve|veya|ile|and|or|sinif\w*|class(es)?|categor(y|ies)|kategori\w*|ehliyet\w*|licen[cs]es?)$`)
+)
 
 // noCarClass reports whether the classes of a licence are all for motorcycles or
 // tractors. The field is free text: "Full UK" is a car licence.
 func noCarClass(class string) bool {
-	codes := strings.FieldsFunc(strings.ToUpper(class), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	return len(codes) > 0 && !slices.ContainsFunc(codes, func(c string) bool { return c != "VE" && c != "AND" && !reNoCar.MatchString(c) })
+	found := false
+	for _, w := range strings.FieldsFunc(textnorm.Fold(class), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if reNoCar.MatchString(w) {
+			found = true
+		} else if !reClassFiller.MatchString(w) {
+			return false
+		}
+	}
+	return found
 }
 
 // ProfileSkills maps canonical skill keys to the profile fact IDs that prove
