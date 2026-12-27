@@ -12,6 +12,7 @@ package insights
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -166,7 +167,7 @@ func spellKey(s string) string {
 var noisePrefixes = []string{"experience with ", "knowledge of ", "proficiency in ", "familiarity with ", "strong ", "good ", "basic ", "advanced ", "solid ", "understanding of "}
 
 // reNamed: here "basic", "advanced" and "good" are part of the name.
-var reNamed = regexp.MustCompile(`^(basic|advanced|good) (([a-z]+ ){0,2}life support|(manufacturing|clinical|laboratory|distribution|hygiene|agricultural|documentation|pharmacy) practices?|first aid|food hygiene)\b`)
+var reNamed = regexp.MustCompile(`^(basic|advanced|good) (([a-z]+ ){0,2}life support|(manufacturing|clinical|laboratory|distribution|hygiene|agricultural|documentation|pharmacy) practices?|food hygiene)\b`)
 
 var noiseSuffixes = []string{" experience", " knowledge", " skills", " bilgisi", " tecrübesi", " deneyimi", " becerisi", " hakimiyeti"}
 
@@ -282,6 +283,15 @@ func (n *Normalizer) Key(raw string) string {
 	return cs[0].Key
 }
 
+var reNoCar = regexp.MustCompile(`^(A[12M]?|M|F|G)$`)
+
+// noCarClass reports whether the classes of a licence are all for motorcycles or
+// tractors. The field is free text: "Full UK" is a car licence.
+func noCarClass(class string) bool {
+	codes := strings.FieldsFunc(strings.ToUpper(class), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	return len(codes) > 0 && !slices.ContainsFunc(codes, func(c string) bool { return c != "VE" && c != "AND" && !reNoCar.MatchString(c) })
+}
+
 // ProfileSkills maps canonical skill keys to the profile fact IDs that prove
 // them: skill entries (name and aliases) and technologies named in bullets and
 // projects. n must already contain the profile's alias groups
@@ -310,7 +320,7 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 		}
 	}
 	for _, l := range p.Licences {
-		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) && strings.ContainsAny(l.ClassCode()[:1], "AMFG") {
+		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) && noCarClass(l.Class) {
 			// "Driver's License" alone means a car; this one is for a motorcycle or tractor.
 			add(l.ClassCode()+" sınıfı ehliyet", l.ID)
 			continue

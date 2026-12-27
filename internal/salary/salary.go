@@ -384,7 +384,7 @@ func isRange(f string, a, b numTok) bool {
 	}
 	lo := lowEnd(a, b)
 	// "Salary band: 45-55k" is a range; a sign at the second number only is not.
-	if grade := a.raw < 100 && b.mult == 1 || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
+	if grade := a.raw < 100 && b.mult == 1 && a.value*20 < b.value || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
 		return false // "Grade 12 - $45,000", "Band 5 - £15.50 per hour"
 	}
 	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {

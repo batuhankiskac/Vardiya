@@ -169,10 +169,24 @@ func ofPosting(n *html.Node) bool {
 		}
 		if p.Data == "main" {
 			is := func(tag string) func(*html.Node) bool { return func(c *html.Node) bool { return c.Data == tag } }
-			return hasNode(n, is("h1")) || !hasNode(p, is("article")) && !hasNode(n, is("nav")) && !hasNode(n, is("a"))
+			return hasNode(n, is("h1")) || !hasNode(p, is("article")) && !hasNode(n, is("nav")) && !mostlyLinks(n)
 		}
 	}
 	return false
+}
+
+// mostlyLinks: a menu. The employer may be a link too, and an address to write to
+// is none.
+func mostlyLinks(n *html.Node) bool {
+	links := 0
+	for c := range n.Descendants() {
+		if c.Data == "a" && !slices.ContainsFunc(c.Attr, func(a html.Attribute) bool {
+			return a.Key == "href" && (strings.HasPrefix(a.Val, "mailto:") || strings.HasPrefix(a.Val, "tel:"))
+		}) {
+			links += len(textnorm.Collapse(nodeText(c)))
+		}
+	}
+	return links*2 > len(textnorm.Collapse(nodeText(n)))
 }
 
 // pageForm: ASP.NET puts the whole page into one form, which has this field.

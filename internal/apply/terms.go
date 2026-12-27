@@ -115,7 +115,7 @@ var countryForms = [][]string{
 // a cleaner does ("Polish floors daily"), unless a word for people, trade or
 // language follows.
 var rePolish = regexp.MustCompile(`[\p{L}\d,;:)&/("“][ \t]*(?:[–-][ \t]*)?Polish(?:[^\p{L}]|$)` +
-	`|(?m:(?:^|[•*–-])[ \t]*Polish(?:[ \t]*(?:$|[(:/–-])|[ \t]+(?:\p{L}+[ \t]+)?(?:(?i:customer|supplier|client|partner|compan|speak|market|language|team|student|citizen|national|branch|office|subsidiar|patient|guest|tourist|translat|literature|embassy|law|tax|vat)|(?:and|&)[ \t]+\p{Lu})))`)
+	`|(?m:(?:^|[•*–-])[ \t]*Polish(?:[ \t]*(?:$|[(:/–-])|[ \t]+(?:\p{L}+[ \t]+)?(?:(?i:customer|supplier|client|partner|compan|speak|market|language|team|student|citizen|national|branch|office|subsidiar|patient|guest|tourist|translat|literature|embassy|law|tax|vat|payroll|accounting)|(?:and|&)[ \t]+\p{Lu})))`)
 
 // reCapitals: "us" and "uk" are countries in capitals only ("rated us best"),
 // "Polish" with one inside a sentence ("Polished floors"), "macar" is no macaroni.

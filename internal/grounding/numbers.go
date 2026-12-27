@@ -221,19 +221,22 @@ func GroundNumbers(s string) map[string]bool {
 	return out
 }
 
-// ordinals are read on the supporting side only: "sekizinci sınıf" supports "8.
-// sınıf", while "the first step" claims no number.
+// ordinals are read on the supporting side only, and only of a school class:
+// "sekizinci sınıf" supports "8. sınıf", while "third-party" is no 3.
 var ordinals = map[string]int{
 	"birinci": 1, "ikinci": 2, "ucuncu": 3, "dorduncu": 4, "besinci": 5, "altinci": 6, "yedinci": 7, "sekizinci": 8, "dokuzuncu": 9, "onuncu": 10,
 	"onbirinci": 11, "onikinci": 12,
 	"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10, "eleventh": 11, "twelfth": 12,
 }
 
+var reSchoolClass = regexp.MustCompile(`^(sinif|grade)`)
+
 func addOrdinals(out map[string]bool, s string) {
 	prev := ""
-	for _, w := range Tokenize(s) {
+	toks := Tokenize(s)
+	for i, w := range toks {
 		f := textnorm.Fold(w.Text)
-		if n := ordinals[f]; n > 0 {
+		if n := ordinals[f]; n > 0 && i+1 < len(toks) && reSchoolClass.MatchString(textnorm.Fold(toks[i+1].Text)) {
 			if prev == "on" && n < 10 && (strings.HasSuffix(f, "nci") || strings.HasSuffix(f, "ncu")) { // "on ikinci"
 				n += 10
 			}

@@ -22,7 +22,7 @@ var companyNoise = map[string]bool{
 func companyTokens(name string) []string {
 	var out []string
 	for _, w := range strings.Fields(textnorm.Key(name)) {
-		if !companyNoise[w] {
+		if !companyNoise[w] && w != "and" && w != "ve" && w != "und" { // "&" is no word of the key
 			out = append(out, w)
 		}
 	}

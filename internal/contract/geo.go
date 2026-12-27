@@ -273,7 +273,7 @@ func countryIn(fl string) string {
 var cityStates = map[string]bool{"SG": true, "HK": true, "LU": true, "MC": true, "KW": true, "PA": true, "MT": true}
 
 // reUSTown: "Lebanon, New Hampshire, United States" is a town.
-var reUSTown = regexp.MustCompile(`^[^,/;|·]+,((?:[^,/;|·]+,)+)\s*(?:usa|us|u\.s\.a?\.?|united states(?: of america)?)\s*$`)
+var reUSTown = regexp.MustCompile(`^[^,/;|·]+,((?:[^,/;|·]+,)+)\s*(?:usa|us|abd|u\.s\.a?\.?|united states(?: of america)?)\s*$`)
 
 // inUSTown: "Turkey, Romania, United States" is a list of countries.
 func inUSTown(fl string) bool {
