@@ -40,7 +40,7 @@ func TestVerbContract(t *testing.T) {
 		}
 		if d.IsDir() {
 			switch d.Name() {
-			case ".git", "frontend", "node_modules", "vendor", "testdata":
+			case ".git", ".claude", "frontend", "node_modules", "vendor", "testdata":
 				if path != root {
 					return filepath.SkipDir
 				}
