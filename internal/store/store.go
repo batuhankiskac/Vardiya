@@ -44,6 +44,14 @@ type Store struct {
 	shown      map[string]time.Time // notices shown while the database could not be written
 }
 
+// RenameEmployerKeys moves the jobs keyed on one employer name to another. A job
+// whose new key is taken stays as it is.
+func (s *Store) RenameEmployerKeys(ctx context.Context, from, to string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE OR IGNORE jobs SET canonical_key = ? || substr(canonical_key, length(?) + 1)
+		WHERE canonical_key >= ? AND canonical_key < ?`, to, from, from+"|", from+"}") // "}" follows "|"
+	return err
+}
+
 func init() {
 	// vardiya_fold(text) is textnorm.Fold, because LIKE only folds ASCII case.
 	// vardiya_key(text) is textnorm.Key: folded words separated by one space.

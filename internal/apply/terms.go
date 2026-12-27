@@ -102,7 +102,7 @@ var countryForms = [][]string{
 	{"united states of america", "united states", "america", "usa", "us", "abd", "amerika birlesik devletleri", "amerika"}, {"canada", "canadian", "kanada"}, {"mexico", "mexican", "meksika"},
 	{"brazil", "brezilya"}, {"argentin", "arjantin"}, {"greece", "greek", "yunan"}, {"russia", "rusya", "rus"}, {"ukrain", "ukrayna"}, {"poland", "polish", "polonya"},
 	{"austria", "avusturya"}, {"switzerland", "swiss", "isvicre"}, {"belgium", "belgian", "belcika"}, {"sweden", "swedish", "isvec"}, {"norway", "norwegian", "norvec"}, {"denmark", "danish", "danimarka"},
-	{"finland", "finnish", "finlandiya"}, {"romania", "romanya"}, {"bulgaria", "bulgar"}, {"hungar", "macar"}, {"czech republic", "czechia", "cekya", "cek cumhuriyeti"},
+	{"finland", "finnish", "finlandiya"}, {"romania", "romanya"}, {"bulgaria", "bulgar"}, {"hungar", "macaristan", "macarca", "macar"}, {"czech republic", "czechia", "cekya", "cek cumhuriyeti"},
 	{"serbia", "sirbistan", "sirp"}, {"croatia", "hirvat"}, {"bosnia", "bosna"}, {"albania", "arnavutluk"}, {"macedonia", "makedonya"}, {"georgia", "gurcistan"},
 	{"azerbaijan", "azerbaycan"}, {"armenia", "ermenistan"}, {"kazakhstan", "kazakistan"}, {"uzbekistan", "ozbekistan"}, {"turkmenistan"}, {"iraq", "iraqi", "irak", "irakli"}, {"iran", "iranian", "iranli"},
 	{"syria", "suriye"}, {"lebanon", "lebanese", "lubnan"}, {"jordan", "urdun"}, {"israel", "israil"}, {"egypt", "misir"}, {"libya"}, {"algeria", "cezayir"}, {"morocc", "fas", "fasli"},
@@ -111,8 +111,10 @@ var countryForms = [][]string{
 	{"cyprus", "kibris"}, {"australia", "avustralya"}, {"south africa", "guney afrika"}, {"nigeria", "nijerya"},
 }
 
-// reCapitals: "us" and "uk" are countries in capitals only ("rated us best").
-var reCapitals = map[string]*regexp.Regexp{"us": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?S\.?(?:[^\p{L}\d]|$)`), "uk": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?K\.?(?:[^\p{L}\d]|$)`)}
+// reCapitals: "us" and "uk" are countries in capitals only ("rated us best"),
+// "Polish" with one inside a sentence ("Polished floors"), "macar" is no macaroni.
+var reCapitals = map[string]*regexp.Regexp{"polish": regexp.MustCompile(`[\p{L}\d,;:)]\s+Polish(?:[^\p{L}]|$)`), "macar": regexp.MustCompile(`(?i)(?:^|[^\p{L}])macar(?:lar\p{L}*)?(?:[^\p{L}]|$)`),
+	"us": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?S\.?(?:[^\p{L}\d]|$)`), "uk": regexp.MustCompile(`(?:^|[^\p{L}\d])U\.?K\.?(?:[^\p{L}\d]|$)`)}
 
 // countryWords are the folded words of text that name a country, or its people,
 // that h names too.

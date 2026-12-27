@@ -235,10 +235,17 @@ func sameJob(a, b string) bool {
 			a = s[:max(strings.LastIndex(s, " "), 0)]
 		}
 		head, all := stems(titleParts.Split(strings.TrimSpace(a), 2)[0]), stems(b)
+		if len(head) == 0 { // "IT - Sistem Destek Uzmanı"
+			if head = stems(a); len(head) == 0 {
+				return !reLongWord.MatchString(a) // "QA" says too little to refuse a page
+			}
+		}
 		return !slices.ContainsFunc(head, func(w string) bool { return !slices.Contains(all, w) })
 	}
 	return in(a, b) || in(b, a)
 }
+
+var reLongWord = regexp.MustCompile(`\pL{3}`)
 
 var titleFiller = map[string]bool{"the": true, "and": true, "for": true, "with": true, "ile": true, "icin": true, "job": true, "jobs": true, "ilan": true, "ilani": true}
 

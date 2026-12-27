@@ -62,8 +62,8 @@ func TestRemoteOKSkipsLegalNotice(t *testing.T) {
 func TestArbeitnow(t *testing.T) {
 	srv, seen := fixtureServer(t, map[string]string{"/api/job-board-api": "arbeitnow_page1.json"})
 	res := fetchFeed(t, &Arbeitnow{BaseURL: srv.URL, MaxPages: 2}, feedCompany(model.ATSArbeitnow), nil)
-	if len(*seen) != 1 {
-		t.Fatalf("a short first page must stop paging, requests = %d", len(*seen))
+	if len(*seen) != 2 { // the fixture names a next page; its size says nothing
+		t.Fatalf("requests = %d", len(*seen))
 	}
 	if len(res.Jobs) != 4 {
 		t.Fatalf("jobs = %d", len(res.Jobs))

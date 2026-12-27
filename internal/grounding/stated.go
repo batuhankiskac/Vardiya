@@ -76,7 +76,7 @@ func ownClass(class, after string) bool {
 	if !strings.Contains(class, "sinif") || reMyClass.MatchString(class) {
 		return true
 	}
-	if i := strings.IndexAny(after, ".,;:!?()\n"); i >= 0 {
+	if i := strings.IndexAny(after, ".,;:!?()|•·\n"); i >= 0 {
 		after = after[:i]
 	}
 	return strings.TrimSpace(after) == "" || reStudent.MatchString(after)
@@ -84,7 +84,7 @@ func ownClass(class, after string) bool {
 
 var (
 	reMyClass = regexp.MustCompile(`sinif(?:im|(?:ta|inda)(?:yim|sin|siniz|yken|ydim))$`)
-	reStudent = regexp.MustCompile(`^(?:\s+\pL+){0,4}?\s+(?:ogrenci(?:si)?(?:yim|sin|siniz|yiz|yken|ydim|ydin|dir)?|ogrencilig\pL*|oku(?:yorum|yorsun|yorsunuz|rken|makta\pL*)|devam)(?:\P{L}|$)`)
+	reStudent = regexp.MustCompile(`^(?:\s+\pL+){0,4}?\s+(?:ogrenci(?:si)?(?:yim|sin|siniz|yiz|yken|ydim|ydin|dir)?|ogrencilig\pL*|oku(?:yorum|yorsun|yorsunuz|rken|makta\pL*|dugum\pL*|yup|yor|yan(?:\s+\pL+){0,2}?\s+\pL*(?:yim|yum))|devam)(?:\P{L}|$)`)
 )
 
 // Count reads one number, written in digits or as a word; the ambiguous words

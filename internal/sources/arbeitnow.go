@@ -33,11 +33,15 @@ type arbeitnowResponse struct {
 		Location    string   `json:"location"`
 		CreatedAt   int64    `json:"created_at"`
 	} `json:"data"`
+	Links struct {
+		Next string `json:"next"`
+	} `json:"links"`
 }
 
 func (a *Arbeitnow) Fetch(ctx context.Context, c Doer, req Request) (Result, error) {
 	pages := max(a.MaxPages, 1)
 	var res Result
+	seen := map[string]bool{}
 	for p := 1; p <= pages; p++ {
 		var body arbeitnowResponse
 		if _, _, _, err := getJSON(ctx, c, "GET", fmt.Sprintf("%s/api/job-board-api?page=%d", a.BaseURL, p), nil, nil, &body); err != nil {
@@ -46,7 +50,12 @@ func (a *Arbeitnow) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 		if body.Data == nil {
 			return Result{}, errNoList
 		}
+		before := len(res.Jobs)
 		for _, j := range body.Data {
+			if j.Slug != "" && seen[j.Slug] { // moved to the next page meanwhile
+				continue
+			}
+			seen[j.Slug] = true
 			rj := RawJob{
 				SourceID: j.Slug,
 				URL:      j.URL,
@@ -65,7 +74,7 @@ func (a *Arbeitnow) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 			}
 			res.Jobs = append(res.Jobs, rj)
 		}
-		if len(body.Data) < 300 {
+		if body.Links.Next == "" || len(res.Jobs) == before {
 			break
 		}
 	}

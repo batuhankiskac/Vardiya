@@ -471,12 +471,19 @@ func langKey(s string) string {
 var homeLangs = map[string]string{"GB": "en", "IE": "en", "US": "en", "CA": "en", "AU": "en", "NZ": "en", "DE": "de", "AT": "de",
 	"FR": "fr", "ES": "es", "IT": "it", "NL": "nl", "PT": "pt", "RU": "ru", "JP": "ja"}
 
-func levelRank(f string) int {
+// levelPatterns are the patterns of levelWords, which are tried on every job.
+var levelPatterns = func() []*regexp.Regexp {
+	var out []*regexp.Regexp
 	for _, lw := range levelWords {
-		for _, w := range lw.words {
-			if regexp.MustCompile(`\b` + w + `\b`).MatchString(f) {
-				return lw.rank
-			}
+		out = append(out, regexp.MustCompile(`\b(?:`+strings.Join(lw.words, "|")+`)\b`))
+	}
+	return out
+}()
+
+func levelRank(f string) int {
+	for i, re := range levelPatterns {
+		if re.MatchString(f) {
+			return levelWords[i].rank
 		}
 	}
 	return 0

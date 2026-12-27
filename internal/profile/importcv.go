@@ -810,6 +810,11 @@ func dateKey(start, end string) string {
 	return end + "|" + start
 }
 
+// oldestFirst reports two or more dated entries that run from old to new.
+func oldestFirst(keys []string) bool {
+	return len(keys) > 1 && !slices.Contains(keys, "") && slices.IsSorted(keys) && keys[0] < keys[len(keys)-1]
+}
+
 // newestFirst puts the jobs and schools to add in front, from new to old, when the
 // profile has some: placed looks only at those. An empty one keeps the CV's order.
 func newestFirst(p *Profile, accepted []ImportChange) []ImportChange {
@@ -821,6 +826,15 @@ func newestFirst(p *Profile, accepted []ImportChange) []ImportChange {
 		json.Unmarshal([]byte(c.Payload), &v) // reported when it is applied
 		return dateKey(v.Start, v.End)
 	}
+	var jobs, schools []string
+	for _, e := range p.Experience {
+		jobs = append(jobs, dateKey(e.Start, e.End))
+	}
+	for _, e := range p.Education {
+		schools = append(schools, dateKey(e.Start, e.End))
+	}
+	// A profile kept from old to new gets them in that order.
+	upwards := map[string]bool{"experience": oldestFirst(jobs), "education": oldestFirst(schools)}
 	var add, rest []ImportChange
 	for _, c := range accepted {
 		if added(c) {
@@ -829,7 +843,12 @@ func newestFirst(p *Profile, accepted []ImportChange) []ImportChange {
 			rest = append(rest, c)
 		}
 	}
-	slices.SortStableFunc(add, func(a, b ImportChange) int { return strings.Compare(key(b), key(a)) })
+	slices.SortStableFunc(add, func(a, b ImportChange) int {
+		if a.Section == b.Section && upwards[a.Section] {
+			a, b = b, a
+		}
+		return strings.Compare(key(b), key(a))
+	})
 	return append(add, rest...)
 }
 

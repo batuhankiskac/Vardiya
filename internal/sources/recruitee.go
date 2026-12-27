@@ -39,7 +39,14 @@ type recruiteeResponse struct {
 		Requirements       string `json:"requirements"`
 		PublishedAt        string `json:"published_at"`
 		CloseAt            string `json:"close_at"`
-		Locations          []struct {
+		// Seen with null values only: numbers and texts are both read.
+		Salary struct {
+			Min      any    `json:"min"`
+			Max      any    `json:"max"`
+			Currency string `json:"currency"`
+			Period   string `json:"period"`
+		} `json:"salary"`
+		Locations []struct {
 			City    string `json:"city"`
 			Country string `json:"country"`
 		} `json:"locations"`
@@ -90,6 +97,9 @@ func (r *Recruitee) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 			PostedAt:        timeFrom(o.PublishedAt),
 			DeadlineAt:      timeFrom(wholeDay(o.CloseAt)),
 		}
+		if pay := salaryText(payNumber(o.Salary.Min), payNumber(o.Salary.Max), o.Salary.Currency); pay != "" {
+			rj.SalaryText = strings.TrimSpace(pay + " " + PayInterval(o.Salary.Period))
+		}
 		switch {
 		case o.Remote:
 			rj.RemoteHint = model.RemoteRemote
@@ -101,4 +111,16 @@ func (r *Recruitee) Fetch(ctx context.Context, c Doer, req Request) (Result, err
 		res.Jobs = append(res.Jobs, rj)
 	}
 	return res, nil
+}
+
+// payNumber reads 3000 and "3000.0"; anything else is no amount.
+func payNumber(v any) float64 {
+	switch v := v.(type) {
+	case float64:
+		return v
+	case string:
+		f, _ := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		return f
+	}
+	return 0
 }

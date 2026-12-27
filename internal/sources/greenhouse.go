@@ -89,7 +89,9 @@ func (g *Greenhouse) Fetch(ctx context.Context, c Doer, req Request) (Result, er
 				continue
 			}
 			if strings.Contains(name, "time type") || strings.Contains(name, "employment type") || strings.Contains(name, "job type") {
-				rj.EmploymentHint = employmentFromLabel(v)
+				if h := employmentFromLabel(v); h != model.EmploymentUnknown { // "Job Type: Corporate"
+					rj.EmploymentHint = h
+				}
 			}
 		}
 		res.Jobs = append(res.Jobs, rj)

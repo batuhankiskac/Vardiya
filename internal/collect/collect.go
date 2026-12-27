@@ -342,6 +342,13 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		}
 		return len(res.Jobs), inserted, nil
 	}
+	// Jobs a feed brought before this company had a board of its own carry the
+	// employer's name; the board must find them, not add them again as new.
+	if name, slug := textnorm.Key(co.Name), textnorm.Key(co.Slug); name != "" && name != slug {
+		if err := c.store.RenameEmployerKeys(ctx, name, slug); err != nil {
+			return len(res.Jobs), 0, err
+		}
+	}
 	ar, err := c.store.ApplyFetch(ctx, co.Slug, startedAt, jobs)
 	if err != nil {
 		return len(res.Jobs), 0, err

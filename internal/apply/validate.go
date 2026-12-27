@@ -130,6 +130,9 @@ func (q quantity) in(h *hay) bool {
 		return false
 	}
 	for _, m := range reChange.FindAllStringSubmatch(h.orig, -1) {
+		if m[3] != "" && reNotFrom.MatchString(m[0]) {
+			continue
+		}
 		a, b := changeNumber(m[1]+m[3]+m[5]), changeNumber(m[2]+m[4]+m[6])
 		if a > 0 && math.Abs(b-a*q.ratio) < a*1e-6 {
 			return true
@@ -140,7 +143,10 @@ func (q quantity) in(h *hay) bool {
 
 // reChange: "from 100 to 200", "100'den 200'e", "100 → 200". Two numbers that
 // only stand in one text say nothing about growth.
-var reChange = regexp.MustCompile(`(?i)\bfrom\s+[^\d\s]{0,2}(\d[\d.,]*)(?:\s*\p{L}+)?\s+to\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)(?:\s*\p{L}+)?['’]?\s?[dt][ae]n\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)\s*(?:→|->)\s*(\d[\d.,]*)`)
+var reChange = regexp.MustCompile(`(?i)\bfrom\s+[^\d\s]{0,2}(\d[\d.,]*)[%+]?(?:\s*\p{L}+)?(?:\s+\p{L}+){0,2}\s+to\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)[%+]?(?:\s*\p{L}+)?(?:\s+\p{L}+){0,2}?['’]?\s?[dt][ae]n\s+[^\d\s]{0,2}(\d[\d.,]*)|(\d[\d.,]*)\s*(?:→|->)\s*(\d[\d.,]*)`)
+
+// reNotFrom: English words that end like the Turkish "from" ("5 cooks and often 10 waiters").
+var reNotFrom = regexp.MustCompile(`(?i)\b(?:and|in|the|of|for|with|often|garden|kindergarten|written|ten)\b`)
 
 var reGrouped = regexp.MustCompile(`[.,](\d{3})\b`)
 

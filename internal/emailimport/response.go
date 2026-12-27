@@ -660,16 +660,25 @@ var reBeforeOffer = regexp.MustCompile(` teklif (?:asama|surec)\S* (?:gecmeden|g
 var reOfferMail = regexp.MustCompile(` (?:will|ll) (?:\S+ ){0,2}(?:send|receive|get|share|issue|email) (?:\S+ ){0,4}offer (?:letter )?`)
 
 // reMadeOffer: the mail gives the job, whatever letter follows.
-var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you (?:\S+ )?got the job|you (?:have been|ve been) (?:hired|selected for the (?:\S+ )?(?:position|role|job))|welcome to the team) ` +
-	`| (?:pleased|happy|delighted|thrilled|excited|glad) to (?:extend|make|offer) `)
+var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you (?:\S+ )?got the job|you (?:have been|ve been) (?:hired|selected for the (?:\S+ )?(?:position|role|job))|welcome to the team) `)
+
+// reGladOffer: glad to offer the job itself; in group 1 stands what else is given
+// ("an interview", "an invitation").
+var reGladOffer = regexp.MustCompile(` (?:pleased|happy|delighted|thrilled|excited|glad) to (?:extend|make|offer) ((?:\S+ ){0,6}?)(?:offer|position|role|job|employment|contract) `)
+
+var reOtherGift = regexp.MustCompile(`(?:^| )(?:interviews?|invit\S*|assessment|test|call|chat|feedback|progress|place|slot|chance|opportunity) `)
 
 // reOfferSent: the offer has left, or its approval is over.
-var reOfferSent = regexp.MustCompile(` offer (?:letter )?is (?:\S+ )?being (?:\S+ )?(?:sent|issued|delivered|held|emailed) | teklif\S* (?:\S+ )?onay surec\S* (?:\S+ )?(?:gecti|gecmistir|tamamlan(?:di|mistir)|bitti) `)
+var reOfferSent = regexp.MustCompile(` offer (?:letter )?is (?:\S+ )?being (?:\S+ )?(?:sent|issued|delivered|held|emailed|extended|made|presented|offered) | teklif\S* (?:\S+ )?onay surec\S* (?:\S+ )?(?:gecti|gecmistir|tamamlan(?:di|mistir)|bitti) `)
 
 func madeOffer(s string) bool {
 	return slices.ContainsFunc(reSentenceEnd.Split(s, -1), func(sent string) bool {
 		n := normWords(sent)
-		return reMadeOffer.MatchString(n) && !isConditional(n)
+		if isConditional(n) {
+			return false
+		}
+		m := reGladOffer.FindStringSubmatch(n)
+		return reMadeOffer.MatchString(n) || m != nil && !reOtherGift.MatchString(m[1])
 	})
 }
 

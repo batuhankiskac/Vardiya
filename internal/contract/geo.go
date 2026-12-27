@@ -19,6 +19,9 @@ var (
 	reHybrid      = regexp.MustCompile(`\b(hybrid|hibrit)\b`)
 )
 
+// reHybridThing: what is hybrid is the work itself ("Hybrid Cloud Engineer").
+var reHybridThing = regexp.MustCompile(`\bhybrid[ -](?:cloud|mobile|app|apps|application|applications|infrastructure|vehicle|vehicles|powertrain)\b`)
+
 // ClassifyRemote prefers an explicit hint, then keywords in location/title.
 // A posting with a concrete location and no remote keyword stays "unknown"
 // rather than "onsite": many boards omit the field, and claiming onsite would
@@ -31,7 +34,7 @@ func ClassifyRemote(title, location string, hint model.Remote) model.Remote {
 		}
 		return hint
 	}
-	s := textnorm.StripNotRemote(textnorm.Fold(location + " " + title))
+	s := textnorm.StripNotRemote(textnorm.Fold(location) + " " + reHybridThing.ReplaceAllString(textnorm.Fold(title), " "))
 	switch {
 	case reHybrid.MatchString(s):
 		return model.RemoteHybrid
@@ -100,6 +103,19 @@ var countryNames = map[string]string{
 	"united states": "US", "united states of america": "US", "usa": "US", "us": "US", "canada": "CA",
 	"singapore": "SG", "japan": "JP", "south korea": "KR", "australia": "AU", "india": "IN", "brazil": "BR",
 	"mexico": "MX", "argentina": "AR", "belgium": "BE",
+	"u.s.": "US", "u.s": "US", "u.s.a.": "US", "u.k.": "GB", "u.k": "GB", "scotland": "GB", "wales": "GB", "northern ireland": "GB",
+	"luxembourg": "LU", "slovakia": "SK", "slovenia": "SI", "malta": "MT", "iceland": "IS", "liechtenstein": "LI", "monaco": "MC", "andorra": "AD",
+	"albania": "AL", "bosnia and herzegovina": "BA", "bosnia": "BA", "north macedonia": "MK", "montenegro": "ME", "kosovo": "XK", "moldova": "MD", "belarus": "BY",
+	"russia": "RU", "russian federation": "RU", "armenia": "AM", "kazakhstan": "KZ", "uzbekistan": "UZ", "turkmenistan": "TM", "kyrgyzstan": "KG", "tajikistan": "TJ", "mongolia": "MN",
+	"china": "CN", "hong kong": "HK", "taiwan": "TW", "korea": "KR", "republic of korea": "KR", "vietnam": "VN", "viet nam": "VN", "thailand": "TH", "malaysia": "MY", "indonesia": "ID",
+	"philippines": "PH", "the philippines": "PH", "cambodia": "KH", "laos": "LA", "myanmar": "MM", "pakistan": "PK", "bangladesh": "BD", "sri lanka": "LK", "nepal": "NP", "bhutan": "BT", "maldives": "MV", "afghanistan": "AF",
+	"new zealand": "NZ", "fiji": "FJ", "papua new guinea": "PG",
+	"iran": "IR", "iraq": "IQ", "syria": "SY", "lebanon": "LB", "jordan": "JO", "qatar": "QA", "kuwait": "KW", "bahrain": "BH", "oman": "OM", "yemen": "YE", "palestine": "PS",
+	"morocco": "MA", "algeria": "DZ", "tunisia": "TN", "libya": "LY", "sudan": "SD", "ethiopia": "ET", "somalia": "SO", "kenya": "KE", "uganda": "UG", "tanzania": "TZ", "rwanda": "RW",
+	"nigeria": "NG", "ghana": "GH", "senegal": "SN", "ivory coast": "CI", "cote d'ivoire": "CI", "cameroon": "CM", "angola": "AO", "zambia": "ZM", "zimbabwe": "ZW", "mozambique": "MZ", "namibia": "NA", "botswana": "BW",
+	"south africa": "ZA", "mauritius": "MU", "madagascar": "MG", "mali": "ML", "benin": "BJ", "togo": "TG", "gabon": "GA", "malawi": "MW",
+	"colombia": "CO", "chile": "CL", "peru": "PE", "ecuador": "EC", "bolivia": "BO", "paraguay": "PY", "uruguay": "UY", "venezuela": "VE",
+	"costa rica": "CR", "panama": "PA", "guatemala": "GT", "honduras": "HN", "el salvador": "SV", "nicaragua": "NI", "dominican republic": "DO", "jamaica": "JM", "trinidad and tobago": "TT", "cuba": "CU", "haiti": "HT",
 }
 
 // CityName returns the spelling the boards' cities are stored with ("Istanbul"

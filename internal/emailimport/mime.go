@@ -346,8 +346,13 @@ func decodeBase64(raw []byte) []byte {
 		out, group = append(out, b[:n]...), group[:0]
 	}
 	for line := range bytes.Lines(raw) {
-		if reNoBase64.Match(line) {
-			break
+		bad := reNoBase64.FindIndex(line)
+		if bad != nil {
+			// A body on one line may run into the closing boundary; a footer has words.
+			if run := line[:bad[0]]; len(run) < 40 || bytes.ContainsAny(run, " \t") {
+				break
+			}
+			line = line[:bad[0]]
 		}
 		for _, c := range line {
 			switch c {
@@ -359,6 +364,9 @@ func decodeBase64(raw []byte) []byte {
 					flush()
 				}
 			}
+		}
+		if bad != nil {
+			break
 		}
 	}
 	flush()

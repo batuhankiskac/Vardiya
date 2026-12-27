@@ -319,6 +319,8 @@ var (
 	rePlusOther  = regexp.MustCompile(`^\s*(?:[-–/]|gunluk|gunde|saat|haftalik|ila\b|ile\b)|^\s*(?:[a-z]+\s+){0,2}(?:prim|bonus|yemek|yol|ikramiye|mesai|komisyon)`)
 )
 
+var reAfterPay = regexp.MustCompile(`^\s*(?:[,;.+(]|(?:net|brut|aylik)\b)`)
+
 // asgariPlus returns what is paid each month on top of the minimum wage; a bonus,
 // a meal card, a cap, a range or pay per piece counts for nothing.
 func asgariPlus(f string) (extra float64, ok bool) {
@@ -326,10 +328,12 @@ func asgariPlus(f string) (extra float64, ok bool) {
 	if m == nil {
 		return 0, false
 	}
-	v, ok := parseNum(strings.TrimRight(f[m[4]:m[5]], ".,"))
-	after := f[m[1]:]
+	num := strings.TrimRight(f[m[4]:m[5]], ".,")
+	v, ok := parseNum(num)
+	after := f[m[4]+len(num):m[5]] + f[m[1]:] // the comma of "5.000, yemek" parts two things
+	bare := m[2] < 0 && m[8] < 0              // no currency: "+ 45 saat mesai" is no money
 	other := rePlusOther.FindString(after)
-	if !ok || m[2] < 0 && m[8] < 0 && strings.TrimSpace(after) != "" || other != "" && !reApart.MatchString(other) ||
+	if !ok || bare && strings.TrimSpace(after) != "" && !(v >= 1000 && reAfterPay.MatchString(after)) || other != "" && !reApart.MatchString(other) ||
 		reAllowance.MatchString(after) || isBudget(after) || reCapPost.MatchString(after) || rePieceAfter.MatchString(after) {
 		return 0, true
 	}
@@ -373,7 +377,7 @@ func isRange(f string, a, b numTok) bool {
 		return false
 	}
 	lo := lowEnd(a, b)
-	if reRankBefore.MatchString(f[:a.start]) {
+	if a.mult == 1 && a.raw < 100 && reRankBefore.MatchString(f[:a.start]) {
 		return false // "Grade 12 - $45,000"
 	}
 	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {

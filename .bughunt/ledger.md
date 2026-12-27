@@ -1121,6 +1121,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 44 | fixes of round 43, applications and grounding, sources and response mails | 24 | 24 | 0 | 3 high, 15 medium | 3 reviewers + main |
 | 45 | fixes of round 44, pay texts and insights, UI with slow, failing and AI answers | 24 | 24 | 0 | 5 high, 12 medium | 3 reviewers + main |
 | 46 | fixes of round 45, mail reading and CV import, UI with late answers | 25 | 25 | 0 | 0 high, 12 medium | 3 reviewers + main |
+| 47 | fixes of round 46, data after a cut-off, feeds and matching | 22 | 22 | 0 | 1 high, 12 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1174,6 +1175,12 @@ Round 46, fixed (tests: `zz_bughunt_r46*_test.go` in apply, emailimport, pipelin
 - A double click on a row that leaves hit the next row; a refused API key was retried for minutes without a word; English library errors (LLM answer, YAML) in the Turkish UI; profile warnings kept the old language.
 - Found by the full run: "4. sınıf öğrencisisin" in interview outlines, broken by the narrower class rule.
 - Open, low: an employer named after a month ("Nisan Eczanesi") gives a warning; provider HTTP errors (429, 502 pages) are shown as the provider wrote them.
+
+Round 47, fixed (tests: `zz_bughunt_r47*_test.go` in emailimport, salary, pipeline, apply, profile, backup, services, autopilot, programs, collect, match, sources):
+- Rules of round 46: "happy to offer you an interview ... offer letter" became an offer (high); an offer "being extended/made" was missed; the low end of "Salary band 45.000 - 55.000" was dropped; "asgari ücret + 5.000 net"; a title head of short words matched a login page; "Polished floors" supported Poland; "100 aktif kullanıcıdan 200" is a doubling; "3. sınıfta okuduğum için"; imports into a profile kept from old to new; base64 on one line.
+- Cut-off and unwritable data: a backup in the applications folder packed itself without end; linked variants left out of the backup, a linked profile replaced by a save; a job "queued" with nothing in the queue; a notice shown each minute while the database is locked (`Store.MarkNotified` remembers it); scores finished by Resume needed a new budget; an opening announced again in another time zone.
+- Feeds: jobs of a feed keep their row when the employer's own board is added (`RenameEmployerKeys`; rows that were split before stay split); about 90 more countries; "Hybrid Cloud Engineer" is no work mode; a second Greenhouse type field; Recruitee pay (values assumed, the capture has nulls); `levelRank` compiled its patterns per call; Arbeitnow follows `links.next` instead of guessing the page size.
+- Open, low: `writeAtomic` does not fsync; Ashby `secondaryLocations[].address` is not used (no capture with values).
 
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).
