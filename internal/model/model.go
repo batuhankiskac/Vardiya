@@ -358,6 +358,7 @@ type JobSummary struct {
 	MatchStatus      string  `json:"matchStatus"`
 	MatchScore       float64 `json:"matchScore"`
 	MatchPre         float64 `json:"matchPre"`
+	MatchLocal       int     `json:"matchLocal"` // approximate fit (0-100) while there is no score
 	MatchStale       bool    `json:"matchStale"`
 	// Flags lists the quality flag codes of the job (see JobFlag).
 	Flags []string `json:"flags"`
@@ -380,7 +381,8 @@ type JobFilter struct {
 	// Sort: "newest" (posted, falling back to first seen; default), "first_seen"
 	// or "match" (ranked by LLM score, then prefiltered by local score).
 	Sort string `json:"sort"`
-	// MinScore > 0 keeps only ranked jobs scoring at least this much.
+	// MinScore > 0 keeps only jobs scoring at least this much; a job no provider
+	// scored counts with its approximate fit.
 	MinScore int `json:"minScore"`
 	// HideFilteredOut drops jobs the hard filters excluded.
 	HideFilteredOut bool `json:"hideFilteredOut"`
@@ -638,17 +640,21 @@ type RubricRow struct {
 
 // MatchReasons is stored as JSON in jobs.match_reasons.
 type MatchReasons struct {
-	Filter        HardFilterResult `json:"filter"`
-	Method        string           `json:"method"`    // embedding | bm25
-	Prefilter     float64          `json:"prefilter"` // 0-1
-	Rubric        []RubricRow      `json:"rubric"`
-	Verdict       string           `json:"verdict"` // one Turkish line
-	Gaps          []string         `json:"gaps"`
-	Capped        bool             `json:"capped"` // a missing must-have capped the score
-	Forced        bool             `json:"forced"` // user asked although a hard filter failed
-	Provider      string           `json:"provider"`
-	Model         string           `json:"model"`
-	PromptVersion string           `json:"promptVersion"`
+	Filter    HardFilterResult `json:"filter"`
+	Method    string           `json:"method"`    // embedding | bm25
+	Prefilter float64          `json:"prefilter"` // 0-1
+	// Local is the approximate fit (0-100) of a job no provider scored, and
+	// LocalSkills the profile skills its posting mentions (match.LocalFit).
+	Local         int         `json:"local"`
+	LocalSkills   []string    `json:"localSkills"`
+	Rubric        []RubricRow `json:"rubric"`
+	Verdict       string      `json:"verdict"` // one Turkish line
+	Gaps          []string    `json:"gaps"`
+	Capped        bool        `json:"capped"` // a missing must-have capped the score
+	Forced        bool        `json:"forced"` // user asked although a hard filter failed
+	Provider      string      `json:"provider"`
+	Model         string      `json:"model"`
+	PromptVersion string      `json:"promptVersion"`
 }
 
 // MatchProgress is emitted on "match:progress" while a matching run works.

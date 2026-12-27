@@ -104,7 +104,7 @@ export function MatchBar({ filter, setFilter, progress, active, profile, selecte
       {confirm !== null && (
         <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
           <span>
-            {t("inbox.match.confirm", { count: confirm.count, topN })}
+            {status?.hasProvider === false ? t("inbox.match.confirmLocal", { count: confirm.count }) : t("inbox.match.confirm", { count: confirm.count, topN })}
           </span>
           <Button size="sm" variant="primary" onClick={() => run(confirm.stale)}>
             {t("inbox.extract.confirmYes")}

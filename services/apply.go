@@ -55,6 +55,9 @@ type ApplyStatus struct {
 	HasProfile   bool   `json:"hasProfile"`
 	Entailment   bool   `json:"entailment"`
 	InstallHint  string `json:"installHint"`
+	// HasProvider: a provider is chosen for writing. Without one a package
+	// holds the profile's own bullets (GenerateLocal).
+	HasProvider bool `json:"hasProvider"`
 }
 
 // Status reports typst, profile and settings.
@@ -72,6 +75,7 @@ func (s *ApplyService) Status(ctx context.Context) ApplyStatus {
 	if p, err := s.file.Load(); err == nil {
 		st.HasProfile = !p.Empty()
 	}
+	st.HasProvider = s.eng.HasProvider(ctx)
 	return st
 }
 
@@ -116,6 +120,12 @@ func (s *ApplyService) progress(jobID int64) apply.Progress {
 // the letter. This replaces user edits: the UI asks for confirmation first.
 func (s *ApplyService) Generate(ctx context.Context, jobID int64, lang, note string) (*apply.View, error) {
 	return s.eng.Generate(ctx, jobID, lang, note, s.progress(jobID))
+}
+
+// GenerateLocal builds (or rebuilds) the package without a provider: nothing
+// leaves this computer and nothing is rewritten.
+func (s *ApplyService) GenerateLocal(ctx context.Context, jobID int64, lang string) (*apply.View, error) {
+	return s.eng.GenerateLocal(ctx, jobID, lang)
 }
 
 // Regenerate rebuilds one section: "cv", "letter" or "answers".

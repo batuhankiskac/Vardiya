@@ -19,6 +19,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/pdftext"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -330,6 +331,9 @@ func (e *Engine) generator(ctx context.Context) *Generator {
 	return &Generator{LLM: e.LLM, Now: e.Now, Entailment: on}
 }
 
+// errLocal stands for the parts a package without a provider does not write.
+var errLocal = errors.New("no provider")
+
 // ErrNoProfile is returned when the master profile has nothing to select from.
 var ErrNoProfile = i18n.NewError("apply.theProfileIsEmptyEnter")
 
@@ -365,6 +369,25 @@ func (g *Generator) GenerateCV(ctx context.Context, p *profile.Profile, j model.
 // its view. Letter and answers fail softly: the CV is stored either way and
 // the failure is reported in View.Warnings.
 func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, progress Progress) (*View, error) {
+	return e.generate(ctx, jobID, lang, note, !e.hasProvider(ctx), progress)
+}
+
+// GenerateLocal builds a package without any provider: the profile's own
+// bullets, chosen by the words they share with the posting, and the answers
+// the profile already holds. The letter is left to the user.
+func (e *Engine) GenerateLocal(ctx context.Context, jobID int64, lang string) (*View, error) {
+	return e.generate(ctx, jobID, lang, "", true, nil)
+}
+
+// hasProvider reports whether a provider is chosen for writing applications.
+func (e *Engine) hasProvider(ctx context.Context) bool {
+	return llm.HasRoute(ctx, e.LLM, llm.ClassQuality)
+}
+
+// HasProvider is hasProvider for the UI.
+func (e *Engine) HasProvider(ctx context.Context) bool { return e.hasProvider(ctx) }
+
+func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, local bool, progress Progress) (*View, error) {
 	p, variant, err := e.loadProfile()
 	if err != nil {
 		return nil, fmt.Errorf(i18n.L("apply.couldNotReadTheProfile"), err)
@@ -383,31 +406,43 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 	if _, err := e.Store.GetApplication(ctx, jobID); err == nil {
 		g.Fresh = true // replacing an existing package
 	}
-	sel, bullets, warns, err := g.GenerateCV(ctx, p, j, lang, progress)
-	if err != nil {
+	var sel Selection
+	var bullets []Bullet
+	var warns []string
+	if local {
+		sel, bullets = LocalCV(p, j)
+		warns = append(warns, i18n.L("apply.localCV"))
+	} else if sel, bullets, warns, err = g.GenerateCV(ctx, p, j, lang, progress); err != nil {
 		return nil, err
 	}
 	a := Application{JobID: jobID, Status: StatusDraft, Lang: lang, Selection: sel, Bullets: bullets, ProfileVersion: profile.MatchVersion(p), ProfileVariant: variant,
 		Letter: Letter{FactIDs: []string{}}, Answers: []AnswerItem{}}
 
-	if progress != nil {
-		progress(i18n.L("apply.progress.letter"), 4, 5)
-	}
-	l, letterErr := g.Letter(ctx, p, j, lang, bullets, sel, note)
-	if err := letterErr; err != nil {
-		warns = append(warns, i18n.L("apply.letterFailed", err.Error()))
-	} else {
-		a.Letter = l
-	}
-	if progress != nil {
-		progress(i18n.L("apply.progress.answers"), 5, 5)
-	}
-	ans, answersErr := g.Answers(ctx, p, j, lang, bullets, sel)
-	if err := answersErr; err != nil {
-		warns = append(warns, i18n.L("apply.answersFailed", err.Error()))
+	var letterErr, answersErr error
+	if local {
+		// Like failed calls: what an earlier package has in this language stays.
+		letterErr, answersErr = errLocal, errLocal
 		a.Answers = e.fallbackAnswers(p, j, lang)
 	} else {
-		a.Answers = ans
+		if progress != nil {
+			progress(i18n.L("apply.progress.letter"), 4, 5)
+		}
+		var l Letter
+		if l, letterErr = g.Letter(ctx, p, j, lang, bullets, sel, note); letterErr != nil {
+			warns = append(warns, i18n.L("apply.letterFailed", letterErr.Error()))
+		} else {
+			a.Letter = l
+		}
+		if progress != nil {
+			progress(i18n.L("apply.progress.answers"), 5, 5)
+		}
+		var ans []AnswerItem
+		if ans, answersErr = g.Answers(ctx, p, j, lang, bullets, sel); answersErr != nil {
+			warns = append(warns, i18n.L("apply.answersFailed", answersErr.Error()))
+			a.Answers = e.fallbackAnswers(p, j, lang)
+		} else {
+			a.Answers = ans
+		}
 	}
 
 	e.mu.Lock()
@@ -472,11 +507,12 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	var warns []string
 	switch section {
 	case "cv":
-		sel, bullets, w, err := g.GenerateCV(ctx, p, j, a.Lang, progress)
-		if err != nil {
+		if !e.hasProvider(ctx) {
+			a.Selection, a.Bullets = LocalCV(p, j)
+			warns = append(warns, i18n.L("apply.localCV"))
+		} else if a.Selection, a.Bullets, warns, err = g.GenerateCV(ctx, p, j, a.Lang, progress); err != nil {
 			return nil, err
 		}
-		a.Selection, a.Bullets, warns = sel, bullets, w
 		a.ProfileVersion = profile.MatchVersion(p)
 	case "letter":
 		l, err := g.Letter(ctx, p, j, a.Lang, a.Bullets, a.Selection, note)

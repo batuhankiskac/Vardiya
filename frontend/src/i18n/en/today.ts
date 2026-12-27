@@ -13,6 +13,7 @@ export default {
   },
   hero: {
     label: "new matching jobs",
+    approxLabel: "new jobs that roughly fit",
     period: "Period",
     last7: "Last 7 days",
     threshold: "Threshold",
@@ -22,6 +23,14 @@ export default {
     title: "New and matching",
     noneScored: "No scored jobs that fit and that you haven't dealt with yet.",
     none: "No matching jobs waiting. Scored jobs you haven't dealt with yet show up here; as new jobs arrive, autopilot or “Match” in the Inbox scores them.",
+  },
+  approx: {
+    hint: "These scores are approximate: the job's field, title and the skills it mentions are compared with your profile on this computer.",
+    connect: "Connect AI for a detailed score",
+    scoreTitle: "Approximate fit, not an AI score",
+    skills: "Mentioned from your profile: {skills}",
+    none: "No new job from the last 7 days roughly fits your profile. You can see all of them in the Inbox.",
+    untilScored: "Until they are scored, these look like a rough fit:",
   },
   match: {
     fresh: "New",

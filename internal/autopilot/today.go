@@ -63,6 +63,21 @@ type ProgramItem struct {
 	Deadlines string `json:"deadline"`
 }
 
+// LocalItem is one job suggested by its approximate fit.
+type LocalItem struct {
+	ID          int64    `json:"id"`
+	Title       string   `json:"title"`
+	Company     string   `json:"company"`
+	City        string   `json:"city"`
+	Source      string   `json:"source"`
+	Score       int      `json:"score"`
+	Skills      []string `json:"skills"` // profile skills the posting mentions
+	FirstSeenAt string   `json:"firstSeenAt"`
+	Fresh       bool     `json:"fresh"` // first seen within the last day
+	Deadline    string   `json:"deadline"`
+	State       string   `json:"state"`
+}
+
 // Today is everything the "Bugün" screen shows.
 type Today struct {
 	GeneratedAt string               `json:"generatedAt"`
@@ -81,6 +96,11 @@ type Today struct {
 	Unscored         int  `json:"unscored"`
 	UnscoredEligible int  `json:"unscoredEligible"`
 	HasProfile       bool `json:"hasProfile"`
+	// LocalMatches are the best unscored jobs by their approximate fit
+	// (match.LocalFit), LocalTotal how many reach the threshold. Without a
+	// provider they are the only suggestions the screen has.
+	LocalMatches []LocalItem `json:"localMatches"`
+	LocalTotal   int         `json:"localTotal"`
 	// StudentMode mirrors profile.StudentMode: the UI shows student-only rows
 	// (talent programs) only when it is true. False without a profile.
 	StudentMode bool `json:"studentMode"`
@@ -184,7 +204,7 @@ func DueSoon(ctx context.Context, st *store.Store, now time.Time) (model.Deadlin
 
 // BuildToday assembles the screen. status comes from Runner.Status.
 func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, status Status, now time.Time) (Today, error) {
-	t := Today{GeneratedAt: model.FormatTime(now), Threshold: status.Threshold, Autopilot: status, Programs: []ProgramItem{}}
+	t := Today{GeneratedAt: model.FormatTime(now), Threshold: status.Threshold, Autopilot: status, Programs: []ProgramItem{}, LocalMatches: []LocalItem{}}
 	var err error
 	since := model.FormatTime(now.Add(-matchWindow))
 	if t.Matches, err = TopMatches(ctx, st, since, status.Threshold, matchLimit, true, now); err != nil {
@@ -199,9 +219,20 @@ func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, sta
 	if t.Since, err = SinceYesterday(ctx, st, now); err != nil {
 		return t, err
 	}
-	var eligible []int64
-	t.Unscored, eligible, err = match.UnscoredEligible(ctx, st, prof, now)
-	t.UnscoredEligible = len(eligible)
+	var local []match.LocalMatch
+	t.Unscored, t.UnscoredEligible, local, err = match.Unscored(ctx, st, prof, status.Threshold, now)
+	fresh := model.FormatTime(now.Add(-sinceWindow))
+	for _, m := range local {
+		if m.Job.FirstSeenAt < since {
+			continue
+		}
+		t.LocalTotal++
+		if len(t.LocalMatches) < matchLimit {
+			t.LocalMatches = append(t.LocalMatches, LocalItem{ID: m.Job.ID, Title: m.Job.Title, Company: m.Job.Company, City: m.Job.City,
+				Source: string(m.Job.Source), Score: m.Score, Skills: m.Skills, FirstSeenAt: m.Job.FirstSeenAt, Fresh: m.Job.FirstSeenAt >= fresh,
+				Deadline: m.Job.DeadlineAt, State: string(m.Job.UserState)})
+		}
+	}
 	t.HasProfile = prof != nil && !prof.Empty()
 	t.StudentMode = t.HasProfile && prof.StudentMode(now)
 	return t, err

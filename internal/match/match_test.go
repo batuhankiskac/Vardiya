@@ -519,10 +519,20 @@ func TestTopNLimitAndSelected(t *testing.T) {
 	if j.MatchStatus != model.MatchRanked || !j.MatchReasons.Forced || j.MatchReasons.Filter.Passed {
 		t.Fatalf("forced job = %s %+v", j.MatchStatus, j.MatchReasons)
 	}
-	// MinScore filter keeps only ranked jobs at or above the score.
+	// MinScore keeps jobs at or above the score; one without a score counts
+	// with its approximate fit.
 	got, _ := e.st.ListJobs(ctx, model.JobFilter{MinScore: 60}, model.Page{Limit: 10})
-	if got.Total != 3 {
-		t.Fatalf("min score total = %d", got.Total)
+	ranked := 0
+	for _, it := range got.Items {
+		switch {
+		case it.MatchStatus == model.MatchRanked && it.MatchScore >= 60:
+			ranked++
+		case it.MatchStatus != model.MatchPrefiltered || it.MatchLocal < 60:
+			t.Errorf("job below the minimum listed: %+v", it)
+		}
+	}
+	if ranked != 3 || got.Total != 4 {
+		t.Fatalf("min score: %d ranked of %d", ranked, got.Total)
 	}
 }
 
@@ -545,7 +555,7 @@ func TestNoProviderStillPrefilters(t *testing.T) {
 	e := newEnv(t)
 	e.eng.LLM = nil
 	res, err := e.eng.Execute(context.Background(), RunRequest{IDs: e.ids[:3]})
-	if err != nil || res.Warning == "" || res.Prefiltered != 3 {
+	if err != nil || !res.Local || res.Warning != "" || res.Failed != 0 || res.Prefiltered != 3 {
 		t.Fatalf("result = %+v %v", res, err)
 	}
 }

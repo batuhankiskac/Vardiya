@@ -49,8 +49,8 @@ function ExtractionMark({ status }: { status: string }) {
   );
 }
 
-/** Fit marker: LLM score when ranked, quiet hints otherwise. */
-function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchStale: boolean } }) {
+/** Fit marker: LLM score when ranked, the approximate fit or a quiet hint otherwise. */
+function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchLocal: number; matchStale: boolean } }) {
   const t = useT();
   if (j.matchStatus === "ranked") {
     return (
@@ -61,6 +61,13 @@ function MatchMark({ j }: { j: { matchStatus: string; matchScore: number; matchS
     );
   }
   if (j.matchStatus === "filtered_out") return <Badge tone="outline" title={t("inbox.list.filteredOutTitle")}>{t("inbox.list.filteredOut")}</Badge>;
+  if (j.matchLocal > 0) {
+    return (
+      <span className="num w-7 text-right text-[13px] text-muted" title={t("inbox.list.approxTitle")}>
+        ~{j.matchLocal}
+      </span>
+    );
+  }
   if (j.matchStatus === "prefiltered") return <Badge tone="outline" title={t("inbox.list.prefilteredTitle")}>{t("inbox.list.prefiltered")}</Badge>;
   return null;
 }
@@ -121,7 +128,12 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
               )}
               style={{ top: v.start, height: ROW }}
             >
-              <MatchEdge score={j.matchScore} scored={j.matchStatus === "ranked"} stale={j.matchStale} />
+              <MatchEdge
+                score={j.matchStatus === "ranked" ? j.matchScore : j.matchLocal}
+                scored={j.matchStatus === "ranked" || j.matchLocal > 0}
+                stale={j.matchStale}
+                approx={j.matchStatus !== "ranked"}
+              />
               <div className="flex min-w-0 items-center gap-1.5">
                 {j.userState === "saved" && <Star size={12} className="shrink-0 fill-lacivert text-lacivert" aria-label={t("common.saved")} />}
                 <span className="truncate text-[13px] font-semibold">{j.title}</span>

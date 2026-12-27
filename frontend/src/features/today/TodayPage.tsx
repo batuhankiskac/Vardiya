@@ -249,14 +249,54 @@ function UnscoredRow({
   );
 }
 
-function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.MatchItem; onOpen: () => void; onSave: () => void; onHide: () => void; onPrepare: () => void }) {
+/** What takes the place of UnscoredRow without a provider: why the numbers are approximate, and the way to better ones. */
+function NoProviderRow({ data, onOpenSettings }: { data: autopilot.Today; onOpenSettings: () => void }) {
+  const t = useT();
+  return (
+    <p className="max-w-[72ch] border-b border-grid py-3 text-[13px]">
+      {!data.hasProfile ? (
+        <>
+          <span className="font-semibold">{t("today.unscored.count", { count: data.unscored })}</span> {t("today.unscored.needProfile")}
+        </>
+      ) : data.unscoredEligible === 0 ? (
+        t("today.unscored.noneEligible")
+      ) : (
+        <>
+          {t("today.approx.hint")}{" "}
+          <button type="button" className="cursor-default rounded-sm font-semibold text-lacivert hover:underline" onClick={onOpenSettings}>
+            {t("today.approx.connect")}
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+/** One suggested job; `approx` marks a local estimate, not a provider's score. */
+interface RowItem {
+  id: number;
+  title: string;
+  company: string;
+  city: string;
+  source: string;
+  score: number;
+  fresh: boolean;
+  deadline: string;
+  state: string;
+  /** Why it fits: the provider's verdict or the matching skills. */
+  why: string;
+  approx: boolean;
+}
+
+function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: RowItem; onOpen: () => void; onSave: () => void; onHide: () => void; onPrepare: () => void }) {
   const t = useT();
   return (
     <div className={cn(rowClass, "relative items-start")}>
-      <MatchEdge score={m.score} scored />
+      <MatchEdge score={m.score} scored approx={m.approx} />
       <div className="flex items-center justify-end gap-2 pt-0.5">
         {m.fresh && <span className="text-[12px] font-semibold text-lacivert">{t("today.match.fresh")}</span>}
-        <span className="num text-[15px] font-bold" title={t("today.match.scoreTitle")}>
+        <span className={cn("num text-[15px] font-bold", m.approx && "text-muted")} title={m.approx ? t("today.approx.scoreTitle") : t("today.match.scoreTitle")}>
+          {m.approx && "~"}
           {m.score}
         </span>
       </div>
@@ -268,7 +308,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: autopilot.Match
           <span>{label(sourceLabels, m.source)}</span>
           {m.deadline && <span>{t("today.match.deadline", { date: formatDeadlineDate(m.deadline) })}</span>}
         </div>
-        {m.verdict && <div className="mt-0.5 max-w-[72ch] text-[12px] text-subtle">{m.verdict}</div>}
+        {m.why && <div className="mt-0.5 max-w-[72ch] text-[12px] text-subtle">{m.why}</div>}
       </button>
       <div className="flex shrink-0 items-center gap-1">
         <Button size="sm" variant="primary" onClick={onPrepare} title={t("today.match.prepareTitle")}>
@@ -299,6 +339,7 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
   const [progsErr, setProgsErr] = useState("");
   const [starting, setStarting] = useState(false);
   const [topN, setTopN] = useState(40);
+  const [hasProvider, setHasProvider] = useState(true); // until known, promise nothing less
 
   const load = useCallback(() => {
     TodayService.Get()
@@ -325,8 +366,11 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
 
   useEffect(() => {
     if (!active) return;
-    MatchService.GetSettings()
-      .then((s) => setTopN(s.topN))
+    MatchService.Status()
+      .then((s) => {
+        setTopN(s.settings.topN);
+        setHasProvider(s.hasProvider);
+      })
       .catch(() => {});
   }, [active]);
 
@@ -337,8 +381,14 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
       .finally(() => setStarting(false));
   };
 
-  const triage = (m: autopilot.MatchItem, state: string) => {
-    setData((d) => (d ? { ...d, matchTotal: d.matchTotal - 1, matches: (d.matches ?? []).filter((x) => x.id !== m.id) } : d));
+  const triage = (m: RowItem, state: string) => {
+    setData((d) => 
+      !d
+        ? d
+        : m.approx
+          ? { ...d, localTotal: d.localTotal - 1, localMatches: (d.localMatches ?? []).filter((x) => x.id !== m.id) }
+          : { ...d, matchTotal: d.matchTotal - 1, matches: (d.matches ?? []).filter((x) => x.id !== m.id) },
+    );
     JobService.SetUserState(m.id, state as never)
       .catch((e) => toast(errText(e), "error"))
       .finally(() => {
@@ -380,7 +430,23 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
       .finally(() => setExporting(""));
   };
 
-  const matches = data?.matches ?? [];
+  const matches: RowItem[] = (data?.matches ?? []).map((m) => ({ ...m, why: m.verdict, approx: false }));
+  // Estimates fill the screen only while there is nothing better to show.
+  const showApprox = !hasProvider || matches.length === 0;
+  const approx: RowItem[] = showApprox
+    ? (data?.localMatches ?? []).map((m) => ({ ...m, why: (m.skills ?? []).length > 0 ? t("today.approx.skills", { skills: (m.skills ?? []).join(", ") }) : "", approx: true }))
+    : [];
+  const total = (data?.matchTotal ?? 0) + (showApprox ? (data?.localTotal ?? 0) : 0);
+  const row = (m: RowItem) => (
+    <MatchRow
+      key={m.id}
+      m={m}
+      onOpen={() => onOpenJob(m.id, m.title, m.state)}
+      onSave={() => triage(m, "saved")}
+      onHide={() => triage(m, "hidden")}
+      onPrepare={() => onPrepare(m.id)}
+    />
+  );
   const dl = data?.deadlines;
   const due = [
     ...(dl?.overdue ?? []).map((it) => ({ it, late: true })),
@@ -413,8 +479,8 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
           {/* The day's one big figure. */}
           <div className="flex flex-wrap items-end gap-x-10 gap-y-3 pt-6">
             <div className="flex items-end gap-3">
-              <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? fmtNumber(data.matchTotal) : "–"}</span>
-              <span className="pb-1 text-[15px] font-semibold">{t("today.hero.label")}</span>
+              <span className="text-[34px] leading-none font-[750] tracking-tight num">{data ? fmtNumber(total) : "–"}</span>
+              <span className="pb-1 text-[15px] font-semibold">{matches.length === 0 && approx.length > 0 ? t("today.hero.approxLabel") : t("today.hero.label")}</span>
             </div>
             {data && (
               <dl className="flex gap-8 pb-1 text-[13px]">
@@ -437,26 +503,22 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
           </div>
 
           <Section title={t("today.matches.title")}>
-            {data && data.unscored > 0 && (
+            {data && data.unscored > 0 && !hasProvider && <NoProviderRow data={data} onOpenSettings={onOpenSettings} />}
+            {data && data.unscored > 0 && hasProvider && (
               <UnscoredRow data={data} progress={matching} topN={topN} busy={starting} onStart={startScoring} onOpenSettings={onOpenSettings} />
             )}
-            {data && matches.length === 0 && (
+            {data && matches.length === 0 && approx.length === 0 && (
               <Empty>
-                {data.unscored > 0
+                {!hasProvider
+                  ? t("today.approx.none")
+                  : data.unscored > 0
                   ? t("today.matches.noneScored")
                   : t("today.matches.none")}
               </Empty>
             )}
-            {matches.map((m) => (
-              <MatchRow
-                key={m.id}
-                m={m}
-                onOpen={() => onOpenJob(m.id, m.title, m.state)}
-                onSave={() => triage(m, "saved")}
-                onHide={() => triage(m, "hidden")}
-                onPrepare={() => onPrepare(m.id)}
-              />
-            ))}
+            {matches.map(row)}
+            {approx.length > 0 && hasProvider && <Empty>{t("today.approx.untilScored")}</Empty>}
+            {approx.map(row)}
           </Section>
 
           <Section

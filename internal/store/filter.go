@@ -311,8 +311,8 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		where = append(where, "j.seniority IN ("+strings.Join(ph, ",")+")")
 	}
 	if f.MinScore > 0 {
-		where = append(where, "j.match_status = 'ranked' AND j.match_score >= ?")
-		args = append(args, f.MinScore)
+		where = append(where, "(j.match_status = 'ranked' AND j.match_score >= ? OR "+localFitExpr+" >= ?)")
+		args = append(args, f.MinScore, f.MinScore)
 	}
 	if f.HideFilteredOut {
 		where = append(where, "j.match_status <> 'filtered_out'")
@@ -339,15 +339,18 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	return strings.Join(where, " AND "), args
 }
 
+// localFitExpr is the approximate fit of a job no provider scored, else 0.
+const localFitExpr = `(CASE WHEN j.match_status = 'prefiltered' AND json_valid(j.match_reasons) THEN COALESCE(json_extract(j.match_reasons, '$.local'), 0) ELSE 0 END)`
+
 func orderBy(sort string) string {
 	if sort == "first_seen" {
 		return "j.first_seen_at DESC, j.id DESC"
 	}
 	if sort == "match" {
-		// Ranked (LLM score) first, then prefiltered (local score), then
+		// Ranked (LLM score) first, then prefiltered (approximate fit), then
 		// unmatched, then filtered out; newest as the tie-breaker.
 		return `CASE j.match_status WHEN 'ranked' THEN 0 WHEN 'prefiltered' THEN 1 WHEN '' THEN 2 ELSE 3 END,
-			CASE j.match_status WHEN 'ranked' THEN COALESCE(j.match_score, 0) WHEN 'prefiltered' THEN j.match_pre ELSE 0 END DESC,
+			CASE j.match_status WHEN 'ranked' THEN COALESCE(j.match_score, 0) WHEN 'prefiltered' THEN ` + localFitExpr + ` + j.match_pre ELSE 0 END DESC,
 			COALESCE(NULLIF(j.posted_at, ''), j.first_seen_at) DESC, j.id DESC`
 	}
 	return "COALESCE(NULLIF(j.posted_at, ''), j.first_seen_at) DESC, j.id DESC"
@@ -382,7 +385,7 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	rows, err := tx.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
 		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state,
 		j.role_category, j.extraction_status, j.deadline_at,
-		j.match_status, COALESCE(j.match_score, 0), j.match_pre, `+staleExpr+`,
+		j.match_status, COALESCE(j.match_score, 0), j.match_pre, `+localFitExpr+`, `+staleExpr+`,
 		COALESCE((SELECT GROUP_CONCAT(code) FROM job_flags WHERE job_id = j.id), '')
 		FROM jobs j WHERE `+where+` ORDER BY `+orderBy(f.Sort)+` LIMIT ? OFFSET ?`,
 		append(args, p.Limit, p.Offset)...)
@@ -397,7 +400,7 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		if err := rows.Scan(&js.ID, &js.Title, &js.Company, &js.CompanySlug, &src, &js.LocationText,
 			&js.City, &js.Country, &remote, &et, &js.PostedAt, &js.FirstSeenAt, &closed, &state,
 			&js.RoleCategory, &js.ExtractionStatus, &js.DeadlineAt,
-			&js.MatchStatus, &js.MatchScore, &js.MatchPre, &stale, &flags); err != nil {
+			&js.MatchStatus, &js.MatchScore, &js.MatchPre, &js.MatchLocal, &stale, &flags); err != nil {
 			rows.Close()
 			return out, err
 		}

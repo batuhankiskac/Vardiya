@@ -28,6 +28,31 @@ export interface Funnel {
 }
 
 /**
+ * LocalItem is one job suggested by its approximate fit.
+ */
+export interface LocalItem {
+    "id": number;
+    "title": string;
+    "company": string;
+    "city": string;
+    "source": string;
+    "score": number;
+
+    /**
+     * profile skills the posting mentions
+     */
+    "skills": string[] | null;
+    "firstSeenAt": string;
+
+    /**
+     * first seen within the last day
+     */
+    "fresh": boolean;
+    "deadline": string;
+    "state": string;
+}
+
+/**
  * MatchItem is one high-match job on "Bugün" or in the digest.
  */
 export interface MatchItem {
@@ -182,6 +207,14 @@ export interface Today {
     "unscored": number;
     "unscoredEligible": number;
     "hasProfile": boolean;
+
+    /**
+     * LocalMatches are the best unscored jobs by their approximate fit
+     * (match.LocalFit), LocalTotal how many reach the threshold. Without a
+     * provider they are the only suggestions the screen has.
+     */
+    "localMatches": LocalItem[] | null;
+    "localTotal": number;
 
     /**
      * StudentMode mirrors profile.StudentMode: the UI shows student-only rows

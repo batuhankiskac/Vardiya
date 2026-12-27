@@ -42,13 +42,13 @@ func (s *Store) MatchRows(ctx context.Context, ids []int64) ([]MatchRow, error) 
 		var j model.Job
 		var src, remote, et, state, skillsReq, skillsNice, reqs, fieldSrc string
 		var closed int
-		err := s.db.QueryRowContext(ctx, `SELECT id, source, url, title, company, department, location_text, city, country, remote,
+		err := s.db.QueryRowContext(ctx, `SELECT id, source, url, title, company, first_seen_at, department, location_text, city, country, remote,
 			employment_type, seniority, description_text, deadline_at, language, closed, user_state, role_category, summary,
 			COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''), extraction_status, field_src,
 			match_status, match_profile, match_hash,
 			COALESCE(CASE WHEN json_valid(match_reasons) THEN json_extract(match_reasons, '$.forced') END, 0),
 			COALESCE(extracted_at, '') > COALESCE(matched_at, '') FROM jobs WHERE id = ?`, id).Scan(
-			&j.ID, &src, &j.URL, &j.Title, &j.Company, &j.Department, &j.LocationText, &j.City, &j.Country, &remote,
+			&j.ID, &src, &j.URL, &j.Title, &j.Company, &j.FirstSeenAt, &j.Department, &j.LocationText, &j.City, &j.Country, &remote,
 			&et, &j.Seniority, &j.DescriptionText, &j.DeadlineAt, &j.Language, &closed, &state, &j.RoleCategory, &j.Summary,
 			&skillsReq, &skillsNice, &reqs, &j.ExtractionStatus, &fieldSrc,
 			&r.Status, &r.Profile, &r.Hash, &r.Forced, &r.Reread)

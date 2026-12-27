@@ -211,6 +211,23 @@ func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 // would refuse.
 func ValidClass(class string) bool { return slices.Contains(Classes, class) }
 
+// HasRoute reports whether runner has a provider chosen for class. A runner
+// without routes (tests) is taken to answer; a nil one never does. An error
+// other than "none chosen" counts as chosen, so that it reaches the user.
+func HasRoute(ctx context.Context, runner any, class string) bool {
+	if runner == nil {
+		return false
+	}
+	r, ok := runner.(interface {
+		Route(ctx context.Context, class string) (Route, error)
+	})
+	if !ok {
+		return true
+	}
+	_, err := r.Route(ctx, class)
+	return err == nil || !IsPermanent(err)
+}
+
 // SetRoute stores the routing choice of a class.
 func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {
 	if !ValidClass(class) {

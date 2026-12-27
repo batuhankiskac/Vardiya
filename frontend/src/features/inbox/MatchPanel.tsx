@@ -39,7 +39,7 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-[15px] font-bold">{t("inbox.matchPanel.title")}</h3>
         {job.matchStatus === "filtered_out" && <Badge tone="danger">{t("inbox.matchPanel.hardFiltered")}</Badge>}
-        {job.matchStatus === "prefiltered" && <Badge tone="outline">{t("inbox.matchPanel.prefilterOnly")}</Badge>}
+        {job.matchStatus === "prefiltered" && <Badge tone="outline">{r && r.local > 0 ? t("inbox.matchPanel.approx") : t("inbox.matchPanel.prefilterOnly")}</Badge>}
         {job.matchStale && <Badge tone="warning">{t("inbox.matchPanel.stale")}</Badge>}
         {job.matchedAt && <span className="text-[12px] text-subtle">{formatDateTime(job.matchedAt)}</span>}
         <Button size="sm" variant="outline" className="ml-auto" disabled={busy} onClick={run} title={t("inbox.matchPanel.runTitle")}>
@@ -115,7 +115,17 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
               </div>
             </div>
           )}
-          {job.matchStatus === "prefiltered" && (
+          {job.matchStatus === "prefiltered" && r.local > 0 && (
+            <div className="space-y-1 text-[13px]">
+              <p className="max-w-[72ch] text-muted">{t("inbox.matchPanel.approxHint", { score: r.local })}</p>
+              {(r.localSkills ?? []).length > 0 && (
+                <p>
+                  <span className="text-muted">{t("inbox.matchPanel.approxSkills")}</span> {(r.localSkills ?? []).join(", ")}
+                </p>
+              )}
+            </div>
+          )}
+          {job.matchStatus === "prefiltered" && !(r.local > 0) && (
             <p className="text-[13px] text-muted">
               {t("inbox.matchPanel.prefilterScore", {
                 score: Math.round(r.prefilter * 100),

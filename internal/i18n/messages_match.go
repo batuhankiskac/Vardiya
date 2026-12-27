@@ -88,7 +88,7 @@ func init() {
 		"match.summary.failed.one":   "%d hata",
 		"match.summary.failed.other": "%d hata",
 		"match.warn.embedFallback":   "Gömme (embedding) kullanılamadı, anahtar kelime ön elemesi kullanıldı: %s",
-		"match.warn.noLLM":           "LLM sağlayıcısı yok; yalnızca ön eleme yapıldı",
+		"match.summary.local":        "Bunlar yaklaşık uygunluk; ayrıntılı puan için Ayarlar'dan bir yapay zekâ bağlayabilirsin.",
 		"match.note.noEvidence":      "profilde kanıt bulunamadı",
 
 		"match.rubric.must":    "şart (must) ağırlığı 0'dan büyük olmalı",
@@ -184,7 +184,7 @@ func init() {
 		"match.summary.failed.one":   "%d error",
 		"match.summary.failed.other": "%d errors",
 		"match.warn.embedFallback":   "Embeddings were unavailable, used keyword pre-filtering: %s",
-		"match.warn.noLLM":           "no LLM provider; only the pre-filter ran",
+		"match.summary.local":        "This is an approximate fit; connect an AI provider in Settings for a detailed score.",
 		"match.note.noEvidence":      "no evidence found in the profile",
 
 		"match.rubric.must":    "the must weight must be greater than 0",

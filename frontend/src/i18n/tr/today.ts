@@ -11,6 +11,7 @@ export default {
   },
   hero: {
     label: "yeni ve uygun ilan",
+    approxLabel: "yaklaşık uygun yeni ilan",
     period: "Dönem",
     last7: "Son 7 gün",
     threshold: "Eşik",
@@ -20,6 +21,14 @@ export default {
     title: "Yeni ve uygun",
     noneScored: "Puanlanmış ve henüz ele almadığın uygun ilan yok.",
     none: "Bekleyen uygun ilan yok. Puanlanmış ve henüz ele almadığın ilanlar burada görünür; yeni ilanlar geldikçe otomatik pilot ya da Gelen Kutusu'ndaki “Eşleştir” puan verir.",
+  },
+  approx: {
+    hint: "Bu puanlar yaklaşık: ilanın alanı, başlığı ve geçen becerilerin profilinle bu bilgisayarda karşılaştırılır.",
+    connect: "Ayrıntılı puan için yapay zekâ bağla",
+    scoreTitle: "Yaklaşık uygunluk; yapay zekâ puanı değil",
+    skills: "Profilinden geçenler: {skills}",
+    none: "Son 7 günde profiline yaklaşık uyan yeni ilan yok. Tümünü Gelen Kutusu'nda görebilirsin.",
+    untilScored: "Puanlanana kadar yaklaşık uygun görünenler:",
   },
   match: {
     fresh: "Yeni",

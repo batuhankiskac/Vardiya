@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Building2, Check, ExternalLink, FolderOpen, Loader2, MessageSquareText, Send, Sparkles, Download, Undo2 } from "lucide-react";
+import { ArrowLeft, Building2, Check, ExternalLink, FileText, FolderOpen, Loader2, MessageSquareText, Send, Sparkles, Download, Undo2 } from "lucide-react";
 import { Events } from "@wailsio/runtime";
 import { ApplyProgress, ApplyService, JobService, apply, model, type ApplyProgressData, type ApplyStatus } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -165,6 +165,10 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
     if (!generating.has(jobId)) track(ApplyService.Generate(jobId, lang, note), "all");
   };
 
+  const generateLocal = () => {
+    if (!generating.has(jobId)) track(ApplyService.GenerateLocal(jobId, lang), "all");
+  };
+
   const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
 
   /** Runs the edits that still wait for the autosave; Go renders from the stored package. */
@@ -276,6 +280,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
 
   // No package yet: offer to create one.
   if (view === null || (view === undefined && error)) {
+    const noProvider = status?.hasProvider === false;
     const typstMissing = status && !status.typstOk;
     return (
       <div className="flex min-w-0 flex-1 flex-col">
@@ -312,16 +317,29 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
               </label>
               <span className="pb-1.5 text-[12px] text-subtle">{t("applications.pkg.postingLang", { lang: job?.language === "tr" ? t("applications.lang.tr") : job?.language === "en" ? t("applications.lang.en") : t("applications.pkg.unknown") })}</span>
             </div>
-            <label className="block">
+            {noProvider && (
+              <div className="border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[13px]">
+                {t("applications.pkg.localHint")}{" "}
+                <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={onOpenSettings}>
+                  {t("applications.pkg.connectAi")}
+                </button>
+              </div>
+            )}
+            {!noProvider && <label className="block">
               <span className="text-[12px] text-muted">{t("applications.pkg.noteLabel")}</span>
               <TextArea rows={2} className="mt-1" value={note} placeholder={t("applications.pkg.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
-            </label>
+            </label>}
             {error && <p className="selectable text-[13px] text-risk">{error}</p>}
             <div className="flex items-center gap-3">
-              <Button variant="primary" disabled={busy || !job || (status ? !status.hasProfile : false)} onClick={generate}>
-                {busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
-                {t("applications.pkg.generate")}
+              <Button variant="primary" disabled={busy || !job || (status ? !status.hasProfile : false)} onClick={noProvider ? generateLocal : generate}>
+                {busy ? <Loader2 size={14} className="animate-spin" /> : noProvider ? <FileText size={14} /> : <Sparkles size={14} />}
+                {noProvider ? t("applications.pkg.generateLocal") : t("applications.pkg.generate")}
               </Button>
+              {!noProvider && !busy && (
+                <Button variant="ghost" disabled={!job || (status ? !status.hasProfile : false)} onClick={generateLocal} title={t("applications.pkg.localHint")}>
+                  {t("applications.pkg.generateLocal")}
+                </Button>
+              )}
               {busy && (
                 <span className="flex flex-col text-[12px] text-muted">
                   <span>{progress ? `${progress.stage} (${progress.step}/${progress.total})` : t("applications.pkg.starting")}</span>

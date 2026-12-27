@@ -53,6 +53,7 @@ export default {
     filteredOut: "Filtered out",
     filteredOutTitle: "Ruled out by hard filters",
     prefiltered: "Pre-screened",
+    approxTitle: "Approximate fit, not an AI score",
     prefilteredTitle: "Passed the pre-screen, not scored by the LLM yet",
   },
   flags: {
@@ -136,12 +137,19 @@ export default {
       one: "{count} job will be filtered and pre-screened (local, free); the top {topN} candidates will be scored with the selected provider (uses quota/cost).",
       other: "{count} jobs will be filtered and pre-screened (local, free); the top {topN} candidates will be scored with the selected provider (uses quota/cost).",
     },
+    confirmLocal: {
+      one: "The approximate fit of {count} job will be worked out on this computer (free).",
+      other: "The approximate fit of {count} jobs will be worked out on this computer (free).",
+    },
     onlyFit: "Only jobs that fit me (≥ {n})",
     hideFiltered: "Hide filtered out",
   },
   matchPanel: {
     title: "Fit",
     hardFiltered: "Ruled out by a hard filter",
+    approx: "Approximate",
+    approxHint: "Approximate fit {score}/100: the job's field, title and the skills it mentions were compared with your profile. For a score that checks each requirement, connect an AI provider and press \"Score\".",
+    approxSkills: "Your skills in this job:",
     prefilterOnly: "Pre-screen only",
     stale: "Profile changed, match again",
     runTitle: "Score this job with the LLM; works even if hard filters rule it out",

@@ -365,8 +365,8 @@ func ExperienceYears(p *Profile, now time.Time) float64 {
 	return math.Round(years*2) / 2
 }
 
-// latestExperience is the ongoing (or most recently ended) experience entry.
-func latestExperience(p *Profile) (Experience, bool) {
+// LatestExperience is the ongoing (or most recently ended) experience entry.
+func LatestExperience(p *Profile) (Experience, bool) {
 	var best Experience
 	found := false
 	key := func(e Experience) string {
@@ -392,7 +392,7 @@ func experienceLine(p *Profile, now time.Time) string {
 	if y := ExperienceYears(p, now); y > 0 {
 		parts = append(parts, "Total work experience ≈ "+strconv.FormatFloat(y, 'f', -1, 64)+" years")
 	}
-	if e, ok := latestExperience(p); ok && (e.Role != "" || e.Company != "") {
+	if e, ok := LatestExperience(p); ok && (e.Role != "" || e.Company != "") {
 		label := "last role"
 		if e.End == "" {
 			label = "current role"

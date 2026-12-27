@@ -66,8 +66,8 @@ func TestBughuntMT2(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Warning == "" {
-		t.Errorf("no warning: %+v", res)
+	if !res.Local || res.Failed != 0 {
+		t.Errorf("a run without a provider ends with the approximate fit, not with errors: %+v", res)
 	}
 	for i := range 3 {
 		if j := e.job(t, i); j.MatchStatus != model.MatchPrefiltered {

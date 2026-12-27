@@ -56,6 +56,12 @@ export interface ApplyStatus {
     "hasProfile": boolean;
     "entailment": boolean;
     "installHint": string;
+
+    /**
+     * HasProvider: a provider is chosen for writing. Without one a package
+     * holds the profile's own bullets (GenerateLocal).
+     */
+    "hasProvider": boolean;
 }
 
 /**
@@ -250,6 +256,12 @@ export interface LabelStatus {
  */
 export interface MatchStatus {
     "hasProfile": boolean;
+
+    /**
+     * HasProvider: a provider is chosen for scoring. Without one a run ends
+     * with the approximate fit, costs nothing and needs no confirmation.
+     */
+    "hasProvider": boolean;
     "matched": number;
 
     /**

@@ -56,6 +56,14 @@ export function Generate(jobID: number, lang: string, note: string): $Cancellabl
 }
 
 /**
+ * GenerateLocal builds (or rebuilds) the package without a provider: nothing
+ * leaves this computer and nothing is rewritten.
+ */
+export function GenerateLocal(jobID: number, lang: string): $CancellablePromise<apply$0.View | null> {
+    return $Call.ByID(2639103016, jobID, lang);
+}
+
+/**
  * Get returns the package of a job, or null when none exists yet.
  */
 export function Get(jobID: number): $CancellablePromise<apply$0.View | null> {

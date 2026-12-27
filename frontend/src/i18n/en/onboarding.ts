@@ -100,7 +100,7 @@ export default {
     scored: { one: "{done}/{total} job scored", other: "{done}/{total} jobs scored" },
     filtering: "Filtering jobs that match your preferences…",
     queued: "Waiting in line…",
-    skipped: "Skipped: scoring needs a profile and an AI connection.",
+    skipped: "Skipped: a detailed score needs a profile and an AI connection. Jobs that roughly fit appear on the Today screen.",
     needs: "Scoring needs a profile and an AI connection first.",
     quota: "Scoring uses your AI provider's quota: at most {n} requests.",
     prepare: "Prepare my first jobs",

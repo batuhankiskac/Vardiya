@@ -16,6 +16,15 @@ import (
 // without preferences nothing can be called "suitable", and matching needs a
 // profile.
 func UnscoredEligible(ctx context.Context, st *store.Store, prof *profile.Profile, now time.Time) (total int, eligible []int64, err error) {
+	total, rows, err := unscoredRows(ctx, st, prof, now)
+	for _, r := range rows {
+		eligible = append(eligible, r.Job.ID)
+	}
+	return total, eligible, err
+}
+
+// unscoredRows loads what UnscoredEligible and Unscored look at.
+func unscoredRows(ctx context.Context, st *store.Store, prof *profile.Profile, now time.Time) (total int, eligible []store.MatchRow, err error) {
 	ids, total, err := st.UnscoredIDs(ctx, contract.MaxJobBatch)
 	if err != nil || prof == nil || prof.Empty() || len(ids) == 0 {
 		return total, nil, err
@@ -26,7 +35,7 @@ func UnscoredEligible(ctx context.Context, st *store.Store, prof *profile.Profil
 	}
 	for _, r := range rows {
 		if HardFilters(prof, r.Job, now).Passed {
-			eligible = append(eligible, r.Job.ID)
+			eligible = append(eligible, r)
 		}
 	}
 	return total, eligible, nil

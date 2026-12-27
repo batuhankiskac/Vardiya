@@ -254,16 +254,20 @@ func (g *Generator) Select(ctx context.Context, p *profile.Profile, j model.Job)
 		return kept, err
 	}
 	kept = NormalizeSelection(p, r.FactIDs, r.Skills)
-	// A job without bullets costs a line or two, and the editor lists bullets
-	// only: left out here, it could not be put back.
-	for _, e := range p.Experience {
-		if len(e.Bullets) == 0 && !slices.Contains(kept.FactIDs, e.ID) {
-			kept.FactIDs = append(kept.FactIDs, e.ID)
-			kept.Dropped = slices.DeleteFunc(kept.Dropped, func(id string) bool { return id == e.ID })
-		}
-	}
+	keepBareExperience(p, &kept)
 	kept.Rationale = contract.Clip(strings.TrimSpace(r.Rationale), 220)
 	return kept, nil
+}
+
+// keepBareExperience adds the jobs without bullets. Such a job costs a line or
+// two, and the editor lists bullets only: left out, it could not be put back.
+func keepBareExperience(p *profile.Profile, sel *Selection) {
+	for _, e := range p.Experience {
+		if len(e.Bullets) == 0 && !slices.Contains(sel.FactIDs, e.ID) {
+			sel.FactIDs = append(sel.FactIDs, e.ID)
+			sel.Dropped = slices.DeleteFunc(sel.Dropped, func(id string) bool { return id == e.ID })
+		}
+	}
 }
 
 // ---- step 2: rephrase ------------------------------------------------

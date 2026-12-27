@@ -4,6 +4,7 @@
 export type {
     ClosedItem,
     Funnel,
+    LocalItem,
     MatchItem,
     ProgramItem,
     RunRecord,

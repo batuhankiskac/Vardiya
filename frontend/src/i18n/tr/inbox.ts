@@ -51,6 +51,7 @@ export default {
     filteredOut: "Elendi",
     filteredOutTitle: "Sert filtreler elendi",
     prefiltered: "Ön eleme",
+    approxTitle: "Yaklaşık uygunluk; yapay zekâ puanı değil",
     prefilteredTitle: "Ön elemeden geçti, henüz LLM ile puanlanmadı",
   },
   flags: {
@@ -134,12 +135,19 @@ export default {
       one: "{count} ilan elenip ön elemeden geçirilecek (yerel, ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanacak (kota/maliyet kullanır).",
       other: "{count} ilan elenip ön elemeden geçirilecek (yerel, ücretsiz); en iyi {topN} aday seçili sağlayıcıyla puanlanacak (kota/maliyet kullanır).",
     },
+    confirmLocal: {
+      one: "{count} ilanın yaklaşık uygunluğu bu bilgisayarda hesaplanacak (ücretsiz).",
+      other: "{count} ilanın yaklaşık uygunluğu bu bilgisayarda hesaplanacak (ücretsiz).",
+    },
     onlyFit: "Sadece bana uygun (≥ {n})",
     hideFiltered: "Elenenleri gizle",
   },
   matchPanel: {
     title: "Uygunluk",
     hardFiltered: "Sert filtreyle elendi",
+    approx: "Yaklaşık",
+    approxHint: "Yaklaşık uygunluk {score}/100: ilanın alanı, başlığı ve geçen becerilerin profilinle karşılaştırıldı. Gereksinimleri tek tek değerlendiren puan için bir yapay zekâ bağlayıp \"Puanla\"ya bas.",
+    approxSkills: "İlanda geçen becerilerin:",
     prefilterOnly: "Yalnızca ön eleme",
     stale: "Profil değişti, yeniden eşleştir",
     runTitle: "Bu ilanı LLM ile puanla; sert filtreye takılsa da çalışır",

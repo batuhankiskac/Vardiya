@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,12 +26,87 @@ type dialGuard struct {
 	lookup func(ctx context.Context, host string) ([]net.IP, error)
 	// dial opens the connection; injectable for tests.
 	dial func(ctx context.Context, network, addr string) (net.Conn, error)
+	// proxies holds the dial addresses of the proxies the user configured
+	// (see proxyFunc). They may be local: only they are dialed unchecked.
+	proxies sync.Map
+	// unresolved holds target hosts only the proxy can resolve, so that a
+	// network without its own DNS waits for the timeout once per host.
+	unresolved sync.Map
+}
+
+// proxyLookupTimeout bounds the local lookup of a target reached by proxy.
+const proxyLookupTimeout = 2 * time.Second
+
+// proxyFunc wraps an http.Transport Proxy hook. With a proxy the transport
+// dials the proxy and never the target, so the guard has to tell them apart:
+// the proxy's address is allowed, and the target is checked here instead. A
+// target this machine cannot resolve is left to the proxy, which is the only
+// one that can (usual in company networks).
+func (g *dialGuard) proxyFunc(proxy func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
+	return func(req *http.Request) (*url.URL, error) {
+		p, err := proxy(req)
+		if err != nil {
+			return nil, err
+		}
+		if p == nil {
+			// The proxy's own address is no target.
+			if _, ok := g.proxies.Load(dialAddr(req.URL)); ok {
+				return nil, fmt.Errorf("webfetch: refusing to fetch from the proxy address %q", req.URL.Host)
+			}
+			return nil, nil
+		}
+		if err := g.checkTarget(req.Context(), req.URL.Hostname()); err != nil {
+			return nil, err
+		}
+		g.proxies.Store(dialAddr(p), true)
+		return p, nil
+	}
+}
+
+// checkTarget refuses a host that is, or resolves to, a non-public address.
+func (g *dialGuard) checkTarget(ctx context.Context, host string) error {
+	if !publicHost(host) {
+		return fmt.Errorf("webfetch: refusing to fetch from %q: not a public address", host)
+	}
+	if net.ParseIP(host) != nil {
+		return nil
+	}
+	if _, ok := g.unresolved.Load(host); ok {
+		return nil
+	}
+	lctx, cancel := context.WithTimeout(ctx, proxyLookupTimeout)
+	defer cancel()
+	ips, err := g.lookup(lctx, host)
+	if err != nil || len(ips) == 0 {
+		if ctx.Err() == nil {
+			g.unresolved.Store(host, true)
+		}
+		return ctx.Err()
+	}
+	for _, ip := range ips {
+		if !publicIP(ip) {
+			return fmt.Errorf("webfetch: refusing to fetch from %q: %s is not a public address", host, ip)
+		}
+	}
+	return nil
+}
+
+// dialAddr is the host:port net/http dials for u.
+func dialAddr(u *url.URL) string {
+	port := u.Port()
+	if port == "" {
+		port = map[string]string{"http": "80", "https": "443", "socks5": "1080", "socks5h": "1080"}[u.Scheme]
+	}
+	return net.JoinHostPort(u.Hostname(), port)
 }
 
 // DialContext is the http.Transport DialContext hook: it validates every
 // address about to be dialed and refuses non-public ones (loopback, RFC1918,
 // ULA, link-local, CGNAT, unspecified), for IPv4 and IPv6 alike.
 func (g *dialGuard) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	if _, ok := g.proxies.Load(addr); ok {
+		return g.dial(ctx, network, addr)
+	}
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
 		return nil, fmt.Errorf("webfetch: bad dial address %q: %w", addr, err)
@@ -62,7 +139,8 @@ func (g *dialGuard) DialContext(ctx context.Context, network, addr string) (net.
 // dial-time public-address guard (dialGuard), closing the DNS-rebinding
 // window that hostname-only validation leaves open. collect installs it on
 // every client it builds (newPoliteClient), so the collector's own client,
-// the page client and the cmd dev tools all carry the guard.
+// the page client and the cmd dev tools all carry the guard. A proxy from the
+// environment (HTTPS_PROXY) is used as usual and may have a local address.
 func PublicTransport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
 	d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
@@ -73,5 +151,6 @@ func PublicTransport() *http.Transport {
 		dial: d.DialContext,
 	}
 	t.DialContext = g.DialContext
+	t.Proxy = g.proxyFunc(t.Proxy)
 	return t
 }

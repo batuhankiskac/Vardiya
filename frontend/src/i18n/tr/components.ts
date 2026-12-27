@@ -8,7 +8,7 @@ export default {
     navigate: "gez",
     group: { screens: "Ekranlar", actions: "Eylemler", views: "Görünümler", jobs: "İlanlar" },
   },
-  match: { score: "Uygunluk puanı" },
+  match: { approx: "Yaklaşık uygunluk", score: "Uygunluk puanı" },
   shortcuts: {
     title: "Klavye kısayolları",
     general: "Genel",

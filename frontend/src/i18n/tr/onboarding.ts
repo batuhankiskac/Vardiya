@@ -98,7 +98,7 @@ export default {
     scored: { one: "{done}/{total} ilan puanlandı", other: "{done}/{total} ilan puanlandı" },
     filtering: "Tercihlerine uyan ilanlar ayıklanıyor…",
     queued: "Sıra bekleniyor…",
-    skipped: "Atlandı: puanlama için profil ve yapay zekâ bağlantısı gerekiyor.",
+    skipped: "Atlandı: ayrıntılı puan için profil ve yapay zekâ bağlantısı gerekiyor. Yaklaşık uygun ilanları Bugün ekranında görürsün.",
     needs: "Puanlama için önce profil ve yapay zekâ bağlantısı gerekiyor.",
     quota: "Puanlama senin yapay zekâ sağlayıcının kotasını kullanır: en fazla {n} istek.",
     prepare: "İlk ilanları hazırla",

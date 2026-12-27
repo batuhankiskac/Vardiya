@@ -246,6 +246,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
   const [watchReload, setWatchReload] = useState(0);
   const watchReq = useLatestRequest();
   // Inline "Score" next to the empty match bar (same call as the Fit section).
+  const approx = job?.matchStatus === "prefiltered" ? (job.matchReasons?.local ?? 0) : 0; // no provider scored it yet
   const [scoring, setScoring] = useState(false);
   const [scoreError, setScoreError] = useState("");
   const shownJob = useRef(jobId);
@@ -457,7 +458,17 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
               </>
             ) : (
               <>
-                <div aria-hidden className="h-2.5 w-full max-w-[320px] border border-dashed border-grid-strong" />
+                {approx > 0 ? (
+                  <>
+                    <MatchSegments key={job.id} score={approx} approx />
+                    <span className="shrink-0 text-[15px]" title={t("inbox.list.approxTitle")}>
+                      <span className="font-bold">~{approx}</span>
+                      <span className="text-muted">{t("inbox.detail.scoreOutOf")}</span>
+                    </span>
+                  </>
+                ) : (
+                  <div aria-hidden className="h-2.5 w-full max-w-[320px] border border-dashed border-grid-strong" />
+                )}
                 {job.matchStatus === "filtered_out" && <span className="shrink-0 text-[13px] text-muted">{t("inbox.detail.hardFiltered")}</span>}
                 <Button size="sm" variant="outline" disabled={scoring} onClick={scoreJob} title={t("inbox.detail.scoreTitle")}>
                   {scoring ? <Loader2 size={12} className="animate-spin" /> : <Target size={12} />}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -43,11 +44,14 @@ func (s *MatchService) ServiceStartup(ctx context.Context, _ application.Service
 
 // MatchStatus is what the inbox needs to decide what to offer.
 type MatchStatus struct {
-	HasProfile bool           `json:"hasProfile"`
-	Matched    int            `json:"matched"`
-	Stale      int            `json:"stale"` // results computed against an older profile
-	Settings   match.Settings `json:"settings"`
-	Running    bool           `json:"running"`
+	HasProfile bool `json:"hasProfile"`
+	// HasProvider: a provider is chosen for scoring. Without one a run ends
+	// with the approximate fit, costs nothing and needs no confirmation.
+	HasProvider bool           `json:"hasProvider"`
+	Matched     int            `json:"matched"`
+	Stale       int            `json:"stale"` // results computed against an older profile
+	Settings    match.Settings `json:"settings"`
+	Running     bool           `json:"running"`
 }
 
 // Status reports the profile and result counts.
@@ -56,6 +60,7 @@ func (s *MatchService) Status(ctx context.Context) (MatchStatus, error) {
 	if p, err := s.file.Load(); err == nil {
 		st.HasProfile = !p.Empty()
 	}
+	st.HasProvider = llm.HasRoute(ctx, s.engine.LLM, st.Settings.RerankClass)
 	var err error
 	st.Matched, st.Stale, err = s.store.MatchCounts(ctx)
 	return st, err

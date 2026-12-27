@@ -10,7 +10,7 @@ export default {
     navigate: "move",
     group: { screens: "Screens", actions: "Actions", views: "Views", jobs: "Jobs" },
   },
-  match: { score: "Match score" },
+  match: { approx: "Approximate fit", score: "Match score" },
   shortcuts: {
     title: "Keyboard shortcuts",
     general: "General",

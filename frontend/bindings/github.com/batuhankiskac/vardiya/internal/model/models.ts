@@ -558,7 +558,8 @@ export interface JobFilter {
     "sort": string;
 
     /**
-     * MinScore > 0 keeps only ranked jobs scoring at least this much.
+     * MinScore > 0 keeps only jobs scoring at least this much; a job no provider
+     * scored counts with its approximate fit.
      */
     "minScore": number;
 
@@ -671,6 +672,11 @@ export interface JobSummary {
     "matchStatus": string;
     "matchScore": number;
     "matchPre": number;
+
+    /**
+     * approximate fit (0-100) while there is no score
+     */
+    "matchLocal": number;
     "matchStale": boolean;
 
     /**
@@ -730,6 +736,13 @@ export interface MatchReasons {
      * 0-1
      */
     "prefilter": number;
+
+    /**
+     * Local is the approximate fit (0-100) of a job no provider scored, and
+     * LocalSkills the profile skills its posting mentions (match.LocalFit).
+     */
+    "local": number;
+    "localSkills": string[] | null;
     "rubric": RubricRow[] | null;
 
     /**
