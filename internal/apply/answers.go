@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/grounding"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -371,11 +373,11 @@ func startPassed(start string, now time.Time) bool {
 }
 
 var (
-	reNotice     = regexp.MustCompile(`^(\d+) ?(gun|hafta|ay|days?|weeks?|months?)( notice)?$`)
+	reNotice     = regexp.MustCompile(`^(\d+|[a-z]+) ?(is gunu|gun|hafta|ay|(?:working|business) days?|days?|weeks?|months?)(?: notice)?$`)
 	reNoNotice   = regexp.MustCompile(`^(hemen( baslayabilirim)?|derhal|yok|immediate(ly)?|none|no notice( period)?|0 (gun|days?))$`)
 	reNoticeInTR = regexp.MustCompile(`\b(gun|hafta|ay|ihbar|hemen|sonra)\w*\b`)
 	reNoticeInEN = regexp.MustCompile(`\b(days?|weeks?|months?|notice|immediate\w*|after)\b`)
-	noticeUnits  = map[string][2]string{"gun": {"gün", "day"}, "day": {"gün", "day"}, "hafta": {"hafta", "week"}, "week": {"hafta", "week"}, "ay": {"ay", "month"}, "month": {"ay", "month"}}
+	noticeUnits  = map[string][2]string{"is gunu": {"iş günü", "working day"}, "working day": {"iş günü", "working day"}, "business day": {"iş günü", "working day"}, "gun": {"gün", "day"}, "day": {"gün", "day"}, "hafta": {"hafta", "week"}, "week": {"hafta", "week"}, "ay": {"ay", "month"}, "month": {"ay", "month"}}
 )
 
 func noticeKey(s string) string { return strings.TrimRight(strings.TrimSpace(textnorm.Fold(s)), ".! ") }
@@ -394,7 +396,9 @@ func noticeSentence(notice, lang string) string {
 		return "I can start immediately."
 	}
 	text := strings.TrimRight(strings.TrimSpace(notice), ".")
-	if m := reNotice.FindStringSubmatch(k); m != nil {
+	m := reNotice.FindStringSubmatch(k)
+	if m != nil && grounding.Count(m[1]) > 0 {
+		m[1] = strconv.Itoa(grounding.Count(m[1]))
 		unit := noticeUnits[strings.TrimSuffix(m[2], "s")]
 		text = m[1] + " " + unit[0]
 		if !tr {
@@ -402,7 +406,7 @@ func noticeSentence(notice, lang string) string {
 				text += "s"
 			}
 		}
-	} else if inTR, inEN := reNoticeInTR.MatchString(k), reNoticeInEN.MatchString(k); tr && inEN && !inTR || !tr && inTR && !inEN {
+	} else if inTR, inEN := reNoticeInTR.MatchString(k), reNoticeInEN.MatchString(k); tr && inEN && !inTR || !tr && !inEN && (inTR || strings.ContainsAny(text, "çğışöüÇĞİŞÖÜ")) {
 		return ""
 	}
 	if tr {

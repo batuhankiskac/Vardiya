@@ -648,10 +648,26 @@ func tentative(n string) bool {
 // else's. In group 1 stands what is sent instead of it.
 var reOfferToCome = regexp.MustCompile(` teklif\S* ((?:\S+ ){0,2})(?:hazirla|ilet|gonder|paylas|sun|yap|olustur)\S*(?:ece[gk]|aca[gk])\S* ` +
 	`| teklif\S* (?:\S+ ){0,2}hazirla(?:niyor|nmakta|maktayiz)\S* | teklif\S* (?:\S+ ){0,2}hazirliyoruz | teklif (?:asama|surec)\S* ` +
+	`| teklif\S* (?:\S+ )?onay (?:asama|surec)\S* | teklif\S* (?:\S+ ){0,4}(?:ilet|gonder|sun|paylas|yap)m\S*[iu] (?:\S+ )?(?:planl|hedefl|dusun)\S* ` +
 	`| (?:once|after|when|before|as soon as|upon|following) (?:\S+ )*(?:will|ll) (?:\S+ )?(?:send|prepare|make|issue|extend|draft) (?:\S+ ){0,4}offer ` +
-	`| offer (?:letter )?is (?:\S+ )?being | (?:candidate|applicant) (?:declines|withdraws|refuses|does not accept) (?:\S+ )*offer you | has been offered `)
+	`| offer (?:letter )?is (?:\S+ )?being (?:drafted|prepared|finali[sz]ed|approved|reviewed|written|processed) | (?:candidate|applicant) (?:declines|withdraws|refuses|does not accept) (?:\S+ )*offer you | has been offered `)
 
-func offerToCome(n string) bool {
+// reBeforeOffer: "teklif aşamasına geçmeden sizinle görüşmek istiyoruz" is about
+// the interview.
+var reBeforeOffer = regexp.MustCompile(` teklif (?:asama|surec)\S* (?:gecmeden|gecilmeden|oncesi\S*)(?: once)? `)
+
+// reOfferMail: the letter follows. Beside congratulations it follows an offer.
+var reOfferMail = regexp.MustCompile(` (?:will|ll) (?:\S+ ){0,2}(?:send|receive|get|share|issue|email) (?:\S+ ){0,4}offer (?:letter )?`)
+
+var reCongrats = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*) `)
+
+func offerToCome(n string, made bool) bool {
+	if reMeet.MatchString(n) || interviewSignal(n) {
+		return false // "before the offer we would like to meet you on 5 January"
+	}
+	if !made && reOfferMail.MatchString(n) && !reGivesNow.MatchString(n) {
+		return true
+	}
 	m := reOfferToCome.FindStringSubmatch(n)
 	if m == nil || reGivesNow.MatchString(n) || reFirm.MatchString(n) {
 		return false
@@ -747,10 +763,14 @@ func signalText(s string) (sig signals) {
 	softTopic := false
 	passedOver, firm := false, false
 	stillOpen, otherOffer := false, false
+	made := reCongrats.MatchString(normWords(s))
 	goesOn := reGoesOn.MatchString(normWords(s)) || reQuestion.MatchString(s)
 	farewell := reFarewell.MatchString(normWords(s)) && !goesOn
 	for i, sent := range reSentenceEnd.Split(s, -1) {
 		n := formal(normWords(sent))
+		if m := reBeforeOffer.ReplaceAllString(n, " "); m != n && (reMeet.MatchString(m) || interviewSignal(m)) {
+			n = m
+		}
 		w := strings.Fields(n)
 		if len(w) == 0 || isConditional(n) && reNoNews.MatchString(n) {
 			continue
@@ -758,7 +778,7 @@ func signalText(s string) (sig signals) {
 		decided, passed, open := verdict(n)
 		negated, passedOver = negated || decided, passedOver || passed
 		sig.jobGone = sig.jobGone || passed && reJobGone.MatchString(n)
-		toCome := offerToCome(n)
+		toCome := offerToCome(n, made)
 		vague := toCome || tentative(n)
 		stillOpen = stillOpen || reStillOpen.MatchString(n)
 		otherOffer = otherOffer || toCome || vague && (reOtherOffer.MatchString(n) || reTheyOffer.MatchString(n))

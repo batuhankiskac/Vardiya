@@ -82,7 +82,7 @@ func newHay(parts []string, contact ...string) *hay {
 	}
 	h.nums = grounding.GroundNumbers(strings.Join(parts, "\n"))
 	h.months = map[int]bool{}
-	for m := range monthsIn(h.orig) {
+	for m := range monthsStated(h.orig) {
 		h.months[m] = true
 	}
 	return h
@@ -111,6 +111,8 @@ func (h *hay) hasLanguage(tr, en string) bool {
 type quantity struct {
 	re  *regexp.Regexp
 	num func(float64, bool) bool // value, percent
+	// ratio: two numbers of a source say it too ("from 100 to 200").
+	ratio float64
 }
 
 func (q quantity) in(h *hay) bool {
@@ -123,7 +125,18 @@ func (q quantity) in(h *hay) bool {
 			return true
 		}
 	}
-	return false
+	if q.ratio == 0 {
+		return false
+	}
+	var vs []float64
+	for n := range h.nums {
+		if v, err := strconv.ParseFloat(n, 64); err == nil && v > 0 {
+			vs = append(vs, v)
+		}
+	}
+	return slices.ContainsFunc(vs, func(a float64) bool {
+		return slices.ContainsFunc(vs, func(b float64) bool { return a == b*q.ratio })
+	})
 }
 
 var quantities = func() []quantity {
@@ -137,22 +150,30 @@ var quantities = func() []quantity {
 		return func(v float64, pct bool) bool { return !pct && v >= least && (v < 1950 || v > 2100) }
 	}
 	return []quantity{
-		{word(`doubled|doubling|two-?fold|[iİ]kiye katla\p{L}*` + times(`[iİ]ki|2`)), func(v float64, pct bool) bool { return pct && v == 100 || !pct && v == 2 }},
-		{word(`tripled|tripling|three-?fold|[üu][çc]e katla\p{L}*` + times(`[üu][çc]|3`)), func(v float64, pct bool) bool { return pct && v == 200 || !pct && v == 3 }},
-		{word(`halved|halving|by half|yar[ıi] yar[ıi]ya|yar[ıi]ya (?:indir|d[üu][şs])\p{L}*`), func(v float64, pct bool) bool { return pct && v == 50 }},
-		{word(`dozens of|tens of|onlarca|d[üu]zinelerce`), from(20)},
-		{word(`hundreds of|y[üu]zlerce`), from(100)},
-		{word(`(?:tens of |hundreds of )?thousands of|binlerce`), from(1000)},
+		{word(`doubled|doubling|two-?fold|twice (?:as|the)|[iİ]kiye katla\p{L}*` + times(`[iİ]ki|2`)), func(v float64, pct bool) bool { return pct && v == 100 || !pct && v == 2 }, 2},
+		{word(`tripled|tripling|three-?fold|three times (?:as|the)|[üu][çc]e katla\p{L}*` + times(`[üu][çc]|3`)), func(v float64, pct bool) bool { return pct && v == 200 || !pct && v == 3 }, 3},
+		{word(`quadrupled|quadrupling|four-?fold|d[öo]rde katla\p{L}*` + times(`d[öo]rt|4`)), func(v float64, pct bool) bool { return pct && v == 300 || !pct && v == 4 }, 4},
+		{word(`halved|halving|(?:by|in) half|yar[ıi] yar[ıi]ya|yar[ıi]ya (?:indir|d[üu][şs]|[çc]ek|in)\p{L}*|yar[ıi]la\p{L}*`), func(v float64, pct bool) bool { return pct && v == 50 }, 2},
+		{word(`millions of|milyonlarca`), from(1e6), 0},
+		{word(`hundreds of thousands of|hundreds of thousands|y[üu]z ?binlerce`), from(1e5), 0},
+		{word(`tens of thousands of|tens of thousands|on ?binlerce`), from(1e4), 0},
+		{word(`thousands of|binlerce`), from(1000), 0},
+		{word(`hundreds of|y[üu]zlerce`), from(100), 0},
+		{word(`dozens of|tens of|onlarca|d[üu]zinelerce`), from(20), 0},
 	}
 }()
 
 // currencies are the names and codes of one currency.
 var currencies = [][]string{{"tl", "try", "lira", "₺"}, {"usd", "dolar", "dollar", "$"}, {"eur", "euro", "avro", "€"}, {"gbp", "sterlin", "pound", "£"}}
 
+var currencyEndings = map[string]bool{"s": true, "luk": true, "lik": true, "ya": true, "ye": true, "yu": true, "i": true, "a": true, "dan": true, "den": true, "da": true, "nun": true, "in": true}
+
 // sameCurrency reports whether h names the currency f in another way.
 func sameCurrency(h *hay, f string) bool {
 	for _, g := range currencies {
-		if !slices.ContainsFunc(g[:3], func(n string) bool { return f == n || len(n) > 3 && strings.HasPrefix(f, n) }) {
+		if !slices.ContainsFunc(g[:3], func(n string) bool {
+			return f == n || len(n) > 3 && strings.HasPrefix(f, n) && currencyEndings[f[len(n):]]
+		}) {
 			continue
 		}
 		return strings.Contains(h.orig, g[3]) || slices.ContainsFunc(g[:3], func(n string) bool { return h.words[stem(n)] })
@@ -179,7 +200,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	// Quantities said in a word ("doubled", "hundreds of").
 	counted := text
 	for _, q := range quantities {
-		m := q.re.FindString(text)
+		m := q.re.FindString(counted)
 		if m == "" {
 			continue
 		}
@@ -240,6 +261,7 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 	}
 
 	// Capitalised names and acronyms that are not technologies.
+	inSource, inProfile := countryWords(text, src), countryWords(text, prof)
 	words := grounding.Tokenize(text)
 	months := monthWords(words)
 	for i, w := range words {
@@ -270,11 +292,11 @@ func Check(lx *Lexicon, text string, c Corpus) []Flag {
 		switch {
 		case src.words[st]:
 		case c.JobCounts && job.words[st]:
-		case genericCVWords[f] || translatedIn(src, st) || sameCurrency(src, f):
+		case genericCVWords[f] || translatedIn(src, st) || sameCurrency(src, f) || inSource[f]:
 			// plain translation of a cited fact's word / section heading
 		case prof.words[st]:
 			add(Flag{FlagProper, SevWarn, w.Text, i18n.L("apply.isNotInTheSource", w.Text)})
-		case translatedIn(prof, st) || sameCurrency(prof, f):
+		case translatedIn(prof, st) || sameCurrency(prof, f) || inProfile[f]:
 			add(Flag{FlagProper, SevWarn, w.Text, i18n.L("apply.isNotInTheSource2", w.Text)})
 		default:
 			add(Flag{FlagProper, SevError, w.Text, i18n.L("apply.flag.unknownName", w.Text)})
@@ -456,13 +478,33 @@ var shortMonths = map[string]int{
 }
 
 // everydayMonths are ordinary words too ("Ocak ve fırın temizliği", "ekim ve
-// hasat"): they are months beside a date, another month or a word of time.
+// hasat"): beside a date, another month or a word of time they are months. In
+// the middle of a sentence a capital is enough for the others ("the March count").
 var (
 	everydayMonths = map[string]int{"ocak": 1, "mart": 3, "march": 3, "nisan": 4, "may": 5, "ekim": 10}
-	beforeMonth    = map[string]bool{"in": true, "since": true, "from": true, "until": true, "till": true, "by": true, "early": true, "late": true, "mid": true, "of": true, "every": true, "last": true, "next": true, "gecen": true, "gelecek": true}
-	afterMonth     = map[string]bool{"ayi": true, "ayin": true, "ayinda": true, "ayindan": true, "ayina": true, "sonu": true, "sonunda": true, "basi": true, "basinda": true, "itibariyla": true}
+	beforeMonth    = map[string]bool{"in": true, "since": true, "from": true, "until": true, "till": true, "by": true, "early": true, "late": true, "mid": true, "of": true, "every": true, "last": true, "next": true, "during": true, "gecen": true, "gelecek": true, "her": true}
+	afterMonth     = map[string]bool{"ayi": true, "ayin": true, "ayinda": true, "ayindan": true, "ayina": true, "aylari": true, "aylarinda": true, "sonu": true, "sonunda": true, "basi": true, "basinda": true, "itibariyla": true}
 	monthJoin      = map[string]bool{"and": true, "or": true, "to": true, "ve": true, "veya": true, "ile": true}
 )
+
+// reMonthEnding: Turkish writes "ekimde" in lower case, without an apostrophe.
+var reMonthEnding = regexp.MustCompile(`^(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:[dt]an|[dt]en|[dt]a|[dt]e)$`)
+
+// monthsStated are the months a source may speak of. It errs on the side of the
+// user: a doubtful word supports the month.
+func monthsStated(s string) map[int]string {
+	out := monthsIn(s)
+	for _, w := range grounding.Tokenize(s) {
+		f := textnorm.Fold(w.Text)
+		if m := reMonthEnding.FindStringSubmatch(f); m != nil {
+			f = m[1]
+		}
+		if m := monthNames[f]; m > 0 {
+			out[m] = w.Text
+		}
+	}
+	return out
+}
 
 // monthWords maps the index of every word that names a month to its number.
 func monthWords(ws []grounding.Word) map[int]int {
@@ -488,7 +530,7 @@ func monthWords(ws []grounding.Word) map[int]int {
 			prev--
 		}
 		if m, ok := everydayMonths[f]; ok {
-			if w.Suffixed || w.Proper && beforeMonth[fold(i-1)] || afterMonth[fold(i+1)] || dated(fold(i-1)) || dated(fold(i+1)) ||
+			if w.Suffixed || w.Proper && !w.SentenceStart && f != "ocak" && f != "ekim" || w.Proper && beforeMonth[fold(i-1)] || afterMonth[fold(i+1)] || dated(fold(i-1)) || dated(fold(i+1)) ||
 				w.Proper && (monthNames[fold(prev)] > 0 || monthNames[fold(next)] > 0) {
 				out[i] = m
 			}

@@ -36,7 +36,7 @@ func StatedBy(p *profile.Profile, now time.Time) Stated {
 				st.years[strconv.FormatFloat(n, 'f', -1, 64)] = true
 			}
 		}
-		for _, n := range []float64{math.Floor(exact * 12), math.Ceil(exact * 12)} {
+		for _, n := range []float64{math.Floor(exact*12) - 1, math.Floor(exact * 12), math.Ceil(exact * 12)} { // with and without the last month
 			if n > 0 {
 				st.months[int(n)] = true
 			}
@@ -66,12 +66,18 @@ var (
 	// "3 yıl 10 ay", "3 years and 10 months"
 	reYearsMonths = regexp.MustCompile(`(?i)([\p{L}\d]+)[ -](?:years?|yrs?|y[ıi]l|sene),?(?: and| ve)? ([\p{L}\d]+)[ -](?:months?|ay|ayl[ıi]k|ayd[ıi]r)(?:[^\p{L}]|$)`)
 	// "3. sınıf öğrencisi", "3rd-year student", "class year 3"
-	reClass = regexp.MustCompile(`(?i)([1-7])(?:\.? ?s[ıi]n[ıi]f\p{L}*|(?:st|nd|rd|th)[ -]year)|(?:class )?year ([1-7])\b`)
+	reClass = regexp.MustCompile(`(?i)([1-7])(?:\.? ?s[ıi]n[ıi]f\p{L}*(?:\s+(\p{L}+))?|(?:st|nd|rd|th)[ -]year)|(?:class )?year ([1-7])\b`)
 )
 
-// count reads one number, written in digits or as a word; the ambiguous words
+// ownClass looks at the word behind "3. sınıf": the pupils one teaches and a hotel
+// are not the own year of study.
+func ownClass(next string) bool {
+	return next == "" || strings.HasPrefix(next, "ogrenci") && !strings.HasPrefix(next, "ogrenciler") || strings.HasPrefix(next, "oku") || strings.HasPrefix(next, "devam")
+}
+
+// Count reads one number, written in digits or as a word; the ambiguous words
 // ("altı") are numbers here, beside a unit.
-func count(s string) int {
+func Count(s string) int {
 	if n, err := strconv.Atoi(s); err == nil {
 		return n
 	}
@@ -86,20 +92,20 @@ func (st Stated) WithoutYears(text string) string {
 		text = withHalves(text)
 	}
 	text = reClass.ReplaceAllStringFunc(text, func(m string) string {
-		if g := reClass.FindStringSubmatch(m); st.class > 0 && g[1]+g[2] == strconv.Itoa(st.class) {
+		if g := reClass.FindStringSubmatch(m); st.class > 0 && g[1]+g[3] == strconv.Itoa(st.class) && ownClass(textnorm.Fold(g[2])) {
 			return " "
 		}
 		return m
 	})
 	text = reYearsMonths.ReplaceAllStringFunc(text, func(m string) string {
 		g := reYearsMonths.FindStringSubmatch(m)
-		if y, mo := count(g[1]), count(g[2]); y > 0 && mo > 0 && mo < 12 && st.months[y*12+mo] {
+		if y, mo := Count(g[1]), Count(g[2]); y > 0 && mo > 0 && mo < 12 && st.months[y*12+mo] {
 			return " "
 		}
 		return m
 	})
 	text = reMonths.ReplaceAllStringFunc(text, func(m string) string {
-		if w, _, _ := strings.Cut(strings.ReplaceAll(m, "-", " "), " "); st.months[count(w)] {
+		if w, _, _ := strings.Cut(strings.ReplaceAll(m, "-", " "), " "); st.months[Count(w)] {
 			return " "
 		}
 		return m

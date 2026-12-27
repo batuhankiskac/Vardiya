@@ -26,24 +26,10 @@ func TestR44SearchArGe(t *testing.T) {
 	}
 }
 
-func TestR44TitlesReadAgain(t *testing.T) {
+func TestR44FeedKeys(t *testing.T) {
 	st := openTest(t)
-	rows := []struct{ title, level, kind, wantLevel, wantKind string }{
-		{"Genel Müdürlük Güvenlik Görevlisi", "director", "full_time", "", "full_time"},
-		{"Junior Product Manager", "manager", "full_time", "", "full_time"},
-		{"Avukat (Stajını Tamamlamış)", "intern", "internship", "", "unknown"},
-		{"Barista (Full Time / Part Time)", "", "part_time", "", "unknown"},
-		{"Satış Müdürü", "manager", "full_time", "manager", "full_time"},
-		{"Stajyer Avukat", "intern", "internship", "intern", "internship"},
-		{"Yarı Zamanlı Kasiyer", "", "part_time", "", "part_time"},
-	}
 	if _, err := st.db.Exec(`INSERT INTO companies(slug, name, ats, board) VALUES ('x-ilan', 'İlan Panosu', 'x-ilan', 'b')`); err != nil {
 		t.Fatal(err)
-	}
-	for i, r := range rows {
-		j := job("Acme", r.title, "Ankara", model.EmploymentType(r.kind), model.RemoteOnsite, string(rune('a'+i)))
-		j.Seniority = r.level
-		r6cUpsert(t, st, j)
 	}
 	feed := job("İlan Panosu", "Garson", "", model.EmploymentFullTime, model.RemoteOnsite, "f1")
 	feed.Source, feed.CompanySlug, feed.CanonicalKey = "x-ilan", "x-ilan", "ilan panosu|garson|"
@@ -54,12 +40,6 @@ func TestR44TitlesReadAgain(t *testing.T) {
 	}
 	if err := st.migrate(ctx); err != nil {
 		t.Fatal(err)
-	}
-	for _, r := range rows {
-		var level, kind string
-		if err := st.db.QueryRow(`SELECT seniority, employment_type FROM jobs WHERE title = ?`, r.title).Scan(&level, &kind); err != nil || level != r.wantLevel || kind != r.wantKind {
-			t.Errorf("%s: %q %q, want %q %q (%v)", r.title, level, kind, r.wantLevel, r.wantKind, err)
-		}
 	}
 	var key string
 	var n int

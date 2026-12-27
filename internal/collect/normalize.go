@@ -152,12 +152,13 @@ var (
 
 // reNoInternship: a lawyer who has finished the training, and whoever runs a
 // programme for interns or beginners.
-var reNoInternship = regexp.MustCompile(`\bstajini (tamamla|bitir|yap)\w*|\b(staj|intern|interns|internships?|apprenticeships?|early[ -]careers?|graduate)( program\w*)? (koordinator|sorumlu|uzman|coordinator|manager|specialist|recruiter)\w*`)
+var reNoInternship = regexp.MustCompile(`\bstaj(i|ini)? ?(tamamlamis|tamamlayan|tamamlanmis|bitirmis|bitiren|bitmis|yapmis)\b|\b(staj|intern|interns|internships?|apprenticeships?|early[ -]careers?|graduate)( program\w*)? (koordinator|sorumlu|uzman|coordinator|manager|specialist|recruiter)\w*`)
 
-// reCoOpTerm: "co-op" as a term of work during one's studies.
-var reCoOpTerm = regexp.MustCompile(`\w (co-op|\(co-op\))|\b(engineer(ing)?|developer|scientist|analyst|designer|student|spring|summer|fall|autumn|winter|semester|months?|20\d\d)\b`)
+// reCoOpShop: the British shops and bank of that name, not a term of work during
+// one's studies ("Accounting, Co-op").
+var reCoOpShop = regexp.MustCompile(`\bco-op (bank|food\w*|funeral\w*|insurance|stores?|shops?|supermarket|retail|group|team)\b|\b(team member|team leader|store|shop|cashier|customer|driver|supervisor|stocker|clerk|baker|butcher)\b.*\bco-op`)
 
-var reFullTime = regexp.MustCompile(`\b(full[ -]?time|tam zamanli|tam sureli|tam ?(/|-|veya|ya da) ?(yari|yarim|kismi))\b`)
+var reFullTime = regexp.MustCompile(`\b(full[ -]?time|tam zamanli|tam sureli|tam ?(/|-|veya|ya da) ?(yari|yarim|kismi)|full ?(/|-|or|and|&) ?part[ -]?time|(yari|yarim|kismi) ?(/|-|veya|ya da) ?tam)\b`)
 
 // ClassifyEmployment decides the employment type. Title keywords win for the
 // early-career types (an "Intern" posting is often labelled "Full-time" by
@@ -166,10 +167,10 @@ var reFullTime = regexp.MustCompile(`\b(full[ -]?time|tam zamanli|tam sureli|tam
 func ClassifyEmployment(title string, hint model.EmploymentType) model.EmploymentType {
 	t := reNoInternship.ReplaceAllString(textnorm.Fold(title), " ")
 	labelled := hint != "" && hint != model.EmploymentUnknown && hint != model.EmploymentInternship
-	if labelled && !reCoOpTerm.MatchString(t) {
+	if labelled && reCoOpShop.MatchString(t) {
 		t = strings.ReplaceAll(t, "co-op", " ") // the shops of the Co-op
 	}
-	either := rePartTime.MatchString(t) && reFullTime.MatchString(t) // the applicant chooses
+	either := reFullTime.MatchString(t) && (rePartTime.MatchString(t) || strings.Contains(t, "part")) // the applicant chooses
 	if either && hint == model.EmploymentPartTime {
 		hint = model.EmploymentUnknown
 	}
@@ -203,7 +204,7 @@ var reSeniority = []struct {
 	// "Yönetici Adayı" is a beginner; "Junior / Senior" is either.
 	{regexp.MustCompile(`\b(mudur|direktor|yonetici|baskan|ceo|cfo|cto|coo)\w*('\w+)? (asistan|sekreter|sofor)\w*|\b(director|manager|principal|ceo|cfo|cto|coo)('?s)? (assistant|secretary|driver)\b|\b(assistant|secretary|driver) to (the )?|^(junior|jr)\b\.? ?(/|-|to|or|and|&) ?(senior|sr)\b`), ""},
 	// The level in front is that of the job: "Junior Product Manager".
-	{regexp.MustCompile(`^(junior|jr|entry[ -]level)\b|^associate (product|project|account|program|programme|marketing|brand|category) manager\b`), "junior"},
+	{regexp.MustCompile(`^(junior|jr|entry[ -]level)\b|^associate (product|project|account|program|programme|marketing|brand|category) manager\b|\((junior|jr)\)|[-–,] ?(junior|jr)$`), "junior"},
 	{regexp.MustCompile(`\b(yonetici asistan\w*|executive assistant|genel mudur asistan\w*|personal assistant|(yonetici|mudur|sef)\w* aday\w*)\b`), ""},
 	// Values are the closed set intern|junior|mid|senior|lead|manager|director
 	// (contract.SeniorityLevels). Staff/principal

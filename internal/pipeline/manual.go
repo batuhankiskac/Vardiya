@@ -198,7 +198,7 @@ func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, f
 	}
 	page.Source, page.CompanySlug, page.SourceID, page.CanonicalKey = j.Source, j.CompanySlug, j.SourceID, j.CanonicalKey
 	page.URL, page.ApplyURL = j.URL, j.ApplyURL
-	if !strings.Contains(" "+postingTitle(page.Title)+" ", " "+postingTitle(j.Title)+" ") && j.Title != "" {
+	if !fromLD && !shareWord(page.Title, j.Title) {
 		return id, nil
 	}
 	if !fromLD && j.Title != "" {
@@ -215,6 +215,22 @@ func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, f
 	}
 	_, _, err = p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{page})
 	return id, err
+}
+
+// shareWord reports titles that may be of one job: alert mails shorten a title or
+// add the city, but "Join LinkedIn" has nothing of "Hemşire - Ankara".
+func shareWord(a, b string) bool {
+	stems := func(s string) []string {
+		var out []string
+		for _, w := range strings.Fields(textnorm.Key(s)) {
+			if r := []rune(w); len(r) >= 3 {
+				out = append(out, string(r[:min(5, len(r))]))
+			}
+		}
+		return out
+	}
+	as, bs := stems(a), stems(b)
+	return len(as) == 0 || len(bs) == 0 || slices.ContainsFunc(as, func(w string) bool { return slices.Contains(bs, w) })
 }
 
 // visitParams say where a visitor came from, not which page is shown.
@@ -303,7 +319,7 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 		}
 	}
 	if best >= 0 {
-		if h1 != "" && otherPosting(jps[best].ApplyURL, pageURL) {
+		if h1 != "" && !leadsTitle(meta.H1, jps[best].Title) && otherPosting(jps[best].ApplyURL, pageURL) {
 			return nil // "Nurse" of before, on the page of the "Senior Nurse"
 		}
 		return &jps[best]
@@ -319,6 +335,14 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 	}
 	return &jps[0]
 }
+
+// leadsTitle: "Nurse - Ankara" and "Nurse | Acme" are the posting "Nurse".
+func leadsTitle(h1, title string) bool {
+	first := strings.TrimSpace(titleParts.Split(h1, 2)[0])
+	return postingTitle(first) == postingTitle(title)
+}
+
+var titleParts = regexp.MustCompile(`\s[-–—]\s|[|,·]`)
 
 // otherPosting reports an address on the same site that names another posting
 // than the page's: by another number, or by another name in the same place.

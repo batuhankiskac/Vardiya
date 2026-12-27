@@ -271,6 +271,11 @@ func main() {
 		} else if n > 0 {
 			log.Printf("feed duplicate cleanup: merged %d jobs", n)
 		}
+		if n, err := collect.ReadTitlesAgainOnce(context.Background(), st); err != nil {
+			log.Printf("reading titles again: %v", err)
+		} else if n > 0 {
+			log.Printf("reading titles again: corrected %d jobs", n)
+		}
 		scanQuality()
 	}()
 

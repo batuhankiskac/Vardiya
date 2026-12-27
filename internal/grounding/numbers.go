@@ -7,6 +7,7 @@ package grounding
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -44,15 +45,25 @@ var (
 // wordNumbers reads number words, compounds included ("yirmi beş",
 // "twenty-five", "iki yüz"). weak holds single words that may not be numbers.
 func wordNumbers(s string) (claims, weak []Number) {
-	type part struct{ raw, fold string } // raw is empty in the rest of a joined word
+	type part struct {
+		raw, fold string // raw is empty in the rest of a joined word
+		sure      bool   // a weak word that is a number here
+	}
 	var ws []part
-	for _, w := range Tokenize(s) {
+	toks := Tokenize(s)
+	for k, w := range toks {
 		f := textnorm.Fold(w.Text)
+		// "Yüzden fazla", "bini aşkın", but not "bu yüzden fazla mesai".
+		if m := reWeakEnding.FindStringSubmatch(f); m != nil && k+1 < len(toks) && overWords[textnorm.Fold(toks[k+1].Text)] &&
+			(k == 0 || !slices.Contains([]string{"bu", "o", "su"}, textnorm.Fold(toks[k-1].Text))) {
+			ws = append(ws, part{w.Text, m[1], true})
+			continue
+		}
 		for i, p := range turkishNumber(f) {
 			if i == 0 {
-				ws = append(ws, part{w.Text, p})
+				ws = append(ws, part{w.Text, p, false})
 			} else {
-				ws = append(ws, part{"", p})
+				ws = append(ws, part{"", p, false})
 			}
 		}
 	}
@@ -120,7 +131,7 @@ func wordNumbers(s string) (claims, weak []Number) {
 		}
 		// "on bin locations" is English unless the text shows otherwise.
 		onBin := j == i+2 && fold(i) == "on" && fold(i+1) == "bin" && !strings.ContainsAny(s, turkishLetters)
-		if !percent && (onBin || j == i+1 && weakNumbers[fold(i)]) {
+		if !percent && !ws[i].sure && (onBin || j == i+1 && weakNumbers[fold(i)]) {
 			weak = append(weak, n)
 		} else {
 			claims = append(claims, n)
@@ -173,6 +184,11 @@ func turkishNumber(w string) []string {
 	}
 	return []string{w}
 }
+
+var (
+	reWeakEnding = regexp.MustCompile(`^(uc|alti|yedi|on|yuz|bin)(?:[dt][ae]n|y?[iu])$`)
+	overWords    = map[string]bool{"fazla": true, "cok": true, "askin": true, "az": true}
+)
 
 const turkishLetters = "çğışöüİÇĞŞÖÜ"
 
@@ -356,7 +372,7 @@ func digitNumbers(s string) (out []Number, rest string) {
 var (
 	reSpacedThousands = regexp.MustCompile(`(?:^[1-9]|[\s(₺$€£][1-9])\d{0,2}(?:[ \x{00A0}\x{2009}\x{202F}]\d{3})+(?:[^\d]|$)`)
 	reSpaces          = regexp.MustCompile(`[ \x{00A0}\x{2009}\x{202F}]`)
-	reHalf            = regexp.MustCompile(`(?i)(^|[^\p{L}\d])(\d+|\p{L}+)(?:\s+bu[çc]uk|(\s+|-)and(?:\s+|-)a(?:\s+|-)half)([^\p{L}]|$)`)
+	reHalf            = regexp.MustCompile(`(?i)(^|[^\p{L}\d])(?:(on|yirmi|otuz|k[ıi]rk|elli|altm[ıi][şs]|yetmi[şs]|seksen|doksan|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\s-]+)?(\d+|\p{L}+)(?:\s+bu[çc]uk|(\s+|-)and(?:\s+|-)a(?:\s+|-)half)([^\p{L}]|$)`)
 	reHalfMillion     = regexp.MustCompile(`(?i)(^|[^\p{L}])(?:yar[ıi]m\s+(milyon|milyar)|half\s+an?\s+(million|billion))`)
 )
 
@@ -365,13 +381,19 @@ func withHalves(s string) string {
 	s = reHalfMillion.ReplaceAllString(s, "${1}0.5 $2$3")
 	return reHalf.ReplaceAllStringFunc(s, func(m string) string {
 		g := reHalf.FindStringSubmatch(m)
-		n, err := strconv.Atoi(g[2])
+		n, err := strconv.Atoi(g[3])
 		if err != nil {
-			if n = numberWords[textnorm.Fold(g[2])]; n == 0 || n > 100 {
+			if n = numberWords[textnorm.Fold(g[3])]; n == 0 || n > 100 {
 				return m
 			}
 		}
-		return g[1] + strconv.Itoa(n) + ".5" + g[4]
+		if g[2] != "" { // "on iki buçuk"
+			if n >= 10 {
+				return m
+			}
+			n += numberWords[textnorm.Fold(g[2])]
+		}
+		return g[1] + strconv.Itoa(n) + ".5" + g[len(g)-1]
 	})
 }
 

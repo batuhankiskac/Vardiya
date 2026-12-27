@@ -1,6 +1,12 @@
 package apply
 
-import "github.com/batuhankiskac/vardiya/internal/textnorm"
+import (
+	"slices"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/grounding"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
+)
 
 // termPairs is a small EN<->TR dictionary of words that appear capitalised in
 // CVs and letters (job titles, degrees, fields, section headings). The proper-
@@ -49,15 +55,10 @@ var termPairs = [][2]string{
 	{"municipality", "belediye"}, {"ministry", "bakanlik"}, {"public", "kamu"}, {"social", "sosyal"}, {"worker", "calisan"},
 	{"apprentice", "cirak"}, {"apprenticeship", "ciraklik"}, {"seasonal", "sezonluk"}, {"self", "serbest"}, {"licence", "ehliyet"},
 	{"license", "ehliyet"}, {"licence", "lisans"}, {"certificate", "sertifika"}, {"safety", "guvenlik"}, {"occupational", "is"},
-	// countries and regions
-	{"germany", "almanya"}, {"france", "fransa"}, {"netherlands", "hollanda"}, {"holland", "hollanda"}, {"england", "ingiltere"}, {"uk", "ingiltere"},
-	{"britain", "ingiltere"}, {"kingdom", "krallik"}, {"united", "birlesik"}, {"united", "amerika"}, {"united", "abd"}, {"states", "amerika"}, {"states", "abd"}, {"usa", "abd"}, {"us", "abd"}, {"america", "amerika"},
-	{"united", "ingiltere"}, {"kingdom", "ingiltere"}, {"italy", "italya"}, {"spain", "ispanya"}, {"greece", "yunanistan"}, {"russia", "rusya"}, {"ukraine", "ukrayna"},
-	{"poland", "polonya"}, {"austria", "avusturya"}, {"switzerland", "isvicre"}, {"belgium", "belcika"}, {"sweden", "isvec"}, {"norway", "norvec"},
-	{"denmark", "danimarka"}, {"finland", "finlandiya"}, {"romania", "romanya"}, {"bulgaria", "bulgaristan"}, {"georgia", "gurcistan"}, {"iraq", "irak"},
-	{"syria", "suriye"}, {"egypt", "misir"}, {"china", "cin"}, {"japan", "japonya"}, {"india", "hindistan"}, {"cyprus", "kibris"}, {"qatar", "katar"},
-	{"saudi", "suudi"}, {"arabia", "arabistan"}, {"emirates", "emirlik"}, {"uae", "bae"}, {"europe", "avrupa"}, {"european", "avrupa"}, {"asia", "asya"},
-	{"africa", "afrika"}, {"middle", "orta"}, {"east", "dogu"}, {"balkans", "balkan"}, {"eu", "ab"},
+	// regions and cities; countries are in countryForms
+	{"europe", "avrupa"}, {"european", "avrupa"}, {"eu", "ab"}, {"eu", "avrupa"}, {"union", "birligi"}, {"asia", "asya"}, {"africa", "afrika"},
+	{"middle", "orta"}, {"east", "dogu"}, {"balkans", "balkan"}, {"london", "londra"}, {"munich", "munih"}, {"vienna", "viyana"}, {"athens", "atina"},
+	{"rome", "roma"}, {"moscow", "moskova"}, {"brussels", "bruksel"}, {"geneva", "cenevre"}, {"cairo", "kahire"}, {"baku", "baku"},
 }
 
 // genericCVWords are capitalised words that only name a section or degree and
@@ -91,4 +92,45 @@ func translatedIn(h *hay, st string) bool {
 		}
 	}
 	return false
+}
+
+// countryForms are the folded names of one country in both languages.
+var countryForms = [][]string{
+	{"germany", "almanya"}, {"france", "fransa"}, {"netherlands", "holland", "hollanda"}, {"italy", "italya"}, {"spain", "ispanya"}, {"portugal", "portekiz"},
+	{"united kingdom", "great britain", "britain", "england", "uk", "gb", "ingiltere", "birlesik krallik"}, {"scotland", "iskocya"}, {"ireland", "irlanda"},
+	{"united states of america", "united states", "america", "usa", "us", "abd", "amerika birlesik devletleri", "amerika"}, {"canada", "kanada"}, {"mexico", "meksika"},
+	{"brazil", "brezilya"}, {"argentina", "arjantin"}, {"greece", "yunanistan"}, {"russia", "rusya"}, {"ukraine", "ukrayna"}, {"poland", "polonya"},
+	{"austria", "avusturya"}, {"switzerland", "isvicre"}, {"belgium", "belcika"}, {"sweden", "isvec"}, {"norway", "norvec"}, {"denmark", "danimarka"},
+	{"finland", "finlandiya"}, {"romania", "romanya"}, {"bulgaria", "bulgaristan"}, {"hungary", "macaristan"}, {"czech republic", "czechia", "cekya", "cek cumhuriyeti"},
+	{"serbia", "sirbistan"}, {"croatia", "hirvatistan"}, {"bosnia", "bosna"}, {"albania", "arnavutluk"}, {"macedonia", "makedonya"}, {"georgia", "gurcistan"},
+	{"azerbaijan", "azerbaycan"}, {"armenia", "ermenistan"}, {"kazakhstan", "kazakistan"}, {"uzbekistan", "ozbekistan"}, {"turkmenistan"}, {"iraq", "irak"}, {"iran"},
+	{"syria", "suriye"}, {"lebanon", "lubnan"}, {"jordan", "urdun"}, {"israel", "israil"}, {"egypt", "misir"}, {"libya"}, {"algeria", "cezayir"}, {"morocco", "fas"},
+	{"tunisia", "tunus"}, {"saudi arabia", "suudi arabistan"}, {"united arab emirates", "uae", "birlesik arap emirlikleri", "bae"}, {"qatar", "katar"}, {"kuwait", "kuveyt"},
+	{"china", "cin"}, {"japan", "japonya"}, {"south korea", "korea", "guney kore", "kore"}, {"india", "hindistan"}, {"pakistan"}, {"afghanistan", "afganistan"},
+	{"cyprus", "kibris"}, {"australia", "avustralya"}, {"south africa", "guney afrika"}, {"nigeria", "nijerya"},
+}
+
+// countryWords are the words of text that name a country h names too.
+func countryWords(text string, h *hay) map[string]bool {
+	out := map[string]bool{}
+	folded := textnorm.Fold(text)
+	names := func(s, name string) bool {
+		if len(name) < 5 { // "us" and "fas" stand alone
+			return len(grounding.TermSpans(s, name)) > 0
+		}
+		return hasKeyword(s, []string{name})
+	}
+	for _, forms := range countryForms {
+		if !slices.ContainsFunc(forms, func(f string) bool { return names(h.folded, f) }) {
+			continue
+		}
+		for _, f := range forms {
+			if names(folded, f) {
+				for _, w := range strings.Fields(f) {
+					out[w] = true
+				}
+			}
+		}
+	}
+	return out
 }
