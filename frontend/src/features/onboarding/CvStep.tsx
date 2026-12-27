@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Check, FileUp, Loader2 } from "lucide-react";
 import { ProfileService, SettingsService, profile } from "../../lib/api";
 import { Button } from "../../components/ui/button";
@@ -30,15 +30,16 @@ const MAX_CV_BYTES = 15 * 1024 * 1024;
  * quality provider proposes profile facts with verbatim quotes, and one click
  * accepts them. Without a provider the step first offers a compact setup.
  */
-export function CvStep({ setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
+export function CvStep({ draft, setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { /** Pasted text, kept while the user goes back a step. */ draft: MutableRefObject<string>; setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
   const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
   const [exists, setExists] = useState(false);
   const [phase, setPhase] = useState<"idle" | "reading" | "analysing" | "review">("idle");
   const [fileName, setFileName] = useState("");
-  const [text, setText] = useState("");
-  const [showPaste, setShowPaste] = useState(false);
+  const [text, setText] = useState(draft.current);
+  useEffect(() => void (draft.current = text), [draft, text]);
+  const [showPaste, setShowPaste] = useState(!!draft.current);
   const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
   const [prop, setProp] = useState<profile.ImportProposal | null>(null);

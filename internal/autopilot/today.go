@@ -220,7 +220,7 @@ func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, sta
 		return t, err
 	}
 	var local []match.LocalMatch
-	t.Unscored, t.UnscoredEligible, local, err = match.Unscored(ctx, st, prof, status.Threshold, now)
+	t.Unscored, t.UnscoredEligible, local, err = match.Unscored(ctx, st, prof, status.Threshold, status.NoProvider, now)
 	fresh := model.FormatTime(now.Add(-sinceWindow))
 	for _, m := range local {
 		if m.Job.FirstSeenAt < since {

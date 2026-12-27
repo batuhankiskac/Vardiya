@@ -29,7 +29,7 @@ func TestBughuntR38DPrefilteredJobsHaveNoScore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, total, err := st.UnscoredIDs(ctx, 10)
+	got, total, err := st.UnscoredIDs(ctx, false, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

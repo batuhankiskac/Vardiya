@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/grounding"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -29,7 +30,7 @@ import (
 // builtinTech are technology names the validator recognises even when the
 // profile does not mention them: an invented "Kubernetes" must be caught
 // precisely because the profile lacks it. Matching is on folded text with
-// word boundaries. Names in ambiguousTech are also ordinary words or single
+// word boundaries. Names in grounding.AmbiguousNames are also ordinary words or single
 // letters, so they only count when written with exactly this casing.
 var builtinTech = []string{
 	// languages
@@ -121,17 +122,6 @@ var professionalSynonyms = [][]string{
 	{"Sürücü belgesi", "Ehliyet", "Driving licence", "Driver's license", "Driving license"},
 }
 
-// ambiguousTech (folded) need an upper-case first letter to count.
-var ambiguousTech = map[string]bool{"go": true, "c": true, "r": true, "rust": true, "ruby": true, "swift": true, "dart": true, "spark": true,
-	"express": true, "spring": true, "unity": true, "oracle": true, "zig": true, "gin": true, "helm": true, "sentry": true, "assembly": true, "node": true, "elastic": true,
-	// professional pack: also ordinary words
-	"word": true, "logo": true, "mikro": true, "lean": true, "outlook": true, "canva": true}
-
-// everydayTech (folded) are ordinary words when a text writes them in lower
-// case ("the rest of the team"); a source may still name the tool that way.
-var everydayTech = map[string]bool{"rest": true, "react": true, "excel": true, "flask": true, "jest": true, "rails": true, "bootstrap": true,
-	"electron": true, "illustrator": true}
-
 // techOnlyAmbiguous are the ambiguous tech-pack names that are skipped when
 // the profile is not technical (their professional-pack homonyms such as
 // "Word" or "Logo" stay).
@@ -140,7 +130,7 @@ func techOnlyAmbiguous(folded string) bool {
 	case "word", "logo", "mikro", "lean", "outlook", "canva":
 		return false
 	}
-	return ambiguousTech[folded]
+	return grounding.AmbiguousNames[folded]
 }
 
 // techPack reports whether the tech pack's ambiguous names apply: the

@@ -350,6 +350,32 @@ func (s *Store) KeptJob(ctx context.Context, id int64) (int64, error) {
 	return id, err
 }
 
+// Posting is where a source has seen a job.
+type Posting struct {
+	JobID                int64
+	Title, URL, ApplyURL string
+}
+
+// PostingsByURL returns the collected postings (not those added by hand) whose
+// address or application link contains part (host and path of a page).
+func (s *Store) PostingsByURL(ctx context.Context, part string) ([]Posting, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT s.job_id, j.title, s.url, s.apply_url FROM job_sources s JOIN jobs j ON j.id = s.job_id
+		WHERE s.source <> 'manual' AND (instr(s.url, ?1) > 0 OR instr(s.apply_url, ?1) > 0) LIMIT 500`, part)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Posting
+	for rows.Next() {
+		var p Posting
+		if err := rows.Scan(&p.JobID, &p.Title, &p.URL, &p.ApplyURL); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 // JobIDBySource finds the job a posting (source + source id) belongs to.
 func (s *Store) JobIDBySource(ctx context.Context, source, sourceID string) (int64, bool, error) {
 	var id int64

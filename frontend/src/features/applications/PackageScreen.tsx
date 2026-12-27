@@ -280,9 +280,24 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   );
 
   // No package yet: offer to create one.
+  const noProvider = status?.hasProvider === false;
+  const typstNotice = status && !status.typstOk && (
+    <div className="selectable border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
+      <TypstInstall
+        status={status}
+        onStatus={(s) => {
+          setStatus(s);
+          setError("");
+          setVisit((n) => n + 1); // renders the preview again
+        }}
+      />
+      <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={onOpenSettings}>
+        {t("applications.pkg.fixInSettings")}
+      </button>
+    </div>
+  );
+
   if (view === null || (view === undefined && error)) {
-    const noProvider = status?.hasProvider === false;
-    const typstMissing = status && !status.typstOk;
     return (
       <div className="flex min-w-0 flex-1 flex-col">
         {header}
@@ -300,14 +315,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
                 </button>
               </div>
             )}
-            {typstMissing && (
-              <div className="selectable border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
-                <TypstInstall status={status!} onStatus={setStatus} />
-                <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={onOpenSettings}>
-                  {t("applications.pkg.fixInSettings")}
-                </button>
-              </div>
-            )}
+            {typstNotice}
             <div className="flex items-end gap-3">
               <label className="flex flex-col gap-1">
                 <span className="text-[12px] text-muted">{t("applications.pkg.language")}</span>
@@ -403,8 +411,9 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
           </span>
         )}
       </div>
-      {(error || msg || view.stale) && (
+      {(error || msg || view.stale || typstNotice) && (
         <div className="shrink-0 space-y-1 px-6 pt-2 text-[13px]">
+          {typstNotice}
           {error && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-risk">{error}</div>}
           {msg && <div className="selectable border-l-2 border-lacivert bg-accent-soft px-3 py-1.5">{msg}</div>}
           {view.stale && <div className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-warning">{t("applications.pkg.staleHint")}</div>}
@@ -415,10 +424,10 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
           <CvTab key={"cv" + epochs.cv} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} visit={visit} onRegenerate={() => track(ApplyService.Regenerate(jobId, "cv", ""), "cv")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "letter" ? "flex" : "hidden")}>
-          <LetterTab key={"l" + epochs.letter} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
+          <LetterTab noProvider={noProvider} key={"l" + epochs.letter} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={(n) => track(ApplyService.Regenerate(jobId, "letter", n), "letter")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "answers" ? "flex" : "hidden")}>
-          <AnswersTab key={"a" + epochs.answers} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
+          <AnswersTab noProvider={noProvider} key={"a" + epochs.answers} pending={pendingSaves} jobId={jobId} view={view} onView={adopt} busy={busy} onRegenerate={() => track(ApplyService.Regenerate(jobId, "answers", ""), "answers")} />
         </div>
         <div className={cn("min-h-0 min-w-0 flex-1", tab === "keywords" ? "flex" : "hidden")}>
           <KeywordsTab view={view} />

@@ -54,6 +54,7 @@ export default {
     bonus: "artı",
   },
   letter: {
+    noProvider: "Bağlı bir yapay zekâ yok: mektubu aşağıya kendin yaz. Taslak için Ayarlar'dan bir sağlayıcı bağla.",
     title: "Ön yazı",
     editsLost: "Yazdığın metin silinir.",
     rewrite: "Yeniden yaz",

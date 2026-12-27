@@ -65,6 +65,15 @@ func LocalCV(p *profile.Profile, j model.Job) (Selection, []Bullet) {
 
 	sel := NormalizeSelection(p, picked, postingSkills(p, j))
 	keepBareExperience(p, &sel)
+	// The editor lists bullets only, so what has none could not be added there.
+	for _, pr := range p.Projects {
+		if len(pr.Bullets) == 0 {
+			sel.FactIDs = append(sel.FactIDs, pr.ID)
+		}
+	}
+	for _, c := range p.Certifications {
+		sel.FactIDs = append(sel.FactIDs, c.ID)
+	}
 	bullets := []Bullet{}
 	for _, id := range sel.FactIDs {
 		if f, ok := idx[id]; ok && !f.IsItem {

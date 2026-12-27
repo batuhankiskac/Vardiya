@@ -22,10 +22,18 @@ export function TypstInstall({ status, onStatus }: { status: ApplyStatus; onStat
       .finally(() => setBusy(false));
   };
 
-  const manual = <p className="selectable">{status.typstError || status.installHint}</p>;
-  if (!status.canInstall) return manual;
+  // A path the user typed gets its answer in the open, not under "by hand".
+  const wrongPath = status.customPath ? status.typstError : "";
+  const manual = <p className="selectable">{(!wrongPath && status.typstError) || status.installHint}</p>;
+  const pathError = wrongPath && (
+    <p role="alert" className="selectable text-warning">
+      {wrongPath}
+    </p>
+  );
+  if (!status.canInstall) return pathError || manual;
   return (
     <div className="space-y-2">
+      {pathError}
       <p>{t("components.typstInstall.intro")}</p>
       <Button size="sm" variant="primary" disabled={busy} onClick={install}>
         {busy ? t("components.typstInstall.busy") : t("components.typstInstall.button", { size: status.installSizeMB })}

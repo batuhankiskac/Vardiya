@@ -15,6 +15,8 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: () => void;
   busy: boolean;
+  /** Without one the bank and the profile fill the answers and written text stays. */
+  noProvider: boolean;
   /** See LetterTab. */
   pending: MutableRefObject<Map<string, () => Promise<unknown>>>;
 }
@@ -27,7 +29,7 @@ const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
   empty: ["applications.answers.srcEmpty", "neutral"],
 };
 
-export function AnswersTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
+export function AnswersTab({ jobId, view, onView, onRegenerate, busy, noProvider, pending }: Props) {
   const t = useT();
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries((view.answers ?? []).map((a) => [a.key, a.text])));
   const { saving, error, dirty } = useDebouncedSave<apply.View, Record<string, string>>({
@@ -53,7 +55,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy, pending }:
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
           <CopyButton text={allText} label={t("applications.answers.copyAll")} />
-          <ConfirmButton needsConfirm={anyUser} disabled={busy} warn={t("applications.shared.editsLost")} onConfirm={onRegenerate}>
+          <ConfirmButton needsConfirm={anyUser && !noProvider} disabled={busy} warn={t("applications.shared.editsLost")} onConfirm={onRegenerate}>
             <RotateCcw size={12} />
             {t("applications.answers.regen")}
           </ConfirmButton>

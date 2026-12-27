@@ -52,7 +52,7 @@ func TestBughuntR16BStaleBannerCountsMergedCopy(t *testing.T) {
 	for _, id := range all { // what "Match again" does with the widest filter
 		st.SaveMatch(ctx, id, MatchRecord{Status: model.MatchPrefiltered, Profile: "v2", At: "2026-12-20T12:00:00Z"})
 	}
-	if _, stale, err := st.MatchCounts(ctx); err != nil || stale != 0 {
+	if _, stale, err := st.MatchCounts(ctx, true); err != nil || stale != 0 {
 		t.Fatalf("stale = %d after matching every visible job again (err %v)", stale, err)
 	}
 }

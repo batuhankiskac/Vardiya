@@ -2,6 +2,7 @@ package webfetch
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/net/idna"
 )
 
 // dialGuard is the dial-time half of the SSRF defense. The URL validator
@@ -78,7 +81,9 @@ func (g *dialGuard) checkTarget(ctx context.Context, host string) error {
 	defer cancel()
 	ips, err := g.lookup(lctx, host)
 	if err != nil || len(ips) == 0 {
-		if ctx.Err() == nil {
+		// A name server that is busy says nothing about the host: ask again next time.
+		var de *net.DNSError
+		if ctx.Err() == nil && !(errors.As(err, &de) && de.IsTemporary && !de.IsTimeout) {
 			g.unresolved.Store(host, true)
 		}
 		return ctx.Err()
@@ -97,7 +102,11 @@ func dialAddr(u *url.URL) string {
 	if port == "" {
 		port = map[string]string{"http": "80", "https": "443", "socks5": "1080", "socks5h": "1080"}[u.Scheme]
 	}
-	return net.JoinHostPort(u.Hostname(), port)
+	host := u.Hostname()
+	if a, err := idna.Lookup.ToASCII(host); err == nil { // as net/http does before it dials
+		host = a
+	}
+	return net.JoinHostPort(host, port)
 }
 
 // DialContext is the http.Transport DialContext hook: it validates every

@@ -53,7 +53,7 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
           <span className="selectable">{error}</span>
         </div>
       )}
-      {!r && !error && <p className="mt-2 text-[13px] text-muted">{t("inbox.matchPanel.notMatched")}</p>}
+      {(!r || (job.matchStatus === "" && !(r.local > 0))) && !error && <p className="mt-2 text-[13px] text-muted">{t("inbox.matchPanel.notMatched")}</p>}
       {r && (
         <div className="mt-2.5 space-y-3">
           {ranked && r.verdict && <p className="selectable max-w-[72ch] text-[15px] leading-[1.55]">{r.verdict}</p>}
@@ -115,7 +115,7 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
               </div>
             </div>
           )}
-          {job.matchStatus === "prefiltered" && r.local > 0 && (
+          {(job.matchStatus === "prefiltered" || job.matchStatus === "") && r.local > 0 && (
             <div className="space-y-1 text-[13px]">
               <p className="max-w-[72ch] text-muted">{t("inbox.matchPanel.approxHint", { score: r.local })}</p>
               {(r.localSkills ?? []).length > 0 && (

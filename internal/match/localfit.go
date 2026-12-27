@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
+	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -38,11 +39,6 @@ type localFitter struct {
 	skills []localSkill
 }
 
-type localSkill struct {
-	name  string
-	forms [][]string // tokens of the name and of every alias
-}
-
 func newLocalFitter(p *profile.Profile) *localFitter {
 	f := &localFitter{fields: map[string]bool{}}
 	wanted := p.Preferences.TargetRoles
@@ -59,24 +55,18 @@ func newLocalFitter(p *profile.Profile) *localFitter {
 			f.titles = append(f.titles, t)
 		}
 	}
-	add := func(name string, others ...string) {
-		s := localSkill{name: name}
-		for _, form := range append([]string{name}, others...) {
-			if t := Tokens(form); len(t) > 0 {
-				s.forms = append(s.forms, t)
-			}
-		}
-		if len(s.forms) > 0 {
-			f.skills = append(f.skills, s)
+	add := func(sk localSkill, ok bool) {
+		if ok {
+			f.skills = append(f.skills, sk)
 		}
 	}
 	for _, g := range p.Skills {
 		for _, s := range g.Items {
-			add(s.Name, append([]string{s.NameEN, s.NameTR}, s.Aliases...)...)
+			add(newLocalSkill(s.Name, append([]string{s.NameEN, s.NameTR}, s.Aliases...)...))
 		}
 	}
 	for _, l := range p.Licences {
-		add(l.Name, l.NameEN)
+		add(licenceSkill(l))
 	}
 	return f
 }
@@ -99,12 +89,10 @@ func (f *localFitter) fit(j model.Job) (int, []string) {
 	}
 	score += int(best*localTitlePoints + 0.5)
 
-	text := tokenSet(strings.Join([]string{j.Title, j.Summary, strings.Join(j.SkillsRequired, " "), strings.Join(j.SkillsNice, " "), contract.Clip(j.DescriptionText, 6000)}, " "))
+	text := newSkillText(strings.Join([]string{j.Title, j.Summary, strings.Join(j.SkillsRequired, " "), strings.Join(j.SkillsNice, " "), contract.Clip(j.DescriptionText, 6000)}, " \n "), j.Language)
 	found := []string{}
 	for _, s := range f.skills {
-		if slices.ContainsFunc(s.forms, func(form []string) bool {
-			return !slices.ContainsFunc(form, func(w string) bool { return !text[w] })
-		}) && !slices.Contains(found, s.name) {
+		if text.mentions(s) && !slices.Contains(found, s.name) {
 			found = append(found, s.name)
 		}
 	}
@@ -117,6 +105,11 @@ func tokenSet(s string) map[string]bool {
 		m[w] = true
 	}
 	return m
+}
+
+// HasProvider reports whether a run could ask a provider for scores.
+func (e *Engine) HasProvider(ctx context.Context) bool {
+	return llm.HasRoute(ctx, e.LLM, LoadSettings(ctx, e.Store).RerankClass)
 }
 
 // LocalMatch is an unscored job with its approximate fit.
@@ -141,9 +134,10 @@ func localMatches(p *profile.Profile, rows []store.MatchRow, threshold int) []Lo
 
 // Unscored looks at the open, untriaged jobs without a provider score: how many
 // there are, how many of the newest pass the hard filters, and which of those
-// reach threshold by their approximate fit. It never calls a provider.
-func Unscored(ctx context.Context, st *store.Store, prof *profile.Profile, threshold int, now time.Time) (total, eligible int, local []LocalMatch, err error) {
-	total, rows, err := unscoredRows(ctx, st, prof, now)
+// reach threshold by their approximate fit. textless also takes tried jobs without
+// a text, which only a provider cannot score. It never calls a provider.
+func Unscored(ctx context.Context, st *store.Store, prof *profile.Profile, threshold int, textless bool, now time.Time) (total, eligible int, local []LocalMatch, err error) {
+	total, rows, err := unscoredRows(ctx, st, prof, textless, now)
 	if err != nil || len(rows) == 0 {
 		return total, 0, []LocalMatch{}, err
 	}

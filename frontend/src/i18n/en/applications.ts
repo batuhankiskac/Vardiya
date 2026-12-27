@@ -56,6 +56,7 @@ export default {
     bonus: "bonus",
   },
   letter: {
+    noProvider: "No AI is connected: write the letter below yourself. For a draft, connect a provider in Settings.",
     title: "Cover letter",
     editsLost: "The text you wrote will be lost.",
     rewrite: "Rewrite",

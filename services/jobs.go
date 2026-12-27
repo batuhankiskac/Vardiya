@@ -12,6 +12,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/roles"
@@ -45,6 +46,14 @@ func (s *JobService) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	j, err := s.store.GetJob(ctx, id)
 	// Again: the row may come from an imported backup, not from collect.
 	j.DescriptionHTML = collect.SanitizeHTML(j.DescriptionHTML)
+	if err == nil && j.MatchStatus == "" && s.Profile != nil {
+		// Never matched: the estimate "Bugün" suggests such a job by.
+		if p, perr := s.Profile(); perr == nil && !p.Empty() {
+			r := model.MatchReasons{}
+			r.Local, r.LocalSkills = match.LocalFit(p, j)
+			j.MatchReasons = &r
+		}
+	}
 	return j, err
 }
 

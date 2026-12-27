@@ -38,11 +38,11 @@ func TestBughuntR34DStaleIDsAreTheCountedOnes(t *testing.T) {
 	if err := st.SetUserState(ctx, ids[3], "hidden"); err != nil {
 		t.Fatal(err)
 	}
-	_, stale, err := st.MatchCounts(ctx)
+	_, stale, err := st.MatchCounts(ctx, true)
 	if err != nil || stale != 2 {
 		t.Fatalf("stale = %d (err %v), want 2", stale, err)
 	}
-	got, err := st.StaleMatchIDs(ctx, 2000)
+	got, err := st.StaleMatchIDs(ctx, true, 2000)
 	if err != nil || len(got) != 2 || got[0] != ids[1] || got[1] != ids[0] {
 		t.Fatalf("StaleMatchIDs = %v (err %v), want %v", got, err, []int64{ids[1], ids[0]})
 	}

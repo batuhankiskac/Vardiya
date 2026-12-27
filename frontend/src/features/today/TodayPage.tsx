@@ -304,7 +304,7 @@ function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: RowItem; onOpen
       </div>
       <button type="button" onClick={onOpen} className="min-w-0 cursor-default rounded-sm text-left">
         <div className="truncate text-[13px] font-semibold">{m.title}</div>
-        <div className="flex min-w-0 gap-x-3 truncate text-[12px] text-muted">
+        <div className="flex min-w-0 flex-wrap gap-x-3 text-[12px] text-muted">
           <span className="text-ink">{m.company}</span>
           {m.city && <span>{m.city}</span>}
           <span>{label(sourceLabels, m.source)}</span>

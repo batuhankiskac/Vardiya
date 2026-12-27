@@ -467,7 +467,9 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 				a.Letter = old.Letter
 			}
 			if answersErr != nil && old.Lang == lang && len(old.Answers) > 0 {
-				a.Answers = old.Answers
+				if a.Answers = old.Answers; local {
+					a.Answers = keepWritten(e.fallbackAnswers(p, j, lang), old.Answers)
+				}
 			}
 		}
 	}
@@ -491,6 +493,19 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 func (e *Engine) fallbackAnswers(p *profile.Profile, j model.Job, lang string) []AnswerItem {
 	out, _ := baseAnswers(p, j, lang, e.now())
 	return out
+}
+
+// keepWritten fills fresh, the answers the bank and the profile give, with
+// what old has and they do not: the user's own text and generated text.
+func keepWritten(fresh, old []AnswerItem) []AnswerItem {
+	for i, f := range fresh {
+		for _, o := range old {
+			if o.Key == f.Key && strings.TrimSpace(o.Text) != "" && (o.Source == SourceUser || strings.TrimSpace(f.Text) == "") {
+				fresh[i] = o
+			}
+		}
+	}
+	return fresh
 }
 
 // Regenerate rebuilds one section ("cv", "letter" or "answers") from scratch.
@@ -521,6 +536,10 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		}
 		a.Letter = l
 	case "answers":
+		if !e.hasProvider(ctx) {
+			a.Answers = keepWritten(e.fallbackAnswers(p, j, a.Lang), a.Answers)
+			break
+		}
 		ans, err := g.Answers(ctx, p, j, a.Lang, a.Bullets, a.Selection)
 		if err != nil {
 			return nil, fmt.Errorf(i18n.L("apply.couldNotGenerateTheForm"), err)

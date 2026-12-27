@@ -54,12 +54,19 @@ func (p *Pipeline) AddPage(ctx context.Context, rawURL, html string) (AddResult,
 	if !ok {
 		return AddResult{}, i18n.NewError("pipeline.enterAValidHttpS")
 	}
+	if u, err := url.Parse(strings.TrimSpace(rawURL)); err == nil && routeFragment(u.Fragment) {
+		pageURL += "#" + u.EscapedFragment()
+	}
 	raw, org, fromLD, err := rawJobFromPage(pageURL, html)
 	if err != nil {
 		return AddResult{}, err
 	}
 	return p.addManual(ctx, pageURL, raw, org, fromLD)
 }
+
+// routeFragment: a single-page app may keep the open posting behind the "#"
+// ("#/ilan/2", "#!job=2"); "#apply" is only a place on the page.
+func routeFragment(f string) bool { return strings.ContainsAny(f, "/!=") }
 
 // addManual stores a job the user added by hand and queues its extraction.
 func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.RawJob, org string, fromLD bool) (AddResult, error) {
@@ -73,12 +80,19 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	slug := strings.ReplaceAll(textnorm.Key(org), " ", "-")
 	job := collect.Normalize(model.Company{Slug: "manual-" + slug, Name: org, ATS: model.ATSManual}, raw)
 	job.CanonicalKey += "|" + pageKey(pageURL) // two branches of a hospital both look for a "Nurse"
-	ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
+	res.Title, res.Company = job.Title, job.Company
+	known, err := p.collectedJob(ctx, pageURL, job.Title)
 	if err != nil {
 		return res, err
 	}
-	res.Title, res.Company, res.Created = job.Title, job.Company, inserted > 0
-	if res.JobID, err = p.Store.KeptJob(ctx, ids[0]); err != nil {
+	if known == 0 {
+		ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
+		if err != nil {
+			return res, err
+		}
+		known, res.Created = ids[0], inserted > 0
+	}
+	if res.JobID, err = p.Store.KeptJob(ctx, known); err != nil {
 		return res, err
 	}
 
@@ -94,11 +108,30 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	return res, nil
 }
 
+// collectedJob finds the job a source has already brought from this page (0 =
+// none). The title must agree too: some boards give all their jobs one address.
+func (p *Pipeline) collectedJob(ctx context.Context, pageURL, title string) (int64, error) {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return 0, nil
+	}
+	posts, err := p.Store.PostingsByURL(ctx, strings.TrimPrefix(u.Host, "www.")+u.EscapedPath())
+	if err != nil {
+		return 0, err
+	}
+	key := pageKey(pageURL)
+	for _, s := range posts {
+		if textnorm.Key(s.Title) == textnorm.Key(title) && (pageKey(s.URL) == key || pageKey(s.ApplyURL) == key) {
+			return s.JobID, nil
+		}
+	}
+	return 0, nil
+}
+
 // visitParams say where a visitor came from, not which page is shown.
 var visitParams = []string{"gclid", "fbclid", "msclkid", "trk", "trackingid", "refid", "gh_src", "lever-source"}
 
-// pageKey names one page: its address without the fragment and the parameters
-// that only say where the visitor came from.
+// pageKey names one page: its address without the parameters that only say where the visitor came from.
 func pageKey(pageURL string) string {
 	u, err := url.Parse(pageURL)
 	if err != nil {
@@ -111,7 +144,11 @@ func pageKey(pageURL string) string {
 			q.Del(k)
 		}
 	}
-	return textnorm.Key(strings.TrimPrefix(u.Host, "www.") + u.Path + " " + q.Encode())
+	key := strings.TrimPrefix(u.Host, "www.") + u.Path + " " + q.Encode()
+	if routeFragment(u.Fragment) {
+		key += " " + u.Fragment
+	}
+	return textnorm.Key(key)
 }
 
 // fetchRawJob downloads one job page (robots.txt honoured) and turns it into
@@ -133,8 +170,8 @@ func fetchRawJob(ctx context.Context, f *webfetch.Fetcher, pageURL string) (raw 
 // rawJobFromPage reads the posting out of a page's HTML.
 func rawJobFromPage(pageURL, html string) (raw sources.RawJob, org string, fromLD bool, err error) {
 	meta, text := webfetch.ReadableText(html)
-	if jps := webfetch.ParseJobPostings(html); len(jps) > 0 {
-		return webfetch.RawFromJobPosting(jps[0], pageURL, text), jps[0].OrgName, true, nil
+	if jp := openPosting(webfetch.ParseJobPostings(html), pageURL, meta); jp != nil {
+		return webfetch.RawFromJobPosting(*jp, pageURL, text), jp.OrgName, true, nil
 	}
 	title := contract.FirstNonEmpty(meta.H1, meta.Title)
 	if meta.Title != "" && textnorm.Key(title) == textnorm.Key(meta.SiteName) {
@@ -145,4 +182,37 @@ func rawJobFromPage(pageURL, html string) (raw sources.RawJob, org string, fromL
 	}
 	raw = sources.RawJob{SourceID: pageURL, URL: pageURL, ApplyURL: pageURL, Title: title, DescriptionHTML: webfetch.TextToHTML(text)}
 	return raw, meta.SiteName, false, nil
+}
+
+// openPosting picks the JSON-LD block of the posting the page shows. A list or
+// a single-page app may carry the blocks of others, also only that of the job
+// opened before (nil = the page text is read instead).
+func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.PageMeta) *webfetch.JobPostingLD {
+	if len(jps) == 0 {
+		return nil
+	}
+	page, _ := url.Parse(pageURL)
+	key := pageKey(pageURL)
+	heading := " " + textnorm.Key(meta.H1+" "+meta.Title) + " "
+	titled := func(jp webfetch.JobPostingLD) bool {
+		t := textnorm.Key(jp.Title)
+		return t != "" && strings.Contains(heading, " "+t+" ")
+	}
+	for i := range jps {
+		if jps[i].ApplyURL != "" && pageKey(jps[i].ApplyURL) == key {
+			return &jps[i]
+		}
+	}
+	for i := range jps {
+		if titled(jps[i]) {
+			return &jps[i]
+		}
+	}
+	// Its own address often differs harmlessly (a canonical link), so only one
+	// of the same site under another heading is taken for another posting.
+	if u, err := url.Parse(jps[0].ApplyURL); page != nil && err == nil && jps[0].ApplyURL != "" && meta.H1 != "" && u.Path != "" && u.Path != "/" &&
+		strings.TrimPrefix(u.Host, "www.") == strings.TrimPrefix(page.Host, "www.") {
+		return nil
+	}
+	return &jps[0]
 }

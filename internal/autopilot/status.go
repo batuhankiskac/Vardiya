@@ -54,6 +54,8 @@ type Status struct {
 	LastRun   *RunRecord `json:"lastRun"`
 	// Waiting explains why queued work is not moving ("" = nothing waits).
 	Waiting string `json:"waiting"`
+	// NoProvider: jobs can only get an approximate fit.
+	NoProvider bool `json:"-"`
 }
 
 func usage(used, limit int) Usage { return Usage{Used: used, Cap: limit, Left: max(0, limit-used)} }
@@ -68,6 +70,9 @@ func (r *Runner) Status(ctx context.Context) Status {
 	st := Status{Enabled: cfg.Enabled, Running: r.Running(), Day: DayKey(now),
 		Extract: usage(ue, cfg.MaxExtractPerDay), Rerank: usage(ur, cfg.MaxRerankPerDay),
 		Threshold: match.LoadSettings(ctx, r.Store).Threshold}
+	if m, ok := r.Match.(interface{ HasProvider(context.Context) bool }); ok {
+		st.NoProvider = !m.HasProvider(ctx)
+	}
 	dayStart := dayStartUTC(now)
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT
 		COALESCE(SUM(stage = 'candidate'), 0), COALESCE(SUM(stage = 'extracting'), 0), COALESCE(SUM(stage = 'ready'), 0),

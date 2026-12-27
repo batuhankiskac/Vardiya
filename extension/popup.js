@@ -5,12 +5,15 @@ const api = globalThis.browser ?? globalThis.chrome;
 const $ = (id) => document.getElementById(id);
 const msg = (key, ...args) => api.i18n.getMessage(key, args);
 
-/** Runs in the page: its HTML without what the app does not read. */
+/** Runs in the page: its address and its HTML without what the app does not read or the user typed. */
 function pageHTML() {
   const root = document.documentElement.cloneNode(true);
-  const drop = "script:not([type='application/ld+json']), style, link, svg, canvas, iframe, video, audio, img, input, textarea, select";
-  root.querySelectorAll(drop).forEach((el) => el.remove());
-  return root.outerHTML;
+  const drop = "script:not([type='application/ld+json']), style, link, svg, canvas, iframe, video, audio, img, textarea, select,"
+    + " input:not([name='__VIEWSTATE']), [contenteditable]:not([contenteditable='false']), [role='textbox']";
+  root.querySelectorAll(drop).forEach((el) => el.localName !== "body" && el.remove());
+  // The app tells the page-wide form of ASP.NET by this field; its value is of no use.
+  root.querySelectorAll("input").forEach((el) => el.setAttribute("value", ""));
+  return { url: location.href, html: root.outerHTML };
 }
 
 function show(setup) {
@@ -24,9 +27,9 @@ async function send(tab) {
   try {
     // Firefox lets the user withhold host permissions; Chrome grants them on install.
     if (!(await api.permissions.request({ origins: ["http://127.0.0.1/*"] }))) throw new Error(msg("errPermission"));
-    let html;
+    let page;
     try {
-      [{ result: html }] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: pageHTML });
+      [{ result: page }] = await api.scripting.executeScript({ target: { tabId: tab.id }, func: pageHTML });
     } catch {
       throw new Error(msg("errPage"));
     }
@@ -36,7 +39,7 @@ async function send(tab) {
       res = await fetch(APP, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Vardiya-Token": token },
-        body: JSON.stringify({ url: tab.url, html }),
+        body: JSON.stringify(page),
       });
     } catch {
       throw new Error(msg("errApp"));

@@ -307,7 +307,7 @@ func hasInflation(folded, w string) bool {
 		if inflationSuffixed[x] {
 			return hasKeyword(folded, []string{x})
 		}
-		return len(termSpans(folded, x)) > 0
+		return len(grounding.TermSpans(folded, x)) > 0
 	})
 }
 
@@ -463,14 +463,14 @@ func detectTech(lx *Lexicon, text string) []techHit {
 	var hits []techHit
 	seen := map[string]bool{}
 	for _, t := range lx.terms {
-		if len([]rune(t)) <= 2 && !ambiguousTech[t] {
+		if len([]rune(t)) <= 2 && !grounding.AmbiguousNames[t] {
 			continue // "ts", "js", "ml" aliases are too short to trust as detections
 		}
 		if lx.quiet[t] {
 			continue // ordinary professional phrase: synonym matching only
 		}
-		for _, sp := range termSpans(string(masked), t) {
-			if ambiguousTech[t] && everydayUse(text, folded, sp) || everydayTech[t] && !originalCapitalised(text, folded, sp[0]) {
+		for _, sp := range grounding.TermSpans(string(masked), t) {
+			if grounding.AmbiguousNames[t] && grounding.EverydayUse(text, folded, sp) || grounding.EverydayNames[t] && !grounding.Capitalised(text, folded, sp[0]) {
 				continue
 			}
 			for k := sp[0]; k < sp[1]; k++ {
@@ -485,63 +485,6 @@ func detectTech(lx *Lexicon, text string) []techHit {
 	return hits
 }
 
-// everydayUse reports that an ambiguous name at sp is not the technology: it is
-// written in lower case, or it is a letter of "R&D", "R & D" or "D&R".
-func everydayUse(orig, folded string, sp [2]int) bool {
-	if !originalCapitalised(orig, folded, sp[0]) {
-		return true
-	}
-	rs := []rune(folded)
-	after := string(rs[sp[1]:min(len(rs), sp[1]+5)])
-	return strings.HasPrefix(after, "&") || sp[0] > 0 && rs[sp[0]-1] == '&' ||
-		strings.HasPrefix(after, " & d") && (len(after) == 4 || !unicode.IsLetter([]rune(after)[4]))
-}
-
-// originalCapitalised tells whether the rune at position pos of the folded
-// text starts an upper-case word in the original text. Folding can change
-// the rune count only for "i̇" (two runes), which we ignore; positions are
-// compared by rune index.
-func originalCapitalised(orig, folded string, pos int) bool {
-	o := []rune(orig)
-	if pos >= len(o) {
-		return false
-	}
-	return unicode.IsUpper(o[pos])
-}
-
-// termSpans returns rune spans of whole-word occurrences of term in hay.
-func termSpans(hay, term string) [][2]int {
-	h, t := []rune(hay), []rune(term)
-	var out [][2]int
-	for i := 0; i+len(t) <= len(h); i++ {
-		if h[i] != t[0] || string(h[i:i+len(t)]) != term {
-			continue
-		}
-		if i > 0 && (unicode.IsLetter(h[i-1]) || unicode.IsDigit(h[i-1])) {
-			continue
-		}
-		e := i + len(t)
-		if e < len(h) {
-			n := h[e]
-			last := t[len(t)-1]
-			if last == '+' || last == '#' {
-				// "C++98": digits and letters after a symbol suffix are fine,
-				// another "+" ("C+++") is not.
-				if n == '+' || n == '#' {
-					continue
-				}
-			} else {
-				if unicode.IsLetter(n) || unicode.IsDigit(n) || n == '+' || n == '#' {
-					continue
-				}
-			}
-		}
-		out = append(out, [2]int{i, e})
-		i = e - 1
-	}
-	return out
-}
-
 // hasTechGroup reports whether the hay mentions any member of the synonym group.
 func hasTechGroup(lx *Lexicon, h *hay, group string) bool {
 	if h.folded == "" {
@@ -551,8 +494,8 @@ func hasTechGroup(lx *Lexicon, h *hay, group string) bool {
 		if lx.groupOf(t) != group {
 			continue
 		}
-		for _, sp := range termSpans(h.folded, t) {
-			if ambiguousTech[t] && everydayUse(h.orig, h.folded, sp) {
+		for _, sp := range grounding.TermSpans(h.folded, t) {
+			if grounding.AmbiguousNames[t] && grounding.EverydayUse(h.orig, h.folded, sp) {
 				continue
 			}
 			return true

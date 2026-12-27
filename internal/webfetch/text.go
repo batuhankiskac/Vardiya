@@ -71,7 +71,7 @@ func ReadableText(doc string) (PageMeta, string) {
 					}
 				}
 			case "h1":
-				if meta.H1 == "" {
+				if meta.H1 == "" && !hidden(n) {
 					meta.H1 = textnorm.Collapse(nodeText(n))
 				}
 			case "body":
@@ -79,11 +79,11 @@ func ReadableText(doc string) (PageMeta, string) {
 					body = n
 				}
 			case "main":
-				if main == nil {
+				if main == nil && !hidden(n) {
 					main = n
 				}
 			case "article":
-				if article == nil {
+				if article == nil && !hidden(n) {
 					article = n
 				}
 			}
@@ -107,6 +107,18 @@ func ReadableText(doc string) (PageMeta, string) {
 		return meta, ""
 	}
 	return meta, readable(body)
+}
+
+// hidden: a single-page app may keep the view shown before under this
+// attribute. Parts inside the text are read anyway: a closed tab may hold the
+// requirements.
+func hidden(n *html.Node) bool {
+	for ; n != nil; n = n.Parent {
+		if (n.Data == "main" || n.Data == "article" || n.Data == "h1") && slices.ContainsFunc(n.Attr, func(a html.Attribute) bool { return a.Key == "hidden" }) {
+			return true
+		}
+	}
+	return false
 }
 
 func readable(start *html.Node) string {

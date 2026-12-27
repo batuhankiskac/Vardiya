@@ -645,7 +645,7 @@ func LetterFlags(p *profile.Profile, j model.Job, l Letter) []Flag {
 	if n := WordCount(l.Text); n > MaxLetterWords {
 		fl = append(fl, Flag{FlagLength, SevError, fmt.Sprint(n), i18n.L("apply.wordsTheLimitIs", n, MaxLetterWords)})
 	}
-	if len(l.FactIDs) == 0 && strings.TrimSpace(l.Text) != "" {
+	if len(l.FactIDs) == 0 && !l.Edited && strings.TrimSpace(l.Text) != "" { // the user cannot link their own text
 		fl = append(fl, Flag{FlagNoSource, SevWarn, "", i18n.L("apply.letterNotLinked")})
 	}
 	return fl

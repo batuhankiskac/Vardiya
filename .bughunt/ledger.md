@@ -1112,6 +1112,20 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 - TestRenderAndExtract (internal/typst) fails when both typst and pdftotext are installed, also before this hunt; without typst it is skipped.
 - Not checked: macOS and Windows beyond the builds of CI, a real mailbox, real providers and job sites.
 
+### Sixth hunt (2026-12-27, from claude/fervent-mendel-6249zc; runs until the owner stops it)
+| round | units | findings | confirmed | rejected | medium or higher | approx cost |
+|---|---|---|---|---|---|---|
+| 41 | code of the last session: matching and CV without a provider, Typst install, browser extension and receiver, proxy, split screens in the real app | 27 | 27 | 0 | 1 high, 15 medium | 4 reviewers + main |
+
+Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
+- MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
+- MF-2 licence of another class counted; MF-3 ".NET" missed in "ASP.NET"; MF-4 "Mühendisi" is not "Engineer"; MF-5 banner "profile changed" without a provider never went away; MF-6 postings without text left "Bugün" after an estimate run.
+- LA-1 (high) CV without a provider left out certifications and projects without bullets; LA-2 answers could not be rebuilt from the profile; LA-3 a broken typst on PATH hid the installed copy; LA-4 the user's own letter was flagged.
+- EX-1 wrong JSON-LD block taken (page of a single-page app); EX-2 postings behind "#/..." overwrote each other; EX-3 ASP.NET pages refused; EX-4 a posting already collected from a board was added twice (also "add by URL"); EX-5 text typed into rich-text fields was sent; EX-6 closing the popup cancelled the storing; EX-7 old address sent after a route change; EX-8 a hidden previous view was read; EX-9 switching on and off at once.
+- PX-1 the proxy's address in full-width letters was dialed; PX-2 one temporary DNS error switched the check of a host off.
+- UI-1 a wrong typst path gave no reason; UI-2 no install button on an existing package; UI-3 letter button without a provider ended in a routing error; UI-4 the approximate score vanished in the detail of a never matched job (the list row still shows none, accepted); UI-5 deadline cut off on "Bugün"; UI-6 pasted CV text lost on Back.
+- Closed: "SmartRecruiters may miss a posting when the list moves between two pages": the pages are read first and a shrunk list is an error. Left (low): a list that moves and keeps its length.
+
 ## Residual risks (by design, kabul edildi)
 - DNS rebinding: 2026-12-24'te dial-time guard geldi (internal/webfetch/transport.go dialGuard + PublicTransport; validator ile aynı publicIP helper'ı; doğrulanan IP literal dial edilir). Wiring: yalnız pageClient (main.go, collect.PoliteClient.SetTransport). AÇIK residual: collector'un default client'ı (collect.go:111 ATS board fetch) ve cmd/fetchcheck + cmd/extractcheck dev tool'ları guard'sız; multicast/rezerve aralıklar (224/4, ff00::/8) publicIP tarafından açıkça reddedilmiyor (validator semantiğiyle aynı).
 - Hex IP formları (0x7f000001) yakalanmıyor; decimal/octal covered.

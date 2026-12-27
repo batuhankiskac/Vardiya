@@ -57,7 +57,9 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 		group := lx.groupOf(key)
 		// "Go" and "Spring" are also everyday words: only the capitalised name
 		// counts, unless the profile itself lists the skill in lower case.
-		words := func(h *hay) bool { return (!ambiguousTech[key] || named[key]) && containsWords(h.folded, key) }
+		words := func(h *hay) bool {
+			return (!grounding.AmbiguousNames[key] || named[key]) && containsWords(h.folded, key)
+		}
 		inProfile := hasTechGroup(lx, profHay, group) || words(profHay)
 		if inProfile {
 			k.Status = KWHidden
@@ -101,7 +103,7 @@ func techNames(p *profile.Profile) []string {
 }
 
 func containsWords(folded, term string) bool {
-	return term != "" && len(termSpans(folded, term)) > 0
+	return term != "" && len(grounding.TermSpans(folded, term)) > 0
 }
 
 func factTextList(p *profile.Profile) []string {

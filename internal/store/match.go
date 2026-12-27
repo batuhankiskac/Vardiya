@@ -139,10 +139,11 @@ func (s *Store) UpdateMatchScore(ctx context.Context, id int64, score float64, r
 
 // MatchCounts reports how many jobs have a match result and how many of
 // those are stale. Closed and hidden jobs are not matched again by default, so
-// they do not count as stale; merged copies do not count at all.
-func (s *Store) MatchCounts(ctx context.Context) (matched, stale int, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleOpen+`), 0)
-		FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)`).Scan(&matched, &stale)
+// they do not count as stale; merged copies do not count at all. scores false
+// (no provider) leaves out provider scores: they are kept and cannot be renewed.
+func (s *Store) MatchCounts(ctx context.Context, scores bool) (matched, stale int, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(`+staleOpen+` AND (? OR j.match_status <> 'ranked')), 0)
+		FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)`, scores).Scan(&matched, &stale)
 	return
 }
 
@@ -151,9 +152,9 @@ const staleOpen = staleExpr + ` AND j.closed = 0 AND j.user_state <> 'hidden'`
 
 // StaleMatchIDs returns the jobs MatchCounts reports as stale, newest first
 // (max limit).
-func (s *Store) StaleMatchIDs(ctx context.Context, limit int) ([]int64, error) {
+func (s *Store) StaleMatchIDs(ctx context.Context, scores bool, limit int) ([]int64, error) {
 	return s.jobIDs(ctx, `SELECT j.id FROM jobs j WHERE j.match_status <> '' AND j.id NOT IN (SELECT job_id FROM job_merges)
-		AND `+staleOpen+` ORDER BY j.id DESC LIMIT ?`, limit)
+		AND `+staleOpen+` AND (? OR j.match_status <> 'ranked') ORDER BY j.id DESC LIMIT ?`, scores, limit)
 }
 
 // JobIDs returns the ids of jobs matching f in the filter's order (max limit).
@@ -235,10 +236,11 @@ func decodeVec(b []byte) []float32 {
 
 // UnscoredIDs returns the ids of open, untriaged jobs without a score, newest
 // first: never matched, or only pre-filtered because the run stopped before
-// them or the provider gave no answer. Those without a text cannot be scored. total is the full count; ids is capped at
+// them or the provider gave no answer. Those without a text cannot be scored
+// and are left out unless textless is set. total is the full count; ids is capped at
 // limit so callers can bound the work they do per id.
-func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total int, err error) {
-	where := `closed = 0 AND user_state = 'new' AND (match_status = '' OR match_status = 'prefiltered' AND length(trim(description_text)) >= ` + strconv.Itoa(contract.MinPostingText) + `) AND id NOT IN (SELECT job_id FROM job_merges)`
+func (s *Store) UnscoredIDs(ctx context.Context, textless bool, limit int) (ids []int64, total int, err error) {
+	where := `closed = 0 AND user_state = 'new' AND (match_status = '' OR match_status = 'prefiltered' AND (? OR length(trim(description_text)) >= ` + strconv.Itoa(contract.MinPostingText) + `)) AND id NOT IN (SELECT job_id FROM job_merges)`
 	// The total and the id page are one logical read; run both in a single
 	// short transaction so a concurrent commit cannot tear them.
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -246,10 +248,10 @@ func (s *Store) UnscoredIDs(ctx context.Context, limit int) (ids []int64, total 
 		return nil, 0, err
 	}
 	defer tx.Rollback()
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+where).Scan(&total); err != nil {
+	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+where, textless).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id FROM jobs WHERE `+where+` ORDER BY first_seen_at DESC, id DESC LIMIT ?`, limit)
+	rows, err := tx.QueryContext(ctx, `SELECT id FROM jobs WHERE `+where+` ORDER BY first_seen_at DESC, id DESC LIMIT ?`, textless, limit)
 	if err != nil {
 		return nil, 0, err
 	}

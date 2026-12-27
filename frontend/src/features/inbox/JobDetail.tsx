@@ -246,7 +246,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
   const [watchReload, setWatchReload] = useState(0);
   const watchReq = useLatestRequest();
   // Inline "Score" next to the empty match bar (same call as the Fit section).
-  const approx = job?.matchStatus === "prefiltered" ? (job.matchReasons?.local ?? 0) : 0; // no provider scored it yet
+  const approx = job?.matchStatus === "prefiltered" || job?.matchStatus === "" ? (job.matchReasons?.local ?? 0) : 0; // no provider scored it yet
   const [scoring, setScoring] = useState(false);
   const [scoreError, setScoreError] = useState("");
   const shownJob = useRef(jobId);

@@ -86,7 +86,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	h.one.Lock()
 	defer h.one.Unlock()
-	res, err := h.Add(r.Context(), p)
+	// Closing the popup aborts the request; the page is stored all the same.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+	defer cancel()
+	res, err := h.Add(ctx, p)
 	if err != nil {
 		answer(w, http.StatusUnprocessableEntity, map[string]string{"code": "page", "error": err.Error()})
 		return

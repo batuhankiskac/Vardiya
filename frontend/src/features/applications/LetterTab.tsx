@@ -17,13 +17,14 @@ interface Props {
   onView: (v: apply.View) => void;
   onRegenerate: (note: string) => void;
   busy: boolean;
+  noProvider: boolean;
   /** Saves still waiting for their debounce, by slot; the parent runs them when the screen closes. */
   pending: MutableRefObject<Map<string, () => Promise<unknown>>>;
 }
 
 const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
-export function LetterTab({ jobId, view, onView, onRegenerate, busy, pending }: Props) {
+export function LetterTab({ jobId, view, onView, onRegenerate, busy, noProvider, pending }: Props) {
   const t = useT();
   const [text, setText] = useState(view.letter?.text ?? "");
   const [note, setNote] = useState(view.letter?.note ?? "");
@@ -49,12 +50,13 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy, pending }: 
           {saving && <Loader2 size={12} className="animate-spin text-subtle" />}
           <span className="flex-1" />
           <CopyButton text={text} />
-          <ConfirmButton needsConfirm={!!view.letter?.edited || text !== (view.letter?.text ?? "")} disabled={busy} warn={t("applications.letter.editsLost")} onConfirm={() => onRegenerate(note)}>
+          <ConfirmButton needsConfirm={!!view.letter?.edited || text !== (view.letter?.text ?? "")} disabled={busy || noProvider} warn={t("applications.letter.editsLost")} onConfirm={() => onRegenerate(note)}>
             <RotateCcw size={12} />
             {text.trim() ? t("applications.letter.rewrite") : t("applications.letter.create")}
           </ConfirmButton>
         </div>
-        <label className="block">
+        {noProvider && <p className="text-[13px] text-muted">{t("applications.letter.noProvider")}</p>}
+        <label className={cn("block", noProvider && "hidden")}>
           <span className="text-[12px] text-muted">{t("applications.letter.noteLabel")}</span>
           <Input className="mt-1" value={note} placeholder={t("applications.letter.notePlaceholder")} onChange={(e) => setNote(e.target.value)} />
         </label>

@@ -124,19 +124,28 @@ func FindIn(custom, dataDir string) (Binary, error) {
 		}
 		return probe(custom)
 	}
+	paths := candidates()
 	if p, err := exec.LookPath("typst"); err == nil {
-		return probe(p)
-	}
-	for _, p := range candidates() {
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return probe(p)
-		}
+		paths = append([]string{p}, paths...)
 	}
 	if dataDir != "" {
-		p := ManagedPath(dataDir)
-		if st, err := os.Stat(p); err == nil && !st.IsDir() {
-			return probe(p)
+		paths = append(paths, ManagedPath(dataDir))
+	}
+	var first error // a copy that does not run must not hide one that does
+	for _, p := range paths {
+		if st, err := os.Stat(p); err != nil || st.IsDir() {
+			continue
 		}
+		b, err := probe(p)
+		if err == nil {
+			return b, nil
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	if first != nil {
+		return Binary{}, first
 	}
 	return Binary{}, fmt.Errorf("%w. %s", ErrNotFound, InstallHint())
 }

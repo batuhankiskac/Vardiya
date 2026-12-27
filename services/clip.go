@@ -90,10 +90,11 @@ func (s *ClipService) SetEnabled(ctx context.Context, on bool) (ClipStatus, erro
 	if on {
 		v = "1"
 	}
+	s.mu.Lock()
 	if err := s.store.SetSetting(ctx, settingClipEnabled, v); err != nil {
+		s.mu.Unlock()
 		return ClipStatus{}, err
 	}
-	s.mu.Lock()
 	s.stop()
 	if on {
 		s.start()

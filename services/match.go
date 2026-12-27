@@ -9,7 +9,6 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
-	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -60,9 +59,9 @@ func (s *MatchService) Status(ctx context.Context) (MatchStatus, error) {
 	if p, err := s.file.Load(); err == nil {
 		st.HasProfile = !p.Empty()
 	}
-	st.HasProvider = llm.HasRoute(ctx, s.engine.LLM, st.Settings.RerankClass)
+	st.HasProvider = s.engine.HasProvider(ctx)
 	var err error
-	st.Matched, st.Stale, err = s.store.MatchCounts(ctx)
+	st.Matched, st.Stale, err = s.store.MatchCounts(ctx, st.HasProvider)
 	return st, err
 }
 
@@ -97,7 +96,7 @@ func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter
 // contract.MaxJobBatch), whatever the inbox filter shows, and returns how many
 // jobs it will look at.
 func (s *MatchService) StartStale(ctx context.Context) (int, error) {
-	ids, err := s.store.StaleMatchIDs(ctx, contract.MaxJobBatch)
+	ids, err := s.store.StaleMatchIDs(ctx, s.engine.HasProvider(ctx), contract.MaxJobBatch)
 	if err != nil {
 		return 0, err
 	}

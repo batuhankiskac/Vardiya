@@ -12,7 +12,8 @@ import (
 
 var (
 	// Programming-language and framework names whose punctuation carries meaning.
-	symbolReplacer = strings.NewReplacer("c++", "cpp", "c#", "csharp", "f#", "fsharp", ".net", "dotnet", "node.js", "nodejs",
+	symbolReplacer = strings.NewReplacer("c++", "cpp", "c#", "csharp", "f#", "fsharp",
+		"asp.net", "asp dotnet", "vb.net", "vb dotnet", "ado.net", "ado dotnet", ".net", "dotnet", "node.js", "nodejs",
 		"next.js", "nextjs", "vue.js", "vuejs", "react.js", "reactjs", "ci/cd", "cicd")
 	dotInWord = regexp.MustCompile(`(\p{L})\.(\p{L})`)
 )
@@ -30,6 +31,9 @@ var stopwords = func() map[string]bool {
 	return m
 }()
 
+// possessives are the endings of the second noun of a Turkish compound.
+var possessives = []string{"leri", "lari", "si", "su", "i", "u"}
+
 // synonyms folds Turkish posting vocabulary onto the English terms skills
 // are usually written in, so a Turkish posting matches an English profile.
 var synonyms = map[string]string{
@@ -37,7 +41,7 @@ var synonyms = map[string]string{
 	"muhendisligi": "engineering", "stajyer": "intern", "staj": "internship", "veri": "data", "yapay": "artificial",
 	"zeka": "intelligence", "makine": "machine", "ogrenmesi": "learning", "guvenlik": "security", "arayuz": "interface",
 	"uygulama": "application", "uygulamalari": "application", "sunucu": "server", "veritabani": "database",
-	"bulut": "cloud", "mobil": "mobile", "tasarim": "design", "analist": "analyst", "analiz": "analysis",
+	"bulut": "cloud", "mobil": "mobile", "tasarim": "design", "analist": "analyst", "tasarimci": "designer", "guvenligi": "security", "analiz": "analysis",
 	"otomasyon": "automation", "donanim": "hardware", "gomulu": "embedded", "dil": "language", "programlama": "programming",
 	"bilgisayar": "computer", "mimari": "architecture", "surec": "process", "proje": "project", "test": "testing",
 }
@@ -68,6 +72,13 @@ func Tokens(s string) []string {
 		}
 		if syn, ok := synonyms[w]; ok {
 			w = syn
+		} else {
+			for _, end := range possessives { // "mühendisi", "verileri"
+				if syn, ok := synonyms[strings.TrimSuffix(w, end)]; ok {
+					w = syn
+					break
+				}
+			}
 		}
 		out = append(out, stem(w))
 	}

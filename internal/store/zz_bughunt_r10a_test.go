@@ -46,7 +46,7 @@ func TestBughuntR10ARetitleKeepsOldExtraction(t *testing.T) {
 	if j.ExtractionStatus == model.ExtractionDone {
 		t.Errorf("%q keeps the extraction of the old posting (summary %q), nothing extracts it again", j.Title, j.Summary)
 	}
-	if ids, _, _ := st.UnscoredIDs(ctx, 10); len(ids) != 1 {
+	if ids, _, _ := st.UnscoredIDs(ctx, false, 10); len(ids) != 1 {
 		t.Errorf("%q keeps the score %v of the old posting and is not scored again", j.Title, j.MatchScore)
 	}
 }

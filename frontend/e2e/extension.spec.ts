@@ -10,7 +10,7 @@ import path from "node:path";
 const ext = path.resolve(import.meta.dirname, "../../extension");
 const PORT = 47821;
 const posting = `<!doctype html><title>Hemşire</title><style>p{color:red}</style><script>var secret=1</script>
-<script type="application/ld+json">{"@type":"JobPosting"}</script><h1>Hemşire</h1><p>İlan metni</p><input value="yazdığım">`;
+<script type="application/ld+json">{"@type":"JobPosting"}</script><h1>Hemşire</h1><p>İlan metni</p><input value="yazdığım"><form><input type="hidden" name="__VIEWSTATE" value="uzun"><div contenteditable>mektubum</div></form>`;
 
 let profileDir: string, ctx: BrowserContext, site: Server, app: Server | undefined, popup: Page;
 let got: { req: IncomingMessage; body: { url: string; html: string } }[] = [];
@@ -81,7 +81,17 @@ test("sends the open posting with the token", async () => {
   expect(body.html).toContain("İlan metni");
   expect(body.html).toContain("JobPosting");
   // Neither code nor what the user typed into the page leaves it.
-  expect(body.html).not.toMatch(/secret|color:red|yazdığım/);
+  expect(body.html).not.toMatch(/secret|color:red|yazdığım|mektubum|uzun/);
+  expect(body.html).toContain("__VIEWSTATE"); // the app knows a page-wide ASP.NET form by it
+});
+
+test("sends the address the page has now, not that of the popup", async () => {
+  await startReceiver(200, { title: "Eczacı", company: "Örnek", created: true });
+  await expect(popup.locator("#title")).toHaveText("Hemşire");
+  await ctx.pages().find((p) => p.url().includes("/ilan/1"))!.evaluate(() => history.pushState(null, "", "/ilan/2"));
+  await popup.locator("#send").click();
+  await expect.poll(() => got.length).toBe(1);
+  expect(got[0].body.url).toMatch(/ilan\/2$/);
 });
 
 test("asks for the token again when it is refused", async () => {
