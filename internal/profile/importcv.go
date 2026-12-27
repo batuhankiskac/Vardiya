@@ -799,6 +799,40 @@ func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title 
 		Payload: payload(map[string]any{"section": section, "itemId": itemID, "bullet": b})}
 }
 
+// dateKey sorts jobs and schools by end and start; "" has no dates.
+func dateKey(start, end string) string {
+	if start == "" && end == "" {
+		return ""
+	}
+	if end == "" {
+		end = "9999" // ongoing
+	}
+	return end + "|" + start
+}
+
+// newestFirst puts the jobs and schools to add in front, from new to old, when the
+// profile has some: placed looks only at those. An empty one keeps the CV's order.
+func newestFirst(p *Profile, accepted []ImportChange) []ImportChange {
+	added := func(c ImportChange) bool {
+		return c.Op != OpFill && (c.Section == "experience" && len(p.Experience) > 0 || c.Section == "education" && len(p.Education) > 0)
+	}
+	key := func(c ImportChange) string {
+		var v struct{ Start, End string }
+		json.Unmarshal([]byte(c.Payload), &v) // reported when it is applied
+		return dateKey(v.Start, v.End)
+	}
+	var add, rest []ImportChange
+	for _, c := range accepted {
+		if added(c) {
+			add = append(add, c)
+		} else {
+			rest = append(rest, c)
+		}
+	}
+	slices.SortStableFunc(add, func(a, b ImportChange) int { return strings.Compare(key(b), key(a)) })
+	return append(add, rest...)
+}
+
 // placed adds an imported job or school to a copy of list. The CV prints them in
 // profile order, so the newest job must not end up below the older ones: in a list
 // that runs from new to old it goes before the first older entry the profile had.
@@ -806,13 +840,7 @@ func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title 
 func placed[T any](list []T, v T, of func(T) (id, start, end string)) []T {
 	key := func(e T) string {
 		_, start, end := of(e)
-		if start == "" && end == "" {
-			return ""
-		}
-		if end == "" {
-			end = "9999" // ongoing
-		}
-		return end + "|" + start
+		return dateKey(start, end)
 	}
 	at, k, last := len(list), key(v), "~"
 	for i, e := range list {
@@ -856,7 +884,7 @@ func closed[T any](c ImportChange, list []T, set func(e *T, v itemEnd) bool) (ou
 // normalizes it so new entries get IDs. The caller validates and saves.
 func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
 	out := *p
-	for _, c := range accepted {
+	for _, c := range newestFirst(p, accepted) {
 		var err error
 		switch c.Section {
 		case "basics":
@@ -942,9 +970,10 @@ func ApplyImport(p *Profile, accepted []ImportChange) (*Profile, error) {
 				groups := append([]SkillGroup{}, out.Skills...)
 				placed := false
 				for i := range groups {
-					if textnorm.Key(groups[i].Name) == textnorm.Key(v.Group) {
+					if k := textnorm.Key(v.Group); k == textnorm.Key(groups[i].Name) || k != "" && (k == textnorm.Key(groups[i].NameEN) || k == textnorm.Key(groups[i].NameTR)) {
 						groups[i].Items = append(append([]Skill{}, groups[i].Items...), v.Skill)
 						placed = true
+						break
 					}
 				}
 				if !placed {

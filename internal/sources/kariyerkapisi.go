@@ -221,7 +221,9 @@ func kkSummaryHTML(it kkIlan, turu string) string {
 	line("Kurum", it.KurumAdi)
 	line("Birim", it.BirimAdi)
 	line("İlan türü", turu)
-	if t, err := time.ParseInLocation("2006-01-02T15:04:05", strings.TrimSpace(it.BitTarih), trt); err == nil {
+	// The text of a call is stored once: a deadline in it would stay when it is
+	// extended. The job has a field for it.
+	if t, err := time.ParseInLocation("2006-01-02T15:04:05", strings.TrimSpace(it.BitTarih), trt); err == nil && it.IlanTipi == kkTypeLinkOut {
 		layout := "02.01.2006 15:04"
 		if len(wholeDay(it.BitTarih)) == 10 {
 			layout = "02.01.2006" // midnight means the whole day, see kkDeadline

@@ -246,13 +246,54 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	if err != nil {
 		return res, fmt.Errorf(i18n.L("emailimport.couldNotGetTheMessage"), err)
 	}
-	var want, large imap.UIDSet
+	size := map[imap.UID]int64{}
 	for _, m := range sizes {
-		if m.RFC822Size > maxMessageBytes {
-			large.AddNum(m.UID)
-			continue
+		size[m.UID] = m.RFC822Size
+	}
+	// In small batches, oldest first: what was read before the line dropped or the
+	// time ran out counts, else a slow line would start over at every check.
+	for len(uids) > 0 {
+		n, bytes := 0, int64(0)
+		for n < len(uids) && n < batchMessages && (n == 0 || bytes+min(size[uids[n]], maxMessageBytes) <= batchBytes) {
+			bytes += min(size[uids[n]], maxMessageBytes)
+			n++
 		}
-		want.AddNum(m.UID)
+		msgs, err := fetchBatch(c, uids[:n], size)
+		if err != nil {
+			if res.State.LastUID > uint32(last) && ctx.Err() == nil {
+				res.More = true
+				return res, nil
+			}
+			return res, fmt.Errorf(i18n.L("emailimport.couldNotFetchTheMessages"), err)
+		}
+		res.Messages = append(res.Messages, msgs...)
+		res.State.LastUID = uint32(uids[n-1])
+		uids = uids[n:]
+	}
+	if !res.More && sel.UIDNext > 1 {
+		res.State.LastUID = max(res.State.LastUID, uint32(sel.UIDNext)-1)
+	}
+	return res, nil
+}
+
+// What one FETCH asks for at most.
+const (
+	batchMessages = 10
+	batchBytes    = 2 << 20
+)
+
+// fetchBatch returns the source of the messages in the order of uids; those that
+// are gone or have no size are left out.
+func fetchBatch(c *imapclient.Client, uids []imap.UID, size map[imap.UID]int64) ([][]byte, error) {
+	var want, large imap.UIDSet
+	for _, u := range uids {
+		if n, ok := size[u]; !ok {
+			continue
+		} else if n > maxMessageBytes {
+			large.AddNum(u)
+		} else {
+			want.AddNum(u)
+		}
 	}
 	raw := map[imap.UID][]byte{}
 	for _, part := range []struct {
@@ -263,28 +304,24 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 		// The text comes before the attachments, which are not needed.
 		{large, &imap.FetchItemBodySection{Peek: true, Partial: &imap.SectionPartial{Size: largeHeadBytes}}},
 	} {
-		want, body := part.want, part.body
-		if len(want) == 0 {
+		if len(part.want) == 0 {
 			continue
 		}
-		msgs, err := c.Fetch(want, &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{body}}).Collect()
+		msgs, err := c.Fetch(part.want, &imap.FetchOptions{UID: true, BodySection: []*imap.FetchItemBodySection{part.body}}).Collect()
 		if err != nil {
-			return res, fmt.Errorf(i18n.L("emailimport.couldNotFetchTheMessages"), err)
+			return nil, err
 		}
 		for _, m := range msgs {
-			if b := m.FindBodySection(body); b != nil {
+			if b := m.FindBodySection(part.body); b != nil {
 				raw[m.UID] = b
 			}
 		}
 	}
-	for _, u := range uids { // oldest first
+	var out [][]byte
+	for _, u := range uids {
 		if b := raw[u]; b != nil {
-			res.Messages = append(res.Messages, b)
+			out = append(out, b)
 		}
 	}
-	res.State.LastUID = uint32(uids[len(uids)-1])
-	if !res.More && sel.UIDNext > 1 {
-		res.State.LastUID = max(res.State.LastUID, uint32(sel.UIDNext)-1)
-	}
-	return res, nil
+	return out, nil
 }

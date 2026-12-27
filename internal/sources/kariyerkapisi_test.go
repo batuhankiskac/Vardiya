@@ -75,7 +75,7 @@ func TestKariyerKapisiListAndDetail(t *testing.T) {
 	if j.EmploymentHint != model.EmploymentContract || j.CountryHint != "TR" {
 		t.Errorf("hints: %q %q", j.EmploymentHint, j.CountryHint)
 	}
-	if !strings.Contains(j.DescriptionHTML, "Son başvuru:</b> 20.12.2026 23:59") ||
+	if strings.Contains(j.DescriptionHTML, "Son başvuru") || // it has its own field, see kkSummaryHTML
 		!strings.Contains(j.DescriptionHTML, "657 sayılı Devlet Memurları Kanunu") ||
 		strings.Contains(j.DescriptionHTML, "[justify]") || strings.Contains(j.DescriptionHTML, "[size") {
 		t.Errorf("description: %s", j.DescriptionHTML)

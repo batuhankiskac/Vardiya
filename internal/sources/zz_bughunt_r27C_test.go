@@ -42,7 +42,7 @@ func TestBughuntR27CSummaryDeadline(t *testing.T) {
 		"2026-12-20T00:00:00": "</b> 20.12.2026</p>",
 		"2026-12-20T17:30:00": "</b> 20.12.2026 17:30</p>",
 	} {
-		if got := kkSummaryHTML(kkIlan{BitTarih: in}, ""); !strings.HasSuffix(got, want) {
+		if got := kkSummaryHTML(kkIlan{IlanTipi: kkTypeLinkOut, BitTarih: in}, ""); !strings.HasSuffix(got, want) {
 			t.Errorf("%s: %s, want ...%s", in, got, want)
 		}
 	}

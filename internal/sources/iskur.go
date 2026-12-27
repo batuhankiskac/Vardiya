@@ -337,7 +337,7 @@ func iskurLocation(raw string) (location, city string) {
 	if len(clean) > 0 {
 		city = clean[0]
 		f := textnorm.Fold(city)
-		if f == "turkiye" || f == "yurt geneli" || f == "yurtdisi" {
+		if f == "turkiye" || f == "yurt geneli" || f == "yurtdisi" || strings.Contains(f, "geneli") || strings.HasSuffix(f, "basvuru") { // the words of the form
 			city = ""
 		}
 	}

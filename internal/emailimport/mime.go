@@ -145,6 +145,11 @@ func splitMbox(data []byte) [][]byte {
 func ParseMessage(raw []byte) (Message, error) {
 	var m Message
 	msg, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		if fixed := dropStrayHeaders(raw); fixed != nil {
+			msg, err = mail.ReadMessage(bytes.NewReader(fixed))
+		}
+	}
 	if err != nil || !hasMailHeaders(msg.Header) {
 		return pastedBody(raw), nil
 	}
@@ -178,6 +183,41 @@ func hasMailHeaders(h mail.Header) bool {
 		}
 	}
 	return false
+}
+
+var (
+	reHeaderLine = regexp.MustCompile(`^(?:[!-9;-~]+[ \t]*:|[ \t])`)
+	reMailSource = regexp.MustCompile(`(?im)^(?:received|content-type|mime-version|message-id):`)
+)
+
+// dropStrayHeaders leaves out the header lines of a mail that are none (a long
+// header wrapped without an indent). It returns nil for text that is no mail
+// source, such as a pasted "From: ... Subject: ..." with the message below it.
+func dropStrayHeaders(raw []byte) []byte {
+	head, _, found := bytes.Cut(bytes.ReplaceAll(raw[:min(len(raw), 256<<10)], []byte("\r\n"), []byte("\n")), []byte("\n\n"))
+	if !found || !reHeaderLine.Match(head) || !reMailSource.Match(head) {
+		return nil
+	}
+	return keepHeaderLines(raw, true, nil)
+}
+
+// keepHeaderLines drops the lines that are no header from the head of raw
+// (inHead) and from the head of each part of a multipart with that boundary.
+func keepHeaderLines(raw []byte, inHead bool, boundary []byte) []byte {
+	out := make([]byte, 0, len(raw))
+	for line := range bytes.Lines(raw) {
+		text := bytes.TrimRight(line, "\r\n")
+		switch {
+		case len(text) == 0:
+			inHead = false
+		case boundary != nil && bytes.Equal(bytes.TrimRight(text, " \t"), boundary):
+			inHead = true
+		case inHead && !reHeaderLine.Match(text):
+			continue
+		}
+		out = append(out, line...)
+	}
+	return out
 }
 
 var reAddr = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+`)
@@ -226,11 +266,23 @@ func walkEntity(m *Message, header func(string) string, body io.Reader, depth in
 		if boundary == "" {
 			return
 		}
-		mr := multipart.NewReader(io.LimitReader(body, maxPartBytes*2), boundary)
-		for {
+		data, _ := io.ReadAll(io.LimitReader(body, maxPartBytes*2))
+		mr := multipart.NewReader(bytes.NewReader(data), boundary)
+		for n, done, repaired := 0, 0, false; ; n++ {
 			p, err := mr.NextRawPart()
+			if err != nil && err != io.EOF && !repaired {
+				// A header line without a colon: once more without it, behind the parts already read.
+				repaired = true
+				if fixed := keepHeaderLines(data, false, []byte("--"+boundary)); len(fixed) < len(data) {
+					mr, done, n = multipart.NewReader(bytes.NewReader(fixed), boundary), n, -1
+					continue
+				}
+			}
 			if err != nil {
 				return
+			}
+			if n < done {
+				continue
 			}
 			walkEntity(m, p.Header.Get, p, depth+1, parts)
 		}
@@ -266,16 +318,7 @@ func decodeBody(cte string, r io.Reader) []byte {
 	switch strings.ToLower(strings.TrimSpace(cte)) {
 	case "base64":
 		raw, _ := io.ReadAll(r)
-		clean := bytes.Map(func(r rune) rune {
-			if r == '\r' || r == '\n' || r == ' ' || r == '\t' {
-				return -1
-			}
-			return r
-		}, raw)
-		clean = bytes.TrimRight(clean, "=")
-		out := make([]byte, base64.RawStdEncoding.DecodedLen(len(clean)))
-		n, _ := base64.RawStdEncoding.Decode(out, clean)
-		return out[:n]
+		return decodeBase64(raw)
 	case "quoted-printable":
 		raw, _ := io.ReadAll(r)
 		out, err := io.ReadAll(quotedprintable.NewReader(bytes.NewReader(raw)))
@@ -291,6 +334,38 @@ func decodeBody(cte string, r io.Reader) []byte {
 		return out
 	}
 }
+
+// decodeBase64 reads on after padding inside the body (senders that encode piece
+// by piece) and stops at a line that is no base64, the footer of a gateway.
+func decodeBase64(raw []byte) []byte {
+	out := make([]byte, 0, base64.RawStdEncoding.DecodedLen(len(raw)))
+	group := make([]byte, 0, 4)
+	flush := func() {
+		var b [3]byte
+		n, _ := base64.RawStdEncoding.Decode(b[:], group)
+		out, group = append(out, b[:n]...), group[:0]
+	}
+	for line := range bytes.Lines(raw) {
+		if reNoBase64.Match(line) {
+			break
+		}
+		for _, c := range line {
+			switch c {
+			case ' ', '\t', '\r', '\n':
+			case '=':
+				flush()
+			default:
+				if group = append(group, c); len(group) == 4 {
+					flush()
+				}
+			}
+		}
+	}
+	flush()
+	return out
+}
+
+var reNoBase64 = regexp.MustCompile(`[^A-Za-z0-9+/=\s]`)
 
 func toUTF8(data []byte, label string) string {
 	if label != "" && !strings.EqualFold(label, "utf-8") && !strings.EqualFold(label, "us-ascii") {
