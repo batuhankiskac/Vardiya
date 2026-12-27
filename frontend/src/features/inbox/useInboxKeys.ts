@@ -49,10 +49,10 @@ export function useInboxKeys({ active, move, selected, setState, searchRef }: Ar
           searchRef.current?.select();
           break;
         case "s":
-          if (selected && canSave(selected.userState)) setState(selected.id, selected.userState === "saved" ? model.UserState.StateNew : model.UserState.StateSaved);
+          if (!e.repeat && selected && canSave(selected.userState)) setState(selected.id, selected.userState === "saved" ? model.UserState.StateNew : model.UserState.StateSaved);
           break;
         case "h":
-          if (selected) setState(selected.id, selected.userState === "hidden" ? null : model.UserState.StateHidden);
+          if (!e.repeat && selected) setState(selected.id, selected.userState === "hidden" ? null : model.UserState.StateHidden);
           break;
         case "o":
         case "Enter":

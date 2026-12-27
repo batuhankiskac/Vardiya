@@ -94,8 +94,8 @@ export function NumberInput({ value, onChange, step, min, max, placeholder }: { 
  * removes the pressed button: the keyboard focus would fall to the page. It goes
  * to the other arrow, or to the entry that took the place of the deleted one.
  */
-function keepFocus(bar: HTMLElement) {
-  const section = bar.closest("section");
+export function keepFocus(bar: HTMLElement) {
+  const section = bar.closest("section, [data-entries]");
   const bars = [...(section?.querySelectorAll<HTMLElement>("[data-toolbar]") ?? [])];
   const at = bars.indexOf(bar);
   requestAnimationFrame(() => {

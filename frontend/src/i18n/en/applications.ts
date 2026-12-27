@@ -93,6 +93,7 @@ export default {
     en: "English",
   },
   pkg: {
+    editLost: "Your last change could not be saved: {error}",
     back: "Back to the application list",
     backLabel: "Applications",
     variantTitle: "The profile variant this package was built from",

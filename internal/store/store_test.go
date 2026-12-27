@@ -286,7 +286,7 @@ func TestFTSQuery(t *testing.T) {
 		"":                 "",
 		"Go":               `"go"*`,
 		"Yazılım  Stajyer": `"yazilim"* "stajyer"*`,
-		`a"b OR`:           `"a"* "b"* "or"*`,
+		`a"b OR`:           `"a" "b" "or"*`,
 	}
 	for in, want := range cases {
 		if got := ftsQuery(in); got != want {

@@ -476,6 +476,9 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 			}
 		}
 	}
+	if letterErr != nil && note != "" {
+		a.Letter.Note = note // typed by the user, for the next try
+	}
 	if cur, err := e.Store.GetJob(ctx, jobID); err == nil {
 		j.UserState = cur.UserState
 	}

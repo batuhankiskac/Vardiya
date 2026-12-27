@@ -83,8 +83,8 @@ func validateRubric(raw json.RawMessage) error {
 func jobPromptText(j model.Job) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
-	if j.LocationText != "" || j.City != "" {
-		sb.WriteString("Location: " + model.PromptPlaces(contract.FirstNonEmpty(j.LocationText, j.City)) + "\n")
+	if place := j.Place(); place != "" {
+		sb.WriteString("Location: " + model.PromptPlaces(place) + "\n")
 	}
 	if j.EmploymentType != "" && j.EmploymentType != model.EmploymentUnknown {
 		sb.WriteString("Type: " + string(j.EmploymentType) + "\n")

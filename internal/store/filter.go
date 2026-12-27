@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"regexp"
 	"slices"
 	"strings"
@@ -39,12 +40,20 @@ const (
 // there is nothing to match.
 func ftsQuery(q string) string {
 	var parts []string
-	for _, w := range strings.Fields(q) {
+	fields := strings.Fields(q)
+	for n, w := range fields {
 		words := strings.Fields(textnorm.Key(w))
 		if strings.ContainsAny(w, "&-.") && slices.ContainsFunc(words, func(s string) bool { return utf8.RuneCountInString(s) <= 2 }) {
 			words = []string{strings.Join(words, " ")}
 		}
-		for _, k := range words {
+		for i, k := range words {
+			// "E sınıfı", "İK uzmanı": as a prefix a short word is in every
+			// posting. The last one may still be being typed.
+			last := n == len(fields)-1 && i == len(words)-1
+			if tail := k[strings.LastIndex(k, " ")+1:]; !last && utf8.RuneCountInString(tail) <= 2 {
+				parts = append(parts, `"`+k+`"`)
+				continue
+			}
 			parts = append(parts, `"`+k+`"*`)
 		}
 	}
@@ -339,6 +348,9 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 	return strings.Join(where, " AND "), args
 }
 
+// cityByUser: the user corrected the city, which then stands for the posting's text.
+const cityByUser = `(j.city <> '' AND j.field_src LIKE '%"city":"` + SrcUser + `"%')`
+
 // localFitExpr is the approximate fit of a job no provider scored, else 0.
 const localFitExpr = `(CASE WHEN j.match_status = 'prefiltered' AND json_valid(j.match_reasons) THEN COALESCE(json_extract(j.match_reasons, '$.local'), 0) ELSE 0 END)`
 
@@ -382,7 +394,8 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, args...).Scan(&out.Total); err != nil {
 		return out, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source, j.location_text,
+	rows, err := tx.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.source,
+		CASE WHEN `+cityByUser+` THEN '' ELSE j.location_text END,
 		j.city, j.country, j.remote, j.employment_type, j.posted_at, j.first_seen_at, j.closed, j.user_state,
 		j.role_category, j.extraction_status, j.deadline_at,
 		j.match_status, COALESCE(j.match_score, 0), j.match_pre, `+localFitExpr+`, `+staleExpr+`,
@@ -452,6 +465,9 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 	if out.Facets.Companies, err = facet(dimCompanies, employerExpr, "MAX(j.company)"); err != nil {
 		return out, err
 	}
+	if out.Facets.Companies, err = withTicked(ctx, tx, out.Facets.Companies, f.Companies); err != nil {
+		return out, err
+	}
 	if out.Facets.Sources, err = facet(dimSources, "j.source", "j.source"); err != nil {
 		return out, err
 	}
@@ -465,4 +481,34 @@ func (s *Store) ListJobs(ctx context.Context, f model.JobFilter, p model.Page) (
 		return out, err
 	}
 	return out, nil
+}
+
+// withTicked adds the ticked employers that the other filters leave no job: the
+// list shows them, and only the database knows their names.
+func withTicked(ctx context.Context, tx *sql.Tx, list []model.FacetCount, ticked []string) ([]model.FacetCount, error) {
+	var missing []string
+	for _, c := range ticked {
+		if !slices.ContainsFunc(list, func(f model.FacetCount) bool { return f.Value == c }) {
+			missing = append(missing, c)
+		}
+	}
+	if len(missing) == 0 {
+		return list, nil
+	}
+	var where []string
+	var args []any
+	inClause(employerExpr, missing, &where, &args)
+	rows, err := tx.QueryContext(ctx, `SELECT `+employerExpr+`, MAX(j.company) FROM jobs j WHERE `+where[0]+` GROUP BY 1`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var fc model.FacetCount
+		if err := rows.Scan(&fc.Value, &fc.Label); err != nil {
+			return nil, err
+		}
+		list = append(list, fc)
+	}
+	return list, rows.Err()
 }

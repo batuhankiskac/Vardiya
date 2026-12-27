@@ -115,7 +115,7 @@ func FactIndex(p *profile.Profile) (map[string]FactInfo, []string) {
 func jobPrompt(j model.Job, maxChars int) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
-	if loc := contract.FirstNonEmpty(j.LocationText, j.City); loc != "" {
+	if loc := j.Place(); loc != "" {
 		sb.WriteString("Location: " + model.PromptPlaces(loc) + "\n")
 	}
 	if len(j.SkillsRequired) > 0 {
@@ -413,7 +413,7 @@ func cleanLine(s string) string {
 }
 
 // reBelowZero: the minus belongs to a temperature ("-18 °C depoda ...").
-var reBelowZero = regexp.MustCompile(`^-\d+(?:[.,]\d+)?(?: ?/ ?-?\d+)? ?(?:°|º|℃|derece|degrees?\b|C\b)`)
+var reBelowZero = regexp.MustCompile(`^-\d+(?:[.,]\d+)?(?: ?(?:/|to|ile|-|–) ?-?\d+)? ?(?:°|º|℃|derece|degrees?\b|C\b)`)
 
 // ---- step 3: faithfulness check (optional, bulk model) ----------------
 

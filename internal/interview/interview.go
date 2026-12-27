@@ -448,8 +448,8 @@ func build(r rawQuestions, lang string, rev int) []Question {
 func jobPrompt(j model.Job) string {
 	var sb strings.Builder
 	sb.WriteString("Title: " + j.Title + "\nCompany: " + j.Company + "\n")
-	if j.LocationText != "" {
-		sb.WriteString("Location: " + model.PromptPlaces(j.LocationText) + "\n")
+	if place := j.Place(); place != "" {
+		sb.WriteString("Location: " + model.PromptPlaces(place) + "\n")
 	}
 	if j.Language != "" {
 		sb.WriteString("Posting language: " + j.Language + "\n")

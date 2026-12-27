@@ -241,6 +241,9 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 	if err != nil {
 		return err
 	}
+	if err := indexPlace(ctx, tx, id); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -327,6 +330,11 @@ func (s *Store) SetUserField(ctx context.Context, id int64, field, value string)
 	m[field] = SrcUser
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET `+col+` = ?, field_src = ? WHERE id = ?`, value, encodeFieldSrc(m), id); err != nil {
 		return err
+	}
+	if field == "city" {
+		if err := indexPlace(ctx, tx, id); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

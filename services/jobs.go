@@ -106,6 +106,8 @@ func (s *JobService) SetUserField(ctx context.Context, id int64, field, value st
 		if value != "" && !roles.Valid(value) {
 			return i18n.NewError("svc.invalidRoleCategory", value)
 		}
+	case "city":
+		value = contract.CityName(value) // as the boards' own cities
 	case "country":
 		value = model.CountryCode(value)
 		if value != "" && len(value) != 2 {

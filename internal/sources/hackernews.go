@@ -99,14 +99,23 @@ var (
 	reHNJob   = regexp.MustCompile(`^(?:[\w&/'’.+-]+ ){0,4}(?:specialist|executive|nurse|writer|bookkeeper|recruiter|accountant|assistant|associate|coordinator|representative|consultant|technician|teacher|marketer|editor|operator|officer|advis[eo]r|buyer|clerk|cook|chef|driver|lawyer|counsel|attorney|paralegal|physician|doctor|therapist|pharmacist|mechanic|electrician|planner|producer|strategist|instructor|trainer|supervisor|receptionist|salesperson|controller|sdr|bdr|csm|cfo|coo|cmo|vp|president|generalist|evangelist|advocate|copywriter|translator|economist|biologist|chemist|geologist|machinist|welder|assembler)s?$`)
 	reHNProse = regexp.MustCompile(`\b(?:for|that|the|your|our|we|with|by|is|are)\b`)
 	// reHNNoTitle: pay, funding stage or web address.
-	reHNNoTitle = regexp.MustCompile(`[$£€]\s?\d|\b\d{2,3}k\b|^(?:pre-?)?seed\b|^series [a-h]\b|^(?:yc|y combinator)\b|^bootstrapped$|^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/\S*)?$`)
+	reHNPay     = regexp.MustCompile(`[$£€]\s?\d[\d.,]*\s?[km]?\b|\b\d[\d.,]*k\b|\b(?:usd|eur|gbp|cad|base|equity|ote|salary|per|year|yr|annum|and|up to)\b`)
+	reHNLetters = regexp.MustCompile(`[a-z]{2}`)
+	reHNProduct = regexp.MustCompile(`\b(?:ai|open[- ]source|apps?|cod(?:e|ing)|tools?|platform|software|video)\b`)
+	reHNNoTitle = regexp.MustCompile(`^(?:pre-?)?seed\b|^series [a-h]\b|^(?:yc|y combinator)\b|^bootstrapped$|^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/\S*)?$`)
 )
+
+// noHNTitle: nothing but pay, a funding stage or a web address.
+func noHNTitle(folded string) bool {
+	return !reHNLetters.MatchString(reHNPay.ReplaceAllString(folded, " ")) ||
+		reHNNoTitle.MatchString(folded) && !strings.HasSuffix(folded, ".js") && !strings.HasSuffix(folded, ".net")
+}
 
 // isHNJob reports whether a part names a role outside technology, maybe with its
 // place or type of work.
 func isHNJob(folded string) bool {
 	for _, p := range strings.FieldsFunc(reHNSide.ReplaceAllString(folded, " "), func(r rune) bool { return r == ',' || r == ';' }) {
-		if p = strings.Join(strings.Fields(p), " "); reHNJob.MatchString(p) && !reHNProse.MatchString(p) {
+		if p = strings.Join(strings.Fields(p), " "); reHNJob.MatchString(p) && !reHNProse.MatchString(p) && !reHNProduct.MatchString(p) {
 			return true
 		}
 	}
@@ -165,7 +174,7 @@ func ParseHNComment(cm hnItem) (RawJob, bool) {
 			roles = append(roles, p)
 		case reHNRemote.MatchString(fp) || reHNOnsite.MatchString(fp) || reHNHybrid.MatchString(fp) || looksLikePlace(p):
 			places = append(places, p)
-		case len(p) <= 80 && !reHNJobWord.MatchString(p) && !reHNNoTitle.MatchString(fp):
+		case len(p) <= 80 && !reHNJobWord.MatchString(p) && !noHNTitle(fp):
 			others = append(others, p)
 		}
 	}

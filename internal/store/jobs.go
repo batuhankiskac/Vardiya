@@ -616,8 +616,18 @@ func indexJob(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM jobs_fts WHERE rowid = ?`, id); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO jobs_fts(rowid, title, company, location_text, description_text) VALUES (?,?,?,?,?)`,
-		id, textnorm.Fold(j.Title), textnorm.Fold(j.Company), textnorm.Fold(j.LocationText), textnorm.Fold(j.DescriptionText))
+	_, err := tx.ExecContext(ctx, `INSERT INTO jobs_fts(rowid, title, company, location_text, description_text) VALUES (?,?,?,(SELECT `+indexedPlace+` FROM jobs j WHERE j.id = ?),?)`,
+		id, textnorm.Fold(j.Title), textnorm.Fold(j.Company), id, textnorm.Fold(j.DescriptionText))
+	return err
+}
+
+// indexedPlace is the place of a job in the search index: the city filter and
+// the search box must find the same jobs.
+const indexedPlace = `vardiya_fold(CASE WHEN ` + cityByUser + ` THEN j.city ELSE j.location_text || ' ' || j.city END)`
+
+// indexPlace brings the place in the index up to date after a change of the city.
+func indexPlace(ctx context.Context, tx *sql.Tx, id int64) error {
+	_, err := tx.ExecContext(ctx, `UPDATE jobs_fts SET location_text = `+indexedPlace+` FROM jobs j WHERE j.id = jobs_fts.rowid AND jobs_fts.rowid = ?`, id)
 	return err
 }
 

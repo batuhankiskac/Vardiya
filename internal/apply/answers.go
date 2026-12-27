@@ -61,14 +61,14 @@ var questions = []questionDef{
 	{QWhyRole, "Neden bu pozisyon?", "Why this role?",
 		[][]string{{"neden", "why", "niye", "nicin"}, {"pozisyon", "role$", "position", "job$", "staj", "internship"}}, notPast},
 	{QExperience, "Bu pozisyonla ilgili deneyimin nedir?", "What relevant experience do you have?",
-		[][]string{{"deneyim", "tecrube", "experience", "background", "gecmis"}}, []string{"check$"}},
+		[][]string{{"deneyim", "tecrube", "experience", "background", "gecmis"}}, []string{"check$", "with$", "how many", "how much", "how long", "years$", "kac$", "var mi", "varmi", "ne kadar"}},
 	{QAvailability, "Ne zaman başlayabilirsin?", "When can you start?",
 		[][]string{{"baslayabil", "baslama$", "baslamak", "start$", "available$", "availability", "musait", "ne zaman uygun", "notice",
 			"ne zaman basla", "ne zaman ise basla", "ne zamandan itibaren", "when could you join", "when can you join", "when would you join"}},
 		append([]string{"did$", "basladi", "travel", "seyahat", "relocat", "shift", "vardiya", "weekend", "hafta sonu"}, notLeft...)},
 	{QSalary, "Maaş / ücret beklentin nedir?", "What are your salary expectations?",
 		[][]string{{"maas", "salary", "ucret$", "ucreti", "ucretin", "ucretle", "compensation", "stipend", "pay expectation", "maddi beklenti"}},
-		append([]string{"current", "mevcut", "su an", "simdiki", "present$", "son$"}, notPast...)},
+		append([]string{"bordro", "payroll", "current", "mevcut", "su an", "simdiki", "present$", "son$"}, notPast...)},
 }
 
 // otherTimes are the words of questions about hours or an interview ("Haftada
@@ -82,6 +82,10 @@ var (
 // engeliniz var mı?"), whose "no" means yes.
 var notHindered = []string{"engel", "restrict"}
 
+// canWork are the words that ask whether somebody would, not how it was.
+var canWork = []string{"can$", "could$", "willing", "able$", "open$", "available", "ok$", "okay", "comfortable", "prepared", "happy", "accept", "would you",
+	"calisabil", "calisir", "calismaya", "calismayi", "tutabil", "tutar$", "uygun", "uyum", "musait", "ister", "kabul", "acik mi"}
+
 // profileQuestions are the optional, profile-only questions. topic lists
 // folded words whose presence in the posting makes the question relevant.
 var profileQuestions = []struct {
@@ -91,7 +95,7 @@ var profileQuestions = []struct {
 	{questionDef{QNoticePeriod, "İhbar süren ne kadar?", "What is your notice period?",
 		[][]string{{"ihbar", "notice"}}, nil}, []string{"ihbar", "notice period"}},
 	{questionDef{QDrivingLicence, "Sürücü belgen (ehliyetin) var mı?", "Do you have a driving licence?",
-		[][]string{{"ehliyet", "surucu belge", "driving", "driver s licen", "drivers licen", "driver licen"}}, nil},
+		[][]string{{"ehliyet", "surucu belge", "driving licen", "drive$", "driver s licen", "drivers licen", "driver licen"}}, nil},
 		[]string{"ehliyet", "surucu belge", "driving licen", "driver's licen", "drivers licen", "driving license"}},
 	{questionDef{QMilitary, "Askerlik durumun nedir?", "What is your military service status?",
 		[][]string{{"askerlik", "military"}}, nil}, []string{"askerlik", "military service"}},
@@ -100,7 +104,7 @@ var profileQuestions = []struct {
 	{questionDef{QTravel, "İş için seyahat edebilir misin?", "Are you willing to travel for work?",
 		[][]string{{"seyahat", "travel"}}, notHindered}, []string{"seyahat", "travel"}},
 	{questionDef{QShiftWork, "Vardiyalı çalışabilir misin?", "Can you work shifts?",
-		[][]string{{"vardiya", "shift", "nobet", "gece$", "geceleri"}}, notHindered}, []string{"vardiya", "shift", "nobet", "gece calis", "night shift", "hafta sonu"}},
+		[][]string{{"vardiya", "shift", "nobet", "gece$", "geceleri"}, canWork}, append([]string{"how$", "nasil", "tell us", "tell me", "describe", "handover"}, notHindered...)}, []string{"vardiya", "shift", "nobet", "gece calis", "night shift", "hafta sonu"}},
 }
 
 // reNonWord is everything between two words of a folded question.
@@ -177,6 +181,23 @@ func drivingClass(s string) bool {
 	return false
 }
 
+var (
+	rePlainTR = regexp.MustCompile(`\b(aylik|yillik|saatlik|gunluk|brut|haric|dahil|arti|ile|arasi|yaklasik|en az|ve|yol|yemek|prim|muaf\w*|tecil\w*|yapildi|yaptim|tamam\w*|yapmadim|yapilmadi|bedelli|kadar)\b`)
+	rePlainEN = regexp.MustCompile(`\b(per|month(ly)?|year(ly)?|annual(ly)?|hour(ly)?|gross|plus|excluding|including|between|around|about|at least|and|exempt(ed)?|postponed|deferred|completed?|done|served|until|not|no)\b`)
+)
+
+// otherLanguage reports free text that is clearly not in lang; an amount
+// ("60.000 TL net") fits both.
+func otherLanguage(s, lang string) bool {
+	k := textnorm.Fold(s)
+	tr := rePlainTR.MatchString(k) || strings.ContainsAny(s, "çğışöüÇĞİŞÖÜ")
+	en := rePlainEN.MatchString(k)
+	if lang == "tr" {
+		return en && !tr
+	}
+	return tr && !en
+}
+
 // profileAnswer composes the answer to a profile-only question from the
 // stated profile fields; "" means the profile does not say (the user writes
 // it). note explains the source or what is missing.
@@ -192,6 +213,9 @@ func profileAnswerFor(p *profile.Profile, key, lang string) (text, note string) 
 	switch key {
 	case QSalary:
 		if pr.SalaryExpectation != "" {
+			if otherLanguage(pr.SalaryExpectation, lang) {
+				return "", i18n.L("apply.note.otherLanguage", pr.SalaryExpectation)
+			}
 			return pr.SalaryExpectation, i18n.L("apply.note.salaryFromProfile")
 		}
 		return "", i18n.L("apply.note.salaryMissing")
@@ -227,6 +251,9 @@ func profileAnswerFor(p *profile.Profile, key, lang string) (text, note string) 
 		return pick("Evet, "+have+" sürücü belgem var.", "Yes, I hold a driving licence ("+have+")."), i18n.L("apply.note.licenceFromProfile")
 	case QMilitary:
 		if s := p.Basics.MilitaryStatus; s != "" {
+			if otherLanguage(s, lang) {
+				return "", i18n.L("apply.note.otherLanguage", s)
+			}
 			return s, i18n.L("apply.note.militaryFromProfile")
 		}
 		return "", i18n.L("apply.note.militaryMissing")

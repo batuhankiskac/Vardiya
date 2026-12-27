@@ -241,10 +241,12 @@ func resolveURL(base, raw string) string {
 	return u.String()
 }
 
+var reNoOffice = regexp.MustCompile(`\bno office\b`)
+
 // remoteFromText maps free text or a boolean to a work-place mode; anything
 // unclear (including "false") is unknown.
 func remoteFromText(s string) model.Remote {
-	k := strings.TrimSpace(strings.ReplaceAll(textnorm.StripNotRemote(textnorm.Fold(s)), "no office", ""))
+	k := strings.TrimSpace(reNoOffice.ReplaceAllString(textnorm.StripNotRemote(textnorm.Fold(s)), ""))
 	switch {
 	case k == "" || k == "false" || k == "no" || k == "0":
 		return model.RemoteUnknown

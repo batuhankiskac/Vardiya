@@ -16,6 +16,7 @@ import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { cn } from "../../lib/cn";
+import { once } from "../../lib/dom";
 import { placeText } from "./JobList";
 import { MatchPanel } from "./MatchPanel";
 import { FieldsEditor } from "./FieldsEditor";
@@ -541,7 +542,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
               variant="ghost"
               active={saved}
               disabled={!canSave(job.userState)}
-              onClick={() => onSetState(job.id, saved ? model.UserState.StateNew : model.UserState.StateSaved)}
+              onClick={once(() => onSetState(job.id, saved ? model.UserState.StateNew : model.UserState.StateSaved))}
               title={t("inbox.detail.saveTitle")}
             >
               <Star size={14} className={cn(saved && "fill-current")} />
@@ -550,7 +551,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
             <Button
               variant="ghost"
               active={hidden}
-              onClick={() => onSetState(job.id, hidden ? null : model.UserState.StateHidden)}
+              onClick={once(() => onSetState(job.id, hidden ? null : model.UserState.StateHidden))}
               title={t("inbox.detail.hideTitle")}
             >
               {hidden ? <Eye size={14} /> : <EyeOff size={14} />}

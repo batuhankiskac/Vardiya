@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Events } from "@wailsio/runtime";
 import { CalendarClock, EyeOff, FileText, Hourglass, Loader2, Target, X, Bookmark, RefreshCw, FileDown } from "lucide-react";
 import { AutopilotFinished, AutopilotService, JobService, MatchService, TodayService, autopilot, model } from "../../lib/api";
@@ -6,6 +6,7 @@ import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
+import { once } from "../../lib/dom";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
 import { useLatestRequest } from "../../lib/useLatestRequest";
@@ -290,12 +291,6 @@ interface RowItem {
   why: string;
   approx: boolean;
 }
-
-// The row leaves at the first click, and the second one of a double click would
-// land on the job below it.
-const once = (fn: () => void) => (e: MouseEvent) => {
-  if (e.detail < 2) fn();
-};
 
 function MatchRow({ m, onOpen, onSave, onHide, onPrepare }: { m: RowItem; onOpen: () => void; onSave: () => void; onHide: () => void; onPrepare: () => void }) {
   const t = useT();

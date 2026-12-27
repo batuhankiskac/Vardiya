@@ -119,6 +119,7 @@ export default {
     regenerateTitle: "Yeniden üret (ilerleme sıfırlanır)",
     regenerate: "Yeniden üret",
     delete: "Planı sil",
+    confirmLose: "\"{skill}\" için kayıtlı plan ve işaretlediğin görevler silinecek. Devam edilsin mi?",
     progress: "{done}/{total} görev, {pct}",
     week: "{n}. hafta",
     saveToTrack: "İlerlemeyi işaretlemek için planı kaydet",

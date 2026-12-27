@@ -151,6 +151,7 @@ test("plans: the opened plan stays open", async ({ page }) => {
   await expect(title("Excel")).toBeVisible();
   cfg.delay = 4000;
   await page.getByRole("button", { name: /Yeniden/ }).filter({ visible: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Yeniden/ }).click(); // a saved plan is replaced only after a question
   await page.waitForTimeout(300);
   await item("Python").click();
   await page.waitForTimeout(6000); // the new Excel plan is ready

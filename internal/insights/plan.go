@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -163,7 +165,8 @@ func validatePlan(raw json.RawMessage) error {
 }
 
 // buildPlan converts the model result into a Plan, sanitising resources.
-func buildPlan(key, skill string, r planResult) Plan {
+// buildPlan checks the answer; asked is the skill as the user wrote it.
+func buildPlan(key, skill, asked string, r planResult) Plan {
 	p := Plan{SkillKey: key, Skill: skill, Summary: strings.TrimSpace(r.Summary), Done: []string{}, Disclaimer: i18n.L(disclaimerKey), Suggestion: true}
 	for i, w := range r.Weeks {
 		wk := Week{Week: i + 1, Goal: strings.TrimSpace(w.Goal), Tasks: []Task{}, Resources: []Resource{}}
@@ -187,7 +190,8 @@ func buildPlan(key, skill string, r planResult) Plan {
 	}
 	p.Project = Project{Title: strings.TrimSpace(r.Project.Title), Description: strings.TrimSpace(r.Project.Description),
 		Deliverables: cleanList(r.Project.Deliverables), FactHint: strings.TrimSpace(r.Project.FactHint)}
-	if len(grounding.Numbers(p.Project.FactHint, false)) > 0 {
+	inName := grounding.Numbers(skill+" · "+asked, false) // "ISO 9001"
+	if slices.ContainsFunc(slices.Collect(maps.Keys(grounding.Numbers(p.Project.FactHint, false))), func(n string) bool { return !inName[n] }) {
 		p.Project.FactHint = "" // a result nobody measured; the prompt forbids it
 	}
 	return p
@@ -318,7 +322,7 @@ func (e *Engine) GeneratePlan(ctx context.Context, skill string, demand int, exa
 	if err := json.Unmarshal(resp.JSON, &res); err != nil {
 		return nil, fmt.Errorf(i18n.L("insights.couldNotParseThePlan"), err)
 	}
-	plan := buildPlan(key, display, res)
+	plan := buildPlan(key, display, skill, res)
 	plan.Demand = demand
 	plan.GeneratedBy = strings.Trim(resp.Provider+" "+resp.Model, " ")
 	body, _ := json.Marshal(plan)

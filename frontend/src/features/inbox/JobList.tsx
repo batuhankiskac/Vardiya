@@ -79,9 +79,10 @@ function RemoteBadge({ remote }: { remote: string }) {
   return null;
 }
 
-/** Location line: board text, falling back to city/country. */
-export function placeText(j: { locationText: string; city: string; country: string }): string {
-  return j.locationText || [j.city, countryLabel(j.country)].filter(Boolean).join(", ");
+/** Location line: the city the user corrected, else the board text, else city/country. */
+export function placeText(j: { locationText: string; city: string; country: string; fieldSrc?: Record<string, string | undefined> | null }): string {
+  const text = j.city && j.fieldSrc?.city === "user" ? "" : j.locationText; // the list gets no text then
+  return text || [j.city, countryLabel(j.country)].filter(Boolean).join(", ");
 }
 
 export const JobList = forwardRef<JobListHandle, Props>(function JobList(

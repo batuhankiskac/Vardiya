@@ -45,6 +45,8 @@ export function ConfirmButton({
 }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
+  // The pressed button makes room for the question and comes back: the keyboard focus follows.
+  const [cancelled, setCancelled] = useState(false);
   // Something else runs by now: the question is out of date.
   useEffect(() => {
     if (disabled) setAsking(false);
@@ -63,14 +65,22 @@ export function ConfirmButton({
         >
           {t("applications.shared.confirmRegen")}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+        <Button
+          size="sm"
+          variant="ghost"
+          autoFocus
+          onClick={() => {
+            setCancelled(true);
+            setAsking(false);
+          }}
+        >
           {t("common.cancel")}
         </Button>
       </span>
     );
   }
 	return (
-		<Button size="sm" variant="outline" disabled={disabled} title={title} onClick={() => (needsConfirm ? setAsking(true) : onConfirm())}>
+		<Button size="sm" variant="outline" autoFocus={cancelled} disabled={disabled} title={title} onClick={() => (needsConfirm ? setAsking(true) : onConfirm())}>
 			{children}
 		</Button>
 	);

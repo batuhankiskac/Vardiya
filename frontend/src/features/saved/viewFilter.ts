@@ -32,7 +32,7 @@ function nonNullArrays(f: Partial<model.JobFilter> | null | undefined): Partial<
 export function sameFilter(a: model.JobFilter, b: model.JobFilter): boolean {
   const norm = (f: model.JobFilter) => {
     const n = normalizeFilter(f) as unknown as Record<string, unknown>;
-    return JSON.stringify(Object.keys(n).sort().map((k) => [k, n[k]]));
+    return JSON.stringify(Object.keys(n).sort().map((k) => [k, Array.isArray(n[k]) ? [...(n[k] as string[])].sort() : n[k]])); // lists are sets
   };
   return norm(a) === norm(b);
 }

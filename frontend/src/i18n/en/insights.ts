@@ -121,6 +121,7 @@ export default {
     regenerateTitle: "Regenerate (progress is reset)",
     regenerate: "Regenerate",
     delete: "Delete plan",
+    confirmLose: "The saved plan for \"{skill}\" and the tasks you ticked will be lost. Continue?",
     progress: "{done}/{total} tasks, {pct}",
     week: "Week {n}",
     saveToTrack: "Save the plan to tick off progress",

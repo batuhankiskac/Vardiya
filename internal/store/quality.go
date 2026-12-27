@@ -290,8 +290,9 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	if dupID == intoID {
 		return i18n.NewError("store.theseJobsAreAlreadyMerged")
 	}
-	// Whatever was merged into the duplicate follows it.
-	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ? WHERE into_id = ?`, intoID, dupID); err != nil {
+	// Whatever was merged into the duplicate follows it. What those merges changed
+	// there is no longer theirs to undo.
+	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, old_deadline = NULL, old_deadline_src = '' WHERE into_id = ?`, intoID, dupID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
@@ -417,7 +418,22 @@ func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, o
 	if err := tx.QueryRowContext(ctx, `SELECT deadline_at = (SELECT deadline_at FROM jobs WHERE id = ?) AND `+deadlineSrc+` = 'user' FROM jobs WHERE id = ?`, dupID, kept).Scan(&same); err != nil || !same {
 		return err
 	}
-	return setDeadline(ctx, tx, kept, old, oldSrc)
+	// Like the star, it is that of another copy that is still merged.
+	var other int64
+	var typed string
+	err := tx.QueryRowContext(ctx, `SELECT j.id, j.deadline_at FROM jobs j JOIN job_merges m ON m.job_id = j.id
+		WHERE m.into_id = ? AND j.deadline_at <> '' AND CASE WHEN json_valid(j.field_src) THEN json_extract(j.field_src, '$.deadline') END = 'user' ORDER BY j.id LIMIT 1`, kept).Scan(&other, &typed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return setDeadline(ctx, tx, kept, old, oldSrc)
+	}
+	if err != nil {
+		return err
+	}
+	if err := setDeadline(ctx, tx, kept, typed, "user"); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE job_merges SET old_deadline = ?, old_deadline_src = ? WHERE job_id = ?`, old, oldSrc, other)
+	return err
 }
 
 func setDeadline(ctx context.Context, tx *sql.Tx, id int64, at, src string) error {

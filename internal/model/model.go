@@ -364,6 +364,14 @@ type JobSummary struct {
 	Flags []string `json:"flags"`
 }
 
+// Place is where the job is: the city the user corrected, else what the posting says.
+func (j Job) Place() string {
+	if j.LocationText == "" || j.City != "" && j.FieldSrc["city"] == "user" {
+		return j.City
+	}
+	return j.LocationText
+}
+
 // JobFilter is the inbox filter. Empty slices mean "no constraint".
 type JobFilter struct {
 	Types     []EmploymentType `json:"types"`

@@ -51,7 +51,9 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
   const selected = (key: ListKey) => (filter[key] ?? []) as string[];
   const toggle = (key: ListKey, value: string, on: boolean) => {
     const cur = selected(key);
-    const next = on ? [...cur, value] : cur.filter((v) => v !== value);
+    let next = on ? [...cur, value] : cur.filter((v) => v !== value);
+    // "" (no field known) of "Fits me" has no tick of its own.
+    if (key === "roleCategories" && next.every((v) => v === "")) next = [];
     onChange({ ...filter, [key]: next } as model.JobFilter);
   };
 

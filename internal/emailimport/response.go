@@ -667,9 +667,9 @@ var reMadeOffer = regexp.MustCompile(` (?:congratulations|congrats|tebrik\S*|you
 var (
 	reOfferToJoin = regexp.MustCompile(` (?:pleased|happy|delighted|thrilled|excited|glad) to (?:offer you|extend(?: to)?(?: you)?) (?:the|an|this) (?:\S+ )?(?:opportunity|chance) to join (?:(?:our|the) (?:\S+ )?team|\S+ (?:\S+ )?as) (.*)$`)
 	reAsAJob      = regexp.MustCompile(`(?:^| )as (?:an?|our|the) .*$`)
-	reForADay     = regexp.MustCompile(`(?:^| )(?:for|at|on|during) (?:(?:\S+ ){0,3}(?:interviews?|trials?|assessments?|events?|call|webinar)|(?:an?|one|the|our) (?:\S+ )?(?:day|shift)|(?:two|three|\d|a few|a couple of) (?:\S+ )?(?:days|shifts)(?: (?:next|this|in|on|from|at|to)|$)) ?`)
+	reForADay     = regexp.MustCompile(`(?:^| )(?:for|at|on|during) (?:(?:\S+ ){0,3}(?:interviews?|trials?|assessments?|events?|call|webinar)|(?:an?|one|the|our) (?:\S+ )?(?:day|shift)|(?:two|three|\d|a few|a couple of) (?:\S+ )?(?:days|shifts)(?: (?:next|this|in|on|from|at|to)|$))(?: |$)`)
 	// Behind the job only the trial itself tells: "for our events team", "on call".
-	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:\S+ ){0,3}(?:interview|assessment(?: day| cent\S+)?|(?:trial|taster) (?:shift|day|session|run|on|at|in|from|next|this|tomorrow)|trial $)`)
+	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:(?:\S+ ){0,3}?(?:interview|(?:trial|taster|assessment) (?:shift|day|session)s?)|an? (?:(?:paid|unpaid|short|free|half|full|one|two|three|\d+|day|week|hour|month)s? ){0,3}(?:trial|assessment))(?: |$)`)
 )
 
 // reGladOffer: glad to offer the job itself; in group 1 stands what else is given

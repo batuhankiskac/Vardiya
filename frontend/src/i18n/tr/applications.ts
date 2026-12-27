@@ -92,6 +92,7 @@ export default {
   },
   pkg: {
     back: "Başvuru listesine dön",
+    editLost: "Son değişikliğin kaydedilemedi: {error}",
     backLabel: "Başvurular",
     variantTitle: "Bu paketin oluşturulduğu profil varyantı",
     interviewTitle: "Olası sorular ve profiline dayalı cevap taslakları",

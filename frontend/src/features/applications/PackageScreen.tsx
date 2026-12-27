@@ -73,6 +73,8 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   const [busy, setBusy] = useState(false);
   // The section being rewritten takes no edits: the result replaces its text.
   const [rewriting, setRewriting] = useState<Section | "all" | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
   const shown = useRef(jobId);
   shown.current = jobId;
   const gone = useRef(false);
@@ -90,7 +92,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   // Leaving the screen (or switching jobs) within the autosave delay must not drop the last edit.
   useEffect(
     () => () => {
-      for (const save of pendingSaves.current.values()) save().catch((e) => console.error(e));
+      for (const save of pendingSaves.current.values()) save().catch((e) => toast(tRef.current("applications.pkg.editLost", { error: errText(e) }), "error"));
       pendingSaves.current.clear();
     },
     [jobId],

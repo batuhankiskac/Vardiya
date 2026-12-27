@@ -4,7 +4,7 @@ import { ApplyService, apply } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
-import { TextArea } from "../profile/fields";
+import { keepFocus, TextArea } from "../profile/fields";
 import { wordDiff } from "../../lib/diff";
 import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
@@ -140,61 +140,65 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
           )}
           {error && <p className="selectable text-[13px] text-risk">{error}</p>}
 
-          {draft.map((d, i) => {
-            const bv = bvById.get(d.factId);
-            const prev = draft[i - 1] ? bvById.get(draft[i - 1].factId) : undefined;
-            const master = bv?.master ?? "";
-            const changed = master !== "" && d.text !== master;
-            const flags = bv?.flags ?? [];
-            const err = flags.some((f) => f.severity === "error");
-            return (
-              <div key={d.factId}>
-                {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[12px] font-semibold text-muted">{bv.item}</div>}
-                <div className={cn("rounded-sm border bg-paper p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
-                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                    <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
-                    {bv?.generated && !bv.edited && <Badge tone="outline">{t("applications.cv.rewritten")}</Badge>}
-                    {bv?.edited && <Badge tone="neutral">{t("applications.shared.edited")}</Badge>}
-                    {!changed && !bv?.generated && <Badge tone="outline">{t("applications.cv.master")}</Badge>}
-                    <span className="flex-1" />
+          <div data-entries className="space-y-3">
+            {draft.map((d, i) => {
+              const bv = bvById.get(d.factId);
+              const prev = draft[i - 1] ? bvById.get(draft[i - 1].factId) : undefined;
+              const master = bv?.master ?? "";
+              const changed = master !== "" && d.text !== master;
+              const flags = bv?.flags ?? [];
+              const err = flags.some((f) => f.severity === "error");
+              return (
+                <div key={d.factId}>
+                  {bv && bv.item !== prev?.item && <div className="mt-2 mb-1 text-[12px] font-semibold text-muted">{bv.item}</div>}
+                  <div className={cn("rounded-sm border bg-paper p-2.5", err ? "border-danger/60" : flags.length ? "border-warning/50" : "border-border")}>
+                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                      <code className="rounded-xs bg-hover px-1 text-[12px] text-muted">{d.factId}</code>
+                      {bv?.generated && !bv.edited && <Badge tone="outline">{t("applications.cv.rewritten")}</Badge>}
+                      {bv?.edited && <Badge tone="neutral">{t("applications.shared.edited")}</Badge>}
+                      {!changed && !bv?.generated && <Badge tone="outline">{t("applications.cv.master")}</Badge>}
+                      <span className="flex-1" />
+                      {changed && (
+                        <Button size="sm" variant="ghost" title={t("applications.cv.revertTitle")} onClick={() => setText(i, master)}>
+                          <Undo2 size={12} />
+                          {t("applications.cv.revert")}
+                        </Button>
+                      )}
+                      <span data-toolbar className="flex items-center gap-1.5" onClickCapture={(e) => keepFocus(e.currentTarget)}>
+                        <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.up")} disabled={i === 0} onClick={() => move(i, -1)}>
+                          <ArrowUp size={12} />
+                        </Button>
+                        <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.down")} disabled={i === draft.length - 1} onClick={() => move(i, 1)}>
+                          <ArrowDown size={12} />
+                        </Button>
+                        <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.remove")} onClick={() => remove(i)}>
+                          <Trash2 size={12} />
+                        </Button>
+                      </span>
+                    </div>
+                    <TextArea
+                      rows={2}
+                      aria-label={`${bv?.item ?? ""} ${d.factId}`.trim()}
+                      value={d.text}
+                      onChange={(e) => setText(i, e.target.value)}
+                      // An empty text is stored as the profile's: show what the CV says.
+                      onBlur={() => !d.text.trim() && master && setText(i, master)}
+                    />
+                    <Flags flags={flags} />
                     {changed && (
-                      <Button size="sm" variant="ghost" title={t("applications.cv.revertTitle")} onClick={() => setText(i, master)}>
-                        <Undo2 size={12} />
-                        {t("applications.cv.revert")}
-                      </Button>
+                      <details className="mt-1.5">
+                        <summary className="cursor-default text-[12px] text-muted hover:text-fg">{t("applications.cv.diff")}</summary>
+                        <div className="mt-1 space-y-1 border-l-2 border-grid py-1 pl-2">
+                          <Diff master={master} text={d.text} />
+                          <p className="selectable text-[12px] text-subtle">{t("applications.cv.masterText", { text: master })}</p>
+                        </div>
+                      </details>
                     )}
-                    <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.up")} disabled={i === 0} onClick={() => move(i, -1)}>
-                      <ArrowUp size={12} />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.down")} disabled={i === draft.length - 1} onClick={() => move(i, 1)}>
-                      <ArrowDown size={12} />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-6 w-6" title={t("applications.cv.remove")} onClick={() => remove(i)}>
-                      <Trash2 size={12} />
-                    </Button>
                   </div>
-                  <TextArea
-                    rows={2}
-                    aria-label={`${bv?.item ?? ""} ${d.factId}`.trim()}
-                    value={d.text}
-                    onChange={(e) => setText(i, e.target.value)}
-                    // An empty text is stored as the profile's: show what the CV says.
-                    onBlur={() => !d.text.trim() && master && setText(i, master)}
-                  />
-                  <Flags flags={flags} />
-                  {changed && (
-                    <details className="mt-1.5">
-                      <summary className="cursor-default text-[12px] text-muted hover:text-fg">{t("applications.cv.diff")}</summary>
-                      <div className="mt-1 space-y-1 border-l-2 border-grid py-1 pl-2">
-                        <Diff master={master} text={d.text} />
-                        <p className="selectable text-[12px] text-subtle">{t("applications.cv.masterText", { text: master })}</p>
-                      </div>
-                    </details>
-                  )}
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
           {draft.length === 0 && <p className="text-[13px] text-subtle">{t("applications.cv.empty")}</p>}
 
           {addable.length > 0 && (

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -282,6 +283,11 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 		bullets, err := g.Rephrase(ctx, p, j, lang, sel)
 		if err != nil {
 			return LangVariant{}, fmt.Errorf(i18n.L("apply.couldNotTranslateTheBullets"), i18n.L(i18n.KeyLangName(lang)), err)
+		}
+		if g.Entailment { // as in a package: a translated name is no invented one
+			if err := g.Entail(ctx, p, bullets); err != nil {
+				slog.Warn("bullets of the other language not checked", "err", err)
+			}
 		}
 		b2.Lang, b2.Bullets = lang, bullets
 	}

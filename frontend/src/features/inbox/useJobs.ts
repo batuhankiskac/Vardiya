@@ -103,10 +103,13 @@ export function useJobs(filter: model.JobFilter): JobsState {
   const loadingRef = useRef(loading);
   loadingRef.current = loading;
   const patch = useCallback((id: number, change: Partial<model.JobSummary> | null) => {
+    // Pressed twice while the first change was waiting: counted off once.
+    const listed = itemsRef.current.some((j) => j.id === id);
+    if (change === null) itemsRef.current = itemsRef.current.filter((j) => j.id !== id);
     setItems((prev) =>
       change === null ? prev.filter((j) => j.id !== id) : prev.map((j) => (j.id === id ? { ...j, ...change } : j)),
     );
-    if (change === null) setTotal((t) => Math.max(0, t - 1));
+    if (change === null && listed) setTotal((t) => Math.max(0, t - 1));
     // A list that was asked for before the change would undo it.
     if (loadingRef.current) latestReload.current();
   }, []);

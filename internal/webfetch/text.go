@@ -1,6 +1,7 @@
 package webfetch
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 
@@ -175,11 +176,14 @@ func ofPosting(n *html.Node) bool {
 	return false
 }
 
+// rePostingLink: a link that belongs to the posting itself.
+var rePostingLink = regexp.MustCompile(`\b(apply|basvur\w*|pdf|download|indir\w*|share|paylas\w*|print|yazdir\w*|save|kaydet\w*)\b`)
+
 // siteFooter: legal pages or other postings are linked, or the site signs.
 func siteFooter(n *html.Node) bool {
 	links := 0
 	for c := range n.Descendants() {
-		if pageLink(c) {
+		if pageLink(c) && !rePostingLink.MatchString(textnorm.Fold(nodeText(c))) {
 			links++
 		}
 	}

@@ -1126,6 +1126,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 49 | fixes of round 48, quality flags, insights, roles, interview numbers, feeds and LLM faults | 22 | 22 | 0 | 2 high, 14 medium | 3 reviewers + main |
 | 50 | fixes of round 49, tracker, reminders and merging, first run, profile editor and sources | 26 | 26 | 0 | 3 high, 9 medium | 3 reviewers + main |
 | 51 | fixes of round 50, HN and YAML sources, CV output, start on a locked disk, plans, exports | 25 | 25 | 0 | 2 high, 11 medium | 3 reviewers + main |
+| 52 | fixes of round 51, inbox and search, applications and learning plans | 24 | 24 | 0 | 1 high, 14 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1207,6 +1208,12 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 52, fixed (tests: `zz_bughunt_r52*_test.go`, `round52b.spec.ts`, `round52c.spec.ts`):
+- Rules of round 51: an offer "at our Dayton plant" was no offer (high); "Entry level 18 - 25 USD" lost its low end; footers of a posting with two links; HN titles with pay; "Get rich working from home"; "from home to dialysis"; numbers in the name of a skill; "Civil Engineer / Lecturer".
+- Undoing one merge of a chain wrote the deadline of another posting; a deadline of a copy that is still merged was dropped.
+- Inbox: a double click on Hide hid two jobs; a corrected city was not shown, not searchable and not told to the model (`Job.Place`, `indexedPlace`, migration 1248); "E sınıfı" searched for every word with e; a typed "istanbul" was a second city; "Fits me" left an invisible role filter; names of ticked employers without jobs; order of ticks in saved views.
+- Applications: answers of the bank to another question; the note was lost when the letter failed; an edit that could not be saved on leaving was lost without a word; pay and military status in the other language; translated names as errors in the CV of the other language; a saved plan was deleted or replaced without a question; keyboard focus.
 
 Round 51, fixed (tests: `zz_bughunt_r51*_test.go`):
 - Rules of round 50: "join our team as a nurse for a trial shift" became an offer (high); "A2 sınıfı" proved a car licence (high); "Band 5 - 15.50 GBP" as a range; "working from home to support your family" no lure, "rich support" one; site footers inside `<main>`; ordinals of a year of study; "Civil Engineer, Hospital Projects" as healthcare.

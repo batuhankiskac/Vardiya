@@ -3,6 +3,7 @@ import { AlertCircle, BookmarkCheck, BookmarkPlus, ExternalLink, Loader2, Refres
 import { InsightsService, insights } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { confirmAction } from "../../lib/confirm";
 import { errText } from "../../lib/errors";
 import { openExternal } from "../../lib/openExternal";
 import { useLatestRequest } from "../../lib/useLatestRequest";
@@ -195,6 +196,11 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
       .finally(() => isLatest() && setBusy(false));
   };
 
+  /** A saved plan and its ticked tasks are gone afterwards. */
+  const ask = async (plan: insights.Plan, action: string, then: () => void) => {
+    if (!plan.saved || (await confirmAction(t("insights.plans.confirmLose", { skill: plan.skill }), action))) then();
+  };
+
   return (
     <div className="grid grid-cols-[200px_1fr] gap-4">
       <aside className="space-y-1">
@@ -238,17 +244,23 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
             key={current.skillKey}
             plan={current}
             busy={busy}
-            onSave={(s) => apply(InsightsService.SavePlan(current.skillKey, s))}
-            onRegenerate={() => generate(current.skill, current.demand, true)}
-            onToggle={(id, d) => apply(InsightsService.SetPlanTask(current.skillKey, id, d))}
-            onDelete={() => {
-              InsightsService.SavePlan(current.skillKey, false)
-                .then(() => {
-                  setCurrent((c) => (c?.skillKey === current.skillKey ? null : c));
-                  loadSaved();
-                })
-                .catch((e) => setError(errText(e)));
+            onSave={(s) => {
+              const save = () => apply(InsightsService.SavePlan(current.skillKey, s));
+              if (s) save();
+              else ask(current, t("common.delete"), save);
             }}
+            onRegenerate={() => ask(current, t("insights.plans.regenerate"), () => generate(current.skill, current.demand, true))}
+            onToggle={(id, d) => apply(InsightsService.SetPlanTask(current.skillKey, id, d))}
+            onDelete={() =>
+              ask(current, t("common.delete"), () => {
+                InsightsService.SavePlan(current.skillKey, false)
+                  .then(() => {
+                    setCurrent((c) => (c?.skillKey === current.skillKey ? null : c));
+                    loadSaved();
+                  })
+                  .catch((e) => setError(errText(e)));
+              })
+            }
           />
         )}
       </div>
