@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2, Wand2 } from "lucide-react";
-import { ProfileService, type SaveResult, profile } from "../../lib/api";
+import { ApplyService, ProfileService, type SaveResult, profile } from "../../lib/api";
 import type { StrengthenProposal } from "../../../bindings/github.com/batuhankiskac/vardiya/services";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -14,6 +14,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onApplied: (res: SaveResult) => void;
+  onOpenSettings: () => void;
 }
 
 type Step = "pick" | "ask" | "review";
@@ -24,7 +25,7 @@ type Step = "pick" | "ask" | "review";
  * the fabrication validator, and added as a NEW fact with the answers kept as
  * its evidence. The old bullet stays.
  */
-export function StrengthenDialog({ open, onClose, onApplied }: Props) {
+export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: Props) {
   const t = useT();
   const [step, setStep] = useState<Step>("pick");
   const [weak, setWeak] = useState<profile.WeakBullet[]>([]);
@@ -36,10 +37,14 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [noProvider, setNoProvider] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     if (step === "pick") setError("");
+    ApplyService.Status()
+      .then((s) => setNoProvider(!s.hasProvider))
+      .catch(() => {});
     ProfileService.WeakBullets()
       .then((w) => {
         // Closing by accident must not throw the answers away: go on where it was
@@ -116,6 +121,22 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
 
   const answered = Object.values(answers).some((a) => a.some((s) => s.trim() !== ""));
 
+  const providerHint = (
+    <p className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
+      {t("profile.strengthen.noProvider")}{" "}
+      <button
+        type="button"
+        className="cursor-default rounded-sm font-semibold text-lacivert underline"
+        onClick={() => {
+          onClose();
+          onOpenSettings();
+        }}
+      >
+        {t("profile.strengthen.openSettings")}
+      </button>
+    </p>
+  );
+
   return (
     <Dialog open={open} onClose={onClose} title={t("profile.strengthen.title")} className="w-[780px]">
       {step === "pick" && (
@@ -123,6 +144,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
           <p className="text-[12px] text-muted">
             {t("profile.strengthen.intro")}
           </p>
+          {noProvider && providerHint}
           <div className="scroll-thin max-h-[48vh] space-y-1.5 overflow-auto pr-1">
             {weak.length === 0 && <p className="text-[13px] text-subtle">{t("profile.strengthen.noneWeak")}</p>}
             {weak.map((w) => (
@@ -153,7 +175,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
             <Button variant="ghost" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button variant="primary" disabled={busy || picked.size === 0} onClick={ask}>
+            <Button variant="primary" disabled={busy || noProvider || picked.size === 0} onClick={ask}>
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
               {t("profile.strengthen.toQuestions", { count: picked.size })}
             </Button>
@@ -164,6 +186,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
       {step === "ask" && (
         <div className="space-y-3">
           <p className="text-[12px] text-muted">{t("profile.strengthen.askHint")}</p>
+          {noProvider && providerHint}
           <div className="scroll-thin max-h-[54vh] space-y-4 overflow-auto pr-1">
             {questions.map((b) => (
               <section key={b.id} className="rounded-sm border border-grid bg-paper p-2.5">
@@ -189,7 +212,7 @@ export function StrengthenDialog({ open, onClose, onApplied }: Props) {
             <Button variant="ghost" onClick={() => setStep("pick")}>
               {t("profile.import.back")}
             </Button>
-            <Button variant="primary" disabled={busy || !answered} onClick={propose}>
+            <Button variant="primary" disabled={busy || noProvider || !answered} onClick={propose}>
               {busy ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
               {t("profile.strengthen.write")}
             </Button>

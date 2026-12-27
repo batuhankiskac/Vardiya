@@ -137,6 +137,9 @@ func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
 	if !cfg.Enabled {
 		return rep, ErrDisabled
 	}
+	if err := cfg.fixClock(ctx, r.Store, r.Now()); err != nil {
+		return rep, err
+	}
 	r.mu.Lock()
 	if r.running {
 		r.mu.Unlock()
@@ -792,6 +795,9 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 	cfg := LoadSettings(ctx, r.Store)
 	if !cfg.Enabled {
 		return false
+	}
+	if cfg.EnabledAt > model.FormatTime(r.Now()) {
+		return true // a run puts it right
 	}
 	var n int
 	_ = r.Store.DB().QueryRowContext(ctx, `SELECT

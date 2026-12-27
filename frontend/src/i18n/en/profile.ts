@@ -112,6 +112,8 @@ export default {
     title: "Strengthen bullets",
     intro: "For short bullets or ones without numbers, you get a few questions. The new bullet is built only from your own answers (nothing is made up); your answers are kept in the profile as evidence, and the new bullet gets a new fact ID. The old bullet stays in the profile.",
     noneWeak: "No short bullets to strengthen were found.",
+    noProvider: "The new bullets are written by an AI provider; connect one in Settings first.",
+    openSettings: "Open Settings",
     toQuestions: "Go to questions ({count})",
     askHint: "Write what you know, briefly; questions you leave empty are not used. Do not guess numbers you do not know.",
     write: "Write bullets",

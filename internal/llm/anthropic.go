@@ -108,7 +108,7 @@ func (a *Anthropic) complete(ctx context.Context, r Request) (Response, error) {
 			out.Message = withoutKey(out.Message, a.APIKey)
 			return Response{}, out
 		}
-		return Response{}, err
+		return Response{}, notAPI(err)
 	}
 	var sb strings.Builder
 	for _, b := range msg.Content {

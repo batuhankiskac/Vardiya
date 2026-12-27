@@ -56,6 +56,45 @@ func (s *Store) setStateTx(ctx context.Context, id int64, state model.UserState,
 	return tx.Commit()
 }
 
+// Unhide takes the hiding of a job back: it has the state it had before, and the
+// history does not show a second application or answer. Returns that state.
+func (s *Store) Unhide(ctx context.Context, id int64) (model.UserState, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+	var state model.UserState
+	if err := tx.QueryRowContext(ctx, `SELECT user_state FROM jobs WHERE id = ?`, id).Scan(&state); errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	} else if err != nil {
+		return "", err
+	}
+	if state != model.StateHidden {
+		return state, nil
+	}
+	var row int64
+	var from, to model.UserState
+	err = tx.QueryRowContext(ctx, `SELECT id, from_state, to_state FROM job_state_history WHERE job_id = ? ORDER BY id DESC LIMIT 1`, id).Scan(&row, &from, &to)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", err
+	}
+	state = model.StateNew
+	if to == model.StateHidden && from != "" && from != model.StateHidden && model.ValidUserState(from) {
+		state = from
+		if _, err := tx.ExecContext(ctx, `DELETE FROM job_state_history WHERE id = ?`, row); err != nil {
+			return "", err
+		}
+	} else if _, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, 'hidden', 'new', ?)`,
+		id, model.FormatTime(time.Now())); err != nil {
+		return "", err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = ? WHERE id = ?`, string(state), id); err != nil {
+		return "", err
+	}
+	return state, tx.Commit()
+}
+
 // StateHistory returns a job's state changes, oldest first.
 func (s *Store) StateHistory(ctx context.Context, id int64) ([]model.StateChange, error) {
 	return queryStateHistory(ctx, s.db, id)
@@ -158,7 +197,7 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 		CASE WHEN j.match_status = 'ranked' THEN CAST(ROUND(COALESCE(j.match_score, -1)) AS INTEGER) ELSE -1 END,
 		COALESCE(NULLIF(t.deadline_at, ''), j.deadline_at), COALESCE(t.next_action, ''), COALESCE(t.next_action_at, ''),
 		COALESCE(t.contact, ''), j.notes <> '',
-		COALESCE((SELECT MAX(at) FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'), ''),
+		COALESCE((SELECT MAX(h.at) FROM job_state_history h WHERE h.job_id = j.id AND `+realApplication+`), ''),
 		COALESCE((SELECT MAX(at) FROM job_state_history h WHERE h.job_id = j.id), j.first_seen_at)
 		FROM jobs j LEFT JOIN job_tracking t ON t.job_id = j.id
 		WHERE (j.user_state IN (`+strings.Join(in, ",")+`)
@@ -187,14 +226,19 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 // Conditions on a job_state_history row h of a job j that still stands. The
 // weekly numbers and the lists of the digest share them.
 var (
-	// StandingApplication: the user applied and has not taken it back. Coming
-	// back to "applied" from an answer set by mistake is no new application.
-	StandingApplication = `(h.to_state = 'applied' AND j.user_state IN (` + sqlStates(model.AppliedStates) + `)
-		AND (h.from_state NOT IN (` + sqlStates(model.AnsweredStates) + `)
+	// realApplication: the user applied. Coming back to "applied" from an
+	// answer set by mistake is no new application.
+	realApplication = `(h.to_state = 'applied' AND (h.from_state NOT IN (` + sqlStates(model.AnsweredStates) + `)
 			OR NOT EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id < h.id AND e.to_state = 'applied')))`
+	// StandingApplication: the user applied and has not taken it back.
+	StandingApplication = `(` + realApplication + ` AND j.user_state IN (` + sqlStates(model.AppliedStates) + `))`
 	// StandingAnswer: no later step puts the job back to waiting. Hiding it does not.
 	StandingAnswer = `(h.to_state IN (` + sqlStates(model.AnsweredStates) + `) AND NOT EXISTS (SELECT 1 FROM job_state_history e
 		WHERE e.job_id = h.job_id AND e.id > h.id AND e.to_state IN ('applied', 'preparing', 'saved', 'new')))`
+	// StandingOutcome: an offer or a rejection that was not taken back to an
+	// earlier step. Any other state passes.
+	StandingOutcome = `NOT EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id > h.id
+		AND (h.to_state = 'offer' AND e.to_state = 'interview' OR h.to_state = 'rejected' AND e.to_state IN ('interview', 'offer')))`
 )
 
 // WeeklySummary counts distinct jobs that moved into the given states at or
@@ -209,7 +253,7 @@ func (s *Store) WeeklySummary(ctx context.Context, since string) (model.WeeklySu
 		COUNT(DISTINCT CASE WHEN `+StandingApplication+` THEN h.job_id END),
 		COUNT(DISTINCT CASE WHEN `+StandingAnswer+` AND h.from_state IN (`+sqlStates(model.OpenStates)+`) THEN h.job_id END),
 		COUNT(DISTINCT CASE WHEN h.to_state = 'interview' AND `+StandingAnswer+` THEN h.job_id END),
-		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' AND `+StandingAnswer+` THEN h.job_id END)
+		COUNT(DISTINCT CASE WHEN h.to_state = 'offer' AND `+StandingAnswer+` AND `+StandingOutcome+` THEN h.job_id END)
 		FROM job_state_history h JOIN jobs j ON j.id = h.job_id
 		WHERE h.at >= ?`, since).Scan(&w.Applied, &w.Responses, &w.Interviews, &w.Offers)
 	return w, err

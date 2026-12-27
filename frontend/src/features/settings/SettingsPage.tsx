@@ -99,13 +99,13 @@ function RouteRow({ title, hint, value, providers, onSave }: RouteRowProps) {
       <Input value={modelName} onChange={(e) => { setError(""); setModelName(e.target.value); }} placeholder={t("settings.routes.model")} spellCheck={false} />
       <Button
         variant={dirty ? "primary" : "outline"}
-        disabled={!providerId || !dirty}
+        disabled={!dirty}
         onClick={() => {
           setError("");
           onSave(providerId, modelName).then(() => setSaved(true), (e) => setError(errText(e)));
         }}
       >
-        {saved && !dirty ? t("common.saved") : t("common.apply")}
+        {saved && !dirty && providerId ? t("common.saved") : t("common.apply")}
       </Button>
     </div>
   );
@@ -148,7 +148,7 @@ export function SettingsPage({ active }: { active: boolean }) {
   const editingProvider = editing && !editing.startsWith("new:") ? (providers.find((p) => p.id === editing) ?? null) : null;
   const newPreset =
     editing === "new:custom" ? customPreset() : editing?.startsWith("new:") ? (presets.find((p) => p.id === editing.slice(4)) ?? null) : null;
-  const providerName = (id: string) => providers.find((p) => p.id === id)?.name ?? id;
+  const providerName = (id: string) => providers.find((p) => p.id === id)?.name ?? t("settings.usage.deletedProvider");
 
   const totalCost = usage.reduce((n, u) => n + (u.costKnown ? u.costUsd : 0), 0);
 

@@ -65,7 +65,7 @@ let unsaved = false;
 /** Whether the profile screen holds edits that were not saved. */
 export const hasUnsavedProfile = () => unsaved;
 
-export function ProfilePage({ active }: { active: boolean }) {
+export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpenSettings: () => void }) {
   const t = useT();
   const locale = useLocale();
   const [draft, setDraft] = useState<profile.Profile | null>(null);
@@ -508,6 +508,7 @@ export function ProfilePage({ active }: { active: boolean }) {
       <StrengthenDialog
         key={activeSlug}
         open={strengthenOpen}
+        onOpenSettings={onOpenSettings}
         onClose={() => setStrengthenOpen(false)}
         onApplied={(res) => {
           adopt(res.doc);

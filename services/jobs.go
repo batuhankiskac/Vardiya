@@ -12,6 +12,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
@@ -54,7 +55,20 @@ func (s *JobService) GetJob(ctx context.Context, id int64) (model.Job, error) {
 			j.MatchReasons = &r
 		}
 	}
+	if j.MatchReasons != nil && j.MatchReasons.Provider != "" {
+		if p, perr := s.store.Provider(ctx, j.MatchReasons.Provider); perr == nil {
+			j.MatchReasons.Provider = llm.ProviderName(p)
+		} else {
+			j.MatchReasons.Provider = i18n.L("svc.deletedProvider")
+		}
+	}
 	return j, err
+}
+
+// Unhide shows a hidden job again in the state it had before (an application
+// stays one) and returns that state.
+func (s *JobService) Unhide(ctx context.Context, id int64) (model.UserState, error) {
+	return s.store.Unhide(ctx, id)
 }
 
 // SetUserState sets the triage state ("new", "saved", "hidden", ...).

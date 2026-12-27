@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
 // Struct modes: how a preset gets JSON out of the model.
@@ -230,4 +231,14 @@ func LocalizedPresets() []Preset {
 		}
 	}
 	return out
+}
+
+// ProviderName is the name of a provider for the UI. One that still has the
+// name of its preset, which was stored in the language of that day, follows the
+// UI language.
+func ProviderName(p model.ProviderConfig) string {
+	if k := i18n.KeyPresetName(p.Preset); i18n.Has(k) && (p.Name == i18n.T(i18n.TR, k) || p.Name == i18n.T(i18n.EN, k)) {
+		return i18n.L(k)
+	}
+	return p.Name
 }

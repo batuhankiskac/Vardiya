@@ -58,7 +58,7 @@ func BuildDigest(ctx context.Context, st *store.Store, threshold int, now time.T
 		return d, err
 	}
 	rows, err := st.DB().QueryContext(ctx, `SELECT h.job_id, j.title, j.company, h.from_state, h.to_state, h.at
-		FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE h.at >= ? AND (`+store.StandingApplication+` OR `+store.StandingAnswer+`) ORDER BY h.at, h.id`, fromS)
+		FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE h.at >= ? AND (`+store.StandingApplication+` OR `+store.StandingAnswer+` AND `+store.StandingOutcome+`) ORDER BY h.at, h.id`, fromS)
 	if err != nil {
 		return d, err
 	}

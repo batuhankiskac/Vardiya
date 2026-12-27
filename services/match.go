@@ -126,6 +126,12 @@ func (s *MatchService) GetSettings(ctx context.Context) match.Settings {
 
 // SaveSettings stores the matching settings.
 func (s *MatchService) SaveSettings(ctx context.Context, v match.Settings) error {
+	if v.Embedding.Mode == "provider" && v.Embedding.ProviderID != "" {
+		// The form may still hold a provider that was deleted meanwhile.
+		if _, err := s.store.Provider(ctx, v.Embedding.ProviderID); err != nil {
+			return i18n.NewError("match.err.embedConfig")
+		}
+	}
 	return match.SaveSettings(ctx, s.store, v)
 }
 

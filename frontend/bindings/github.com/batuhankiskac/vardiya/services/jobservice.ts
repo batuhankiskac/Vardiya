@@ -44,3 +44,11 @@ export function SetUserField(id: number, field: string, value: string): $Cancell
 export function SetUserState(id: number, state: model$0.UserState): $CancellablePromise<void> {
     return $Call.ByID(3845829865, id, state);
 }
+
+/**
+ * Unhide shows a hidden job again in the state it had before (an application
+ * stays one) and returns that state.
+ */
+export function Unhide(id: number): $CancellablePromise<model$0.UserState> {
+    return $Call.ByID(636123286, id);
+}

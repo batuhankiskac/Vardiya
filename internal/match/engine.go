@@ -563,7 +563,11 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 	for _, c := range top {
 		pl, _ := json.Marshal(rerankPayload{JobID: c.row.Job.ID, Hash: c.hash, Pre: c.pre, Method: res.Method,
 			Filter: c.filter, Forced: selected, Profile: pv, At: at})
-		if _, err := e.Store.Enqueue(ctx, store.KindRerank, store.QueueKey(store.KindRerank, c.row.Job.ID), string(pl), store.PriorityBackground); err != nil {
+		key := store.QueueKey(store.KindRerank, c.row.Job.ID)
+		// Enqueue keeps an item that waits already; one of an earlier run may
+		// belong to an old profile and would be dropped without a score.
+		_ = e.Store.DeletePending(ctx, store.KindRerank, key)
+		if _, err := e.Store.Enqueue(ctx, store.KindRerank, key, string(pl), store.PriorityBackground); err != nil {
 			slog.Warn("enqueue rerank", "job", c.row.Job.ID, "err", err)
 			res.Failed++
 		}

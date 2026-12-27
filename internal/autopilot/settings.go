@@ -90,3 +90,15 @@ func SaveSettings(ctx context.Context, st *store.Store, in Settings, now time.Ti
 	}
 	return in, nil
 }
+
+// fixClock: switched on while the computer's clock was ahead, the autopilot
+// would find no job until that day. It starts now instead.
+func (s *Settings) fixClock(ctx context.Context, st *store.Store, now time.Time) error {
+	at := model.FormatTime(now)
+	if s.EnabledAt <= at {
+		return nil
+	}
+	s.EnabledAt = at
+	b, _ := json.Marshal(s)
+	return st.SetSetting(ctx, SettingKey, string(b))
+}

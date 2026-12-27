@@ -1035,7 +1035,7 @@ export interface TrackedJob {
     "hasNotes": boolean;
 
     /**
-     * last transition into "applied"
+     * last application; taking back an answer set by mistake is none
      */
     "appliedAt": string;
 

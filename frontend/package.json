@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "generate:vocab": "cd .. && go run ./cmd/genvocab",
     "generate:vocab:check": "cd .. && go run ./cmd/genvocab -check",
-    "e2e:build": "cd .. && go build -tags server -o bin/e2e/ . ./cmd/demodata",
+    "e2e:build": "cd .. && go build -tags server,e2e -o bin/e2e/ . ./cmd/demodata",
     "e2e": "playwright test",
     "screenshots": "node --experimental-strip-types e2e/screenshots.ts"
   },

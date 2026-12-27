@@ -53,6 +53,7 @@ func init() {
 		"llm.err.badModelName":       "model adı %q geçersiz karakter içeriyor",
 		"llm.err.noRoute":            "%q görevi için sağlayıcı seçilmemiş (Ayarlar > Yönlendirme)",
 		"llm.err.badRoute":           "%q yönlendirmesi bozuk",
+		"llm.err.notAPI":             "Bu adres bir yapay zekâ servisi gibi yanıt vermiyor. Adresi (Base URL) kontrol et.",
 		"llm.err.refused":            "Model isteği yanıtlamayı reddetti: %s",
 		"llm.err.truncated":          "Model yanıtı token sınırında kesildi; daha kısa düşünen ya da başka bir model dene.",
 
@@ -110,6 +111,7 @@ func init() {
 		"llm.err.badModelName":       "the model name %q contains characters that are not allowed",
 		"llm.err.noRoute":            "no provider chosen for task %q (Settings > Routing)",
 		"llm.err.badRoute":           "routing for %q is broken",
+		"llm.err.notAPI":             "This address does not answer like an AI service. Check the base URL.",
 		"llm.err.refused":            "The model refused to answer: %s",
 		"llm.err.truncated":          "The model's answer was cut at the token limit; try another model or one that reasons less.",
 

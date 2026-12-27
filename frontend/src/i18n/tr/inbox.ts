@@ -146,7 +146,7 @@ export default {
     title: "Uygunluk",
     hardFiltered: "Sert filtreyle elendi",
     approx: "Yaklaşık",
-    approxHint: "Yaklaşık uygunluk {score}/100: ilanın alanı, başlığı ve geçen becerilerin profilinle karşılaştırıldı. Gereksinimleri tek tek değerlendiren puan için bir yapay zekâ bağlayıp \"Puanla\"ya bas.",
+    approxHint: "Yaklaşık uygunluk {score}/100: ilanın alanı, başlığı ve geçen becerilerin profilinle karşılaştırıldı. Gereksinimleri tek tek değerlendiren puanı, Ayarlar'da bağlı bir yapay zekâ varken \"Puanla\" verir.",
     approxSkills: "İlanda geçen becerilerin:",
     prefilterOnly: "Yalnızca ön eleme",
     stale: "Profil değişti, yeniden eşleştir",

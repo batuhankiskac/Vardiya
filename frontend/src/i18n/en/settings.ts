@@ -149,6 +149,7 @@ export default {
     hint: "Calls, tokens and estimated cost. Prices are approximate; subscription providers use plan quota instead of cost.",
     empty: "No calls yet.",
     provider: "Provider",
+    deletedProvider: "Deleted provider",
     calls: "Calls",
     cache: "Cache",
     errors: "Errors",

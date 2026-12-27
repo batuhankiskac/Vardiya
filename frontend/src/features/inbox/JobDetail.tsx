@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Bell, BellOff, EyeOff, ExternalLink, Send, Star, Eye, Sparkles, AlertCircle, Pencil, FileText, Loader2, MessageSquareText, Building2, MoreHorizontal, Target } from "lucide-react";
 import { JobService, MatchService, PipelineService, SourceService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Menu, type MenuItem } from "../../components/ui/menu";
+import { canSave } from "./state";
 import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { MatchSegments } from "../../components/MatchMeter";
@@ -31,7 +33,8 @@ interface Props {
   jobId: number | null;
   /** Bumped by the parent after a state change so the detail refetches. */
   version: number;
-  onSetState: (id: number, state: model.UserState) => void;
+  /** null = show a hidden job again, in the state it had. */
+  onSetState: (id: number, state: model.UserState | null) => void;
   /** Open the application package screen for this job. */
   onPrepare: (id: number) => void;
   /** A match result or a hand edit changed the job: refetch the list. */
@@ -180,55 +183,20 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
 }
 
 /** "More" overflow menu: rarely used job actions, kept out of the primary action row. */
-function MoreMenu({ items }: { items: Array<{ label: string; icon: ReactNode; title?: string; onClick: () => void }> }) {
+function MoreMenu({ items }: { items: MenuItem[] }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: globalThis.MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (ref.current?.contains(document.activeElement)) ref.current.querySelector("button")?.focus();
-      setOpen(false);
-    };
-    window.addEventListener("mousedown", away);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("mousedown", away);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [open]);
   return (
-    <span ref={ref} className="relative">
-      <Button variant="ghost" active={open} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={t("inbox.detail.moreTitle")}>
-        <MoreHorizontal size={14} />
-        {t("inbox.detail.more")}
-      </Button>
-      {open && (
-        <div role="menu" className="anim-pop absolute top-8 left-0 z-30 w-[240px] rounded-lg border border-grid bg-sheet py-1 shadow-pop">
-          {items.map((it) => (
-            <button
-              key={it.label}
-              type="button"
-              role="menuitem"
-              title={it.title}
-              className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover"
-              onClick={() => {
-                ref.current?.querySelector("button")?.focus(); // the item goes away; a dialog gives the focus back here
-                setOpen(false);
-                it.onClick();
-              }}
-            >
-              <span className="text-muted">{it.icon}</span>
-              {it.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </span>
+    <Menu
+      className="left-0 w-[240px]"
+      items={items}
+      trigger={
+        <>
+          <MoreHorizontal size={14} />
+          {t("inbox.detail.more")}
+        </>
+      }
+      title={t("inbox.detail.moreTitle")}
+    />
   );
 }
 
@@ -447,7 +415,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
           </div>
 
           {/* The memorable thing: the segmented match bar, filling once per opened job. */}
-          <div className="mt-4 flex items-center gap-4">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5">
             {job.matchStatus === "ranked" ? (
               <>
                 <MatchSegments key={job.id} score={job.matchScore} stale={job.matchStale} />
@@ -572,6 +540,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
             <Button
               variant="ghost"
               active={saved}
+              disabled={!canSave(job.userState)}
               onClick={() => onSetState(job.id, saved ? model.UserState.StateNew : model.UserState.StateSaved)}
               title={t("inbox.detail.saveTitle")}
             >
@@ -581,13 +550,14 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
             <Button
               variant="ghost"
               active={hidden}
-              onClick={() => onSetState(job.id, hidden ? model.UserState.StateNew : model.UserState.StateHidden)}
+              onClick={() => onSetState(job.id, hidden ? null : model.UserState.StateHidden)}
               title={t("inbox.detail.hideTitle")}
             >
               {hidden ? <Eye size={14} /> : <EyeOff size={14} />}
               {hidden ? t("inbox.detail.show") : t("inbox.detail.hide")}
             </Button>
             <MoreMenu
+              key={job.id}
               items={[
                 { label: t("inbox.detail.interviewPrep"), icon: <MessageSquareText size={14} />, title: t("inbox.detail.interviewPrepTitle"), onClick: () => setDialog("interview") },
                 { label: t("inbox.detail.company"), icon: <Building2 size={14} />, title: t("inbox.detail.companyTitle"), onClick: () => setDialog("company") },

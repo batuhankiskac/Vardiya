@@ -294,6 +294,15 @@ func (a *OpenAICompat) apiError(err error) error {
 	if errors.As(err, &ne) && ne.Timeout() {
 		return fmt.Errorf("timeout: %w", err)
 	}
+	return notAPI(err)
+}
+
+// notAPI explains the errors both SDKs give for an answer that is no JSON,
+// mostly the web page of a wrong address.
+func notAPI(err error) error {
+	if m := err.Error(); strings.Contains(m, "expected destination type of") || strings.Contains(m, "error parsing response json") {
+		return i18n.NewError("llm.err.notAPI")
+	}
 	return err
 }
 

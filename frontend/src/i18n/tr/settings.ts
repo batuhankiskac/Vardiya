@@ -148,6 +148,7 @@ export default {
     hint: "Çağrı, token ve tahmini maliyet. Fiyatlar yaklaşıktır; abonelik sağlayıcılarında maliyet yerine plan kotası harcanır.",
     empty: "Henüz çağrı yapılmadı.",
     provider: "Sağlayıcı",
+    deletedProvider: "Silinmiş sağlayıcı",
     calls: "Çağrı",
     cache: "Önbellek",
     errors: "Hata",

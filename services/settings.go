@@ -15,6 +15,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
+	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/store"
 )
@@ -95,7 +96,7 @@ func (s *SettingsService) Snapshot(ctx context.Context) (SettingsSnapshot, error
 		return snap, err
 	}
 	for _, p := range provs {
-		v := ProviderView{ID: p.ID, Name: p.Name, Kind: p.Kind, Preset: p.Preset, BaseURL: p.BaseURL, Model: p.Model,
+		v := ProviderView{ID: p.ID, Name: llm.ProviderName(p), Kind: p.Kind, Preset: p.Preset, BaseURL: p.BaseURL, Model: p.Model,
 			CLIPath: p.CLIPath, MaxConcurrency: p.MaxConcurrency, IsCLI: llm.Kind(p.Kind).IsCLI()}
 		pr, _ := llm.PresetByID(p.Preset)
 		v.NeedsKey = !v.IsCLI && !pr.Local && (pr.NeedsKey || llm.Kind(p.Kind) == llm.KindAnthropic || p.Preset == "")
@@ -250,6 +251,12 @@ func (s *SettingsService) DeleteProvider(ctx context.Context, id string) error {
 			}
 		}
 	}
+	if m := match.LoadSettings(ctx, s.store); m.Embedding.ProviderID == id {
+		m.Embedding = match.DefaultSettings().Embedding
+		if err := match.SaveSettings(ctx, s.store, m); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if err := s.store.SetSetting(ctx, "cli.dismissed."+id, "1"); err != nil {
 		errs = append(errs, err)
 	}
@@ -293,6 +300,9 @@ func clipText(s string, n int) string {
 
 // SetRoute chooses the provider and model for a task class ("bulk" | "quality").
 func (s *SettingsService) SetRoute(ctx context.Context, class, providerID, modelName string) error {
+	if providerID == "" { // "not selected": back to working without a provider
+		return s.llm.ClearRoute(ctx, class)
+	}
 	if _, err := s.store.Provider(ctx, providerID); err != nil {
 		return i18n.NewError("svc.providerNotFound")
 	}

@@ -11,7 +11,7 @@ export function WeeklyCard({ summary }: { summary: WeeklySummary | null }) {
     [t("tracker.weekly.offers"), summary?.offers ?? 0],
   ];
   return (
-    <dl className="flex items-baseline gap-8">
+    <dl className="flex flex-wrap items-baseline gap-x-8 gap-y-0.5">
       <span className="text-[13px] font-bold">{t("tracker.weekly.title")}</span>
       {items.map(([k, v]) => (
         <div key={k} className="flex items-baseline gap-1.5">

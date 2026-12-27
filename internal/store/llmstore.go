@@ -304,9 +304,9 @@ func (s *Store) FailItem(ctx context.Context, it QueueItem, errMsg string, retry
 }
 
 // ResetRunning moves items left in "running" by a previous process back to
-// pending, so a restart resumes them.
+// pending, so a restart resumes them. Being cut off is no failed attempt.
 func (s *Store) ResetRunning(ctx context.Context) (int, error) {
-	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='pending', updated_at=? WHERE state='running'`,
+	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='pending', attempts=MAX(0, attempts-1), updated_at=? WHERE state='running'`,
 		model.FormatTime(time.Now()))
 	if err != nil {
 		return 0, err
@@ -317,7 +317,7 @@ func (s *Store) ResetRunning(ctx context.Context) (int, error) {
 
 // ResetRunningKind is ResetRunning for one kind.
 func (s *Store) ResetRunningKind(ctx context.Context, kind string) (int, error) {
-	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='pending', updated_at=? WHERE state='running' AND kind = ?`,
+	r, err := s.db.ExecContext(ctx, `UPDATE job_queue SET state='pending', attempts=MAX(0, attempts-1), updated_at=? WHERE state='running' AND kind = ?`,
 		model.FormatTime(time.Now()), kind)
 	if err != nil {
 		return 0, err
@@ -330,6 +330,12 @@ func (s *Store) ResetRunningKind(ctx context.Context, kind string) (int, error) 
 // cancelled the work, or it can no longer succeed).
 func (s *Store) DeleteUnfinished(ctx context.Context, kind string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM job_queue WHERE state IN ('pending','running') AND kind = ?`, kind)
+	return err
+}
+
+// DeletePending removes the waiting item with this key, if any.
+func (s *Store) DeletePending(ctx context.Context, kind, key string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM job_queue WHERE state = 'pending' AND kind = ? AND key = ?`, kind, key)
 	return err
 }
 

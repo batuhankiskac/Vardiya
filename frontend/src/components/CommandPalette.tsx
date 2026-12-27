@@ -168,7 +168,7 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
                   {i === cursor && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-hivis" />}
                   <span className="shrink-0 text-muted">{it.icon}</span>
                   <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                  {it.hint && <span className="max-w-[200px] shrink-0 truncate text-[12px] text-subtle">{it.hint}</span>}
+                  {it.hint && <span className="max-w-[200px] shrink-0 truncate text-[12px] text-muted">{it.hint}</span>}
                   {it.shortcut && (
                     <span className="flex shrink-0 items-center gap-1">
                       {it.shortcut.map((k) => (

@@ -447,7 +447,7 @@ export default function App() {
           />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "profile" ? "flex" : "hidden")}>
-          <ProfilePage key={`profile-${epoch}`} active={screen === "profile"} />
+          <ProfilePage key={`profile-${epoch}`} active={screen === "profile"} onOpenSettings={() => go("settings")} />
         </div>
         <div className={cn("min-h-0 flex-1", screen === "sources" ? "flex" : "hidden")}>
           <SourcesPage progress={progress} active={screen === "sources"} />

@@ -56,8 +56,10 @@ func (p *Pipeline) AddPage(ctx context.Context, rawURL, html string) (AddResult,
 	if !ok {
 		return AddResult{}, i18n.NewError("pipeline.enterAValidHttpS")
 	}
-	if u, err := url.Parse(strings.TrimSpace(rawURL)); err == nil && routeFragment(u.Fragment) {
-		pageURL += "#" + u.EscapedFragment()
+	if u, err := url.Parse(strings.TrimSpace(rawURL)); err == nil {
+		if r := route(u.Fragment); r != "" {
+			pageURL += "#" + (&url.URL{Fragment: r}).EscapedFragment()
+		}
 	}
 	raw, org, fromLD, err := rawJobFromPage(pageURL, html)
 	if err != nil {
@@ -66,15 +68,30 @@ func (p *Pipeline) AddPage(ctx context.Context, rawURL, html string) (AddResult,
 	return p.addManual(ctx, pageURL, raw, org, fromLD)
 }
 
-// routeFragment: a single-page app may keep the open posting behind the "#"
-// ("#/ilan/2", "#!job=2"); "#apply" is only a place on the page.
-func routeFragment(f string) bool { return strings.HasPrefix(f, "/") || strings.HasPrefix(f, "!") }
+// route is the part of a fragment that says which posting a single-page app
+// shows ("#/ilan/2", "#!job=2", "#jobs/2"), or "": "#apply" is only a place on
+// the page and "#utm_source=mail" where the visitor came from.
+func route(f string) string {
+	f, _, _ = strings.Cut(f, ":~:") // text the browser highlights
+	if !strings.ContainsAny(f, "/!=") {
+		return ""
+	}
+	if strings.Contains(f, "/") || strings.HasPrefix(f, "!") {
+		return f
+	}
+	parts := slices.DeleteFunc(strings.Split(f, "&"), func(p string) bool {
+		k, _, _ := strings.Cut(p, "=")
+		return visitParam(k)
+	})
+	return strings.Join(parts, "&")
+}
 
 // addManual stores a job the user added by hand and queues its extraction.
 func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.RawJob, org string, fromLD bool) (AddResult, error) {
 	res := AddResult{FromLD: fromLD}
 	raw.SourceID = pageURL // one manual job per URL
-	if org == "" {
+	ownOrg := org != ""
+	if !ownOrg {
 		if u, err := url.Parse(pageURL); err == nil {
 			org = strings.TrimPrefix(u.Hostname(), "www.")
 		}
@@ -83,11 +100,15 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	job := collect.Normalize(model.Company{Slug: "manual-" + slug, Name: org, ATS: model.ATSManual}, raw)
 	job.CanonicalKey += "|" + pageKey(pageURL) // two branches of a hospital both look for a "Nurse"
 	res.Title, res.Company = job.Title, job.Company
-	known, err := p.collectedJob(ctx, pageURL, job)
+	known, err := p.collectedJob(ctx, pageURL, job, fromLD && ownOrg)
 	if err != nil {
 		return res, err
 	}
-	if known == 0 {
+	if known != 0 {
+		if j, err := p.Store.GetJob(ctx, known); err == nil {
+			res.Title, res.Company = j.Title, j.Company
+		}
+	} else {
 		ids, inserted, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job})
 		if err != nil {
 			return res, err
@@ -111,10 +132,10 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 }
 
 // collectedJob finds the open job a source has already brought from this page
-// (0 = none). The title must agree too: some boards give all their jobs one
-// address. A page the user added before stays the user's own job. A posting
-// known from an alert mail has no text of its own and takes that of the page.
-func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.Job) (int64, error) {
+// (0 = none). The title must agree too, as some boards give all their jobs one
+// address, unless the site's own number of the posting says it. A page the user
+// added before stays the user's own job. orgKnown: the page names the employer.
+func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.Job, orgKnown bool) (int64, error) {
 	u, err := url.Parse(pageURL)
 	if err != nil {
 		return 0, nil
@@ -122,28 +143,69 @@ func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.J
 	if own, err := p.Store.HasCanonicalKey(ctx, job.CanonicalKey); err != nil || own {
 		return 0, err
 	}
+	if link, ok := emailimport.Classify(pageURL); ok {
+		id, found, err := p.Store.JobIDBySource(ctx, emailimport.SourceFor(link.Site), link.URL)
+		if err != nil {
+			return 0, err
+		}
+		if found {
+			if id, err = p.fillFromPage(ctx, id, job, orgKnown); err != nil || id != 0 {
+				return id, err
+			}
+		}
+	}
 	posts, err := p.Store.OpenPostingsAt(ctx, strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."))
 	if err != nil {
 		return 0, err
 	}
 	key := pageKey(pageURL)
 	for _, s := range posts {
-		if textnorm.Key(s.Title) != textnorm.Key(job.Title) || pageKey(s.URL) != key && pageKey(s.ApplyURL) != key {
-			continue
-		}
-		if strings.HasPrefix(s.Source, emailimport.SourcePrefix) && len(job.DescriptionText) > s.TextLen {
-			job.Source, job.CompanySlug, job.SourceID, job.CanonicalKey = model.ATS(s.Source), s.CompanySlug, s.SourceID, s.CanonicalKey
-			if _, _, err := p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{job}); err != nil {
-				return 0, err
+		if textnorm.Key(s.Title) == textnorm.Key(job.Title) && (pageKey(s.URL) == key || pageKey(s.ApplyURL) == key) {
+			if id, err := p.fillFromPage(ctx, s.JobID, job, orgKnown); err != nil || id != 0 {
+				return id, err
 			}
 		}
-		return s.JobID, nil
 	}
 	return 0, nil
 }
 
+// fillFromPage returns the job that stands for id (0 = it is closed). One known
+// from an alert mail has no text of its own and takes that of the page; what the
+// mail said of employer and place stays where the page says nothing.
+func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, orgKnown bool) (int64, error) {
+	id, err := p.Store.KeptJob(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	j, err := p.Store.GetJob(ctx, id)
+	if err != nil || j.Closed {
+		return 0, err
+	}
+	if !strings.HasPrefix(string(j.Source), emailimport.SourcePrefix) || len(page.DescriptionText) <= len(j.DescriptionText) {
+		return id, nil
+	}
+	page.Source, page.CompanySlug, page.SourceID, page.CanonicalKey = j.Source, j.CompanySlug, j.SourceID, j.CanonicalKey
+	page.URL, page.ApplyURL = j.URL, j.ApplyURL
+	if !orgKnown && j.Company != "" {
+		page.Company = j.Company
+	}
+	if page.LocationText == "" {
+		page.LocationText, page.City, page.Country, page.Remote = j.LocationText, j.City, j.Country, j.Remote
+	}
+	if page.PostedAt == "" {
+		page.PostedAt = j.PostedAt
+	}
+	_, _, err = p.Store.UpsertJobs(ctx, model.FormatTime(p.Now()), []model.Job{page})
+	return id, err
+}
+
 // visitParams say where a visitor came from, not which page is shown.
 var visitParams = []string{"gclid", "fbclid", "msclkid", "trk", "trackingid", "refid", "gh_src", "lever-source"}
+
+func visitParam(k string) bool {
+	k = strings.ToLower(k)
+	return strings.HasPrefix(k, "utm_") || slices.Contains(visitParams, k)
+}
 
 // pageKey names one page: its address without the parameters that only say where the visitor came from.
 func pageKey(pageURL string) string {
@@ -153,14 +215,13 @@ func pageKey(pageURL string) string {
 	}
 	q := u.Query()
 	for k := range q {
-		switch l := strings.ToLower(k); {
-		case strings.HasPrefix(l, "utm_"), slices.Contains(visitParams, l):
+		if visitParam(k) {
 			q.Del(k)
 		}
 	}
 	key := strings.TrimPrefix(u.Host, "www.") + u.Path + " " + q.Encode()
-	if routeFragment(u.Fragment) {
-		key += " " + u.Fragment
+	if r := route(u.Fragment); r != "" {
+		key += " " + r
 	}
 	return textnorm.Key(key)
 }
@@ -207,23 +268,30 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 	}
 	page, _ := url.Parse(pageURL)
 	key := pageKey(pageURL)
-	heading := postingTitle(meta.H1 + " " + meta.Title)
-	titled := func(jp webfetch.JobPostingLD) bool {
-		t := postingTitle(jp.Title)
-		return t != "" && (strings.Contains(" "+heading+" ", " "+t+" ") || meta.H1 != "" && strings.Contains(" "+t+" ", " "+postingTitle(meta.H1)+" "))
-	}
 	for i := range jps {
 		if jps[i].ApplyURL != "" && pageKey(jps[i].ApplyURL) == key {
 			return &jps[i]
 		}
 	}
+	h1, heading := postingTitle(meta.H1), " "+postingTitle(meta.H1+" "+meta.Title)+" "
+	best := -1
 	for i := range jps {
-		if titled(jps[i]) {
+		switch t := postingTitle(jps[i].Title); {
+		case t == "" || !strings.Contains(heading, " "+t+" "):
+		case t == h1:
 			return &jps[i]
+		case best < 0 || len(t) > len(postingTitle(jps[best].Title)):
+			best = i
 		}
+	}
+	if best >= 0 {
+		return &jps[best]
 	}
 	// Its own address often differs harmlessly (a canonical link), so only one
 	// of the same site under another heading is taken for another posting.
+	if len(jps) == 1 && h1 != "" && strings.Contains(" "+postingTitle(jps[0].Title)+" ", " "+h1+" ") && strings.HasPrefix(pageKey(jps[0].ApplyURL), key) {
+		return &jps[0] // "/ilan/2/apply"
+	}
 	if u, err := url.Parse(jps[0].ApplyURL); page != nil && err == nil && jps[0].ApplyURL != "" && meta.H1 != "" && u.Path != "" && u.Path != "/" &&
 		strings.TrimPrefix(u.Host, "www.") == strings.TrimPrefix(page.Host, "www.") {
 		return nil

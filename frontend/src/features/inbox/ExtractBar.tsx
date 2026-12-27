@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Link2, Mail, Plus } from "lucide-react";
 import { PipelineService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
+import { Menu } from "../../components/ui/menu";
 import { useCommand } from "../../lib/commands";
 import { useConfirmedRun } from "./useConfirmedRun";
 import { AddUrlDialog } from "./AddUrlDialog";
@@ -62,32 +63,6 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
     );
   };
 
-  // "Add" menu: URL and e-mail import share one button to keep the toolbar to one row.
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (menuRef.current?.contains(document.activeElement)) menuRef.current.querySelector("button")?.focus();
-      setMenu(false);
-    };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", esc);
-    };
-  }, [menu]);
-  const pick = (fn: () => void) => {
-    menuRef.current?.querySelector("button")?.focus(); // the item goes away; the dialog gives the focus back here
-    setMenu(false);
-    fn();
-  };
-
   // Rendered as `contents` inside the inbox action row: buttons are row items,
   // confirmations and messages take a full line below them (order-2).
   return (
@@ -98,23 +73,23 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
       <Button size="sm" variant="outline" disabled={busy} onClick={askFiltered} title={t("inbox.extract.extractListTitle")}>
         {t("inbox.extract.extractList")}
       </Button>
-      <span ref={menuRef} className="relative order-1 ml-auto">
-        <Button size="sm" variant="ghost" active={menu} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} title={t("inbox.extract.addTitle")}>
-          <Plus size={12} />
-          {t("common.add")}
-        </Button>
-        {menu && (
-          <div role="menu" className="anim-pop absolute top-7 right-0 z-30 w-[220px] rounded-lg border border-grid bg-sheet py-1 shadow-pop">
-            <button type="button" role="menuitem" className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover" onClick={() => pick(() => setAddOpen(true))}>
-              <Link2 size={13} className="text-muted" />
-              {t("inbox.extract.addUrl")}
-            </button>
-            <button type="button" role="menuitem" className="flex h-8 w-full cursor-default items-center gap-2 px-3 text-left text-[13px] hover:bg-hover" onClick={() => pick(() => setEmailOpen(true))} title={t("inbox.extract.addEmailTitle")}>
-              <Mail size={13} className="text-muted" />
-              {t("inbox.extract.addEmail")}
-            </button>
-          </div>
-        )}
+      {/* URL and e-mail import share one button to keep the toolbar to one row. */}
+      <span className="order-1 ml-auto">
+        <Menu
+          size="sm"
+          className="right-0 w-[220px]"
+          title={t("inbox.extract.addTitle")}
+          trigger={
+            <>
+              <Plus size={12} />
+              {t("common.add")}
+            </>
+          }
+          items={[
+            { label: t("inbox.extract.addUrl"), icon: <Link2 size={13} />, onClick: () => setAddOpen(true) },
+            { label: t("inbox.extract.addEmail"), icon: <Mail size={13} />, title: t("inbox.extract.addEmailTitle"), onClick: () => setEmailOpen(true) },
+          ]}
+        />
       </span>
       {confirm !== null && (
         <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">

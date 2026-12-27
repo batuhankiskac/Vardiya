@@ -148,7 +148,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />
                   {j.closed && <Badge tone="danger">{t("inbox.list.closed")}</Badge>}
-                  <span className="w-[44px] text-right text-[12px] whitespace-nowrap text-subtle" title={fullDateTime(j.postedAt || j.firstSeenAt)}>
+                  <span className="w-[44px] text-right text-[12px] whitespace-nowrap text-muted" title={fullDateTime(j.postedAt || j.firstSeenAt)}>
                     {shortAge(j.postedAt || j.firstSeenAt)}
                   </span>
                 </span>

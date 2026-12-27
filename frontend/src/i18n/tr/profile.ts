@@ -110,6 +110,8 @@ export default {
     title: "Maddeleri güçlendir",
     intro: "Kısa ya da sayısız maddeler için sana sorular sorulur. Yeni madde yalnızca senin yazdığın cevaplardan oluşturulur (uydurma yok); cevapların profilde kanıt olarak saklanır ve yeni madde yeni bir olgu kimliği alır. Eski madde profilde kalır.",
     noneWeak: "Güçlendirilecek kısa madde bulunamadı.",
+    noProvider: "Yeni maddeleri bir yapay zekâ yazar; önce Ayarlar'da bir tane bağla.",
+    openSettings: "Ayarları aç",
     toQuestions: "Sorulara geç ({count})",
     askHint: "Bildiğin kadarını kısaca yaz; boş bıraktığın soru kullanılmaz. Bilmediğin sayıyı tahmin etme.",
     write: "Maddeleri yaz",

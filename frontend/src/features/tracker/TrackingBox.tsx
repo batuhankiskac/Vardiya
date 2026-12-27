@@ -4,7 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { useT } from "../../i18n";
 import { DateTimeSelect } from "./DateFields";
-import { Select } from "../../components/ui/select";
+import { SettledSelect } from "../../components/ui/settled-select";
 import { stateLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
 import { useLatestRequest } from "../../lib/useLatestRequest";
@@ -146,8 +146,9 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
       .then(() => {
         onChanged?.();
         window.dispatchEvent(new CustomEvent(CHANGED, { detail: jobId }));
+        return load();
       })
-      .catch((e) => setError(errText(e)));
+      .catch((e) => (gone.current ? toast(errText(e), "error") : setError(errText(e))));
 
   if (!info) return <div className={error ? "text-[13px] text-risk" : "text-[13px] text-muted"}>{error || t("common.loading")}</div>;
 
@@ -156,7 +157,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
     <div className="space-y-2.5" onBlur={save}>
       <div>
         <span className={label}>{t("tracker.box.state")}</span>
-        <Select value={info.state} options={stateOptions} onValueChange={setState} />
+        <SettledSelect value={info.state} options={stateOptions} onCommit={setState} />
       </div>
       <div className="flex flex-wrap gap-2">
         <div className="min-w-44 flex-1">

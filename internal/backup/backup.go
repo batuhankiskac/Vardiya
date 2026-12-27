@@ -602,7 +602,12 @@ func ApplyPending(dataDir string) (string, error) {
 		}
 	}
 	if st, err := os.Stat(filepath.Join(pending, profilesDir)); err == nil && st.IsDir() {
-		if err := fsx.Rename(filepath.Join(pending, profilesDir), filepath.Join(dataDir, profilesDir)); err != nil {
+		// After a failed launch the user may have made a variant here.
+		live := filepath.Join(dataDir, profilesDir)
+		if err := fsx.RemoveAll(live); err != nil {
+			return "", err
+		}
+		if err := fsx.Rename(filepath.Join(pending, profilesDir), live); err != nil {
 			return "", err
 		}
 	}

@@ -2,13 +2,14 @@ import { useEffect, type RefObject } from "react";
 import { JobService, model } from "../../lib/api";
 import { topDialog } from "../../components/ui/dialog";
 import { isTyping } from "../../lib/dom";
+import { canSave } from "./state";
 import { openExternal } from "../../lib/openExternal";
 
 interface Args {
   active: boolean;
   move: (delta: number) => void;
   selected: model.JobSummary | null;
-  setState: (id: number, state: model.UserState) => void;
+  setState: (id: number, state: model.UserState | null) => void;
   searchRef: RefObject<HTMLInputElement>;
 }
 
@@ -48,10 +49,10 @@ export function useInboxKeys({ active, move, selected, setState, searchRef }: Ar
           searchRef.current?.select();
           break;
         case "s":
-          if (selected) setState(selected.id, selected.userState === "saved" ? model.UserState.StateNew : model.UserState.StateSaved);
+          if (selected && canSave(selected.userState)) setState(selected.id, selected.userState === "saved" ? model.UserState.StateNew : model.UserState.StateSaved);
           break;
         case "h":
-          if (selected) setState(selected.id, selected.userState === "hidden" ? model.UserState.StateNew : model.UserState.StateHidden);
+          if (selected) setState(selected.id, selected.userState === "hidden" ? null : model.UserState.StateHidden);
           break;
         case "o":
         case "Enter":

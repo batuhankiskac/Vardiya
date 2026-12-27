@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { JobService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
-import { Select } from "../../components/ui/select";
+import { SettledSelect } from "../../components/ui/settled-select";
 import { errText } from "../../lib/errors";
 import { remoteLabels, roleLabels, seniorityLabels, typeLabels } from "../../lib/labels";
 import { endOfDaySuffix } from "../../lib/vocab.generated";
@@ -51,7 +51,7 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
   const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <span className="flex items-center gap-1" role="group">
+    <span className="flex flex-wrap items-center gap-1" role="group">
       <select className={selectClass} value={parts.d} onChange={(e) => update({ ...parts, d: e.target.value })} aria-label={t("inbox.fields.day")}>
         <option value="">–</option>
         {Array.from({ length: 31 }, (_, i) => pad(i + 1)).map((d) => (
@@ -89,7 +89,7 @@ function Row({ manual, label, children }: { manual: boolean; label: string; chil
         {label}
         {manual && <Badge tone="accent">{t("inbox.fields.manual")}</Badge>}
       </div>
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -107,7 +107,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
 
   const save = (field: string, value: string) => {
     setError("");
-    JobService.SetUserField(job.id, field, value).then(onChanged, (e) => setError(errText(e)));
+    return JobService.SetUserField(job.id, field, value).then(onChanged, (e) => setError(errText(e)));
   };
 
   const text = (field: string, value: string, placeholder?: string) => (
@@ -115,14 +115,14 @@ export function FieldsEditor({ job, onChanged }: Props) {
   );
 
   return (
-    <div className="mt-3 border-l-2 border-lacivert py-1 pl-3">
+    <div className="@container mt-3 border-l-2 border-lacivert py-1 pl-3">
       <p className="mb-2 max-w-[72ch] text-[12px] text-muted">{t("inbox.fields.hint")}</p>
-      <div className="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1.5">
+      <div className="grid gap-x-3 gap-y-1.5 @[340px]:grid-cols-[150px_minmax(0,1fr)]">
         <Row manual={src.employment_type === "user"} label={t("inbox.fields.type")}>
-          <Select value={job.employmentType} onValueChange={(v) => save("employment_type", v)} options={opts(typeLabels)} />
+          <SettledSelect value={job.employmentType} onCommit={(v) => save("employment_type", v)} options={opts(typeLabels)} />
         </Row>
         <Row manual={src.remote === "user"} label={t("inbox.fields.workMode")}>
-          <Select value={job.remote} onValueChange={(v) => save("remote", v)} options={opts(remoteLabels)} />
+          <SettledSelect value={job.remote} onCommit={(v) => save("remote", v)} options={opts(remoteLabels)} />
         </Row>
         <Row manual={src.city === "user"} label={t("inbox.fields.city")}>
           {text("city", job.city)}
@@ -131,12 +131,12 @@ export function FieldsEditor({ job, onChanged }: Props) {
           {text("country", job.country, "TR")}
         </Row>
         <Row manual={src.seniority === "user"} label={t("inbox.fields.seniority")}>
-          <Select value={job.seniority} onValueChange={(v) => save("seniority", v)} options={opts(seniorityLabels, t("inbox.fields.unknown"))} />
+          <SettledSelect value={job.seniority} onCommit={(v) => save("seniority", v)} options={opts(seniorityLabels, t("inbox.fields.unknown"))} />
         </Row>
         <Row manual={src.language === "user"} label={t("inbox.fields.language")}>
-          <Select
+          <SettledSelect
             value={job.language}
-            onValueChange={(v) => save("language", v)}
+            onCommit={(v) => save("language", v)}
             options={[
               { value: "", label: t("inbox.fields.unknown") },
               { value: "tr", label: t("inbox.fields.langTr") },
@@ -146,7 +146,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
           />
         </Row>
         <Row manual={src.role_category === "user"} label={t("inbox.fields.role")}>
-          <Select value={job.roleCategory} onValueChange={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
+          <SettledSelect value={job.roleCategory} onCommit={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
         </Row>
         <Row manual={src.deadline === "user"} label={t("inbox.fields.deadline")}>
           <DateSelect value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}${endOfDaySuffix}` : "")} />

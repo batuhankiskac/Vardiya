@@ -47,7 +47,7 @@ type TrackedJob struct {
 	NextActionAt   string    `json:"nextActionAt"`
 	Contact        string    `json:"contact"`
 	HasNotes       bool      `json:"hasNotes"`
-	AppliedAt      string    `json:"appliedAt"`      // last transition into "applied"
+	AppliedAt      string    `json:"appliedAt"`      // last application; taking back an answer set by mistake is none
 	StateChangedAt string    `json:"stateChangedAt"` // last state transition, else first seen
 }
 

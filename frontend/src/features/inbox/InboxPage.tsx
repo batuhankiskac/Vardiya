@@ -84,9 +84,19 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const { selected, move } = useInboxSelection({ items, itemsFilter, selectedId, setSelectedId, beforeJump, jumped, jumping, listRef });
 
   const setState = useCallback(
-    (id: number, state: model.UserState) => {
-      JobService.SetUserState(id, state)
-        .then(() => {
+    (id: number, want: model.UserState | null) => {
+      const set = async () => {
+        if (want === null) return JobService.Unhide(id);
+        if (want === model.UserState.StateSaved) {
+          // An application stays one, also when it was hidden meanwhile.
+          const now = await JobService.Unhide(id);
+          if (now !== model.UserState.StateNew) return now;
+        }
+        await JobService.SetUserState(id, want);
+        return want;
+      };
+      set()
+        .then((state) => {
           // States filter: "" means "everything but hidden".
           const visibleStates = filter.states?.length ? filter.states : null;
           const stays = visibleStates ? visibleStates.includes(state) : state !== "hidden";

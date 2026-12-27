@@ -148,7 +148,7 @@ export default {
     title: "Fit",
     hardFiltered: "Ruled out by a hard filter",
     approx: "Approximate",
-    approxHint: "Approximate fit {score}/100: the job's field, title and the skills it mentions were compared with your profile. For a score that checks each requirement, connect an AI provider and press \"Score\".",
+    approxHint: "Approximate fit {score}/100: the job's field, title and the skills it mentions were compared with your profile. With an AI provider connected in Settings, \"Score\" checks each requirement.",
     approxSkills: "Your skills in this job:",
     prefilterOnly: "Pre-screen only",
     stale: "Profile changed, match again",

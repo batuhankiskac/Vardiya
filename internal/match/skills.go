@@ -22,22 +22,26 @@ type localSkill struct {
 // skillForm is one spelling. A name that is also an everyday word ("Go", "R",
 // "Access") is looked for as written, any other by its words.
 type skillForm struct {
-	words []string
+	words []word
 	exact string
 }
 
 var (
 	// everydaySkills are everyday words beside those the CV checks know.
-	everydaySkills = wordSet("access teams notion slack linear sketch make")
+	everydaySkills = wordSet("access teams notion slack linear sketch make next nest windows forms paint planner publisher exchange edge premiere animate")
+	// listOnly are names a capital letter does not show ("Next steps").
+	listOnly = wordSet("next nest")
 	// turkishNouns are everyday words of a Turkish posting too; the other
 	// everyday names are English words, which a Turkish posting has no use for.
 	turkishNouns = wordSet("logo mikro")
 	// toolWords are names that show, next to an everyday word, that a list of
 	// tools is meant ("word, excel", "java and spring").
-	toolWords = `(?:excel|word|powerpoint|outlook|sql|sap|python|java|javascript|typescript|react|angular|vue|node|html|css|docker|kubernetes|aws|azure|git|linux|photoshop|illustrator|indesign|autocad|solidworks|php|kotlin|swift|rust|go|ruby|spring|django|flask|express|power bi|tableau|jira|figma)`
+	toolWords = `(?:excel|word|powerpoint|outlook|sql|sap|python|java|javascript|typescript|react|angular|vue|node|html|css|docker|kubernetes|aws|azure|git|linux|photoshop|illustrator|indesign|autocad|solidworks|php|kotlin|swift|rust|ruby|spring|django|flask|express|power bi|tableau|jira|figma)`
 	listed    = `\s*(?:,|/|&|\+|\band\b|\bor\b|\bve\b|\bveya\b)\s*`
 	toolLeft  = regexp.MustCompile(`(?:\b` + toolWords + listed + `|\b(?:ms|microsoft|adobe) )$`)
 	toolRight = regexp.MustCompile(`^(?:` + listed + toolWords + `\b|\.js\b| boot\b| program)`)
+	// nameEnds: "SQL and access to a car" goes on, a list does not.
+	nameEnds = regexp.MustCompile(`^(?:$|\W*$|\s*[^\p{L}\d\s]|\s+(?:and|or|ve|veya|skill|knowledge|experience|proficien|bil|kullan|program)|\s*\n)`)
 	// usedLeft says so for the names that are hardly ever nouns.
 	usedLeft = regexp.MustCompile(`\b(?:with|using|in|of|proficient in|knowledge of) $`)
 	usedAs   = wordSet("excel react outlook flask canva")
@@ -75,11 +79,7 @@ func newLocalSkill(name string, others ...string) (localSkill, bool) {
 		if grounding.AmbiguousNames[fold] || grounding.EverydayNames[fold] || everydaySkills[fold] {
 			s.forms = append(s.forms, skillForm{exact: fold})
 		} else {
-			var words []string
-			for _, t := range splitWords(fold) {
-				words = append(words, t.w)
-			}
-			if len(words) > 0 {
+			if words := splitWords(fold); len(words) > 0 {
 				s.forms = append(s.forms, skillForm{words: words})
 			}
 		}
@@ -104,7 +104,7 @@ func newLocalSkill(name string, others ...string) (localSkill, bool) {
 		if base := strings.TrimSuffix(strings.TrimSuffix(fold, "js"), "."); base != fold && jsNames[base] {
 			add(base)
 		} else if jsNames[fold] {
-			s.forms = append(s.forms, skillForm{words: []string{fold + "js"}})
+			s.forms = append(s.forms, skillForm{words: splitWords(fold + "js")})
 		}
 	}
 	for _, o := range append([]string{name}, others...) {
@@ -145,10 +145,10 @@ func licenceSkill(l profile.Licence) (localSkill, bool) {
 
 // word is one word of a posting and what stands before it.
 type word struct {
-	w     string
-	comma bool // a comma: the words belong to two items
-	end   bool // the end of a sentence or line
-	slash bool // "MIG/MAG"
+	w, en string // en: its English form, see synonyms
+	comma bool   // a comma: the words belong to two items
+	end   bool   // the end of a sentence or line
+	slash bool   // "MIG/MAG"
 }
 
 // splitWords splits folded text.
@@ -160,6 +160,7 @@ func splitWords(fold string) []word {
 	flush := func() {
 		if b.Len() > 0 {
 			cur.w = b.String()
+			cur.en = inEnglish(cur.w)
 			out = append(out, cur)
 			cur = word{}
 			b.Reset()
@@ -190,12 +191,13 @@ func splitWords(fold string) []word {
 type skillText struct {
 	orig, fold string
 	words      []word
+	runes      []rune // of fold
 	turkish    bool
 }
 
 func newSkillText(s, language string) skillText {
 	f := textnorm.Fold(s)
-	return skillText{orig: s, fold: f, words: splitWords(f), turkish: language == model.LanguageTR}
+	return skillText{orig: s, fold: f, words: splitWords(f), runes: []rune(f), turkish: language == model.LanguageTR}
 }
 
 func (t skillText) mentions(s localSkill) bool {
@@ -219,15 +221,18 @@ func (t skillText) has(f skillForm) bool {
 
 // names reports whether the everyday word at sp is the tool.
 func (t skillText) names(name string, sp [2]int) bool {
-	if !grounding.EverydayUse(t.orig, t.fold, sp) {
+	if !listOnly[name] && !grounding.EverydayUse(t.orig, t.fold, sp) {
 		return true
 	}
 	if len(name) < 2 {
 		return false
 	}
-	rs := []rune(t.fold)
+	rs := t.runes
 	left, right := string(rs[max(0, sp[0]-30):sp[0]]), string(rs[sp[1]:min(len(rs), sp[1]+30)])
-	return toolLeft.MatchString(left) || toolRight.MatchString(right) ||
+	if strings.HasSuffix(left, " to ") { // "ready to go and excel"
+		return false
+	}
+	return toolLeft.MatchString(left) && nameEnds.MatchString(right) || toolRight.MatchString(right) ||
 		usedAs[name] && usedLeft.MatchString(left) ||
 		t.turkish && len(name) > 2 && !turkishNouns[name]
 }
@@ -235,21 +240,22 @@ func (t skillText) names(name string, sp [2]int) bool {
 // phraseAt looks for the words of a skill from position i on: side by side in
 // either order, or with the other items of a list between them ("depo ve stok
 // yönetimi", "MIG/MAG kaynağı").
-func (t skillText) phraseAt(want []string, i int) bool {
+func (t skillText) phraseAt(want []word, i int) bool {
 	n := len(want)
 	// One word or two: "AutoCAD" and "Auto CAD", "ilk yardım" and "ilkyardım".
-	if n == 2 && len(want[0]) > 1 && sameWord(want[0]+want[1], t.words[i].w, true) {
+	if n == 2 && len(want[0].w) > 1 && want[0].w[0] == t.words[i].w[0] && sameWord(word{w: want[0].w + want[1].w}, t.words[i], true) {
 		return true
 	}
-	if n == 1 && len(want[0]) > 5 && i+1 < len(t.words) && !t.words[i+1].comma && !t.words[i+1].end && !t.words[i+1].slash &&
-		len(t.words[i].w) > 1 && sameWord(want[0], t.words[i].w+t.words[i+1].w, false) {
+	if first := want[0].w; n == 1 && first[0] == t.words[i].w[0] && (len(first) > 5 || unicode.IsDigit(rune(first[len(first)-1]))) && i+1 < len(t.words) && !t.words[i+1].comma && !t.words[i+1].end && !t.words[i+1].slash &&
+		len(t.words[i].w) > 1 && sameWord(want[0], word{w: t.words[i].w + t.words[i+1].w}, false) {
 		return true
 	}
 	last := func(k int) bool { return n > 1 && k == n-1 }
-	if !sameWord(want[0], t.words[i].w, false) {
-		// "drafting contracts" for "contract drafting"
-		return n == 2 && i+1 < len(t.words) && !t.words[i+1].comma && !t.words[i+1].end && !t.words[i+1].slash &&
-			sameWord(want[1], t.words[i].w, false) && sameWord(want[0], t.words[i+1].w, false)
+	if !sameWord(want[0], t.words[i], false) {
+		// "drafting contracts" for "contract drafting"; a "management team" is no
+		// "team management"
+		return n == 2 && strings.HasSuffix(t.words[i].w, "ing") && i+1 < len(t.words) && !t.words[i+1].comma && !t.words[i+1].end && !t.words[i+1].slash &&
+			sameWord(want[1], t.words[i], false) && sameWord(want[0], t.words[i+1], false)
 	}
 	pos := i
 	for k := 1; k < n; k++ {
@@ -260,8 +266,8 @@ func (t skillText) phraseAt(want []string, i int) bool {
 			if w.end {
 				break
 			}
-			linked = linked || w.slash || listWords[w.w]
-			if (j == pos+1 && !w.comma || linked) && sameWord(want[k], w.w, last(k)) {
+			linked = linked && !w.comma || w.slash || listWords[w.w]
+			if (j == pos+1 && !w.comma || linked) && sameWord(want[k], w, last(k)) {
 				next = j
 				break
 			}
@@ -280,31 +286,92 @@ var (
 	driveClass = regexp.MustCompile(`^(?:m|a[12]?|b1?|c1?|ce|d1?|e|f|g)$`)
 )
 
+// licenceAt reports whether a driving licence is named at i, and where the name
+// ends.
+func (t skillText) licenceAt(i int) (int, bool) {
+	at := func(k int) string {
+		if k < 0 || k >= len(t.words) {
+			return ""
+		}
+		return t.words[k].w
+	}
+	switch w := at(i); {
+	case strings.HasPrefix(w, "ehliyetsiz"):
+		return i, false
+	case strings.HasPrefix(w, "ehliyet"):
+		// Legal and professional capacity are "ehliyet" too.
+		prev := at(i - 1)
+		return i, !strings.HasPrefix(prev, "fiil") && !strings.HasPrefix(prev, "mesleki") && !strings.HasPrefix(prev, "hukuki") && !strings.HasPrefix(prev, "hak") &&
+			(!strings.HasPrefix(prev, "kullan") || !strings.HasPrefix(at(i-2), "hak"))
+	case w == "surucu":
+		return i + 1, strings.HasPrefix(at(i+1), "belge") || strings.HasPrefix(at(i+1), "ehliyet") && at(i+1) != "ehliyetsiz"
+	case strings.HasPrefix(w, "driv"):
+		if at(i+1) == "s" {
+			return i + 2, strings.HasPrefix(at(i+2), "licen")
+		}
+		return i + 1, strings.HasPrefix(at(i+1), "licen")
+	}
+	return i, false
+}
+
+// classAt reports whether the word at k is a class of the licence named from i
+// to end. A single letter is one only next to the licence, the word "class" or
+// another class ("e.g.", "a driving licence").
+func (t skillText) classAt(k, i, end int) bool {
+	c := t.words[k].w
+	if !driveClass.MatchString(c) || k >= i && k <= end {
+		return false
+	}
+	if len(c) > 1 {
+		return true
+	}
+	if c == "e" && k+1 < len(t.words) && t.words[k+1].w == "g" || c == "g" && t.words[max(0, k-1)].w == "e" {
+		return false
+	}
+	english := strings.HasPrefix(t.words[i].w, "driv")
+	for _, step := range []int{-1, 1} {
+		for n := k + step; n >= 0 && n < len(t.words); n += step {
+			w := t.words[n].w
+			if classWord.MatchString(w) {
+				if c != "a" || !english || step < 0 || n+1 >= len(t.words) || !driveClass.MatchString(t.words[n+1].w) {
+					return true // else "a class C licence"
+				}
+				break
+			}
+			if n >= i && n <= end {
+				if c != "a" || !english {
+					return true
+				}
+				break
+			}
+			if !driveClass.MatchString(w) && !listWords[w] {
+				break
+			}
+		}
+	}
+	return false
+}
+
 // asksToDrive finds a driving licence that names one of the classes, or none.
 func (t skillText) asksToDrive(classes []string) bool {
-	for i, w := range t.words {
-		next := ""
-		if i+1 < len(t.words) {
-			next = t.words[i+1].w
-		}
-		if !strings.HasPrefix(w.w, "ehliyet") && !(w.w == "surucu" && strings.HasPrefix(next, "belge")) && !(strings.HasPrefix(w.w, "driv") && (strings.HasPrefix(next, "licen") || next == "s")) {
+	for i := range t.words {
+		end, ok := t.licenceAt(i)
+		if !ok {
 			continue
 		}
-		from, to := i, i
+		from, to := i, end
 		for from > 0 && i-from < 6 && !t.words[from].end {
 			from--
 		}
-		for to+1 < len(t.words) && to-i < 5 && !t.words[to+1].end {
+		for to+1 < len(t.words) && to-end < 4 && !t.words[to+1].end {
 			to++
 		}
 		named, ours := false, false
 		for k := from; k <= to; k++ {
-			c := t.words[k].w
-			if !driveClass.MatchString(c) || c == "a" && !(k+1 < len(t.words) && classWord.MatchString(t.words[k+1].w)) {
-				continue // "a valid driving licence"
+			if t.classAt(k, i, end) {
+				named = true
+				ours = ours || slices.Contains(classes, t.words[k].w)
 			}
-			named = true
-			ours = ours || slices.Contains(classes, c)
 		}
 		if !named || ours {
 			return true
@@ -329,9 +396,13 @@ func ownEnding(rest string, possessive bool) bool {
 
 // sameWord compares a word of a skill with one of a posting (both folded) up to
 // their endings. Unlike stem it does not take "excellent" for "Excel".
-func sameWord(skill, text string, possessive bool) bool {
-	if skill == text || inEnglish(skill) == inEnglish(text) {
+func sameWord(s, t word, possessive bool) bool {
+	skill, text := s.w, t.w
+	if skill == text || s.en != "" && s.en == t.en {
 		return true
+	}
+	if skill[0] != text[0] {
+		return false
 	}
 	if possessive { // the last word of a phrase
 		if base := strings.TrimRight(skill, "iu"); base != skill && len(base) >= 2 && len(base) < 4 && strings.HasPrefix(text, base) && shortEnding.MatchString(text[len(base):]) {

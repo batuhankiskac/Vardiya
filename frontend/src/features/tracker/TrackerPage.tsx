@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { Download, ExternalLink, Loader2, X } from "lucide-react";
 import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
+import { topDialog } from "../../components/ui/dialog";
+import { isTyping } from "../../lib/dom";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
@@ -75,13 +77,30 @@ export function TrackerPage({ active }: { active: boolean }) {
     JobService.SetUserState(id, state as never).then(changed, (e) => reload().then(() => setError(errText(e))));
   };
 
+  // The panel gives the keyboard focus back to the card it was opened from.
+  const opener = useRef<HTMLElement | null>(null);
+  const select = (id: number | null) => {
+    if (id !== null) opener.current = document.activeElement as HTMLElement | null;
+    setSelected(id);
+    if (id === null && opener.current?.isConnected) opener.current.focus();
+  };
+  useEffect(() => {
+    if (!active || selected === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || topDialog() || isTyping(e)) return;
+      select(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, selected]);
+
   const job = jobs.find((j) => j.id === selected) ?? null;
   const boardJobs = jobs.filter((j) => j.state !== ("new" as string));
 
   return (
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
+        <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-6", headerClass)} style={dragStyle}>
           <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("tracker.title")}</h1>
           <div className="ml-4" style={noDragStyle}>
             <Tabs variant="inline" items={views} value={view} onChange={setView} />
@@ -103,9 +122,9 @@ export function TrackerPage({ active }: { active: boolean }) {
           <WeeklyCard summary={summary} />
         </div>
         <EmailResponsesPanel active={active} onUpdated={changed} />
-        {view === "board" && <BoardView jobs={boardJobs} selectedId={selected} onSelect={setSelected} onMove={move} />}
-        {view === "table" && <TableView jobs={boardJobs} selectedId={selected} onSelect={setSelected} />}
-        {view === "deadlines" && <DeadlinesView data={deadlines} onSelect={setSelected} />}
+        {view === "board" && <BoardView jobs={boardJobs} selectedId={selected} onSelect={select} onMove={move} />}
+        {view === "table" && <TableView jobs={boardJobs} selectedId={selected} onSelect={select} />}
+        {view === "deadlines" && <DeadlinesView data={deadlines} onSelect={select} />}
       </div>
       {job && (
         <aside className="flex w-[340px] shrink-0 flex-col border-l border-grid bg-sheet">
@@ -114,7 +133,7 @@ export function TrackerPage({ active }: { active: boolean }) {
               <div className="truncate text-[13px] font-semibold">{job.company}</div>
               <div className="text-[18px] leading-snug font-bold">{job.title}</div>
             </div>
-            <Button size="icon" variant="ghost" style={noDragStyle} onClick={() => setSelected(null)} title={t("common.close")} aria-label={t("common.close")}>
+            <Button size="icon" variant="ghost" style={noDragStyle} onClick={() => select(null)} title={t("common.close")} aria-label={t("common.close")}>
               <X size={14} />
             </Button>
           </div>
