@@ -96,9 +96,9 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy, noProvider
                 <h3 className="text-[13px] font-semibold">{a.question}</h3>
                 <Badge tone={changed ? "accent" : tone}>{changed ? t("applications.answers.srcUser") : lbl}</Badge>
                 <span className="flex-1" />
-                <CopyButton text={text} />
+                <CopyButton text={text} name={a.question} />
               </div>
-              <TextArea rows={3} value={text} placeholder={t("applications.answers.placeholder")} onChange={(e) => edit(a.key, e.target.value, a.text)} />
+              <TextArea rows={3} aria-label={a.question} value={text} placeholder={t("applications.answers.placeholder")} onChange={(e) => edit(a.key, e.target.value, a.text)} />
               {a.note && !text.trim() && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
               {a.note && text.trim() && a.source === "bank" && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
               {(a.factIds ?? []).length > 0 && (

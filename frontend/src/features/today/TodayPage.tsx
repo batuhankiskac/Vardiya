@@ -194,7 +194,7 @@ function UnscoredRow({
         <p className="min-w-0 max-w-[72ch] flex-1 text-[13px]">
           <span className="font-semibold">{t("today.unscored.count", { count: data.unscored })}</span>{" "}
           {!data.hasProfile
-            ? t("today.unscored.needProfile")
+            ? t(data.profileUnreadable ? "common.profileUnreadable" : "today.unscored.needProfile")
             : data.unscoredEligible > 0
               ? t("today.unscored.eligible", { count: data.unscoredEligible })
               : t("today.unscored.noneEligible")}
@@ -259,7 +259,8 @@ function NoProviderRow({ data, onOpenSettings }: { data: autopilot.Today; onOpen
       <p className="max-w-[72ch]">
       {!data.hasProfile ? (
         <>
-          <span className="font-semibold">{t("today.unscored.count", { count: data.unscored })}</span> {t("today.unscored.needProfile")}
+          <span className="font-semibold">{t("today.unscored.count", { count: data.unscored })}</span>{" "}
+          {t(data.profileUnreadable ? "common.profileUnreadable" : "today.unscored.needProfile")}
         </>
       ) : data.unscoredEligible === 0 ? (
         t("today.unscored.noneEligible")

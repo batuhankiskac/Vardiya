@@ -56,8 +56,10 @@ type ApplyStatus struct {
 	TypstError   string `json:"typstError"`
 	CustomPath   string `json:"customPath"`
 	HasProfile   bool   `json:"hasProfile"`
-	Entailment   bool   `json:"entailment"`
-	InstallHint  string `json:"installHint"`
+	// ProfileUnreadable: profile.yaml is damaged, which is not the same as empty.
+	ProfileUnreadable bool   `json:"profileUnreadable"`
+	Entailment        bool   `json:"entailment"`
+	InstallHint       string `json:"installHint"`
 	// HasProvider: a provider is chosen for writing. Without one a package
 	// holds the profile's own bullets (GenerateLocal).
 	HasProvider bool `json:"hasProvider"`
@@ -84,6 +86,8 @@ func (s *ApplyService) Status(ctx context.Context) ApplyStatus {
 	}
 	if p, err := s.file.Load(); err == nil {
 		st.HasProfile = !p.Empty()
+	} else {
+		st.ProfileUnreadable = true
 	}
 	st.HasProvider = s.eng.HasProvider(ctx)
 	return st

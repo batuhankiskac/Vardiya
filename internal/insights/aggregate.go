@@ -55,7 +55,9 @@ type DemandReport struct {
 	Weeks      []string    `json:"weeks"`      // Monday of each bucket, YYYY-MM-DD, oldest first
 	WeekTotals []int       `json:"weekTotals"` // jobs with skills first seen per week
 	HasProfile bool        `json:"hasProfile"`
-	Missing    []SkillStat `json:"missing"` // top demanded skills the profile lacks
+	// ProfileUnreadable: profile.yaml is damaged, which is not the same as empty.
+	ProfileUnreadable bool        `json:"profileUnreadable"`
+	Missing           []SkillStat `json:"missing"` // top demanded skills the profile lacks
 }
 
 // WeekStart returns the Monday 00:00 of t's week, in t's time zone.

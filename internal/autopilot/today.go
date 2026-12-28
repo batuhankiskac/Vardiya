@@ -96,6 +96,8 @@ type Today struct {
 	Unscored         int  `json:"unscored"`
 	UnscoredEligible int  `json:"unscoredEligible"`
 	HasProfile       bool `json:"hasProfile"`
+	// ProfileUnreadable: profile.yaml is damaged, which is not the same as empty.
+	ProfileUnreadable bool `json:"profileUnreadable"`
 	// LocalMatches are the best unscored jobs by their approximate fit
 	// (match.LocalFit), LocalTotal how many reach the threshold. Without a
 	// provider they are the only suggestions the screen has.

@@ -158,7 +158,7 @@ func TestClassYearAndFacts(t *testing.T) {
 	if _, ok := ClassYearAt(p, time.Date(2028, 1, 1, 0, 0, 0, 0, time.UTC)); ok {
 		t.Fatal("after graduation there is no class year")
 	}
-	if gy, _ := GraduationYear(p); gy != 2027 {
+	if gy, _ := GraduationYear(p, time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)); gy != 2027 {
 		t.Fatalf("graduation %d", gy)
 	}
 	ids := FactIDs(p)

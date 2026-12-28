@@ -28,6 +28,7 @@ type Person struct {
 	Graduated bool    // the latest education ended
 	GPA       float64 // normalized to a 4.0 scale, 0 = unknown
 	Field     string  // field of study of the current/latest education
+	Also      *Person // the same person in another study under way (double major)
 }
 
 // Eligibility is the verdict with the human-readable reasons behind it.
@@ -39,7 +40,20 @@ type Eligibility struct {
 // Check decides whether the person may apply. Hard mismatches (class year,
 // graduation, GPA) make it "no"; a department mismatch only downgrades to
 // "unknown" because department names are too free-form to exclude on.
+//
+// With several studies under way the one that fits best counts.
 func Check(p Program, who Person) Eligibility {
+	e := checkOne(p, who)
+	rank := map[Verdict]int{Ineligible: 0, Unknown: 1, Eligible: 2}
+	for o := who.Also; o != nil; o = o.Also {
+		if other := checkOne(p, *o); rank[other.Verdict] > rank[e.Verdict] {
+			e = other
+		}
+	}
+	return e
+}
+
+func checkOne(p Program, who Person) Eligibility {
 	var no, unk []string
 	switch {
 	case who.Student && who.Postgrad && (len(p.Classes) > 0 || p.NewGradOK):
@@ -116,10 +130,23 @@ func joinInts(xs []int) string {
 // PersonFrom derives a Person from the master profile at now. A nil profile
 // gives the zero Person (everything unknown).
 func PersonFrom(pr *profile.Profile, now time.Time) Person {
-	var who Person
 	if pr == nil || len(pr.Education) == 0 {
-		return who
+		return Person{}
 	}
+	var who Person
+	studies := profile.Studies(pr, now)
+	for i := len(studies) - 1; i >= 0; i-- {
+		also := who
+		who = personIn(studies[i], now)
+		if i < len(studies)-1 {
+			who.Also = &also
+		}
+	}
+	return who
+}
+
+func personIn(pr *profile.Profile, now time.Time) Person {
+	var who Person
 	if cy, ok := profile.ClassYearAt(pr, now); ok {
 		who.ClassYear, who.Student = cy, true
 	}

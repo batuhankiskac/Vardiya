@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -216,18 +217,26 @@ func PromptText(p *Profile, now time.Time) string {
 	if student {
 		if cy, ok := ClassYearAt(p, now); ok {
 			fmt.Fprintf(&sb, "Situation: currently a student, class year %d", cy)
-			if gy, ok := GraduationYear(p); ok {
+			if gy, ok := GraduationYear(p, now); ok {
 				fmt.Fprintf(&sb, ", expected graduation %d", gy)
 			}
+			for _, s := range Studies(p, now)[1:] {
+				if cy, ok := ClassYearAt(s, now); ok {
+					fmt.Fprintf(&sb, "; at the same time class year %d of another study", cy)
+					if gy, ok := GraduationYear(s, now); ok {
+						fmt.Fprintf(&sb, ", expected graduation %d", gy)
+					}
+				}
+			}
 			sb.WriteString("\n")
-		} else if gy, ok := GraduationYear(p); ok {
+		} else if gy, ok := GraduationYear(p, now); ok {
 			if e, _ := CurrentEducation(p, now); studying(e, now) {
 				fmt.Fprintf(&sb, "Situation: currently a student, expected graduation %d\n", gy)
 			} else {
 				fmt.Fprintf(&sb, "Situation: graduated %d\n", gy)
 			}
 		}
-	} else if gy, ok := GraduationYear(p); ok && gy <= now.Year() {
+	} else if gy, ok := GraduationYear(p, now); ok && gy <= now.Year() {
 		fmt.Fprintf(&sb, "Highest/latest education completed %d\n", gy)
 	}
 	if line := experienceLine(p, now); line != "" {
@@ -576,7 +585,7 @@ func ClassYearAt(p *Profile, now time.Time) (int, bool) {
 }
 
 // ProgramYears is the length of the current degree in years (default 4;
-// master's degrees default to 2, an explicit start/end span wins).
+// master's and associate degrees default to 2, an explicit start/end span wins).
 func ProgramYears(p *Profile, now time.Time) int {
 	e, ok := CurrentEducation(p, now)
 	if !ok {
@@ -589,14 +598,48 @@ func ProgramYears(p *Profile, now time.Time) int {
 			}
 		}
 	}
-	if IsPostgrad(e.Degree) {
+	if IsPostgrad(e.Degree) || degreeRank(e.Degree) == rankAssociate {
 		return 2
 	}
 	return 4
 }
 
-// GraduationYear is the year of the current (or latest) education's end.
-func GraduationYear(p *Profile) (int, bool) {
+// Studies returns the profile once for every study that is under way, each with that
+// one only next to what is finished: a double major is in the third year of one and in the
+// fourth of the other, and may apply with either. The current education (see
+// CurrentEducation) comes first; with one study or none it is p alone.
+func Studies(p *Profile, now time.Time) []*Profile {
+	var done, open []Education
+	for _, e := range p.Education {
+		if studying(e, now) {
+			open = append(open, e)
+		} else {
+			done = append(done, e)
+		}
+	}
+	if len(open) < 2 {
+		return []*Profile{p}
+	}
+	cur, _ := CurrentEducation(p, now)
+	var out []*Profile
+	for _, e := range open {
+		c := *p
+		c.Education = append(slices.Clone(done), e)
+		if e.ID == cur.ID && e.Start == cur.Start && e.End == cur.End && e.Field == cur.Field {
+			out = slices.Insert(out, 0, &c)
+		} else {
+			out = append(out, &c)
+		}
+	}
+	return out
+}
+
+// GraduationYear is the year of the current (or latest) education's end. That of a
+// study under way without an end date is unknown, whatever school ended before.
+func GraduationYear(p *Profile, now time.Time) (int, bool) {
+	if e, ok := CurrentEducation(p, now); ok && e.End == "" && studying(e, now) {
+		return 0, false
+	}
 	best := 0
 	for _, e := range p.Education {
 		if t, ok := parseDate(e.End); ok && t.Year() > best {

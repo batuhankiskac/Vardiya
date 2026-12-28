@@ -58,7 +58,7 @@ export function MatchBar({ filter, setFilter, progress, active, profile, selecte
 
   const noProfile = status && !status.hasProfile;
   // Palette: "Match" runs the same confirm flow as the button.
-  useCommand("match-filtered", () => (noProfile ? report(t("inbox.match.needProfile")) : ask()));
+  useCommand("match-filtered", () => (noProfile ? report(t(status.profileUnreadable ? "common.profileUnreadable" : "inbox.match.needProfile")) : ask()));
   const threshold = status?.settings.threshold ?? 60;
   const topN = status?.settings.topN ?? 40;
 
@@ -86,9 +86,9 @@ export function MatchBar({ filter, setFilter, progress, active, profile, selecte
       )}
       {noProfile && (
         <div className="order-2 mt-1 basis-full text-[13px] text-muted">
-          {t("inbox.match.needProfilePrefix")}
+          {status.profileUnreadable ? `${t("common.profileUnreadable")} ` : t("inbox.match.needProfilePrefix")}
           <button type="button" className="cursor-default rounded-sm font-semibold text-lacivert hover:underline" onClick={onOpenProfile}>
-            {t("inbox.match.fillProfile")}
+            {t(status.profileUnreadable ? "common.openProfile" : "inbox.match.fillProfile")}
           </button>
           .
         </div>

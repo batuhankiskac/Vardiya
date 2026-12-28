@@ -147,6 +147,11 @@ export interface DemandReport {
     "hasProfile": boolean;
 
     /**
+     * ProfileUnreadable: profile.yaml is damaged, which is not the same as empty.
+     */
+    "profileUnreadable": boolean;
+
+    /**
      * top demanded skills the profile lacks
      */
     "missing": SkillStat[] | null;

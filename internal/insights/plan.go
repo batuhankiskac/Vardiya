@@ -440,8 +440,11 @@ func (e *Engine) Report(ctx context.Context, scope string, topN int) (DemandRepo
 	norm := NewNormalizer()
 	var have map[string][]string
 	var prefs *profile.Preferences
+	unreadable := false
 	if e.Profile != nil {
-		if p, err := e.Profile(); err == nil && p != nil && !p.Empty() {
+		p, err := e.Profile()
+		unreadable = err != nil
+		if err == nil && p != nil && !p.Empty() {
 			norm = NewNormalizer(ProfileGroups(p)...)
 			have = ProfileSkills(p, norm)
 			if have == nil {
@@ -455,7 +458,7 @@ func (e *Engine) Report(ctx context.Context, scope string, topN int) (DemandRepo
 	}
 	sel := SelectJobs(rows, scope, prefs, topN)
 	rep := Demand(sel, norm, have, e.now())
-	rep.Scope, rep.TopN = scope, topN
+	rep.Scope, rep.TopN, rep.ProfileUnreadable = scope, topN, unreadable
 	if scope == ScopeTop && rep.TopN <= 0 {
 		rep.TopN = DefaultTopN
 	}

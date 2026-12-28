@@ -44,6 +44,8 @@ func (s *MatchService) ServiceStartup(ctx context.Context, _ application.Service
 // MatchStatus is what the inbox needs to decide what to offer.
 type MatchStatus struct {
 	HasProfile bool `json:"hasProfile"`
+	// ProfileUnreadable: profile.yaml is damaged, which is not the same as empty.
+	ProfileUnreadable bool `json:"profileUnreadable"`
 	// HasProvider: a provider is chosen for scoring. Without one a run ends
 	// with the approximate fit, costs nothing and needs no confirmation.
 	HasProvider bool           `json:"hasProvider"`
@@ -61,6 +63,8 @@ func (s *MatchService) Status(ctx context.Context) (MatchStatus, error) {
 		if err := match.Recheck(ctx, s.store, p, time.Now()); err != nil { // after a refresh or a reading by the AI
 			slog.Warn("recheck excluded jobs", "err", err)
 		}
+	} else {
+		st.ProfileUnreadable = true
 	}
 	st.HasProvider = s.engine.HasProvider(ctx)
 	var err error

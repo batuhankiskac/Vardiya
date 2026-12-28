@@ -30,10 +30,13 @@ func NewTodayService(st *store.Store, r *autopilot.Runner) *TodayService {
 // Get assembles the Bugün screen.
 func (s *TodayService) Get(ctx context.Context) (autopilot.Today, error) {
 	var prof *profile.Profile
+	var perr error
 	if s.runner.Profile != nil {
-		prof, _ = s.runner.Profile() // a missing profile just disables the scoring offer
+		prof, perr = s.runner.Profile() // without a profile only the scoring offer is missing
 	}
-	return autopilot.BuildToday(ctx, s.store, prof, s.runner.Status(ctx), time.Now())
+	t, err := autopilot.BuildToday(ctx, s.store, prof, s.runner.Status(ctx), time.Now())
+	t.ProfileUnreadable = perr != nil
+	return t, err
 }
 
 // DigestExport is the outcome of "Haftalık özet". Path is empty when the user cancelled.

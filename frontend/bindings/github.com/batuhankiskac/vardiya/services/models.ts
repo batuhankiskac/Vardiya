@@ -54,6 +54,11 @@ export interface ApplyStatus {
     "typstError": string;
     "customPath": string;
     "hasProfile": boolean;
+
+    /**
+     * ProfileUnreadable: profile.yaml is damaged, which is not the same as empty.
+     */
+    "profileUnreadable": boolean;
     "entailment": boolean;
     "installHint": string;
 
@@ -291,6 +296,11 @@ export interface LabelStatus {
  */
 export interface MatchStatus {
     "hasProfile": boolean;
+
+    /**
+     * ProfileUnreadable: profile.yaml is damaged, which is not the same as empty.
+     */
+    "profileUnreadable": boolean;
 
     /**
      * HasProvider: a provider is chosen for scoring. Without one a run ends

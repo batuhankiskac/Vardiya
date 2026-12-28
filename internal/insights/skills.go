@@ -192,6 +192,11 @@ func NewNormalizer(extra ...[]string) *Normalizer {
 	return n
 }
 
+// Names are all the names of the skill with this key, for a search in a text.
+func (n *Normalizer) Names(key string) []string {
+	return append(n.spellings(key), key, n.display[key])
+}
+
 // spellings are the other keys that lead to the group key.
 func (n *Normalizer) spellings(key string) (out []string) {
 	for k, g := range n.groupOf {

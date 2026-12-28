@@ -110,7 +110,7 @@ export function SkillsTab({ active, onPlan, onOpenInbox }: Props) {
             <Stat label={t("insights.skills.stats.withSkills")} value={fmtNumber(rep.withSkills)} hint={rep.jobs > rep.withSkills ? t("insights.skills.stats.withSkillsHint") : undefined} />
             <Stat label={t("insights.skills.stats.distinct")} value={fmtNumber(skills.length)} />
           </div>
-          {!rep.hasProfile && <p className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px] text-warning">{t("insights.skills.noProfile")}</p>}
+          {!rep.hasProfile && <p className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px] text-warning">{t(rep.profileUnreadable ? "common.profileUnreadable" : "insights.skills.noProfile")}</p>}
 
           {rep.hasProfile && (rep.missing ?? []).length > 0 && (
             <section className="border-t border-grid pt-4">

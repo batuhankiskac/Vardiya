@@ -144,7 +144,7 @@ test("7 a profile file repaired outside the app is read again", async ({ browser
     writeFileSync(file, good + "\nbroken: [\n");
     await page.reload(); // as after a start of the app
     await nav(page, "Profile");
-    const err = main(page).getByText(/could not be read/);
+    const err = main(page).getByText(/could not be read/).filter({ visible: true }); // other screens say it as well
     await expect(err).toBeVisible(); // control
     writeFileSync(file, good);
     await back();

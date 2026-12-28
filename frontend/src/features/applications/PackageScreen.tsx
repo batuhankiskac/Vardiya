@@ -347,9 +347,9 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
             </p>
             {status && !status.hasProfile && (
               <div className="border-l-2 border-warning bg-warning/8 px-3 py-2 text-[13px]">
-                {t("applications.pkg.emptyProfile")}{" "}
+                {t(status.profileUnreadable ? "common.profileUnreadable" : "applications.pkg.emptyProfile")}{" "}
                 <button type="button" className="rounded-sm font-semibold text-lacivert underline cursor-default" onClick={onOpenProfile}>
-                  {t("applications.pkg.fillProfile")}
+                  {t(status.profileUnreadable ? "common.openProfile" : "applications.pkg.fillProfile")}
                 </button>
               </div>
             )}

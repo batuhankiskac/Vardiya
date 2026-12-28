@@ -1,10 +1,12 @@
 package apply
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/grounding"
+	"github.com/batuhankiskac/vardiya/internal/insights"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -45,6 +47,30 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 			}
 		}
 	}
+	// What Insights finds in the profile is no gap here: "English" for İngilizce, "B sınıfı
+	// ehliyet" for a licence of class B.
+	norm := insights.NewNormalizer(insights.ProfileGroups(p)...)
+	skills := insights.ProfileSkills(p, norm)
+	known := func(term string) (ids []string, shown, ok bool) {
+		canon := norm.Canon(term)
+		shown = true
+		for _, c := range canon {
+			proof := skills[c.Key]
+			if len(proof) == 0 {
+				return nil, false, false
+			}
+			names := norm.Names(c.Key)
+			for _, l := range p.Licences {
+				if slices.Contains(proof, l.ID) {
+					names = append(names, l.Name, l.NameEN, l.NameTR)
+				}
+			}
+			shown = shown && slices.ContainsFunc(names, func(s string) bool { return containsWords(cvHay.folded, textnorm.Fold(s)) })
+			ids = append(ids, proof...)
+		}
+		slices.Sort(ids)
+		return slices.Compact(ids), shown, len(canon) > 0
+	}
 	var out []Keyword
 	seen := map[string]bool{}
 	add := func(term string, required bool) {
@@ -74,6 +100,11 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 				}
 			}
 			sort.Strings(k.FactIDs)
+		} else if ids, shown, ok := known(term); ok && !grounding.AmbiguousNames[key] {
+			k.Status, k.FactIDs = KWHidden, ids
+			if shown {
+				k.Status = KWShown
+			}
 		}
 		out = append(out, k)
 	}

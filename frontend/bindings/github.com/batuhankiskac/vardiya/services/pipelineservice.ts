@@ -65,7 +65,7 @@ export function ExtractJobs(ids: number[] | null, force: boolean): $CancellableP
 
 /**
  * ExtractNewSince queues extraction for open, never-extracted jobs first seen
- * since the given time; it backs the auto-extract toggle after a collection
+ * since the given time, or left unread by earlier runs (see AutoSince); it backs the auto-extract toggle after a collection
  * run. A no-op when the toggle is off or no provider is configured.
  */
 export function ExtractNewSince(since: string): $CancellablePromise<void> {

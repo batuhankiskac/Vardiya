@@ -420,10 +420,30 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 // skipped, never a failure, for experienced job seekers.
 func studentOnly(p *profile.Profile, now time.Time) bool { return !p.StudentMode(now) }
 
-func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
+// anyStudy checks each study under way: one that fits is enough, and an unknown one
+// excludes nobody.
+func anyStudy(p *profile.Profile, now time.Time, check func(*profile.Profile) (verdict, string)) (v verdict, why string) {
 	if studentOnly(p, now) {
 		return pass, ""
 	}
+	v = fail
+	for i, s := range profile.Studies(p, now) {
+		got, text := check(s)
+		if got == pass {
+			return pass, ""
+		}
+		if i == 0 || got == unknown && v == fail {
+			v, why = got, text
+		}
+	}
+	return v, why
+}
+
+func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
+	return anyStudy(p, now, func(p *profile.Profile) (verdict, string) { return classYearFits(p, j, now) })
+}
+
+func classYearFits(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
 	req := j.Requirements.ClassYears
 	if req == "" {
 		return unknown, i18n.L("match.filter.classUnknown")
@@ -474,9 +494,10 @@ func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 }
 
 func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
-	if studentOnly(p, now) {
-		return pass, ""
-	}
+	return anyStudy(p, now, func(p *profile.Profile) (verdict, string) { return graduationFits(p, j, now) })
+}
+
+func graduationFits(p *profile.Profile, j model.Job, now time.Time) (verdict, string) {
 	req := j.Requirements.GraduationWindow
 	if req == "" {
 		return unknown, i18n.L("match.filter.gradUnknown")
@@ -504,14 +525,18 @@ func checkGraduation(p *profile.Profile, j model.Job, now time.Time) (verdict, s
 			lo = 0
 		}
 	}
-	gy, ok := profile.GraduationYear(p)
-	if !ok {
-		return unknown, i18n.L("match.filter.noGradYear")
+	years := profile.EarlierDegreeYears(p)
+	gy, ok := profile.GraduationYear(p, now)
+	if ok {
+		years = append(years, gy)
 	}
-	for _, y := range append(profile.EarlierDegreeYears(p), gy) {
+	for _, y := range years {
 		if y >= lo && y <= hi {
 			return pass, ""
 		}
+	}
+	if !ok {
+		return unknown, i18n.L("match.filter.noGradYear")
 	}
 	return fail, i18n.L("match.filter.gradFail", req, gy)
 }
