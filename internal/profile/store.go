@@ -2,7 +2,6 @@ package profile
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -166,11 +165,12 @@ func (f File) LoadVariant(slug string) (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := Parse(string(b))
+	p, err := decode(string(b))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
 	p.retired = f.readRetired()
+	Normalize(p)
 	return p, nil
 }
 
@@ -216,8 +216,7 @@ func (f File) SaveText(p *Profile, written string) ([]Issue, error) {
 		return issues, err
 	}
 	if deleted { // first: an ID kept back for nothing does no harm
-		b, _ := json.Marshal(p.retired)
-		if err := writeAtomic(f.retiredPath(), b); err != nil {
+		if err := f.writeRetired(p.retired); err != nil {
 			return issues, err
 		}
 	}

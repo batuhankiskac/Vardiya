@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/fsx"
@@ -25,8 +26,21 @@ func idName(name string) string {
 
 // taken reports whether id belonged to something deleted that was not called name.
 func (p *Profile) taken(id, name string) bool {
+	if p.superseded(id) {
+		return true
+	}
 	was, ok := p.retired[id]
 	return ok && was != idName(name)
+}
+
+// superseded reports whether a sentence says it replaces the one with this ID: what is
+// written anew would count as replaced.
+func (p *Profile) superseded(id string) bool {
+	in := func(bs []Bullet) bool {
+		return slices.ContainsFunc(bs, func(b Bullet) bool { return b.Supersedes == id })
+	}
+	return slices.ContainsFunc(p.Experience, func(e Experience) bool { return in(e.Bullets) }) ||
+		slices.ContainsFunc(p.Projects, func(e Project) bool { return in(e.Bullets) })
 }
 
 // citedIDs are the IDs a package can cite, each with what it stands for.
@@ -107,6 +121,36 @@ func (f File) retire(p *Profile) (deleted bool) {
 	return deleted
 }
 
+// retireVariant keeps back the IDs of a variant that is deleted.
+func (f File) retireVariant(slug string) error {
+	p, err := f.LoadVariant(slug)
+	if err != nil {
+		return nil // one that cannot be read can be deleted
+	}
+	now := map[string]string{}
+	if cur, err := f.Load(); err == nil {
+		now = citedIDs(cur)
+	}
+	changed := false
+	for id, name := range citedIDs(p) {
+		if now[id] != name && p.retired[id] != name {
+			p.retired[id], changed = name, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return f.writeRetired(p.retired)
+}
+
+func (f File) writeRetired(ids map[string]string) error {
+	b, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(f.retiredPath(), b)
+}
+
 // Parse is Parse for a text that is to replace the active profile.
 func (f File) Parse(text string) (*Profile, error) {
 	p, err := decode(text)
@@ -128,7 +172,7 @@ func (f File) Normalize(p *Profile) {
 func (p *Profile) oldBulletID(prefix, text string, used map[string]bool) string {
 	name, found := idName(text), ""
 	for id, was := range p.retired {
-		if was == name && strings.HasPrefix(id, prefix) && !used[id] && (found == "" || id < found) {
+		if was == name && strings.HasPrefix(id, prefix) && !used[id] && !p.superseded(id) && (found == "" || id < found) {
 			found = id
 		}
 	}

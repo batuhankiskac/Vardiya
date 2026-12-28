@@ -1238,6 +1238,15 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
 
+Round 82, fixed (tests: `zz_bughunt_r82a_test.go`):
+- R82A-1 (from R81A-5) the readability check hung on a right-to-left title that starts with an emoji of two signs; words with a zero-width joiner (Persian) are read.
+- R82A-2 (from R81B-2) "?id=77;lang=tr" and "?refid=77" may be the number of a posting: another number is another page (`samePage`). Open (low): with the same title too they are still one job (`pageKey`, as before round 81).
+- R82A-3 (from R81A-1) thanks "ve ayırdığınız zaman için", "ve ilginiz için" look back; "we would really appreciate you accepting" and "bildirmeniz için" ask (`reAsks`).
+- R82A-4 (from R81B-1) deleting a variant keeps back its IDs too.
+- R82A-5 (from R81B-1) a sentence typed again does not get the ID that a strengthened one says it replaces.
+- R82A-6 (from R81A-2, R81A-4) a board added again without a name has the name it had; a job shared with the listed source keeps its name and note.
+- R82A-7 (from R81B-1) an entry written into profile.yaml with an editor gets no ID of a deleted one.
+
 Round 81, fixed (tests: `zz_bughunt_r81a_test.go`, `zz_bughunt_r81b_test.go`, `zz_bughunt_r81_test.go`):
 - R81A-1 (from R80A-2) "we would appreciate you accepting" and "kabul ettiğiniz ve ... bildirmeniz için" are invitations, not thanks.
 - R81A-2 (from R80B-2) a board added again renames its jobs only when a name was typed and it is the same board (`SameBoardAsBefore`; "a.b" and "a-b" share a slug). Boards removed before this version are not known: no rename.

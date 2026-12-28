@@ -33,11 +33,11 @@ type ATSReport struct {
 
 // squash folds text and removes whitespace, so line breaks and spacing
 // differences of the extractor do not matter when looking for a string. Nor do vowel
-// signs drawn over right-to-left letters, which come back anywhere.
+// signs drawn over right-to-left letters and joiners, which come back anywhere.
 func squash(s string) string {
 	var sb strings.Builder
 	for _, r := range textnorm.Fold(s) {
-		if !unicode.IsSpace(r) && !unicode.In(r, unicode.Bidi_Control, unicode.Mn) {
+		if !unicode.IsSpace(r) && !unicode.In(r, unicode.Bidi_Control, unicode.Mn) && !joiner(r) {
 			sb.WriteRune(r)
 		}
 	}
@@ -54,8 +54,9 @@ func findIn(sq, want string) (at, n int) {
 		return i, len(w)
 	}
 	words := strings.FieldsFunc(want, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.Is(unicode.Mn, r)
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.Is(unicode.Mn, r) && !joiner(r)
 	})
+	words = slices.DeleteFunc(words, func(w string) bool { return squash(w) == "" }) // the mark of an emoji
 	if len(words) == 0 {
 		return -1, len(w)
 	}
@@ -112,6 +113,9 @@ func wordIn(sq, word string) (at, n int) {
 	}
 	return at, n
 }
+
+// joiner reports the two invisible signs between the letters of one word ("برنامه‌نویس").
+func joiner(r rune) bool { return r == 0x200c || r == 0x200d }
 
 func rightToLeft(r rune) bool {
 	return unicode.In(r, unicode.Arabic, unicode.Hebrew, unicode.Syriac, unicode.Thaana, unicode.Nko)

@@ -272,6 +272,9 @@ func (f File) DeleteVariant(slug string) error {
 		return i18n.NewError("profile.theActiveVariantCannotBe", slug)
 	}
 	path := f.variantPath(slug)
+	if err := f.retireVariant(slug); err != nil {
+		return err
+	}
 	if err := fsx.Remove(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return i18n.NewError("profile.variantNotFound", slug)

@@ -86,14 +86,17 @@ func (s *Store) AddWatchedCompany(ctx context.Context, slug, name string) error 
 }
 
 // RenameEmployer gives the jobs of a board the user adds again its new name. The note and
-// the watchlist entry of the old one follow, unless other jobs still carry it.
+// the watchlist entry of the old one follow, unless other jobs still carry it. A job that a
+// listed source of the board has too keeps the name used there, see the upsert in jobs.go.
 func (s *Store) RenameEmployer(ctx context.Context, source model.ATS, slug, name string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	const ofBoard = ` FROM jobs j WHERE j.company_slug = ?2 AND j.id IN (SELECT job_id FROM job_sources WHERE source = ?1 AND company_slug = ?2)`
+	const ofBoard = ` FROM jobs j WHERE j.company_slug = ?2 AND j.id IN (SELECT job_id FROM job_sources WHERE source = ?1 AND company_slug = ?2)
+		AND NOT EXISTS (SELECT 1 FROM job_sources l JOIN companies c ON c.slug = l.company_slug AND c.user_added = 0 AND c.countries <> '' AND c.enabled = 1 AND c.disabled = 0
+			WHERE l.job_id = j.id AND l.source = ?1 AND l.active = 1 AND l.company_slug <> ?2)`
 	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT `+employerExpr+ofBoard, string(source), slug)
 	if err != nil {
 		return err

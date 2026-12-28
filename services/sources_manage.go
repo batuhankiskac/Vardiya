@@ -116,6 +116,11 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 	for base, n := co.Slug, 2; n < 10 && taken(); n++ { // "a.b" and "a-b"
 		co.Slug = fmt.Sprintf("%s-%d", base, n)
 	}
+	was, same := s.store.BoardBefore(ctx, co)
+	named := strings.TrimSpace(name) != ""
+	if same && !named && was != "" {
+		co.Name = was // its jobs and the note on it are under that name
+	}
 	if err := s.store.AddUserCompany(ctx, co); err != nil {
 		if errors.Is(err, store.ErrBadSource) {
 			return "", i18n.NewError("svc.boardExists")
@@ -123,7 +128,7 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 		return "", err
 	}
 	// Removing and adding it again is how a wrong name is put right.
-	if strings.TrimSpace(name) == "" || !s.store.SameBoardAsBefore(ctx, co) {
+	if !named || !same {
 		return co.Slug, nil
 	}
 	if err := s.store.RenameEmployer(ctx, co.ATS, co.Slug, co.Name); err != nil {

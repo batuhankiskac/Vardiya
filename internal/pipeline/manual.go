@@ -291,13 +291,43 @@ func (p *Pipeline) usedAddress(ctx context.Context, pageURL string) (string, err
 	if err != nil || slices.Contains(known, pageURL) {
 		return pageURL, err
 	}
-	page := pageAddress(pageURL)
 	for _, a := range known {
-		if !strings.Contains(a, "#:") && pageAddress(a) == page { // "#:" see showsAnother
+		if !strings.Contains(a, "#:") && samePage(a, pageURL) { // "#:" see showsAnother
 			return a, nil
 		}
 	}
 	return pageURL, nil
+}
+
+// samePage reports two addresses of one page. Unlike pageKey, which goes with the title, it
+// must not take two postings for one: "refid" may be the number of the posting.
+func samePage(a, b string) bool {
+	read := func(s string) (page string, params []string, unsure map[string]string) {
+		u, err := url.Parse(s)
+		if err != nil {
+			return s, nil, nil
+		}
+		unsure = map[string]string{}
+		for _, p := range strings.Split(u.RawQuery, "&") {
+			k, v, _ := strings.Cut(p, "=")
+			k = strings.ToLower(k)
+			if k == "refid" || k == "trk" || k == "trackingid" {
+				unsure[k] = v
+			} else if p != "" && !visitParam(k) {
+				params = append(params, p)
+			}
+		}
+		slices.Sort(params)
+		return strings.TrimPrefix(strings.ToLower(u.Host), "www.") + strings.TrimSuffix(u.Path, "/") + " " + route(u.Fragment), params, unsure
+	}
+	pa, qa, ua := read(a)
+	pb, qb, ub := read(b)
+	for k, v := range ua {
+		if w, ok := ub[k]; ok && v != w {
+			return false
+		}
+	}
+	return pa == pb && slices.Equal(qa, qb)
 }
 
 // collectedJob finds the open job a source has already brought from this page

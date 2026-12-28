@@ -286,8 +286,8 @@ func (s *Store) RemoveUserCompany(ctx context.Context, slug string) error {
 	if n, _ := r.RowsAffected(); n == 0 {
 		return fmt.Errorf("%w: %q is not a user-added company", ErrBadSource, slug)
 	}
-	if cerr == nil { // for SameBoardAsBefore
-		_ = s.SetSetting(ctx, removedBoard+slug, boardID(co))
+	if cerr == nil { // for BoardBefore
+		_ = s.SetSetting(ctx, removedBoard+slug, boardID(co)+"\n"+co.Name)
 	}
 	return nil
 }
@@ -298,11 +298,15 @@ func boardID(c model.Company) string {
 	return string(c.ATS) + "|" + c.Region + "|" + strings.ToLower(c.Board)
 }
 
-// SameBoardAsBefore reports whether the source removed last under the slug of c read the
-// same board. "a.b" and "a-b" share a slug.
-func (s *Store) SameBoardAsBefore(ctx context.Context, c model.Company) bool {
+// BoardBefore reports whether the source removed last under the slug of c read the same
+// board, and the name it had. "a.b" and "a-b" share a slug.
+func (s *Store) BoardBefore(ctx context.Context, c model.Company) (name string, same bool) {
 	v, err := s.GetSetting(ctx, removedBoard+c.Slug)
-	return err == nil && v == boardID(c)
+	if err != nil {
+		return "", false
+	}
+	id, name, _ := strings.Cut(v, "\n")
+	return name, id == boardID(c)
 }
 
 // LastSuccess returns the last successful fetch time of a company ("" if never).

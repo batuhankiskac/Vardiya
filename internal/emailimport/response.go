@@ -426,7 +426,7 @@ var (
 	// reLooksBack tells of an invitation or an interview of before.
 	reLooksBack = regexp.MustCompile(reGaveBefore.String() + `| \S+m[ea]k iste(?:mis|di)\S*| (?:were|was|had) (?:\S+ ){0,2}(?:invited|inviting|selected|shortlisted|scheduled|arranged|pleasure)` +
 		`| (?:after|since) (?:our|your|the) (?:\S+ )?(?:invitation|interview) | (?:we|i|you) (?:have |ve )?(?:met|interviewed|spoke|attended|enjoyed|offered) | thank you for (?:\S+ )?(?:attending|coming|taking|joining|interviewing|meeting) ` +
-		`| (?:(?:for|(?:we|i|do|really|truly|greatly|much|sincerely) appreciate (?:you|your)) (?:\S+ )?accepting|(?:you|have|ve) accepted) (?:our|the) (?:\S+ )?invitation | davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))(?:den| icin| ve (?:\S+ ){0,5}\S+[dt][iu]g[iu]n[iu]z icin) | (?:biriy|adayiy|aday|arasinday)diniz | katildiginiz icin ` +
+		`| (?:(?:for|appreciate (?:you|your)) (?:\S+ )?accepting|(?:you|have|ve) accepted) (?:our|the) (?:\S+ )?invitation | davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))(?:den| icin| ve (?:[^ |]+ ){1,6}icin) | (?:biriy|adayiy|aday|arasinday)diniz | katildiginiz icin ` +
 		`| (?:last|previous|previously|earlier|ago|yesterday|gecen|gectigimiz|dun|onceki|daha once) ` +
 		`| \S+m[iu]st(?:ik|iniz|uk|unuz|i|u) | (?:gorustuk|gorusmustuk|tanistik|bulustuk|gerceklestirdik|yaptik) `)
 	// reInvitesNow is an invitation in the present tense. It has to invite: "we invited you, and
@@ -439,12 +439,16 @@ var (
 		`| (?:mulakat|gorusme)\S* (?:\S+ )?(?:planliyoruz|duzenliyoruz)| teklif(?:\S* \S+)? (?:ediyoruz|sunuyoruz|ederiz|sunariz)`)
 )
 
+// reAsks is what the reader is still to do: "we would really appreciate you accepting",
+// "uygun saati bildirmeniz için". It is no thanks for something done.
+var reAsks = regexp.MustCompile(` (?:(?:would|d|should|will|ll)(?: \S+){0,2} appreciate|\S+m[ae]niz icin) `)
+
 // invitesToday tells an invitation of this mail from one it looks back at, for a sentence
 // that was read as an invitation. There are too many ways to invite for a list, so only
 // words of the past count against it, and an invitation in the present beside them wins:
 // "after our call last week we would like to invite you".
 func invitesToday(sentence string) bool {
-	n := normWords(sentence)
+	n := reAsks.ReplaceAllString(normWords(sentence), " | ")
 	return !reLooksBack.MatchString(n) || reInvitesNow.MatchString(reLooksBack.ReplaceAllString(n, " | "))
 }
 
