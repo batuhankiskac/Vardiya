@@ -16,6 +16,20 @@ func keepComments(text, old string) string {
 	if !strings.Contains(old, "#") {
 		return text
 	}
+	// The library moves some comments a little each time. The text goes round until it stays,
+	// or what the raw tab shows would differ from the file without an edit.
+	with := putComments(text, old)
+	for range 4 {
+		next := putComments(text, with)
+		if next == with {
+			break
+		}
+		with = next
+	}
+	return with
+}
+
+func putComments(text, old string) string {
 	var dst, src yaml.Node
 	if yaml.Unmarshal([]byte(old), &src) != nil || yaml.Unmarshal([]byte(text), &dst) != nil || len(dst.Content) == 0 {
 		return text
@@ -153,7 +167,7 @@ func moveComments(dst, src *yaml.Node, lost *[]string) {
 		to, from := entryNames(dst), entryNames(src)
 		for i, n := range src.Content {
 			k := slices.Index(to, from[i])
-			if k < 0 && len(to) == len(from) && !strings.HasPrefix(from[i], "id ") && !slices.Contains(from, to[i]) {
+			if k < 0 && len(to) == len(from) && !strings.HasPrefix(from[i], "id ") && !slices.Contains(from, to[i]) && alike(dst.Content[i], n) {
 				k = i // changed in place
 			}
 			if k < 0 {
@@ -163,6 +177,31 @@ func moveComments(dst, src *yaml.Node, lost *[]string) {
 			moveComments(dst.Content[k], n, lost)
 		}
 	}
+}
+
+// alike reports two entries without an ID that are one, edited: a name, label or address is
+// the same, or a list shares a value. A plain value has nothing that could tell.
+func alike(a, b *yaml.Node) bool {
+	for i := 0; a.Kind == yaml.MappingNode && i+1 < len(a.Content); i += 2 {
+		k := keyAt(b, a.Content[i].Value)
+		if k < 0 {
+			continue
+		}
+		x, y := a.Content[i+1], b.Content[k+1]
+		switch a.Content[i].Value {
+		case "name", "label", "url":
+			if x.Value != "" && x.Value == y.Value {
+				return true
+			}
+		default:
+			for _, v := range x.Content {
+				if v.Value != "" && slices.ContainsFunc(y.Content, func(w *yaml.Node) bool { return w.Value == v.Value }) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // entryNames tells the entries of a list apart: by ID, else address or name, else the

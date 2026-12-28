@@ -108,7 +108,8 @@ export function initLocale(): void {
   }
   apply(isLocale(cached) ? cached : detectLocale());
   document.documentElement.lang = current;
-  AppService.GetUIState(SETTING_KEY)
+  // Until the answer is here Go may still write in another language.
+  saved = AppService.GetUIState(SETTING_KEY)
     .then((v) => {
       if (isLocale(v)) {
         apply(v);
@@ -119,6 +120,7 @@ export function initLocale(): void {
         }
       } else {
         setLocale(isLocale(cached) ? cached : detectLocale());
+        return saved; // the one setLocale started
       }
     })
     .catch(() => {});

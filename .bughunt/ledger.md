@@ -1150,6 +1150,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 73 | review of the round-72 diff; variants, queues, PDFs, calendar, keyboard | 13 | 13 | 0 | 0 (2 high, 10 medium) | 2 reviewers |
 | 74 | review of the round-73 diff; autopilot in the UI, upgrades, hand-edited files, parsing | 15 | 15 | 0 | 0 (4 high, 7 medium, 4 low) | 2 reviewers |
 | 75 | review of the round-74 diff; autopilot over changes, plans, interviews, board, extension | 12 | 12 | 0 | 0 (9 medium, 3 low) | 2 reviewers |
+| 76 | review of the round-75 diff; app killed, second start, first run, provider changes, extension | 11 | 11 | 0 | 0 (3 high, 6 medium, 2 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1231,6 +1232,17 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 76, fixed (tests: `zz_bughunt_r76a_test.go`, `internal/instance`, `round76a.spec.ts`, `round76b.spec.ts`):
+- R76A-1/2/3 (from R75A-2/3) `invitesToday` has three steps: a present form ("would like to arrange", "davetlisiniz", "bekliyoruz") counts now whatever else the sentence names; "have been invited"/"davet edildiniz" only without a word of the past; the rest looks back. Past forms are taken out first ("were happy to invite", "istemiştik").
+- R76A-4 (from R75A-1) "%30'u + yemek + yol" is a share again; only "%10'u (kadar) prim" is none.
+- R76A-5 (from R75A-8) a window goes on until this year's has opened, though its last day is known.
+- R76A-6 (from R75A-5) `alike`: a comment follows an entry without ID that was edited, not one that took its place. DECISION: a plain value edited in place (a city) sends its comment to the end.
+- R76A-7 (from R75A-6) empty lines typed in the raw tab are no edit; `keepComments` renders to a fixed point.
+- R76B-1/2 (reopens MN-2) `internal/instance`: a file lock and a socket in the data folder. A second start on Linux and macOS shows the first window and ends; one that meets a closing app waits up to 20 s. DECISION: where locks do not work the app starts as before.
+- R76B-3 the wizard offers a city, title or country only once (`ui.onboardingOffered`); another value found later is offered again.
+- R76B-4 `whenLocaleSaved` covers the language stored on the first launch.
+- Not tested: showing the first window from the real tray, two starts on macOS, SIGKILL during an autopilot run, a backup or a restore, provider changed during extraction or scoring, delete/merge/undo in the UI.
 
 Round 75, fixed (tests: `zz_bughunt_r75a_test.go`, `zz_bughunt_r75b_test.go`, `round75a.spec.ts`, `round75b.spec.ts`):
 - R75A-1 (from R74B-4) "%20 üzerinde" is above the minimum wage, no share of it; "%10'u kadar prim" is no pay.

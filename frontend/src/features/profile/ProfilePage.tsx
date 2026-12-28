@@ -105,6 +105,8 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   const loadedYaml = useRef(""); // the file as the form was filled from it
   // The last text of the raw tab that could be read: its comments are not in the draft.
   const [written, setWritten] = useState("");
+  // The comments of the file, as they are rendered with its profile: empty lines and the like are no edit.
+  const loadedComments = useRef<{ profile: profile.Profile; text: string } | null>(null);
   const adopt = useCallback(async (doc: ProfileDoc) => {
     checkReq.invalidate(); // invalidate pending YAML validations of the previous variant
     yamlReq.invalidate();
@@ -113,6 +115,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       // The empty draft is never saved: dirty stays false until the YAML parses.
       const p = emptyProfile();
       const info = await deriveStageInfo(p);
+      loadedComments.current = null;
       loadedYaml.current = doc.yaml ?? "";
       setWritten(doc.yaml ?? "");
       setDraft(clone(p));
@@ -131,7 +134,8 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     const p = doc.profile ?? emptyProfile();
     // Derive the stage facts from Go before the draft reaches the sections, so
     // their synchronous reads (via DraftStageContext) are never stale on adopt.
-    const info = await deriveStageInfo(p);
+    const [info, text] = await Promise.all([deriveStageInfo(p), ProfileService.Render(p, doc.yaml ?? "").catch(() => null)]);
+    loadedComments.current = text == null ? null : { profile: p, text };
     loadedYaml.current = doc.yaml ?? "";
     setWritten(doc.yaml ?? "");
     setDraft(clone(p));
@@ -369,12 +373,14 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     const isLatest = yamlReq.begin();
     setYamlPending(true);
     ProfileService.CheckYAML(text)
-      .then((c) => {
+      .then(async (c) => {
+        const loaded = loadedComments.current;
+        const same = !!c.profile && !!loaded && (await ProfileService.Render(loaded.profile, text)) === loaded.text;
         if (!isLatest()) return;
         setYamlCheck(c);
         if (!c.profile) return;
         setDraft(clone(c.profile));
-        setWritten(text);
+        setWritten(same ? loadedYaml.current : text);
       })
       .catch((e) => isLatest() && setMsg(errText(e)))
       .finally(() => isLatest() && setYamlPending(false));

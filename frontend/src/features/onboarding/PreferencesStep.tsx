@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ProfileService, profile } from "../../lib/api";
+import { AppService, ProfileService, profile } from "../../lib/api";
 import { Checkbox } from "../../components/ui/checkbox";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
@@ -20,6 +20,14 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
+/** The suggestions of the last time the step was saved: a field that is empty since then was emptied by the user. */
+const OFFERED_KEY = "ui.onboardingOffered";
+type Offered = { targetRoles?: string[]; cities?: string[]; country?: string };
+const readOffered = () =>
+  AppService.GetUIState(OFFERED_KEY)
+    .then((v) => (JSON.parse(v || "{}") ?? {}) as Offered)
+    .catch((): Offered => ({}));
+
 /**
  * "Ne arıyorsun?": prefilled from the saved profile (career stage, recent
  * roles, city) where the user has not chosen yet; saved on "Devam".
@@ -30,27 +38,30 @@ export function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current:
   // Keys, translated at render so a language switch updates the note.
   const [prefilled, setPrefilled] = useState<MessageKey[]>([]);
   const [msg, setMsg] = useState("");
+  const offered = useRef<Offered>({});
 
   useEffect(() => {
-    Promise.all([ProfileService.Get(), ProfileService.SuggestPrefs().catch(() => null)])
-      .then(([d, sug]) => {
+    Promise.all([ProfileService.Get(), ProfileService.SuggestPrefs().catch(() => null), readOffered()])
+      .then(([d, sug, before]) => {
         const p = { ...(d.profile?.preferences ?? ({} as profile.Preferences)), country: d.profile?.basics?.country ?? "" };
         const filled: MessageKey[] = [];
         if (sug) {
+          offered.current = { targetRoles: sug.targetRoles ?? [], cities: sug.cities ?? [], country: sug.country };
+          const isNew = (k: keyof Offered) => JSON.stringify(before[k]) !== JSON.stringify(offered.current[k]);
           if (!p.careerStage && sug.careerStage) {
             p.careerStage = sug.careerStage;
             if (!(p.seniorityLevels ?? []).length) p.seniorityLevels = defaultSeniority(sug.careerStage as Stage);
             filled.push("onboarding.prefs.filledStage");
           }
-          if (!(p.targetRoles ?? []).length && (sug.targetRoles ?? []).length) {
+          if (!(p.targetRoles ?? []).length && (sug.targetRoles ?? []).length && isNew("targetRoles")) {
             p.targetRoles = sug.targetRoles;
             filled.push("onboarding.prefs.filledRoles");
           }
-          if (!(p.cities ?? []).length && (sug.cities ?? []).length) {
+          if (!(p.cities ?? []).length && (sug.cities ?? []).length && isNew("cities")) {
             p.cities = sug.cities;
             filled.push("onboarding.prefs.filledCity");
           }
-          if (!p.country && sug.country) {
+          if (!p.country && sug.country && isNew("country")) {
             p.country = sug.country;
             filled.push("onboarding.prefs.filledCountry");
           }
@@ -86,6 +97,7 @@ export function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current:
           return false;
         }
         draft.current = {};
+        await AppService.SetUIState(OFFERED_KEY, JSON.stringify(offered.current)).catch(() => {});
         onSaved();
         return true;
       } catch (e) {

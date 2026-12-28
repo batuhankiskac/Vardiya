@@ -24,6 +24,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/insights"
+	"github.com/batuhankiskac/vardiya/internal/instance"
 	"github.com/batuhankiskac/vardiya/internal/interview"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/match"
@@ -85,8 +86,8 @@ func notificationsSupported() bool {
 	return err == nil && strings.Contains(exe, ".app/Contents/MacOS/")
 }
 
-// singleInstance keeps one copy of the app running on Windows. macOS does this
-// itself, and on Linux Wails would end the app when there is no session bus.
+// singleInstance keeps one copy of the app running on Windows. On Linux Wails would end
+// the app when there is no session bus; there internal/instance does it.
 func singleInstance(goos string, show func()) *application.SingleInstanceOptions {
 	if goos != "windows" {
 		return nil
@@ -106,6 +107,16 @@ func main() {
 	// here and brings the first window (maybe hidden in the tray) to the front,
 	// instead of a second app fetching, spending and reminding next to it.
 	var showWindow atomic.Pointer[func()]
+	if !instance.Claim(dir, func() bool {
+		show := showWindow.Load()
+		if show != nil {
+			(*show)()
+		}
+		return show != nil
+	}) {
+		log.Print("Vardiya is already running")
+		return
+	}
 	app := application.New(application.Options{
 		Name:        "Vardiya",
 		Description: "Staj ve iş ilanlarını tek yerde toplayan kişisel masaüstü uygulaması",
@@ -408,6 +419,7 @@ func main() {
 
 	remindSvc.Show = func() { tray.ShowWindow(win) }
 	showWindow.Store(&remindSvc.Show)
+	app.OnShutdown(func() { showWindow.Store(nil) }) // a start from now on waits for the end
 	remindSvc.Emit = func(o services.RemindOpen) { app.Event.Emit(services.EventRemindOpen, o) }
 	updateSvc.Emit = func(r update.Result) { app.Event.Emit(services.EventUpdateAvailable, r) }
 	updateSvc.OpenURL = func(u string) error { return app.Browser.OpenURL(u) }
