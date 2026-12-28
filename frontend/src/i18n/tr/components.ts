@@ -35,6 +35,7 @@ export default {
     stop: "Durdur",
     stopExtractAria: "Ayrıştırmayı durdur",
     retrying: "Yeniden denenecek: {error}",
+    extractStopped: "Ayrıştırma durduruldu: {done} tamam",
     extractDone: "Ayrıştırma bitti: {done} tamam",
     errors: { one: "{count} hata", other: "{count} hata" },
     scoring: "Puanlanıyor {done}/{total}",

@@ -253,6 +253,9 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 	if err := r.discover(ctx, cfg, rep); err != nil {
 		return err
 	}
+	if err := r.profileChanged(ctx, prof); err != nil {
+		return err
+	}
 	if err := r.cheapFilter(ctx, prof, rep); err != nil {
 		return err
 	}
@@ -293,8 +296,24 @@ func (r *Runner) busyReason(ctx context.Context) string {
 }
 
 func (r *Runner) setStage(ctx context.Context, id int64, stage, reason string, pre float64) error {
-	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = ?, pre = ?, updated_at = ? WHERE job_id = ?`,
+	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = ?, pre = ?, updated_at = ?, profile_version = '' WHERE job_id = ?`,
 		stage, reason, pre, model.FormatTime(r.Now()), id)
+	return err
+}
+
+// skippedBy notes the profile that kept the job out of the funnel.
+func (r *Runner) skippedBy(ctx context.Context, id int64, version string) error {
+	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET profile_version = ? WHERE job_id = ?`, version, id)
+	return err
+}
+
+// profileChanged takes the jobs of the last days that only an earlier profile kept out
+// back into the funnel: the local filter looks at them again, for free.
+func (r *Runner) profileChanged(ctx context.Context, prof *profile.Profile) error {
+	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = '', profile_version = '', updated_at = ?
+		WHERE stage = ? AND notified_at = '' AND profile_version NOT IN ('', ?) AND discovered_at >= ?
+		AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_id AND j.closed = 0 AND j.user_state = '`+string(model.StateNew)+`') AND job_id NOT IN (SELECT job_id FROM job_merges)`,
+		StageNew, model.FormatTime(r.Now()), StageSkipped, profile.MatchVersion(prof), model.FormatTime(r.Now().Add(-readyTimeout)))
 	return err
 }
 
@@ -367,21 +386,26 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 	for _, row := range rows {
 		seen[row.Job.ID] = true
 		j := row.Job
-		stage, reason, pre := StageCandidate, "", 0.0
+		stage, reason, pre, byProfile := StageCandidate, "", 0.0, false
 		switch {
 		case j.Closed || j.UserState != model.StateNew:
 			stage, reason = StageSkipped, i18n.L("autopilot.skip.notNew")
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
-				stage, reason = StageSkipped, firstFailure(f)
+				stage, reason, byProfile = StageSkipped, firstFailure(f), true
 			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
-				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
+				stage, reason, byProfile = StageSkipped, i18n.L("autopilot.skip.noKeyword"), true
 			} else {
 				pre = score
 			}
 		}
 		if err := r.setStage(ctx, j.ID, stage, reason, pre); err != nil {
 			return err
+		}
+		if byProfile {
+			if err := r.skippedBy(ctx, j.ID, profile.MatchVersion(prof)); err != nil {
+				return err
+			}
 		}
 		if stage == StageCandidate {
 			rep.Plausible++
@@ -628,6 +652,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	for _, row := range rows {
 		j := row.Job
 		var stage, reason string
+		byProfile := false
 		switch {
 		case j.Closed || j.UserState != model.StateNew:
 			stage, reason = StageSkipped, i18n.L("autopilot.skip.notNew")
@@ -642,9 +667,9 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 			stage, reason = StageSkipped, i18n.L("autopilot.skip.waitedTooLong")
 		default:
 			if f := match.HardFilters(prof, j, r.Now()); !f.Passed {
-				stage, reason = StageSkipped, firstFailure(f)
+				stage, reason, byProfile = StageSkipped, firstFailure(f), true
 			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
-				stage, reason = StageSkipped, i18n.L("autopilot.skip.noKeyword")
+				stage, reason, byProfile = StageSkipped, i18n.L("autopilot.skip.noKeyword"), true
 			} else {
 				elig = append(elig, scored{j.ID, score})
 			}
@@ -652,6 +677,11 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 		if stage != "" {
 			if err := r.setStage(ctx, j.ID, stage, reason, 0); err != nil {
 				return err
+			}
+			if byProfile {
+				if err := r.skippedBy(ctx, j.ID, profile.MatchVersion(prof)); err != nil {
+					return err
+				}
 			}
 			rep.Skipped++
 		}
@@ -753,7 +783,10 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 	case model.MatchRanked:
 		return r.setStage(ctx, id, StageRanked, "", r.preOf(ctx, id))
 	case model.MatchFilteredOut:
-		return r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.reason.filter"), 0)
+		if err := r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.reason.filter"), 0); err != nil {
+			return err
+		}
+		return r.skippedBy(ctx, id, pv)
 	}
 	if !res.Aborted && res.Unjudged > 0 && res.Failed == 1 {
 		// A call that fails while others work is the posting's fault after all.

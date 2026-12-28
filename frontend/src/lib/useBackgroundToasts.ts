@@ -27,11 +27,11 @@ export function useBackgroundToasts(fetch: model.FetchProgress, pipeline: model.
   useEffect(() => {
     const prev = wasExtracting.current;
     wasExtracting.current = pipeline.active;
-    if (prev === true && !pipeline.active && pipeline.total > 0) {
+    if (prev === true && !pipeline.active && (pipeline.total > 0 || pipeline.stopped)) {
       const failed = pipeline.failed > 0 ? t("common.toast.errorsSuffix", { count: pipeline.failed }) : "";
-      toast(t("common.toast.extractDone", { count: pipeline.done }) + failed, pipeline.failed > 0 ? "error" : "success");
+      toast(t(pipeline.stopped ? "common.toast.extractStopped" : "common.toast.extractDone", { count: pipeline.done }) + failed, pipeline.failed > 0 ? "error" : "success");
     }
-  }, [pipeline.active, pipeline.total, pipeline.done, pipeline.failed]);
+  }, [pipeline.active, pipeline.total, pipeline.done, pipeline.failed, pipeline.stopped]);
 
   useEffect(() => {
     const prev = wasMatching.current;

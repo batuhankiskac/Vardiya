@@ -833,6 +833,11 @@ export interface PipelineProgress {
      * Stoppable counts pending and running items Cancel removes (not the autopilot's).
      */
     "stoppable": number;
+
+    /**
+     * Stopped: the user cut the last batch short.
+     */
+    "stopped": boolean;
 }
 
 /**

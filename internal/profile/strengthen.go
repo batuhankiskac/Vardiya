@@ -7,6 +7,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -169,7 +170,15 @@ func tailoredQuestions(raw json.RawMessage, texts map[string]string) map[string]
 	}
 	for _, it := range res.Items {
 		var qs []string
+		numbered := len(it.Questions) > 1 // "1. ...", "2. ..."
+		for i, q := range it.Questions {
+			m := listNumber.FindStringSubmatch(strings.TrimSpace(q))
+			numbered = numbered && m != nil && m[1] == strconv.Itoa(i+1)
+		}
 		for _, q := range it.Questions {
+			if numbered {
+				q = listNumber.ReplaceAllString(strings.TrimSpace(q), "")
+			}
 			if q = strings.TrimSpace(q); q != "" && len(qs) < 4 && !suggestsFigure(q, texts[it.ID]) {
 				qs = append(qs, q)
 			}
@@ -259,6 +268,8 @@ var (
 	firstPerson = regexp.MustCompile(`^(?:(\pL+) )?(\pL{2,}?)(?:[dt][iu][mk]|[iu]yor(?:um|uz))\b`)
 	// doubts takes a yes back: "Tabii ki hayır", "Evet ama daha az", "Hatırlamıyorum".
 	doubts  = regexp.MustCompile(`\b(hayir|degil\w*|ama|fakat|ancak|yok(tu|tur)?|hic|sanirim|galiba|belki|emin|but|no|never|maybe|perhaps|think|guess)\b|\bhatirla(m|y|dig)|m[ae]d[iu](m|k|n|ler|lar|niz|nuz)?\b|m[iu]yor|n['’]t\b`)
+	joined  = regexp.MustCompile(`([\pL\d+#]+) (?:ve|ile|and) ([\pL\d+#]+)`)
+	justOne = regexp.MustCompile(`\b(sadece|yalniz(ca)?|only|just)\b`)
 	notWord = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
 	noDoubt = regexp.MustCompile(`\b(no problem|not only|with no \pL+|hic (\pL+ )?\pL+m[ae]d[ae]n)\b`)
 	// ownFigure is a figure or an amount in the user's own words.
@@ -273,6 +284,9 @@ var (
 	offersChoice = regexp.MustCompile(`\b(or|veya|ya da|yoksa|e\.g|for example|such as|like|orn|ornegin|mesela|gibi)\b|[,/(]`)
 	// openingComma ends a phrase before the question: "In your last job, did you ...?"
 	openingComma = regexp.MustCompile(`^([^,]*), ((?:did|do|have|had|were|are|was) (?:you|your)\b)`)
+	knownName    = regexp.MustCompile(`^(?:Office|Windows|ISO|IFRS|Python|Java|Angular|COVID)$`)
+	thousands    = regexp.MustCompile(`[.,](\d{3})\b`)
+	listNumber   = regexp.MustCompile(`^(\d+)[.)]\s+`)
 	digitComma   = regexp.MustCompile(`(\d),(\d)`)
 )
 
@@ -282,6 +296,13 @@ func confirms(q, a string) bool {
 	q = digitComma.ReplaceAllString(openingComma.ReplaceAllString(textnorm.Fold(q), "$1 $2"), "$1$2")
 	if d := noDoubt.ReplaceAllString(a, ""); doubts.MatchString(d) || notWord.MatchString(d) || offersChoice.MatchString(q) {
 		return false
+	}
+	// "SAP ve Excel kullandınız mı?", "Excel kullandım": only one of the two.
+	said := " " + strings.Join(strings.FieldsFunc(a, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",.;!", r) }), " ") + " "
+	for _, m := range joined.FindAllStringSubmatch(q, -1) {
+		if justOne.MatchString(noDoubt.ReplaceAllString(a, "")) || strings.Contains(said, " "+m[1]) != strings.Contains(said, " "+m[2]) {
+			return false
+		}
 	}
 	if saysYes.MatchString(a) {
 		return true
@@ -300,9 +321,11 @@ func figures(q string) (out [][]int) {
 		if unicode.IsLetter(before) || unicode.IsLetter(after) && !scale.MatchString(strings.ToLower(q[d[1]:])) {
 			continue
 		}
-		if w := strings.Fields(strings.TrimRight(q[:d[0]], "-")); len(w) > 1 && (before == ' ' || before == '-') {
-			r, _ := utf8.DecodeRuneInString(w[len(w)-1])
-			if last := w[len(w)-1]; unicode.IsUpper(r) && !askedUnit.MatchString(last) {
+		if w := strings.Fields(strings.TrimRight(q[:d[0]], "-")); len(w) > 0 && (before == ' ' || before == '-') {
+			last := w[len(w)-1]
+			r, _ := utf8.DecodeRuneInString(last)
+			opens := len(w) == 1 || strings.ContainsAny(w[len(w)-2][len(w[len(w)-2])-1:], ".?!:")
+			if unicode.IsUpper(r) && !askedUnit.MatchString(last) && !strings.ContainsAny(last, "'’") && (!opens || knownName.MatchString(last)) {
 				continue
 			}
 		}
@@ -323,8 +346,12 @@ func dropFigures(q string) string {
 
 // suggestsFigure reports a figure in the question that its bullet does not have.
 func suggestsFigure(q, bullet string) bool {
+	plain := func(n string) string { return thousands.ReplaceAllString(n, "$1") }
 	has := digits.FindAllString(bullet, -1)
-	return slices.ContainsFunc(figures(q), func(d []int) bool { return !slices.Contains(has, q[d[0]:d[1]]) })
+	for i := range has {
+		has[i] = plain(has[i])
+	}
+	return slices.ContainsFunc(figures(q), func(d []int) bool { return !slices.Contains(has, plain(q[d[0]:d[1]])) })
 }
 
 // Grounds is p with the evidence of its bullets cut down to the user's answers: what

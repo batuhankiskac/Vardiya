@@ -35,6 +35,7 @@ export default {
     fetchDone: { one: "Çekme bitti: {count} yeni ilan", other: "Çekme bitti: {count} yeni ilan" },
     fetchFailedSources: { one: ", {count} kaynakta hata", other: ", {count} kaynakta hata" },
     errorsSuffix: { one: ", {count} hata", other: ", {count} hata" },
+    extractStopped: { one: "Ayrıştırma durduruldu, {count} ilan tamam", other: "Ayrıştırma durduruldu, {count} ilan tamam" },
     extractDone: { one: "Ayrıştırma bitti: {count} ilan", other: "Ayrıştırma bitti: {count} ilan" },
     matchDone: "Eşleştirme bitti",
   },

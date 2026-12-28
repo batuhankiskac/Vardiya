@@ -122,7 +122,10 @@ func NewToken() string {
 }
 
 // Server is the running receiver.
-type Server struct{ srv *http.Server }
+type Server struct {
+	srv *http.Server
+	ln  net.Listener
+}
 
 // Start listens on 127.0.0.1:port (0 picks a free one) until Stop.
 func Start(port int, token string, add func(ctx context.Context, p Page) (Added, error)) (*Server, string, error) {
@@ -137,7 +140,7 @@ func Start(port int, token string, add func(ctx context.Context, p Page) (Added,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
-	}}
+	}, ln: ln}
 	go func() {
 		if err := s.srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("clip server", "err", err)
@@ -153,4 +156,5 @@ func (s *Server) Stop() {
 	if s.srv.Shutdown(ctx) != nil {
 		_ = s.srv.Close()
 	}
+	_ = s.ln.Close() // Serve may not have begun: the port must be free when this returns
 }

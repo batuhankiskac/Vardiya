@@ -322,8 +322,9 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		}
 	}
 	// So does a deadline one of them had given it.
-	var copied bool
-	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' FROM jobs WHERE id = ?`, dupID).Scan(&copied); err != nil {
+	var copied, online bool
+	var given, has string
+	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`', `+givesDeadline+`, deadline_at FROM jobs WHERE id = ?`, dupID).Scan(&copied, &online, &given); err != nil {
 		return err
 	}
 	if copied {
@@ -337,6 +338,18 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	if copied {
 		if err := nextDeadline(ctx, tx, intoID); err != nil {
 			return err
+		}
+		if err := tx.QueryRowContext(ctx, `SELECT deadline_at FROM jobs WHERE id = ?`, intoID).Scan(&has); err != nil {
+			return err
+		}
+		if online && has == "" { // the copy that named it has gone, but this job was shown with it
+			if err := setDeadline(ctx, tx, intoID, given, SrcCopy); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET old_deadline = '', old_deadline_src = '' WHERE job_id = COALESCE(
+				(SELECT m.job_id FROM job_merges m JOIN jobs j ON j.id = m.job_id WHERE m.into_id = ? AND j.deadline_at = ? ORDER BY j.id LIMIT 1), ?)`, intoID, given, dupID); err != nil {
+				return err
+			}
 		}
 	}
 	if err := moveFields(ctx, tx, dupID, intoID); err != nil {

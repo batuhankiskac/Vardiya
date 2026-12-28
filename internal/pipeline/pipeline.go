@@ -28,6 +28,13 @@ import (
 // SettingAutoExtract is the settings key of the "auto-extract new jobs" toggle.
 const SettingAutoExtract = "extraction.auto"
 
+// settingAutoSince is the time from which on jobs count as new for it: when it was
+// switched on, or the user stopped a run.
+const settingAutoSince = "extraction.auto_since"
+
+// autoLookBack bounds how far back jobs an earlier run left unread are caught up.
+const autoLookBack = 7 * 24 * time.Hour
+
 // Pipeline owns the worker pool.
 type Pipeline struct {
 	Store *store.Store
@@ -50,6 +57,7 @@ type Pipeline struct {
 	// keeps an item from being queued between the two halves of a Cancel.
 	running  map[int64]context.CancelFunc
 	stops    int
+	stopped  bool // the last batch was cut short
 	queueing sync.Mutex
 }
 
@@ -331,6 +339,9 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 		ok, err := p.Store.Enqueue(ctx, store.KindExtract, store.QueueKey(store.KindExtract, id), string(payload), priority)
 		if err == nil && ok {
 			n++
+			p.mu.Lock()
+			p.stopped = false
+			p.mu.Unlock()
 			_ = p.Store.MarkExtractionQueued(ctx, id, store.QueueKey(store.KindExtract, id))
 		}
 		return err == nil, err
@@ -359,12 +370,16 @@ func (p *Pipeline) Cancel(ctx context.Context) error {
 	}
 	p.mu.Lock()
 	p.stops++
+	p.stopped = p.stopped || len(ids) > 0
 	for _, id := range ids {
 		if stop := p.running[id]; stop != nil {
 			stop()
 		}
 	}
 	p.mu.Unlock()
+	if len(ids) > 0 { // the next fetch does not start them again
+		_ = p.Store.SetSetting(ctx, settingAutoSince, model.FormatTime(p.Now()))
+	}
 	_, err = p.Store.ReleaseQueuedJobs(ctx)
 	p.publish(ctx)
 	return err
@@ -391,7 +406,24 @@ func (p *Pipeline) SetAutoExtract(ctx context.Context, on bool) error {
 	if on {
 		v = "1"
 	}
+	if on && !p.AutoExtractEnabled(ctx) {
+		if err := p.Store.SetSetting(ctx, settingAutoSince, model.FormatTime(p.Now())); err != nil {
+			return err
+		}
+	}
 	return p.Store.SetSetting(ctx, SettingAutoExtract, v)
+}
+
+// AutoSince is the time from which on jobs are extracted automatically after a run that
+// started at run: also what earlier runs left, because they brought too many or the
+// provider failed.
+func (p *Pipeline) AutoSince(ctx context.Context, run string) string {
+	since, err := p.Store.GetSetting(ctx, settingAutoSince)
+	if err != nil || since == "" { // switched on by an older version
+		_ = p.Store.SetSetting(ctx, settingAutoSince, run)
+		return run
+	}
+	return min(run, max(since, model.FormatTime(p.Now().Add(-autoLookBack))))
 }
 
 // Progress returns the current queue snapshot.
@@ -407,6 +439,7 @@ func (p *Pipeline) Progress(ctx context.Context) model.PipelineProgress {
 		pr.Stoppable, pr.Retrying = stoppable, retrying
 	}
 	p.mu.Lock()
+	pr.Stopped = p.stopped
 	if pr.LastError = p.errs; retrying > 0 {
 		pr.LastError = waitErr
 	}

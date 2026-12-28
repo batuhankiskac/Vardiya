@@ -631,6 +631,8 @@ type PipelineProgress struct {
 	Retrying int `json:"retrying"`
 	// Stoppable counts pending and running items Cancel removes (not the autopilot's).
 	Stoppable int `json:"stoppable"`
+	// Stopped: the user cut the last batch short.
+	Stopped bool `json:"stopped"`
 }
 
 // Match status values stored in jobs.match_status.

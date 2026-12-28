@@ -496,7 +496,7 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	}
 	// The copy of a posting on another board has its own words, in turn with these.
 	same := cur.source == string(j.Source) && cur.sourceID == j.SourceID
-	if gone["deadline"] || gone["remote"] || cur.et != string(j.EmploymentType) || cur.remote != string(j.Remote) || cur.city != j.City || cur.country != j.Country || cur.seniority != j.Seniority ||
+	if gone["deadline"] || gone["remote"] || gone["requirements"] || cur.et != string(j.EmploymentType) || cur.remote != string(j.Remote) || cur.city != j.City || cur.country != j.Country || cur.seniority != j.Seniority ||
 		cur.role != j.RoleCategory || cur.deadline != j.DeadlineAt || same && cur.location != j.LocationText {
 		if err := rejudge(ctx, tx, id); err != nil {
 			return id, false, err
@@ -538,14 +538,14 @@ func rewritten(before, after string) bool {
 	return n > 3
 }
 
-// dropUnquoted clears the deadline, work mode and pay the AI read from a
+// dropUnquoted clears the deadline, work mode, pay and conditions the AI read from a
 // posting when the employer rewrote its text and the quoted words are gone
 // ("Son başvuru: 31 Aralık" became "15 Ocak"). When the opening is published
 // again as a new posting, the deadline and pay the board gave for the old one
 // are over too. The fields leave src, so a value of the board or of the next
 // reading takes their place.
 func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src map[string]string, seenAt string) (map[string]bool, error) {
-	var source, sourceID, title, text, evidence, pay, deadline string
+	var source, sourceID, title, text, evidence, pay, deadline, reqs string
 	var known, before bool
 	own := []string{j.SourceID}
 	for _, p := range j.Postings {
@@ -553,10 +553,10 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 			own = append(own, p.SourceID)
 		}
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, title, description_text, COALESCE(evidence, ''), salary_text, deadline_at,
+	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, title, description_text, COALESCE(evidence, ''), salary_text, deadline_at, COALESCE(requirements, ''),
 		EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.source = ?2 AND s.source_id IN (SELECT value FROM json_each(?3))),
 		EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.source = ?2) FROM jobs WHERE id = ?1`, id, string(j.Source), mustJSON(own)).
-		Scan(&source, &sourceID, &title, &text, &evidence, &pay, &deadline, &known, &before); err != nil {
+		Scan(&source, &sourceID, &title, &text, &evidence, &pay, &deadline, &reqs, &known, &before); err != nil {
 		return nil, err
 	}
 	// The same board shows another posting for the opening, or a new one turned
@@ -574,7 +574,13 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 		gone["deadline"] = true // the board took it off and still lists the posting
 	}
 	was, is := "", ""
-	if j.DescriptionText != "" && (again || text != j.DescriptionText) && (src["deadline"] == SrcLLM || src["remote"] == SrcLLM || src["salary_text"] == SrcLLM) {
+	r := decodeRequirements(reqs)
+	read := map[string]func(){ // conditions only the AI fills
+		"class_years": func() { r.ClassYears = "" }, "gpa_min": func() { r.GPAMin = 0 },
+		"graduation_window": func() { r.GraduationWindow = "" }, "languages": func() { r.Languages = []string{} },
+	}
+	quoted := decodeEvidence(evidence)
+	if j.DescriptionText != "" && (again || text != j.DescriptionText) && (len(quoted) > 0 || src["deadline"] == SrcLLM || src["remote"] == SrcLLM || src["salary_text"] == SrcLLM) {
 		was, is = textnorm.Key(title+"\n"+text), textnorm.Key(j.Title+"\n"+j.DescriptionText)
 	}
 	lost := func(quote string) bool {
@@ -582,7 +588,12 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 		return k != "" && is != "" && (again || strings.Contains(was, k)) && !strings.Contains(is, k)
 	}
 	kept := []model.Evidence{}
-	for _, e := range decodeEvidence(evidence) {
+	for _, e := range quoted {
+		if unset := read[e.Field]; unset != nil && src[e.Field] != SrcUser && lost(e.Quote) {
+			unset()
+			gone[e.Field] = true
+			continue
+		}
 		if gone[e.Field] || (e.Field == "deadline" || e.Field == "remote") && src[e.Field] == SrcLLM && lost(e.Quote) {
 			gone[e.Field] = true
 			continue
@@ -603,7 +614,14 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 			delete(src, f)
 		}
 	}
-	if gone["deadline"] || gone["remote"] {
+	conditions := gone["class_years"] || gone["gpa_min"] || gone["graduation_window"] || gone["languages"]
+	if conditions {
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET requirements = ? WHERE id = ?`, mustJSON(r), id); err != nil {
+			return nil, err
+		}
+		gone["requirements"] = true
+	}
+	if gone["deadline"] || gone["remote"] || conditions {
 		_, err := tx.ExecContext(ctx, `UPDATE jobs SET evidence = ?, deadline_at = CASE WHEN ? THEN '' ELSE deadline_at END WHERE id = ?`,
 			mustJSON(kept), gone["deadline"], id)
 		return gone, err

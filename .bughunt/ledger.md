@@ -1141,6 +1141,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 64 | review of the round-63 diff; restore of an old backup, documents, interview, tracker, exports, own sources, concurrency | 13 | 13 | 0 | 0 (7 medium) | 2 reviewers |
 | 65 | review of the round-64 diff; UI journeys | 10 | 10 | 0 | 0 (6 medium) | 2 reviewers |
 | 66 | review of the round-65 diff; UI areas only read before | 12 | 12 | 0 | 0 (1 high) | 2 reviewers |
+| 67 | review of the round-66 diff; weeks of use | 11 | 12 | 0 | 0 (6 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1222,6 +1223,22 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 67, fixed (tests: `zz_bughunt_r67a_test.go`, `round67a.spec.ts`; B: `zz_bughunt_r67b_test.go`, `round67b.spec.ts`):
+- R67A-1 `joined`: "SAP ve Excel kullandınız mı?" answered "Excel kullandım" or "only Excel" confirms the one named.
+- R67A-2 `figures`: a capital at the start of a sentence or with an apostrophe ending makes no name of the figure after it.
+- R67A-3 numbered questions lose their number, "1,200" and "1.200" are one figure.
+- R67A-4 `PipelineProgress.Stopped`: footer and toast say "stopped". R67A-5 the open job is read again when nothing stoppable is left.
+- R67A-6 a chain keeps a deadline whose first copy went offline.
+- Stops, failures, retries and autopilot items at random (12 seeds): nothing found.
+- Open, low: a stop during a mail import ends only the jobs queued so far; "Definitely", "Exactly", "Var" are no yes; "7/24" or "360-degree" in a question drops it.
+- R67B-1 `dropUnquoted`: class years, GPA, graduation window and languages go when their quote left the text. A value of the user stays.
+- R67B-2 `AutoSince`: automatic extraction catches up what earlier runs left, back to the moment it was switched on or the last stop, 7 days at most; of jobs the provider failed, 20 a run.
+- R67B-3 `autopilot_jobs.profile_version` (migration 1300): a changed profile looks again at the jobs of the last 7 days that only the old one kept out. Rows from before the migration are not looked at again.
+- R67B-4 `useReturn`: Tracker and Programs reload on focus and on a new day.
+- R67-own-1 a failed job queued again and stopped is "failed" again, with its error (seen as a flaky `TestR67ARandomStops`).
+- R67-own-2 `clip.Server.Stop` right after `Start` left the port taken for a moment.
+- Open, low: Today takes 2.2 to 2.7 s with 20,000 open unscored jobs (same cause as the entry on 6,000 jobs); the quality scan takes 2.6 s there and also runs with every added page; a hidden job saved from the browser stays hidden without a word; a port taken at start is not tried again; `llm_cache`, `llm_usage` and `embeddings` are never cleaned up.
 
 Round 66, fixed (tests: `zz_bughunt_r66a_test.go`, `round66a.spec.ts`):
 - R66A-1..4 root cause: a question that suggested a figure ("50 patients?") made "Yes, for 2 years" undecidable, and every pattern for it broke a neighbour. The prompt now asks open questions and `suggestsFigure` drops the others (questions v4). For older evidence the rule is simple: any figure or amount in the answer takes the question's figures out. DECISION: rows of R65A-4 and R66A that expected the opposite were turned round; do not report "Yes, for 2 years" beside a figure of the question again.

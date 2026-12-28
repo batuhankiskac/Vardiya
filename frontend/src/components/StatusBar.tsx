@@ -56,7 +56,7 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
         showDone && (
           <span className="flex items-center gap-1.5">
             <Sparkles size={11} className="text-subtle" />
-            {t("components.status.extractDone", { done: pipeline.done })}
+            {t(pipeline.stopped ? "components.status.extractStopped" : "components.status.extractDone", { done: pipeline.done })}
             {pipeline.failed > 0 && <span className="ml-1.5 text-danger">{t("components.status.errors", { count: pipeline.failed })}</span>}
           </span>
         )

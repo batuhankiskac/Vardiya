@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { Tabs } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
@@ -7,6 +7,7 @@ import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
 import { errText } from "../../lib/errors";
 import { useLatestRequest } from "../../lib/useLatestRequest";
+import { useReturn } from "../../lib/useReturn";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { useT } from "../../i18n";
 import { ProgramsService, programTypes, typeLabel, type ProgramView } from "./api";
@@ -50,9 +51,7 @@ export function ProgramsPage({ active }: { active: boolean }) {
   }, [req]);
 
   // The screen stays mounted; refresh whenever it becomes visible again.
-  useEffect(() => {
-    if (active) reload();
-  }, [active, reload]);
+  useReturn(active, reload);
 
   const shown = useMemo(
     () =>

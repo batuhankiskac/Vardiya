@@ -87,13 +87,13 @@ func (s *PipelineService) AddByURL(ctx context.Context, url string) (pipeline.Ad
 }
 
 // ExtractNewSince queues extraction for open, never-extracted jobs first seen
-// since the given time; it backs the auto-extract toggle after a collection
+// since the given time, or left unread by earlier runs (see AutoSince); it backs the auto-extract toggle after a collection
 // run. A no-op when the toggle is off or no provider is configured.
 func (s *PipelineService) ExtractNewSince(ctx context.Context, since string) {
 	if !s.pipe.AutoExtractEnabled(ctx) {
 		return
 	}
-	ids, err := s.pipe.Store.ExtractionTargetsSince(ctx, since, 200)
+	ids, err := s.pipe.Store.ExtractionTargetsSince(ctx, s.pipe.AutoSince(ctx, since), 200)
 	if err == nil && len(ids) > 0 {
 		_, err = s.pipe.EnqueueExtraction(ctx, ids, false, store.PriorityBackground)
 	}

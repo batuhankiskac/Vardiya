@@ -36,6 +36,7 @@ export default {
     fetchDone: { one: "Fetch finished: {count} new job", other: "Fetch finished: {count} new jobs" },
     fetchFailedSources: { one: ", {count} source failed", other: ", {count} sources failed" },
     errorsSuffix: { one: ", {count} error", other: ", {count} errors" },
+    extractStopped: { one: "Extraction stopped, {count} done", other: "Extraction stopped, {count} done" },
     extractDone: { one: "Extraction finished: {count} job", other: "Extraction finished: {count} jobs" },
     matchDone: "Matching finished",
   },

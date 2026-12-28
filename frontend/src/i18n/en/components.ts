@@ -37,6 +37,7 @@ export default {
     stop: "Stop",
     stopExtractAria: "Stop extraction",
     retrying: "Trying again soon: {error}",
+    extractStopped: "Extraction stopped: {done} done",
     extractDone: "Extraction finished: {done} done",
     errors: { one: "{count} error", other: "{count} errors" },
     scoring: "Scoring {done}/{total}",

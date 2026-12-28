@@ -233,7 +233,7 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE jobs SET employment_type = ?, remote = ?, city = ?, country = ?, seniority = ?,
 		language = ?, role_category = ?, deadline_at = ?, field_src = ?, skills_required = ?, skills_nice = ?,
-		requirements = ?, summary = ?, evidence = ?, extracted_at = ?, extraction_status = 'done', extraction_error = ''
+		requirements = ?, summary = ?, evidence = ?, extracted_at = ?, extraction_status = 'done', extraction_error = '', extraction_provider_failed = 0
 		WHERE id = ?`,
 		string(nj.EmploymentType), string(nj.Remote), nj.City, nj.Country, nj.Seniority, nj.Language, nj.RoleCategory,
 		nj.DeadlineAt, encodeFieldSrc(nsrc), mustJSON(nj.SkillsRequired), mustJSON(nj.SkillsNice),
@@ -279,7 +279,7 @@ func (s *Store) keepExtracted(ctx context.Context, id int64) (bool, error) {
 // MarkExtractionQueued sets the queued status while the queue item still
 // waits: a worker may have taken it, or finished it, already.
 func (s *Store) MarkExtractionQueued(ctx context.Context, id int64, key string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?, extraction_error = '', extraction_provider_failed = 0
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = ?
 		WHERE id = ? AND EXISTS (SELECT 1 FROM job_queue WHERE kind = '`+KindExtract+`' AND key = ? AND state = '`+QueuePending+`')`, model.ExtractionQueued, id, key)
 	return err
 }
@@ -476,12 +476,19 @@ func (s *Store) WriteRoleCategories(ctx context.Context, updates []RoleCategoryV
 	return len(updates), nil
 }
 
+// maxProviderRetries bounds how many jobs an earlier failure of the provider left unread
+// are asked for again at once: it may still be down.
+const maxProviderRetries = 20
+
 // ExtractionTargetsSince returns open, not-yet-extracted jobs first seen at
 // or after since (a model.TimeFormat string): the "auto-extract new jobs"
-// toggle uses it after a collection run.
+// toggle uses it after a collection run. Some that only the provider failed follow.
 func (s *Store) ExtractionTargetsSince(ctx context.Context, since string, limit int) ([]int64, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM jobs WHERE closed = 0 AND user_state <> 'hidden'
-		AND extraction_status = '' AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY first_seen_at DESC, id DESC LIMIT ?`, since, limit)
+	const open = `SELECT id, first_seen_at, extraction_status = 'failed' AS again FROM jobs WHERE closed = 0 AND user_state <> 'hidden'
+		AND first_seen_at >= ?1 AND id NOT IN (SELECT job_id FROM job_merges) AND `
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM (SELECT * FROM (`+open+`extraction_status = '')
+		UNION ALL SELECT * FROM (`+open+`extraction_status = 'failed' AND extraction_provider_failed <> 0 ORDER BY first_seen_at DESC, id DESC LIMIT ?3))
+		ORDER BY again, first_seen_at DESC, id DESC LIMIT ?2`, since, limit, maxProviderRetries)
 	if err != nil {
 		return nil, err
 	}
