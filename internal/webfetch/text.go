@@ -45,6 +45,7 @@ func ReadableText(doc string) (PageMeta, string) {
 		return meta, ""
 	}
 	var body, main, article *html.Node
+	unseen := "" // the first heading that is not shown
 	var find func(*html.Node)
 	find = func(n *html.Node) {
 		if n.Type == html.ElementNode {
@@ -72,8 +73,15 @@ func ReadableText(doc string) (PageMeta, string) {
 					}
 				}
 			case "h1":
-				if meta.H1 == "" && !hidden(n) {
-					meta.H1 = textnorm.Collapse(nodeText(n))
+				if hidden(n) {
+					break
+				}
+				if !notShown(n) {
+					if meta.H1 == "" {
+						meta.H1 = textnorm.Collapse(nodeText(n))
+					}
+				} else if unseen == "" { // of a page that shows itself by script
+					unseen = textnorm.Collapse(nodeText(n))
 				}
 			case "body":
 				if body == nil {
@@ -94,6 +102,9 @@ func ReadableText(doc string) (PageMeta, string) {
 		}
 	}
 	find(root)
+	if meta.H1 == "" {
+		meta.H1 = unseen
+	}
 	if main != nil {
 		if t := readable(main); t != "" { // short is fine: "This job is closed"
 			return meta, t
@@ -116,6 +127,37 @@ func ReadableText(doc string) (PageMeta, string) {
 func hidden(n *html.Node) bool {
 	for ; n != nil; n = n.Parent {
 		if (n.Data == "main" || n.Data == "article" || n.Data == "h1") && slices.ContainsFunc(n.Attr, func(a html.Attribute) bool { return a.Key == "hidden" }) {
+			return true
+		}
+	}
+	return false
+}
+
+var displayNone = regexp.MustCompile(`(?i)(^|;)\s*display\s*:\s*none`)
+
+// notShown reports a heading inside something that is not shown, such as a closed login
+// dialog. An open dialog may set aria-hidden on the page behind it, so that counts only
+// on the dialog itself.
+func notShown(n *html.Node) bool {
+	for ; n != nil; n = n.Parent {
+		dialog, off, open := n.Data == "dialog", false, false
+		for _, a := range n.Attr {
+			switch a.Key {
+			case "hidden":
+				return true
+			case "style":
+				if displayNone.MatchString(a.Val) {
+					return true
+				}
+			case "role":
+				dialog = dialog || a.Val == "dialog" || a.Val == "alertdialog"
+			case "aria-hidden":
+				off = a.Val == "true"
+			case "open":
+				open = true
+			}
+		}
+		if dialog && (off || n.Data == "dialog" && !open) {
 			return true
 		}
 	}

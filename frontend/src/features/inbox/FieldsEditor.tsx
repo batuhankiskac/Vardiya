@@ -100,7 +100,7 @@ function Row({ manual, label, children }: { manual: boolean; label: string; chil
  * Text that is saved on blur or Enter. What the user types stays while a run in the
  * background changes the stored value; an untouched field follows it.
  */
-function DraftInput({ value, placeholder, onSave }: { value: string; placeholder?: string; onSave: (v: string) => void }) {
+function DraftInput({ value, placeholder, onSave }: { value: string; placeholder?: string; onSave: (v: string) => Promise<boolean> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const sent = useRef(false);
   useEffect(() => {
@@ -111,7 +111,10 @@ function DraftInput({ value, placeholder, onSave }: { value: string; placeholder
     if (draft === null || sent.current) return;
     if (draft.trim() === value) return setDraft(null);
     sent.current = true;
-    onSave(draft);
+    // After an error the same text can be sent again.
+    void onSave(draft).then((ok) => {
+      if (!ok) sent.current = false;
+    });
   };
   return (
     <Input
@@ -140,11 +143,20 @@ export function FieldsEditor({ job, onChanged }: Props) {
 
   const save = (field: string, value: string) => {
     setError("");
-    return JobService.SetUserField(job.id, field, value).then(onChanged, (e) => setError(errText(e)));
+    return JobService.SetUserField(job.id, field, value).then(
+      () => {
+        onChanged();
+        return true;
+      },
+      (e) => {
+        setError(errText(e));
+        return false;
+      },
+    );
   };
 
   const text = (field: string, value: string, placeholder?: string) => (
-    <DraftInput key={`${job.id} ${field}`} value={value} placeholder={placeholder} onSave={(v) => void save(field, v)} />
+    <DraftInput key={`${job.id} ${field}`} value={value} placeholder={placeholder} onSave={(v) => save(field, v)} />
   );
 
   return (

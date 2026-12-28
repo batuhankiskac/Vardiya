@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"strconv"
+	"strings"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // mergeColumns are the fields a user can correct that a merge moves. The deadline
@@ -182,29 +185,45 @@ func mergedCopies(ctx context.Context, tx *sql.Tx, kept int64) ([]mergedCopy, er
 	return out, rows.Err()
 }
 
-// moveText gives the text of the copy to a kept job that has none (one known from
-// an alert mail): the copy is out of sight and out of the search.
+// moveText gives the text of the copy to a kept job that has none, or only what an alert
+// mail said: the copy is out of sight and out of the search.
 func moveText(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
-	r, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = d.description_text, description_html = d.description_html
-		FROM (SELECT description_text, description_html FROM jobs WHERE id = ?) d
-		WHERE jobs.id = ? AND trim(jobs.description_text) = '' AND trim(d.description_text) <> ''`, dupID, intoID)
-	if err != nil {
+	var text, html, oldText, oldHTML, source string
+	if err := tx.QueryRowContext(ctx, `SELECT description_text, description_html FROM jobs WHERE id = ?`, dupID).Scan(&text, &html); err != nil {
 		return err
 	}
-	if n, _ := r.RowsAffected(); n == 0 {
+	if err := tx.QueryRowContext(ctx, `SELECT description_text, description_html, source FROM jobs WHERE id = ?`, intoID).Scan(&oldText, &oldHTML, &source); err != nil {
+		return err
+	}
+	if strings.TrimSpace(text) == "" || strings.TrimSpace(oldText) != "" && !(strings.HasPrefix(source, "email:") && onlyAlert(oldText) && !onlyAlert(text)) {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET text_given = 1, given_text = (SELECT description_text FROM jobs WHERE id = ?) WHERE job_id = ?`, dupID, dupID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = ?, description_html = ? WHERE id = ?`, text, html, intoID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET text_given = 1, given_text = ?, old_text = ?, old_html = ? WHERE job_id = ?`, text, oldText, oldHTML, dupID); err != nil {
 		return err
 	}
 	return indexText(ctx, tx, intoID)
 }
 
+// onlyAlert reports a text that says itself that it is from an alert mail, in either
+// language: it ends with the line of emailimport.Candidate.Description.
+func onlyAlert(text string) bool {
+	for _, lang := range []string{i18n.TR, i18n.EN} {
+		_, end, _ := strings.Cut(i18n.T(lang, "emailimport.fromAlert", "\x00"), "\x00")
+		if strings.HasSuffix(strings.TrimSpace(text), strings.TrimSpace(end)) {
+			return true
+		}
+	}
+	return false
+}
+
 // takeTextBack undoes moveText while the text is still the given one. The copy may
 // have a newer one since.
-func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given string) error {
-	r, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = '', description_html = ''
-		WHERE id = ? AND description_text = COALESCE(NULLIF(?, ''), (SELECT description_text FROM jobs WHERE id = ?))`, kept, given, dupID)
+func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given, oldText, oldHTML string) error {
+	r, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = ?, description_html = ?
+		WHERE id = ? AND description_text = COALESCE(NULLIF(?, ''), (SELECT description_text FROM jobs WHERE id = ?))`, oldText, oldHTML, kept, given, dupID)
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,7 @@
 package emailimport
 
 import (
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"regexp"
 	"slices"
 	"strings"
@@ -401,6 +402,48 @@ func ClassifyResponse(m Message) (Response, bool) {
 		return mk(ResponseRejected)
 	}
 	return Response{}, false
+}
+
+// reLabel is a line of its own about one position: "Cook: unfortunately ...".
+var reLabel = regexp.MustCompile(`\n[ \t]*([\pL][^:\n]{1,60}):[ \t]`)
+
+// OutcomeFor returns resp, or the outcome of t where the mail refuses another position in
+// one sentence and invites for t, or offers it, in another one.
+func OutcomeFor(resp Response, m Message, t model.ResponseTarget) Response {
+	if resp.Kind != ResponseRejected {
+		return resp
+	}
+	body := reLabel.ReplaceAllString("\n"+messageBody(m), "\n\n$1: ")
+	better, refusals := Response{}, 0
+	for _, part := range reSentenceEnd.Split(body, -1) {
+		one := m
+		one.Subject, one.HTML, one.Text = "", "", strings.TrimSpace(part)
+		r, ok := ClassifyResponse(one)
+		if !ok {
+			continue
+		}
+		title, label := r.Title, false
+		if l := reLabel.FindStringSubmatch("\n" + one.Text); l != nil {
+			title, label = strings.TrimSpace(l[1]), true
+		}
+		here := label && TitleFits(title, t.Title) || len(titledTargets(Response{Text: one.Text, Title: title}, []model.ResponseTarget{t})) > 0
+		switch r.Kind {
+		case ResponseRejected:
+			if here || title == "" || TitleFits(title, t.Title) {
+				return resp // it is about t, or nobody can tell
+			}
+			refusals++
+		case ResponseInterview, ResponseOffer:
+			if here {
+				better = r
+			}
+		}
+	}
+	if refusals == 0 || better.Kind == "" {
+		return resp
+	}
+	resp.Kind, resp.Excerpt = better.Kind, better.Excerpt
+	return resp
 }
 
 var (

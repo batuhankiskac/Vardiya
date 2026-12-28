@@ -601,6 +601,15 @@ var levelPatterns = func() []*regexp.Regexp {
 func SpeaksAt(p *profile.Profile, term string) bool {
 	f := levelSpan.ReplaceAllString(textnorm.Fold(term), "$1")
 	parts, known, own := langAnd.Split(f, -1), []string{}, false
+	asks := map[string]bool{}
+	for _, w := range strings.Fields(textnorm.Key(f)) {
+		if _, name, ok := textnorm.SpokenLanguage(w); ok {
+			asks[name] = true
+		}
+	}
+	if len(asks) == 1 { // "Fluent written and spoken Korean": the level is that of the one language
+		parts = []string{f}
+	}
 	for _, part := range parts {
 		in, others := len(langsIn(part)) > 0, false
 		for _, w := range strings.Fields(textnorm.Key(part)) {

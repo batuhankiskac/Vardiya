@@ -152,8 +152,8 @@ type doc struct {
 	// Rev counts regenerations; it is part of the question IDs, so an answer
 	// meant for an old question can never land on a new one.
 	Rev int `json:"rev,omitempty"`
-	// From is the merged copy whose preparation this one was made from.
-	From int64 `json:"from,omitempty"`
+	// Origins are the preparations of merged copies this one was made from.
+	Origins []store.PrepOrigin `json:"origins,omitempty"`
 }
 
 // Engine generates and stores interview preps.
@@ -634,16 +634,16 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 	if err := check(resp.JSON); err != nil {
 		return nil, err
 	}
-	rev, from := 0, int64(0)
+	rev, origins := 0, []store.PrepOrigin(nil)
 	if row, err := e.Store.GetPrep(ctx, jobID); err == nil {
 		var old doc
 		_ = json.Unmarshal([]byte(row.Data), &old)
-		rev, from = old.Rev+1, old.From
+		rev, origins = old.Rev+1, old.Origins
 		if row.JobID != jobID {
-			from = row.JobID
+			origins = append(origins, row.Origin())
 		}
 	}
-	d := doc{Rev: rev, From: from, Questions: build(raw, lang, rev), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
+	d := doc{Rev: rev, Origins: origins, Questions: build(raw, lang, rev), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
 	now, err := e.Store.GetJob(ctx, jobID)
 	changed := err == nil && store.Rewritten(job.DescriptionText, now.DescriptionText) // while the model was writing
 	if err := e.save(ctx, jobID, d, profile.MatchVersion(prof), changed); err != nil {
@@ -676,7 +676,7 @@ func (e *Engine) mutate(ctx context.Context, jobID int64, qid string, fn func(q 
 		return nil, i18n.NewError("interview.unknownQuestion", qid)
 	}
 	if row.JobID != jobID {
-		d.From = row.JobID
+		d.Origins = append(d.Origins, row.Origin())
 	}
 	if err := e.save(ctx, jobID, d, row.ProfileVersion, row.PostingChanged); err != nil {
 		return nil, err
@@ -712,7 +712,7 @@ func (e *Engine) Delete(ctx context.Context, jobID int64) error {
 	}
 	var d doc
 	_ = json.Unmarshal([]byte(row.Data), &d)
-	return e.Store.DeletePrep(ctx, jobID, d.From)
+	return e.Store.DeletePrep(ctx, jobID, d.Origins)
 }
 
 // ---- practice feedback -----------------------------------------------

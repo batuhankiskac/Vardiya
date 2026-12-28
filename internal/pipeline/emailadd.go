@@ -42,7 +42,7 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 		return res, i18n.NewError("pipeline.unsupportedPostingLink")
 	}
 	source := emailimport.SourceFor(link.Site)
-	if id, found, err := p.Store.JobIDBySource(ctx, source, link.URL); err != nil {
+	if id, found, err := p.KnownPosting(ctx, link); err != nil {
 		return res, err
 	} else if found {
 		res.JobID, err = p.Store.KeptJob(ctx, id)
@@ -116,6 +116,27 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 		}
 	}
 	return res, nil
+}
+
+// KnownPosting finds the job of a posting on a job site, also when it came another way: by
+// the extension, or from the list of the site.
+func (p *Pipeline) KnownPosting(ctx context.Context, link emailimport.Link) (int64, bool, error) {
+	id, found, err := p.Store.JobIDBySource(ctx, emailimport.SourceFor(link.Site), link.URL)
+	if err != nil || found {
+		return id, found, err
+	}
+	posts, err := p.Store.PostingsNaming(ctx, link.ID)
+	if err != nil {
+		return 0, false, err
+	}
+	for _, s := range posts {
+		for _, u := range []string{s.URL, s.ApplyURL} {
+			if l, ok := emailimport.ClassifyDirect(u); ok && l.Site == link.Site && strings.EqualFold(l.ID, link.ID) {
+				return s.JobID, true, nil
+			}
+		}
+	}
+	return 0, false, nil
 }
 
 func siteName(s emailimport.Site) string {

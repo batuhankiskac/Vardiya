@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"time"
 
@@ -203,16 +205,47 @@ func (s *Store) PutPrep(ctx context.Context, r PrepRow) error {
 	return err
 }
 
-// DeletePrep removes the prep that GetPrep shows and, when that was made from the one of
-// the merged copy from (0 = none), also that. Another prep of a copy, which nobody has
-// seen here, is shown next.
-func (s *Store) DeletePrep(ctx context.Context, jobID, from int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM interview_prep
+// PrepOrigin names the preparation of a merged copy as it was when another was made from it.
+type PrepOrigin struct {
+	JobID int64  `json:"job"`
+	Sum   string `json:"sum"` // of its data
+}
+
+// Origin returns r as the origin of another preparation.
+func (r PrepRow) Origin() PrepOrigin {
+	sum := sha256.Sum256([]byte(r.Data))
+	return PrepOrigin{r.JobID, hex.EncodeToString(sum[:8])}
+}
+
+// DeletePrep removes the prep that GetPrep shows and those of merged copies it was made
+// from, unless one was worked on since. Another prep of a copy, which nobody has seen
+// here, is shown next.
+func (s *Store) DeletePrep(ctx context.Context, jobID int64, origins []PrepOrigin) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM interview_prep
 		WHERE job_id = (SELECT job_id FROM interview_prep
 			WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)
-			ORDER BY job_id <> ?1, updated_at DESC LIMIT 1)
-		OR job_id = ?2 AND job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)`, jobID, from)
-	return err
+			ORDER BY job_id <> ?1, updated_at DESC LIMIT 1)`, jobID); err != nil {
+		return err
+	}
+	for _, o := range origins {
+		r := PrepRow{JobID: o.JobID}
+		err := tx.QueryRowContext(ctx, `SELECT data FROM interview_prep WHERE job_id = ? AND job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?)`, o.JobID, jobID).Scan(&r.Data)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && r.Origin() != o {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM interview_prep WHERE job_id = ?`, o.JobID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // ---- company card history --------------------------------------------

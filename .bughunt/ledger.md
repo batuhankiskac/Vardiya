@@ -1146,6 +1146,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 69 | review of the round-68 diff; failures, restore, time, exports | 15 | 15 | 0 | 0 (2 high, 8 medium) | 2 reviewers |
 | 70 | review of the round-69 diff; little covered areas | 14 | 14 | 0 | 0 (2 high, 7 medium) | 2 reviewers, chaos test |
 | 71 | review of the round-70 diff; variants, first start, restore | 11 | 11 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
+| 72 | review of the round-71 diff; mail, merges, extension pages, custom sources | 12 | 12 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1227,6 +1228,17 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 72, fixed (tests: `zz_bughunt_r72a_test.go`, `zz_bughunt_r72b_test.go`, `round72a.spec.ts`):
+- R72A-1/2/7 (high, from R71A-2) `verbBy` follows the subject from clause to clause; only a person or a name as subject (or after "by") makes a verb somebody else's. Turkish verbs go by their personal ending (`turkishBy`). Change these three together.
+- R72A-3 (from R71B-1) a field whose save failed can be sent again unchanged.
+- R72A-4 (from R71A-3) `SpeaksAt`: a term that names one language is not split at "and".
+- R72A-5/6 (from R71A-6) `doc.Origins` replaces `doc.From`: all copies of a chain, each with a sum of its data; one worked on since stays.
+- R72B-1 (high) `emailimport.OutcomeFor`: a mail that refuses one position and invites for another. Open, low: with both tracked, only the refusal is recorded.
+- R72B-2 `Pipeline.KnownPosting`: an alert finds a posting that came by the extension or from the list of the site.
+- R72B-3 a merge replaces the text of an alert mail by the full posting (`old_text`, migration 1320, for the undo). Not checked: whether score and extraction are renewed after it.
+- R72B-4 the heading of a dialog that is not shown is no title (attributes and inline style only; dialogs hidden by a CSS class are still open). R72B-5 UTF-16 mail files.
+- Not tested: variant switch with open dialogs, autopilot while jobs are merged, PDFs with unusual values.
 
 Round 71, fixed (tests: `zz_bughunt_r71a_test.go`, `zz_bughunt_r71b_test.go`, `zz_bughunt_r71c_test.go`, `round71a.spec.ts`, `round71b.spec.ts`):
 - R71A-1 (high, from R70B-2) `Relocalize` filled one map under two `sync.Once`: concurrent first reads could end the process. Each table has its own `sync.OnceValue`.

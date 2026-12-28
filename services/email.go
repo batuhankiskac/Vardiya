@@ -89,7 +89,11 @@ type EmailPreview struct {
 func (s *EmailService) preview(ctx context.Context, msgs []emailimport.Message) (EmailPreview, error) {
 	cands := emailimport.Extract(msgs)
 	for i := range cands {
-		_, found, err := s.store.JobIDBySource(ctx, cands[i].Source, cands[i].URL)
+		link, ok := emailimport.Classify(cands[i].URL)
+		if !ok {
+			continue
+		}
+		_, found, err := s.pipe.KnownPosting(ctx, link)
 		if err != nil {
 			return EmailPreview{}, err
 		}
@@ -649,6 +653,9 @@ func (s *EmailService) takeResponse(ctx context.Context, m emailimport.Message, 
 			return false, err
 		}
 		matched = !emailimport.NamesOther(resp.Title, target.Title, others)
+	}
+	if matched {
+		resp = emailimport.OutcomeFor(resp, m, target)
 	}
 	employer := emailimport.EmployerTargets(resp, m, targets)
 	if again && len(employer) > 1 && resp.Title != "" && !emailimport.TitleFits(resp.Title, target.Title) {

@@ -26,6 +26,7 @@ import (
 
 	"golang.org/x/net/html/charset"
 	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/unicode"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -77,6 +78,12 @@ func decodeHeader(s string) string {
 // ParseInput accepts a single RFC 822 message (.eml), an mbox file, or plain
 // pasted text/HTML with no headers, and returns the parsed messages.
 func ParseInput(data []byte) ([]Message, error) {
+	// Notepad writes "Unicode" text as UTF-16 with a byte order mark.
+	if bytes.HasPrefix(data, []byte("\xff\xfe")) || bytes.HasPrefix(data, []byte("\xfe\xff")) {
+		if d, err := unicode.UTF16(unicode.LittleEndian, unicode.UseBOM).NewDecoder().Bytes(data); err == nil {
+			data = d
+		}
+	}
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	data = bytes.TrimLeft(data, " \t\r\n")
 	if len(data) == 0 {

@@ -309,11 +309,11 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	}
 	// Whatever was merged into the duplicate follows it. What those merges changed
 	// there is no longer theirs to undo.
-	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, star_work = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '' WHERE into_id = ?`, intoID, dupID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, star_work = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '', old_text = '', old_html = '' WHERE into_id = ?`, intoID, dupID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
-		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_work = '', star_to = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = ''`, dupID, intoID, now); err != nil {
+		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_work = '', star_to = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '', old_text = '', old_html = ''`, dupID, intoID, now); err != nil {
 		return err
 	}
 	if model.UserState(state) == model.StateSaved {
@@ -553,12 +553,12 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback()
 	var kept int64
-	var starFrom, starTo, starWork, oldSrc, oldFields, givenText string
+	var starFrom, starTo, starWork, oldSrc, oldFields, givenText, oldText, oldHTML string
 	var starRow int64
 	var textGiven bool
 	var old sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_work, star_row, old_deadline, old_deadline_src, old_fields, text_given, given_text FROM job_merges WHERE job_id = ?`, id).Scan(
-		&kept, &starFrom, &starTo, &starWork, &starRow, &old, &oldSrc, &oldFields, &textGiven, &givenText)
+	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_work, star_row, old_deadline, old_deadline_src, old_fields, text_given, given_text, old_text, old_html FROM job_merges WHERE job_id = ?`, id).Scan(
+		&kept, &starFrom, &starTo, &starWork, &starRow, &old, &oldSrc, &oldFields, &textGiven, &givenText, &oldText, &oldHTML)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -582,7 +582,7 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 		return err
 	}
 	if textGiven {
-		if err := takeTextBack(ctx, tx, id, kept, givenText); err != nil {
+		if err := takeTextBack(ctx, tx, id, kept, givenText, oldText, oldHTML); err != nil {
 			return err
 		}
 	}
@@ -628,6 +628,25 @@ func (s *Store) OpenPostingsAt(ctx context.Context, host string) ([]Posting, err
 	for rows.Next() {
 		var p Posting
 		if err := rows.Scan(&p.JobID, &p.Title, &p.URL, &p.ApplyURL); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// PostingsNaming returns the postings whose address or application link contains part.
+func (s *Store) PostingsNaming(ctx context.Context, part string) ([]Posting, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT job_id, url, apply_url FROM job_sources
+		WHERE instr(lower(url), lower(?1)) > 0 OR instr(lower(apply_url), lower(?1)) > 0`, part)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Posting
+	for rows.Next() {
+		var p Posting
+		if err := rows.Scan(&p.JobID, &p.URL, &p.ApplyURL); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
