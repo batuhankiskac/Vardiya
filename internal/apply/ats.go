@@ -35,11 +35,40 @@ type ATSReport struct {
 func squash(s string) string {
 	var sb strings.Builder
 	for _, r := range textnorm.Fold(s) {
-		if !unicode.IsSpace(r) {
+		if !unicode.IsSpace(r) && !unicode.Is(unicode.Bidi_Control, r) {
 			sb.WriteRune(r)
 		}
 	}
 	return sb.String()
+}
+
+// findIn returns where want stands in the squashed text sq, and its length there; -1 when
+// it does not. Extractors give right-to-left text word by word or letter by letter the
+// wrong way round, though the page is right.
+func findIn(sq, want string) (at, n int) {
+	w := squash(want)
+	if i := strings.Index(sq, w); i >= 0 || !strings.ContainsFunc(want, rightToLeft) {
+		return i, len(w)
+	}
+	words := strings.Fields(want)
+	slices.Reverse(words)
+	letters := []rune(w)
+	slices.Reverse(letters)
+	for _, v := range []string{squash(strings.Join(words, "")), string(letters)} {
+		if i := strings.Index(sq, v); i >= 0 {
+			return i, len(v)
+		}
+	}
+	return -1, len(w)
+}
+
+func rightToLeft(r rune) bool {
+	return unicode.In(r, unicode.Arabic, unicode.Hebrew, unicode.Syriac, unicode.Thaana, unicode.Nko)
+}
+
+func hasText(sq, want string) bool {
+	i, _ := findIn(sq, want)
+	return i >= 0
 }
 
 // CheckPDF extracts the text of the rendered CV and verifies what an ATS
@@ -73,7 +102,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 
 	add(i18n.L("apply.ats.textExtractable"), len([]rune(strings.TrimSpace(text))) >= 150, i18n.L("apply.ats.chars", len([]rune(text)), method))
 	add(i18n.L("apply.ats.pageCount"), pages <= 1, i18n.LN("apply.ats.pages", pages, pages))
-	add(i18n.L("apply.ats.nameRead"), cv.Name == "" || strings.Contains(sq, squash(cv.Name)), cv.Name)
+	add(i18n.L("apply.ats.nameRead"), cv.Name == "" || hasText(sq, cv.Name), cv.Name)
 	for _, c := range cv.Contact {
 		if strings.Contains(c.Text, "@") {
 			add(i18n.L("apply.ats.emailRead"), strings.Contains(sq, squash(c.Text)), c.Text)
@@ -111,12 +140,12 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 	}
 	probeOK, bad, at := true, "", 0
 	for _, p := range probes {
-		i := strings.Index(sq[at:], squash(p))
+		i, n := findIn(sq[at:], p)
 		if i < 0 {
 			probeOK, bad = false, p
 			break
 		}
-		at += i + len(squash(p))
+		at += i + n
 	}
 	add(i18n.L("apply.ats.entries"), probeOK, contract.FirstNonEmpty(bad, i18n.LN("apply.entries", len(probes), len(probes))))
 
@@ -142,7 +171,7 @@ func ATSFromText(text, method string, pages int, cv typst.CV, keySkills []string
 
 	var lostSkills []string
 	for _, s := range keySkills {
-		if !strings.Contains(sq, squash(s)) {
+		if !hasText(sq, s) {
 			lostSkills = append(lostSkills, s)
 		}
 	}

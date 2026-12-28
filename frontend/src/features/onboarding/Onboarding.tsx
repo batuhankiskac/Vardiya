@@ -3,6 +3,7 @@ import { Loader2, X } from "lucide-react";
 import { AppService, model } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/cn";
+import { confirmAction } from "../../lib/confirm";
 import { dragStyle, isMac } from "../../lib/platform";
 import { useModalFocus } from "../../lib/modalFocus";
 import { useT, type MessageKey } from "../../i18n";
@@ -72,6 +73,12 @@ export function Onboarding({ open, fetch, onClose }: Props) {
     [onClose, changed],
   );
 
+  const close = async () => {
+    // The model's reading was paid for.
+    if (cvFound.current && !(await confirmAction(t("onboarding.closeUnsaved"), t("onboarding.closeWizard")))) return;
+    finish(step === steps.length - 1);
+  };
+
   const goStep = (n: number) => {
     beforeNext.current = null;
     setStep(n);
@@ -99,7 +106,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
         <div className="text-[15px] font-[750] tracking-tight">{t("onboarding.title")}</div>
         <button
           type="button"
-          onClick={() => finish(last)}
+          onClick={close}
           className="flex cursor-default items-center gap-1 rounded-sm text-[13px] text-muted hover:text-ink"
           style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}
         >

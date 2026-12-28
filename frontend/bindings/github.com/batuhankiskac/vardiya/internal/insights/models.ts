@@ -62,6 +62,12 @@ export interface CompanyCard {
     "sourceNotes": string;
 
     /**
+     * MergedNotes are the notes written under another spelling of the employer, of the
+     * copies merged into the job.
+     */
+    "mergedNotes": string;
+
+    /**
      * NotesUpdatedAt is the last saved time of the notes ("" when none).
      */
     "notesUpdatedAt": string;

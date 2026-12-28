@@ -70,7 +70,7 @@ type Manager struct {
 
 	mu      sync.Mutex
 	entries map[string]*entry
-	gen     int                      // counts Invalidate calls
+	gen     int                      // counts changes of a provider or route
 	running map[string]chan struct{} // cache keys being asked for; closed when done
 }
 
@@ -114,6 +114,14 @@ func (m *Manager) Invalidate(id string) {
 	delete(m.entries, id)
 	m.gen++
 	m.mu.Unlock()
+}
+
+// Revision changes with every change of a provider or route: a refusal of a call begun
+// before says nothing about the provider of now.
+func (m *Manager) Revision() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.gen
 }
 
 // reservedKey: the key store also holds the mailbox password, and a provider of
@@ -255,7 +263,11 @@ func (m *Manager) SetRoute(ctx context.Context, class string, r Route) error {
 		return fmt.Errorf("unknown task class %q", class)
 	}
 	b, _ := json.Marshal(r)
-	return m.config.SetSetting(ctx, model.SettingRoutingKey(class), string(b))
+	err := m.config.SetSetting(ctx, model.SettingRoutingKey(class), string(b))
+	m.mu.Lock()
+	m.gen++
+	m.mu.Unlock()
+	return err
 }
 
 // ClearRoute removes the routing choice of a class ("" = no route). It

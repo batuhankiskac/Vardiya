@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -340,6 +341,28 @@ func (s *Store) CompanyNotesWithTime(ctx context.Context, slug string) (string, 
 func (s *Store) CompanyNotes(ctx context.Context, slug string) (string, error) {
 	n, _, err := s.CompanyNotesWithTime(ctx, slug)
 	return n, err
+}
+
+// MergedNotes returns the notes on the employers of the copies merged into a job, where
+// they are spelled differently: "Acme: ...", one per line.
+func (s *Store) MergedNotes(ctx context.Context, jobID int64) (string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT MIN(j.company), n.notes FROM job_merges m JOIN jobs j ON j.id = m.job_id
+		JOIN company_notes n ON n.company_slug = `+employerExpr+`
+		WHERE m.into_id = ?1 AND n.company_slug <> (SELECT `+employerExpr+` FROM jobs j WHERE j.id = ?1)
+		GROUP BY n.company_slug ORDER BY n.company_slug`, jobID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name, notes string
+		if err := rows.Scan(&name, &notes); err != nil {
+			return "", err
+		}
+		out = append(out, name+": "+notes)
+	}
+	return strings.Join(out, "\n"), rows.Err()
 }
 
 // SetCompanyNotes stores the notes of a company; empty notes delete the row.

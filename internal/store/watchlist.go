@@ -85,6 +85,66 @@ func (s *Store) AddWatchedCompany(ctx context.Context, slug, name string) error 
 	return err
 }
 
+// RenameEmployer gives the jobs of a board the user adds again its new name. The note and
+// the watchlist entry of the old one follow, unless other jobs still carry it.
+func (s *Store) RenameEmployer(ctx context.Context, source model.ATS, slug, name string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	const ofBoard = ` FROM jobs j WHERE j.company_slug = ?2 AND j.id IN (SELECT job_id FROM job_sources WHERE source = ?1 AND company_slug = ?2)`
+	rows, err := tx.QueryContext(ctx, `SELECT DISTINCT `+employerExpr+ofBoard, string(source), slug)
+	if err != nil {
+		return err
+	}
+	var old []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			rows.Close()
+			return err
+		}
+		old = append(old, k)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET company = ?3 WHERE id IN (SELECT j.id`+ofBoard+`)`, string(source), slug, name); err != nil {
+		return err
+	}
+	key := EmployerSlug(name)
+	for _, k := range old {
+		if k == key || key == "" {
+			continue
+		}
+		var n int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+employerExpr+` = ?`, k).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			continue
+		}
+		for _, q := range []string{
+			`INSERT INTO company_notes(company_slug, notes, updated_at) SELECT ?2, notes, updated_at FROM company_notes WHERE company_slug = ?1
+				ON CONFLICT(company_slug) DO UPDATE SET notes = company_notes.notes || char(10) || char(10) || excluded.notes, updated_at = max(company_notes.updated_at, excluded.updated_at)`,
+			`DELETE FROM company_notes WHERE company_slug = ?1 AND ?2 <> ''`,
+		} {
+			if _, err := tx.ExecContext(ctx, q, k, key); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE watched_companies SET company_slug = ?2, company_name = ?3 WHERE company_slug = ?1`, k, key, name); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM watched_companies WHERE company_slug = ?`, k); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // RemoveWatchedCompany stops watching an employer. Removing an absent slug is
 // a no-op.
 func (s *Store) RemoveWatchedCompany(ctx context.Context, slug string) error {

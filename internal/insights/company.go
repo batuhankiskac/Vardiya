@@ -67,6 +67,9 @@ type CompanyCard struct {
 	Notes       string              `json:"notes"`
 	// SourceNotes are older notes kept for a source that does not name the employer.
 	SourceNotes string `json:"sourceNotes"`
+	// MergedNotes are the notes written under another spelling of the employer, of the
+	// copies merged into the job.
+	MergedNotes string `json:"mergedNotes"`
 	// NotesUpdatedAt is the last saved time of the notes ("" when none).
 	NotesUpdatedAt string `json:"notesUpdatedAt"`
 }

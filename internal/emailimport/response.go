@@ -426,7 +426,7 @@ var (
 	// reLooksBack tells of an invitation or an interview of before.
 	reLooksBack = regexp.MustCompile(reGaveBefore.String() + `| \S+m[ea]k iste(?:mis|di)\S*| (?:were|was|had) (?:\S+ ){0,2}(?:invited|inviting|selected|shortlisted|scheduled|arranged|pleasure)` +
 		`| (?:after|since) (?:our|your|the) (?:\S+ )?(?:invitation|interview) | (?:we|i|you) (?:have |ve )?(?:met|interviewed|spoke|attended|enjoyed|offered) | thank you for (?:\S+ )?(?:attending|coming|taking|joining|interviewing|meeting) ` +
-		`| (?:for accepting|(?:you|have|ve) accepted) (?:our|the) (?:\S+ )?invitation | davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz)) (?:icin|den) | (?:biriy|adayiy|aday|arasinday)diniz | katildiginiz icin ` +
+		`| (?:(?:for|appreciate (?:you|your)) (?:\S+ )?accepting|(?:you|have|ve) accepted) (?:our|the) (?:\S+ )?invitation | davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))(?:den| icin| ve (?:\S+ ){1,6}icin) | (?:biriy|adayiy|aday|arasinday)diniz | katildiginiz icin ` +
 		`| (?:last|previous|previously|earlier|ago|yesterday|gecen|gectigimiz|dun|onceki|daha once) ` +
 		`| \S+m[iu]st(?:ik|iniz|uk|unuz|i|u) | (?:gorustuk|gorusmustuk|tanistik|bulustuk|gerceklestirdik|yaptik) `)
 	// reInvitesNow is an invitation in the present tense. It has to invite: "we invited you, and

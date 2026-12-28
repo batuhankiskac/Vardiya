@@ -194,6 +194,19 @@ func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 		}
 	}
 
+	// A page that did not change is not read again, but it was seen.
+	var seen []int64
+	for u := range current {
+		if st := known[u]; st.JobID != 0 && st.Status != "gone" {
+			seen = append(seen, st.JobID)
+		}
+	}
+	if len(seen) > 0 {
+		if err := c.Store.TouchJobs(ctx, Source, model.FormatTime(c.now()), seen); err != nil {
+			return res, err
+		}
+	}
+
 	noData, fresh := 0, 0
 	for i, t := range todo {
 		if ctx.Err() != nil {

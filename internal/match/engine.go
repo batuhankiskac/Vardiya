@@ -599,6 +599,14 @@ type rerankPayload struct {
 	At      string                 `json:"at"`
 }
 
+// revision is that of the provider settings, 0 for a runner without any (tests).
+func (e *Engine) revision() int {
+	if r, ok := e.LLM.(interface{ Revision() int }); ok {
+		return r.Revision()
+	}
+	return 0
+}
+
 // drain works off every pending rerank item with Engine.Workers goroutines
 // and returns when the queue has no runnable item left.
 func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings, pv string, res *Result) {
@@ -648,6 +656,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					continue
 				}
 				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
+				rev := e.revision()
 				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced, cfg.Scoring)
 				fault := llm.FaultOf(err)
 				if err == nil {
@@ -669,7 +678,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					if fault != llm.FaultItem {
 						res.Unjudged++
 					}
-					if fault == llm.FaultRejected && fatal == nil {
+					if fault == llm.FaultRejected && fatal == nil && e.revision() == rev {
 						fatal = err
 					}
 				} else {

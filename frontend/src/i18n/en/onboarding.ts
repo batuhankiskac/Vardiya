@@ -4,6 +4,7 @@ import type trOnboarding from "../tr/onboarding";
 export default {
   title: "Vardiya setup",
   closeWizard: "Close the wizard",
+  closeUnsaved: "What was read from your CV has not been accepted yet. Close the wizard and lose it?",
   back: "Back",
   skipStep: "Skip this step",
   start: "Start",

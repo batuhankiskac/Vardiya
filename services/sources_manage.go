@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
@@ -120,6 +121,10 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 			return "", i18n.NewError("svc.boardExists")
 		}
 		return "", err
+	}
+	// Removing and adding it again is how a wrong name is put right.
+	if err := s.store.RenameEmployer(ctx, co.ATS, co.Slug, co.Name); err != nil {
+		slog.Warn("employer not renamed", "company", co.Slug, "err", err)
 	}
 	return co.Slug, nil
 }

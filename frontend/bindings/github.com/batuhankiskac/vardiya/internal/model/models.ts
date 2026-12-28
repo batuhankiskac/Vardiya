@@ -1013,6 +1013,11 @@ export interface SourceStatus {
     "closedCount": number;
 
     /**
+     * open jobs; one that two sources share counts for the first only
+     */
+    "ownCount": number;
+
+    /**
      * last attempt
      */
     "lastFetchAt": string;

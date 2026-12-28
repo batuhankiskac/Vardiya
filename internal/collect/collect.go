@@ -335,7 +335,7 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 			continue
 		}
 		j := Normalize(co, r)
-		if keySlug != co.Slug && !co.ATS.IsFeed() && !apart[r.SourceID] {
+		if keySlug != co.Slug && !co.ATS.IsFeed() && !apart[r.SourceID] && !apart[j.CanonicalKey] {
 			j.CanonicalKey = CanonicalKey(keySlug, j.Title, j.City)
 		}
 		if !tracked[r.SourceID] && len(co.Countries) > 0 && !inCountries(co.Countries, j) {

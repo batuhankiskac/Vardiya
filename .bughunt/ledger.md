@@ -1154,6 +1154,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 77 | review of the round-76 diff; kills, refused providers, merge and undo, long lists, packages | 10 | 10 | 0 | 0 (2 high, 3 medium, 5 low) | 2 reviewers |
 | 78 | review of the round-77 diff; IMAP, sources, saved views, tracker dates | 11 | 10 | 1 | 0 (1 medium-high, 3 medium, 6 low) | 2 reviewers |
 | 79 | review of the round-78 diff; sources not read any more, saved views, provider replaced, reminders, keyboard | 10 | 9 | 0 (1 decision) | 0 (1 medium-high, 4 medium, 4 low) | 2 reviewers |
+| 80 | review of the round-79 diff; adding companies, provider changed in a run, company notes, PDF, wizard | 12 | 12 | 0 | 0 (1 high, 1 medium-high, 4 medium, 6 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1235,6 +1236,21 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 80, fixed (tests: `zz_bughunt_r80a_test.go`, `zz_bughunt_r80a_mail_test.go`, `zz_bughunt_r80b_test.go`, `round80a.spec.ts`, `round80b.spec.ts`):
+- R80A-1 (from R79B-1) Youthall reads only changed pages again; every page still in the sitemap now counts as seen (`TouchJobs`).
+- R80A-2 (from R79A-3) "kabul ettiğiniz ve zaman ayırdığınız için", "ettiğinizden dolayı", "appreciate you accepting", "for kindly accepting" look back.
+- R80A-3 (from R79A-1) copies kept apart stay so when the opening gets a new posting id (`CopiesApart` returns own keys too).
+- R80A-4 (from R78B-2) a posting that is gone also ends for the source of the same board that is off or removed, when the two copies are separate (same source id and URL).
+- R80A-5 (from R79A-6) after "+" or "karşılanır" the allowance may be the share itself: DECISION, it stays unread. Only "dahil", "hariç" and "ayrıca verilir" make the share the pay.
+- R80A-6 (from R79A-5) the total of the source list counts every job once (`OwnCount`).
+- R80A-7 (from R79B-2) another sort order of a saved view still shows that view.
+- R80B-1 the card and the interview preparation of a kept job show the notes on merged copies' employers (`MergedNotes`); the note itself does not move, so an undo needs nothing.
+- R80B-2 a board removed and added under another name takes its note and watchlist entry along (`RenameEmployer`); two notes are joined.
+- R80B-3 closing the wizard asks when the reading of a CV was not accepted.
+- R80B-4 a refusal that arrives after the provider or route was changed ends no run (`Manager.Revision`).
+- R80B-5 the readability check finds right-to-left names that the extractor returns the wrong way round.
+- Not tested: a provider replaced during a package, notes in backup and restore, letter PDF with unusual data, bulk actions in the tracker, odd payloads to the extension endpoint, macOS and Windows. Open (low): after hiding a job in the tracker panel or removing a company the focus is on the page.
 
 Round 79, fixed (tests: `zz_bughunt_r79a_test.go`, `zz_bughunt_r79b_test.go`, `round79b.spec.ts`):
 - R79A-1 (from R78B-2) copies of one opening that both sources stored before the shared key stay two (`CopiesApart`): the one applied to does not close. Replaces the last sentence of R78B-2.

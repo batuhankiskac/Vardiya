@@ -113,6 +113,9 @@ func (s *InsightsService) CompanyCardForJob(ctx context.Context, jobID int64) (i
 	if err == nil && key != j.EmployerSlug { // written when all of them shared one card
 		c.SourceNotes, err = s.store.CompanyNotes(ctx, j.EmployerSlug)
 	}
+	if err == nil {
+		c.MergedNotes, err = s.store.MergedNotes(ctx, jobID)
+	}
 	return c, err
 }
 

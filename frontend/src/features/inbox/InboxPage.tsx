@@ -149,7 +149,9 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const askPool = fit && noFilters && jobs.total === 0 && !jobs.loading;
   const poolHasJobs = usePoolHasJobs(askPool);
   const viewDrifted = activeView !== null && !sameFilter(filter, activeView.filter);
-  useEffect(() => onViewDrift(viewDrifted), [viewDrifted, onViewDrift]);
+  // Sorted another way it still shows the same jobs.
+  const otherJobs = activeView !== null && !sameFilter({ ...filter, sort: activeView.filter.sort }, activeView.filter);
+  useEffect(() => onViewDrift(otherJobs), [otherJobs, onViewDrift]);
 
   const updateView = () => {
     if (!activeView) return;

@@ -14,7 +14,7 @@ func TestR79AShareWithAllowanceBeside(t *testing.T) {
 		{"Asgari ücretin %30'u yemek ücreti dahil", .3},
 		{"Asgari ücretin %30'u yol ücreti hariç", .3},
 		{"Asgari ücretin %30'u yemek yardımı ayrıca verilir", .3},
-		{"Asgari ücretin %30'u yol parası + yemek kartı", .3},
+		{"Asgari ücretin %30'u yol parası + yemek kartı", 0}, // R80A-5: may be the allowance itself
 		// controls
 		{"Asgari ücretin %30'u yemek dahil", .3},
 		{"Asgari ücretin %30'u + yemek ücreti", .3},

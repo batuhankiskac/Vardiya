@@ -530,7 +530,11 @@ func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, err
 		if err != nil {
 			return "", err
 		}
-		notes = n
+		merged, err := e.Store.MergedNotes(ctx, job.ID)
+		if err != nil {
+			return "", err
+		}
+		notes = strings.TrimSpace(n + "\n" + merged)
 	}
 	return companyPrompt(name, website, notes), nil
 }

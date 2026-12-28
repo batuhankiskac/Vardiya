@@ -194,8 +194,9 @@ var (
 	reMore   = regexp.MustCompile(`^\W*(?:kadar\s+|oraninda\s+)?(?:fazla|ust|uzeri|zam|art)`)
 	// "%10'u kadar prim" is no pay.
 	reShareOf = regexp.MustCompile(`^\s*(?:(?:kadar|tutarinda)\s+(?:yemek|yol|harcirah|ek )|(?:kadar\s+|tutarinda\s+)?(?:prim|ikramiye|bonus|harcirah|(?:yemek|yol|ek) (?:yardim|ucret|para|odeme|gelir|destek)))`)
-	// "%30'u yemek ücreti dahil": the allowance only stands beside the pay.
-	reBeside = regexp.MustCompile(`^\s*(?:(?:yemek|yol|ek) \w+|harcirah)\s*(?:\+|(?:dahil|haric|ayrica|karsilan)\w*)`)
+	// "%30'u yemek ücreti dahil": the allowance only stands beside the pay. After a "+" either may
+	// be meant, so that stays unread.
+	reBeside = regexp.MustCompile(`^\s*(?:(?:yemek|yol|ek) \w+|harcirah)\s*(?:(?:dahil|haric)|ayrica\s*(?:veril|oden|sagla|karsilan|[.,;)]|$))`)
 )
 
 // partOf reads a share of the minimum wage. 0 is one it cannot read; partly is false when

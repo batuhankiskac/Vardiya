@@ -555,6 +555,7 @@ type SourceStatus struct {
 	Kind          SourceKind `json:"kind"`
 	JobCount      int        `json:"jobCount"`      // open jobs
 	ClosedCount   int        `json:"closedCount"`   // jobs seen before, now gone
+	OwnCount      int        `json:"ownCount"`      // open jobs; one that two sources share counts for the first only
 	LastFetchAt   string     `json:"lastFetchAt"`   // last attempt
 	LastSuccessAt string     `json:"lastSuccessAt"` // last successful fetch
 	LastError     string     `json:"lastError"`     // empty when the last attempt succeeded

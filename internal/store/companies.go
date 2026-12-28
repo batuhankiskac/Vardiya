@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // SyncCompanies makes the companies table mirror the curated list: entries
@@ -136,11 +137,15 @@ func (s *Store) KeySlug(ctx context.Context, c model.Company) (string, error) {
 	return slug, err
 }
 
-// CopiesApart returns the source ids that both sources of one board brought as a job of
-// their own, before KeySlug. The user may have worked with either, so they stay two.
+// CopiesApart returns the source ids and the own canonical keys of the openings that both
+// sources of one board brought as a job of their own, before KeySlug. The user may have
+// worked with either, so they stay two, also when the employer posts one under a new id.
 func (s *Store) CopiesApart(ctx context.Context, source model.ATS, slug, keySlug string) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT a.source_id FROM job_sources a JOIN job_sources b ON b.source = a.source AND b.company_slug = ? AND b.source_id = a.source_id
-		WHERE a.source = ? AND a.company_slug = ? AND a.job_id <> b.job_id`, keySlug, string(source), slug)
+	rows, err := s.db.QueryContext(ctx, `SELECT a.source_id FROM job_sources a JOIN job_sources b ON b.source = a.source AND b.company_slug = ?1 AND b.source_id = a.source_id
+		WHERE a.source = ?2 AND a.company_slug = ?3 AND a.job_id <> b.job_id
+		UNION SELECT o.canonical_key FROM jobs o WHERE o.canonical_key >= ?4 || '|' AND o.canonical_key < ?4 || '}'
+		AND EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?5 || substr(o.canonical_key, length(?4) + 1))`,
+		keySlug, string(source), slug, textnorm.Key(slug), textnorm.Key(keySlug))
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +203,8 @@ func (s *Store) SourceStatuses(ctx context.Context) ([]model.SourceStatus, error
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT `+companyCols+`, c.last_fetch_at, c.last_success_at, c.last_error, c.last_duration_ms,
 			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 0 AND j.id IN `+ofSource+`),
-			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 1 AND j.id IN `+ofSource+`)
+			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 1 AND j.id IN `+ofSource+`),
+			(SELECT COUNT(*) FROM jobs j WHERE j.company_slug = c.slug AND j.closed = 0)
 		FROM companies c WHERE c.enabled = 1 ORDER BY c.name COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
@@ -207,7 +213,7 @@ func (s *Store) SourceStatuses(ctx context.Context) ([]model.SourceStatus, error
 	var out []model.SourceStatus
 	for rows.Next() {
 		var st model.SourceStatus
-		if err := scanCompany(rows, &st.Company, &st.LastFetchAt, &st.LastSuccessAt, &st.LastError, &st.LastDuration, &st.JobCount, &st.ClosedCount); err != nil {
+		if err := scanCompany(rows, &st.Company, &st.LastFetchAt, &st.LastSuccessAt, &st.LastError, &st.LastDuration, &st.JobCount, &st.ClosedCount, &st.OwnCount); err != nil {
 			return nil, err
 		}
 		st.Kind = st.Company.ATS.Kind()

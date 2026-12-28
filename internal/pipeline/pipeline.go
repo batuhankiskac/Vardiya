@@ -143,6 +143,7 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 	p.running[it.ID] = cancel
 	batch := p.batch
 	p.mu.Unlock()
+	rev := p.LLM.Revision()
 	defer func() {
 		p.mu.Lock()
 		delete(p.running, it.ID)
@@ -178,7 +179,7 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 			if json.Unmarshal([]byte(it.Payload), &pl) == nil {
 				if code := providerFault(err); code != 0 {
 					p.settle(ctx, func() error { return p.Store.SetExtractionProviderFailed(bg, pl.JobID, err.Error(), code) })
-					if code == store.ProviderRejected {
+					if code == store.ProviderRejected && p.LLM.Revision() == rev {
 						p.dropWaiting(bg, batch)
 					}
 				} else {

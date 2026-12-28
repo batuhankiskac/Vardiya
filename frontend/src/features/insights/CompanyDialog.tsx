@@ -210,6 +210,11 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
                   {t("insights.company.notes.ofSource", { name: card.name })} {card.sourceNotes}
                 </p>
               )}
+              {card.mergedNotes && (
+                <p className="mt-2 text-[12px] whitespace-pre-wrap text-muted selectable">
+                  {t("insights.company.notes.ofMerged")} {card.mergedNotes}
+                </p>
+              )}
             </section>
           </>
         )}

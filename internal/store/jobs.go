@@ -55,15 +55,6 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE company_slug = ? AND source <> 'youthall'`, companySlug); err != nil {
 		return res, err
 	}
-	// The same postings read through a source of the same board that is off or removed:
-	// nothing else would ever end them (KeySlug).
-	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE rowid IN (SELECT s.rowid FROM job_sources o
-		JOIN job_sources s ON s.job_id = o.job_id AND s.source = o.source AND s.source_id = o.source_id AND s.company_slug <> o.company_slug
-		WHERE o.company_slug = ? AND s.active = 1 AND s.source <> 'youthall'
-		AND s.company_slug NOT IN (SELECT slug FROM companies WHERE enabled = 1 AND disabled = 0))`, companySlug); err != nil {
-		return res, err
-	}
-
 	listed := listedKeys(jobs)
 	var left []int64
 	for i := range jobs {
@@ -94,6 +85,34 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 		left = append(left, old...)
 		if err := indexJob(ctx, tx, id, j); err != nil {
 			return res, fmt.Errorf("index: %w", err)
+		}
+	}
+
+	// Postings that are gone here, but were also read through a source of the same board that
+	// is off or removed: nothing else would ever end them (KeySlug, CopiesApart).
+	gone, err := tx.QueryContext(ctx, `SELECT s.rowid, s.job_id FROM job_sources o
+		JOIN job_sources s ON s.source = o.source AND s.source_id = o.source_id AND s.company_slug <> o.company_slug AND (s.job_id = o.job_id OR s.url = o.url)
+		WHERE o.company_slug = ? AND o.active = 0 AND s.active = 1 AND s.source <> 'youthall'
+		AND s.company_slug NOT IN (SELECT slug FROM companies WHERE enabled = 1 AND disabled = 0)`, companySlug)
+	if err != nil {
+		return res, err
+	}
+	var ended []int64
+	for gone.Next() {
+		var row, id int64
+		if err := gone.Scan(&row, &id); err != nil {
+			gone.Close()
+			return res, err
+		}
+		ended, left = append(ended, row), append(left, id)
+	}
+	gone.Close()
+	if err := gone.Err(); err != nil {
+		return res, err
+	}
+	if len(ended) > 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE rowid IN (SELECT value FROM json_each(?))`, mustJSON(ended)); err != nil {
+			return res, err
 		}
 	}
 
@@ -320,6 +339,23 @@ func (s *Store) TouchCompany(ctx context.Context, companySlug, seenAt string) er
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET last_seen_at = ? WHERE closed = 0
 		AND (company_slug = ? OR id IN (SELECT job_id FROM job_sources WHERE company_slug = ? AND active = 1))`, seenAt, companySlug, companySlug); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// TouchJobs records that the postings of source with these jobs were still listed at seenAt.
+func (s *Store) TouchJobs(ctx context.Context, source, seenAt string, ids []int64) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	list := mustJSON(ids)
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET last_seen_at = ? WHERE source = ? AND active = 1 AND job_id IN (SELECT value FROM json_each(?))`, seenAt, source, list); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET last_seen_at = ? WHERE closed = 0 AND id IN (SELECT value FROM json_each(?))`, seenAt, list); err != nil {
 		return err
 	}
 	return tx.Commit()
