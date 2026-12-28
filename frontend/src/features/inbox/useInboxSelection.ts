@@ -65,6 +65,7 @@ export function useInboxSelection({ items, itemsFilter, selectedId, setSelectedI
       setSelectedId(items[i].id);
       lastIndex.current = i;
       listRef.current?.scrollToIndex(i);
+      listRef.current?.focus();
     },
     [items, selectedIndex],
   );

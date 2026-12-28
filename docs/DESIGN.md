@@ -26,7 +26,7 @@ Not terracotta, not acid green, not cream.
 
 ## Type
 One family: **Schibsted Grotesk** (variable 400–800, Latin Extended so İ ı ş ğ ç ö ü are designed, bundled locally via
-@fontsource-variable/schibsted-grotesk — no CDN, it is a desktop app). Tabular figures (`font-variant-numeric: tabular-nums`) for
+@fontsource-variable/schibsted-grotesk — no CDN, it is a desktop app). Its ₺ is the old Italian lira sign, so that one glyph comes from Inter (`src/assets/fonts/lira.woff2`). Tabular figures (`font-variant-numeric: tabular-nums`) for
 scores, counts, dates. No monospace for labels.
 Scale (px): 12 meta · 13 body-dense (lists) · 15 body (detail text, line-height 1.55, max ~72ch) · 18 section · 24 screen title · 34 the
 one big figure on Bugün. Weights: 400 body, 600 labels/buttons, 750 titles. Sentence case everywhere; no ALL-CAPS labels, no eyebrow

@@ -76,7 +76,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   });
   useCommand("save-view", () => setSaveOpen(true));
 
-  const jobs = useJobs(filter);
+  const jobs = useJobs(filter, selectedId);
   const { items, itemsFilter, reload } = jobs;
 
   useInboxRefresh({ reload, refreshKey, active, progress, pipeline, matching, setDetailVersion });

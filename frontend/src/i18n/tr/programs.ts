@@ -70,6 +70,7 @@ export default {
     apply: "Başvuruya git",
     nowTracking: "Takip ediliyor",
     track: "Takip et",
+    confirmDelete: "\"{name}\" silinsin mi? Takibi ve girdiğin tarihler de silinir; geri alınamaz.",
     trackHint: "Açılışa az kala, açılınca ve kapanmadan önce bildirim gelir. Sayfa günde en fazla bir kez kontrol edilir.",
     programPage: "Program sayfası",
   },

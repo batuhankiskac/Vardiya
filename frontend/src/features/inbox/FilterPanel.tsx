@@ -10,7 +10,7 @@ import { countryLabel, label, remoteLabels, roleGroups, roleLabels, sourceLabels
 import { employmentTypes, type RemoteValue } from "../../lib/vocab.generated";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { cn } from "../../lib/cn";
-import { useT } from "../../i18n";
+import { fmtNumber, useT } from "../../i18n";
 
 type ListKey = "types" | "remote" | "cities" | "countries" | "companies" | "sources" | "roleCategories";
 
@@ -89,7 +89,7 @@ export function FilterPanel({ filter, facets, onChange, onReset }: Props) {
             className="ml-1.5 h-6 rounded-sm text-[12px] font-semibold text-lacivert cursor-default hover:underline"
             onClick={() => setExpanded({ ...expanded, [key]: !open })}
           >
-            {open ? t("inbox.filter.showLess") : t("inbox.filter.showAll", { n: rows.length })}
+            {open ? t("inbox.filter.showLess") : t("inbox.filter.showAll", { n: fmtNumber(rows.length) })}
           </button>
         )}
         {rows.length === 0 && <div className="px-1.5 text-[12px] text-subtle">{t("inbox.filter.noValues")}</div>}

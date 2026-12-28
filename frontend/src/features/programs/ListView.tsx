@@ -45,6 +45,7 @@ export function ListView({ items, selectedId, onSelect }: { items: ProgramView[]
         <button
           key={it.program.id}
           type="button"
+          data-program-id={it.program.id}
           onClick={() => onSelect(it.program.id)}
           className={cn("flex w-full cursor-default items-center gap-3 border-b border-grid px-2 py-2 text-left text-[13px] hover:bg-hover", selectedId === it.program.id && "bg-selected")}
         >

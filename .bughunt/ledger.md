@@ -1130,6 +1130,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 53 | fixes of round 52, matching/providers/autopilot, programmes/sources/onboarding | 22 | 22 | 0 | 2 high, 14 medium | 3 reviewers + main |
 | 54 | fixes of round 53, clip/extension/e-mail, tracker/reminders/backup | 23 | 23 | 0 | 2 high, 15 medium | 3 reviewers + main |
 | 55 | fixes of round 54, insights/profile, sources and settings | 24 | 24 | 0 | 1 high, 12 medium | 3 reviewers + main |
+| 56 | fixes of round 55, schedule/start/Youthall, inbox at scale, accessibility | 24 | 24 | 0 | 2 high, 12 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1211,6 +1212,13 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 56, fixed (tests: `zz_bughunt_r56*_test.go`, `round56c.spec.ts`, `round54c.spec.ts`):
+- Rules of round 55: "our trial lesson on Monday" was an offer again (high; "our trial X" is the job only before a group noun, `reTrialGroup`); an application closed long ago kept an invitation from waiting (`EmployerTargets` counts open ones and those closed since the mail); excavator, drone and A2 licences proved "Ehliyet" (`isRoadLicence` takes whole names only); "Healthcare - Recruiter"; `max: 0`; "Entry level 5 - 10 USD"; semi-monthly pay in other word orders; "Fluent English" and 24 more languages; a plan stored under the older key of its skill.
+- Schedule: the retry one hour after an offline refresh was lost behind the Youthall pass and at the first start (`Scheduler.Retry`); a last run in the future is due at once (the older test expected a whole interval, changed on purpose); quitting was stored as a Youthall error; 503 then one 404 gave a page up; "opens soon" twice with a lead over 60 days; daily backup skipped days (30 min slack); "Track" notified in quiet hours.
+- Inbox: 200 newer jobs pushed the open job out of the list and opened another one (high, `useJobs` reads on until it has the open job, at most 2,000 rows).
+- UI: the app font draws the lira sign like a pound sign (one glyph of Inter, `assets/fonts/lira.woff2`); deleting a programme asks; focus after closing or tracking a programme; `aria-activedescendant` in the job list and the palette; headers wrap at 200 % zoom; counts with separators.
+- Open: a running app keeps the time zone it started with; a failed `ApplyPending`, automatic backup or reply check is only logged; the interview answer field cuts a paste at 4,000 characters without a word (read only, not tested). A CGO build that fails leaves the old `bin/e2e/vardiya`: always export CGO_ENABLED=0 before `e2e:build`.
 
 Round 55, fixed (tests: `zz_bughunt_r55*_test.go`, `round55c.spec.ts`):
 - Rules of round 54: a waiting rejection fell on another application of the same employer (high, `takeResponse`: once a job of the employer is known, only a mail that names its job waits); a posting that always fails was sent without end when alone (`maxFreeFailures`, then the daily limit counts); "our trial preparation team" was no offer; "transporting pets from home to vet" flagged; "Software Engineer, Recruiter" was HR; "Entry level 2 - 12.08"; a restore stopped half way cut the Dropbox link when repeated; waiting mails outlived the removed password.

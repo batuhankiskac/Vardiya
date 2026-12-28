@@ -3,7 +3,7 @@ import { Bookmark, Pencil, Trash2 } from "lucide-react";
 import { SavedSearchService, model } from "../../lib/api";
 import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
-import { useT } from "../../i18n";
+import { fmtNumber, useT } from "../../i18n";
 import { DeleteViewDialog, NameDialog } from "./ViewDialogs";
 
 interface Props {
@@ -52,7 +52,7 @@ export function SavedViewsNav({ views, activeId, onOpen, onDeleted }: Props) {
                   +{v.new}
                 </span>
               )}
-              <span className="text-[12px] text-subtle">{v.total}</span>
+              <span className="text-[12px] text-subtle">{fmtNumber(v.total)}</span>
             </span>
           </div>
         ))}

@@ -13,7 +13,8 @@ export const isMac = System.IsMac() || /Macintosh|Mac OS X/.test(navigator.userA
 /**
  * Column headers double as the window's drag area (there is no title bar on
  * macOS). Interactive children must set `--wails-draggable: no-drag`.
+ * A header that wraps (large zoom) grows.
  */
-export const headerClass = isMac ? "h-14 pt-3" : "h-12";
+export const headerClass = isMac ? "min-h-14 pt-3" : "min-h-12";
 export const dragStyle = { "--wails-draggable": "drag" } as CSSProperties;
 export const noDragStyle = { "--wails-draggable": "no-drag" } as CSSProperties;

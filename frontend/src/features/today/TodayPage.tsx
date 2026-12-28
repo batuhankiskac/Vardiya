@@ -468,7 +468,7 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex shrink-0 items-center gap-3 border-b border-grid px-6", headerClass)} style={dragStyle}>
+      <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-grid px-6", headerClass)} style={dragStyle}>
         <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("today.title")}</h1>
         <span className="text-[13px] text-muted">{todayLabel}</span>
         {error && <span className="text-[13px] text-risk">{error}</span>}

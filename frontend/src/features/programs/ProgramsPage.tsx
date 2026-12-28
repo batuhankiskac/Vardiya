@@ -66,7 +66,7 @@ export function ProgramsPage({ active }: { active: boolean }) {
   return (
     <div className="flex min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
+        <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-6", headerClass)} style={dragStyle}>
           <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("programs.title")}</h1>
           <div className="ml-4" style={noDragStyle}>
             <Tabs
@@ -120,7 +120,16 @@ export function ProgramsPage({ active }: { active: boolean }) {
           key={current.program.id}
           it={current}
           // A deletion that ends late must not close the panel of another programme.
-          onClose={() => setSelected((s) => (s === current.program.id ? null : s))}
+          onClose={() => {
+            const id = current.program.id;
+            setSelected((s) => (s === id ? null : s));
+            // Back to the row; without this a keyboard user starts at the top again.
+            requestAnimationFrame(() => {
+              if (document.activeElement && document.activeElement !== document.body) return;
+              const rows = [...document.querySelectorAll<HTMLElement>("[data-program-id]")];
+              (rows.find((r) => r.dataset.programId === String(id)) ?? rows[0])?.focus();
+            });
+          }}
           onChanged={reload}
         />
       )}

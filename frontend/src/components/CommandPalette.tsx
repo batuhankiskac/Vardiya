@@ -144,21 +144,29 @@ export function CommandPalette({ open, onClose, items, onOpenJob }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("components.palette.placeholder")}
+            role="combobox"
+            aria-label={t("components.palette.title")}
+            aria-expanded={results.length > 0}
+            aria-controls="palette-results"
+            aria-activedescendant={results[cursor] ? `palette-option-${cursor}` : undefined}
             spellCheck={false}
             className="h-full flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-subtle select-text focus-visible:shadow-none focus-visible:outline-none"
           />
           <Kbd>Esc</Kbd>
         </div>
-        <div ref={listRef} className="max-h-[52vh] overflow-y-auto py-1 scroll-thin">
+        <div ref={listRef} id="palette-results" role="listbox" aria-label={t("components.palette.title")} className="max-h-[52vh] overflow-y-auto py-1 scroll-thin">
           {results.length === 0 && <div className="px-4 py-6 text-[13px] text-muted">{t("components.palette.empty")}</div>}
           {results.map((it, i) => {
             const header = it.group !== lastGroup ? it.group : null;
             lastGroup = it.group;
             return (
-              <div key={it.id}>
+              <div key={it.id} role="presentation">
                 {header && <div className="px-3 pt-3 pb-1 text-[12px] font-semibold text-subtle">{t(`components.palette.group.${header}`)}</div>}
                 <button
                   type="button"
+                  id={`palette-option-${i}`}
+                  role="option"
+                  aria-selected={i === cursor}
                   data-index={i}
                   onMouseMove={() => setCursor(i)}
                   onFocus={() => setCursor(i)}

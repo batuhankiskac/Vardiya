@@ -66,6 +66,7 @@ function Row({ it, from, to, todayPct, months, selected, onSelect }: { it: Progr
   return (
     <button
       type="button"
+      data-program-id={it.program.id}
       onClick={() => onSelect(it.program.id)}
       className={cn("flex w-full cursor-default items-center border-b border-grid text-left hover:bg-hover", selected && "bg-selected")}
     >

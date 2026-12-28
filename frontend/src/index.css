@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "@fontsource-variable/schibsted-grotesk";
 
+/* Schibsted Grotesk draws ₺ as the old Italian lira sign, which reads as £. This
+   is the one glyph of Inter (OFL, see assets/fonts/lira.LICENSE.txt). */
+@font-face {
+  font-family: "Vardiya Lira";
+  src: url("./assets/fonts/lira.woff2") format("woff2");
+  font-weight: 100 900;
+  unicode-range: U+20BA;
+}
+
 /*
  * Design tokens (docs/DESIGN.md, "shift roster"). Light is the default and
  * the OS theme is followed; the palette's "Tema değiştir" sets data-theme on
@@ -121,7 +130,7 @@
   --color-success: var(--ok);
   --color-warning: var(--warn);
 
-  --font-sans: "Schibsted Grotesk Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Vardiya Lira", "Schibsted Grotesk Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
 
   /* Radius hierarchy: 2px controls/badges/tiles, 6px panels/dialogs, rows square. */

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, ExternalLink, RefreshCw, Trash2, X } from "lucide-react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
+import { confirmAction } from "../../lib/confirm";
 import { errText } from "../../lib/errors";
 import { formatDate } from "../../lib/format";
 import { dragStyle, isMac, noDragStyle } from "../../lib/platform";
@@ -41,7 +42,21 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
     if (it.window.confidence === "verified" && year !== shownYear) await ProgramsService.SetWindow(p.id, shownYear, "", "");
   };
 
+  // "Track" and "Untrack" replace each other, and a disabled button loses the focus.
+  const tracking = useRef<HTMLElement>(null);
+  const pressed = useRef<Element | null>(null);
+  useEffect(() => {
+    const was = pressed.current;
+    if (busy || !was || (document.activeElement && document.activeElement !== document.body)) return;
+    if (was.isConnected) (was as HTMLElement).focus();
+    else {
+      pressed.current = null;
+      tracking.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    }
+  }, [busy, it.tracking.tracked]);
+
   const run = (fn: () => Promise<unknown>, ok?: string) => {
+    pressed.current = document.activeElement?.closest("aside button") ?? null;
     setBusy(true);
     fn()
       .then(() => ok && toast(ok, "success"))
@@ -50,6 +65,10 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
         setBusy(false);
         onChanged();
       });
+  };
+
+  const remove = async () => {
+    if (await confirmAction(t("programs.detail.confirmDelete", { name: `${p.company}: ${p.name}` }), t("common.delete"))) run(() => ProgramsService.Delete(p.id).then(onClose));
   };
 
   return (
@@ -131,7 +150,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
             {p.notes && <p className="text-[12px] text-muted">{p.notes}</p>}
           </section>
 
-          <section className="space-y-2 border-t border-grid pt-3">
+          <section ref={tracking} className="space-y-2 border-t border-grid pt-3">
             <h3 className="mb-1 text-[15px] font-bold">{t("programs.detail.tracking")}</h3>
             {it.tracking.tracked ? (
               <>
@@ -176,7 +195,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
                 size="sm"
                 variant="danger"
                 disabled={busy}
-                onClick={() => run(() => ProgramsService.Delete(p.id).then(onClose))}
+                onClick={remove}
               >
                 <Trash2 size={13} /> {t("common.delete")}
               </Button>

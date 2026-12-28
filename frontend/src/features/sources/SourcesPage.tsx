@@ -117,14 +117,14 @@ export function SourcesPage({ progress, active }: Props) {
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
-      <div className={cn("flex shrink-0 items-center gap-3 px-6", headerClass)} style={dragStyle}>
+      <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-6", headerClass)} style={dragStyle}>
         <h1 className="text-[24px] leading-none font-[750] tracking-tight">{t("sources.title")}</h1>
         <span className="flex gap-3 text-[13px] text-muted">
           <span>{t("sources.page.sources", { count: rows.length })}</span>
           <span>{t("sources.page.openJobs", { count: totalJobs })}</span>
           {failing > 0 && <span className="font-semibold text-risk">{t("sources.page.failing", { count: failing })}</span>}
         </span>
-        <div className="ml-auto flex items-center gap-2" style={noDragStyle}>
+        <div className="ml-auto flex flex-wrap items-center gap-2" style={noDragStyle}>
           <label className="flex items-center gap-1.5 text-[13px] text-muted" title={t("sources.page.autoTitle")}>
             {t("sources.page.auto")}
             <Select

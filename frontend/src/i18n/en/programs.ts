@@ -72,6 +72,7 @@ export default {
     apply: "Go to application",
     nowTracking: "Now tracking",
     track: "Track",
+    confirmDelete: "Delete \"{name}\"? Its tracking and the dates you entered are deleted too; this cannot be undone.",
     trackHint: "You get a notification shortly before it opens, when it opens and before it closes. The page is checked at most once a day.",
     programPage: "Programme page",
   },

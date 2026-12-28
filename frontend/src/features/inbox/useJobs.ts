@@ -5,6 +5,8 @@ import { useLatestRequest } from "../../lib/useLatestRequest";
 import { maxPageSize } from "../../lib/vocab.generated";
 
 const PAGE = 200;
+/** How many more rows a reload reads to find the open job. */
+const SEARCH = 2000;
 
 const emptyFacets: model.Facets = { types: [], remote: [], cities: [], countries: [], companies: [], sources: [], states: [], roles: [] };
 
@@ -26,11 +28,12 @@ export interface JobsState {
 
 /**
  * Paged job list for a filter. A new filter loads page 0; reload refetches as
- * many rows as were loaded, so the list does not shrink under the selection;
+ * many rows as were loaded, and further ones until it has the open job again, so
+ * that newer jobs cannot push it out of the list and open another one;
  * loadMore appends the next page. Responses from an older filter
  * are discarded via a request sequence number.
  */
-export function useJobs(filter: model.JobFilter): JobsState {
+export function useJobs(filter: model.JobFilter, selectedId: number | null = null): JobsState {
   const [items, setItems] = useState<model.JobSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [facets, setFacets] = useState<model.Facets>(emptyFacets);
@@ -47,17 +50,26 @@ export function useJobs(filter: model.JobFilter): JobsState {
   const loadedFilter = useRef<model.JobFilter | null>(null);
   const [itemsFilter, setItemsFilter] = useState<model.JobFilter | null>(null);
 
+  const openJob = useRef(selectedId);
+  openJob.current = selectedId;
+
   const reload = useCallback(() => {
     const isLatest = listReq.begin();
     setLoading(true);
     const want = loadedFilter.current === filter ? Math.max(PAGE, itemsRef.current.length) : PAGE;
+    // A job the user has just hidden is no longer in the list.
+    const keep = loadedFilter.current === filter && itemsRef.current.some((j) => j.id === openJob.current) ? openJob.current : null;
     const fetchAll = async () => {
       const res = await JobService.ListJobs(filter, { offset: 0, limit: Math.min(want, maxPageSize) });
       const rows = new Map((res.items ?? []).map((j) => [j.id, j]));
-      for (let off = maxPageSize; off < want && off < res.total && isLatest(); off += maxPageSize) {
-        const next = await JobService.ListJobs(filter, { offset: off, limit: Math.min(want - off, maxPageSize) });
+      let off = Math.min(want, maxPageSize);
+      const more = async (limit: number) => {
+        const next = await JobService.ListJobs(filter, { offset: off, limit });
         for (const j of next.items ?? []) rows.set(j.id, j);
-      }
+        off += limit;
+      };
+      while (off < want && off < res.total && isLatest()) await more(Math.min(want - off, maxPageSize));
+      while (keep !== null && !rows.has(keep) && off < want + SEARCH && off < res.total && isLatest()) await more(maxPageSize);
       return { ...res, items: [...rows.values()] };
     };
     fetchAll()

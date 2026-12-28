@@ -14,6 +14,8 @@ const ROW = 58;
 
 export interface JobListHandle {
   scrollToIndex: (i: number) => void;
+  /** Takes the focus, but not from the search box: screen readers then say the chosen row. */
+  focus: () => void;
 }
 
 interface Props {
@@ -100,16 +102,27 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
 
   useImperativeHandle(ref, () => ({
     scrollToIndex: (i: number) => virtualizer.scrollToIndex(i, { align: "auto" }),
+    focus: () => {
+      if (!document.activeElement?.matches("input, textarea, select")) parentRef.current?.focus({ preventScroll: true });
+    },
   }));
 
   const virtualItems = virtualizer.getVirtualItems();
+  const chosen = virtualItems.find((v) => items[v.index]?.id === selectedId);
   const last = virtualItems[virtualItems.length - 1];
   useEffect(() => {
     if (last && last.index >= items.length - 20 && items.length < total) onEndReached();
   }, [last?.index, items.length, total, onEndReached]);
 
   return (
-    <div ref={parentRef} className="scroll-thin min-h-0 flex-1 overflow-auto" role="listbox" aria-label={t("inbox.list.aria")}>
+    <div ref={parentRef} 
+      // The chosen row shows where the focus is.
+      className="scroll-thin min-h-0 flex-1 overflow-auto focus-visible:shadow-none focus-visible:outline-none"
+      role="listbox"
+      tabIndex={0}
+      aria-label={t("inbox.list.aria")}
+      aria-activedescendant={chosen ? `job-option-${selectedId}` : undefined}
+    >
       <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {virtualItems.map((v) => {
           const j = items[v.index];
@@ -117,7 +130,10 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
           return (
             <div
               key={j.id}
+              id={`job-option-${j.id}`}
               role="option"
+              aria-setsize={total}
+              aria-posinset={v.index + 1}
               aria-selected={selected}
               data-index={v.index}
               onMouseDown={() => onSelect(j.id)}
