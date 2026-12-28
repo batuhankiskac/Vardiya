@@ -109,6 +109,21 @@ func NextWindow(p Program, now time.Time) Window {
 	return w
 }
 
+// FollowingWindow returns the stated window to come while w, the one NextWindow chose, goes on
+// without a known last day. The zero Window means there is none.
+func FollowingWindow(p Program, w Window, now time.Time) Window {
+	loc := now.Location()
+	if w.Close != "" || w.StateAt(now) != StateOpen {
+		return Window{}
+	}
+	for year := now.Year(); year <= now.Year()+1; year++ {
+		if n := Resolve(p, year, loc); n.Confidence == Verified && parseDate(n.Open, loc).After(contract.DayStart(now)) {
+			return n
+		}
+	}
+	return Window{}
+}
+
 // State places today relative to a window.
 type State string
 

@@ -66,7 +66,8 @@ func thisSeason(p Program, t Tracking, now time.Time) bool {
 }
 
 // Reminders returns the notices due at now for tracked programs:
-//   - lead: from LeadDays before the window opens until it opens, or its page has;
+//   - lead: from LeadDays before the window opens until it opens, or its page has; also for
+//     the stated one that follows a window without a known last day;
 //   - open: while the window runs (skipped once a live check saw it open,
 //     because that sends its own, more certain, notice);
 //   - close: during the last CloseWarnDays days of a running window.
@@ -88,14 +89,18 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 			est = " " + i18n.L("programs.estimated")
 		}
 		open, cl := parseDate(w.Open, now.Location()), parseDate(w.Close, now.Location())
+		coming, opens, seen := w, open, SeenOpen(it.Program, it.Tracking, now)
+		if f := FollowingWindow(it.Program, w, now); f.Open != "" {
+			coming, opens, seen = f, parseDate(f.Open, now.Location()), false // seen open is the one before
+		}
 		lead := it.Tracking.LeadDays
 		if lead <= 0 {
 			lead = DefaultLeadDays
 		}
-		if !open.IsZero() && today.Before(open) && !today.Before(open.AddDate(0, 0, -lead)) && !SeenOpen(it.Program, it.Tracking, now) {
-			days := int(open.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
+		if !opens.IsZero() && today.Before(opens) && !today.Before(opens.AddDate(0, 0, -lead)) && !seen {
+			days := int(opens.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 			out = append(out, tracker.Notice{
-				Key:   fmt.Sprintf(model.NoticeProgramLeadPrefix+"%d:%s", it.Program.ID, w.Open),
+				Key:   fmt.Sprintf(model.NoticeProgramLeadPrefix+"%d:%s", it.Program.ID, coming.Open),
 				Title: i18n.L("programs.leadTitle"),
 				Body:  i18n.LN("programs.expectedToOpenInDays", days, label, days, est),
 			})

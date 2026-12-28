@@ -138,6 +138,10 @@ func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.Calendar
 	now := time.Now()
 	for _, it := range tracked {
 		w := programs.NextWindow(it.Program, now)
+		following := programs.FollowingWindow(it.Program, w, now)
+		if following.Open != "" {
+			w = following // the one before has begun and has no last day: nothing to note
+		}
 		label := it.Program.Company + " — " + it.Program.Name
 		conf := ""
 		if w.Confidence != programs.Verified {
@@ -159,7 +163,7 @@ func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.Calendar
 				Description: desc + conf,
 			})
 		}
-		if w.StateAt(now) != programs.StateUpcoming || !programs.SeenOpen(it.Program, it.Tracking, now) { // else its page has opened early
+		if following.Open != "" || w.StateAt(now) != programs.StateUpcoming || !programs.SeenOpen(it.Program, it.Tracking, now) { // else its page has opened early
 			addDay("open", w.Open, i18n.L("svc.programOpening", label), i18n.L("svc.programWindowOpens"))
 		}
 		addDay("close", w.Close, i18n.L("tracker.ics.deadline", label), i18n.L("svc.programWindowCloses"))

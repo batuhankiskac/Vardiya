@@ -423,30 +423,28 @@ func namesPosition(text, title string) bool {
 }
 
 var (
-	// reInvitesNow is an invitation or offer in the present tense: an earlier talk named beside
-	// it does not make it one of the past.
-	reInvitesNow = regexp.MustCompile(reGivesNow.String() +
-		`| (?:would|d|want|wish)(?: also)?(?: like| love)? to (?:invite|offer|extend|meet|schedule|arrange|set up|organi[sz]e|book|hold|conduct|move|proceed|progress|continue|speak|talk|interview|discuss|see) ` +
-		`| (?:are|am|re|m) (?:\S+ )?(?:inviting|offering|arranging|scheduling) | (?:we|i)(?: (?:now|hereby|also|formally|cordially|gladly|therefore|can))? (?:invite|offer) you ` +
-		`| davet (?:ediyor|etmekte|eder(?:iz|im) )| davetlisiniz | davet etmekten \S+ duy(?:ar|uyor)| (?:sizi|mulakat\S*|gorusme\S*) (?:\S+ )?(?:bekliyor|bekleriz|beklemekte)` +
-		`| (?:davet etmek|yapmak|planlamak|gerceklestirmek|gorusmek|tanismak|duzenlemek|ayarlamak|organize etmek|ilerlemek|konusmak|sunmak|teklif etmek) (?:istiyor|ister|arzu)` +
-		`| (?:mulakat|gorusme)\S* (?:\S+ )?(?:planliyor|duzenliyor|organize ediyor|yapacagiz|gerceklestirecegiz)| teklif(?:\S* \S+)? (?:ediyor|sunuyor|ederiz|sunariz)`)
-	// reInvited may be of now or of before ("you have been invited"): the rest of the sentence tells.
-	reInvited = regexp.MustCompile(` (?:are|is|(?:have|has|ve) been) (?:\S+ )?(?:invited|selected|shortlisted) | (?:have|ve) (?:\S+ )?(?:scheduled|arranged|booked) | is (?:\S+ )?(?:scheduled|confirmed|booked) ` +
-		`| (?:please|let us|could you|can you) (?:\S+ )?(?:know|choose|pick|book|confirm|reply|tell)| davet (?:edildiniz|edilmis bulun|edilmektesiniz|etmek)| secildiniz | hak kazandiniz | planlan(?:di|mistir) `)
-	// reLooksBack are the past forms, some of which hold one of reInvitesNow.
-	reLooksBack = regexp.MustCompile(reGaveBefore.String() + `| \S+m[ea]k iste(?:mis|di)\S*| (?:were|was|had) (?:\S+ ){0,2}(?:invited|selected|shortlisted|scheduled|arranged)`)
-	rePastTime  = regexp.MustCompile(` (?:last|previous|previously|earlier|ago|yesterday|gecen|gectigimiz|dun|onceki|daha once) `)
+	// reLooksBack tells of an invitation or an interview of before.
+	reLooksBack = regexp.MustCompile(reGaveBefore.String() + `| \S+m[ea]k iste(?:mis|di)\S*| (?:were|was|had) (?:\S+ ){0,2}(?:invited|inviting|selected|shortlisted|scheduled|arranged|pleasure)` +
+		`| (?:after|since) (?:our|your|the) (?:\S+ )?(?:invitation|interview) | (?:we|i|you) (?:have |ve )?(?:met|interviewed|spoke|attended|enjoyed|offered) | thank you for (?:\S+ )?(?:attending|coming|taking|joining|interviewing|meeting) ` +
+		`| (?:last|previous|previously|earlier|ago|yesterday|gecen|gectigimiz|dun|onceki|daha once) ` +
+		`| \S+m[iu]st(?:ik|iniz|uk|unuz|i|u) | (?:gorustuk|gorusmustuk|tanistik|bulustuk|gerceklestirdik|yaptik) `)
+	// reInvitesNow is an invitation in the present tense. It has to invite: "we invited you, and
+	// would love to see you apply again" does not.
+	reInvitesNow = regexp.MustCompile(` (?:(?:would|d)(?: \S+){0,2} (?:like|love)|want|wish|pleased|delighted|happy|excited|thrilled|glad)(?: \S+)? to (?:invite|extend` +
+		`|(?:meet|schedule|arrange|set up|organi[sz]e|book|hold|conduct|move|proceed|confirm)(?: \S+){0,5} (?:interview|call|meeting|conversation)|offer you (?:an?|the) (?:\S+ ){0,4}(?:interview|position|job|role|place)) ` +
+		`| (?:are|am|re|m) (?:\S+ )?inviting | are (?:\S+ )?invited | (?:we|i)(?: \S+)? invite you ` +
+		`| davet (?:ediyor|etmekte|ed(?:er|ece[gk])iz )| davetlisiniz | davet etmekten \S+ duy(?:ar|uyor)| (?:sizi|mulakat\S*|gorusme\S*) (?:\S+ )?(?:bekliyoruz|bekleriz|beklemekteyiz)` +
+		`| (?:davet etmek|yapmak|planlamak|gerceklestirmek|gorusmek|tanismak|duzenlemek|ayarlamak|sunmak|teklif etmek) (?:istiyoruz|isteriz|arzu ed)` +
+		`| (?:mulakat|gorusme)\S* (?:\S+ )?(?:planliyoruz|duzenliyoruz)| teklif(?:\S* \S+)? (?:ediyoruz|sunuyoruz|ederiz|sunariz)`)
 )
 
-// invitesToday tells an invitation of this mail from one it looks back at. In doubt it
-// looks back: beside the refusal of a position with a similar name that decides.
+// invitesToday tells an invitation of this mail from one it looks back at, for a sentence
+// that was read as an invitation. There are too many ways to invite for a list, so only
+// words of the past count against it, and an invitation in the present beside them wins:
+// "after our call last week we would like to invite you".
 func invitesToday(sentence string) bool {
 	n := normWords(sentence)
-	if reInvitesNow.MatchString(reLooksBack.ReplaceAllString(n, " | ")) {
-		return true
-	}
-	return reInvited.MatchString(n) && !reLooksBack.MatchString(n) && !rePastTime.MatchString(n)
+	return !reLooksBack.MatchString(n) || reInvitesNow.MatchString(reLooksBack.ReplaceAllString(n, " | "))
 }
 
 // reTurns begins the second half of a sentence that reBut parted.
