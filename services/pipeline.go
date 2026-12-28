@@ -57,6 +57,11 @@ func (s *PipelineService) CountExtractable(ctx context.Context, filter model.Job
 	return len(ids), err
 }
 
+// Cancel stops the extraction that waits or runs, except the autopilot's.
+func (s *PipelineService) Cancel(ctx context.Context) error {
+	return s.pipe.Cancel(ctx)
+}
+
 // Progress returns the queue state (also pushed as EventPipelineProgress).
 func (s *PipelineService) Progress(ctx context.Context) model.PipelineProgress {
 	return s.pipe.Progress(ctx)

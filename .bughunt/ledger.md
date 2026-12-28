@@ -1140,7 +1140,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 63 | review of the round-62 diff; strengthen bullets, digest, reminders, merge undo, English UI, keyboard | 15 | 15 | 0 | 0 (2 high, about 9 medium) | 2 reviewers |
 | 64 | review of the round-63 diff; restore of an old backup, documents, interview, tracker, exports, own sources, concurrency | 13 | 13 | 0 | 0 (7 medium) | 2 reviewers |
 | 65 | review of the round-64 diff; UI journeys | 10 | 10 | 0 | 0 (6 medium) | 2 reviewers |
-| 66 | review of the round-65 diff; UI areas only read before | 8 | 8 | 0 | 0 (1 high) | reviewer A; B still running |
+| 66 | review of the round-65 diff; UI areas only read before | 12 | 12 | 0 | 0 (1 high) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1230,6 +1230,10 @@ Round 66, fixed (tests: `zz_bughunt_r66a_test.go`, `round66a.spec.ts`):
 - R66A-7 "Of course", "Tabiki", "Takip ettim", "I did every day", "with no help" are a yes.
 - R66A-8 without a provider, "Regenerate" first stores text that still waits for the autosave.
 - Also: a merge chain hands a copied deadline on at the merge (`nextDeadline`); "Europe" is no currency.
+- R66B-1 `Pipeline.Cancel`: extraction can be stopped (footer); waiting jobs get their status back, an answer under way is cut off, the autopilot's items stay (`zz_bughunt_r66b_test.go`, `round66b.spec.ts`).
+- R66B-2 `PipelineProgress.Retrying`: footer and job detail give the reason while an item waits for its next try.
+- R66B-3 "Revert" in the profile asks first. R66B-4 a source that is off is not counted as failing.
+- Open, low: two saved views may have the same name; after a restart the footer says "1 error" without the reason; a full URL as board name gives an English message.
 - Open, low: "yüz elli bin" gets no currency; without a provider "Regenerate answers" refills an answer the user emptied; in a chain, a deadline typed into the first copy stays on the middle job.
 
 Round 65, fixed (tests: `zz_bughunt_r65a_test.go`):

@@ -53,6 +53,9 @@ func (s *JobService) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		if tr, terr := s.store.GetTracking(ctx, j.ID); terr == nil {
 			j.UserDeadline = tr.DeadlineAt
 		}
+		if j.ExtractionStatus == model.ExtractionQueued {
+			j.ExtractionError = s.store.RetryError(ctx, store.QueueKey(store.KindExtract, j.ID))
+		}
 	}
 	if err == nil && j.MatchStatus == "" && s.Profile != nil {
 		// Never matched: the estimate "Bugün" suggests such a job by.

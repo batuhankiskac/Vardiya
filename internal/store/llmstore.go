@@ -345,6 +345,46 @@ func (s *Store) DeleteUnfinished(ctx context.Context, kind string) error {
 	return err
 }
 
+// StopItems removes the pending and running items of a kind, except those of the
+// priority keep, and returns their IDs.
+func (s *Store) StopItems(ctx context.Context, kind string, keep int) (ids []int64, err error) {
+	rows, err := s.db.QueryContext(ctx, `DELETE FROM job_queue WHERE state IN ('pending','running') AND kind = ? AND priority <> ? RETURNING id`, kind, keep)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return ids, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// ItemExists reports whether a queue item is still there.
+func (s *Store) ItemExists(ctx context.Context, id int64) (ok bool, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM job_queue WHERE id = ?)`, id).Scan(&ok)
+	return ok, err
+}
+
+// QueueWaits says how many unfinished items of a kind have a priority other than keep,
+// how many wait for another try after an error, and the latest of these errors.
+func (s *Store) QueueWaits(ctx context.Context, kind string, keep int) (stoppable, retrying int, lastErr string, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE priority <> ?2), COUNT(*) FILTER (WHERE state = 'pending' AND last_error <> ''),
+		COALESCE((SELECT last_error FROM job_queue WHERE kind = ?1 AND state = 'pending' AND last_error <> '' ORDER BY updated_at DESC, id DESC LIMIT 1), '')
+		FROM job_queue WHERE kind = ?1 AND state IN ('pending','running')`, kind, keep).Scan(&stoppable, &retrying, &lastErr)
+	return
+}
+
+// RetryError is the error of an item that waits for another try, "" when it does not.
+func (s *Store) RetryError(ctx context.Context, key string) string {
+	var e string
+	_ = s.db.QueryRowContext(ctx, `SELECT last_error FROM job_queue WHERE key = ? AND state = 'pending'`, key).Scan(&e)
+	return e
+}
+
 // DeletePending removes the waiting item with this key, if any.
 func (s *Store) DeletePending(ctx context.Context, kind, key string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM job_queue WHERE state = 'pending' AND kind = ? AND key = ?`, kind, key)

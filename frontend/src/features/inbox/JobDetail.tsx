@@ -124,7 +124,11 @@ function ExtractionPanel({ job, onChanged, onEdited }: { job: model.Job; onChang
       )}
       {!done && job.extractionStatus !== "failed" && !error && (
         <p className="mt-2 text-[13px] text-muted">
-          {job.extractionStatus === "queued" ? t("inbox.extraction.queued") : t("inbox.extraction.notYet")}
+          {job.extractionStatus !== "queued"
+            ? t("inbox.extraction.notYet")
+            : job.extractionError
+              ? t("inbox.extraction.retrying", { error: job.extractionError })
+              : t("inbox.extraction.queued")}
         </p>
       )}
       {done && (

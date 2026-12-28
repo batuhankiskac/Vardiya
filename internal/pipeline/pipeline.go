@@ -46,12 +46,17 @@ type Pipeline struct {
 	last model.PipelineProgress
 	cur  map[int64]string // queue id -> job title being processed
 	errs string
+	// running holds the cancel functions by queue ID; stops counts Cancel calls. queueing
+	// keeps an item from being queued between the two halves of a Cancel.
+	running  map[int64]context.CancelFunc
+	stops    int
+	queueing sync.Mutex
 }
 
 // New builds a pipeline.
 func New(st *store.Store, m *llm.Manager) *Pipeline {
 	return &Pipeline{Store: st, LLM: m, Workers: 4, Now: time.Now, RetryDelay: 30 * time.Second,
-		wake: make(chan struct{}, 1), cur: map[int64]string{}, Emit: func(model.PipelineProgress) {}}
+		wake: make(chan struct{}, 1), cur: map[int64]string{}, running: map[int64]context.CancelFunc{}, Emit: func(model.PipelineProgress) {}}
 }
 
 // Start resumes interrupted work and launches the workers. It returns
@@ -122,9 +127,26 @@ func (p *Pipeline) worker(ctx context.Context) {
 
 func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 	p.publish(ctx)
-	err := p.handle(ctx, it)
+	one, cancel := context.WithCancel(ctx)
+	defer cancel()
+	p.mu.Lock()
+	p.running[it.ID] = cancel
+	p.mu.Unlock()
+	defer func() {
+		p.mu.Lock()
+		delete(p.running, it.ID)
+		p.mu.Unlock()
+	}()
+	if ok, err := p.Store.ItemExists(ctx, it.ID); err == nil && !ok {
+		return // stopped just after it was claimed
+	}
+	err := p.handle(one, it)
 	if ctx.Err() != nil {
 		return // shutting down: the item stays "running" and is resumed on next start
+	}
+	if one.Err() != nil {
+		p.publish(ctx) // stopped by the user: the item is gone
+		return
 	}
 	bg := context.WithoutCancel(ctx)
 	if err == nil {
@@ -293,20 +315,59 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 		_ = p.Store.PurgeFailed(ctx, store.KindExtract)
 	}
 	n := 0
-	for _, id := range ids {
+	p.mu.Lock()
+	stops := p.stops
+	p.mu.Unlock()
+	add := func(id int64) (more bool, err error) {
+		p.queueing.Lock()
+		defer p.queueing.Unlock()
+		p.mu.Lock()
+		stopped := p.stops != stops
+		p.mu.Unlock()
+		if stopped && priority != store.PriorityAutopilot {
+			return false, nil
+		}
 		payload, _ := json.Marshal(extractPayload{JobID: id})
 		ok, err := p.Store.Enqueue(ctx, store.KindExtract, store.QueueKey(store.KindExtract, id), string(payload), priority)
-		if err != nil {
-			return n, err
-		}
-		if ok {
+		if err == nil && ok {
 			n++
 			_ = p.Store.MarkExtractionQueued(ctx, id, store.QueueKey(store.KindExtract, id))
+		}
+		return err == nil, err
+	}
+	for _, id := range ids {
+		if more, err := add(id); err != nil {
+			return n, err
+		} else if !more {
+			break // the user stopped it while the list was still being queued
 		}
 	}
 	p.publish(ctx)
 	p.kick()
 	return n, nil
+}
+
+// Cancel stops the extraction the user or the auto-extract toggle queued: calls under
+// way are cut off, waiting jobs go back to the status they had. What the autopilot
+// queued stays, it has its own budget and switch.
+func (p *Pipeline) Cancel(ctx context.Context) error {
+	p.queueing.Lock()
+	defer p.queueing.Unlock()
+	ids, err := p.Store.StopItems(ctx, store.KindExtract, store.PriorityAutopilot)
+	if err != nil {
+		return err
+	}
+	p.mu.Lock()
+	p.stops++
+	for _, id := range ids {
+		if stop := p.running[id]; stop != nil {
+			stop()
+		}
+	}
+	p.mu.Unlock()
+	_, err = p.Store.ReleaseQueuedJobs(ctx)
+	p.publish(ctx)
+	return err
 }
 
 // EnqueueFiltered queues extraction for every job matching f (max limit).
@@ -341,8 +402,14 @@ func (p *Pipeline) Progress(ctx context.Context) model.PipelineProgress {
 	}
 	pr := model.PipelineProgress{Pending: pend, Running: run, Done: done, Failed: failed,
 		Total: pend + run + done + failed, Active: pend+run > 0}
+	stoppable, retrying, waitErr, err := p.Store.QueueWaits(ctx, store.KindExtract, store.PriorityAutopilot)
+	if err == nil {
+		pr.Stoppable, pr.Retrying = stoppable, retrying
+	}
 	p.mu.Lock()
-	pr.LastError = p.errs
+	if pr.LastError = p.errs; retrying > 0 {
+		pr.LastError = waitErr
+	}
 	for _, t := range p.cur {
 		pr.Current = t
 		break

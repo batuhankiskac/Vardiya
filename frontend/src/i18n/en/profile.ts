@@ -244,6 +244,7 @@ export default {
     broken: "(broken)",
     missing: "(missing)",
     saved: "Saved. Match results may be out of date: re-match from the Inbox if needed.",
+    confirmRevert: "You have unsaved changes. If you revert, what you typed will be lost. Continue?",
     confirmExample: "You have unsaved changes. If you load the example, what you typed will be lost. Continue?",
     confirmOverwrite: "The profile file was changed elsewhere after this form was opened. Saving loses those changes. To see the file as it is now, cancel and press \"Revert\".",
     overwrite: "Save anyway",

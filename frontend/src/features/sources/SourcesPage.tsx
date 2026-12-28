@@ -95,7 +95,7 @@ export function SourcesPage({ progress, active }: Props) {
   const running = progress.running;
   const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
   const totalJobs = rows.reduce((n, r) => n + r.jobCount, 0);
-  const failing = rows.filter((r) => r.lastError).length;
+  const failing = rows.filter((r) => r.lastError && !r.company.disabled).length;
   const groups: { kind: string; title: string; hint: string; rows: model.SourceStatus[] }[] = [
     { kind: "platform", title: t("sources.groups.platform.title"), hint: t("sources.groups.platform.hint"), rows: [] },
     { kind: "aggregator", title: t("sources.groups.aggregator.title"), hint: t("sources.groups.aggregator.hint"), rows: [] },

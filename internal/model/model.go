@@ -627,6 +627,10 @@ type PipelineProgress struct {
 	Total     int    `json:"total"`  // pending + running + done + failed
 	LastError string `json:"lastError"`
 	Current   string `json:"current"` // title of the job being processed
+	// Retrying counts items that failed and wait for another try; LastError is theirs then.
+	Retrying int `json:"retrying"`
+	// Stoppable counts pending and running items Cancel removes (not the autopilot's).
+	Stoppable int `json:"stoppable"`
 }
 
 // Match status values stored in jobs.match_status.

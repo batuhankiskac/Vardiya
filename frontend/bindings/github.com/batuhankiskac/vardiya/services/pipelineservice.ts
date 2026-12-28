@@ -32,6 +32,13 @@ export function AutoExtract(): $CancellablePromise<boolean> {
 }
 
 /**
+ * Cancel stops the extraction that waits or runs, except the autopilot's.
+ */
+export function Cancel(): $CancellablePromise<void> {
+    return $Call.ByID(1955342280);
+}
+
+/**
  * CountExtractable says how many jobs of the filter an "Ayrıştır" would queue
  * (for the confirmation text), capped at contract.MaxJobBatch.
  */

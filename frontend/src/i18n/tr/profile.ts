@@ -242,6 +242,7 @@ export default {
     broken: "(bozuk)",
     missing: "(eksik)",
     saved: "Kaydedildi. Eşleşme sonuçları gerekirse eski sayılır: Gelen Kutusu'ndan yeniden eşleştir.",
+    confirmRevert: "Kaydedilmemiş değişiklikler var. Geri alırsan yazdıkların kaybolur. Devam edilsin mi?",
     confirmExample: "Kaydedilmemiş değişiklikler var. Örneği yüklersen yazdıkların kaybolur. Devam edilsin mi?",
     confirmOverwrite: "Profil dosyası, bu form açıldıktan sonra başka bir yerde değişti. Kaydedersen oradaki değişiklikler kaybolur. Dosyadaki hâli görmek için vazgeçip \"Geri al\" düğmesine bas.",
     overwrite: "Yine de kaydet",

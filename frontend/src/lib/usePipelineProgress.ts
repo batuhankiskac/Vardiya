@@ -12,6 +12,8 @@ const idle: model.PipelineProgress = {
   total: 0,
   lastError: "",
   current: "",
+  retrying: 0,
+  stoppable: 0,
 };
 
 /** Live state of the extraction queue ("pipeline:progress" event). */

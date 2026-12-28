@@ -316,6 +316,7 @@ export default {
     reextract: "Extract again",
     extract: "Extract",
     queued: "Queued, ready in a moment.",
+    retrying: "The last try failed, it will be tried again soon: {error}",
     notYet: "This job has not been extracted yet: skills, requirements and a summary will show up here.",
     skillsRequired: "Skills asked for",
     skillsNice: "Nice-to-have skills",

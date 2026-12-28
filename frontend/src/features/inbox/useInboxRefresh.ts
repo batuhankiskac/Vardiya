@@ -71,8 +71,9 @@ export function useInboxRefresh({ reload, refreshKey, active, progress, pipeline
 
   // Extraction results change badges, role categories and details: refetch
   // the list (and the open detail) as items finish and when the queue drains.
-  const finished = pipeline.done + pipeline.failed;
-  const lastFinished = useRef(0);
+  // So do a stop and a failed try that waits for the next one.
+  const finished = `${pipeline.done + pipeline.failed} ${pipeline.active} ${pipeline.retrying}`;
+  const lastFinished = useRef("0 false 0");
   useEffect(() => {
     if (finished === lastFinished.current) return;
     lastFinished.current = finished;

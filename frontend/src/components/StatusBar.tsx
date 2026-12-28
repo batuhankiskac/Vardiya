@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, Loader2, Sparkles } from "lucide-react";
-import type { model } from "../lib/api";
+import { PipelineService, type model } from "../lib/api";
+import { errText } from "../lib/errors";
+import { toast } from "../lib/toast";
 import { useT } from "../i18n";
 
 interface Props {
@@ -39,6 +41,16 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
           <span>{t("components.status.extracting", { done: finished, total: pipeline.total })}</span>
           {pipeline.failed > 0 && <span className="text-danger">{t("components.status.errors", { count: pipeline.failed })}</span>}
           {pipeline.current && <span className="max-w-[320px] truncate text-subtle">{pipeline.current}</span>}
+          {pipeline.stoppable > 0 && (
+            <button
+              type="button"
+              className="shrink-0 cursor-default rounded-sm px-1 font-semibold text-lacivert hover:underline"
+              onClick={() => PipelineService.Cancel().catch((e) => toast(errText(e), "error"))}
+              aria-label={t("components.status.stopExtractAria")}
+            >
+              {t("components.status.stop")}
+            </button>
+          )}
         </span>
       ) : (
         showDone && (
@@ -60,10 +72,10 @@ export function StatusBar({ fetch, pipeline, matching }: Props) {
         </span>
       )}
       {!fetch.running && !pipeline.active && !matching.active && !showDone && <span className="text-subtle">{t("components.status.ready")}</span>}
-      {pipeline.lastError && pipeline.failed > 0 && (
+      {pipeline.lastError && (pipeline.failed > 0 || pipeline.retrying > 0) && (
         <span className="flex min-w-0 items-center gap-1 text-danger" title={pipeline.lastError}>
           <AlertCircle size={11} className="shrink-0" />
-          <span className="truncate">{pipeline.lastError}</span>
+          <span className="truncate">{pipeline.retrying > 0 ? t("components.status.retrying", { error: pipeline.lastError }) : pipeline.lastError}</span>
         </span>
       )}
     </footer>

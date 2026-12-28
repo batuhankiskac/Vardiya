@@ -265,6 +265,7 @@ test("control: an analysis of the main profile that ends after a switch does not
       await page.getByLabel("Telefon", { exact: true }).fill("+90 555 999 88 77");
       await expect(page.locator("select").filter({ hasText: "Ana profil" }).filter({ visible: true })).toBeDisabled();
       await page.getByRole("button", { name: "Geri al" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Geri al" }).click();
       await expect(page.getByLabel("Telefon", { exact: true })).toHaveValue("+90 555 000 00 01");
       expect(yaml(data)).toBe(before);
     } finally {

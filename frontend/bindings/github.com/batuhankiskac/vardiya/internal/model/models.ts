@@ -823,6 +823,16 @@ export interface PipelineProgress {
      * title of the job being processed
      */
     "current": string;
+
+    /**
+     * Retrying counts items that failed and wait for another try; LastError is theirs then.
+     */
+    "retrying": number;
+
+    /**
+     * Stoppable counts pending and running items Cancel removes (not the autopilot's).
+     */
+    "stoppable": number;
 }
 
 /**

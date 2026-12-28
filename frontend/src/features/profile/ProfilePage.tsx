@@ -321,7 +321,13 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       .finally(() => setBusy(false));
   };
 
-  const revert = () => ProfileService.Get().then(adopt).then(() => setMsg(loadError ? "" : t("profile.page.reverted")));
+  const revert = async () => {
+    if (!(await confirmAction(t("profile.page.confirmRevert"), t("profile.page.revert")))) return;
+    ProfileService.Get()
+      .then(adopt)
+      .then(() => setMsg(loadError ? "" : t("profile.page.reverted")))
+      .catch((e) => setMsg(errText(e)));
+  };
 
   const loadExample = async () => {
     if (dirty && !(await confirmAction(t("profile.page.confirmExample"), t("common.continue")))) return;

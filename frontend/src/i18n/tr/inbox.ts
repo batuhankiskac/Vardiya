@@ -314,6 +314,7 @@ export default {
     reextract: "Yeniden ayrıştır",
     extract: "Ayrıştır",
     queued: "Sırada, birazdan hazır olur.",
+    retrying: "Son deneme olmadı, birazdan yeniden denenecek: {error}",
     notYet: "Bu ilan henüz ayrıştırılmadı: yetenekler, koşullar ve özet burada görünecek.",
     skillsRequired: "Aranan yetenekler",
     skillsNice: "Artı olacak yetenekler",
