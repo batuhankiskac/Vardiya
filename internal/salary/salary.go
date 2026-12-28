@@ -194,6 +194,8 @@ var (
 	reMore   = regexp.MustCompile(`^\W*(?:kadar\s+|oraninda\s+)?(?:fazla|ust|uzeri|zam|art)`)
 	// "%10'u kadar prim" is no pay.
 	reShareOf = regexp.MustCompile(`^\s*(?:(?:kadar|tutarinda)\s+(?:yemek|yol|harcirah|ek )|(?:kadar\s+|tutarinda\s+)?(?:prim|ikramiye|bonus|harcirah|(?:yemek|yol|ek) (?:yardim|ucret|para|odeme|gelir|destek)))`)
+	// "%30'u yemek ücreti dahil": the allowance only stands beside the pay.
+	reBeside = regexp.MustCompile(`^\s*(?:(?:yemek|yol|ek) \w+|harcirah)\s*(?:\+|(?:dahil|haric|ayrica|karsilan)\w*)`)
 )
 
 // partOf reads a share of the minimum wage. 0 is one it cannot read; partly is false when
@@ -207,7 +209,7 @@ func partOf(f string) (factor float64, partly bool) {
 			}
 			return f[m[2*i]:m[2*i+1]]
 		}
-		if reShareOf.MatchString(f[m[1]:]) {
+		if rest := f[m[1]:]; reShareOf.MatchString(rest) && !reBeside.MatchString(rest) {
 			return 0, true
 		}
 		if pct := at(1); pct != "" {

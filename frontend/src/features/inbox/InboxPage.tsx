@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { JobService, SavedSearchService, model, type profile } from "../../lib/api";
 import { FilterPanel } from "./FilterPanel";
 import { JobList, type JobListHandle } from "./JobList";
@@ -36,6 +36,7 @@ interface Props {
   viewRequest: { filter: model.JobFilter; id: number | null } | null;
   /** The saved view currently applied, to offer "update" when the filter drifts. */
   activeView: model.SavedSearch | null;
+  onViewDrift: (drifted: boolean) => void;
   /** A job to jump to (command palette); a new object per request. */
   focusJob: { id: number; title: string; userState: model.UserState } | null;
   onViewSaved: (v: model.SavedSearch) => void;
@@ -45,7 +46,7 @@ interface Props {
   refreshKey: number;
 }
 
-export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, profile: userProfile, viewRequest, activeView, focusJob, onViewSaved, onPrepare, refreshKey }: Props) {
+export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, profile: userProfile, viewRequest, activeView, onViewDrift, focusJob, onViewSaved, onPrepare, refreshKey }: Props) {
   const t = useT();
   // Chip labels are translated, so they are computed at render time (not memoised) to follow a language switch.
   const levelChips = levelChipsFor(userProfile);
@@ -148,6 +149,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const askPool = fit && noFilters && jobs.total === 0 && !jobs.loading;
   const poolHasJobs = usePoolHasJobs(askPool);
   const viewDrifted = activeView !== null && !sameFilter(filter, activeView.filter);
+  useEffect(() => onViewDrift(viewDrifted), [viewDrifted, onViewDrift]);
 
   const updateView = () => {
     if (!activeView) return;

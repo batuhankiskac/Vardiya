@@ -219,8 +219,8 @@ func (s *Store) UpdateSavedSearchFilter(ctx context.Context, id int64, f model.J
 }
 
 // MarkSavedSearchViewed resets the "new" badge of a saved search. A view with a lowest
-// score also keeps which jobs were in it: one that was collected before gets its score,
-// and enters the view, later.
+// score also keeps which jobs had it, in the view or not (hidden, offline): one that was
+// collected before gets its score, and enters the view, later.
 func (s *Store) MarkSavedSearchViewed(ctx context.Context, id int64) error {
 	var raw string
 	if err := s.db.QueryRowContext(ctx, `SELECT filter FROM saved_searches WHERE id = ?`, id).Scan(&raw); err != nil {
@@ -229,9 +229,8 @@ func (s *Store) MarkSavedSearchViewed(ctx context.Context, id int64) error {
 	ids, args := `''`, []any{model.FormatTime(time.Now())}
 	var f model.JobFilter
 	if json.Unmarshal([]byte(raw), &f) == nil && f.MinScore > 0 {
-		where, wargs := buildWhere(s.withHome(NormalizeFilter(f)), dimNone)
-		ids = `(SELECT json_group_array(j.id) FROM jobs j WHERE ` + where + `)`
-		args = append(args, wargs...)
+		ids = `(SELECT json_group_array(j.id) FROM jobs j WHERE ` + minScoreWhere + `)`
+		args = append(args, f.MinScore, f.MinScore)
 	}
 	return s.execOne(ctx, `UPDATE saved_searches SET last_viewed_at = ?, last_viewed_id = (SELECT COALESCE(MAX(id), 0) FROM jobs), viewed_ids = `+ids+` WHERE id = ?`, append(args, id)...)
 }

@@ -354,7 +354,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		where = append(where, "j.seniority IN ("+strings.Join(ph, ",")+")")
 	}
 	if f.MinScore > 0 {
-		where = append(where, "(j.match_status = 'ranked' AND j.match_score >= ? OR "+localFitExpr+" >= ?)")
+		where = append(where, minScoreWhere)
 		args = append(args, f.MinScore, f.MinScore)
 	}
 	if f.HideFilteredOut {
@@ -384,6 +384,9 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 
 // cityByUser: the user corrected the city, which then stands for the posting's text.
 const cityByUser = `(j.city <> '' AND j.field_src LIKE '%"city":"` + SrcUser + `"%')`
+
+// minScoreWhere keeps the jobs with a lowest score, given twice.
+const minScoreWhere = `(j.match_status = 'ranked' AND j.match_score >= ? OR ` + localFitExpr + ` >= ?)`
 
 // localFitExpr is the approximate fit of a job no provider scored, else 0.
 const localFitExpr = `(CASE WHEN j.match_status = 'prefiltered' AND json_valid(j.match_reasons) THEN COALESCE(json_extract(j.match_reasons, '$.local'), 0) ELSE 0 END)`

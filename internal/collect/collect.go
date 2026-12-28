@@ -316,6 +316,12 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	if err != nil {
 		return len(res.Jobs), 0, err
 	}
+	apart := map[string]bool{}
+	if keySlug != co.Slug {
+		if apart, err = c.store.CopiesApart(ctx, co.ATS, co.Slug, keySlug); err != nil {
+			return len(res.Jobs), 0, err
+		}
+	}
 	tracked, err := c.store.TrackedSourceIDs(ctx, co.ATS, co.Slug)
 	if err != nil {
 		return 0, 0, err
@@ -329,7 +335,7 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 			continue
 		}
 		j := Normalize(co, r)
-		if keySlug != co.Slug && !co.ATS.IsFeed() {
+		if keySlug != co.Slug && !co.ATS.IsFeed() && !apart[r.SourceID] {
 			j.CanonicalKey = CanonicalKey(keySlug, j.Title, j.City)
 		}
 		if !tracked[r.SourceID] && len(co.Countries) > 0 && !inCountries(co.Countries, j) {

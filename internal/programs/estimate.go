@@ -125,9 +125,10 @@ func FollowingWindow(p Program, w Window, now time.Time) Window {
 }
 
 // FollowingSeen reports whether a live check saw the season of f, the FollowingWindow of w,
-// open early. A page open since w began says nothing about it.
+// open early: in the last 30 days before it. ChangedAt may be the first look at a page open
+// since w began, so an earlier one says nothing; a reminder too many beats one too few.
 func FollowingSeen(w, f Window, t Tracking, now time.Time) bool {
-	from := parseDate(f.Open, now.Location()).AddDate(0, 0, -60)
+	from := parseDate(f.Open, now.Location()).AddDate(0, 0, -30)
 	if o := parseDate(w.Open, now.Location()).AddDate(0, 0, 14); o.After(from) {
 		from = o
 	}

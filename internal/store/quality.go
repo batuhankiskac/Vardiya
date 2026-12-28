@@ -55,7 +55,8 @@ const (
 func (s *Store) QualityJobRows(ctx context.Context) ([]QualityJobRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.title, j.company, j.company_slug, j.city,
 		j.url, j.apply_url, substr(j.description_text, 1, ?), `+freshPosted+`,
-		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), `+freshDeadline+`), j.last_seen_at, j.closed, j.user_state = 'hidden',
+		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), `+freshDeadline+`),
+		max(j.last_seen_at, COALESCE((SELECT MAX(d.last_seen_at) `+onlineCopy+`), '')), j.closed, j.user_state = 'hidden',
 		CASE WHEN EXISTS (SELECT 1 FROM job_merges m JOIN job_sources s ON s.job_id = m.job_id WHERE m.into_id = j.id AND s.active = 1)
 			THEN '' ELSE COALESCE(c.last_success_at, '') END
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug

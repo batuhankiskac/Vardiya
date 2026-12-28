@@ -131,12 +131,13 @@ export default function App() {
   const [appVersion, setAppVersion] = useState<string | null>(null);
 
   const [activeViewId, setActiveViewId] = useState<number | null>(null);
+  const [viewDrifted, setViewDrifted] = useState(false); // the list shows something else than the view
   const [viewRequest, setViewRequest] = useState<{ filter: model.JobFilter; id: number | null } | null>(null);
   const [focusJob, setFocusJob] = useState<{ id: number; title: string; userState: model.UserState } | null>(null);
 
   // Counts move when a fetch, extraction or scoring run ends.
   const tick = `${progress.running}${progress.finishedAt}${pipeline.active}${pipeline.done}`;
-  const { views, refresh: refreshViews } = useSavedSearches(activeViewId, screen === "inbox", `${tick}${matching.active}`);
+  const { views, refresh: refreshViews } = useSavedSearches(activeViewId, screen === "inbox" && !viewDrifted, `${tick}${matching.active}`);
   const activeView = views.find((v) => v.id === activeViewId) ?? null;
 
   // The app always lands on "Bugün"; show the wizard on a fresh setup.
@@ -168,7 +169,7 @@ export default function App() {
       setViewRequest({ filter: v.filter, id: v.id });
       SavedSearchService.MarkViewed(v.id)
         .catch(() => {})
-        .then(refreshViews);
+        .then(() => refreshViews());
     },
     [go, refreshViews],
   );
@@ -411,6 +412,7 @@ export default function App() {
             profile={userProfile}
             viewRequest={viewRequest}
             activeView={activeView}
+            onViewDrift={setViewDrifted}
             focusJob={focusJob}
             onPrepare={(id) => {
               setPackageJobId(id);

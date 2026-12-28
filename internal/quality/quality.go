@@ -98,6 +98,11 @@ func stale(j Job, now time.Time) (Flag, bool) {
 			return Flag{Code: CodeStale, Detail: i18n.L("quality.stale.unseen")}, true
 		}
 	}
+	// A source that is removed, off or failing never says that a posting is gone.
+	if seen := model.ParseTime(j.LastSeenAt); !j.Closed && j.PostedAt == "" && j.Source != "" && model.ATS(j.Source) != model.ATSManual &&
+		!seen.IsZero() && now.Sub(seen) > StaleAfter && !StillOpen(j.DeadlineAt, now) {
+		return Flag{Code: CodeStale, Detail: i18n.L("quality.stale.lost", int(now.Sub(seen).Hours()/24))}, true
+	}
 	return Flag{}, false
 }
 

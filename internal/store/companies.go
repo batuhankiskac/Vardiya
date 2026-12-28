@@ -136,6 +136,26 @@ func (s *Store) KeySlug(ctx context.Context, c model.Company) (string, error) {
 	return slug, err
 }
 
+// CopiesApart returns the source ids that both sources of one board brought as a job of
+// their own, before KeySlug. The user may have worked with either, so they stay two.
+func (s *Store) CopiesApart(ctx context.Context, source model.ATS, slug, keySlug string) (map[string]bool, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT a.source_id FROM job_sources a JOIN job_sources b ON b.source = a.source AND b.company_slug = ? AND b.source_id = a.source_id
+		WHERE a.source = ? AND a.company_slug = ? AND a.job_id <> b.job_id`, keySlug, string(source), slug)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 // Validators returns the HTTP validators saved from the last successful fetch.
 func (s *Store) Validators(ctx context.Context, slug string) (etag, lastModified string, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT etag, last_modified FROM companies WHERE slug = ?`, slug).Scan(&etag, &lastModified)
@@ -168,12 +188,17 @@ func (s *Store) RecordFetch(ctx context.Context, slug string, r FetchRecord) err
 	return err
 }
 
+// ofSource is the jobs of source c. One that two sources of a board share (KeySlug) has the
+// slug of the first only.
+const ofSource = `(SELECT o.id FROM jobs o WHERE o.company_slug = c.slug
+	UNION SELECT s.job_id FROM job_sources s WHERE s.source = c.ats AND s.company_slug = c.slug AND (c.user_added = 1 OR c.countries <> ''))`
+
 // SourceStatuses returns one row per enabled company with job counts.
 func (s *Store) SourceStatuses(ctx context.Context) ([]model.SourceStatus, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT `+companyCols+`, c.last_fetch_at, c.last_success_at, c.last_error, c.last_duration_ms,
-			(SELECT COUNT(*) FROM jobs j WHERE j.company_slug = c.slug AND j.closed = 0),
-			(SELECT COUNT(*) FROM jobs j WHERE j.company_slug = c.slug AND j.closed = 1)
+			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 0 AND j.id IN `+ofSource+`),
+			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 1 AND j.id IN `+ofSource+`)
 		FROM companies c WHERE c.enabled = 1 ORDER BY c.name COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
@@ -242,7 +267,7 @@ func (s *Store) AddUserCompany(ctx context.Context, c model.Company) error {
 }
 
 // RemoveUserCompany deletes a user-added company (its jobs are kept but the
-// postings stop being refreshed; they expire like any unseen job).
+// postings stop being refreshed; the quality scan marks them as old in time).
 func (s *Store) RemoveUserCompany(ctx context.Context, slug string) error {
 	r, err := s.db.ExecContext(ctx, `DELETE FROM companies WHERE slug = ? AND user_added = 1`, slug)
 	if err != nil {

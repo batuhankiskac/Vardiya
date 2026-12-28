@@ -171,6 +171,11 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 			return cfg, i18n.NewError("svc.addressChangedEnterKey")
 		}
 	}
+	if prevErr == nil && strings.TrimSpace(apiKey) != "" {
+		// A background call between the two writes below must not take the old key to the
+		// new address: it gets this instance, which is the old one of both.
+		_, _ = s.llm.Provider(ctx, cfg.ID)
+	}
 	if err := s.store.SaveProvider(ctx, cfg); err != nil {
 		return cfg, err
 	}
