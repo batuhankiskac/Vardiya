@@ -542,7 +542,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		dup := false
 		for _, x := range cur.Languages {
-			if sameName(x.Language, lang.Language) || LanguageName(x.Language, "en") == LanguageName(lang.Language, "en") {
+			_, has, ok := SpokenLanguage(x.Language)
+			_, found, _ := SpokenLanguage(lang.Language)
+			if sameName(x.Language, lang.Language) || ok && has == found {
 				dup = true
 			}
 		}

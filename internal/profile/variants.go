@@ -138,6 +138,12 @@ func writeAtomic(path string, data []byte) error {
 	return nil
 }
 
+// HasVariant reports whether the file of a variant is there. One that cannot be read counts.
+func (f File) HasVariant(slug string) bool {
+	_, err := os.Stat(f.variantPath(slug))
+	return !errors.Is(err, os.ErrNotExist)
+}
+
 func fileExists(path string) bool {
 	st, err := fsx.Lstat(path)
 	if err == nil && st.Mode()&os.ModeSymlink != 0 {

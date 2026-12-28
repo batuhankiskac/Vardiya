@@ -183,7 +183,7 @@ func NewNormalizer(extra ...[]string) *Normalizer {
 		n.add(g)
 	}
 	for _, g := range languageGroups {
-		n.add(g)
+		n.add(slices.Concat(g, textnorm.LanguageNames(g[0], "tr"), textnorm.LanguageNames(g[0], "en")))
 		n.language[n.groupOf[spellKey(g[0])]] = true
 	}
 	for _, g := range extra {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { AlertCircle, BookmarkCheck, BookmarkPlus, ExternalLink, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { InsightsService, insights } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -133,6 +133,8 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   const t = useT();
   const [saved, setSaved] = useState<insights.Plan[]>([]);
   const [current, setCurrent] = useState<insights.Plan | null>(null);
+  const shown = useRef(current);
+  shown.current = current;
   const [busy, setBusy] = useState(false);
   const [generating, setGenerating] = useState("");
   const [error, setError] = useState("");
@@ -164,7 +166,8 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
       setError("");
       InsightsService.GeneratePlan(skill, demand, force)
         .then((p) => {
-          if (p && isLatest()) stillOpen() ? setCurrent(p) : setReady(p);
+          // The open one may be the old version of this plan.
+          if (p && isLatest()) stillOpen() || shown.current?.skillKey === p.skillKey ? setCurrent(p) : setReady(p);
           loadSaved();
         })
         .catch((e) => isLatest() && setError(errText(e)))

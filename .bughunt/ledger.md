@@ -1145,6 +1145,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 68 | review of the round-67 diff; little covered areas | 14 | 14 | 0 | 0 (1 high, 7 medium) | 2 reviewers |
 | 69 | review of the round-68 diff; failures, restore, time, exports | 15 | 15 | 0 | 0 (2 high, 8 medium) | 2 reviewers |
 | 70 | review of the round-69 diff; little covered areas | 14 | 14 | 0 | 0 (2 high, 7 medium) | 2 reviewers, chaos test |
+| 71 | review of the round-70 diff; variants, first start, restore | 11 | 11 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1226,6 +1227,20 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 71, fixed (tests: `zz_bughunt_r71a_test.go`, `zz_bughunt_r71b_test.go`, `zz_bughunt_r71c_test.go`, `round71a.spec.ts`, `round71b.spec.ts`):
+- R71A-1 (high, from R70B-2) `Relocalize` filled one map under two `sync.Once`: concurrent first reads could end the process. Each table has its own `sync.OnceValue`.
+- R71A-2/7 (high, from R70A-1) `verbBy`: with two verbs asked, each must be the user's own by its clause ("I wrote it, my colleague maintained it"); more past forms.
+- R71A-3 (from R70A-4) `SpeaksAt` compares also languages the filter does not know, part by part; joined by "or" one is enough.
+- R71A-4 (from R70A-3) a finished degree with an unknown name gives "unknown", never "not eligible".
+- R71A-5 a plan made again replaces its old version on the screen.
+- R71A-6 (from R70B-3) a preparation made from a merged copy's one remembers it (`doc.From`); deleting it deletes both. Preparations saved before this version have no `From`.
+- R71A-8 CV import and skill groups use the language aliases of `textnorm`.
+- R71B-1 `DraftInput`: a run in the background does not replace text being typed in "Edit fields"; a half chosen deadline stays too (that part has no test).
+- R71B-2 a CV regenerated while the variant is switched keeps the answers of its own variant.
+- R71B-3 a package of a deleted variant says so when its answers differ from the active profile; they are not replaced.
+- Open, low: `Relocalize` leaves the date format inside "deadline passed"; keyword "English or Korean C1" is shown as a gap (also before); about 13 ms per saved view with 8,000 jobs.
+- Not tested: mail import and reply mails driven in the UI, variant switch with open dialogs, autopilot while jobs are merged in the UI.
 
 Round 70, fixed (tests: `zz_bughunt_r70a_test.go`, `zz_bughunt_r70b_test.go`, `zz_bughunt_r70c_test.go`, `relocalize_test.go`, `round70b.spec.ts`):
 - R70A-1 `oneOfTwo`: irregular verbs come from a table (`irregular`), not from first letters; short verbs match with a verb ending; "and my colleague ..." is no yes to both.

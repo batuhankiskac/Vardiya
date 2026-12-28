@@ -273,12 +273,17 @@ var (
 	// ending is a Turkish ending or a plural; "script" is none, so "JavaScript" does not name Java.
 	ending = regexp.MustCompile(`^(['’].*|s|([yns]?[aeiu]|l[ae]r|[dt][ae]|n?[iu]n)\pL{0,4})?$`)
 	// verbEnding follows a short verb: "yaz-dım", "fix-ed", "run-ning".
-	verbEnding = regexp.MustCompile(`^(\pL?(ed|ing)|d|s|es|[dt][iu]\pL{0,3}|[iu]yor\pL*)?$`)
-	otherDid   = regexp.MustCompile(`\b(and|ve|while) (my|our|the|his|her|their|a|another) (\pL+ )?(colleagues?|team|boss|managers?|friends?|supervisors?|others?|coworkers?|staff|lead|chief)\b|\b(and|ve|while) (he|she|they|someone|somebody|others|(arkadas|meslektas)\pL*|(mudur|patron|sef)(um|im|umuz|imiz)|ekibim\pL*|ekip|baskasi|baskalari|digerleri|onlar)\b`)
-	article    = regexp.MustCompile(`^(a|an|the|bir)$`)
-	askedOf    = regexp.MustCompile(`([dt][iu]n([iu]z)?|[iu]yor(sun(uz)?)?)$`)      // "hazırladınız"
-	notWord    = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
-	noDoubt    = regexp.MustCompile(`\b(no problem|not only|with no \pL+|hic (\pL+ )?\pL+m[ae]d[ae]n)\b`)
+	verbEnding = regexp.MustCompile(`^(\pL?(ed|ing)|d|s|es|[dt][iu]\pL{0,3}|[iu]yor\pL*|[iu]p|m[iu]st?[iu]\pL*|[aeiu]?r(d[iu])?[mk]|[aeiu]r[iu][mz])?$`)
+	// clause ends where another person may take over: "I wrote it, my colleague maintained it".
+	byOther = regexp.MustCompile(`\bby (my|our|the|a|an|another|his|her|their)\b`)
+	clause  = regexp.MustCompile(`[,.;:!?"()]|\b(?:and|ve|while|when|where|whereas|because|then)\b`)
+	// ownVerb is a Turkish verb of the speaker, or one that leans on the next ("yazıp").
+	ownVerb  = regexp.MustCompile(`(?:m|k|uz|iz|[iu]p|[ae]r[ae]k)$`)
+	otherDid = regexp.MustCompile(`\b(and|ve|while) (my|our|the|his|her|their|a|another) (\pL+ )?(colleagues?|team|boss|managers?|friends?|supervisors?|others?|coworkers?|staff|lead|chief)\b|\b(and|ve|while) (he|she|they|someone|somebody|others|(arkadas|meslektas)\pL*|(mudur|patron|sef)(um|im|umuz|imiz)|ekibim\pL*|ekip|baskasi|baskalari|digerleri|onlar)\b`)
+	article  = regexp.MustCompile(`^(a|an|the|bir)$`)
+	askedOf  = regexp.MustCompile(`([dt][iu]n([iu]z)?|[iu]yor(sun(uz)?)?)$`)      // "hazırladınız"
+	notWord  = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
+	noDoubt  = regexp.MustCompile(`\b(no problem|not only|with no \pL+|hic (\pL+ )?\pL+m[ae]d[ae]n)\b`)
 	// ownFigure is a figure or an amount in the user's own words.
 	ownFigure = regexp.MustCompile(`\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dozens?|half|less|fewer|more|` +
 		`iki|uc|dort|bes|alti|yedi|sekiz|dokuz|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bin|yarim|yari\pL*|(daha|az) (az|cok|fazla))\b|\bon (bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|kisi|kadar)`)
@@ -301,7 +306,52 @@ var (
 var irregular = map[string]string{"write": "wrote", "lead": "led", "teach": "taught", "run": "ran", "sell": "sold", "buy": "bought",
 	"make": "made", "keep": "kept", "hold": "held", "draw": "drew", "drive": "drove", "speak": "spoke", "give": "gave", "take": "took",
 	"find": "found", "choose": "chose", "do": "did", "get": "got", "grow": "grew", "meet": "met", "send": "sent", "bring": "brought",
-	"tell": "told", "feed": "fed", "see": "saw", "oversee": "oversaw", "begin": "began", "undertake": "undertook", "pay": "paid", "lay": "laid"}
+	"tell": "told", "feed": "fed", "see": "saw", "oversee": "oversaw", "begin": "began", "undertake": "undertook", "pay": "paid", "lay": "laid",
+	"win": "won", "rewrite": "rewrote", "understand": "understood", "break": "broke", "lose": "lost", "think": "thought", "fly": "flew", "wear": "wore",
+	"rise": "rose", "shoot": "shot", "sit": "sat", "stand": "stood", "catch": "caught", "fight": "fought", "seek": "sought", "sing": "sang", "eat": "ate"}
+
+// verbBy tells who did the verb w of a question ("write", "yazdınız") by the folded
+// answer: 0 it is not there, 1 the user, 2 somebody else or nobody named. In an English
+// clause nothing but the speaker and a few adverbs stand before a verb of the user.
+func verbBy(w, answer string) int {
+	turkish := askedOf.MatchString(w)
+	w = askedOf.ReplaceAllString(w, "")
+	is := func(s string) bool {
+		if irregular[w] == s {
+			return true
+		}
+		r := []rune(w)
+		short := string(r[:max(len(r)-1, 1)])
+		if len(r) > 4 && strings.HasPrefix(s, short) { // "build", "built"
+			return true
+		}
+		if rest, ok := strings.CutPrefix(s, w); ok && (len(r) == 4 || verbEnding.MatchString(rest)) {
+			return true
+		}
+		rest, ok := strings.CutPrefix(s, short)
+		return ok && !turkish && (r[len(r)-1] == 'y' && strings.HasPrefix(rest, "ie") || r[len(r)-1] == 'e' && rest == "ing")
+	}
+	by := 0
+	for _, c := range clause.Split(answer, -1) {
+		user, passive := true, byOther.MatchString(c)
+		for _, s := range strings.Fields(c) {
+			switch {
+			case is(s):
+				if turkish && ownVerb.MatchString(s) || !turkish && user && !passive {
+					return 1
+				}
+				by = 2
+			case s == "i" || s == "we" || s == "i've" || s == "we've" || s == "i’ve" || s == "we’ve":
+				user = true
+			case !ownAdverb.MatchString(s):
+				user = false
+			}
+		}
+	}
+	return by
+}
+
+var ownAdverb = regexp.MustCompile(`^(yes|yep|yeah|sure|correct|of|course|also|both|always|often|usually|regularly|later|even|too|have|had|did|do|to|used|\pL+ly)$`)
 
 // confirms reports a plain yes in the folded answer a to the question q. A verb is one
 // when it is that of the question: "kullandınız mı?", "kullandım", but not "unuttum".
@@ -372,6 +422,14 @@ func oneOfTwo(q, a string) bool {
 		next := i + 1
 		if article.MatchString(textnorm.Fold(words[next])) && next+1 < len(words) {
 			next++
+		}
+		if next == i+1 && !name(i-1) && !name(next) && (askedOf.MatchString(textnorm.Fold(words[i-1])) && askedOf.MatchString(textnorm.Fold(words[next])) ||
+			i > 1 && textnorm.Fold(words[i-2]) == "you") { // two verbs: "did you write and maintain", "yazdınız ve düzenlediniz mi"
+			l, r := verbBy(textnorm.Fold(words[i-1]), a), verbBy(textnorm.Fold(words[next]), a)
+			if l != r || l == 2 || justOne.MatchString(noDoubt.ReplaceAllString(a, "")) {
+				return true
+			}
+			continue
 		}
 		left, right := names(i-1), names(next)
 		for k := i - 2; k > 0 && name(i-1) && name(k); k-- {

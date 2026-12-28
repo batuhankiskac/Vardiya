@@ -286,6 +286,9 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	}
 	v.FolderPath = e.folder(j)
 	v.Notices = notices(a, v.Stale, j.UserState.IsApplied())
+	if a.Status != StatusApplied && !j.UserState.IsApplied() && e.orphaned(p, j, a) {
+		v.Notices = append(v.Notices, i18n.L("apply.variantDeleted", a.ProfileVariant))
+	}
 	v.Warnings = append(v.Warnings, v.Notices...)
 	if n := toTranslate(p, a.Lang); n > 0 {
 		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L(i18n.KeyLangName(a.Lang))))
@@ -400,6 +403,19 @@ func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model
 		}
 	}
 	return p, j, a, err
+}
+
+// orphaned reports a package whose variant was deleted while answers the bank or the profile
+// gave it differ from those of the active profile. They are told, not replaced: the active
+// profile may ask for another pay.
+func (e *Engine) orphaned(p *profile.Profile, j model.Job, a Application) bool {
+	if e.DataDir == "" || sameVariant(a.ProfileVariant, e.variant()) || sameVariant(a.ProfileVariant, "") {
+		return false
+	}
+	if (profile.File{Path: filepath.Join(e.DataDir, profile.FileName)}).HasVariant(a.ProfileVariant) {
+		return false
+	}
+	return mustJSON(refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)) != mustJSON(a.Answers)
 }
 
 func sameVariant(a, b string) bool {
@@ -691,7 +707,7 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	defer e.mu.Unlock()
 	// The model call takes minutes. Reload, and replace only the regenerated
 	// section, so edits made meanwhile survive and a deleted package stays deleted.
-	gen, from := a, j.DescriptionText
+	gen, from, wrote := a, j.DescriptionText, p
 	if p, j, a, err = e.load(ctx, jobID); err != nil {
 		return nil, err
 	}
@@ -708,7 +724,10 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		a.Letter.ProfileVersion = cmp.Or(a.Letter.ProfileVersion, a.ProfileVersion)
 		written(partCV)
 		a.Selection, a.Bullets, a.ProfileVersion = gen.Selection, gen.Bullets, gen.ProfileVersion
-		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)
+		if sameVariant(variant, e.variant()) {
+			wrote = p
+		} // else the user switched meanwhile: the answers are those of the variant the CV is from
+		a.Answers = refreshAnswers(e.fallbackAnswers(wrote, j, a.Lang), a.Answers)
 	case "letter":
 		a.Letter = gen.Letter
 		written(partLetter)

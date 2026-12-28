@@ -22,13 +22,15 @@ const (
 // Person is the part of the profile eligibility needs. Zero fields mean
 // "not known" and never exclude.
 type Person struct {
-	ClassYear int     // 1-7 while a student, 0 = unknown
-	Student   bool    // currently enrolled (ClassYear is meaningful)
-	Postgrad  bool    // the current education is a master's or doctorate
-	Graduated bool    // the latest education ended
-	GPA       float64 // normalized to a 4.0 scale, 0 = unknown
-	Field     string  // field of study of the current/latest education
-	Also      *Person // the same person in another study under way (double major)
+	ClassYear int  // 1-7 while a student, 0 = unknown
+	Student   bool // currently enrolled (ClassYear is meaningful)
+	Postgrad  bool // the current education is a master's or doctorate
+	Graduated bool // the latest education ended
+	// UnknownDegree: something ended whose degree has a name the app does not know.
+	UnknownDegree bool
+	GPA           float64 // normalized to a 4.0 scale, 0 = unknown
+	Field         string  // field of study of the current/latest education
+	Also          *Person // the same person in another study under way (double major)
 }
 
 // Eligibility is the verdict with the human-readable reasons behind it.
@@ -61,6 +63,12 @@ func checkOne(p Program, who Person) Eligibility {
 	case who.Student && who.ClassYear > 0 && len(p.Classes) > 0:
 		if !containsInt(p.Classes, who.ClassYear) {
 			no = append(no, i18n.L("programs.yearTheProgramIsOpen", who.ClassYear, joinInts(p.Classes)))
+		}
+	case who.UnknownDegree && (len(p.Classes) > 0 || p.NewGradOK):
+		if !p.NewGradOK {
+			no = append(no, i18n.L("programs.elig.noGrads"))
+		} else {
+			unk = append(unk, i18n.L("programs.elig.unknownDegree"))
 		}
 	case who.Graduated && (len(p.Classes) > 0 || p.NewGradOK):
 		if !p.NewGradOK {
@@ -135,12 +143,16 @@ func PersonFrom(pr *profile.Profile, now time.Time) Person {
 	}
 	var who Person
 	studies := profile.Studies(pr, now)
-	if g, ok := profile.Graduate(pr, now); ok {
+	g, sure, ok := profile.Graduate(pr, now)
+	if ok {
 		studies = append(studies, g)
 	}
 	for i := len(studies) - 1; i >= 0; i-- {
 		also := who
 		who = personIn(studies[i], now)
+		if ok && i == len(studies)-1 && who.Graduated && !sure {
+			who.Graduated, who.UnknownDegree = false, true
+		}
 		if i < len(studies)-1 {
 			who.Also = &also
 		}

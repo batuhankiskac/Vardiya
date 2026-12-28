@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { JobService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
@@ -32,7 +32,8 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
     return Number(y) < 1900 ? { y: "", m: "", d: "" } : { y, m, d };
   };
   const [parts, setParts] = useState(() => parse(value));
-  useEffect(() => setParts(parse(value)), [value]);
+  // A date the user has half chosen stays when the stored one changes behind it.
+  useEffect(() => setParts((p) => ([p.y, p.m, p.d].filter(Boolean).length % 3 ? p : parse(value))), [value]);
 
   const thisYear = new Date().getFullYear();
   const storedYear = Number(parts.y) || thisYear;
@@ -96,6 +97,37 @@ function Row({ manual, label, children }: { manual: boolean; label: string; chil
 }
 
 /**
+ * Text that is saved on blur or Enter. What the user types stays while a run in the
+ * background changes the stored value; an untouched field follows it.
+ */
+function DraftInput({ value, placeholder, onSave }: { value: string; placeholder?: string; onSave: (v: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current) setDraft(null);
+    sent.current = false;
+  }, [value]);
+  const commit = () => {
+    if (draft === null || sent.current) return;
+    if (draft.trim() === value) return setDraft(null);
+    sent.current = true;
+    onSave(draft);
+  };
+  return (
+    <Input
+      value={draft ?? value}
+      placeholder={placeholder}
+      onChange={(e) => {
+        sent.current = false;
+        setDraft(e.target.value);
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
+  );
+}
+
+/**
  * Hand edit of extracted fields (SetUserField). A value saved here is pinned:
  * extraction and board refreshes never overwrite it, and the matcher's hard
  * filters use it.
@@ -112,7 +144,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
   };
 
   const text = (field: string, value: string, placeholder?: string) => (
-    <Input key={field + value} defaultValue={value} placeholder={placeholder} onBlur={(e) => e.target.value.trim() !== value && save(field, e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()} />
+    <DraftInput key={`${job.id} ${field}`} value={value} placeholder={placeholder} onSave={(v) => void save(field, v)} />
   );
 
   return (
@@ -150,7 +182,7 @@ export function FieldsEditor({ job, onChanged }: Props) {
           <SettledSelect aria-label={t("inbox.fields.role")} value={job.roleCategory} onCommit={(v) => save("role_category", v)} options={opts(roleLabels, t("inbox.fields.unknown"))} />
         </Row>
         <Row manual={src.deadline === "user"} label={t("inbox.fields.deadline")}>
-          <DateSelect value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}${endOfDaySuffix}` : "")} />
+          <DateSelect key={job.id} value={job.deadlineAt.slice(0, 10)} onChange={(v) => save("deadline", v ? `${v}${endOfDaySuffix}` : "")} />
         </Row>
         {/* Student-style requirements only appear when the posting actually states them. */}
         {(!!req.classYears || src.class_years === "user") && (

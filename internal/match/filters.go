@@ -599,21 +599,37 @@ var levelPatterns = func() []*regexp.Regexp {
 // posting asks for ("Fluent English, basic German"). It reads them as the filter does, but
 // allows no level less: this is said about the user. A level the profile leaves open counts.
 func SpeaksAt(p *profile.Profile, term string) bool {
-	if len(langsIn(term)) > 0 {
-		v, _ := languagesFit(p, model.Job{Requirements: model.Requirements{Languages: []string{term}}}, 1)
-		return v != fail
-	}
-	need := levelRank(levelSpan.ReplaceAllString(textnorm.Fold(term), "$1"))
-	for _, l := range p.Languages {
-		if r := profile.LanguageRank(l.Level); r > 0 && r < need && slices.ContainsFunc(strings.Fields(textnorm.Key(term)), func(w string) bool {
+	f := levelSpan.ReplaceAllString(textnorm.Fold(term), "$1")
+	parts, known, own := langAnd.Split(f, -1), []string{}, false
+	for _, part := range parts {
+		in, others := len(langsIn(part)) > 0, false
+		for _, w := range strings.Fields(textnorm.Key(part)) {
 			_, asked, ok := textnorm.SpokenLanguage(w)
-			_, has, _ := textnorm.SpokenLanguage(l.Language)
-			return ok && asked == has
-		}) {
-			return false
+			if !ok || langKeys[w] != "" || in && langAlt.MatchString(part) { // "English or Korean": one is enough
+				continue
+			}
+			// A language the filter does not know.
+			others, own = true, true
+			need := levelRank(part)
+			for _, l := range p.Languages {
+				_, has, _ := textnorm.SpokenLanguage(l.Language)
+				if r := profile.LanguageRank(l.Level); has == asked && r > 0 && r < need {
+					return false
+				}
+			}
+		}
+		if in || !others {
+			known = append(known, part)
 		}
 	}
-	return true
+	if own {
+		f = strings.Join(known, ", ")
+	}
+	if len(langsIn(f)) == 0 {
+		return true
+	}
+	v, _ := languagesFit(p, model.Job{Requirements: model.Requirements{Languages: []string{f}}}, 1)
+	return v != fail
 }
 
 func levelRank(f string) int {
