@@ -2,6 +2,7 @@ package programs
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
@@ -31,8 +32,27 @@ func openedSince(t Tracking, from time.Time) bool {
 	return at.IsZero() || !at.Before(from)
 }
 
+// SeenOpen reports whether a live check saw the season of p open that is on or next
+// at now. The page may have opened well before the usual date.
+func SeenOpen(p Program, t Tracking, now time.Time) bool {
+	from := now.AddDate(0, -6, 0)
+	if open := parseDate(NextWindow(p, now).Open, now.Location()); !open.IsZero() {
+		if from = open.AddDate(0, -6, 0); from.After(now.AddDate(0, 0, -60)) {
+			from = now.AddDate(0, 0, -60)
+		}
+	}
+	if !openedSince(t, from) {
+		return false
+	}
+	at := model.ParseTime(t.ChangedAt)
+	return at.IsZero() || !slices.ContainsFunc(p.Windows, func(w Window) bool {
+		c := parseDate(w.Close, now.Location())
+		return w.Confidence == Verified && !c.IsZero() && at.Before(c.AddDate(0, 0, 1)) && contract.DayStart(now).After(c)
+	})
+}
+
 // Reminders returns the notices due at now for tracked programs:
-//   - lead: from LeadDays before the window opens until it opens;
+//   - lead: from LeadDays before the window opens until it opens, or its page has;
 //   - open: while the window runs (skipped once a live check saw it open,
 //     because that sends its own, more certain, notice);
 //   - close: during the last CloseWarnDays days of a running window.
@@ -58,7 +78,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 		if lead <= 0 {
 			lead = DefaultLeadDays
 		}
-		if !open.IsZero() && today.Before(open) && !today.Before(open.AddDate(0, 0, -lead)) {
+		if !open.IsZero() && today.Before(open) && !today.Before(open.AddDate(0, 0, -lead)) && !SeenOpen(it.Program, it.Tracking, now) {
 			days := int(open.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 			out = append(out, tracker.Notice{
 				Key:   fmt.Sprintf(model.NoticeProgramLeadPrefix+"%d:%s", it.Program.ID, w.Open),

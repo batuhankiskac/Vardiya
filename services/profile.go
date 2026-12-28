@@ -292,7 +292,7 @@ func (s *ProfileService) ApplyImport(ctx context.Context, accepted []profile.Imp
 	if err != nil {
 		return SaveResult{}, err
 	}
-	next, err := profile.ApplyImport(cur, accepted)
+	next, err := profile.ApplyImport(cur, profile.StillFits(cur, accepted))
 	if err != nil {
 		return SaveResult{}, err
 	}

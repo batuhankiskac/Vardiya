@@ -147,10 +147,15 @@ export function CvStep({ draft, read: readText, found, setBeforeNext, onProvider
     return () => onBusy(false);
   }, [busy, onBusy]);
 
-  // "Continue" reads a pasted CV first; "Skip this step" goes past it.
+  // "Continue" stores a provider that was typed or tried, and reads a pasted CV first;
+  // "Skip this step" goes past both.
+  const unsavedProvider = useRef<(() => Promise<boolean>) | null>(null);
   useEffect(() => {
-    if (phase !== "idle" || !hasRoute || text.trim().length < MIN_CV_CHARS || text === readText.current) return;
+    if (phase !== "idle") return;
+    const read = hasRoute && text.trim().length >= MIN_CV_CHARS && text !== readText.current;
     setBeforeNext(async () => {
+      if (unsavedProvider.current && !(await unsavedProvider.current())) return false;
+      if (!read) return true;
       void analyse(text);
       return false;
     });
@@ -199,6 +204,7 @@ export function CvStep({ draft, read: readText, found, setBeforeNext, onProvider
             </p>
           )}
           <ProviderSetup
+            unsaved={unsavedProvider}
             onChanged={(ok) => {
               onProviderChanged();
               setShowSetup(!ok);

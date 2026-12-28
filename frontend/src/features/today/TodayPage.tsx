@@ -25,7 +25,7 @@ const WINDOW_DAYS = 30;
 
 interface ProgramItem {
   v: ProgramView;
-  kind: "closing" | "opening" | "opens-soon";
+  kind: "closing" | "open" | "opening" | "opens-soon";
   days: number;
 }
 
@@ -40,7 +40,7 @@ function upcomingPrograms(list: ProgramView[]): ProgramItem[] {
     if (v.state === programState.Open && close !== null && close >= 0 && close <= WINDOW_DAYS && tracked) {
       out.push({ v, kind: "closing", days: close });
     } else if (v.state === programState.Upcoming && open !== null && open >= 0 && open <= WINDOW_DAYS) {
-      out.push({ v, kind: tracked ? "opening" : "opens-soon", days: open });
+      out.push({ v, kind: v.openNow ? "open" : tracked ? "opening" : "opens-soon", days: v.openNow ? 0 : open });
     }
   }
   return out.sort((a, b) => a.days - b.days);
@@ -568,7 +568,7 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
             {progs.map(({ v, kind, days }) => (
               <div key={v.program.id} className={cn(rowClass, "text-[13px]")}>
                 <span className={cn("text-right", kind === "closing" ? "font-semibold text-warning" : "text-ink")}>
-                  {programWhen(t, days, kind === "closing")}
+                  {kind === "open" ? t("programs.status.open") : programWhen(t, days, kind === "closing")}
                 </span>
                 <span className="flex min-w-0 gap-x-3 truncate">
                   <span className="font-semibold">{v.program.name}</span>

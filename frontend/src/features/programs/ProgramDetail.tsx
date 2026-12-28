@@ -11,7 +11,6 @@ import { formatDate } from "../../lib/format";
 import { dragStyle, isMac, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
 import { openExternal } from "../../lib/openExternal";
-import { programStatus } from "../../lib/vocab.generated";
 import { fmtDecimal, useT } from "../../i18n";
 import { DateSelect } from "../tracker/DateFields";
 import { ProgramsService, typeLabel, type ProgramView } from "./api";
@@ -30,6 +29,10 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
   const shownYear = it.window.year || new Date().getFullYear();
   const year = Number((open || close).slice(0, 4)) || shownYear;
 
+  // An estimate may come from a date the user stored for another year, by mistake too.
+  const stored = (p.windows ?? []).filter((w) => w.source === "user").map((w) => w.year);
+  const clearYear = it.window.confidence === "verified" ? shownYear : stored.length ? Math.max(...stored) : 0;
+
   useEffect(() => setLead(String(it.tracking.leadDays || 14)), [it.program.id, it.tracking.leadDays]);
   useEffect(() => {
     setOpen(it.window.confidence === "verified" ? it.window.open : "");
@@ -38,6 +41,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
 
   // Dates moved to another year replace the shown window instead of adding one.
   const saveWindow = async () => {
+    if (!open && !close) return ProgramsService.SetWindow(p.id, clearYear, "", "");
     await ProgramsService.SetWindow(p.id, year, open, close);
     if (it.window.confidence === "verified" && year !== shownYear) await ProgramsService.SetWindow(p.id, shownYear, "", "");
   };
@@ -104,8 +108,8 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
               <DateSelect key={`close-${p.id}`} value={close} onChange={setClose} label={t("programs.detail.deadline")} />
             </div>
             <div className="mt-1.5 flex gap-2">
-              <Button size="sm" variant="outline" disabled={busy || (!open && !close && it.window.confidence !== "verified")} onClick={() => run(saveWindow, t("programs.detail.dateSaved"))}>
-                {open || close ? t("programs.detail.saveDate", { year }) : t("programs.detail.clearDate", { year })}
+              <Button size="sm" variant="outline" disabled={busy || (!open && !close && !clearYear)} onClick={() => run(saveWindow, t("programs.detail.dateSaved"))}>
+                {open || close ? t("programs.detail.saveDate", { year }) : t("programs.detail.clearDate", { year: clearYear || year })}
               </Button>
             </div>
           </section>
@@ -167,7 +171,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
                   </Button>
                 </div>
                 {it.tracking.checkedAt && <p className="text-[12px] text-muted">{t("programs.detail.lastCheck", { date: formatDate(it.tracking.checkedAt) })}</p>}
-                {it.tracking.status === programStatus.Open && it.tracking.applyUrl && (
+                {it.openNow && it.tracking.applyUrl && (
                   <Button size="sm" variant="primary" onClick={() => openExternal(it.tracking.applyUrl)}>
                     <ExternalLink size={12} /> {t("programs.detail.apply")}
                   </Button>

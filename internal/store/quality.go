@@ -290,7 +290,8 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		return i18n.NewError("store.thisJobHasAnApplication")
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM jobs WHERE id = ? AND TRIM(COALESCE(notes, '')) <> '')
-		+ (SELECT COUNT(*) FROM job_tracking WHERE job_id = ? AND next_action || next_action_at || contact || deadline_at <> '')`, dupID, dupID).Scan(&n); err != nil {
+		+ (SELECT COUNT(*) FROM job_tracking WHERE job_id = ? AND next_action || next_action_at || contact || deadline_at <> '')
+		+ (SELECT COUNT(*) FROM company_notes WHERE company_slug = '`+jobKey+`' || ?)`, dupID, dupID, dupID).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {

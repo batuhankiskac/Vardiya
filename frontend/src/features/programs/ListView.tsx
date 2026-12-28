@@ -4,11 +4,11 @@ import { Badge } from "../../components/ui/badge";
 import { t, useT } from "../../i18n";
 import { typeLabel, type ProgramView } from "./api";
 import { daysUntil, rangeLabel } from "./dates";
-import { programState, programStatus } from "../../lib/vocab.generated";
+import { programState } from "../../lib/vocab.generated";
 
 export function StatusBadge({ it }: { it: ProgramView }) {
   const t = useT();
-  if (it.tracking.status === programStatus.Open) return <Badge tone="success">{t("programs.status.open")}</Badge>;
+  if (it.openNow) return <Badge tone="success">{t("programs.status.open")}</Badge>;
   if (it.state === programState.Open) return <Badge tone="warning">{t("programs.status.maybeStarted")}</Badge>;
   if (it.state === programState.Upcoming) {
     const d = daysUntil(it.window.open);

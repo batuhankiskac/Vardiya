@@ -98,6 +98,9 @@ const unknownIn = PlaceUnknown + ":"
 // inCountry starts the token of a wanted place that is a whole country ("country:DE").
 const inCountry = "country:"
 
+// placeText is all a posting says of its cities; one the user corrected stands alone.
+const placeText = `CASE WHEN j.field_src LIKE '%"city":"` + SrcUser + `"%' THEN j.city ELSE j.city || ' ' || j.location_text END`
+
 // inPart starts the token of one that is a part of a country ("part:scotland").
 const inPart = "part:"
 
@@ -200,7 +203,7 @@ func (s *Store) withHome(f model.JobFilter) model.JobFilter {
 			if cc := contract.WholeCountry(p, f.HomeCountry); cc != "" {
 				places = append(places, inCountry+cc)
 			}
-			if part := contract.PartOf(p); part != "" {
+			for _, part := range contract.PartsOf(p) {
 				places = append(places, inPart+part)
 			}
 			countries = append(countries, unknownIn+contract.PlaceCountry(p, f.HomeCountry))
@@ -307,12 +310,12 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 			}
 			if part, ok := strings.CutPrefix(p, inPart); ok { // as contract.InPart
 				cc, in, out := contract.PartCities(part)
-				c := "(j.city <> '' AND (j.country IN ('', ?) AND vardiya_names(j.city, ?) OR j.country = ? AND NOT vardiya_names(j.city, ?)))"
+				c := "(j.city <> '' AND (j.country IN ('', ?) AND vardiya_names(j.city, ?) OR j.country = ? AND (NOT vardiya_names(j.city, ?) OR vardiya_names(" + placeText + ", ?))))"
 				if !slices.Contains(f.Places, PlaceRemote) {
 					c = "(j.remote <> 'remote' AND " + c + ")"
 				}
 				ors = append(ors, c)
-				args = append(args, cc, strings.Join(in, "|"), cc, strings.Join(out, "|"))
+				args = append(args, cc, strings.Join(in, "|"), cc, strings.Join(out, "|"), strings.Join(in, "|"))
 				continue
 			}
 			if cc, one := strings.CutPrefix(p, unknownIn); one || p == PlaceUnknown {
@@ -332,7 +335,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 			// Folded whole words, as in match.checkLocation: "Istanbul" finds
 			// "İstanbul" and "Van" does not find "Vancouver". A city the user
 			// corrected counts instead of the posting's own text.
-			ors = append(ors, "vardiya_names(CASE WHEN j.field_src LIKE '%\"city\":\""+SrcUser+"\"%' THEN j.city ELSE j.city || ' ' || j.location_text END, ?)")
+			ors = append(ors, "vardiya_names("+placeText+", ?)")
 			args = append(args, strings.Join(names, "|"))
 		}
 		where = append(where, "("+strings.Join(ors, " OR ")+")")

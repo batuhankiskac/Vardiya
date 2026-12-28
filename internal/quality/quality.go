@@ -228,6 +228,10 @@ var (
 	feeList = regexp.MustCompile(`^,\s*((\S+\s+){0,3}(ucret|bedel|masraf|depozito|odeme|teminat)|(sirket|firma|kurum|isveren|tarafi))`)
 )
 
+// sentenceEnd finds the sign that ends a sentence, not one before a closing quote:
+// "kayıt ücreti yatırın!" diyen kişiler.
+var sentenceEnd = regexp.MustCompile(`^(?:[^.!?\n]|[.!?]+["'”’»] ?\p{L})*([.!?\n])`)
+
 // ordersFee: the sentence tells the reader to pay, and does not quote who does.
 func ordersFee(line string) bool {
 	for _, m := range feeOrder.FindAllStringIndex(line, -1) {
@@ -276,8 +280,8 @@ func asks(re *regexp.Regexp, text string) bool {
 			feeWePay.MatchString(text[start:loc[1]]) && !feeBut.MatchString(before) || feeWeCover.MatchString(clause) ||
 			feeState.MatchString(clause) || feeStateBefore.MatchString(before))
 		line := text[loc[0]:]
-		if i := strings.IndexAny(line, ".!?\n"); i >= 0 {
-			line = line[:i]
+		if m := sentenceEnd.FindStringSubmatchIndex(line); m != nil {
+			line = line[:m[2]]
 		}
 		if feeFraud.MatchString(line) && !ordersFee(line) && !(feePayUp.MatchString(own) && !feeOthers.MatchString(before)) || feeAskFrom.MatchString(before) && feeAskNone.MatchString(line) && !feeVerb.MatchString(line) && !dutyPay.MatchString(line) {
 			continue

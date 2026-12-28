@@ -1136,6 +1136,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 59 | review of the round-58 diff; model handling, extension and learning plans; inbox at scale and duplicates | 24 | 24 | 0 | 0 (2 high, about 15 medium) | 3 reviewers |
 | 60 | review of the first round-59 diff; autopilot, notices, backup, statistics | 14 | 14 | 0 | 0 (4 high, about 8 medium) | 2 reviewers |
 | 61 | review of the diffs of rounds 59-60; settings, providers, profile editor, company card, salary scope | 19 | 19 | 0 | 0 (4 high, about 9 medium) | 2 reviewers |
+| 62 | review of the round-61 diff; variants, CV import, translate, programmes, digest, autopilot settings, calendar | 16 | 16 | 0 | 0 | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1217,6 +1218,24 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 62, fixed (tests: `zz_bughunt_r62a_test.go`, `zz_bughunt_r62b_test.go`, `zz_bughunt_r62c_test.go`, `round62a.spec.ts`, `round62b.spec.ts`):
+- R62A-1 `ParseClassYears`: years or "all" named after a "tercihen" clause, or beside a dropped "hariç" clause, exclude nobody.
+- R62A-2 `PartsOf`/`InPart`: several parts, "(hibrit)", and further cities in the location text; the same rule in filter, SQL and insights.
+- R62A-3 wizard: "Continue" stores a provider that was tested or typed; "Skip" does not.
+- R62A-4 `MergeJobs` refuses when the duplicate has notes on its own.
+- R62A-5 another posting at a direct address becomes a job of its own; a known wall or a job in use still tells.
+- R62A-6 `EmployerKey`: the user's own (declarative) feeds do not hide the employer.
+- R62A-7 `CountryNamed` knows all countries in Turkish and English.
+- R62A-8 a fee sentence inside quotes is read to its end.
+- R62B-1 `StillFits`: a CV review left open neither overwrites what was typed since, nor adds an entry twice, nor fails on a deleted one.
+- R62B-2 `LabelEdit.Missing`: a translation written since the proposal stays.
+- R62B-3 the autopilot switch stores only itself.
+- R62B-4/5 `SeenOpen`: last season's "open" is not shown as open; a page that opened early sends no lead reminder and Today says it is open.
+- R62B-6 "(tahmini)" in the calendar title of estimated dates.
+- R62B-7 dates stored for a wrong year can be deleted.
+- R62B-8 the year in a posting's title does not break the link to its programme; "Başlangıç: {date}".
+- Open, low: "İskoçya" wanted and a small town stored without a country is excluded; "Kendi telefonuyla günlük 1.500 TL kazanç" is flagged; the import does not name the changes it left out.
 
 Round 61, fixed (tests: `zz_bughunt_r61{,a,b}_test.go`, `round61{a,b}.spec.ts`):
 - R61A-1 class years: all that follows "tercihen" is dropped, not only its part; years beside a group left out still count.

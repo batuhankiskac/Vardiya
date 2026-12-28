@@ -10,6 +10,9 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 )
 
 var (
@@ -405,57 +408,78 @@ var partNames = map[string]string{
 
 // CountryNamed returns the ISO-2 code of a country written out in Turkish or
 // English, or "".
-func CountryNamed(name string) string { return countryNames[textnorm.Key(name)] }
+func CountryNamed(name string) string {
+	k := textnorm.Key(name)
+	return cmp.Or(countryNames[k], writtenCountries()[k])
+}
+
+// writtenCountries are the names of all countries in both languages. They are not in
+// countryNames, which reads the texts of postings: "Jordan" and "Chad" are people too.
+var writtenCountries = sync.OnceValue(func() map[string]string {
+	m := map[string]string{"holland": "NL", "slovakya": "SK"}
+	for _, names := range []display.Namer{display.Regions(language.Turkish), display.Regions(language.English)} {
+		for a := 'A'; a <= 'Z'; a++ {
+			for b := 'A'; b <= 'Z'; b++ {
+				cc := string([]rune{a, b})
+				if r, err := language.ParseRegion(cc); err == nil && r.IsCountry() && r.String() == cc {
+					if k := textnorm.Key(names.Name(r)); k != "" && m[k] == "" {
+						m[k] = cc
+					}
+				}
+			}
+		}
+	}
+	return m
+})
 
 // placeKey is the key of a wanted place in countryNames.
 func placeKey(c string) string {
 	return strings.TrimPrefix(strings.TrimSuffix(textnorm.Key(c), " geneli"), "tum ")
 }
 
-// PartOf returns the part of a country a wanted place stands for ("İskoçya",
-// "Scotland, UK"), or "". With a city before it the city is wanted.
-func PartOf(c string) string {
-	name := ""
-	for i, p := range strings.FieldsFunc(c, func(r rune) bool { return strings.ContainsRune(",/()|;", r) }) {
+// PartsOf returns the parts of a country a wanted place stands for ("İskoçya",
+// "Scotland, UK", "Scotland / Wales"). With a city before it the city is wanted.
+func PartsOf(c string) []string {
+	var parts []string
+	for _, p := range strings.FieldsFunc(c, func(r rune) bool { return strings.ContainsRune(",/()|;", r) }) {
 		k := placeKey(p)
-		if k == "" {
-			continue
-		}
 		k = cmp.Or(partNames[k], k)
-		if _, ok := countryParts[k]; ok && (i == 0 || k == name) {
-			name = k
-		} else if countryNames[k] == "" {
-			return ""
+		if _, ok := countryParts[k]; ok {
+			parts = append(parts, k)
+		} else if len(parts) == 0 && k != "" && countryNames[k] == "" && ClassifyRemote("", p, "") == model.RemoteUnknown {
+			return nil
 		}
 	}
-	return name
+	return parts
 }
 
-// PartCities returns the country of a part (see PartOf), its larger cities and
+// PartCities returns the country of a part (see PartsOf), its larger cities and
 // those known to lie elsewhere in that country.
 func PartCities(part string) (country string, in, out []string) {
 	p := countryParts[part]
 	return p.country, p.in, p.out
 }
 
-// InPart reports a city known to be in a part of a country, and one that may be.
-func InPart(part, city, country string) (sure, maybe bool) {
+// InPart reports a posting known to be in a part of a country, and one that may be.
+// place is all it says of its cities: "London / Glasgow, UK" is in Scotland too.
+func InPart(part, city, place, country string) (sure, maybe bool) {
 	p, ok := countryParts[part]
 	if !ok || city == "" || country != "" && country != p.country {
 		return false, false
 	}
-	named := func(cities []string) bool {
-		return slices.ContainsFunc(cities, func(c string) bool { return strings.Contains(" "+textnorm.Key(city)+" ", " "+c+" ") })
+	named := func(text string, cities []string) bool {
+		text = " " + textnorm.Key(text) + " "
+		return slices.ContainsFunc(cities, func(c string) bool { return strings.Contains(text, " "+c+" ") })
 	}
-	sure = named(p.in)
-	return sure, sure || country != "" && !named(p.out)
+	sure = named(city, p.in) || country != "" && named(place, p.in)
+	return sure, sure || country != "" && !named(city, p.out)
 }
 
 // WholeCountry returns the country of a preferred place that names nothing else
 // ("Almanya", "Tüm Türkiye"), or "".
 func WholeCountry(c, home string) string {
 	k := textnorm.Key(c)
-	if PartOf(c) != "" {
+	if len(PartsOf(c)) > 0 {
 		return ""
 	}
 	if cc := countryNames[placeKey(c)]; cc != "" {

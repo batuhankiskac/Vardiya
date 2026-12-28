@@ -444,6 +444,11 @@ export interface ProgramView {
      */
     "state": programs$0.State;
     "eligibility": programs$0.Eligibility;
+
+    /**
+     * its page has opened this season
+     */
+    "openNow": boolean;
 }
 
 /**

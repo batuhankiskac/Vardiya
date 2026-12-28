@@ -68,13 +68,29 @@ export function AutopilotSection({ active }: { active: boolean }) {
         setError(errText(e));
       });
 
+  // The switch stores nothing else: numbers being typed wait for "Save", and an
+  // invalid one must not keep the autopilot running.
+  const toggle = (enabled: boolean) =>
+    AutopilotService.SaveSettings({ ...saved, enabled })
+      .then((r) => {
+        setS((cur) => cur && { ...cur, enabled: r.enabled, enabledAt: r.enabledAt });
+        setSaved(r);
+        setError("");
+        setDone(true);
+        return AutopilotService.Status().then(setStatus);
+      })
+      .catch((e) => {
+        setDone(false);
+        setError(errText(e));
+      });
+
   return (
     <div className="space-y-3">
       <div className="border-l-2 border-lacivert bg-accent-soft px-3 py-2 text-[12px] leading-relaxed">
         {tRich("settings.autopilot.explain", { new: <b>{t("settings.autopilot.newWord")}</b> })}
       </div>
       <label className="flex cursor-default items-start gap-2 border-y border-grid py-3 text-[13px]">
-        <input type="checkbox" className="mt-0.5" checked={s.enabled} onChange={(e) => save({ ...s, enabled: e.target.checked })} />
+        <input type="checkbox" className="mt-0.5" checked={s.enabled} onChange={(e) => toggle(e.target.checked)} />
         <span>
           {t("settings.autopilot.title")}
           <span className="block text-[12px] text-muted">

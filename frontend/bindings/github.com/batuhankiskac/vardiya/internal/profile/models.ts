@@ -225,6 +225,12 @@ export interface LabelEdit {
      * may meanwhile name another entry ("" is not checked).
      */
     "base": string;
+
+    /**
+     * Missing: there was no translation when this one was proposed. One the user has
+     * written since stays.
+     */
+    "missing": boolean;
 }
 
 /**

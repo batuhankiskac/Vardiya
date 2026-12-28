@@ -155,7 +155,7 @@ func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.Calendar
 				UID:         fmt.Sprintf("vardiya-program-%d-%s@vardiya", it.Program.ID, uidSuffix),
 				Start:       d,
 				AllDay:      true,
-				Summary:     summary,
+				Summary:     summary + conf, // calendars show only this
 				Description: desc + conf,
 			})
 		}

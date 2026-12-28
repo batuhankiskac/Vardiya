@@ -161,9 +161,9 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 // something else now: the next posting, a login wall, "this job is closed". An
 // edited title goes with much the same text. A page that shows no posting is
 // refused, and so is another title on a big job site, whose address names the
-// posting, when the user already works with the job or the page does not describe
-// one as data (walls have many titles). A posting replaces the login wall that was
-// sent first.
+// posting, when the user already works with the job. A page that does not describe a
+// posting as data becomes a job of its own: this one or the first may be a wall, and
+// walls have many titles. A posting replaces a wall known as one.
 func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources.RawJob, fromLD bool) (bool, error) {
 	id, found, err := p.Store.JobIDBySource(ctx, string(model.ATSManual), pageURL)
 	if err != nil || !found {
@@ -179,10 +179,11 @@ func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources
 	}
 	wall := !fromLD && noPosting(now.Title)
 	_, direct := emailimport.ClassifyDirect(pageURL)
-	if direct && fromLD && old.UserState == model.StateNew && old.Notes == "" {
+	untouched := old.UserState == model.StateNew && old.Notes == ""
+	if direct && fromLD && untouched {
 		return false, nil
 	}
-	if direct || wall {
+	if direct && !untouched || wall {
 		return false, i18n.NewError("pipeline.pageShowsAnother", old.Title)
 	}
 	return true, nil
@@ -257,6 +258,9 @@ func (p *Pipeline) postingAddress(ctx context.Context, pageURL string) (string, 
 		return "", err
 	}
 	for _, a := range known {
+		if strings.Contains(a, "#:") {
+			continue // another job of that address, see showsAnother
+		}
 		if l, ok := emailimport.ClassifyDirect(a); ok && l.Site == link.Site && l.ID == link.ID {
 			return a, nil
 		}

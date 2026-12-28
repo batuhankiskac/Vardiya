@@ -173,6 +173,9 @@ type LabelEdit struct {
 	// Base is the text that was translated; the key is only a position and
 	// may meanwhile name another entry ("" is not checked).
 	Base string `json:"base"`
+	// Missing: there was no translation when this one was proposed. One the user has
+	// written since stays.
+	Missing bool `json:"missing"`
 }
 
 // SetLabels stores confirmed translations for lang. Edits whose key is
@@ -193,11 +196,14 @@ func SetLabels(p *Profile, lang string, edits []LabelEdit) int {
 		if !ok || text == "" || text == *s.base || e.Base != "" && e.Base != *s.base {
 			continue
 		}
-		if lang == "en" {
-			*s.en = text
-		} else {
-			*s.tr = text
+		slot := s.en
+		if lang == "tr" {
+			slot = s.tr
 		}
+		if e.Missing && *slot != "" {
+			continue
+		}
+		*slot = text
 		n++
 	}
 	return n

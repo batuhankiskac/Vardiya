@@ -14,7 +14,7 @@ export default {
   view: { timeline: "Takvim", list: "Liste" },
   filter: { allTypes: "Tüm türler", eligible: "Bana uygun", tracked: "Takip ettiklerim" },
   legend: { verified: "Kesin tarih", estimated: "Tahmini", open: "Başvurular açık" },
-  range: { from: "{date} itibaren", until: "{date} tarihine kadar" },
+  range: { from: "Başlangıç: {date}", until: "{date} tarihine kadar" },
   badge: { open: "Takip ettiğin program, başvurular açık", tracked: "Takip ettiğin program" },
   status: {
     open: "Başvurular açık",

@@ -191,8 +191,10 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 				return pass, ""
 			}
 		}
-		if sure, _ := contract.InPart(contract.PartOf(c), j.City, j.Country); sure {
-			return pass, ""
+		for _, part := range contract.PartsOf(c) {
+			if sure, _ := contract.InPart(part, j.City, hay, j.Country); sure {
+				return pass, ""
+			}
 		}
 		for _, k := range contract.PlaceKeys(c, p.Basics.Country) {
 			if strings.Contains(" "+hay+" ", " "+k+" ") {
@@ -210,8 +212,10 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
 	for _, c := range cities { // "Perth, UK" may be in the Scotland the user wants
-		if _, maybe := contract.InPart(contract.PartOf(c), j.City, j.Country); maybe {
-			return unknown, i18n.L("match.filter.cityUnknown")
+		for _, part := range contract.PartsOf(c) {
+			if _, maybe := contract.InPart(part, j.City, hay, j.Country); maybe {
+				return unknown, i18n.L("match.filter.cityUnknown")
+			}
 		}
 	}
 	return fail, i18n.L("match.filter.cityFail", j.City)
@@ -276,7 +280,8 @@ var (
 	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren", "3. sınıfı tamamlamış"
 	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)|sinif\S*\s+(?:tamamla|bitir)`)
 	classExcept  = regexp.MustCompile(`\b(?:haric|disinda|olmayan|except|excluding|not open to)\b`)
-	classOpen    = regexp.MustCompile(`\b(?:tum|butun|her|all|any)\b|lisans|universite|bachelor|undergrad|ogrenci|student`) // who may apply
+	classAll     = regexp.MustCompile(`\b(?:tum|butun|her|all|any)\b`)
+	classOpen    = regexp.MustCompile(classAll.String() + `|lisans|universite|bachelor|undergrad|ogrenci|student`) // who may apply
 	classPrefer  = regexp.MustCompile(`\btercih|\bprefer`)
 	classClause  = regexp.MustCompile(`[,;()]`)
 	classRemark  = regexp.MustCompile(`\([^()\d]*\)|\byurt (?:icinde (?:veya|ya da|ve) yurt )?disinda\b`)
@@ -302,21 +307,39 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	f = lastYears.ReplaceAllString(f, " ") // depends on the programme, see checkClassYear
 	years = map[int]bool{}
 	if classPrefer.MatchString(f) { // "tüm sınıflar, tercihen 3. ve 4. sınıf": the others may apply too
-		// What follows may go on with the list: "tercihen 3, 4. sınıf".
+		// What follows may go on with the list: "tercihen 3, 4. sınıf". It may also name
+		// others who can apply: "4. sınıf (tercihen), 3. sınıf". Then nobody is out.
 		clauses := classClause.Split(f, -1)
-		f = strings.Join(clauses[:slices.IndexFunc(clauses, classPrefer.MatchString)], ",")
+		i := slices.IndexFunc(clauses, classPrefer.MatchString)
+		f = strings.Join(clauses[:i], ",")
+		rest := classPrefer.ReplaceAllString(strings.Join(clauses[i:], ","), " ")
+		if classAll.MatchString(rest) {
+			return nil, false, false, false
+		}
+		if more, last, master, ok := ParseClassYears(rest); ok {
+			first, firstLast, firstMaster, _ := ParseClassYears(f)
+			for y := range more {
+				if !first[y] {
+					return nil, false, false, false
+				}
+			}
+			if last && !firstLast || master && !firstMaster {
+				return nil, false, false, false
+			}
+		}
 	}
 	if classExcept.MatchString(f) { // "(hazırlık hariç)", ", askerlikle ilişiği olmayan" say nothing of a year
 		f = classRemark.ReplaceAllString(f, " ")
-		open := false
+		open, all := false, false
 		f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), func(s string) bool {
 			del := classExcept.MatchString(s) && !digitRe.MatchString(s)
 			open = open || del && classOpen.MatchString(s)
+			all = all || del && classAll.MatchString(s)
 			return del
 		}), ",")
 		// "hazırlık hariç tüm lisans öğrencileri, yüksek lisans": the part left out may
 		// name who can apply. Years beside it say so themselves.
-		if open && !classNumRe.MatchString(f) && !finalYearReq.MatchString(f) {
+		if all || open && !classNumRe.MatchString(f) && !finalYearReq.MatchString(f) {
 			return nil, false, false, false
 		}
 	}

@@ -162,8 +162,10 @@ func cityIn(cities []string, r store.InsightRow) bool {
 		if cc := contract.WholeCountry(c, ""); cc != "" && (r.Country == cc || r.Country == "") {
 			return true
 		}
-		if _, maybe := contract.InPart(contract.PartOf(c), r.City, r.Country); maybe {
-			return true
+		for _, part := range contract.PartsOf(c) {
+			if _, maybe := contract.InPart(part, r.City, r.City+" "+r.LocationText, r.Country); maybe {
+				return true
+			}
 		}
 		if slices.ContainsFunc(contract.PlaceKeys(c, ""), func(k string) bool { return strings.Contains(place, " "+k+" ") }) { // as the inbox and the hard filters
 			return true

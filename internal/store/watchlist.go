@@ -37,7 +37,7 @@ const jobKey = "job:"
 // that hides the employer (İŞKUR) all carry the source's name: each is on its own.
 func (s *Store) EmployerKey(ctx context.Context, j model.Job) string {
 	hidden := j.Source.IsFeed() && EmployerSlug(string(j.Source)) == j.EmployerSlug
-	if !hidden && j.Source.IsFeed() {
+	if !hidden && j.Source.IsFeed() && !strings.HasPrefix(string(j.Source), model.DeclPrefix) { // the user's own source may be that of one employer
 		if cs, err := s.SourceStatuses(ctx); err == nil {
 			hidden = slices.ContainsFunc(cs, func(c model.SourceStatus) bool {
 				return c.Company.ATS == j.Source && c.Company.Slug == j.CompanySlug && EmployerSlug(c.Company.Name) == j.EmployerSlug

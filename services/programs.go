@@ -25,6 +25,7 @@ type ProgramView struct {
 	Window      programs.Window      `json:"window"` // current or next window (possibly estimated)
 	State       programs.State       `json:"state"`  // where today falls relative to Window
 	Eligibility programs.Eligibility `json:"eligibility"`
+	OpenNow     bool                 `json:"openNow"` // its page has opened this season
 }
 
 // ProgramInput is the "Program ekle" form.
@@ -165,7 +166,7 @@ func (s *ProgramsService) person() programs.Person {
 
 func (s *ProgramsService) view(p programs.Program, tr programs.Tracking, who programs.Person, now time.Time) ProgramView {
 	w := programs.NextWindow(p, now)
-	return ProgramView{Program: p, Tracking: tr, Window: w, State: w.StateAt(now), Eligibility: programs.Check(p, who)}
+	return ProgramView{Program: p, Tracking: tr, Window: w, State: w.StateAt(now), Eligibility: programs.Check(p, who), OpenNow: programs.SeenOpen(p, tr, now)}
 }
 
 // List returns every program with window, tracking and eligibility.
@@ -299,7 +300,9 @@ func (s *ProgramsService) LinkForJob(ctx context.Context, company, title string)
 	var st string
 	for _, it := range items {
 		if it.Program.ID == best.ID {
-			st = it.Tracking.Status
+			if st = it.Tracking.Status; st == programs.StatusOpen && !programs.SeenOpen(it.Program, it.Tracking, time.Now()) {
+				st = programs.StatusUnknown // the season before
+			}
 		}
 	}
 	return &ProgramLink{ProgramID: best.ID, Company: best.Company, Name: best.Name, Status: st}, nil

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type MutableRefObject } from "react";
 import { CheckCircle2, KeyRound, Loader2, Plug, Trash2, XCircle } from "lucide-react";
 import { SettingsService, llm, model, type ProviderView } from "../../lib/api";
 import { Button } from "../../components/ui/button";
@@ -13,6 +13,8 @@ interface Props {
   preset: llm.Preset | null;
   notice: string;
   onSaved: (id: string) => void;
+  /** Holds a function that stores what was typed and not saved yet, or null. */
+  unsaved?: MutableRefObject<(() => Promise<boolean>) | null>;
   onDeleted: () => void;
   onCancel: () => void;
 }
@@ -30,7 +32,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 type ProviderTest = { ok: boolean; message: string; ms: number };
 
 /** Add / edit form of one provider. API keys go straight to the OS keychain. */
-export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel }: Props) {
+export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel, unsaved }: Props) {
   const t = useT();
   const isNew = provider === null;
   const kind = provider?.kind ?? preset?.kind ?? "openai";
@@ -75,7 +77,13 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
     const id = await save();
     setBusy("");
     if (id) onSaved(id);
+    return !!id;
   };
+  useEffect(() => {
+    if (!unsaved) return;
+    unsaved.current = test ? (test.ok ? onSave : null) : apiKey ? onSave : null;
+    return () => void (unsaved.current = null);
+  });
 
   // Tries what is typed; only "Save" stores it.
   const onTest = async () => {

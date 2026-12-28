@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Loader2 } from "lucide-react";
 import { SettingsService, type ProviderView, type SettingsSnapshot } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -18,7 +18,7 @@ const emptySnap: SettingsSnapshot = {
 };
 
 /** Provider setup: subscription CLIs first, else an API key form. Routes both bulk and quality tasks to the choice. */
-export function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void }) {
+export function ProviderSetup({ onChanged, unsaved }: { onChanged: (ok: boolean) => void; /** See ProviderForm. */ unsaved?: MutableRefObject<(() => Promise<boolean>) | null> }) {
   const t = useT();
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [adding, setAdding] = useState("");
@@ -113,6 +113,7 @@ export function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void 
             key={addPreset.id}
             provider={snap.providers?.find((p) => p.id === added.current[addPreset.id]) ?? null}
             preset={addPreset}
+            unsaved={unsaved}
             notice={snap.subscriptionNotice}
             onSaved={async (id) => {
               added.current[addPreset.id] = id;
