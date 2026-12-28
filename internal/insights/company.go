@@ -65,6 +65,8 @@ type CompanyCard struct {
 	// Transitions lists recent recorded state changes, newest first.
 	Transitions []CompanyTransition `json:"transitions"`
 	Notes       string              `json:"notes"`
+	// SourceNotes are older notes kept for a source that does not name the employer.
+	SourceNotes string `json:"sourceNotes"`
 	// NotesUpdatedAt is the last saved time of the notes ("" when none).
 	NotesUpdatedAt string `json:"notesUpdatedAt"`
 }

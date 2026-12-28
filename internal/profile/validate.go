@@ -10,6 +10,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/roles"
 )
 
@@ -195,7 +196,7 @@ func Validate(p *Profile) []Issue {
 				add(SevError, path+f.key, "profile.val.dateMustBeYyyyOr", f.v)
 			}
 		}
-		if e.Date != "" && e.Expires != "" && monthPattern.MatchString(e.Date) && monthPattern.MatchString(e.Expires) && e.Expires < e.Date {
+		if e.Date != "" && e.Expires != "" && monthPattern.MatchString(e.Date) && monthPattern.MatchString(e.Expires) && endsBefore(e.Date, e.Expires) {
 			add(SevError, path+".expires", "profile.val.theExpiryDateIsBefore")
 		}
 	}
@@ -207,6 +208,9 @@ func Validate(p *Profile) []Issue {
 		}
 	}
 
+	if c := p.Basics.Country; c != "" && !model.IsCountry(c) {
+		add(SevError, "basics.country", "profile.val.unknownCountry", c)
+	}
 	pr := p.Preferences
 	if !careerStages[pr.CareerStage] {
 		add(SevError, "preferences.career_stage", "profile.val.careerStageMustBeOne", strings.Join(CareerStages, ", "), pr.CareerStage)
@@ -244,6 +248,9 @@ func Validate(p *Profile) []Issue {
 func bullets(out *[]Issue, path string, bs []Bullet, ids map[string]string) {
 	for i, b := range bs {
 		bp := fmt.Sprintf("%s.bullets[%d]", path, i)
+		if strings.TrimSpace(b.Text) == "" {
+			*out = append(*out, Issue{Path: bp + ".text", Message: i18n.L("profile.val.bulletIsEmpty"), Severity: SevError})
+		}
 		switch {
 		case b.ID == "" || !idPattern.MatchString(b.ID):
 			*out = append(*out, Issue{Path: bp + ".id", Message: i18n.L("profile.invalidBulletId", b.ID), Severity: SevError})

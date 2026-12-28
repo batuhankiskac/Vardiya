@@ -157,12 +157,15 @@ func contains(list []string, v string) bool {
 }
 
 func cityIn(cities []string, r store.InsightRow) bool {
-	k := textnorm.Key(r.City)
+	place := " " + textnorm.Key(r.City+" "+r.LocationText) + " "
 	for _, c := range cities {
 		if cc := contract.WholeCountry(c, ""); cc != "" && (r.Country == cc || r.Country == "") {
 			return true
 		}
-		if slices.Contains(contract.PlaceKeys(c, ""), k) { // as the inbox and the hard filters
+		if _, maybe := contract.InPart(contract.PartOf(c), r.City, r.Country); maybe {
+			return true
+		}
+		if slices.ContainsFunc(contract.PlaceKeys(c, ""), func(k string) bool { return strings.Contains(place, " "+k+" ") }) { // as the inbox and the hard filters
 			return true
 		}
 	}

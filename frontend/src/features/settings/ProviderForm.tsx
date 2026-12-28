@@ -3,6 +3,7 @@ import { CheckCircle2, KeyRound, Loader2, Plug, Trash2, XCircle } from "lucide-r
 import { SettingsService, llm, model, type ProviderView } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
+import { confirmAction } from "../../lib/confirm";
 import { errText } from "../../lib/errors";
 import { fmtDecimal, useT } from "../../i18n";
 
@@ -11,10 +12,7 @@ interface Props {
   provider: ProviderView | null;
   preset: llm.Preset | null;
   notice: string;
-  /** test is set when the save was part of a connection test. */
-  onSaved: (id: string, test?: ProviderTest) => void;
-  /** Result of a test that was started before this form was mounted for the saved provider. */
-  initialTest?: ProviderTest;
+  onSaved: (id: string) => void;
   onDeleted: () => void;
   onCancel: () => void;
 }
@@ -29,10 +27,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export type ProviderTest = { ok: boolean; message: string; ms: number };
+type ProviderTest = { ok: boolean; message: string; ms: number };
 
 /** Add / edit form of one provider. API keys go straight to the OS keychain. */
-export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel, initialTest }: Props) {
+export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel }: Props) {
   const t = useT();
   const isNew = provider === null;
   const kind = provider?.kind ?? preset?.kind ?? "openai";
@@ -47,22 +45,23 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [test, setTest] = useState<ProviderTest | null>(initialTest ?? null);
+  const [test, setTest] = useState<ProviderTest | null>(null);
+
+  const typed = (): model.ProviderConfig => ({
+    id: provider?.id ?? "",
+    name,
+    kind,
+    preset: provider?.preset ?? preset?.id ?? "",
+    baseUrl,
+    model: modelName,
+    cliPath,
+    maxConcurrency: Math.round(Number(conc)) || 0,
+  });
 
   const save = async (): Promise<string | null> => {
     setError("");
     try {
-      const cfg: model.ProviderConfig = {
-        id: provider?.id ?? "",
-        name,
-        kind,
-        preset: provider?.preset ?? preset?.id ?? "",
-        baseUrl,
-        model: modelName,
-        cliPath,
-        maxConcurrency: Math.round(Number(conc)) || 0,
-      };
-      const saved = await SettingsService.SaveProvider(cfg, apiKey);
+      const saved = await SettingsService.SaveProvider(typed(), apiKey);
       setApiKey("");
       return saved.id;
     } catch (e) {
@@ -78,26 +77,22 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
     if (id) onSaved(id);
   };
 
+  // Tries what is typed; only "Save" stores it.
   const onTest = async () => {
     setBusy("test");
+    setError("");
     setTest(null);
-    const id = await save();
-    if (id) {
-      let result: ProviderTest;
-      try {
-        const r = await SettingsService.TestProvider(id, modelName);
-        result = { ok: r.ok, message: r.message, ms: r.latencyMs };
-      } catch (e) {
-        result = { ok: false, message: errText(e), ms: 0 };
-      }
-      setTest(result);
-      onSaved(id, result);
+    try {
+      const r = await SettingsService.TryProvider(typed(), apiKey);
+      setTest({ ok: r.ok, message: r.message, ms: r.latencyMs });
+    } catch (e) {
+      setTest({ ok: false, message: errText(e), ms: 0 });
     }
     setBusy("");
   };
 
   const onDelete = async () => {
-    if (!provider) return;
+    if (!provider || !(await confirmAction(t("settings.provider.confirmDelete", { name: provider.name }), t("common.delete")))) return;
     setBusy("delete");
     try {
       await SettingsService.DeleteProvider(provider.id);
@@ -110,7 +105,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
   };
 
   const clearKey = async () => {
-    if (!provider) return;
+    if (!provider || !(await confirmAction(t("settings.provider.confirmClearKey", { name: provider.name }), t("common.delete")))) return;
     try {
       await SettingsService.ClearAPIKey(provider.id);
       onSaved(provider.id);

@@ -120,10 +120,8 @@ func newID(prefix string) string {
 	return prefix + "-" + hex.EncodeToString(b[:])
 }
 
-// SaveProvider creates (empty ID) or updates a provider. A non-empty apiKey is
-// stored in the OS keychain; an empty one leaves the stored key untouched, and is
-// refused when the address now points to another server (SEC-7).
-func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderConfig, apiKey string) (model.ProviderConfig, error) {
+// cleanProvider trims and checks what the form holds.
+func cleanProvider(cfg model.ProviderConfig) (model.ProviderConfig, error) {
 	cfg.Name = strings.TrimSpace(cfg.Name)
 	cfg.BaseURL = strings.TrimSpace(cfg.BaseURL)
 	cfg.Model = strings.TrimSpace(cfg.Model)
@@ -143,6 +141,17 @@ func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderCo
 	}
 	if cfg.MaxConcurrency < 0 || cfg.MaxConcurrency > 16 {
 		return cfg, i18n.NewError("svc.concurrencyMustBeBetween0")
+	}
+	return cfg, nil
+}
+
+// SaveProvider creates (empty ID) or updates a provider. A non-empty apiKey is
+// stored in the OS keychain; an empty one leaves the stored key untouched, and is
+// refused when the address now points to another server (SEC-7).
+func (s *SettingsService) SaveProvider(ctx context.Context, cfg model.ProviderConfig, apiKey string) (model.ProviderConfig, error) {
+	cfg, err := cleanProvider(cfg)
+	if err != nil {
+		return cfg, err
 	}
 	if cfg.ID == "" {
 		prefix := cfg.Preset
@@ -277,17 +286,63 @@ func (s *SettingsService) TestProvider(ctx context.Context, id, modelName string
 	defer cancel()
 	start := time.Now()
 	resp, err := s.llm.TestConnection(ctx, id, modelName)
-	r := TestResult{LatencyMs: time.Since(start).Milliseconds()}
+	took := time.Since(start)
+	quota := ""
+	if err == nil {
+		quota = s.llm.QuotaInfo(ctx, id)
+	}
+	return testResult(resp, quota, err, took)
+}
+
+func testResult(resp llm.Response, quota string, err error, took time.Duration) TestResult {
+	r := TestResult{LatencyMs: took.Milliseconds()}
 	if err != nil {
 		r.Message = err.Error()
 		return r
 	}
 	r.OK = true
 	r.Message = i18n.L("svc.connectionOK", strings.TrimSpace(clipText(resp.Text, 80)))
-	if q := s.llm.QuotaInfo(ctx, id); q != "" {
-		r.Message += " — " + q
+	if quota != "" {
+		r.Message += " — " + quota
 	}
 	return r
+}
+
+// TryProvider tests a provider as typed in the form and stores nothing. Without a
+// typed key it uses the stored one, which goes to no other server (as SaveProvider).
+func (s *SettingsService) TryProvider(ctx context.Context, cfg model.ProviderConfig, apiKey string) TestResult {
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	cfg, err := cleanProvider(cfg)
+	key := strings.TrimSpace(apiKey)
+	if err == nil && key == "" && cfg.ID != "" && !llm.Kind(cfg.Kind).IsCLI() {
+		key, err = s.storedKey(ctx, cfg)
+	}
+	if err != nil {
+		return TestResult{Message: err.Error()}
+	}
+	start := time.Now()
+	resp, quota, err := s.llm.TestConfig(ctx, cfg, key)
+	return testResult(resp, quota, err, time.Since(start))
+}
+
+// storedKey returns the key of a saved provider ("" = none) for a call to cfg.
+func (s *SettingsService) storedKey(ctx context.Context, cfg model.ProviderConfig) (string, error) {
+	prev, err := s.store.Provider(ctx, cfg.ID) // no other entry of the keychain
+	if err != nil {
+		return "", err
+	}
+	key, err := s.llm.Keys().Get(cfg.ID)
+	if errors.Is(err, llm.ErrNoKey) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if !sameServer(prev, cfg) {
+		return "", i18n.NewError("svc.addressChangedEnterKey")
+	}
+	return key, nil
 }
 
 func clipText(s string, n int) string {

@@ -191,6 +191,9 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 				return pass, ""
 			}
 		}
+		if sure, _ := contract.InPart(contract.PartOf(c), j.City, j.Country); sure {
+			return pass, ""
+		}
 		for _, k := range contract.PlaceKeys(c, p.Basics.Country) {
 			if strings.Contains(" "+hay+" ", " "+k+" ") {
 				return pass, "" // also remote work tied to a wanted city abroad
@@ -207,7 +210,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
 	for _, c := range cities { // "Perth, UK" may be in the Scotland the user wants
-		if contract.MaybeInPart(c, j.City, j.Country) {
+		if _, maybe := contract.InPart(contract.PartOf(c), j.City, j.Country); maybe {
 			return unknown, i18n.L("match.filter.cityUnknown")
 		}
 	}
@@ -299,13 +302,23 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	f = lastYears.ReplaceAllString(f, " ") // depends on the programme, see checkClassYear
 	years = map[int]bool{}
 	if classPrefer.MatchString(f) { // "tüm sınıflar, tercihen 3. ve 4. sınıf": the others may apply too
-		f = strings.Join(slices.DeleteFunc(classClause.Split(f, -1), classPrefer.MatchString), ",")
+		// What follows may go on with the list: "tercihen 3, 4. sınıf".
+		clauses := classClause.Split(f, -1)
+		f = strings.Join(clauses[:slices.IndexFunc(clauses, classPrefer.MatchString)], ",")
 	}
 	if classExcept.MatchString(f) { // "(hazırlık hariç)", ", askerlikle ilişiği olmayan" say nothing of a year
 		f = classRemark.ReplaceAllString(f, " ")
+		open := false
 		f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), func(s string) bool {
-			return classExcept.MatchString(s) && !digitRe.MatchString(s) && !classOpen.MatchString(s)
+			del := classExcept.MatchString(s) && !digitRe.MatchString(s)
+			open = open || del && classOpen.MatchString(s)
+			return del
 		}), ",")
+		// "hazırlık hariç tüm lisans öğrencileri, yüksek lisans": the part left out may
+		// name who can apply. Years beside it say so themselves.
+		if open && !classNumRe.MatchString(f) && !finalYearReq.MatchString(f) {
+			return nil, false, false, false
+		}
 	}
 	if classExcept.MatchString(f) {
 		return nil, false, false, false // "1. sınıf öğrencileri hariç" names who may not

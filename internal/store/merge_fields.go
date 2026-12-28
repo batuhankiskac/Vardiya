@@ -194,16 +194,17 @@ func moveText(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 	if n, _ := r.RowsAffected(); n == 0 {
 		return nil
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET text_given = 1 WHERE job_id = ?`, dupID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET text_given = 1, given_text = (SELECT description_text FROM jobs WHERE id = ?) WHERE job_id = ?`, dupID, dupID); err != nil {
 		return err
 	}
 	return indexText(ctx, tx, intoID)
 }
 
-// takeTextBack undoes moveText while the text is still that of the copy.
-func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64) error {
+// takeTextBack undoes moveText while the text is still the given one. The copy may
+// have a newer one since.
+func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given string) error {
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = '', description_html = ''
-		WHERE id = ? AND description_text = (SELECT description_text FROM jobs WHERE id = ?)`, kept, dupID)
+		WHERE id = ? AND description_text = COALESCE(NULLIF(?, ''), (SELECT description_text FROM jobs WHERE id = ?))`, kept, given, dupID)
 	if err != nil {
 		return err
 	}

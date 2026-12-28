@@ -16,6 +16,8 @@ package model
 import (
 	"strings"
 	"time"
+
+	"golang.org/x/text/language"
 )
 
 // TimeFormat is the only timestamp layout stored or sent to the UI.
@@ -435,9 +437,19 @@ func CountryCode(cc string) string {
 	return cc
 }
 
-// HomeCountryOr returns the code of cc, or DefaultHomeCountry when empty.
+// IsCountry reports an ISO-2 code (or "UK").
+func IsCountry(cc string) bool {
+	if len(cc) != 2 {
+		return false
+	}
+	r, err := language.ParseRegion(CountryCode(cc))
+	return err == nil && r.IsCountry()
+}
+
+// HomeCountryOr returns the code of cc, or DefaultHomeCountry when empty or no code
+// of a country.
 func HomeCountryOr(cc string) string {
-	if len(cc) == 2 {
+	if IsCountry(cc) {
 		return CountryCode(cc)
 	}
 	return DefaultHomeCountry

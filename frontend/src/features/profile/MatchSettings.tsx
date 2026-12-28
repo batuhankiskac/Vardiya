@@ -94,7 +94,13 @@ export function MatchSettings({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active) return;
     SettingsService.Snapshot()
-      .then((snap) => setProviders((snap.providers ?? []).filter((p) => p.kind === "openai")))
+      .then(async (snap) => {
+        const all = snap.providers ?? [];
+        setProviders(all.filter((p) => p.kind === "openai"));
+        // Deleting the chosen provider reset the stored choice: show that one.
+        const stored = await MatchService.GetSettings();
+        setS((cur) => (cur?.embedding.providerId && !all.some((p) => p.id === cur.embedding.providerId) ? { ...cur, embedding: stored.embedding } : cur));
+      })
       .catch(() => {});
     refreshFunnel();
   }, [active]);

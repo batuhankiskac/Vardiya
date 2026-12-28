@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"cmp"
 	"regexp"
 	"slices"
 	"strings"
@@ -118,7 +119,7 @@ var countryNames = map[string]string{
 	// Turkish names
 	"almanya": "DE", "hollanda": "NL", "fransa": "FR", "ispanya": "ES", "portekiz": "PT", "italya": "IT", "isvicre": "CH", "avusturya": "AT", "belcika": "BE",
 	"polonya": "PL", "cekya": "CZ", "macaristan": "HU", "romanya": "RO", "bulgaristan": "BG", "yunanistan": "GR", "isvec": "SE", "norvec": "NO", "danimarka": "DK", "finlandiya": "FI",
-	"ingiltere": "GB", "birlesik krallik": "GB", "irlanda": "IE", "ukrayna": "UA", "rusya": "RU", "kibris": "CY", "kktc": "CY", "azerbaycan": "AZ", "gurcistan": "GE",
+	"ingiltere": "GB", "birlesik krallik": "GB", "irlanda": "IE", "ukrayna": "UA", "rusya": "RU", "kibris": "CY", "kktc": "CY", "kuzey kibris": "CY", "kuzey kibris turk cumhuriyeti": "CY", "iskocya": "GB", "galler": "GB", "kuzey irlanda": "GB", "azerbaycan": "AZ", "gurcistan": "GE",
 	"katar": "QA", "kuveyt": "KW", "suudi arabistan": "SA", "birlesik arap emirlikleri": "AE", "misir": "EG", "abd": "US", "amerika birlesik devletleri": "US", "kanada": "CA", "japonya": "JP", "cin": "CN", "hindistan": "IN",
 	"costa rica": "CR", "panama": "PA", "guatemala": "GT", "honduras": "HN", "el salvador": "SV", "nicaragua": "NI", "dominican republic": "DO", "jamaica": "JM", "trinidad and tobago": "TT", "cuba": "CU", "haiti": "HT",
 }
@@ -395,25 +396,69 @@ var (
 	}
 )
 
-// partKey is the key of a wanted place in countryNames.
-func partKey(c string) string {
+// partNames are other names of the parts.
+var partNames = map[string]string{
+	"iskocya": "scotland", "galler": "wales", "kuzey irlanda": "northern ireland",
+	"kuzey kibris": "kktc", "kuzey kibris turk cumhuriyeti": "kktc", "trnc": "kktc", "north cyprus": "kktc", "northern cyprus": "kktc",
+	"turkish republic of northern cyprus": "kktc",
+}
+
+// CountryNamed returns the ISO-2 code of a country written out in Turkish or
+// English, or "".
+func CountryNamed(name string) string { return countryNames[textnorm.Key(name)] }
+
+// placeKey is the key of a wanted place in countryNames.
+func placeKey(c string) string {
 	return strings.TrimPrefix(strings.TrimSuffix(textnorm.Key(c), " geneli"), "tum ")
 }
 
-// MaybeInPart reports a city that may be in the wanted part c of its country.
-func MaybeInPart(c, city, country string) bool {
-	p, ok := countryParts[partKey(c)]
-	return ok && p.country == country && !slices.Contains(p.out, textnorm.Key(city))
+// PartOf returns the part of a country a wanted place stands for ("İskoçya",
+// "Scotland, UK"), or "". With a city before it the city is wanted.
+func PartOf(c string) string {
+	name := ""
+	for i, p := range strings.FieldsFunc(c, func(r rune) bool { return strings.ContainsRune(",/()|;", r) }) {
+		k := placeKey(p)
+		if k == "" {
+			continue
+		}
+		k = cmp.Or(partNames[k], k)
+		if _, ok := countryParts[k]; ok && (i == 0 || k == name) {
+			name = k
+		} else if countryNames[k] == "" {
+			return ""
+		}
+	}
+	return name
+}
+
+// PartCities returns the country of a part (see PartOf), its larger cities and
+// those known to lie elsewhere in that country.
+func PartCities(part string) (country string, in, out []string) {
+	p := countryParts[part]
+	return p.country, p.in, p.out
+}
+
+// InPart reports a city known to be in a part of a country, and one that may be.
+func InPart(part, city, country string) (sure, maybe bool) {
+	p, ok := countryParts[part]
+	if !ok || city == "" || country != "" && country != p.country {
+		return false, false
+	}
+	named := func(cities []string) bool {
+		return slices.ContainsFunc(cities, func(c string) bool { return strings.Contains(" "+textnorm.Key(city)+" ", " "+c+" ") })
+	}
+	sure = named(p.in)
+	return sure, sure || country != "" && !named(p.out)
 }
 
 // WholeCountry returns the country of a preferred place that names nothing else
 // ("Almanya", "Tüm Türkiye"), or "".
 func WholeCountry(c, home string) string {
 	k := textnorm.Key(c)
-	if _, part := countryParts[partKey(c)]; part {
+	if PartOf(c) != "" {
 		return ""
 	}
-	if cc := countryNames[partKey(c)]; cc != "" {
+	if cc := countryNames[placeKey(c)]; cc != "" {
 		return cc
 	}
 	if slices.Contains(model.Nationwide, k) {
@@ -426,7 +471,7 @@ func WholeCountry(c, home string) string {
 // carry: the places c names, each in its other spellings. The inbox filter
 // uses it too (the store's place filter), so that both find the same jobs.
 func PlaceKeys(c, home string) []string {
-	out := slices.Clone(countryParts[partKey(c)].in)
+	var out []string
 	for _, part := range cityParts(c, home) {
 		if k := textnorm.Key(part); k != "" {
 			out = append(out, cityNames(k)...)

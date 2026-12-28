@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { ProfileService, profile } from "../../lib/api";
 import { Checkbox } from "../../components/ui/checkbox";
-import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { RolePicker } from "../../components/RolePicker";
 import { careerStageHints, careerStageLabels, seniorityLabels, seniorityOrder, typeLabels } from "../../lib/labels";
 import { defaultSeniority, offeredEmploymentTypes, type Stage } from "../../lib/stage";
 import { careerStages, studentStages } from "../../lib/vocab.generated";
-import { Field, TagsInput } from "../profile/fields";
+import { CountryField, TagsInput } from "../profile/fields";
 import { useT, type MessageKey } from "../../i18n";
 import type { BeforeNext, PrefsDraft } from "./shared";
 
@@ -149,9 +148,7 @@ export function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current:
         <div className="mt-2">
           <Checkbox checked={prefs.remoteOk} onChange={(on) => edit({ remoteOk: on })} label={t("onboarding.prefs.remoteOk")} />
         </div>
-        <Field className="mt-2 w-[280px]" label={t("profile.basics.country")} hint={t("onboarding.prefs.countryHint")}>
-          <Input value={prefs.country} placeholder="TR" maxLength={2} spellCheck={false} onChange={(e) => edit({ country: e.target.value.toUpperCase() })} />
-        </Field>
+        <CountryField className="mt-2 w-[280px]" label={t("profile.basics.country")} hint={t("onboarding.prefs.countryHint")} value={prefs.country} onChange={(v) => edit({ country: v })} />
       </Card>
       <Card title={t("onboarding.prefs.fields")}>
         <RolePicker value={prefs.roleCategories ?? []} onChange={(v) => edit({ roleCategories: v })} />

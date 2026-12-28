@@ -119,6 +119,8 @@ export default {
     concurrencyHint: "0 = default",
     test: "Test connection",
     delete: "Delete provider",
+    confirmDelete: "Delete the provider {name} and its stored key? Tasks that use it are left without a provider.",
+    confirmClearKey: "Delete the stored API key of {name}?",
   },
   clis: {
     title: "Detected CLI tools",

@@ -198,6 +198,7 @@ export default {
       shortcut: "Save with Cmd/Ctrl + Enter",
       updated: "Last updated: {date} ({ago})",
       none: "No saved note yet.",
+      ofSource: "{name} hides the employer; this older note was written for all {name} postings:",
       usedInPrep: "Your company notes are added to the questions in interview prep.",
     },
   },

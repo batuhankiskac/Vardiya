@@ -196,6 +196,7 @@ export default {
       shortcut: "Cmd/Ctrl + Enter ile kaydet",
       updated: "Son güncelleme: {date} ({ago})",
       none: "Henüz kayıtlı not yok.",
+      ofSource: "{name} işvereni gizliyor; bu eski not tüm {name} ilanları için yazılmıştı:",
       usedInPrep: "Şirket notların mülakat hazırlığındaki sorulara eklenir.",
     },
   },

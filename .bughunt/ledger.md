@@ -1135,6 +1135,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 58 | review of the round-57 diff; scoring and quality rules; CV, letter and PDF output | 24 | 24 | 0 | 0 (4 high, about 14 medium) | 3 reviewers |
 | 59 | review of the round-58 diff; model handling, extension and learning plans; inbox at scale and duplicates | 24 | 24 | 0 | 0 (2 high, about 15 medium) | 3 reviewers |
 | 60 | review of the first round-59 diff; autopilot, notices, backup, statistics | 14 | 14 | 0 | 0 (4 high, about 8 medium) | 2 reviewers |
+| 61 | review of the diffs of rounds 59-60; settings, providers, profile editor, company card, salary scope | 19 | 19 | 0 | 0 (4 high, about 9 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1216,6 +1217,22 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 61, fixed (tests: `zz_bughunt_r61{,a,b}_test.go`, `round61{a,b}.spec.ts`):
+- R61A-1 class years: all that follows "tercihen" is dropped, not only its part; years beside a group left out still count.
+- R61A-2/8 on a big job site only a page with JSON-LD replaces a new job; a title is the site's name only when it equals a label of the host.
+- R61A-3 a second "s" is decided by what the first one really stored.
+- R61A-4 parts of a country have their Turkish names and "Scotland, UK" (`PartOf`, `InPart`); their cities count in that country only; the inbox filter has a `part:` token.
+- R61A-5 a posting added by hand is never closed for its age.
+- R61A-6 "if you want this job, pay" and "telefonunla günlük ..." are flagged; more ways to quote a demand are not.
+- R61A-7 the undo of a merge compares with the text given then (migration 1270). Also: a far deadline of the kept job no longer hides that of a copy; `OwnAddress` for writing back.
+- R61B-1 a country may be written out; an unknown code is refused by `Validate` and counts as unset in the filters.
+- R61B-2/7 "Test connection" stores nothing (`TryProvider`); the stored key goes to no other server.
+- R61B-3 deleting a provider or its key asks first.
+- R61B-4 a posting whose source hides the employer has its own card and notes (`EmployerKey`, "job:<id>"); the old shared note is shown, not sent.
+- R61B-5 the preference scope of the reports knows every place of a posting.
+- R61B-6/8 licence dates of different precision; a deleted embedding provider no longer blocks saving. Also: a bullet without text but with tools or evidence is an error instead of being dropped.
+Seen, open (low): "Eğitim ücreti işe başlarken eğitmene ödenir" is not flagged; an undo may bring back a field value older than one the AI read meanwhile; a profile error on screen keeps its language after a switch.
 
 Round 60, fixed (tests: `zz_bughunt_r60{,a,b}_test.go`):
 - R60A-1/2 `showsAnother`: a posting replaces the login wall sent first; a wall titled with the site's name no longer replaces a saved job (`noPosting`, `sameTitle`, `withoutSite`).

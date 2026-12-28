@@ -11,6 +11,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
 // openCodeGoUsageURL is the documented OpenCode Go usage endpoint
@@ -83,7 +84,14 @@ func (m *Manager) QuotaInfo(ctx context.Context, providerID string) string {
 		return ""
 	}
 	key, err := m.keys.Get(providerID)
-	if err != nil || key == "" {
+	if err != nil {
+		return ""
+	}
+	return quotaOf(ctx, cfg, key)
+}
+
+func quotaOf(ctx context.Context, cfg model.ProviderConfig, key string) string {
+	if cfg.Preset != "opencode_go" || key == "" {
 		return ""
 	}
 	s, err := OpenCodeGoUsage(ctx, nil, key)

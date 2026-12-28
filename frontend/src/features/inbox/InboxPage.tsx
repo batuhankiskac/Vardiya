@@ -84,26 +84,32 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const { selected, move } = useInboxSelection({ items, itemsFilter, selectedId, setSelectedId, beforeJump, jumped, jumping, listRef });
 
   // The last change asked for of a job, while it is being stored.
-  const pending = useRef(new Map<number, { want: model.UserState | null; done: Promise<unknown> }>());
+  const pending = useRef(new Map<number, { asked: model.UserState | null; done: Promise<model.UserState | void> }>());
   const setState = useCallback(
     (id: number, asked: model.UserState | null) => {
       const before = pending.current.get(id);
-      // The row still shows the old state: a second "save" takes the first one back.
-      const saved = model.UserState.StateSaved;
-      const want = asked === saved && before?.want === saved ? model.UserState.StateNew : asked;
+      const { StateNew: fresh, StateSaved: saved } = model.UserState;
       const set = async () => {
+        let want = asked;
+        // The row still shows the old state: the same key again takes back what the
+        // first one did. An application stays one.
+        const was = before?.asked === asked && (asked === saved || asked === fresh) ? await before.done : undefined;
+        if (was) {
+          if (was !== saved && was !== fresh) return was;
+          want = was === saved ? fresh : saved;
+        }
         if (want === null) return JobService.Unhide(id);
-        if (want === model.UserState.StateSaved) {
+        if (want === saved) {
           // An application stays one, also when it was hidden meanwhile.
           const now = await JobService.Unhide(id);
-          if (now !== model.UserState.StateNew) return now;
+          if (now !== fresh) return now;
         }
         await JobService.SetUserState(id, want);
         return want;
       };
       // One after the other: saving is two calls, and hiding must not land between them.
       const done = (before?.done ?? Promise.resolve()).then(set);
-      const entry = { want, done: done.catch(() => {}) };
+      const entry = { asked, done: done.catch(() => {}) };
       pending.current.set(id, entry);
       done
         .finally(() => pending.current.get(id) === entry && pending.current.delete(id))

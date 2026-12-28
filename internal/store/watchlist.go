@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -27,6 +29,29 @@ func EmployerSlug(company string) string {
 
 // employerExpr is EmployerSlug for job j.
 const employerExpr = `COALESCE(NULLIF(vardiya_employer(j.company), ''), j.company_slug)`
+
+// jobKey starts the key of one job whose source does not name the employer.
+const jobKey = "job:"
+
+// EmployerKey is the key of the company card and notes of a job. Postings of a source
+// that hides the employer (İŞKUR) all carry the source's name: each is on its own.
+func (s *Store) EmployerKey(ctx context.Context, j model.Job) string {
+	hidden := j.Source.IsFeed() && EmployerSlug(string(j.Source)) == j.EmployerSlug
+	if !hidden && j.Source.IsFeed() {
+		if cs, err := s.SourceStatuses(ctx); err == nil {
+			hidden = slices.ContainsFunc(cs, func(c model.SourceStatus) bool {
+				return c.Company.ATS == j.Source && c.Company.Slug == j.CompanySlug && EmployerSlug(c.Company.Name) == j.EmployerSlug
+			})
+		}
+	}
+	if hidden && j.Source != model.ATSYouthall {
+		return jobKey + strconv.FormatInt(j.ID, 10)
+	}
+	return j.EmployerSlug
+}
+
+// ofEmployer is the condition for the jobs j of an EmployerKey, which is its value.
+const ofEmployer = `CASE WHEN ?1 LIKE '` + jobKey + `%' THEN '` + jobKey + `' || j.id ELSE ` + employerExpr + ` END = ?1`
 
 func cleanWatchSlug(slug string) (string, error) {
 	slug = strings.TrimSpace(slug)

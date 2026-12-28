@@ -521,7 +521,7 @@ func (e *Engine) companyContext(ctx context.Context, job model.Job) (string, err
 				}
 			}
 		}
-		n, err := e.Store.CompanyNotes(ctx, job.EmployerSlug)
+		n, err := e.Store.CompanyNotes(ctx, e.Store.EmployerKey(ctx, job))
 		if err != nil {
 			return "", err
 		}

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
@@ -195,7 +196,12 @@ func Normalize(p *Profile) {
 	pr.SeniorityLevels = cleanStrings(pr.SeniorityLevels)
 	pr.SalaryExpectation, pr.NoticePeriod = strings.TrimSpace(pr.SalaryExpectation), strings.TrimSpace(pr.NoticePeriod)
 	p.Basics.MilitaryStatus = strings.TrimSpace(p.Basics.MilitaryStatus)
-	p.Basics.Country = strings.ToUpper(strings.TrimSpace(p.Basics.Country))
+	p.Basics.Country = strings.TrimSpace(p.Basics.Country)
+	if len(p.Basics.Country) == 2 {
+		p.Basics.Country = strings.ToUpper(p.Basics.Country)
+	} else if cc := contract.CountryNamed(p.Basics.Country); cc != "" { // "Germany"
+		p.Basics.Country = cc
+	}
 	p.Basics.Summary = strings.TrimSpace(p.Basics.Summary)
 
 	ans := []Answer{}
@@ -261,7 +267,7 @@ func normBullets(itemID string, in []Bullet, used map[string]bool) []Bullet {
 	for _, b := range in {
 		b.Text = strings.TrimSpace(b.Text)
 		b.Tech = cleanStrings(b.Tech)
-		if b.Text == "" {
+		if b.Text == "" && len(b.Tech) == 0 && strings.TrimSpace(b.Evidence) == "" { // else Validate tells
 			continue
 		}
 		if b.ID == "" {

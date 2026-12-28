@@ -118,6 +118,8 @@ export default {
     concurrencyHint: "0 = varsayılan",
     test: "Bağlantıyı test et",
     delete: "Sağlayıcıyı sil",
+    confirmDelete: "{name} sağlayıcısı kayıtlı anahtarıyla birlikte silinsin mi? Onu kullanan görevler sağlayıcısız kalır.",
+    confirmClearKey: "{name} için kayıtlı API anahtarı silinsin mi?",
   },
   clis: {
     title: "Algılanan CLI araçları",

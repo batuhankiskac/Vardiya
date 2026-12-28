@@ -57,6 +57,11 @@ export interface CompanyCard {
     "notes": string;
 
     /**
+     * SourceNotes are older notes kept for a source that does not name the employer.
+     */
+    "sourceNotes": string;
+
+    /**
      * NotesUpdatedAt is the last saved time of the notes ("" when none).
      */
     "notesUpdatedAt": string;

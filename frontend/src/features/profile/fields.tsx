@@ -2,10 +2,21 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { useT } from "../../i18n";
+import { fmtRegion, useT } from "../../i18n";
 import { cn } from "../../lib/cn";
 
 /** Small building blocks of the structured profile editor. */
+
+/** The home country as a two-letter code or a name, with the country a code stands for. */
+export function CountryField({ label, hint, value, onChange, className }: { label: string; hint?: string; value: string; onChange: (v: string) => void; className?: string }) {
+  const code = value.trim().toUpperCase();
+  const name = code.length === 2 ? fmtRegion(code) : "";
+  return (
+    <Field className={className} label={label} hint={[name !== code && name, hint].filter(Boolean).join(" · ") || undefined}>
+      <Input value={value} placeholder="TR" spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (

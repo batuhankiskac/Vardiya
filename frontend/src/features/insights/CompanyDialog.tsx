@@ -205,6 +205,11 @@ export function CompanyDialog({ jobId, open, onClose }: Props) {
                   : t("insights.company.notes.none")}{" "}
                 {t("insights.company.notes.usedInPrep")}
               </p>
+              {card.sourceNotes && (
+                <p className="mt-2 text-[12px] whitespace-pre-wrap text-muted selectable">
+                  {t("insights.company.notes.ofSource", { name: card.name })} {card.sourceNotes}
+                </p>
+              )}
             </section>
           </>
         )}

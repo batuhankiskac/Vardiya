@@ -478,6 +478,9 @@ func (m *Manager) price(e *entry, r *Response) {
 }
 
 func (m *Manager) logCall(ctx context.Context, e *entry, t Task, req Request, resp Response, err error, d time.Duration) {
+	if e.cfg.ID == "" {
+		return // a provider that is only tried has no row to count for
+	}
 	rec := model.UsageRecord{
 		ProviderID: e.cfg.ID, Model: contract.FirstNonBlank(resp.Model, req.Model), Task: t.Name,
 		TokensIn: resp.Usage.In, TokensOut: resp.Usage.Out, DurationMs: d.Milliseconds(), OK: err == nil,
@@ -493,6 +496,28 @@ func (m *Manager) logCall(ctx context.Context, e *entry, t Task, req Request, re
 	_ = m.usage.LogUsage(context.WithoutCancel(ctx), rec)
 }
 
+// testCall is the prompt of a connection test. It should fail fast: one attempt. The
+// token limit leaves room for a model that reasons before it answers.
+func testCall(mdl string) (Task, Request) {
+	return Task{Name: "test", NoCache: true, Class: ClassBulk, Attempts: 1},
+		Request{Model: mdl, User: "Reply with the single word OK.", MaxTokens: 1024, Timeout: 60 * time.Second}
+}
+
+// TestConfig is TestConnection for a provider as typed in the form, with nothing
+// stored. quota is what the provider says is left.
+func (m *Manager) TestConfig(ctx context.Context, cfg model.ProviderConfig, key string) (resp Response, quota string, err error) {
+	p, err := m.build(cfg, key)
+	if err != nil {
+		return resp, "", err
+	}
+	t, req := testCall(cfg.Model)
+	resp, err = m.structured(ctx, &entry{cfg: cfg, p: p, sem: make(chan struct{}, 1)}, t, req)
+	if err == nil {
+		quota = quotaOf(ctx, cfg, key)
+	}
+	return resp, quota, err
+}
+
 // TestConnection sends a tiny prompt to a provider (not cached) and returns
 // the reply text. It exercises auth, base URL, model and the binary path.
 func (m *Manager) TestConnection(ctx context.Context, providerID, modelOverride string) (Response, error) {
@@ -500,9 +525,6 @@ func (m *Manager) TestConnection(ctx context.Context, providerID, modelOverride 
 	if err != nil {
 		return Response{}, err
 	}
-	// A test should fail fast: one attempt. The token limit leaves room for a
-	// model that reasons before it answers.
-	return m.RunOn(ctx, providerID, Task{Name: "test", NoCache: true, Class: ClassBulk, Attempts: 1}, Request{
-		Model: contract.FirstNonBlank(modelOverride, e.cfg.Model), User: "Reply with the single word OK.", MaxTokens: 1024, Timeout: 60 * time.Second,
-	})
+	t, req := testCall(contract.FirstNonBlank(modelOverride, e.cfg.Model))
+	return m.RunOn(ctx, providerID, t, req)
 }

@@ -108,7 +108,12 @@ func (s *InsightsService) CompanyCardForJob(ctx context.Context, jobID int64) (i
 	if err != nil {
 		return insights.CompanyCard{}, err
 	}
-	return insights.Company(ctx, s.store, j.EmployerSlug)
+	key := s.store.EmployerKey(ctx, j)
+	c, err := insights.Company(ctx, s.store, key)
+	if err == nil && key != j.EmployerSlug { // written when all of them shared one card
+		c.SourceNotes, err = s.store.CompanyNotes(ctx, j.EmployerSlug)
+	}
+	return c, err
 }
 
 // SaveCompanyNotes stores the user's notes about a company.

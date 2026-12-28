@@ -65,6 +65,14 @@ export function TestProvider(id: string, modelName: string): $CancellablePromise
 }
 
 /**
+ * TryProvider tests a provider as typed in the form and stores nothing. Without a
+ * typed key it uses the stored one, which goes to no other server (as SaveProvider).
+ */
+export function TryProvider(cfg: model$0.ProviderConfig, apiKey: string): $CancellablePromise<$models.TestResult> {
+    return $Call.ByID(2261709155, cfg, apiKey);
+}
+
+/**
  * Usage returns calls, tokens and estimated cost per provider and model.
  */
 export function Usage(): $CancellablePromise<model$0.UsageSummary[] | null> {

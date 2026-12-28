@@ -161,8 +161,9 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 // something else now: the next posting, a login wall, "this job is closed". An
 // edited title goes with much the same text. A page that shows no posting is
 // refused, and so is another title on a big job site, whose address names the
-// posting, when the user already works with the job. A posting replaces the login
-// wall that was sent first.
+// posting, when the user already works with the job or the page does not describe
+// one as data (walls have many titles). A posting replaces the login wall that was
+// sent first.
 func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources.RawJob, fromLD bool) (bool, error) {
 	id, found, err := p.Store.JobIDBySource(ctx, string(model.ATSManual), pageURL)
 	if err != nil || !found {
@@ -178,7 +179,7 @@ func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources
 	}
 	wall := !fromLD && noPosting(now.Title)
 	_, direct := emailimport.ClassifyDirect(pageURL)
-	if direct && !wall && old.UserState == model.StateNew && old.Notes == "" {
+	if direct && fromLD && old.UserState == model.StateNew && old.Notes == "" {
 		return false, nil
 	}
 	if direct || wall {
@@ -188,7 +189,7 @@ func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources
 }
 
 // reNoPosting is the title of a page that shows no posting.
-var reNoPosting = regexp.MustCompile(`^(oturum ac(in)?\b|giris yap(in)?\b|uye girisi|sign in\b|log ?in( to\b.*)?$|(security|robot) (check|verification)$|guvenlik (kontrolu|dogrulamasi)$|are you (a )?(human|robot)|just a moment|access denied|erisim engellendi|attention required|captcha|(403|404)\b|page not found|sayfa bulunamadi|ilan (yayindan|bulunamadi|kapandi|sona erdi)|(this |the )?job (is |has )?(closed|expired|no longer|been removed))`)
+var reNoPosting = regexp.MustCompile(`^(oturum ac(in)?\b|giris yap(in)?\b|uye (girisi|ol(un)?$)|(join|sign up( to| for)?|register)( linkedin| indeed)?$|(linkedin|indeed) log ?in\b|(additional )?verification required|(bu )?ilan yayindan|sign in\b|log ?in( to\b.*)?$|(security|robot) (check|verification)$|guvenlik (kontrolu|dogrulamasi)$|are you (a )?(human|robot)|just a moment|access denied|erisim engellendi|attention required|captcha|(403|404)\b|page not found|sayfa bulunamadi|ilan (yayindan|bulunamadi|kapandi|sona erdi)|(this |the )?job (is |has )?(closed|expired|no longer|been removed))`)
 
 func noPosting(title string) bool {
 	return reNoPosting.MatchString(strings.TrimSpace(textnorm.Fold(titleParts.Split(title, 2)[0])))
@@ -208,17 +209,18 @@ func sameTitle(a, b, pageURL string, common float64) bool {
 	return textnorm.Key(a) == textnorm.Key(b) || common >= 0.2 && sameJob(a, b)
 }
 
-// withoutSite drops the parts of a title made of words of the host name:
-// "Hemşire | Acme Kariyer" on kariyer.acme.com.
+// withoutSite drops the parts of a title that are the name of the site: "Hemşire |
+// Acme Kariyer" on kariyer.acme.com. "Nurse" on nursejobs.com is a title.
 func withoutSite(title, pageURL string) string {
 	u, err := url.Parse(pageURL)
 	if err != nil {
 		return title
 	}
-	host := textnorm.Key(strings.NewReplacer(".", " ", "-", " ").Replace(u.Hostname()))
+	labels := strings.FieldsFunc(textnorm.Key(strings.ReplaceAll(u.Hostname(), ".", " ")), func(r rune) bool { return r == ' ' || r == '-' })
 	var kept []string
 	for _, part := range titleParts.Split(title, -1) {
-		if slices.ContainsFunc(strings.Fields(textnorm.Key(part)), func(w string) bool { return !strings.Contains(host, w) }) {
+		words := strings.Fields(textnorm.Key(part))
+		if !slices.Contains(labels, strings.Join(words, "")) && slices.ContainsFunc(words, func(w string) bool { return !slices.Contains(labels, w) }) {
 			kept = append(kept, strings.TrimSpace(part))
 		}
 	}
@@ -321,7 +323,10 @@ func (p *Pipeline) fillFromPage(ctx context.Context, id int64, page model.Job, f
 		return id, nil
 	}
 	page.Source, page.CompanySlug, page.SourceID, page.CanonicalKey = j.Source, j.CompanySlug, j.SourceID, j.CanonicalKey
-	page.URL, page.ApplyURL = j.URL, j.ApplyURL
+	// Its own address: GetJob gives that of a merged copy when only this is online.
+	if page.URL, page.ApplyURL, err = p.Store.OwnAddress(ctx, id); err != nil {
+		return 0, err
+	}
 	if !fromLD && !sameJob(page.Title, j.Title) {
 		return id, nil
 	}

@@ -10,7 +10,7 @@ import { Select } from "../../components/ui/select";
 import { dragStyle, headerClass } from "../../lib/platform";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
-import { ProviderForm, type ProviderTest } from "./ProviderForm";
+import { ProviderForm } from "./ProviderForm";
 import { TypstSection } from "./TypstSection";
 import { ExtensionSection } from "./ExtensionSection";
 import { DataSection } from "./DataSection";
@@ -120,7 +120,6 @@ export function SettingsPage({ active }: { active: boolean }) {
   const [snap, setSnap] = useState<SettingsSnapshot>(emptySnap);
   const [usage, setUsage] = useState<model.UsageSummary[]>([]);
   const [editing, setEditing] = useState<string | null>(null); // provider id, or "new:<preset>"
-  const [firstTest, setFirstTest] = useState<{ id: string; result: ProviderTest } | null>(null);
   const [pickPreset, setPickPreset] = useState("");
   const [error, setError] = useState("");
 
@@ -239,7 +238,6 @@ export function SettingsPage({ active }: { active: boolean }) {
                 <ProviderForm
                   key={editingProvider.id}
                   provider={editingProvider}
-                  initialTest={firstTest?.id === editingProvider.id ? firstTest.result : undefined}
                   preset={null}
                   notice={snap.subscriptionNotice}
                   onSaved={() => load()}
@@ -258,9 +256,8 @@ export function SettingsPage({ active }: { active: boolean }) {
                   provider={null}
                   preset={newPreset}
                   notice={snap.subscriptionNotice}
-                  onSaved={(id, result) => {
-                    setFirstTest(result ? { id, result } : null);
-                    // The user may have opened another form while the test ran.
+                  onSaved={(id) => {
+                    // The user may have opened another form meanwhile.
                     setEditing((cur) => (cur === editing ? id : cur));
                     load();
                   }}

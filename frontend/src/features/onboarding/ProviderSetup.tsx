@@ -114,11 +114,11 @@ export function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void 
             provider={snap.providers?.find((p) => p.id === added.current[addPreset.id]) ?? null}
             preset={addPreset}
             notice={snap.subscriptionNotice}
-            onSaved={async (id, test) => {
+            onSaved={async (id) => {
               added.current[addPreset.id] = id;
               const s = await load();
               const p = s.providers?.find((x) => x.id === id);
-              setAdding((cur) => (cur === addPreset.id ? "" : cur)); // not the form opened during the test
+              setAdding((cur) => (cur === addPreset.id ? "" : cur)); // not a form opened meanwhile
               if (!p) return;
               try {
                 await route(p.id, p.model);
@@ -126,8 +126,7 @@ export function ProviderSetup({ onChanged }: { onChanged: (ok: boolean) => void 
                 setNote(errText(e));
                 return;
               }
-              if (test) setNote(t(test.ok ? "onboarding.provider.ready" : "onboarding.provider.testFailed", { name: p.name, message: test.message }));
-              onChanged(test?.ok ?? true);
+              onChanged(true);
             }}
             onDeleted={() => load().then(() => setAdding(""))}
             onCancel={() => setAdding("")}

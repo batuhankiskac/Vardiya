@@ -10,7 +10,7 @@ import { careerStageHints, careerStageLabels, experienceTypeLabels, langLevelOpt
 import { useT } from "../../i18n";
 import { defaultSeniority, offeredEmploymentTypes, useDraftStage } from "../../lib/stage";
 import { BulletsEditor } from "./BulletsEditor";
-import { CardList, Field, IdTag, NumberInput, TagsInput, TextArea, Toolbar, moved } from "./fields";
+import { CardList, CountryField, Field, IdTag, NumberInput, TagsInput, TextArea, Toolbar, moved } from "./fields";
 
 type P = profile.Profile;
 interface SectionProps {
@@ -34,9 +34,7 @@ export function BasicsSection({ p, set }: SectionProps) {
         <Field label={t("profile.basics.city")}>
           <Input value={b.city} onChange={(e) => set((d) => void (d.basics.city = e.target.value))} />
         </Field>
-        <Field label={t("profile.basics.country")}>
-          <Input value={b.country} placeholder="TR" maxLength={2} spellCheck={false} onChange={(e) => set((d) => void (d.basics.country = e.target.value.toUpperCase()))} />
-        </Field>
+        <CountryField label={t("profile.basics.country")} value={b.country} onChange={(v) => set((d) => void (d.basics.country = v))} />
         <Field label={t("profile.basics.military")} hint={t("profile.basics.optional")}>
           <Input value={b.militaryStatus} placeholder={t("profile.basics.militaryPlaceholder")} onChange={(e) => set((d) => void (d.basics.militaryStatus = e.target.value))} />
         </Field>
