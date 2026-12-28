@@ -468,10 +468,10 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 
 var (
 	reCertWord = regexp.MustCompile(`(?i)\s+(sertifikası|belgesi|certificate|certification)$`)
-	// reRoadLicence is a whole name without its classes: "Ekskavatör ehliyeti" and
-	// "Provisional driving licence" are no driving licences.
-	reRoadLicence = regexp.MustCompile(`^((full|valid|clean|current|uk|eu|car|turk|turkish|tc|gecerli|aktif|otomobil) )*(ehliyet(i|im)?|surucu (belgesi|ehliyeti)|(driving|drivers?|driver s) licen[cs]es?)$`)
-	reClassCode   = regexp.MustCompile(`^(a[12m]?|m|b1?e?|c1?e?|d1?e?|f|g)$`)
+	// "Ekskavatör ehliyeti" and "Provisional driving licence" are no driving licences.
+	reRoadLicence  = regexp.MustCompile(`\b(ehliyet(i|im|li)?|surucu belgesi|(driving|drivers?|driver s) licen[cs]es?)\b`)
+	reOtherLicence = regexp.MustCompile(`\b(forklift|ekskavator|excavator|digger|kepce|loder|loader|dozer|greyder|grader|telehandler|vinc|crane|traktor|tractor|is makine|makinist|machine|plant|iha\b|insansiz|drone|uav|motosiklet|motorsiklet|motorcycle|motorbike|moped|scooter|tekne|boat|gemi|ship|denizci|tren|train|provisional|learner|instructor|egitmen|ogretmen|kurs|expired|suspended|iptal)`)
+	reClassCode    = regexp.MustCompile(`^(a[12m]?|m|b1?e?|c1?e?|d1?e?|f|g)$`)
 )
 
 // classCodes splits the class of a driving licence ("B, C", "B ve C"). Free text
@@ -492,16 +492,14 @@ func classCodes(class string) []string {
 
 // isRoadLicence reports a driving licence that is not for a motorcycle or tractor only.
 func isRoadLicence(name string) bool {
-	var codes, words []string
-	for _, w := range strings.FieldsFunc(textnorm.Fold(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
-		switch {
-		case reClassCode.MatchString(w):
+	var codes []string
+	folded := strings.Join(strings.FieldsFunc(textnorm.Fold(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }), " ")
+	for _, w := range strings.Fields(folded) {
+		if reClassCode.MatchString(w) {
 			codes = append(codes, w)
-		case w != "class" && w != "sinif" && w != "sinifi" && w != "category":
-			words = append(words, w)
 		}
 	}
-	return reRoadLicence.MatchString(strings.Join(words, " ")) && !noCarClass(strings.Join(codes, " "))
+	return reRoadLicence.MatchString(folded) && !reOtherLicence.MatchString(folded) && !noCarClass(strings.Join(codes, " "))
 }
 
 // isDrivingName reports whether a licence name is a driving licence.

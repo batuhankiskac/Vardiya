@@ -19,7 +19,7 @@ import { ProgramsService, typeLabel, type ProgramView } from "./api";
 import { EligibilityBadge, StatusBadge, windowText } from "./ListView";
 
 /** Side panel: facts, window, tracking controls and the "Has it opened?" check. */
-export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onClose: () => void; onChanged: () => void }) {
+export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onClose: (deleted?: boolean) => void; onChanged: () => void }) {
   const t = useT();
   const leadOptions = [7, 14, 21, 30, 60].map((d) => ({ value: String(d), label: t("programs.detail.remind", { count: d }) }));
   const p = it.program;
@@ -68,7 +68,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
   };
 
   const remove = async () => {
-    if (await confirmAction(t("programs.detail.confirmDelete", { name: `${p.company}: ${p.name}` }), t("common.delete"))) run(() => ProgramsService.Delete(p.id).then(onClose));
+    if (await confirmAction(t("programs.detail.confirmDelete", { name: `${p.company}: ${p.name}` }), t("common.delete"))) run(() => ProgramsService.Delete(p.id).then(() => onClose(true)));
   };
 
   return (
@@ -78,7 +78,7 @@ export function ProgramDetail({ it, onClose, onChanged }: { it: ProgramView; onC
           <div className="truncate text-[13px] font-semibold">{p.company}</div>
           <div className="text-[18px] leading-snug font-bold">{p.name}</div>
         </div>
-        <Button size="icon" variant="ghost" style={noDragStyle} onClick={onClose} title={t("common.close")} aria-label={t("common.close")}>
+        <Button size="icon" variant="ghost" style={noDragStyle} onClick={() => onClose()} title={t("common.close")} aria-label={t("common.close")}>
           <X size={14} />
         </Button>
       </div>

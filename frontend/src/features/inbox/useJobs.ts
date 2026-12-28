@@ -57,8 +57,13 @@ export function useJobs(filter: model.JobFilter, selectedId: number | null = nul
     const isLatest = listReq.begin();
     setLoading(true);
     const want = loadedFilter.current === filter ? Math.max(PAGE, itemsRef.current.length) : PAGE;
-    // A job the user has just hidden is no longer in the list.
-    const keep = loadedFilter.current === filter && itemsRef.current.some((j) => j.id === openJob.current) ? openJob.current : null;
+    const same = loadedFilter.current === filter;
+    // Asked again before each page: the user may open another job meanwhile. A job
+    // that was just hidden is no longer in the list.
+    const missing = (rows: Map<number, unknown>) => {
+      const id = openJob.current;
+      return same && id !== null && !rows.has(id) && itemsRef.current.some((j) => j.id === id);
+    };
     const fetchAll = async () => {
       const res = await JobService.ListJobs(filter, { offset: 0, limit: Math.min(want, maxPageSize) });
       const rows = new Map((res.items ?? []).map((j) => [j.id, j]));
@@ -69,7 +74,7 @@ export function useJobs(filter: model.JobFilter, selectedId: number | null = nul
         off += limit;
       };
       while (off < want && off < res.total && isLatest()) await more(Math.min(want - off, maxPageSize));
-      while (keep !== null && !rows.has(keep) && off < want + SEARCH && off < res.total && isLatest()) await more(maxPageSize);
+      while (missing(rows) && off < want + SEARCH && off < res.total && isLatest()) await more(maxPageSize);
       return { ...res, items: [...rows.values()] };
     };
     fetchAll()

@@ -224,6 +224,10 @@ func payText(it declItem, p Paths) string {
 		pay := lo + " - " + hi
 		switch noLo, noHi := reZeroAmount.MatchString(lo), reZeroAmount.MatchString(hi); {
 		case noLo && noHi:
+			// "min: 0, max: 0, text: 30.000 TL net"; a currency alone is no pay.
+			if rest := strings.Join(strings.Fields(it.text(p[:i])+" "+it.text(p[i+2:])), " "); strings.ContainsAny(rest, "123456789") {
+				return rest
+			}
 			return ""
 		case noLo:
 			pay = hi

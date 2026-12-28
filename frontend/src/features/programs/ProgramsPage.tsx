@@ -120,14 +120,16 @@ export function ProgramsPage({ active }: { active: boolean }) {
           key={current.program.id}
           it={current}
           // A deletion that ends late must not close the panel of another programme.
-          onClose={() => {
+          onClose={(deleted) => {
             const id = current.program.id;
             setSelected((s) => (s === id ? null : s));
             // Back to the row; without this a keyboard user starts at the top again.
+            // The row of a deleted programme is about to go: take the one beside it.
             requestAnimationFrame(() => {
               if (document.activeElement && document.activeElement !== document.body) return;
               const rows = [...document.querySelectorAll<HTMLElement>("[data-program-id]")];
-              (rows.find((r) => r.dataset.programId === String(id)) ?? rows[0])?.focus();
+              const at = rows.findIndex((r) => r.dataset.programId === String(id));
+              (at < 0 ? rows[0] : deleted ? (rows[at + 1] ?? rows[at - 1]) : rows[at])?.focus();
             });
           }}
           onChanged={reload}

@@ -98,12 +98,17 @@ func MatchResponseTarget(resp Response, m Message, targets []model.ResponseTarge
 
 // EmployerTargets returns the jobs of the employer that m can be about: open ones,
 // and those closed since it was sent. An application closed last year has nothing
-// to do with it.
+// to do with it. A rejection letter often follows weeks after the user heard the
+// answer by phone, so for one the jobs closed lately count too.
 func EmployerTargets(resp Response, m Message, targets []model.ResponseTarget) []model.ResponseTarget {
 	_, matched := employerTargets(resp, m, targets)
+	late := 24 * time.Hour
+	if resp.Kind == ResponseRejected {
+		late = 90 * 24 * time.Hour
+	}
 	return slices.DeleteFunc(slices.Clone(matched), func(t model.ResponseTarget) bool {
 		at := model.ParseTime(t.ChangedAt)
-		return !OpenTarget(t) && !m.Date.IsZero() && !at.IsZero() && at.Before(m.Date.Add(-24*time.Hour))
+		return !OpenTarget(t) && !m.Date.IsZero() && !at.IsZero() && at.Before(m.Date.Add(-late))
 	})
 }
 
