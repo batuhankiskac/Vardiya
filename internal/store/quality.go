@@ -323,7 +323,7 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	}
 	// So does a deadline one of them had given it.
 	var copied, online bool
-	var given, has string
+	var given, has, by string
 	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`', `+givesDeadline+`, deadline_at FROM jobs WHERE id = ?`, dupID).Scan(&copied, &online, &given); err != nil {
 		return err
 	}
@@ -339,10 +339,10 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		if err := nextDeadline(ctx, tx, intoID); err != nil {
 			return err
 		}
-		if err := tx.QueryRowContext(ctx, `SELECT deadline_at FROM jobs WHERE id = ?`, intoID).Scan(&has); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT deadline_at, COALESCE(`+deadlineSrc+`, '') FROM jobs WHERE id = ?`, intoID).Scan(&has, &by); err != nil {
 			return err
 		}
-		if online && has == "" { // the copy that named it has gone, but this job was shown with it
+		if online && has == "" && by != SrcUser { // the copy that named it has gone, but this job was shown with it
 			if err := setDeadline(ctx, tx, intoID, given, SrcCopy); err != nil {
 				return err
 			}

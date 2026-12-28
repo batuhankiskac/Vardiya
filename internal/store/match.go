@@ -242,7 +242,11 @@ func decodeVec(b []byte) []float32 {
 // has changed: match.Recheck decides. The mark stays until then, as most of these
 // jobs are excluded still. A score stays.
 func rejudge(ctx context.Context, tx *sql.Tx, id int64) error {
-	_, err := tx.ExecContext(ctx, `UPDATE jobs SET match_profile = '' WHERE id = ? AND match_status = 'filtered_out'`, id)
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET match_profile = '' WHERE id = ? AND match_status = 'filtered_out'`, id); err != nil {
+		return err
+	}
+	// The autopilot looks again at a job kept out by a profile that is not the present one.
+	_, err := tx.ExecContext(ctx, `UPDATE autopilot_jobs SET profile_version = '?' WHERE job_id = ? AND stage = 'skipped' AND profile_version <> ''`, id)
 	return err
 }
 

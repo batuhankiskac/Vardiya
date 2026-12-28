@@ -267,9 +267,12 @@ var (
 	// firstPerson is a Turkish verb of the speaker with its stem: "kullandım", "takip ettim".
 	firstPerson = regexp.MustCompile(`^(?:(\pL+) )?(\pL{2,}?)(?:[dt][iu][mk]|[iu]yor(?:um|uz))\b`)
 	// doubts takes a yes back: "Tabii ki hayır", "Evet ama daha az", "Hatırlamıyorum".
-	doubts  = regexp.MustCompile(`\b(hayir|degil\w*|ama|fakat|ancak|yok(tu|tur)?|hic|sanirim|galiba|belki|emin|but|no|never|maybe|perhaps|think|guess)\b|\bhatirla(m|y|dig)|m[ae]d[iu](m|k|n|ler|lar|niz|nuz)?\b|m[iu]yor|n['’]t\b`)
-	joined  = regexp.MustCompile(`([\pL\d+#]+) (?:ve|ile|and) ([\pL\d+#]+)`)
-	justOne = regexp.MustCompile(`\b(sadece|yalniz(ca)?|only|just)\b`)
+	doubts = regexp.MustCompile(`\b(hayir|degil\w*|ama|fakat|ancak|yok(tu|tur)?|hic|sanirim|galiba|belki|emin|but|no|never|maybe|perhaps|think|guess)\b|\bhatirla(m|y|dig)|m[ae]d[iu](m|k|n|ler|lar|niz|nuz)?\b|m[iu]yor|n['’]t\b`)
+	// justOne is one of two things without its name.
+	justOne = regexp.MustCompile(`\b(sadece|yalniz(ca)?|only|just) (the )?(first|second|former|latter|ilk\pL*|ikinci\pL*|birin?i|one( of\b|\s*$|[,.;!]))`)
+	// ending is a Turkish ending or a plural; "script" is none, so "JavaScript" does not name Java.
+	ending  = regexp.MustCompile(`^(['’].*|s|([yns]?[aeiu]|l[ae]r|[dt][ae]|n?[iu]n)\pL{0,4})?$`)
+	askedOf = regexp.MustCompile(`([dt][iu]n([iu]z)?|[iu]yor(sun(uz)?)?)$`)      // "hazırladınız"
 	notWord = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
 	noDoubt = regexp.MustCompile(`\b(no problem|not only|with no \pL+|hic (\pL+ )?\pL+m[ae]d[ae]n)\b`)
 	// ownFigure is a figure or an amount in the user's own words.
@@ -293,16 +296,13 @@ var (
 // confirms reports a plain yes in the folded answer a to the question q. A verb is one
 // when it is that of the question: "kullandınız mı?", "kullandım", but not "unuttum".
 func confirms(q, a string) bool {
+	asked := q
 	q = digitComma.ReplaceAllString(openingComma.ReplaceAllString(textnorm.Fold(q), "$1 $2"), "$1$2")
 	if d := noDoubt.ReplaceAllString(a, ""); doubts.MatchString(d) || notWord.MatchString(d) || offersChoice.MatchString(q) {
 		return false
 	}
-	// "SAP ve Excel kullandınız mı?", "Excel kullandım": only one of the two.
-	said := " " + strings.Join(strings.FieldsFunc(a, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",.;!", r) }), " ") + " "
-	for _, m := range joined.FindAllStringSubmatch(q, -1) {
-		if justOne.MatchString(noDoubt.ReplaceAllString(a, "")) || strings.Contains(said, " "+m[1]) != strings.Contains(said, " "+m[2]) {
-			return false
-		}
+	if oneOfTwo(asked, a) {
+		return false
 	}
 	if saysYes.MatchString(a) {
 		return true
@@ -310,6 +310,57 @@ func confirms(q, a string) bool {
 	m := firstPerson.FindStringSubmatch(a)
 	return m != nil && (m[1] == "" || strings.Contains(" "+q+" ", " "+m[1]+" ")) &&
 		regexp.MustCompile(`(?:^|[^\pL])`+m[2]+`(?:[dt][iu]n|[iu]yor)`).MatchString(q)
+}
+
+// oneOfTwo reports an answer that repeats only one of two things the question joins:
+// "SAP ve Excel kullandınız mı?", "Excel kullandım". a is folded, q is not: a name may
+// have more words ("Microsoft Excel"), and any of them stands for it.
+func oneOfTwo(q, a string) bool {
+	split := func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune(",.;:!?\"()", r) }
+	said, words := strings.FieldsFunc(a, split), strings.FieldsFunc(q, split)
+	name := func(i int) bool {
+		if i < 0 || i >= len(words) {
+			return false
+		}
+		r, _ := utf8.DecodeRuneInString(words[i])
+		return unicode.IsUpper(r) || unicode.IsDigit(r)
+	}
+	names := func(i int) bool { // the answer has word i of the question
+		w, _, _ := strings.Cut(strings.ReplaceAll(textnorm.Fold(words[i]), "’", "'"), "'")
+		if !name(i) {
+			w = askedOf.ReplaceAllString(w, "")
+			if r := []rune(w); len(r) > 4 {
+				w = string(r[:len(r)-1]) // "build", "built"
+			}
+			return slices.ContainsFunc(said, func(s string) bool { return strings.HasPrefix(s, w) })
+		}
+		return slices.ContainsFunc(said, func(s string) bool {
+			rest, ok := strings.CutPrefix(s, w)
+			return ok && ending.MatchString(rest)
+		})
+	}
+	for i := 1; i+1 < len(words); i++ {
+		switch textnorm.Fold(words[i]) {
+		case "ve", "and":
+		case "ile": // also "with": "Excel ile hazırladınız mı?"
+			if name(i-1) != name(i+1) || askedOf.MatchString(textnorm.Fold(words[i+1])) {
+				continue
+			}
+		default:
+			continue
+		}
+		left, right := names(i-1), names(i+1)
+		for k := i - 2; k > 0 && name(i-1) && name(k); k-- {
+			left = left || names(k)
+		}
+		for k := i + 2; name(i+1) && name(k); k++ {
+			right = right || names(k)
+		}
+		if left != right || justOne.MatchString(noDoubt.ReplaceAllString(a, "")) {
+			return true
+		}
+	}
+	return false
 }
 
 // figures returns where q has figures, except those of a name: "B2B", "ISO 9001",

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -577,18 +578,22 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 	r := decodeRequirements(reqs)
 	read := map[string]func(){ // conditions only the AI fills
 		"class_years": func() { r.ClassYears = "" }, "gpa_min": func() { r.GPAMin = 0 },
-		"graduation_window": func() { r.GraduationWindow = "" }, "languages": func() { r.Languages = []string{} },
+		"graduation_window": func() { r.GraduationWindow = "" },
 	}
 	quoted := decodeEvidence(evidence)
-	if j.DescriptionText != "" && (again || text != j.DescriptionText) && (len(quoted) > 0 || src["deadline"] == SrcLLM || src["remote"] == SrcLLM || src["salary_text"] == SrcLLM) {
+	if j.DescriptionText != "" && (again || text != j.DescriptionText) && (len(quoted) > 0 || len(r.Languages) > 0 || src["deadline"] == SrcLLM || src["remote"] == SrcLLM || src["salary_text"] == SrcLLM) {
 		was, is = textnorm.Key(title+"\n"+text), textnorm.Key(j.Title+"\n"+j.DescriptionText)
 	}
 	lost := func(quote string) bool {
 		k := textnorm.Key(quote)
 		return k != "" && is != "" && (again || strings.Contains(was, k)) && !strings.Contains(is, k)
 	}
-	kept := []model.Evidence{}
+	kept, reworded := []model.Evidence{}, ""
 	for _, e := range quoted {
+		if e.Field == "languages" && lost(e.Quote) {
+			reworded += " " + textnorm.Key(e.Quote)
+			continue
+		}
 		if unset := read[e.Field]; unset != nil && src[e.Field] != SrcUser && lost(e.Quote) {
 			unset()
 			gone[e.Field] = true
@@ -599,6 +604,18 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 			continue
 		}
 		kept = append(kept, e)
+	}
+	// Languages are a list with one quote: those the lost quote names go, and those the
+	// text names no more.
+	if n := len(r.Languages); is != "" && n > 0 {
+		r.Languages = slices.DeleteFunc(r.Languages, func(l string) bool {
+			in := func(text string) bool {
+				l, _, _ := strings.Cut(l, "(")
+				return slices.ContainsFunc(strings.Fields(textnorm.Key(l)), func(w string) bool { return len(w) > 4 && strings.Contains(text, w) })
+			}
+			return reworded != "" && (in(reworded) || !in(is)) || in(was) && !in(is)
+		})
+		gone["languages"] = len(r.Languages) < n
 	}
 	if gone["salary_text"] || src["salary_text"] == SrcLLM && lost(pay) {
 		gone["salary_text"] = true
@@ -621,7 +638,7 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 		}
 		gone["requirements"] = true
 	}
-	if gone["deadline"] || gone["remote"] || conditions {
+	if gone["deadline"] || gone["remote"] || conditions || reworded != "" {
 		_, err := tx.ExecContext(ctx, `UPDATE jobs SET evidence = ?, deadline_at = CASE WHEN ? THEN '' ELSE deadline_at END WHERE id = ?`,
 			mustJSON(kept), gone["deadline"], id)
 		return gone, err

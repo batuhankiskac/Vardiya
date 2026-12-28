@@ -250,10 +250,17 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 		AND job_id IN (SELECT job_id FROM job_merges)`); err != nil {
 		return err
 	}
-	if err := r.discover(ctx, cfg, rep); err != nil {
+	// Jobs looked at again come first and are not counted: the report is about new ones.
+	if err := r.takeBack(ctx, cfg); err != nil {
 		return err
 	}
 	if err := r.profileChanged(ctx, prof); err != nil {
+		return err
+	}
+	if err := r.cheapFilter(ctx, prof, &RunReport{}); err != nil {
+		return err
+	}
+	if err := r.discover(ctx, cfg, rep); err != nil {
 		return err
 	}
 	if err := r.cheapFilter(ctx, prof, rep); err != nil {
@@ -307,14 +314,20 @@ func (r *Runner) skippedBy(ctx context.Context, id int64, version string) error 
 	return err
 }
 
-// profileChanged takes the jobs of the last days that only an earlier profile kept out
-// back into the funnel: the local filter looks at them again, for free.
+// profileChanged takes the jobs of the last days that only an earlier profile kept out,
+// or a field that has changed since (see store.rejudge), back into the funnel: the local filter looks at them again, for free.
 func (r *Runner) profileChanged(ctx context.Context, prof *profile.Profile) error {
-	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = '', profile_version = '', updated_at = ?
-		WHERE stage = ? AND notified_at = '' AND profile_version NOT IN ('', ?) AND discovered_at >= ?
-		AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_id AND j.closed = 0 AND j.user_state = '`+string(model.StateNew)+`') AND job_id NOT IN (SELECT job_id FROM job_merges)`,
-		StageNew, model.FormatTime(r.Now()), StageSkipped, profile.MatchVersion(prof), model.FormatTime(r.Now().Add(-readyTimeout)))
+	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = ?, reason = '', profile_version = '', updated_at = ? WHERE `+otherProfile,
+		append([]any{StageNew, model.FormatTime(r.Now())}, r.otherProfileArgs(prof)...)...)
 	return err
+}
+
+// otherProfile selects the jobs profileChanged takes back.
+const otherProfile = `stage = 'skipped' AND notified_at = '' AND profile_version NOT IN ('', ?) AND discovered_at >= ?
+	AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_id AND j.closed = 0 AND j.user_state = '` + string(model.StateNew) + `') AND job_id NOT IN (SELECT job_id FROM job_merges)`
+
+func (r *Runner) otherProfileArgs(prof *profile.Profile) []any {
+	return []any{profile.MatchVersion(prof), model.FormatTime(r.Now().Add(-readyTimeout))}
 }
 
 // cameBack selects the jobs that left the funnel or missed their notice
@@ -327,6 +340,16 @@ func (r *Runner) cameBackArgs() []any {
 	return []any{i18n.T(i18n.TR, "autopilot.skip.notNew"), i18n.T(i18n.EN, "autopilot.skip.notNew"), model.FormatTime(r.Now().Add(-readyTimeout))}
 }
 
+// takeBack puts the jobs of cameBack into the funnel again.
+func (r *Runner) takeBack(ctx context.Context, cfg Settings) error {
+	if cfg.EnabledAt == "" {
+		return nil
+	}
+	_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = CASE stage WHEN 'skipped' THEN 'new' ELSE stage END,
+		reason = '', notified_at = '', updated_at = ? WHERE `+cameBack, append([]any{model.FormatTime(r.Now())}, r.cameBackArgs()...)...)
+	return err
+}
+
 // discover takes jobs first seen since the autopilot was enabled, and not
 // seen by it before, into the funnel.
 func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) error {
@@ -334,10 +357,6 @@ func (r *Runner) discover(ctx context.Context, cfg Settings, rep *RunReport) err
 		return nil
 	}
 	now := model.FormatTime(r.Now())
-	if _, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET stage = CASE stage WHEN 'skipped' THEN 'new' ELSE stage END,
-		reason = '', notified_at = '', updated_at = ? WHERE `+cameBack, append([]any{now}, r.cameBackArgs()...)...); err != nil {
-		return err
-	}
 	res, err := r.Store.DB().ExecContext(ctx, `INSERT INTO autopilot_jobs(job_id, stage, discovered_at, updated_at)
 		SELECT j.id, ?, ?, ? FROM jobs j WHERE j.closed = 0 AND j.user_state = '`+string(model.StateNew)+`' AND j.first_seen_at >= ?
 		AND j.id NOT IN (SELECT job_id FROM job_merges)
@@ -963,6 +982,12 @@ func (r *Runner) HasWork(ctx context.Context) bool {
 		   AND j.id NOT IN (SELECT job_id FROM job_merges)
 		   AND NOT EXISTS (SELECT 1 FROM autopilot_jobs a WHERE a.job_id = j.id))
 		+ (SELECT COUNT(*) FROM autopilot_jobs WHERE `+cameBack+`)`, append([]any{cfg.EnabledAt, cfg.EnabledAt}, r.cameBackArgs()...)...).Scan(&n)
+	if n > 0 {
+		return true
+	}
+	if prof, err := r.Profile(); err == nil && !prof.Empty() {
+		_ = r.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM autopilot_jobs WHERE `+otherProfile, r.otherProfileArgs(prof)...).Scan(&n)
+	}
 	return n > 0
 }
 

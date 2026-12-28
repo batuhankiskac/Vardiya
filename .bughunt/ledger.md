@@ -1142,6 +1142,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 65 | review of the round-64 diff; UI journeys | 10 | 10 | 0 | 0 (6 medium) | 2 reviewers |
 | 66 | review of the round-65 diff; UI areas only read before | 12 | 12 | 0 | 0 (1 high) | 2 reviewers |
 | 67 | review of the round-66 diff; weeks of use | 11 | 12 | 0 | 0 (6 medium) | 2 reviewers |
+| 68 | review of the round-67 diff; little covered areas | 8 | 8 | 0 | 0 (4 medium) | reviewer A; B still running |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1223,6 +1224,14 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 68, fixed (tests: `zz_bughunt_r68a_test.go`, `round68a.spec.ts`):
+- R68A-1/2 `oneOfTwo` replaces the pattern `joined`: names of several words, Turkish endings, "ile" as "with", two verbs. An answer that repeats one of two joined things confirms neither beyond its own words.
+- R68A-3 a chain merge does not fill a deadline the user emptied.
+- R68A-4 Tracker: an action's error is kept apart from the load error. R68A-7 no reload on return while a moved card is being saved.
+- R68A-5 `rejudge` marks the autopilot row (`profile_version = '?'`), so a job whose excluding condition went is looked at again (7 days).
+- R68A-6 of the languages only those go that the lost quote names, or that the new text names no more.
+- R68A-8 `HasWork` sees a changed profile; jobs looked at again are not counted among the new ones.
 
 Round 67, fixed (tests: `zz_bughunt_r67a_test.go`, `round67a.spec.ts`; B: `zz_bughunt_r67b_test.go`, `round67b.spec.ts`):
 - R67A-1 `joined`: "SAP ve Excel kullandınız mı?" answered "Excel kullandım" or "only Excel" confirms the one named.

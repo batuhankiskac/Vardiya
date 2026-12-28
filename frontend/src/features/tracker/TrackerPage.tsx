@@ -36,7 +36,8 @@ export function TrackerPage({ active }: { active: boolean }) {
   const [deadlines, setDeadlines] = useState<DeadlineGroups | null>(null);
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
-  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [error, setError] = useState(""); // of an action: a reload does not take it away
   const [exporting, setExporting] = useState(false);
   const [calendarMsg, setCalendarMsg] = useState("");
 
@@ -51,13 +52,18 @@ export function TrackerPage({ active }: { active: boolean }) {
         setJobs(j ?? []);
         setDeadlines(d);
         setSummary(w);
-        setError("");
+        setLoadError("");
       })
-      .catch((e) => isLatest() && setError(errText(e)));
+      .catch((e) => isLatest() && setLoadError(errText(e)));
   }, [req]);
 
   // The screen stays mounted; refresh whenever it becomes visible again.
-  useReturn(active, reload);
+  // While a moved card is being saved, the answer would still have it in its old place.
+  const moving = useRef(0);
+  useReturn(active, () => moving.current === 0 && reload());
+  useEffect(() => {
+    if (active) setError("");
+  }, [active]);
 
   const exportCalendar = () => {
     setExporting(true);
@@ -80,7 +86,11 @@ export function TrackerPage({ active }: { active: boolean }) {
     // Optimistic: the card jumps at once, reload reconciles (or reverts on error).
     req.invalidate();
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, state: state as TrackedJob["state"] } : j)));
-    JobService.SetUserState(id, state as never).then(changed, (e) => reload().then(() => setError(errText(e))));
+    setError("");
+    moving.current++;
+    JobService.SetUserState(id, state as never)
+      .finally(() => moving.current--)
+      .then(changed, (e) => reload().then(() => setError(errText(e))));
   };
 
   // The panel gives the keyboard focus back to the card it was opened from.
@@ -114,7 +124,7 @@ export function TrackerPage({ active }: { active: boolean }) {
           <div className="ml-4" style={noDragStyle}>
             <Tabs variant="inline" items={views} value={view} onChange={setView} />
           </div>
-          {error && <span className="text-[13px] text-risk selectable">{error}</span>}
+          {(error || loadError) && <span className="text-[13px] text-risk selectable">{error || loadError}</span>}
           <div className="ml-auto flex items-center gap-2" style={noDragStyle}>
             {calendarMsg && (
               <span className="max-w-[280px] truncate text-[12px] text-muted" title={calendarMsg}>
