@@ -85,7 +85,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
   };
   useEffect(() => {
     if (!unsaved) return;
-    unsaved.current = test ? (test.ok ? onSave : null) : apiKey ? onSave : null;
+    unsaved.current = test ? (test.ok ? onSave : null) : apiKey || tried ? onSave : null;
     return () => void (unsaved.current = null);
   });
 

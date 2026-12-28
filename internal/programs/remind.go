@@ -38,8 +38,13 @@ func SeenOpen(p Program, t Tracking, now time.Time) bool {
 	if !thisSeason(p, t, now) {
 		return false
 	}
+	return !closedSince(p, t, now)
+}
+
+// closedSince reports a closing day of p that has passed since its page opened.
+func closedSince(p Program, t Tracking, now time.Time) bool {
 	at := model.ParseTime(t.ChangedAt)
-	return at.IsZero() || !slices.ContainsFunc(p.Windows, func(w Window) bool {
+	return !at.IsZero() && slices.ContainsFunc(p.Windows, func(w Window) bool {
 		c := parseDate(w.Close, now.Location())
 		return w.Confidence == Verified && !c.IsZero() && at.Before(c.AddDate(0, 0, 1)) && contract.DayStart(now).After(c)
 	})

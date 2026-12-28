@@ -159,7 +159,9 @@ func (s *TrackerService) calendarEvents(ctx context.Context) ([]tracker.Calendar
 				Description: desc + conf,
 			})
 		}
-		addDay("open", w.Open, i18n.L("svc.programOpening", label), i18n.L("svc.programWindowOpens"))
+		if w.StateAt(now) != programs.StateUpcoming || !programs.SeenOpen(it.Program, it.Tracking, now) { // else its page has opened early
+			addDay("open", w.Open, i18n.L("svc.programOpening", label), i18n.L("svc.programWindowOpens"))
+		}
 		addDay("close", w.Close, i18n.L("tracker.ics.deadline", label), i18n.L("svc.programWindowCloses"))
 	}
 	return events, nil

@@ -327,6 +327,7 @@ const (
 	SrcUser   = "user"
 	SrcJSONLD = "jsonld"
 	SrcLLM    = "llm"
+	SrcCopy   = "copy" // the deadline of a merged copy, see moveDeadline
 )
 
 func parseFieldSrc(s string) map[string]string {
@@ -448,6 +449,9 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	if keep("role_category") || j.RoleCategory == "" {
 		j.RoleCategory = cur.role
 	}
+	if j.DeadlineAt != "" && src["deadline"] == SrcCopy {
+		delete(src, "deadline") // its own posting names one now
+	}
 	if keep("deadline") || (j.DeadlineAt == "" && cur.deadline != "") {
 		j.DeadlineAt = cur.deadline
 	}
@@ -562,7 +566,7 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 		gone["deadline"] = src["deadline"] != SrcUser && (src["deadline"] != SrcLLM || j.DeadlineAt != "")
 		gone["salary_text"] = pay != "" && src["salary_text"] != SrcLLM && j.SalaryText == ""
 	}
-	if !again && !j.Source.IsFeed() && j.DeadlineAt == "" && deadline != "" && deadline < seenAt && src["deadline"] == "" {
+	if !again && !j.Source.IsFeed() && j.DeadlineAt == "" && deadline != "" && deadline < seenAt && (src["deadline"] == "" || src["deadline"] == SrcCopy) {
 		gone["deadline"] = true // the board took it off and still lists the posting
 	}
 	was, is := "", ""

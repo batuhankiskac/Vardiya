@@ -1138,6 +1138,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 61 | review of the diffs of rounds 59-60; settings, providers, profile editor, company card, salary scope | 19 | 19 | 0 | 0 (4 high, about 9 medium) | 2 reviewers |
 | 62 | review of the round-61 diff; variants, CV import, translate, programmes, digest, autopilot settings, calendar | 16 | 16 | 0 | 0 | 2 reviewers |
 | 63 | review of the round-62 diff; strengthen bullets, digest, reminders, merge undo, English UI, keyboard | 15 | 15 | 0 | 0 (2 high, about 9 medium) | 2 reviewers |
+| 64 | review of the round-63 diff; restore of an old backup, documents, interview, tracker, exports, own sources, concurrency | 13 | 13 | 0 | 0 (7 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1219,6 +1220,20 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 64, fixed (tests: `zz_bughunt_r64a_test.go`, `zz_bughunt_r64b_test.go`, `round64a.spec.ts`):
+- R64A-1 `ParseClassYears`: the final-year or master's students a posting prefers are not excluded.
+- R64A-2 `SrcCopy`: a deadline given by a merged copy is marked; one row of all merges keeps what the job had before; a refresh with its own deadline ends the claim.
+- R64A-3 `workMark`, `star_work` (migration 1290): only work done since the merge keeps the star at the undo.
+- R64A-4/5 `AnswersOf`: doubt or another figure takes a yes back; "Kullandım" and "I did" confirm; the asked currency goes with the figure.
+- R64A-6 `factIndex` of the interview outline uses `Grounds`; `Entail` is told that only the answers are true.
+- R64A-7 wizard: a provider without a key that was edited after a test is stored on "Continue".
+- R64A-8 a programme that opens again soon after a closing day is announced.
+- R64B-1/2 a failed call keeps generated answers but not old pay or notice; a kept older letter is told.
+- R64B-3 the CSV has the live address. R64B-4 no opening in the calendar for a programme that is already open.
+- R64B-5 `defaults` of a YAML source only fill missing or empty fields.
+- Restoring a schema-1250 database: compared by the reviewer, no difference found.
+- Open, low: "yüzde kaç?" answered "120" flags "%120"; hand-written evidence "10 → 5 dakika" loses the part before the arrow; `namesTool` takes "wordle" for Word and misses "SAPta"; the strengthen dialog does not say why it went back; Today does not show an open programme without a date; changed `queries`/`keywords` of a YAML source have no effect after the first start; a second YAML document in a file is ignored; comma-separated CSV in Turkish Excel.
 
 Round 63, fixed (tests: `zz_bughunt_r63a_test.go`, `zz_bughunt_r63b_test.go`, `zz_bughunt_r63c_test.go`, `round63a.spec.ts`, `round63b.spec.ts`):
 - R63A-1 `program_tracking.seen_at` (migration 1280): a page that offers to apply today is open, also a year after the first time.

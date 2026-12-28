@@ -81,6 +81,9 @@ func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
 	if det.Status != StatusUnknown {
 		changed = det.Status != status ||
 			det.Status == StatusOpen && !thisSeason(it.Program, it.Tracking, now) // the button is back a year later
+		if t := it.Tracking; det.Status == StatusOpen && t.SeenAt != "" && t.SeenAt < t.CheckedAt && closedSince(it.Program, t, now) {
+			changed = true // or after a closing day and at least one look without it
+		}
 		status = det.Status
 		if det.ApplyURL != "" {
 			applyURL = det.ApplyURL

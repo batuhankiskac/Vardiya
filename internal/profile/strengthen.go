@@ -218,15 +218,26 @@ func EvidenceText(qa []QA) string {
 
 // AnswersOf returns what the user said in an evidence text. The questions are the
 // model's words: "20 or 50 patients?" answered "I do not remember" supports no
-// figure. A plain yes confirms a question that names no choice or example.
+// figure. A plain yes confirms a question that names no choice or example, but not its
+// figures when the answer has one of its own. "Kaç TL?" gives a figure its currency.
 func AnswersOf(evidence string) string {
 	var said []string
 	for _, part := range strings.Split(evidence, " | ") {
 		q, ans, ok := strings.Cut(part, " → ")
 		if !ok {
 			ans = part // written by hand
-		} else if saysYes.MatchString(textnorm.Fold(ans)) && !offersChoice.MatchString(textnorm.Fold(q)) {
-			ans = q + " " + ans
+		} else {
+			ans = notThis.ReplaceAllString(ans, "$1$2")
+			a := textnorm.Fold(ans)
+			own := digits.MatchString(a)
+			if saysYes.MatchString(a) && !doubts.MatchString(a) && !offersChoice.MatchString(textnorm.Fold(q)) {
+				if own {
+					q = digits.ReplaceAllString(q, "")
+				}
+				ans = q + " " + ans
+			} else if u := askedUnit.FindAllString(q, -1); own && len(u) == 1 && !strings.Contains(a, textnorm.Fold(u[0])) {
+				ans += " " + u[0]
+			}
 		}
 		said = append(said, ans)
 	}
@@ -234,7 +245,13 @@ func AnswersOf(evidence string) string {
 }
 
 var (
-	saysYes      = regexp.MustCompile(`^(evet|yes|yep|yeah|aynen|tabii?)\b`)
+	saysYes = regexp.MustCompile(`^((evet|yes|yep|yeah|aynen|tabii?|elbette|dogru|correct|sure|(i|we) (did|do|have|was|were|am|are))\b|\pL+([dt][iu][mk]|[iu]yor(um|uz))\b)`)
+	// doubts takes a yes back: "Tabii ki hayır", "Evet ama daha az", "Hatırlamıyorum".
+	doubts = regexp.MustCompile(`\b(hayir|degil\w*|ama|fakat|ancak|yok\w*|hic|sanirim|galiba|belki|emin|but|not|no|never|fewer|less|maybe|perhaps|think|guess)\b|\bhatirla|m[ae]d[iu]|m[iu]yor|n['’]t\b`)
+	// notThis is a figure the answer refuses: "50 değil", "not 50".
+	notThis      = regexp.MustCompile(`(?i)\d+(?:[.,]\d+)*((?:\s+\pL+)?\s+değil)|\b(not\s+)\d+(?:[.,]\d+)*`)
+	digits       = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
+	askedUnit    = regexp.MustCompile(`\b(?:TL|TRY|USD|EUR|GBP|CHF|[Ll]ira|[Ee]uros?|[Dd]ol(?:ar|lars?)|[Pp]ounds?|[Ss]terlin)\b|[₺$€£]`)
 	offersChoice = regexp.MustCompile(`\b(or|veya|ya da|yoksa|e\.g|for example|such as|like|orn|ornegin|mesela|gibi)\b|[,/(]`)
 )
 

@@ -78,11 +78,11 @@ func (s *Store) JobsCSV(ctx context.Context, w io.Writer) (int, error) {
 // id, into memory and closes the rows before returning, so the caller writes
 // them out without holding the pool's single connection.
 func (s *Store) jobsCSVBatch(ctx context.Context, after int64) (recs [][]string, lastID int64, err error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, title, company, company_slug, source, url, apply_url,
+	rows, err := s.db.QueryContext(ctx, `SELECT id, title, company, company_slug, source, `+liveAddress("url")+`, `+liveAddress("apply_url")+`,
 		city, country, remote, employment_type, seniority, role_category, language,
-		posted_at, COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), deadline_at),
+		posted_at, COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), deadline_at),
 		first_seen_at, last_seen_at, closed, user_state, CASE WHEN match_status NOT IN ('filtered_out', 'prefiltered') THEN match_score END, match_status, notes
-		FROM jobs WHERE id > ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY id LIMIT ?`, after, csvBatchSize)
+		FROM jobs j WHERE id > ? AND id NOT IN (SELECT job_id FROM job_merges) ORDER BY id LIMIT ?`, after, csvBatchSize)
 	if err != nil {
 		return nil, 0, err
 	}

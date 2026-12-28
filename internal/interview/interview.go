@@ -195,10 +195,10 @@ func (e *Engine) loadProfile() (*profile.Profile, error) {
 
 var bulletSuffix = regexp.MustCompile(`\.b\d+$`)
 
-// factIndex maps fact IDs to text.
+// factIndex maps fact IDs to the text a claim is checked against.
 func factIndex(p *profile.Profile) map[string]string {
 	m := map[string]string{}
-	for _, f := range profile.Facts(p) {
+	for _, f := range profile.Facts(profile.Grounds(p)) {
 		m[f.ID] = f.Text
 	}
 	return m

@@ -180,11 +180,11 @@ func (a *Declarative) mapItem(it declItem, requestURL string) (RawJob, bool) {
 		company = d.Name
 	}
 	remote := remoteFromText(it.text(f.Remote))
-	if remote == model.RemoteUnknown {
+	if strings.TrimSpace(it.text(f.Remote)) == "" {
 		remote = remoteFromText(d.Defaults.Remote)
 	}
 	empl := employmentFromLabel(it.text(f.Employment))
-	if empl == model.EmploymentUnknown {
+	if strings.TrimSpace(it.text(f.Employment)) == "" {
 		empl = employmentFromLabel(d.Defaults.Employment)
 	}
 	loc := strings.TrimSpace(it.text(f.Location))

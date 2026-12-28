@@ -517,10 +517,15 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 			// What could not be written again stays, unless it is in another language.
 			if letterErr != nil && old.Lang == lang {
 				a.Letter = old.Letter
+				if strings.TrimSpace(a.Letter.Text) != "" && old.ProfileVersion != a.ProfileVersion {
+					warns = append(warns, i18n.L("apply.letterOlder"))
+				}
 			}
 			if answersErr != nil && old.Lang == lang && len(old.Answers) > 0 {
-				if a.Answers = old.Answers; local {
+				if local {
 					a.Answers = keepWritten(e.fallbackAnswers(p, j, lang), old.Answers)
+				} else { // the pay and notice period the profile states now
+					a.Answers = refreshAnswers(e.fallbackAnswers(p, j, lang), old.Answers)
 				}
 			}
 		}

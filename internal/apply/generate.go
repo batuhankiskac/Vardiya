@@ -26,7 +26,7 @@ const (
 	SelectVersion   = "apply-select-v2"
 	RephraseVersion = "apply-rephrase-v3"
 	LetterVersion   = "apply-letter-v2"
-	EntailVersion   = "apply-entail-v1"
+	EntailVersion   = "apply-entail-v2"
 )
 
 // Caps that keep the CV on one page and the letter short.
@@ -456,7 +456,7 @@ func (g *Generator) Entail(ctx context.Context, p *profile.Profile, bullets []Bu
 		}
 		src := f.Text
 		if f.Evidence != "" {
-			src += " (candidate's notes: " + f.Evidence + ")"
+			src += " (candidate's notes, question → answer, only the answers are true: " + f.Evidence + ")"
 		}
 		if len(f.Tech) > 0 {
 			src += " (technologies: " + strings.Join(f.Tech, ", ") + ")"

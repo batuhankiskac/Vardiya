@@ -308,6 +308,7 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	f = classRange.ReplaceAllString(f, "$1-$2")
 	f = lastYears.ReplaceAllString(f, " ") // depends on the programme, see checkClassYear
 	years = map[int]bool{}
+	prefLast, prefMaster := false, false
 	if classPrefer.MatchString(f) { // "tüm sınıflar, tercihen 3. ve 4. sınıf": the others may apply too
 		// What follows may go on with the list: "tercihen 3, 4. sınıf". It may also name
 		// others who can apply: "4. sınıf (tercihen), 3. sınıf". Then nobody is out.
@@ -320,15 +321,17 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 		if named {
 			inside, rest = clauses[i], strings.Join(clauses[i+1:], ",")
 		}
-		if classGroup.MatchString(rest) {
+		if classGroup.MatchString(rest) || classGroup.MatchString(inside) {
 			return nil, false, false, false
 		}
-		more, _, _, _ := ParseClassYears(classPrefer.ReplaceAllString(inside, " "))
+		// Who is preferred is not out: "3. sınıf, son sınıf tercih sebebidir".
+		more, prefersLast, prefersMaster, _ := ParseClassYears(classPrefer.ReplaceAllString(inside, " "))
 		for y := range more {
 			if !first[y] {
 				return nil, false, false, false
 			}
 		}
+		prefLast, prefMaster = prefersLast, prefersMaster
 		if more, last, master, ok := ParseClassYears(rest); ok {
 			for y := range more {
 				if !first[y] {
@@ -403,7 +406,9 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	if len(years) == 0 && !final && postgradMay.MatchString(f) {
 		postgrad = false // they may apply as well
 	}
-	ok = len(years) > 0 || final || postgrad
+	if ok = len(years) > 0 || final || postgrad; ok {
+		final, postgrad = final || prefLast, postgrad || prefMaster
+	}
 	// "3. sınıf veya yeni mezun": graduates are eligible too, so class year
 	// cannot exclude a graduate; it still excludes a 1st-year student only
 	// if the text lists years explicitly. Keep the plain reading.

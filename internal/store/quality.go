@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -307,11 +309,11 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	}
 	// Whatever was merged into the duplicate follows it. What those merges changed
 	// there is no longer theirs to undo.
-	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '' WHERE into_id = ?`, intoID, dupID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, star_work = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '' WHERE into_id = ?`, intoID, dupID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
-		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_to = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = ''`, dupID, intoID, now); err != nil {
+		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_work = '', star_to = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = ''`, dupID, intoID, now); err != nil {
 		return err
 	}
 	if model.UserState(state) == model.StateSaved {
@@ -360,6 +362,10 @@ func moveStar(ctx context.Context, tx *sql.Tx, dupID, intoID int64, now string) 
 	case kept != model.StateNew && kept != model.StateHidden:
 		return nil
 	}
+	work, err := workMark(ctx, tx, intoID)
+	if err != nil {
+		return err
+	}
 	r, err := tx.ExecContext(ctx, `INSERT INTO job_state_history(job_id, from_state, to_state, at) VALUES (?, ?, 'saved', ?)`, intoID, kept, now)
 	if err != nil {
 		return err
@@ -371,13 +377,28 @@ func moveStar(ctx context.Context, tx *sql.Tx, dupID, intoID int64, now string) 
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET user_state = 'saved' WHERE id = ?`, intoID); err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE job_merges SET star_from = ?, star_row = ? WHERE job_id = ?`, kept, row, dupID)
+	_, err = tx.ExecContext(ctx, `UPDATE job_merges SET star_from = ?, star_row = ?, star_work = ? WHERE job_id = ?`, kept, row, work, dupID)
 	return err
+}
+
+// workMark is a mark of what the user wrote at a job, "" when that is nothing.
+func workMark(ctx context.Context, tx *sql.Tx, id int64) (string, error) {
+	var notes, tracking string
+	var apps int
+	if err := tx.QueryRowContext(ctx, `SELECT TRIM(COALESCE(notes, '')), COALESCE((SELECT CASE WHEN t.next_action || t.next_action_at || t.contact || t.deadline_at <> ''
+		THEN json_array(t.next_action, t.next_action_at, t.contact, t.deadline_at) END FROM job_tracking t WHERE t.job_id = jobs.id), ''),
+		(SELECT COUNT(*) FROM applications a WHERE a.job_id = jobs.id) FROM jobs WHERE id = ?`, id).Scan(&notes, &tracking, &apps); err != nil {
+		return "", err
+	}
+	if notes == "" && tracking == "" && apps == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q %s %d", notes, tracking, apps)))), nil
 }
 
 // takeStarBack undoes moveStar, unless the user has done something with the job
 // since. While another saved copy is merged into it the star is that one's.
-func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from, to string, row int64) error {
+func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from, to, work string, row int64) error {
 	var last int64
 	var state string
 	if err := tx.QueryRowContext(ctx, `SELECT user_state, COALESCE((SELECT MAX(id) FROM job_state_history WHERE job_id = jobs.id), 0) FROM jobs WHERE id = ?`, kept).Scan(&state, &last); err != nil {
@@ -391,14 +412,12 @@ func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from, to string, 
 		return nil
 	}
 	if to == "" { // notes, a next step or a contact are the user's work as well
-		var work bool
-		if err := tx.QueryRowContext(ctx, `SELECT TRIM(COALESCE(notes, '')) <> '' OR EXISTS (SELECT 1 FROM applications a WHERE a.job_id = jobs.id)
-			OR EXISTS (SELECT 1 FROM job_tracking t WHERE t.job_id = jobs.id AND t.next_action || t.next_action_at || t.contact || t.deadline_at <> '') FROM jobs WHERE id = ?`, kept).Scan(&work); err != nil || work {
+		if now, err := workMark(ctx, tx, kept); err != nil || now != "" && now != work {
 			return err
 		}
 	}
-	r, err := tx.ExecContext(ctx, `UPDATE job_merges SET star_from = ?, star_to = ?, star_row = ? WHERE job_id =
-		(SELECT m.job_id FROM job_merges m JOIN jobs d ON d.id = m.job_id WHERE m.into_id = ? AND d.user_state = 'saved' ORDER BY m.job_id LIMIT 1)`, from, to, row, kept)
+	r, err := tx.ExecContext(ctx, `UPDATE job_merges SET star_from = ?, star_to = ?, star_work = ?, star_row = ? WHERE job_id =
+		(SELECT m.job_id FROM job_merges m JOIN jobs d ON d.id = m.job_id WHERE m.into_id = ? AND d.user_state = 'saved' ORDER BY m.job_id LIMIT 1)`, from, to, work, row, kept)
 	if err != nil {
 		return err
 	}
@@ -421,7 +440,8 @@ const deadlineSrc = `COALESCE(CASE WHEN json_valid(field_src) THEN json_extract(
 
 // moveDeadline gives a deadline the user typed into the fields of the copy to the
 // kept job, unless that has one of the user too. A kept posting that names none gets
-// that of a copy that is online: it stands for both, and reminders read it there.
+// that of a copy that is online: it stands for both, and reminders read it there. Of all
+// copies only the one that gave the deadline keeps what the job had before.
 func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 	var typed, src, old, oldSrc string
 	const read = `SELECT deadline_at, ` + deadlineSrc + ` FROM jobs WHERE id = ?`
@@ -440,10 +460,20 @@ func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 			AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1) FROM jobs WHERE id = ?`, dupID).Scan(&ahead); err != nil || !ahead || old != "" {
 			return err
 		}
-		src = "" // as if its own board had named it: dropped when it is over and the posting is still listed
+		src = SrcCopy
 	}
 	if err := setDeadline(ctx, tx, intoID, typed, src); err != nil {
 		return err
+	}
+	if oldSrc == SrcCopy {
+		if err := tx.QueryRowContext(ctx, `SELECT old_deadline, old_deadline_src FROM job_merges WHERE into_id = ? AND old_deadline IS NOT NULL AND job_id <> ?`, intoID, dupID).Scan(&old, &oldSrc); errors.Is(err, sql.ErrNoRows) {
+			old, oldSrc = "", ""
+		} else if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET old_deadline = NULL, old_deadline_src = '' WHERE into_id = ?`, intoID); err != nil {
+			return err
+		}
 	}
 	_, err := tx.ExecContext(ctx, `UPDATE job_merges SET old_deadline = ?, old_deadline_src = ? WHERE job_id = ?`, old, oldSrc, dupID)
 	return err
@@ -452,7 +482,7 @@ func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 // takeDeadlineBack undoes moveDeadline, unless the deadline was changed since.
 func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, oldSrc string) error {
 	var same bool
-	if err := tx.QueryRowContext(ctx, `SELECT deadline_at = (SELECT deadline_at FROM jobs WHERE id = ?) AND `+deadlineSrc+` = (SELECT CASE WHEN `+deadlineSrc+` = 'user' THEN 'user' ELSE '' END FROM jobs WHERE id = ?) FROM jobs WHERE id = ?`, dupID, dupID, kept).Scan(&same); err != nil || !same {
+	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' OR `+deadlineSrc+` = 'user' AND deadline_at = (SELECT deadline_at FROM jobs WHERE id = ?) FROM jobs WHERE id = ?`, dupID, kept).Scan(&same); err != nil || !same {
 		return err
 	}
 	// Like the star, it is that of another copy that is still merged.
@@ -488,12 +518,12 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback()
 	var kept int64
-	var starFrom, starTo, oldSrc, oldFields, givenText string
+	var starFrom, starTo, starWork, oldSrc, oldFields, givenText string
 	var starRow int64
 	var textGiven bool
 	var old sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_row, old_deadline, old_deadline_src, old_fields, text_given, given_text FROM job_merges WHERE job_id = ?`, id).Scan(
-		&kept, &starFrom, &starTo, &starRow, &old, &oldSrc, &oldFields, &textGiven, &givenText)
+	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_work, star_row, old_deadline, old_deadline_src, old_fields, text_given, given_text FROM job_merges WHERE job_id = ?`, id).Scan(
+		&kept, &starFrom, &starTo, &starWork, &starRow, &old, &oldSrc, &oldFields, &textGiven, &givenText)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -504,7 +534,7 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 		return err
 	}
 	if starFrom != "" {
-		if err := takeStarBack(ctx, tx, kept, starFrom, starTo, starRow); err != nil {
+		if err := takeStarBack(ctx, tx, kept, starFrom, starTo, starWork, starRow); err != nil {
 			return err
 		}
 	}
