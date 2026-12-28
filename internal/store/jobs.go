@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -841,6 +842,16 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	if reasons != "" {
 		var mr model.MatchReasons
 		if json.Unmarshal([]byte(reasons), &mr) == nil {
+			for _, fs := range [][]model.FilterOutcome{mr.Filter.Failed, mr.Filter.Unknown} {
+				for i := range fs { // stored in the language of the day
+					fs[i].Detail = i18n.Relocalize(fs[i].Detail, "match.filter.")
+				}
+			}
+			for i, r := range mr.Rubric {
+				if at := strings.LastIndex(r.Note, "("); at >= 0 && strings.HasSuffix(r.Note, ")") {
+					mr.Rubric[i].Note = r.Note[:at+1] + i18n.Relocalize(r.Note[at+1:len(r.Note)-1], "match.note.noEvidence") + ")"
+				}
+			}
 			j.MatchReasons = &mr
 		}
 	}

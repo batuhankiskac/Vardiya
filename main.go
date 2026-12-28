@@ -123,6 +123,7 @@ func main() {
 	})
 	// A restore or reset staged by Settings → Veri is applied before the
 	// database is opened (the open file cannot be swapped in place).
+	backup.AppVersion = Version
 	pendingKind, err := backup.ApplyPending(dir)
 	if err != nil {
 		log.Printf("apply pending %s: %v", pendingKind, err)

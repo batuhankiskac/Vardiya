@@ -290,12 +290,12 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 			return false
 		}
 		used[a.ID] = true
-		item.Text, item.Source, item.BankID = a.Answer, SourceBank, a.ID
+		item.Text, item.Source, item.BankID, item.Open = a.Answer, SourceBank, a.ID, false
 		item.Note = i18n.L("apply.note.fromBank", a.Question)
 		return true
 	}
 	for _, q := range questions {
-		item := AnswerItem{Key: q.Key, Question: q.text(lang), Source: SourceEmpty, FactIDs: []string{}}
+		item := AnswerItem{Key: q.Key, Question: q.text(lang), Source: SourceEmpty, Open: true, FactIDs: []string{}}
 		if bank(q, &item) {
 			out = append(out, item)
 			continue
@@ -303,13 +303,13 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 		switch q.Key {
 		case QSalary:
 			if t, note := profileAnswerFor(p, QSalary, lang); t != "" {
-				item.Text, item.Source, item.Note = t, SourceProfile, note
+				item.Text, item.Source, item.Note, item.Open = t, SourceProfile, note, false
 			} else {
 				item.Note = note
 			}
 		case QAvailability:
 			if t := availabilityAnswer(p, j, lang, now); t != "" {
-				item.Text, item.Source = t, SourceProfile
+				item.Text, item.Source, item.Open = t, SourceProfile, false
 				item.Note = i18n.L("apply.note.availabilityFromProfile")
 			} else {
 				item.Note = i18n.L("apply.note.startMissing")
@@ -334,7 +334,7 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 		if !relevant {
 			continue
 		}
-		item := AnswerItem{Key: pq.Key, Question: pq.text(lang), Source: SourceEmpty, FactIDs: []string{}}
+		item := AnswerItem{Key: pq.Key, Question: pq.text(lang), Source: SourceEmpty, Open: true, FactIDs: []string{}}
 		if !bank(pq.questionDef, &item) {
 			valid := *p
 			valid.Licences = slices.DeleteFunc(slices.Clone(p.Licences), func(l profile.Licence) bool { return expired(l, now) })
@@ -343,7 +343,7 @@ func baseAnswers(p *profile.Profile, j model.Job, lang string, now time.Time) ([
 				note = i18n.L("apply.note.licenceExpired", p.Licences[i].Expires)
 			}
 			if t != "" {
-				item.Text, item.Source = t, SourceProfile
+				item.Text, item.Source, item.Open = t, SourceProfile, false
 			}
 			item.Note = note
 		}
@@ -575,7 +575,7 @@ func (g *Generator) Answers(ctx context.Context, p *profile.Profile, j model.Job
 				out[i].Note = i18n.L("apply.note.noGrounds")
 				break
 			}
-			out[i].Text, out[i].Source = text, SourceGenerated
+			out[i].Text, out[i].Source, out[i].Open = text, SourceGenerated, false
 			out[i].Note = ""
 			for _, id := range a.FactIDs {
 				if id = profile.CopiedFactID(id); valid[id] {

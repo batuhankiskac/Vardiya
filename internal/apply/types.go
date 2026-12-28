@@ -79,13 +79,16 @@ const (
 
 // AnswerItem is one form question with its answer.
 type AnswerItem struct {
-	Key      string   `json:"key"`
-	Question string   `json:"question"`
-	Text     string   `json:"text"`
-	Source   string   `json:"source"`
-	BankID   string   `json:"bankId"`
-	FactIDs  []string `json:"factIds"`
-	Note     string   `json:"note"`
+	Key      string `json:"key"`
+	Question string `json:"question"`
+	Text     string `json:"text"`
+	Source   string `json:"source"`
+	BankID   string `json:"bankId"`
+	// Open: it is empty because the bank and the profile had nothing, not because the user
+	// emptied it. It is filled when they have.
+	Open    bool     `json:"open,omitempty"`
+	FactIDs []string `json:"factIds"`
+	Note    string   `json:"note"`
 }
 
 // Application is one stored package (one per job).

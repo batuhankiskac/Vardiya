@@ -55,10 +55,11 @@ type Pipeline struct {
 	errs string
 	// running holds the cancel functions by queue ID; stops counts Cancel calls. queueing
 	// keeps an item from being queued between the two halves of a Cancel.
-	running  map[int64]context.CancelFunc
-	stops    int
-	stopped  bool // the last batch was cut short
-	queueing sync.Mutex
+	running    map[int64]context.CancelFunc
+	stops      int
+	stopped    bool // the last batch was cut short
+	queueing   sync.Mutex
+	publishing sync.Mutex
 }
 
 // New builds a pipeline.
@@ -451,7 +452,11 @@ func (p *Pipeline) Progress(ctx context.Context) model.PipelineProgress {
 	return pr
 }
 
+// publish sends the counts one at a time: a worker that read them earlier must not send
+// them later, or the last word would be "running" when everything is done.
 func (p *Pipeline) publish(ctx context.Context) {
+	p.publishing.Lock()
+	defer p.publishing.Unlock()
 	pr := p.Progress(context.WithoutCancel(ctx))
 	p.mu.Lock()
 	p.last = pr

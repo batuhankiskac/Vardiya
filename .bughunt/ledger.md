@@ -1144,7 +1144,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 67 | review of the round-66 diff; weeks of use | 11 | 12 | 0 | 0 (6 medium) | 2 reviewers |
 | 68 | review of the round-67 diff; little covered areas | 14 | 14 | 0 | 0 (1 high, 7 medium) | 2 reviewers |
 | 69 | review of the round-68 diff; failures, restore, time, exports | 15 | 15 | 0 | 0 (2 high, 8 medium) | 2 reviewers |
-| 70 | review of the round-69 diff; little covered areas | 8 | 8 | 0 | 0 (1 high, 4 medium) | reviewer A; B still running |
+| 70 | review of the round-69 diff; little covered areas | 14 | 14 | 0 | 0 (2 high, 7 medium) | 2 reviewers, chaos test |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1227,13 +1227,18 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
 
-Round 70, fixed (tests: `zz_bughunt_r70a_test.go`):
+Round 70, fixed (tests: `zz_bughunt_r70a_test.go`, `zz_bughunt_r70b_test.go`, `zz_bughunt_r70c_test.go`, `relocalize_test.go`, `round70b.spec.ts`):
 - R70A-1 `oneOfTwo`: irregular verbs come from a table (`irregular`), not from first letters; short verbs match with a verb ending; "and my colleague ..." is no yes to both.
 - R70A-2/8 refreshed answers are stored when read (`Store.ReplaceAnswers`, compare and set, `updated_at` kept); an answer the source no longer has keeps its source and follows it again.
 - R70A-3 `Graduate` needs a degree with a known name. R70A-4 `match.SpeaksAt`: levels per language as the filter reads them, without its slack; an open level is no gap.
 - R70A-5 a posting rewritten during a model call leaves the new part marked (`store.Rewritten` against the text of the prompt). R70A-6 no notices once the job is applied in the tracker.
 - R70A-7 aliases (Hollandaca, Mandarin, ...) and more languages in `textnorm`; use `LanguageNames`. The filter's own `langKeys` still knows ten languages only (open, low: others stay unknown).
 - Correcting a bullet by hand ends "posting rewritten" for the CV, as for the letter.
+- R70B-1 `ApplyPending` makes a backup of the live data right before a restore or reset, also in a repeated run; when it cannot, nothing is replaced and the change stays staged.
+- R70B-2 `i18n.Relocalize` reads stored app texts in the language of today: filter details, "no evidence" notes, notes of form answers. Open, low: summaries and skip reasons of autopilot runs, the unknown employer of Youthall.
+- R70B-3 `DeletePrep` deletes only the preparation shown. R70B-4 `AnswerItem.Open`: empty because the sources had nothing; filled later. Packages from before stay as they are (it is unknown who emptied them).
+- R70B-5 a learning plan made while another one was opened is told, with "Open".
+- R70C `Pipeline.publish` is serialised: older counts could arrive last and leave "running" on the screen. Fetch and match progress send outside their lock too, but not their last word.
 
 Round 69, fixed (tests: `zz_bughunt_r69a_test.go`, `zz_bughunt_r69b_test.go`, `round69b.spec.ts`):
 - R69A-1 `Keywords`: Insights is asked only for languages (at the level asked for, `match.LevelAsked`) and licences; its alias groups ("SAP FI" = "SAP MM") prove no claim. Names in brackets count.

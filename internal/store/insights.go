@@ -203,10 +203,13 @@ func (s *Store) PutPrep(ctx context.Context, r PrepRow) error {
 	return err
 }
 
-// DeletePrep removes the prep that GetPrep shows.
+// DeletePrep removes the prep that GetPrep shows, and only that: the one of a merged
+// copy, which nobody has seen here, is shown next.
 func (s *Store) DeletePrep(ctx context.Context, jobID int64) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM interview_prep
-		WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)`, jobID)
+		WHERE job_id = (SELECT job_id FROM interview_prep
+			WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)
+			ORDER BY job_id <> ?1, updated_at DESC LIMIT 1)`, jobID)
 	return err
 }
 

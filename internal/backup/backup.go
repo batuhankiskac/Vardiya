@@ -526,6 +526,9 @@ func dropUnfinished(dataDir string) {
 	}
 }
 
+// AppVersion is written into the archives ApplyPending makes; main sets it.
+var AppVersion string
+
 // ApplyPending performs a staged restore or reset. Call it before the
 // database is opened. It returns "restore", "reset" or "" (nothing pending).
 func ApplyPending(dataDir string) (string, error) {
@@ -540,8 +543,27 @@ func ApplyPending(dataDir string) (string, error) {
 		return nil
 	}
 
+	// The app went on working after the change was staged, maybe for days: the backup of
+	// that moment does not hold what the user has written since. A run that repeats a
+	// half-finished one saves again, for the same reason.
+	save := func(reason string) error {
+		if !isRegular(followLink(dbPath)) {
+			return nil
+		}
+		db, err := sql.Open("sqlite", "file:"+store.URIPath(dbPath)+"?_pragma=busy_timeout(5000)")
+		if err != nil {
+			return err
+		}
+		defer db.Close()
+		_, err = PreBackup(context.Background(), db, dataDir, AppVersion, reason)
+		return err
+	}
+
 	flag := filepath.Join(dataDir, resetFlag)
 	if _, err := os.Stat(flag); err == nil {
+		if err := save("pre-reset"); err != nil {
+			return "", err
+		}
 		if err := dropDB(); err != nil {
 			return "", err
 		}
@@ -570,6 +592,9 @@ func ApplyPending(dataDir string) (string, error) {
 		if err := movable(dbPath); err != nil {
 			return "", err
 		}
+	}
+	if err := save("pre-import"); err != nil {
+		return "", err
 	}
 	// The database moves last: while it is staged, a restore that failed half
 	// way (a file open in another program) is finished at the next launch. So

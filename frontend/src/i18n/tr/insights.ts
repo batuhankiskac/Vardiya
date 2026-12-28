@@ -128,6 +128,8 @@ export default {
     generatedBy: "Üreten: {name}",
     savedTitle: "Kayıtlı planlar",
     savedEmpty: "Henüz kayıtlı plan yok. \"Beceriler\" sekmesinden bir eksik beceri için plan oluştur.",
+    ready: "\"{skill}\" planı hazır.",
+    openReady: "Aç",
     generating: "\"{skill}\" için plan hazırlanıyor… kaliteli modelle bir dakika sürebilir.",
     pick: "Soldan kayıtlı bir plan seç ya da \"Beceriler\" sekmesinden yeni plan oluştur.",
   },

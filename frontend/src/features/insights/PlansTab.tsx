@@ -142,6 +142,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   // The plan the user opened stays open when another one is ready.
   const pick = useLatestRequest();
   const [picked, setPicked] = useState(false); // opened while one is being generated
+  const [ready, setReady] = useState<insights.Plan | null>(null); // made meanwhile; in no list until it is saved
 
   const loadSaved = useCallback(() => {
     InsightsService.Plans()
@@ -157,12 +158,13 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
       const isLatest = req.begin();
       const stillOpen = pick.begin();
       setPicked(false);
+      setReady(null);
       setBusy(true);
       setGenerating(skill);
       setError("");
       InsightsService.GeneratePlan(skill, demand, force)
         .then((p) => {
-          if (p && isLatest() && stillOpen()) setCurrent(p);
+          if (p && isLatest()) stillOpen() ? setCurrent(p) : setReady(p);
           loadSaved();
         })
         .catch((e) => isLatest() && setError(errText(e)))
@@ -236,6 +238,22 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
           <div className="flex items-center gap-2 py-6 text-[13px] text-muted">
             <Loader2 size={14} className="animate-spin" />
             {t("insights.plans.generating", { skill: generating })}
+          </div>
+        )}
+        {ready && ready.skillKey !== current?.skillKey && (
+          <div role="status" className="mb-3 flex items-center gap-2 border-l-2 border-lacivert bg-accent-soft px-3 py-1.5 text-[13px]">
+            <span className="flex-1">{t("insights.plans.ready", { skill: ready.skill })}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                pick.invalidate();
+                setCurrent(ready);
+                setReady(null);
+              }}
+            >
+              {t("insights.plans.openReady")}
+            </Button>
           </div>
         )}
         {!generating && !current && <p className="py-6 text-[13px] text-subtle">{t("insights.plans.pick")}</p>}

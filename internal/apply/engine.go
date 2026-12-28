@@ -344,6 +344,9 @@ func rowToApp(r model.ApplicationRow) (Application, error) {
 			return a, fmt.Errorf(i18n.L("apply.applicationRecordIsCorrupt"), err)
 		}
 	}
+	for i := range a.Answers { // stored in the language of the day
+		a.Answers[i].Note = i18n.Relocalize(a.Answers[i].Note, "apply.note.")
+	}
 	if a.Bullets == nil {
 		a.Bullets = []Bullet{}
 	}
@@ -629,19 +632,15 @@ func keepWritten(fresh, old []AnswerItem) []AnswerItem {
 }
 
 // refreshAnswers replaces the answers in old that the bank or the profile gave by
-// what they give now, also by nothing. An answer without a text keeps its source then,
-// and follows it again; one the user emptied is SourceEmpty.
+// what they give now, also by nothing, and fills the open ones. One the user emptied stays.
 func refreshAnswers(fresh, old []AnswerItem) []AnswerItem {
 	out := slices.Clone(old)
 	for i, o := range out {
-		if o.Source != SourceBank && o.Source != SourceProfile {
+		if o.Source != SourceBank && o.Source != SourceProfile && !o.Open {
 			continue
 		}
-		if k := slices.IndexFunc(fresh, func(f AnswerItem) bool { return f.Key == o.Key }); k >= 0 {
+		if k := slices.IndexFunc(fresh, func(f AnswerItem) bool { return f.Key == o.Key }); k >= 0 && (!o.Open || strings.TrimSpace(fresh[k].Text) != "") {
 			out[i] = fresh[k]
-			if fresh[k].Source == SourceEmpty {
-				out[i].Source = o.Source
-			}
 		}
 	}
 	return out
@@ -857,7 +856,7 @@ func (e *Engine) SaveAnswers(ctx context.Context, jobID int64, edits []AnswerEdi
 		for i := range a.Answers {
 			if a.Answers[i].Key == ed.Key && a.Answers[i].Text != ed.Text {
 				a.Answers[i].Text = ed.Text
-				a.Answers[i].Source = SourceUser
+				a.Answers[i].Source, a.Answers[i].Open = SourceUser, false
 				if strings.TrimSpace(ed.Text) == "" {
 					a.Answers[i].Source = SourceEmpty
 				}

@@ -50,6 +50,12 @@ export interface AnswerItem {
     "text": string;
     "source": string;
     "bankId": string;
+
+    /**
+     * Open: it is empty because the bank and the profile had nothing, not because the user
+     * emptied it. It is filled when they have.
+     */
+    "open"?: boolean;
     "factIds": string[] | null;
     "note": string;
 }
@@ -63,6 +69,12 @@ export interface AnswerView {
     "text": string;
     "source": string;
     "bankId": string;
+
+    /**
+     * Open: it is empty because the bank and the profile had nothing, not because the user
+     * emptied it. It is filled when they have.
+     */
+    "open"?: boolean;
     "factIds": string[] | null;
     "note": string;
     "flags": Flag[] | null;
