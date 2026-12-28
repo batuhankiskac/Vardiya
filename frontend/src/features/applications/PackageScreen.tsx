@@ -9,6 +9,7 @@ import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { TextArea } from "../profile/fields";
 import { useT } from "../../i18n";
+import { useFetchProgress } from "../../lib/useFetchProgress";
 import { errText } from "../../lib/errors";
 import { openExternal } from "../../lib/openExternal";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
@@ -139,15 +140,23 @@ export function PackageScreen({ jobId, active, onBack, onMoved, onOpenProfile, o
   // The profile and the settings may have changed while another screen was open.
   const wasActive = useRef(active);
   const [visit, setVisit] = useState(0);
+  const lookAgain = useCallback(() => {
+    setVisit((n) => n + 1);
+    ApplyService.Status().then(setStatus).catch(() => {});
+    const idle = () => !generating.has(jobId) && pendingSaves.current.size === 0;
+    if (idle()) ApplyService.Get(jobId).then((v) => idle() && shown.current === jobId && adopt(v)).catch(() => {});
+  }, [jobId, adopt]);
   useEffect(() => {
-    if (active && !wasActive.current) {
-      setVisit((n) => n + 1);
-      ApplyService.Status().then(setStatus).catch(() => {});
-      const idle = () => !generating.has(jobId) && pendingSaves.current.size === 0;
-      if (idle()) ApplyService.Get(jobId).then((v) => idle() && adopt(v)).catch(() => {});
-    }
+    if (active && !wasActive.current) lookAgain();
     wasActive.current = active;
-  }, [active, jobId, adopt]);
+  }, [active, lookAgain]);
+  // A fetch may have brought a new text or title of the posting.
+  const fetching = useFetchProgress().running;
+  const wasFetching = useRef(fetching);
+  useEffect(() => {
+    if (wasFetching.current && !fetching) lookAgain();
+    wasFetching.current = fetching;
+  }, [fetching, lookAgain]);
   useEffect(() => {
     const onWritten = (e: Event) => {
       if ((e as CustomEvent).detail !== jobId || generating.has(jobId) || pendingSaves.current.size > 0) return;
@@ -159,7 +168,13 @@ export function PackageScreen({ jobId, active, onBack, onMoved, onOpenProfile, o
   // The tracker, an answer in the mailbox and "Applied" here all move the job.
   useEffect(() => {
     let alive = true;
-    JobService.GetJob(jobId).then((j) => alive && setUserState(j.userState)).catch(() => {});
+    JobService.GetJob(jobId)
+      .then((j) => {
+        if (!alive) return;
+        setUserState(j.userState);
+        setJob(j);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };

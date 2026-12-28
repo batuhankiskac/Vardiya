@@ -44,7 +44,7 @@ export function useInboxRefresh({ reload, refreshKey, active, progress, pipeline
 
   // One debounced refetch for all progress feeds (see PROGRESS_DEBOUNCE_MS).
   // `detail` also refreshes the open job: extraction and matching change its
-  // fields, a fetch only adds rows to the list.
+  // fields, and so does a fetch, which reads it once at its end.
   const refreshTimer = useRef(0);
   const detailPending = useRef(false);
   const scheduleRefresh = useCallback((detail: boolean) => {
@@ -66,7 +66,7 @@ export function useInboxRefresh({ reload, refreshKey, active, progress, pipeline
     if (!progress.startedAt) return;
     if (progress.running && progress.done === lastDone.current) return;
     lastDone.current = progress.running ? progress.done : 0;
-    scheduleRefresh(false);
+    scheduleRefresh(!progress.running); // it may have renamed, rewritten or closed the open job
   }, [progress.running, progress.done, progress.startedAt, scheduleRefresh]);
 
   // Extraction results change badges, role categories and details: refetch

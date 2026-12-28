@@ -20,7 +20,7 @@ function freePort(): Promise<number> {
 }
 
 /** Starts the app on a fresh data folder; the returned function ends it. */
-export async function startApp(args: string[]): Promise<{ url: string; data: string; stop: () => Promise<void> }> {
+export async function startApp(args: string[], tries = 3): Promise<{ url: string; data: string; stop: () => Promise<void> }> {
   const home = mkdtempSync(path.join(tmpdir(), "vardiya-e2e-"));
   // A dead proxy keeps the tests off the network, whatever the app wants to fetch.
   const dead = "http://127.0.0.1:9";
@@ -46,6 +46,8 @@ export async function startApp(args: string[]): Promise<{ url: string; data: str
     await new Promise((r) => setTimeout(r, 100));
   }
   await stop();
+  // Another program took the free port before the app could.
+  if (tries > 1 && log.includes("address already in use")) return startApp(args, tries - 1);
   throw new Error("the app did not start:\n" + log);
 }
 

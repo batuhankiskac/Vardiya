@@ -253,13 +253,15 @@ var (
 	// StandingAnswer: an answer of the employer that was not taken back. A later
 	// step back to waiting takes it back (hiding the job does not), and so does
 	// one from an offer or a rejection to an earlier answer; that step itself is
-	// no new interview.
+	// no new interview, unless the one before had been taken back.
 	StandingAnswer = `(h.to_state IN (` + sqlStates(model.AnsweredStates) + `)
 		AND NOT EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id > h.id
 			AND (e.to_state IN ('applied', 'preparing', 'saved', 'new')
 				OR h.to_state = 'offer' AND e.to_state = 'interview' OR h.to_state = 'rejected' AND e.to_state IN ('interview', 'offer')))
 		AND NOT (h.to_state = 'interview' AND h.from_state IN ('offer', 'rejected')
-			AND EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id < h.id AND e.to_state = 'interview')))`
+			AND EXISTS (SELECT 1 FROM job_state_history e WHERE e.job_id = h.job_id AND e.id < h.id AND e.to_state = 'interview'
+				AND NOT EXISTS (SELECT 1 FROM job_state_history b WHERE b.job_id = h.job_id AND b.id > e.id AND b.id < h.id
+					AND b.to_state IN ('applied', 'preparing', 'saved', 'new')))))`
 	// StandingResponse: such an answer to an application. A refusal after an
 	// offer is mostly the applicant's own.
 	StandingResponse = `(` + StandingAnswer + ` AND h.from_state IN (` + sqlStates(model.AppliedStates) + `) AND NOT (h.from_state = 'offer' AND h.to_state = 'rejected'))`

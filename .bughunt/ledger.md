@@ -1167,6 +1167,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 90 | review of the round-89 diff; restore, CV files, packages, settings, programs, watched companies, keyboard | 10 | 10 | 0 | 2 high, 2 medium (all four from round 89), 6 low | 2 reviewers |
 | 91 | review of the round-90 diff; CV import and packages in the UI, first run, tracker, mailbox, pages added by hand, filters, pay, 20,000 jobs | 12 | 12 | 0 | 2 high and 3 medium from round 90, 4 medium, 3 low | 2 reviewers |
 | 92 | review of the round-91 diff; first-jobs step with a provider, IMAP servers, extension in Chromium | 13 | 13 | 0 | 2 high, 4 medium and 2 low from A (5 regressions), 2 medium, 1 medium-low, 2 low from B | 2 reviewers |
+| 93 | review of the round-92 diff; fetch while a job or package is open, tracker, numbers, sources, restore, mail to state, settings, wizard in Turkish | 12 | 12 | 0 | 2 high, 4 medium, 3 low from A (6 regressions), 1 medium, 2 low from B | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1248,6 +1249,17 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 93, fixed (tests: `zz_bughunt_r93a/b_test.go`, more rows in `TestR92UnsuccessfulInCommonWords`, `round93a.spec.ts`, `round93b.spec.ts`):
+- R93A-1, R93A-3 "you've been", "has on this occasion been", "weren't successful", "it was unsuccessful" behind a sentence about the application. "not successful" is judged by `unsuccessful()` too.
+- R93A-2 (from R92A-6) "Kassel / Remote" for a wanted place that is not in the app's list. DECISION: "Germany / Remote" for who wants the whole country stays a remote job.
+- R93A-4 (from R92B-4) a role added during any fetch of the wizard, or while it queues behind another run, is searched for (`askedAgain`, `errStartOver`); no second paid run.
+- R93A-5 (from R92A-4) a greeting, a closing or a passive ("kapanmıştır") makes an answer a letter (`reLetter`).
+- R93A-6 removing a mailbox asks first; a refusing keychain changes nothing.
+- R93A-7 (from R92A-8) "M&S A.Ş." keeps its S (`reSAS` reads the raw name). A grade pasted with its scale over the old one is taken.
+- R93B-1, R93B-2 at the end of a fetch the open job and the open package are read again: new title, "Closed", the note about a rewritten posting.
+- R93B-3 an interview after one that was taken back counts in the week (`StandingAnswer`).
+- OPEN, low: "48 T EUR" is read as an hourly wage; a single Turkish heading such as "Dil Becerileri" or "Mesleki Eğitim" is not known; an open package says nothing about a closed posting; theme choices are stored without a queue.
 
 Round 92, fixed (tests: `zz_bughunt_r92a/b/c_test.go`, `round92a.spec.ts`, `round92b.spec.ts`):
 - R92A-1, R92A-2 (from R91A-1) "unsuccessful" is judged at every place it stands, by its subject (`unsuccessful()`): the reader, the application, or a call or an upload in vain. Conditions count only in the same clause; "in the last round" is a stage of this process. Common wordings are in `TestR92UnsuccessfulInCommonWords`: extend that table before touching the rule.
