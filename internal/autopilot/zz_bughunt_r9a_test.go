@@ -44,7 +44,7 @@ func TestBughuntR9APoisonPostingBlocksAll(t *testing.T) {
 	tick() // sees the failure
 	// New postings arrive; the provider answers for every one of them.
 	for i := range 3 {
-		e.seed("2026-12-16T06:31:00Z", mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go."))
+		e.seed("2026-12-16T06:31:00Z", mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go bilen stajyer aranıyor."))
 	}
 	for range 6 * 120 { // six hours
 		tick()

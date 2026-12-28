@@ -61,7 +61,7 @@ func TestR53BPoisonExtractionHasNoLimit(t *testing.T) {
 			}
 			for i := range 14 * 120 { // 14 hours of ticks, a new posting every half hour
 				if i%60 == 0 {
-					e.seed(model.FormatTime(e.clock), mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go."))
+					e.seed(model.FormatTime(e.clock), mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go bilen stajyer aranıyor."))
 				}
 				e.clock = e.clock.Add(30 * time.Second)
 				_, _ = e.run.Run(ctx, "tick")
@@ -105,7 +105,7 @@ func TestR53BStopEndsWithTheNextExtraction(t *testing.T) {
 			e.mustRun("fetch")
 			e.ext.complete(t, e.ids["Backend Developer Intern"], e.ids["Go Engineer Intern"])
 			if c.reading {
-				e.seed("2026-12-16T06:31:00Z", mkJob("Go Intern", "Zeta", "İstanbul", model.EmploymentInternship, "software", "Go."))
+				e.seed("2026-12-16T06:31:00Z", mkJob("Go Intern", "Zeta", "İstanbul", model.EmploymentInternship, "software", "Go bilen stajyer aranıyor."))
 			}
 			p := &r14aStop{stop: e.eng.Cancel}
 			e.eng.LLM = p
@@ -137,7 +137,7 @@ func TestR53BReadingEndsPauseOfScoringProvider(t *testing.T) {
 			e, p, _ := r9aRerank(t, llm.Permanent(errors.New("401 invalid api key")))
 			for i := range 60 { // half an hour
 				if c.reading {
-					e.seed(model.FormatTime(e.clock), mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go."))
+					e.seed(model.FormatTime(e.clock), mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go bilen stajyer aranıyor."))
 				}
 				e.clock = e.clock.Add(30 * time.Second)
 				_, _ = e.run.Run(ctx, "tick")

@@ -572,7 +572,9 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 		return nil
 	}
 	for _, jp := range jps[1:] {
-		if postingTitle(jp.Title) != postingTitle(jps[0].Title) {
+		// "Nurse - Berlin" and "Nurse - Hamburg" under "Nurse", with one text, are one posting.
+		places := h1 != "" && leadsTitle(jps[0].Title, meta.H1) && leadsTitle(jp.Title, meta.H1) && jp.Description == jps[0].Description
+		if postingTitle(jp.Title) != postingTitle(jps[0].Title) && !places {
 			return nil // a list: none of them is the page
 		}
 	}

@@ -224,13 +224,16 @@ func hasWord(words []string, stems ...string) bool {
 
 var (
 	// reQuoteStart matches the line that introduces a quoted earlier message.
-	reQuoteStart = regexp.MustCompile(`(?im)^[ \t>]*(?:on\s[^\n]{4,200}(?:\n[^\n]{0,120})?\swrote:|[^\n]{4,200}\s(?:tarihinde|saatinde)\s(?:[^\n]{0,200}\n?){0,2}yazd[ıi]:|-{2,}\s*(?:original message|orijinal ileti|özgün ileti|[iİ]letilen ileti)\s*-{2,})`)
+	reQuoteStart = regexp.MustCompile(`(?im)^[ \t>]*(?:on\s[^\n]{4,200}(?:\n[^\n]{0,120})?\swrote:|[^\n]{4,200}\s(?:tarihinde|saatinde)\s(?:[^\n]{0,200}\n?){0,2}yazd[ıi]:|-{2,}\s*(?:original message|or[iıİ]j[iıİ]nal [iıİ]let[iıİ]|özgün [iıİ]let[iıİ]|[iıİ]let[iıİ]len [iıİ]let[iıİ])\s*-{2,})`)
 	// reQuoteHead is the head Outlook puts above the earlier message, without any
 	// other mark. In HTML the values stand on lines of their own.
 	reQuoteHead = regexp.MustCompile(`(?im)^[ \t*]*(?:from|kimden|gönderen)[ \t*]*:(?:[^\n]*\n){1,3}?[ \t*]*(?:sent|date|gönderildi|gönderme tarihi|tarih)[ \t*]*:(?:[^\n]*\n){1,3}?[ \t*]*(?:to|cc|subject|kime|bilgi|konu)[ \t*]*:`)
 	// In a forwarded message the part below that head is the news.
-	reForwarded  = regexp.MustCompile(`(?i)^\s*(?:fwd?|wg|[iı]lt|i̇lt|yönl)\s*:`)
-	reForwardTop = regexp.MustCompile(`(?i)(?:forwarded message|[iı]letilen (?:ileti|mesaj)|yönlendirilen ileti)[\s\-:*]*$`)
+	reForwarded  = regexp.MustCompile(`(?i)^\s*(?:fwd?|wg|[iıİ]lt|i̇lt|yönl)\s*:`)
+	reForwardTop = regexp.MustCompile(`(?i)(?:forwarded message|[iıİ]let[iıİ]len (?:[iıİ]let[iıİ]|mesaj)|yönlend[iıİ]r[iıİ]len [iıİ]let[iıİ])[\s\-:*]*$`)
+	// reQuotedHead is that head in a forwarded message of Apple Mail, all of it quoted.
+	reQuotedHead = regexp.MustCompile(`(?im)^[ \t]*>[ \t*]*(?:from|kimden|gönderen)[ \t*]*:`)
+	reQuoteMark  = regexp.MustCompile(`(?m)^[ \t]*> ?`)
 	reQuotedLine = regexp.MustCompile(`(?m)^[ \t]*>.*$`)
 	reBlockquote = regexp.MustCompile(`(?is)<blockquote\b.*</blockquote>`)
 )
@@ -239,11 +242,18 @@ var (
 // wrote is not the employer's answer. A message that is nothing but a quote is
 // kept as it is.
 func ownText(subject, s string) string {
-	out := s
-	if loc := reQuoteStart.FindStringIndex(out); loc != nil {
-		out = out[:loc[0]]
+	out, forward := s, reForwarded.MatchString(subject)
+	if forward && reQuotedHead.MatchString(out) && !reQuoteHead.MatchString(out) {
+		out = reQuoteMark.ReplaceAllString(out, "")
 	}
-	if loc := reQuoteHead.FindStringIndex(out); loc != nil && !reForwarded.MatchString(subject) && !reForwardTop.MatchString(out[:loc[0]]) {
+	from := 0
+	if loc := reQuoteStart.FindStringIndex(out); forward && loc != nil && strings.HasSuffix(strings.TrimSpace(out[:loc[1]]), "-") {
+		from = loc[1] // "-----Original Message-----" stands above what is passed on
+	}
+	if loc := reQuoteStart.FindStringIndex(out[from:]); loc != nil {
+		out = out[:from+loc[0]]
+	}
+	if loc := reQuoteHead.FindStringIndex(out); loc != nil && !forward && !reForwardTop.MatchString(out[:loc[0]]) {
 		out = out[:loc[0]]
 	}
 	out = reQuotedLine.ReplaceAllString(out, "")
@@ -267,7 +277,7 @@ func messageBody(m Message) string {
 	if h := reBlockquote.ReplaceAllString(m.HTML, " "); h != m.HTML {
 		cut := m
 		cut.HTML = h
-		if t := rawBody(cut); strings.TrimSpace(t) != "" {
+		if t := rawBody(cut); strings.TrimSpace(t) != "" && (!reForwarded.MatchString(m.Subject) || reQuoteHead.MatchString(t)) {
 			return ownText(m.Subject, t)
 		}
 	}
@@ -447,7 +457,9 @@ var (
 	// reAcceptedAnd is "davetimizi kabul ettiğiniz (ve) ... için ...", which goes on with
 	// thanks or with what to do next: the words before "için" and those after it.
 	reAcceptedAnd = regexp.MustCompile(` (davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))) (?:ve )?((?:\S+ ){1,8}?)icin (.*)$`)
-	reThanks      = regexp.MustCompile(`\b(?:tesekkur|mutesekkir|minnettar|memnun(?:uz| ol|iyet \S*duy)|mutlu(?:yuz| ol|luk \S*duy)|sukran|sag ?ol)`)
+	// "davetimizi kabul edip bizimle görüştüğünüz için", but not "kabul edip etmediğinizi".
+	reAcceptedBy = regexp.MustCompile(`( davet\S*) kabul (?:edip|ederek) ([^e]|e[^t])`)
+	reThanks     = regexp.MustCompile(`\b(?:tesekkur|mutesekkir|minnettar|memnun(?:uz| ol|iyet \S*duy)|mutlu(?:yuz| ol|luk \S*duy)|sukran|sag ?ol)`)
 	// What makes the thanks after it one for something still to come: "bağlantıya
 	// tıklarsanız memnun oluruz", "şimdiden teşekkürler".
 	reInAdvance = regexp.MustCompile(` (?:simdiden|\S+s[ae]niz) (?:\S+ ){0,3}$`)
@@ -459,7 +471,7 @@ var (
 	// "görüşmeniz 5 Ocak'ta yapılacaktır": the words between tell whether it is the interview
 	// that is held, and not a decision, an answer or something else after it.
 	reAppointment = regexp.MustCompile(` (?:gorusme|mulakat)(?:niz|iniz|miz|imiz) ((?:\S+ ){0,14}?)(?:yapilacak|gerceklesecek|gerceklestirilecek|olacak)(?:tir)? `)
-	reAboutIt     = regexp.MustCompile(`^(?:hakkinda|ile ilgili|sonrasi|sonunda|sonuc|neticesi)|\b(?:bilgilendirme|aciklama|duyuru|donus|belli|ozgecmis|basvuru|bilgi (?:ver|paylas)|karar(?:imiz|lar\S*|iniz)? |degerlendirme(?:si|niz|miz)? (?:[^m]|$))`)
+	reAboutIt     = regexp.MustCompile(`^(?:hakkinda|ile ilgili|sonrasi|sonunda|sonuc|neticesi)|\b(?:bilgilendirme|aciklama|duyuru|donus|belli|ozgecmis|basvuru|tamamlan(?:di|mis)|sona er(?:di|mis)|gerceklesti|yapildi|bitti|havuzumuz|bilgi (?:ver|paylas)|karar(?:imiz|lar\S*|iniz)? |degerlendirme(?:si|niz|miz)? (?:[^m]|$))`)
 	reWhen        = regexp.MustCompile(`\d|\b(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar|yarin|bugun|hafta)\b`)
 )
 
@@ -493,7 +505,8 @@ func appointmentAhead(n string) bool {
 // words of the past count against it, and an invitation in the present beside them wins:
 // "after our call last week we would like to invite you".
 func invitesToday(sentence string) bool {
-	n := reAsks.ReplaceAllString(thanksOrTask(normWords(sentence)), " | ")
+	n := reAcceptedBy.ReplaceAllString(normWords(sentence), "$1 kabul ettiginiz ve $2")
+	n = reAsks.ReplaceAllString(thanksOrTask(n), " | ")
 	return !reLooksBack.MatchString(n) || appointmentAhead(n) || reInvitesNow.MatchString(reLooksBack.ReplaceAllString(n, " | "))
 }
 
@@ -618,7 +631,7 @@ var (
 	reGaveBefore = regexp.MustCompile(` (?:was|were)(?: \S+)? (?:pleased|delighted|happy|excited|thrilled|glad) to (?:offer|invite|extend|make)| (?:we|had) invited you | davet et(?:mis|ti)`)
 
 	// rePassedOver: the job went another way, said without a negated offer.
-	rePassedOver = regexp.MustCompile(` not (?:been )?successful | been unsuccessful | (?:positions?|role|vacancy|job|opening) (?:has|have|is) (?:(?:now|already|since|been) )*filled | filled (?:the|this) (?:position|role|vacancy) ` +
+	rePassedOver = regexp.MustCompile(` not (?:been )?successful | been unsuccessful | (?:you |your application (?:\S+ ){0,14}?)(?:was|were|is) unsuccessful | (?:positions?|role|vacancy|job|opening) (?:has|have|is) (?:(?:now|already|since|been) )*filled | filled (?:the|this) (?:position|role|vacancy) ` +
 		`| (?:pursu(?:e|ing)|(?:proceed(?:ing)?|continu(?:e|ing)|mov(?:e|ing) (?:ahead|forward)|go(?:ing)?) with|(?:hire|hired|chosen|selected)) (?:an)?other (?:candidates?|applicants?|profiles?) ` +
 		`| not (?:to )?(?:pursue|pursuing|be taking|taking) your application | no longer (?:under consideration|being considered) ` +
 		`| (?:not|unable|cannot|t) (?:(?:to|be|been|able|going) )*(?:mov(?:e|ing) forward|proceed(?:ing)?|continu(?:e|ing)|progress(?:ing)?) (?:with )?(?:your (?:application|candidacy)|you) ` +

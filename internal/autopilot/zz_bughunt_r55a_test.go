@@ -26,7 +26,7 @@ func TestR55APoisonPostingWithoutNewOnes(t *testing.T) {
 			e.enable(Settings{MaxExtractPerDay: 10, MaxRerankPerDay: 15, RerankTopK: 10})
 			e.seed("2026-12-16T06:00:00Z", standardJobs()[0])
 			for i := range 4 {
-				e.seed("2026-12-16T06:00:00Z", mkJob(fmt.Sprintf("Go Intern A%d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go."))
+				e.seed("2026-12-16T06:00:00Z", mkJob(fmt.Sprintf("Go Intern A%d", i), fmt.Sprintf("Co%d", i), "İstanbul", model.EmploymentInternship, "software", "Go bilen stajyer aranıyor."))
 			}
 			id, bad := e.ids["Backend Developer Intern"], int64(0)
 			if c.poison {
@@ -34,7 +34,7 @@ func TestR55APoisonPostingWithoutNewOnes(t *testing.T) {
 			}
 			for i := range 14 * 120 {
 				if c.more && i%240 == 0 {
-					e.seed(model.FormatTime(e.clock), mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("New%d", i), "İstanbul", model.EmploymentInternship, "software", "Go."))
+					e.seed(model.FormatTime(e.clock), mkJob(fmt.Sprintf("Go Intern %d", i), fmt.Sprintf("New%d", i), "İstanbul", model.EmploymentInternship, "software", "Go bilen stajyer aranıyor."))
 				}
 				e.clock = e.clock.Add(30 * time.Second)
 				_, _ = e.run.Run(ctx, "tick")

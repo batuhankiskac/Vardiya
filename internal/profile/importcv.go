@@ -243,7 +243,7 @@ var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native
 
 // gradeOf4Or100 (folded) names a grade in Turkish and English, where one without a scale is
 // out of 4 or out of 100. A German "Note: 1,7" is very good, a French "14,5" out of 20.
-var gradeOf4Or100 = []string{"gpa", "cgpa", "gno", "agno", "ortalama", "notu ", "lisans", "average", "grade"}
+var gradeOf4Or100 = []string{"gpa", "cgpa", "gno", "agno", "gano", "ortalama", "notu", "not ort", "lisans", "egitim", "deneyim", "average", "grade"}
 
 // buildProposal verifies every entry against the CV text and diffs it with
 // the current profile. Entries whose quote is not found verbatim are dropped.

@@ -1162,6 +1162,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 85 | review of the round-84 diff; restore during a fetch, merges, YAML files, CV contact line | 9 | 9 | 0 | 0 (3 high, 4 medium, 1 medium-low, 1 low) | 2 reviewers |
 | 86 | review of the round-85 diff; CV import, setup wizard, extension link, text exports | 12 | 12 | 0 | 0 (6 medium, 4 low-medium, 2 low) | 2 reviewers |
 | 87 | review of the round-86 diff; autopilot with failing providers, CV import in other languages, adding boards, tracker | 14 | 14 | 0 | 1 high, 4 medium, 6 low-medium, 3 low | 2 reviewers |
+| 88 | review of the round-87 diff; autopilot with the real pipeline, PDF forms, forwarded and English mails, saved views, extension, backup | 11 | 11 | 0 | 5 medium, 4 medium-low, 1 low-medium, 1 low | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1243,6 +1244,22 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 88, fixed (tests: `zz_bughunt_r88a_test.go`, `zz_bughunt_r88a2_test.go`, `zz_bughunt_r88b_test.go`, `zz_bughunt_r88c_test.go`, `round88a.spec.ts`):
+- R88A-1 (from R87B-2) grades of Turkish CVs under "GANO", "Not Ort.", "mezuniyet notum": a CV with "eğitim" or "deneyim" in it is a Turkish one.
+- R88A-2 (from R87B-1) one posting that always fails is no longer shown as a provider that does not answer (`heldBack`, `autopilot.waiting.posting`).
+- R88A-3 (from R87A-2) an interview that "tamamlandı" or "sona erdi" is no appointment, whatever "yapılacaktır" after it.
+- R88A-4 (from R87A-6) the feed that named a pay does not correct what the AI read or the user set.
+- R88A-5 (from R87B-7) "Nurse - Berlin" and "Nurse - Hamburg" with one text under the heading "Nurse" are one posting. Two languages under a heading of neither stay a list.
+- R88A-6 "davetimizi kabul edip / ederek ... için teşekkür ederiz" is thanks as "kabul ettiğiniz ve" is.
+- R88A-7 (from R87B-5) in the tracker table steps without a date come before rows without a step.
+- R88B-1 postings without a text no longer use the autopilot's daily readings, nor are they dropped: they wait for a fetch that brings one, up to 7 days (`withText`).
+- R88B-2 without pdftotext the typed values of a PDF form are read too (`walker.fields`); they stand after the text of their page.
+- R88B-3 forwarded mails: "İLT:", a line of the user above "-----Original Message-----" or "İletilen ileti", quoted lines of Apple Mail.
+- R88B-4 "your application for the <long title> position was unsuccessful".
+- Open, low: a SmartRecruiters board that was renamed closes its jobs while the source looks fine (same answer as an empty board); "decline our offer" reads as an offer; "Can you come in for an interview on Thursday?" above a quoted reply is missed; the error for a bad board name does not say that Ashby allows a space; replies in German are not read (documented).
+- Run without a finding: 288 simulated runs of the autopilot over 6 days with outages, faulty postings and restarts; the autopilot switched off and on during a run; a package with a 429 in the middle; the same page sent twice by the extension; encrypted, scanned and rotated PDFs; about 50 English mails; views with a source that is gone.
+- Not tested: creating and renaming views in the running app, inbox selection after a fetch, boards failing for days, restore with letters, documents and merged jobs or while something runs, PDFs with unusual fonts, a profile change while a posting is held back, a locked real keychain, macOS and Windows.
 
 Round 87, fixed (tests: `zz_bughunt_r87a_test.go`, `zz_bughunt_r87a2_test.go`, `zz_bughunt_r87b_test.go`, `round87a.spec.ts`, `round87b.spec.ts`):
 - R87A-1 (from R86A-3) mails: only what stands before the first word of thanks makes it thanks in advance; "memnuniyet / mutluluk duyduk" are thanks.

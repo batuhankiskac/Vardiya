@@ -31,6 +31,7 @@ func init() {
 		"autopilot.busy.extractQueue":    "ayrıştırma kuyruğunda başka işler var",
 		"autopilot.waiting.noReader":     "İlanlar okunamıyor: %s",
 		"autopilot.waiting.provider":     "Yapay zekâ sağlayıcısı yanıt vermiyor ya da anahtarı reddetti; bir süre sonra yeniden denenecek",
+		"autopilot.waiting.posting":      "Başka ilanlar puanlandı ama kalanlarda sağlayıcı hata verdi; bir süre daha 2 saatte bir denenecek",
 		"autopilot.waiting.extractLimit": "Günlük ayrıştırma sınırı doldu; kalan ilanlar yarın işlenir",
 		"autopilot.waiting.rerankLimit":  "Günlük puanlama sınırı doldu; kalan ilanlar yarın işlenir",
 
@@ -99,6 +100,7 @@ func init() {
 		"autopilot.busy.extractQueue":    "other jobs are in the extraction queue",
 		"autopilot.waiting.noReader":     "Postings cannot be read: %s",
 		"autopilot.waiting.provider":     "The AI provider is not answering or refused the key; it is tried again after a pause",
+		"autopilot.waiting.posting":      "Other postings were scored, but the provider failed for the remaining ones; they are tried every 2 hours for a while",
 		"autopilot.waiting.extractLimit": "Daily extraction limit reached; the remaining jobs are processed tomorrow",
 		"autopilot.waiting.rerankLimit":  "Daily scoring limit reached; the remaining jobs are processed tomorrow",
 

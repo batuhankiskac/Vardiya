@@ -32,6 +32,7 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
       const y = value(b, key);
       if (x === "" && y !== "") return 1; // empty last regardless of direction
       if (y === "" && x !== "") return -1;
+      if (key === "nextActionAt" && x === "" && !a.nextAction !== !b.nextAction) return a.nextAction ? -1 : 1; // a step without a date before none
       const c = typeof x === "string" && typeof y === "string" ? x.localeCompare(y, intlLocale()) : x < y ? -1 : x > y ? 1 : 0;
       return asc ? c : -c;
     });

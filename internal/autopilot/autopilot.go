@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -85,6 +86,8 @@ type Runner struct {
 	// that failed at the provider: see afterRerank.
 	ranked   int
 	unscored map[int64]scoreFailure
+	// heldBack: every job ready for scoring failed often while others were scored.
+	heldBack bool
 	// aheadSince: since when the autopilot seems switched on in the future.
 	aheadSince time.Time
 }
@@ -681,10 +684,18 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 	if !until.IsZero() {
 		return nil
 	}
+	used, err := r.budget().Used(ctx, ClassExtract, r.Now())
+	if err != nil {
+		return err
+	}
+	room := cfg.MaxExtractPerDay - used
 	if failures > 0 {
 		// Another posting each time: the best one may be what makes it fail.
 		i := failures % len(need)
-		need = need[i : i+1]
+		need, room = append(need[i:len(need):len(need)], need[:i]...), min(room, 1)
+	}
+	if need, err = r.withText(ctx, need, room); err != nil || len(need) == 0 {
+		return err
 	}
 	res, err := r.budget().Reserve(ctx, ClassExtract, len(need), cfg.MaxExtractPerDay)
 	if err != nil {
@@ -708,6 +719,26 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 	return nil
 }
 
+// withText returns the first n of the jobs that have a text to read. The others, of an alert
+// mail or a detail page that failed, wait for a fetch that brings one: the pipeline would
+// refuse them for good, and each would use one of the day's calls.
+func (r *Runner) withText(ctx context.Context, ids []int64, n int) ([]int64, error) {
+	var out []int64
+	for _, id := range ids {
+		if len(out) >= n {
+			break
+		}
+		var text string
+		if err := r.Store.DB().QueryRowContext(ctx, `SELECT description_text FROM jobs WHERE id = ?`, id).Scan(&text); err != nil {
+			return nil, err
+		}
+		if contract.HasPostingText(text) {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // rerank runs the hard filters again on the extracted data, then sends the
 // best K ready jobs (by keyword score recomputed with the extracted skills)
 // to the LLM rerank, within today's rerank budget.
@@ -723,6 +754,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	terms, fields := profileTerms(prof), match.TargetFields(prof) // a nurse's posting in another language shares no word
 	pv := profile.MatchVersion(prof)
 	var elig []scored
+	held := true
 	for _, row := range rows {
 		j := row.Job
 		var stage, reason string
@@ -744,8 +776,12 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 				stage, reason, byProfile = StageSkipped, firstFailure(f), true
 			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
 				stage, reason, byProfile = StageSkipped, i18n.L("autopilot.skip.noKeyword"), true
-			} else if f := r.unscored[j.ID]; f.total < maxFreeFailures || r.Now().Sub(f.at) >= scoreRetry {
-				elig = append(elig, scored{j.ID, score})
+			} else {
+				f := r.unscored[j.ID]
+				held = held && f.total >= maxFreeFailures && f.ranked > 0
+				if f.total < maxFreeFailures || r.Now().Sub(f.at) >= scoreRetry {
+					elig = append(elig, scored{j.ID, score})
+				}
 			}
 		}
 		if stage != "" {
@@ -760,6 +796,9 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 			rep.Skipped++
 		}
 	}
+	r.mu.Lock()
+	r.heldBack = held
+	r.mu.Unlock()
 	if len(elig) == 0 {
 		return nil
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"math"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -72,12 +73,71 @@ func pageText(ctx context.Context, sb *strings.Builder, page pdf.Value, forms *i
 	ident := matrix{1, 0, 0, 1, 0, 0}
 	w := &walker{ctx: ctx, forms: forms, fonts: map[string]*font{}, tm: ident, lm: ident}
 	w.g = gstate{scale: 1, ctm: ident}
-	if page.Key("Contents").IsNull() {
-		return
+	if !page.Key("Contents").IsNull() {
+		w.run(page.Key("Contents"), pdf.Page{V: page}.Resources(), "", 0)
 	}
-	w.run(page.Key("Contents"), pdf.Page{V: page}.Resources(), "", 0)
+	w.fields(page)
 	w.closeRun()
 	sb.Write(norm.NFC.Bytes(w.out))
+}
+
+// fields appends what was typed into the fields of a form, and notes written on the page:
+// the page content has only the empty form.
+func (w *walker) fields(page pdf.Value) {
+	annots := page.Key("Annots")
+	for i := range annots.Len() {
+		func() {
+			defer func() { _ = recover() }() // a damaged field does not cost the page
+			w.field(annots.Index(i), "/annot"+strconv.Itoa(i))
+		}()
+	}
+}
+
+func (w *walker) field(a pdf.Value, path string) {
+	inherited := func(key string) pdf.Value { // a field with several widgets has them as its kids
+		v := a
+		for range maxFormDepth {
+			if x := v.Key(key); !x.IsNull() {
+				return x
+			}
+			v = v.Key("Parent")
+		}
+		return pdf.Value{}
+	}
+	const invisible, hidden, noView, password = 1, 1 << 1, 1 << 5, 1 << 13
+	if a.Key("F").Int64()&(invisible|hidden|noView) != 0 {
+		return
+	}
+	value := a.Key("Contents")
+	switch a.Key("Subtype").Name() {
+	case "FreeText":
+	case "Widget":
+		if ft := inherited("FT").Name(); ft != "Tx" && ft != "Ch" || ft == "Tx" && inherited("Ff").Int64()&password != 0 {
+			return
+		}
+		value = inherited("V")
+	default:
+		return
+	}
+	ident := matrix{1, 0, 0, 1, 0, 0}
+	w.g = gstate{scale: 1, ctm: ident}
+	w.tm, w.lm, w.spans, w.actual, w.moved = ident, ident, nil, nil, true
+	if rect := a.Key("Rect"); rect.Len() == 4 {
+		w.g.ctm[4], w.g.ctm[5] = min(rect.Index(0).Float64(), rect.Index(2).Float64()), min(rect.Index(1).Float64(), rect.Index(3).Float64())
+	}
+	before := len(w.out)
+	if look := a.Key("AP").Key("N"); look.Kind() == pdf.Stream && contentFits(look, w.forms) {
+		func() {
+			defer func() { _ = recover() }()
+			w.run(look, look.Key("Resources"), path, 1)
+		}()
+	}
+	// Some programs leave the drawing to the reader.
+	if s := strings.TrimSpace(value.Text()); s != "" && strings.TrimSpace(string(w.out[before:])) == "" {
+		w.closeRun()
+		w.out = append(append(append(w.out, '\n'), strings.ReplaceAll(s, "\r", "\n")...), '\n')
+		w.started, w.last = false, '\n'
+	}
 }
 
 func (w *walker) run(content, res pdf.Value, path string, depth int) {

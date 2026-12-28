@@ -469,7 +469,7 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		if src["deadline"] == SrcCopy {
 			j.DeadlineAt = named.DeadlineAt // that of the copy is not the employer's
 		}
-		if j.SalaryText == "" || src["salary_text"] == SrcCopy || named.SalaryText != "" && src[salaryFeed] == paid {
+		if j.SalaryText == "" || src["salary_text"] == SrcCopy || named.SalaryText != "" && src[salaryFeed] == paid && src["salary_text"] != SrcLLM && src["salary_text"] != SrcUser {
 			takeSalary(j, &named) // the job has none, a merged copy's or one of this very feed
 		} else {
 			paid = src[salaryFeed]
