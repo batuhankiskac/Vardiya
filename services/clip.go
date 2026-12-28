@@ -83,7 +83,7 @@ func (s *ClipService) Status(ctx context.Context) (ClipStatus, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.retry != nil {
+	if on == "1" && s.srv == nil && s.err != nil { // the port may be free, the keychain open again
 		s.start()
 	}
 	st := ClipStatus{Enabled: on == "1", Running: s.srv != nil}

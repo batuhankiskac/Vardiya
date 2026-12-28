@@ -84,10 +84,10 @@ export function TableView({ jobs, selectedId, onSelect }: { jobs: TrackedJob[]; 
               </td>
               <td className={cn("py-2 pr-3", isOverdue(j.deadline) && (j.state === "saved" || j.state === "preparing") ? "font-semibold text-risk" : "text-muted")}>{whenLabel(j.deadline)}</td>
               <td className={cn("py-2 pr-3", isOverdue(j.nextActionAt) ? "font-semibold text-risk" : "text-muted")}>
-                {j.nextActionAt && (
+                {(j.nextActionAt || j.nextAction) && (
                   <span className="flex gap-2">
                     <span>{j.nextAction || t("tracker.table.nextActionFallback")}</span>
-                    <span>{whenLabel(j.nextActionAt)}</span>
+                    {j.nextActionAt && <span>{whenLabel(j.nextActionAt)}</span>}
                   </span>
                 )}
               </td>

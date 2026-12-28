@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/contract"
@@ -300,19 +301,25 @@ func (p *Pipeline) usedAddress(ctx context.Context, pageURL string) (string, err
 }
 
 // rePostingRef is the number of a posting as sites write it, in groups of digits and letters:
-// "77", "R77", "2026-0077", "PFLE-077", "77 (2026)".
-var rePostingRef = regexp.MustCompile(`^(?:[A-Za-z]{0,3}\d+[A-Za-z]?|[A-Za-z]+)(?:[-_/. ()]+(?:[A-Za-z]{0,3}\d+[A-Za-z]?|[A-Za-z]+))*\)?$`)
+// "77", "R77", "2026-0077", "PFLEGE-077", "77 (2026)".
+var rePostingRef = regexp.MustCompile(`^#?(?:\p{L}{0,8}\d+\p{L}?|\p{L}+)(?:[-_/., ()#]+(?:\p{L}{0,8}\d+\p{L}?|\p{L}+))*\)?$`)
 
-// isPostingRef tells it from the token of a visit. In doubt it is a number: taken for a
-// token, a second posting would overwrite the first; the other way round there are two jobs.
-func isPostingRef(s string) bool {
-	if d, err := url.QueryUnescape(s); err == nil {
-		s = d
+// twoPostings tells two references of postings from two tokens of visits. In doubt they are
+// references: taken for tokens, the second posting would overwrite the first; the other way
+// round there are two jobs.
+func twoPostings(a, b string) bool {
+	number := func(s string) bool {
+		if strings.Trim(s, "0123456789") == "" {
+			return true
+		}
+		return utf8.RuneCountInString(s) <= 40 && strings.ContainsAny(s, "0123456789") && rePostingRef.MatchString(s)
 	}
-	if strings.Trim(s, "0123456789") == "" {
-		return true
+	for _, s := range []*string{&a, &b} {
+		if d, err := url.QueryUnescape(*s); err == nil {
+			*s = d
+		}
 	}
-	return len(s) <= 20 && strings.ContainsAny(s, "0123456789") && rePostingRef.MatchString(s)
+	return number(a) && number(b)
 }
 
 // samePage reports two addresses of one page. Unlike pageKey, which goes with the title, it
@@ -347,7 +354,7 @@ func samePage(a, b string) bool {
 	if ra == rb || ra == "" || rb == "" {
 		return true
 	}
-	return !(isPostingRef(ra) && isPostingRef(rb)) && strings.ContainsAny(pa[strings.IndexAny(pa+"/", "/"):]+strings.Join(qa, ""), "0123456789")
+	return !twoPostings(ra, rb) && strings.ContainsAny(pa[strings.IndexAny(pa+"/", "/"):]+strings.Join(qa, ""), "0123456789")
 }
 
 // collectedJob finds the open job a source has already brought from this page
@@ -563,6 +570,11 @@ func openPosting(jps []webfetch.JobPostingLD, pageURL string, meta webfetch.Page
 	if u, err := url.Parse(jps[0].ApplyURL); page != nil && err == nil && jps[0].ApplyURL != "" && meta.H1 != "" && u.Path != "" && u.Path != "/" &&
 		strings.TrimPrefix(u.Host, "www.") == strings.TrimPrefix(page.Host, "www.") {
 		return nil
+	}
+	for _, jp := range jps[1:] {
+		if postingTitle(jp.Title) != postingTitle(jps[0].Title) {
+			return nil // a list: none of them is the page
+		}
 	}
 	return &jps[0]
 }

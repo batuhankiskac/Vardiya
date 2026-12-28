@@ -96,6 +96,7 @@ export default {
     remote: "uzaktan",
     internships: "staj ilanı",
     noJobs: "Pano var ama şu an açık ilan yok.",
+    noJobsOrName: "Açık ilan gelmedi. Şirketin şu an ilanı olmayabilir ya da bu adda bir şirket yoktur; yazımı kontrol et.",
     test: "Test et",
     testFirst: "Önce testi geçmeli",
   },

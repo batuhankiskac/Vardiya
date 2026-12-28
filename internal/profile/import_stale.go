@@ -17,6 +17,10 @@ func linkKey(u string) string {
 	}
 	u = strings.ToLower(strings.TrimSpace(u))
 	u = strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	if host, page, ok := strings.Cut(u, "linkedin.com/"); ok && !strings.Contains(host, "/") { // "tr.linkedin.com/in/ada?originalSubdomain=tr"
+		page, _, _ = strings.Cut(page, "?")
+		u = "linkedin.com/" + page
+	}
 	return strings.TrimSuffix(strings.TrimPrefix(u, "www."), "/")
 }
 

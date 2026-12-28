@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -416,7 +417,7 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 			j.CanonicalKey, string(j.Source), j.SourceID, j.URL, j.ApplyURL, j.Title, j.Company,
 			j.CompanySlug, j.Department, j.LocationText, j.City, j.Country, string(j.Remote), string(j.EmploymentType), j.Seniority,
 			j.DescriptionHTML, j.DescriptionText, j.PostedAt, j.DeadlineAt, j.SalaryText, j.Language,
-			seenAt, seenAt, j.RoleCategory, encodeFieldSrc(j.FieldSrc))
+			seenAt, seenAt, j.RoleCategory, encodeFieldSrc(withPayFrom(j)))
 		if err != nil {
 			return 0, false, err
 		}
@@ -458,16 +459,20 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		return 0, false, err
 	}
 	src := parseFieldSrc(cur.src)
+	paid := payFrom(j)
 	if j.Source.IsFeed() {
 		named := *j
+		takeSalary(j, &model.Job{}) // one there afterwards is that of the job
 		if err := keepEmployerPosting(ctx, tx, id, j); err != nil {
 			return 0, false, err
 		}
 		if src["deadline"] == SrcCopy {
 			j.DeadlineAt = named.DeadlineAt // that of the copy is not the employer's
 		}
-		if src["salary_text"] == SrcCopy {
-			takeSalary(j, &named)
+		if j.SalaryText == "" || src["salary_text"] == SrcCopy || named.SalaryText != "" && src[salaryFeed] == paid {
+			takeSalary(j, &named) // the job has none, a merged copy's or one of this very feed
+		} else {
+			paid = src[salaryFeed]
 		}
 	}
 	gone, err := dropUnquoted(ctx, tx, id, j, src, seenAt)
@@ -521,6 +526,11 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	}
 	if j.SalaryText != "" && src["salary_text"] == SrcCopy {
 		delete(src, "salary_text")
+	}
+	if j.SalaryText != "" {
+		if delete(src, salaryFeed); paid != "" {
+			src[salaryFeed] = paid
+		}
 	}
 	if keep("deadline") || (j.DeadlineAt == "" && cur.deadline != "") {
 		j.DeadlineAt = cur.deadline
@@ -798,6 +808,28 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 		delete(j.FieldSrc, "employment_type")
 	}
 	return nil
+}
+
+// salaryFeed is the entry of field_src with the feed that named the pay, which alone may
+// correct it. An employer's own pay has none.
+const salaryFeed = "salary_feed"
+
+// payFrom returns the feed whose pay j brings, or "".
+func payFrom(j *model.Job) string {
+	if j.SalaryText == "" || !j.Source.IsFeed() {
+		return ""
+	}
+	return string(j.Source)
+}
+
+func withPayFrom(j *model.Job) map[string]string {
+	from := payFrom(j)
+	if from == "" {
+		return j.FieldSrc
+	}
+	src := map[string]string{salaryFeed: from}
+	maps.Copy(src, j.FieldSrc)
+	return src
 }
 
 // takeSalary gives j the pay of from: the text and the amounts read from it.

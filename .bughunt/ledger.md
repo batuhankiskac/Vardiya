@@ -1161,6 +1161,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 84 | review of the round-83 diff; restore, inbox extraction, switches, salary texts, profile dialogs | 13 | 13 | 0 | 0 (2 high, 4 medium, 7 low) | 2 reviewers |
 | 85 | review of the round-84 diff; restore during a fetch, merges, YAML files, CV contact line | 9 | 9 | 0 | 0 (3 high, 4 medium, 1 medium-low, 1 low) | 2 reviewers |
 | 86 | review of the round-85 diff; CV import, setup wizard, extension link, text exports | 12 | 12 | 0 | 0 (6 medium, 4 low-medium, 2 low) | 2 reviewers |
+| 87 | review of the round-86 diff; autopilot with failing providers, CV import in other languages, adding boards, tracker | 14 | 14 | 0 | 1 high, 4 medium, 6 low-medium, 3 low | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1242,6 +1243,24 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 87, fixed (tests: `zz_bughunt_r87a_test.go`, `zz_bughunt_r87a2_test.go`, `zz_bughunt_r87b_test.go`, `round87a.spec.ts`, `round87b.spec.ts`):
+- R87A-1 (from R86A-3) mails: only what stands before the first word of thanks makes it thanks in advance; "memnuniyet / mutluluk duyduk" are thanks.
+- R87A-2, -4 (from R86A-3) "görüşmeniz 5 Ocak öğleden sonra ... yapılacaktır" is an appointment, up to 14 words; "özgeçmişiniz havuzumuzda olacaktır" and "geri dönüş ... yapılacaktır" are none.
+- R87A-3 (from R86A-3) a request that ends with "teşekkür ederiz" is a request, unless something done is thanked for.
+- R87A-5 longer references of postings ("KLINIKUM-PFLEGE-2026-077", "PFLEGE077", "KÖLN-077") up to 40 characters; both addresses must have one (`twoPostings`).
+- R87A-6 (from R86A-1) `field_src.salary_feed` names the feed a pay came from; that feed alone corrects it.
+- R87A-7 (from R86B-4) the extension link is tried again after a keychain error too, when its status is asked for.
+- R87A-8 the CV import knows a LinkedIn address with a country or a query.
+- R87B-1 an outage that began at the last job of a scoring batch dropped that job for good: each failure that counts needs an answer since the one before (`unscored`). DECISION: after 8 failures a posting is tried every 2 hours, as such calls are not counted.
+- R87B-2 a grade without a scale gets one only in a Turkish or English CV and where it is plausible; else it is left out ("Note: 1,7" was "1.7/4").
+- R87B-3 an empty SmartRecruiters board is not said to work: the name may be wrong.
+- R87B-4 Ashby boards with a space in their name ("Flock%20Safety").
+- R87B-5 the tracker shows a next step without a date.
+- R87B-6 mother tongue in German, French, Spanish, Italian, Portuguese, Dutch and Swedish CVs.
+- R87B-7 a page with several different postings and none of them named is not stored as its first one.
+- Open, low: a search of more than 1,000 words ending in "+" or "#" is an SQL error; "nurse -senior" does not exclude (not promised).
+- Not tested: a key deleted in a real keychain, the autopilot switched off during a run, the budget running out between package sections, saved searches created and opened again, the extension with the same page twice or other encodings, encrypted, scanned or very large PDFs, renamed boards, bulk actions and undo in the inbox, English mails, macOS and Windows.
 
 Round 86, fixed (tests: `zz_bughunt_r86a_test.go`, `zz_bughunt_r86b_test.go`, `zz_bughunt_r86c_test.go`, `round86a.spec.ts`, `round86b.spec.ts`):
 - R86A-1 a feed fetched after the employer's board no longer writes its amounts beside the employer's pay text (`takeSalary`).

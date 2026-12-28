@@ -238,7 +238,12 @@ var digitsRe = regexp.MustCompile(`\d+`)
 var reLineHyphen = regexp.MustCompile(`(\p{L})[-\x{2010}\x{AD}](?:[ \t]*\r?\n\s*)(\p{Ll})`)
 
 // nativeWords (folded) state a mother tongue.
-var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native", "mother tongue", "mother language", "first language"}
+var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native", "mother tongue", "mother language", "first language",
+	"muttersprach", "langue maternelle", "lengua materna", "lingua materna", "madrelingua", "moedertaal", "modersmal"}
+
+// gradeOf4Or100 (folded) names a grade in Turkish and English, where one without a scale is
+// out of 4 or out of 100. A German "Note: 1,7" is very good, a French "14,5" out of 20.
+var gradeOf4Or100 = []string{"gpa", "cgpa", "gno", "agno", "ortalama", "notu ", "lisans", "average", "grade"}
 
 // buildProposal verifies every entry against the CV text and diffs it with
 // the current profile. Entries whose quote is not found verbatim are dropped.
@@ -401,6 +406,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			switch {
 			case ed.GPAScale > 0 && ed.GPA > ed.GPAScale:
 				ed.GPA, ed.GPAScale = 0, 0 // contradicts itself, and Save would reject it
+			case ed.GPAScale == 0 && (ed.GPA < 2 || ed.GPA > 10 && ed.GPA < 40 ||
+				!slices.ContainsFunc(gradeOf4Or100, func(w string) bool { return strings.Contains(hay, " "+w) })):
+				ed.GPA = 0 // the scale is not known, and is not made up
 			case ed.GPAScale == 0 && ed.GPA > 10 && ed.GPA <= 100:
 				ed.GPAScale = 100 // no scale stated: "85" is out of 100
 			case ed.GPAScale == 0 && ed.GPA > 4:

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -62,12 +63,22 @@ func cleanLines(in []string) []string {
 
 var reBoard = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$`)
 
+// reAshbyBoard: Ashby names a board as its company writes itself, "Flock Safety".
+var reAshbyBoard = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*(?: [A-Za-z0-9._-]+)*$`)
+
 func userCompany(name string, ats model.ATS, board, region string) (model.Company, error) {
 	name, board, region = strings.TrimSpace(name), strings.TrimSpace(board), strings.ToLower(strings.TrimSpace(region))
 	if !userATS[ats] {
 		return model.Company{}, i18n.NewError("svc.unsupportedATS", ats)
 	}
-	if !reBoard.MatchString(board) {
+	valid := reBoard.MatchString(board)
+	if ats == model.ATSAshby {
+		if d, err := url.PathUnescape(board); err == nil {
+			board = d // copied from the address: "Flock%20Safety"
+		}
+		valid = len(board) <= 81 && reAshbyBoard.MatchString(board)
+	}
+	if !valid {
 		return model.Company{}, i18n.NewError("svc.boardNameSlugMayContain")
 	}
 	if region != "" && region != "eu" {

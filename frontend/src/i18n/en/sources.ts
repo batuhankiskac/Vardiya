@@ -98,6 +98,7 @@ export default {
     remote: "remote",
     internships: "internships",
     noJobs: "The board exists but has no open jobs right now.",
+    noJobsOrName: "No open jobs came back. Either the company has none right now or there is no company with this name; check the spelling.",
     test: "Test",
     testFirst: "It has to pass the test first",
   },

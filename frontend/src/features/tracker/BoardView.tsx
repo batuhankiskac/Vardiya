@@ -57,11 +57,11 @@ function Card({ job, selected, onSelect }: { job: TrackedJob; selected: boolean;
           <CalendarClock size={11} /> {t("tracker.board.deadline", { when: whenLabel(job.deadline) })}
         </div>
       )}
-      {job.nextActionAt && (
+      {(job.nextActionAt || job.nextAction) && (
         <div className={cn("mt-1 flex items-center gap-1", isOverdue(job.nextActionAt) ? "font-semibold text-risk" : "text-lacivert")}>
           <CalendarClock size={11} className="shrink-0" />
           <span className="truncate">{job.nextAction || t("tracker.table.nextActionFallback")}</span>
-          <span className="shrink-0">{whenLabel(job.nextActionAt)}</span>
+          {job.nextActionAt && <span className="shrink-0">{whenLabel(job.nextActionAt)}</span>}
         </div>
       )}
       {job.hasNotes && <StickyNote size={11} className="mt-1 text-subtle" aria-label={t("tracker.board.hasNotes")} />}

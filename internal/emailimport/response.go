@@ -447,12 +447,20 @@ var (
 	// reAcceptedAnd is "davetimizi kabul ettiğiniz (ve) ... için ...", which goes on with
 	// thanks or with what to do next: the words before "için" and those after it.
 	reAcceptedAnd = regexp.MustCompile(` (davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))) (?:ve )?((?:\S+ ){1,8}?)icin (.*)$`)
-	reThanks      = regexp.MustCompile(`\b(?:tesekkur|mutesekkir|minnettar|memnun(?:uz| ol)|mutlu(?:yuz| ol)|sukran|sag ?ol)`)
-	// Thanks in advance, or for what is still to come: "bağlantıya tıklarsanız memnun oluruz".
-	reInAdvance = regexp.MustCompile(` simdiden (?:\S+ ){0,3}tesekkur| \S+s[ae]niz (?:\S+ ){0,3}(?:tesekkur|minnettar|memnun|mutlu)`)
-	// "görüşmeniz 5 Ocak'ta yapılacaktır", and what is about an interview of before.
-	reAppointment = regexp.MustCompile(` (?:gorusme|mulakat)(?:niz|iniz|miz|imiz) ((?:\S+ ){0,8}?)(?:yapilacak|gerceklesecek|gerceklestirilecek|olacak)(?:tir)? `)
-	reAboutIt     = regexp.MustCompile(`\b(?:hakkinda|ilgili|sonra|sonuc|degerlendir|bilgi|karar|belli)`)
+	reThanks      = regexp.MustCompile(`\b(?:tesekkur|mutesekkir|minnettar|memnun(?:uz| ol|iyet \S*duy)|mutlu(?:yuz| ol|luk \S*duy)|sukran|sag ?ol)`)
+	// What makes the thanks after it one for something still to come: "bağlantıya
+	// tıklarsanız memnun oluruz", "şimdiden teşekkürler".
+	reInAdvance = regexp.MustCompile(` (?:simdiden|\S+s[ae]niz) (?:\S+ ){0,3}$`)
+	// Thanks for something done, whatever else is asked for: "zaman ayırdığınız için".
+	reForDone = regexp.MustCompile(`[dt][iu]g[iu]n[iu]z (?:\S+ ){0,3}icin `)
+	// "bağlantıya tıklayınız, teşekkür ederiz"
+	reDoIt = regexp.MustCompile(` (?:lutfen|rica ed\S*|(?:tiklay|sec|bildir|aray|kullan|doldur|ilet|yanitlay|belirt|onaylay|gonder|isaretley)(?:[iu]n(?:[iu]z)?|[ae]bilirsiniz)) `)
+
+	// "görüşmeniz 5 Ocak'ta yapılacaktır": the words between tell whether it is the interview
+	// that is held, and not a decision, an answer or something else after it.
+	reAppointment = regexp.MustCompile(` (?:gorusme|mulakat)(?:niz|iniz|miz|imiz) ((?:\S+ ){0,14}?)(?:yapilacak|gerceklesecek|gerceklestirilecek|olacak)(?:tir)? `)
+	reAboutIt     = regexp.MustCompile(`^(?:hakkinda|ile ilgili|sonrasi|sonunda|sonuc|neticesi)|\b(?:bilgilendirme|aciklama|duyuru|donus|belli|ozgecmis|basvuru|bilgi (?:ver|paylas)|karar(?:imiz|lar\S*|iniz)? |degerlendirme(?:si|niz|miz)? (?:[^m]|$))`)
+	reWhen        = regexp.MustCompile(`\d|\b(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar|yarin|bugun|hafta)\b`)
 )
 
 // thanksOrTask cuts reAcceptedAnd out of a sentence, but for the thanks.
@@ -462,8 +470,11 @@ func thanksOrTask(n string) string {
 		return n
 	}
 	rest := n[m[6]:m[7]]
-	if reThanks.MatchString(rest) && !reInAdvance.MatchString(" "+rest) {
-		return n[:m[3]] + " icin " + rest
+	if t := reThanks.FindStringIndex(rest); t != nil {
+		before := " " + n[m[4]:m[6]] + rest[:t[0]] // up to the first word of thanks: more may follow in advance
+		if !reInAdvance.MatchString(before) && (reForDone.MatchString(before) || !reDoIt.MatchString(before)) {
+			return n[:m[3]] + " icin " + rest
+		}
 	}
 	return n[:m[2]] + "| " + rest
 }
@@ -471,7 +482,10 @@ func thanksOrTask(n string) string {
 // appointmentAhead reports an interview that is still to be held.
 func appointmentAhead(n string) bool {
 	m := reAppointment.FindStringSubmatch(n)
-	return m != nil && !reAboutIt.MatchString(m[1])
+	if m == nil || reAboutIt.MatchString(m[1]) || reThanks.MatchString(m[1]) {
+		return false
+	}
+	return reWhen.MatchString(m[1]) || !strings.Contains(" "+m[1], " icin ")
 }
 
 // invitesToday tells an invitation of this mail from one it looks back at, for a sentence

@@ -9,6 +9,7 @@ import { addableATS } from "../../lib/labels";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
 import { useLatestRequest } from "../../lib/useLatestRequest";
+import { cn } from "../../lib/cn";
 import { useT } from "../../i18n";
 
 interface Probe {
@@ -41,6 +42,8 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
 
   const key = `${ats}|${board.trim()}|${region}`;
   const tested = probe !== null && testedKey === key;
+  // SmartRecruiters answers with an empty list for a company it does not know too.
+  const unsure = ats === "smartrecruiters" && probe?.jobs === 0;
   const hint = addableATS.find((a) => a.value === ats)?.hint ?? "";
 
   const test = () => {
@@ -111,10 +114,12 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
         </div>
         <div className="text-[12px] text-subtle">{hint}</div>
         {tested && (
-          <div className="border-l-2 border-ok py-1 pl-3">
-            <div className="flex items-center gap-1.5 font-semibold text-ok">
-              <CheckCircle2 size={14} /> {t("sources.add.works")}
-            </div>
+          <div className={cn("border-l-2 py-1 pl-3", unsure ? "border-warning" : "border-ok")}>
+            {!unsure && (
+              <div className="flex items-center gap-1.5 font-semibold text-ok">
+                <CheckCircle2 size={14} /> {t("sources.add.works")}
+              </div>
+            )}
             <dl className="mt-1 flex gap-5 text-muted">
               <div className="flex gap-1">
                 <dd className="font-semibold text-ink">{probe.jobs}</dd>
@@ -144,7 +149,7 @@ export function AddCompanyDialog({ open, onClose, onAdded }: Props) {
                 ))}
               </ul>
             )}
-            {probe.jobs === 0 && <div className="mt-1 text-warning">{t("sources.add.noJobs")}</div>}
+            {probe.jobs === 0 && <div className="mt-1 text-warning">{t(unsure ? "sources.add.noJobsOrName" : "sources.add.noJobs")}</div>}
           </div>
         )}
         {error && <div className="text-risk selectable">{error}</div>}

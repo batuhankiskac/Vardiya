@@ -81,10 +81,10 @@ type Runner struct {
 	// reading that failed at the provider: see givenUp.
 	read   int
 	unread map[int64]readFailure
-	// ranked counts scored jobs, triedAt holds that count before a job's first
-	// call that failed at the provider: see afterRerank.
-	ranked  int
-	triedAt map[int64]int
+	// ranked counts scored jobs, unscored holds that count at a job's last call
+	// that failed at the provider: see afterRerank.
+	ranked   int
+	unscored map[int64]scoreFailure
 	// aheadSince: since when the autopilot seems switched on in the future.
 	aheadSince time.Time
 }
@@ -99,7 +99,17 @@ type pause struct {
 // answer for others in between, total all of them.
 type readFailure struct{ first, count, total int }
 
-// maxFreeFailures is how many failed readings of one posting give their call back.
+type scoreFailure struct {
+	ranked, total int
+	at            time.Time
+}
+
+// scoreRetry is how long a posting waits after maxFreeFailures failed scorings. Such calls
+// are not counted, and alone in the queue it is never given up.
+const scoreRetry = 2 * time.Hour
+
+// maxFreeFailures is how many failed readings of one posting give their call back, and how
+// many failed scorings are repeated at the pace of the provider pause.
 const maxFreeFailures = 8
 
 // switchedOnAhead reports that the autopilot was switched on while the
@@ -734,7 +744,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 				stage, reason, byProfile = StageSkipped, firstFailure(f), true
 			} else if score, ok := KeywordScore(terms, j); !ok && !fields[j.RoleCategory] {
 				stage, reason, byProfile = StageSkipped, i18n.L("autopilot.skip.noKeyword"), true
-			} else {
+			} else if f := r.unscored[j.ID]; f.total < maxFreeFailures || r.Now().Sub(f.at) >= scoreRetry {
 				elig = append(elig, scored{j.ID, score})
 			}
 		}
@@ -845,6 +855,7 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 	}
 	switch status {
 	case model.MatchRanked:
+		delete(r.unscored, id)
 		return r.setStage(ctx, id, StageRanked, "", r.preOf(ctx, id))
 	case model.MatchFilteredOut:
 		if err := r.setStage(ctx, id, StageSkipped, i18n.L("autopilot.reason.filter"), 0); err != nil {
@@ -853,16 +864,15 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 		return r.skippedBy(ctx, id, pv)
 	}
 	if !res.Aborted && res.Unjudged > 0 && res.Failed == 1 {
-		// A call that fails while others work is the posting's fault after all.
-		first, tried := r.triedAt[id]
-		if !tried {
-			if r.triedAt == nil {
-				r.triedAt = map[int64]int{}
-			}
-			r.triedAt[id] = r.ranked - res.Ranked
-			return nil
+		// A call that fails while others work is the posting's fault after all. Each
+		// failure that counts needs an answer since the one before, as in givenUp: an
+		// outage that began at the last job of a batch would take that job else.
+		last, tried := r.unscored[id]
+		if r.unscored == nil {
+			r.unscored = map[int64]scoreFailure{}
 		}
-		if r.ranked == first {
+		r.unscored[id] = scoreFailure{r.ranked, last.total + 1, r.Now()}
+		if !tried || r.ranked == last.ranked {
 			return nil
 		}
 	} else if res.Aborted || res.Unjudged > 0 || res.Ranked == 0 && res.Failed == 0 {
