@@ -163,39 +163,10 @@ func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
 	return fail, i18n.L("match.filter.roleFail", name)
 }
 
-// reOrRemote (folded): remote work is a choice, as in "İstanbul / Remote". "İstanbul
-// (Uzaktan)" is a remote job of an employer there.
-var reOrRemote = regexp.MustCompile(`(?:[/;|]|\b(?:or|veya|ya da|oder))\s*(?:fully )?` + remoteWord + `|` + remoteWord + `\s*(?:[/;|]|(?:or|veya|ya da|oder|is possible|possible|optional|moglich|mumkun|opsiyonel|imkan\w*)\b)`)
-
-const remoteWord = `\b(?:remote|uzaktan|evden|home ?office|wfh)\b`
-
 // remoteOrThere: "İstanbul / Remote" can be done in that city. A user who set the job to
 // remote knows better.
-func remoteOrThere(p *profile.Profile, j model.Job) bool {
-	if j.FieldSrc["remote"] == store.SrcUser || j.FieldSrc["city"] == store.SrcUser || !reOrRemote.MatchString(textnorm.Fold(j.LocationText)) {
-		return false
-	}
-	if j.City != "" {
-		return true
-	}
-	// "Kassel / Remote": a wanted place the app's list does not have.
-	hay := textnorm.Key(j.LocationText)
-	for _, c := range p.Preferences.Cities {
-		if contract.WholeCountry(c, p.Basics.Country) != "" {
-			continue
-		}
-		for _, part := range contract.PartsOf(c) {
-			if sure, _ := contract.InPart(part, "", hay, j.Country); sure {
-				return true
-			}
-		}
-		for _, k := range contract.PlaceKeys(c, p.Basics.Country) {
-			if strings.Contains(" "+hay+" ", " "+k+" ") {
-				return true
-			}
-		}
-	}
-	return false
+func remoteOrThere(j model.Job) bool {
+	return j.FieldSrc["remote"] != store.SrcUser && j.FieldSrc["city"] != store.SrcUser && contract.TownOrRemote(j.LocationText)
 }
 
 func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
@@ -203,7 +174,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	if len(cities) == 0 {
 		return pass, ""
 	}
-	remote := j.Remote == model.RemoteRemote && (p.Preferences.RemoteOK || !remoteOrThere(p, j))
+	remote := j.Remote == model.RemoteRemote && (p.Preferences.RemoteOK || !remoteOrThere(j))
 	if remote {
 		if !p.Preferences.RemoteOK {
 			return fail, i18n.L("match.filter.remoteOff")

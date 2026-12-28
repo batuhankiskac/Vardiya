@@ -1168,6 +1168,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 91 | review of the round-90 diff; CV import and packages in the UI, first run, tracker, mailbox, pages added by hand, filters, pay, 20,000 jobs | 12 | 12 | 0 | 2 high and 3 medium from round 90, 4 medium, 3 low | 2 reviewers |
 | 92 | review of the round-91 diff; first-jobs step with a provider, IMAP servers, extension in Chromium | 13 | 13 | 0 | 2 high, 4 medium and 2 low from A (5 regressions), 2 medium, 1 medium-low, 2 low from B | 2 reviewers |
 | 93 | review of the round-92 diff; fetch while a job or package is open, tracker, numbers, sources, restore, mail to state, settings, wizard in Turkish | 12 | 12 | 0 | 2 high, 4 medium, 3 low from A (6 regressions), 1 medium, 2 low from B | 2 reviewers |
+| 94 | review of the round-93 diff; autopilot, restore, old databases, CV files, packages to PDF, 5,000 jobs, wizard, layout, keyboard | 10 | 10 | 0 | 3 high, 3 medium from A (3 regressions), 1 medium, 3 low from B | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1249,6 +1250,14 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 94, fixed (tests: `zz_bughunt_r94a/b/c_test.go`, `TestR94TurkishAnswerWords`, more rows in `TestR92UnsuccessfulInCommonWords`, `round94a.spec.ts`, `round94b.spec.ts`):
+- R94A-1, -2, -3 (from R93A-1, -3) "it was unsuccessful" is the application only without a call or an upload before it (`reInVain`) and not behind an invitation; "recent/job/online application", "you interviewed well but were not"; a failed booking or check-in for an interview is no refusal.
+- R94A-4 receipts with general terms ("dönüş yapılmazsa ... olumsuz sonuçlanmış demektir", "if you have not been invited within four weeks") decide nothing (`reWhenSoTR`, `reWhenSo`).
+- R94A-5, -6 one rule for "town / Remote", `contract.TownOrRemote`, used by the hard filters and the place filter of the inbox (`vardiya_townorremote`); a town need not be in the app's list.
+- R94B-1 "ß" folds to "ss"; migration 1370 moves the search index, job keys, notes, watchlist and saved views.
+- R94B-2 autopilot without a profile says so; a manual run that has only a note is logged. R94B-3 the wizard's last button asks before a read CV is dropped. R94B-4 Today claims nothing about a missing profile.
+- OPEN, low: "groesse" does not find "Größe"; a damaged profile.yaml logs a failed autopilot run at every tick with work.
 
 Round 93, fixed (tests: `zz_bughunt_r93a/b_test.go`, more rows in `TestR92UnsuccessfulInCommonWords`, `round93a.spec.ts`, `round93b.spec.ts`):
 - R93A-1, R93A-3 "you've been", "has on this occasion been", "weren't successful", "it was unsuccessful" behind a sentence about the application. "not successful" is judged by `unsuccessful()` too.

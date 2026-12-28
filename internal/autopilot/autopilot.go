@@ -236,7 +236,7 @@ func (r *Runner) Run(ctx context.Context, trigger string) (RunReport, error) {
 	if err != nil && !errors.Is(err, context.Canceled) {
 		rep.Error = err.Error()
 	}
-	if !rep.empty() {
+	if !rep.empty() || trigger == "manual" && len(rep.Notes) > 0 { // who pressed "Run now" is told why nothing came of it
 		r.logRun(context.WithoutCancel(ctx), trigger, started, rep)
 	}
 	return rep, err

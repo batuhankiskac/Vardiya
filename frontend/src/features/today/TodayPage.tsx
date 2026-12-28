@@ -519,9 +519,11 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
             {data && data.unscored > 0 && hasProvider && (
               <UnscoredRow data={data} progress={matching} topN={topN} busy={starting} onStart={startScoring} onOpenSettings={onOpenSettings} />
             )}
-            {data && matches.length === 0 && approx.length === 0 && (
+            {data && matches.length === 0 && approx.length === 0 && (data.hasProfile || data.unscored === 0) && (
               <Empty>
-                {!hasProvider
+                {!data.hasProfile // nothing was compared
+                  ? t(data.profileUnreadable ? "common.profileUnreadable" : "today.unscored.needProfile")
+                  : !hasProvider
                   ? t("today.approx.none")
                   : data.unscored > 0
                   ? t("today.matches.noneScored")

@@ -26,6 +26,7 @@ import (
 
 	"modernc.org/sqlite"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -64,6 +65,11 @@ func init() {
 	for name, fn := range map[string]func(string) string{"vardiya_fold": textnorm.Fold, "vardiya_key": textnorm.Key, "vardiya_plain": textnorm.Plain,
 		"vardiya_employer": EmployerSlug, "vardiya_feed": func(ats string) string {
 			if manyEmployers(model.ATS(ats)) {
+				return "1"
+			}
+			return "0"
+		}, "vardiya_townorremote": func(location string) string { // contract.TownOrRemote
+			if contract.TownOrRemote(location) {
 				return "1"
 			}
 			return "0"

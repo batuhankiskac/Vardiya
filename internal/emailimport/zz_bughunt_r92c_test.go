@@ -38,11 +38,33 @@ func TestR92UnsuccessfulInCommonWords(t *testing.T) {
 		{"none", "Your payment has been unsuccessful."},
 		{"none", "We have not been successful in reaching you by phone. Please call us."},
 		{"none", "Do not worry if you weren't successful last time, we are hiring again."},
+		{"rejected", "We have carefully reviewed your application, but it was not successful on this occasion."},
+		{"rejected", "Thank you for applying. After careful review of your application, it has not been successful."},
+		{"rejected", "Thank you for coming to the assessment day. You performed well but were unsuccessful."},
+		{"rejected", "You have been considered for the role but were not successful."},
+		{"rejected", "Your application for the role of Booking Clerk was not successful."},
+		{"rejected", "Your application to join the Contact Centre team was unsuccessful."},
+		{"rejected", "Thank you for your interest. Your CV was not successful at the first stage."},
+		{"none", "Your previous application was unsuccessful, but we have a new role that may suit you."},
+		{"none", "Your interview confirmation was not successful. Please confirm again."},
+		{"none", "We emailed you about your application but it was unsuccessful. Please check your address."},
+		{"none", "Thank you for your application. The video call did not open and it was unsuccessful, please try again."},
 		{"none", "If you are unsuccessful, we will let you know by email."},
 		{"none", "Candidates who were unsuccessful can ask for feedback."},
 		{"none", "Our attempts to contact you were unsuccessful. Please call us."},
 		{"none", "Your login was unsuccessful. Please reset your password."},
 		{"none", "The payment for your course was unsuccessful."},
 		{"none", "We will explain to you why your application was unsuccessful if you ask us to."},
+	})
+}
+
+// Receipts and answers in Turkish around "dönüş".
+func TestR94TurkishAnswerWords(t *testing.T) {
+	r92aRun(t, []struct{ want, text string }{
+		{"received", "Başvurunuz bize ulaştı. İki hafta içinde size ulaşmazsak başvurunuz olumsuz sonuçlanmıştır."},
+		{"received", "Başvurunuzu aldık. Tarafımızdan dönüş yapılmayan adaylar olumsuz değerlendirilmiş sayılır."},
+		{"rejected", "Size daha önce dönüş yapamadığımız için özür dileriz. Başvurunuz olumsuz sonuçlanmıştır."},
+		{"rejected", "Başvurunuza geç dönüş yaptığımız için özür dileriz, maalesef başvurunuz olumsuz sonuçlanmıştır."},
+		{"rejected", "Maalesef başvurunuz olumsuz sonuçlanmıştır. Bize dönüş yapmazsanız verileriniz silinecektir."},
 	})
 }

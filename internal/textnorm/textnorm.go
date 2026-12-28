@@ -19,7 +19,7 @@ var foldReplacer = strings.NewReplacer(
 	"Â", "a", "â", "a", "Î", "i", "î", "i", "Û", "u", "û", "u",
 	"é", "e", "è", "e", "á", "a", "à", "a", "ä", "a", "ó", "o", "ñ", "n",
 	"É", "e", "È", "e", "Á", "a", "À", "a", "Ä", "a", "Ó", "o", "Ñ", "n",
-	"ﬀ", "ff", "ﬁ", "fi", "ﬂ", "fl", "ﬃ", "ffi", "ﬄ", "ffl",
+	"ﬀ", "ff", "ﬁ", "fi", "ﬂ", "fl", "ﬃ", "ffi", "ﬄ", "ffl", "ß", "ss", "ẞ", "ss",
 )
 
 // Fold lower-cases s and maps Turkish (and a few common Latin) letters to

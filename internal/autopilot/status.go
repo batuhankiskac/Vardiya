@@ -94,8 +94,11 @@ func (r *Runner) Status(ctx context.Context) Status {
 	if x, ok := r.Extract.(interface{ CanExtract(context.Context) error }); ok && readable > 0 {
 		noReader = x.CanExtract(ctx)
 	}
+	prof, err := r.Profile()
 	switch {
 	case !cfg.Enabled:
+	case err == nil && prof.Empty():
+		st.Waiting = i18n.L("autopilot.note.fillProfile")
 	case noReader != nil:
 		st.Waiting = i18n.L("autopilot.waiting.noReader", noReader.Error())
 	case readable+st.Funnel.Ready > 0 && failures > 0:

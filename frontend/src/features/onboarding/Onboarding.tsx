@@ -92,7 +92,11 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   if (!open) return null;
   const last = step === steps.length - 1;
   const next = async () => {
-    if (last) return finish(true);
+    if (last) {
+      // Skipped behind a CV that was read: the reading was paid for.
+      if (cvFound.current && !(await confirmAction(t("onboarding.closeUnsaved"), t("onboarding.closeWizard")))) return;
+      return finish(true);
+    }
     if (beforeNext.current) {
       setAdvancing(true);
       const ok = await beforeNext.current().finally(() => setAdvancing(false));

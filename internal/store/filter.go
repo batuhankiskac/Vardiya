@@ -101,6 +101,10 @@ const inCountry = "country:"
 // placeText is all a posting says of its cities; one the user corrected stands alone.
 const placeText = `CASE WHEN j.field_src LIKE '%"city":"` + SrcUser + `"%' THEN j.city ELSE j.city || ' ' || j.location_text END`
 
+// notRemote is a posting for who does not work remotely, as in match.checkLocation:
+// "İstanbul / Remote" is one, unless the user set the field.
+const notRemote = `(j.remote <> 'remote' OR vardiya_townorremote(j.location_text) = '1' AND j.field_src NOT LIKE '%"city":"` + SrcUser + `"%' AND j.field_src NOT LIKE '%"remote":"` + SrcUser + `"%')`
+
 // inPart starts the token of one that is a part of a country ("part:scotland").
 const inPart = "part:"
 
@@ -302,7 +306,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 			if cc, ok := strings.CutPrefix(p, inCountry); ok {
 				c := "j.country = ?"
 				if !slices.Contains(f.Places, PlaceRemote) {
-					c = "(j.country = ? AND j.remote <> 'remote')"
+					c = "(j.country = ? AND " + notRemote + ")"
 				}
 				ors = append(ors, c)
 				args = append(args, cc)
@@ -312,7 +316,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 				cc, in, out := contract.PartCities(part)
 				c := "(j.city <> '' AND (j.country IN ('', ?) AND vardiya_names(j.city, ?) OR j.country = ? AND (NOT vardiya_names(j.city, ?) OR vardiya_names(" + placeText + ", ?))))"
 				if !slices.Contains(f.Places, PlaceRemote) {
-					c = "(j.remote <> 'remote' AND " + c + ")"
+					c = "(" + notRemote + " AND " + c + ")"
 				}
 				ors = append(ors, c)
 				args = append(args, cc, strings.Join(in, "|"), cc, strings.Join(out, "|"), strings.Join(in, "|"))
@@ -326,7 +330,7 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 				var all []string
 				inClause("vardiya_key(j.city)", model.Nationwide, &all, &args)
 				args = append(args, model.HomeCountryOr(f.HomeCountry))
-				ors = append(ors, "(j.remote <> 'remote' AND (j.city = '' AND "+open+" OR "+all[0]+" AND j.country IN ('', ?)))")
+				ors = append(ors, "("+notRemote+" AND (j.city = '' AND "+open+" OR "+all[0]+" AND j.country IN ('', ?)))")
 				continue
 			}
 			names = append(names, textnorm.Key(p))
