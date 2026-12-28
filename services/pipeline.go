@@ -74,7 +74,11 @@ func (s *PipelineService) SetAutoExtract(ctx context.Context, on bool) error {
 
 // AddByURL fetches a job page the user pasted and adds it as source "manual".
 func (s *PipelineService) AddByURL(ctx context.Context, url string) (pipeline.AddResult, error) {
-	return s.pipe.AddByURL(ctx, s.fetcher, url)
+	res, err := s.pipe.AddByURL(ctx, s.fetcher, url)
+	if err == nil {
+		rescanAdded(ctx, s.pipe.Store, res.Created)
+	}
+	return res, err
 }
 
 // ExtractNewSince queues extraction for open, never-extracted jobs first seen

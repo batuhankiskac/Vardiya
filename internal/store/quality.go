@@ -29,18 +29,29 @@ type QualityJobRow struct {
 	DeadlineAt  string // the user's own first
 	LastSeenAt  string
 	Closed      bool
+	Hidden      bool
 	// CompanyLastSuccess is the time of the last successful fetch of the
 	// job's board ("" for jobs that have no board: manual, e-mail).
 	CompanyLastSuccess string
 }
+
+// A kept job stands for its merged copies: it is as fresh as the newest of those
+// that are online, and open as long as one of them names a deadline. A deadline
+// years away says nothing (see quality.StillOpen).
+const (
+	onlineCopy = `FROM job_merges m JOIN jobs d ON d.id = m.job_id
+		WHERE m.into_id = j.id AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = d.id AND s.active = 1)`
+	freshPosted   = `CASE WHEN j.posted_at = '' THEN '' ELSE max(j.posted_at, COALESCE((SELECT MAX(d.posted_at) ` + onlineCopy + `), '')) END`
+	freshDeadline = `max(j.deadline_at, COALESCE((SELECT MAX(d.deadline_at) ` + onlineCopy + ` AND d.deadline_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '+180 days')), ''))`
+)
 
 // QualityJobRows loads every visible (not merged away) job in the shape the
 // quality scan needs. A job whose merged copy is online has no board to be
 // missing from.
 func (s *Store) QualityJobRows(ctx context.Context) ([]QualityJobRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.title, j.company, j.company_slug, j.city,
-		j.url, j.apply_url, substr(j.description_text, 1, ?), j.posted_at,
-		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), j.deadline_at), j.last_seen_at, j.closed,
+		j.url, j.apply_url, substr(j.description_text, 1, ?), `+freshPosted+`,
+		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = j.id), ''), `+freshDeadline+`), j.last_seen_at, j.closed, j.user_state = 'hidden',
 		CASE WHEN EXISTS (SELECT 1 FROM job_merges m JOIN job_sources s ON s.job_id = m.job_id WHERE m.into_id = j.id AND s.active = 1)
 			THEN '' ELSE COALESCE(c.last_success_at, '') END
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
@@ -54,7 +65,7 @@ func (s *Store) QualityJobRows(ctx context.Context) ([]QualityJobRow, error) {
 		var j QualityJobRow
 		var closed int
 		if err := rows.Scan(&j.ID, &j.Source, &j.Title, &j.Company, &j.CompanySlug, &j.City,
-			&j.URL, &j.ApplyURL, &j.Description, &j.PostedAt, &j.DeadlineAt, &j.LastSeenAt, &closed, &j.CompanyLastSuccess); err != nil {
+			&j.URL, &j.ApplyURL, &j.Description, &j.PostedAt, &j.DeadlineAt, &j.LastSeenAt, &closed, &j.Hidden, &j.CompanyLastSuccess); err != nil {
 			return nil, err
 		}
 		j.Closed = closed == 1
@@ -93,7 +104,7 @@ func (s *Store) ReplaceFlags(ctx context.Context, flags map[int64][]model.JobFla
 
 // CloseCandidate is one job the scan may close: it carries the flag code and
 // was new, open, dated, untracked and unapplied when read. PostedAt is the
-// stored posted_at, DeadlineAt the deadline; CloseGuarded re-checks both, so a
+// posted_at, DeadlineAt the deadline (both with those of merged copies); CloseGuarded re-checks both, so a
 // concurrent refresh that changed one wins.
 type CloseCandidate struct {
 	ID         int64
@@ -106,7 +117,7 @@ type CloseCandidate struct {
 // tracking row and no application. Which of them are actually old enough is
 // the caller's rule, not the store's.
 func (s *Store) CloseCandidates(ctx context.Context, flagCode string) ([]CloseCandidate, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.posted_at, j.deadline_at
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, `+freshPosted+`, `+freshDeadline+`
 		FROM jobs j
 		JOIN job_flags f ON f.job_id = j.id AND f.code = ?
 		WHERE j.user_state = 'new' AND j.closed = 0 AND j.posted_at <> ''
@@ -141,8 +152,8 @@ func (s *Store) CloseGuarded(ctx context.Context, cands []CloseCandidate, flagCo
 		return 0, err
 	}
 	defer tx.Rollback()
-	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs SET `+closeJob+`
-		WHERE id = ? AND user_state = 'new' AND closed = 0 AND posted_at = ? AND deadline_at = ?
+	stmt, err := tx.PrepareContext(ctx, `UPDATE jobs AS j SET `+closeJob+`
+		WHERE id = ? AND user_state = 'new' AND closed = 0 AND `+freshPosted+` = ? AND `+freshDeadline+` = ?
 			AND EXISTS (SELECT 1 FROM job_flags WHERE job_id = ? AND code = ?)
 			AND NOT EXISTS (SELECT 1 FROM job_tracking WHERE job_id = ?)
 			AND NOT EXISTS (SELECT 1 FROM applications WHERE job_id = ?)`)
@@ -292,11 +303,11 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	}
 	// Whatever was merged into the duplicate follows it. What those merges changed
 	// there is no longer theirs to undo.
-	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, old_deadline = NULL, old_deadline_src = '' WHERE into_id = ?`, intoID, dupID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0 WHERE into_id = ?`, intoID, dupID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
-		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_to = '', old_deadline = NULL, old_deadline_src = ''`, dupID, intoID, now); err != nil {
+		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_to = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0`, dupID, intoID, now); err != nil {
 		return err
 	}
 	if model.UserState(state) == model.StateSaved {
@@ -305,6 +316,12 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		}
 	}
 	if err := moveDeadline(ctx, tx, dupID, intoID); err != nil {
+		return err
+	}
+	if err := moveFields(ctx, tx, dupID, intoID); err != nil {
+		return err
+	}
+	if err := moveText(ctx, tx, dupID, intoID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
@@ -439,7 +456,10 @@ func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, o
 func setDeadline(ctx context.Context, tx *sql.Tx, id int64, at, src string) error {
 	_, err := tx.ExecContext(ctx, `UPDATE jobs SET deadline_at = ?1, field_src = CASE WHEN ?2 = '' THEN json_remove(f, '$.deadline') ELSE json_set(f, '$.deadline', ?2) END
 		FROM (SELECT CASE WHEN json_valid(field_src) THEN field_src ELSE '{}' END AS f FROM jobs WHERE id = ?3) WHERE id = ?3`, at, src, id)
-	return err
+	if err != nil {
+		return err
+	}
+	return rejudge(ctx, tx, id)
 }
 
 // UnmergeJob makes a merged job visible again.
@@ -450,11 +470,12 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback()
 	var kept int64
-	var starFrom, starTo, oldSrc string
+	var starFrom, starTo, oldSrc, oldFields string
 	var starRow int64
+	var textGiven bool
 	var old sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_row, old_deadline, old_deadline_src FROM job_merges WHERE job_id = ?`, id).Scan(
-		&kept, &starFrom, &starTo, &starRow, &old, &oldSrc)
+	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_row, old_deadline, old_deadline_src, old_fields, text_given FROM job_merges WHERE job_id = ?`, id).Scan(
+		&kept, &starFrom, &starTo, &starRow, &old, &oldSrc, &oldFields, &textGiven)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -471,6 +492,14 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	if old.Valid {
 		if err := takeDeadlineBack(ctx, tx, id, kept, old.String, oldSrc); err != nil {
+			return err
+		}
+	}
+	if err := takeFieldsBack(ctx, tx, id, kept, oldFields); err != nil {
+		return err
+	}
+	if textGiven {
+		if err := takeTextBack(ctx, tx, id, kept); err != nil {
 			return err
 		}
 	}

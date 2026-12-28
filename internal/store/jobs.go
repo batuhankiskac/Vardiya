@@ -680,6 +680,14 @@ func indexPlace(ctx context.Context, tx *sql.Tx, id int64) error {
 	return err
 }
 
+// liveAddress is an address column of job j. When its own posting has gone and
+// another one, also of a merged copy, keeps the job open, it is that one's.
+func liveAddress(col string) string {
+	return `CASE WHEN j.closed = 1 OR EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.source = j.source AND o.source_id = j.source_id AND o.active = 1)
+		THEN j.` + col + ` ELSE COALESCE((SELECT s.` + col + ` FROM job_sources s WHERE s.active = 1 AND s.url <> ''
+			AND (s.job_id = j.id OR s.job_id IN (SELECT job_id FROM job_merges WHERE into_id = j.id)) ORDER BY s.first_seen_at, s.rowid LIMIT 1), j.` + col + `) END`
+}
+
 // GetJob returns one job with all its postings.
 func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	var j model.Job
@@ -697,7 +705,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		return j, err
 	}
 	defer tx.Rollback()
-	err = tx.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, url, apply_url, title, company,
+	err = tx.QueryRowContext(ctx, `SELECT id, canonical_key, source, source_id, `+liveAddress("url")+`, `+liveAddress("apply_url")+`, title, company,
 		company_slug, department, location_text, city, country, remote, employment_type, seniority,
 		description_html, description_text, posted_at, deadline_at, salary_text, language,
 		first_seen_at, last_seen_at, closed, user_state, notes,

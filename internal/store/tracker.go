@@ -211,7 +211,7 @@ func (s *Store) ListTracked(ctx context.Context) ([]model.TrackedJob, error) {
 	for i, st := range trackerStates {
 		in[i], args[i] = "?", string(st)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.city, j.url, j.user_state, j.closed,
+	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.city, `+liveAddress("url")+`, j.user_state, j.closed,
 		CASE WHEN j.match_status = 'ranked' THEN CAST(ROUND(COALESCE(j.match_score, -1)) AS INTEGER) ELSE -1 END,
 		COALESCE(NULLIF(t.deadline_at, ''), j.deadline_at), COALESCE(t.next_action, ''), COALESCE(t.next_action_at, ''),
 		COALESCE(t.contact, ''), j.notes <> '',

@@ -83,8 +83,14 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   const { selected, move } = useInboxSelection({ items, itemsFilter, selectedId, setSelectedId, beforeJump, jumped, jumping, listRef });
 
+  // The last change asked for of a job, while it is being stored.
+  const pending = useRef(new Map<number, { want: model.UserState | null; done: Promise<unknown> }>());
   const setState = useCallback(
-    (id: number, want: model.UserState | null) => {
+    (id: number, asked: model.UserState | null) => {
+      const before = pending.current.get(id);
+      // The row still shows the old state: a second "save" takes the first one back.
+      const saved = model.UserState.StateSaved;
+      const want = asked === saved && before?.want === saved ? model.UserState.StateNew : asked;
       const set = async () => {
         if (want === null) return JobService.Unhide(id);
         if (want === model.UserState.StateSaved) {
@@ -95,7 +101,12 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         await JobService.SetUserState(id, want);
         return want;
       };
-      set()
+      // One after the other: saving is two calls, and hiding must not land between them.
+      const done = (before?.done ?? Promise.resolve()).then(set);
+      const entry = { want, done: done.catch(() => {}) };
+      pending.current.set(id, entry);
+      done
+        .finally(() => pending.current.get(id) === entry && pending.current.delete(id))
         .then((state) => {
           // States filter: "" means "everything but hidden".
           const visibleStates = filter.states?.length ? filter.states : null;

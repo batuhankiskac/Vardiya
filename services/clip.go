@@ -163,6 +163,7 @@ func (s *ClipService) add(ctx context.Context, p clip.Page) (clip.Added, error) 
 	if err != nil {
 		return clip.Added{}, err
 	}
+	rescanAdded(ctx, s.store, res.Created)
 	if s.Emit != nil {
 		s.Emit(res)
 	}

@@ -1133,7 +1133,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 56 | fixes of round 55, schedule/start/Youthall, inbox at scale, accessibility | 24 | 24 | 0 | 2 high, 12 medium | 3 reviewers + main |
 | 57 | fixes of round 56, silent failures, dialogs/wizard/dark theme | 22 | 22 | 0 | 2 high, 12 medium | 3 reviewers + main |
 | 58 | review of the round-57 diff; scoring and quality rules; CV, letter and PDF output | 24 | 24 | 0 | 0 (4 high, about 14 medium) | 3 reviewers |
-| 59 | review of the round-58 diff; model handling, extension and learning plans; inbox at scale and duplicates | 16 | 16 | 0 | 0 (2 high, about 9 medium; third reviewer open) | 3 reviewers |
+| 59 | review of the round-58 diff; model handling, extension and learning plans; inbox at scale and duplicates | 24 | 24 | 0 | 0 (2 high, about 15 medium) | 3 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1216,7 +1216,7 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
 
-Round 59, fixed (tests: `zz_bughunt_r59{a,c}_test.go`, `round59a.spec.ts`, `round59c.spec.ts`):
+Round 59, fixed (tests: `zz_bughunt_r59{a,b,c}_test.go`, `round59{a,b,c}.spec.ts`):
 - R59A-1 (high, from round 58) an excluded job lost its mark on any small change: `rejudge` now only puts it in doubt (`match_profile = ''`) and `match.Recheck` decides, locally.
 - R59A-2/3 a fee demand or daily money from home beside a warning, or said as a noun, is flagged again.
 - R59A-4/5 class years beside "(hazırlık hariç)" and a language beside "(sertifika gerekmez)" are read again.
@@ -1228,6 +1228,11 @@ Round 59, fixed (tests: `zz_bughunt_r59{a,c}_test.go`, `round59a.spec.ts`, `roun
 - R59C-3 a 403 of OpenRouter's moderation is the fault of one posting. R59C-8 `4.0` is an integer.
 - R59C-4 a learning plan follows the alias of its skill. R59C-5/6 "C/C++" and "ileri düzey Excel" are matched with the profile.
 - R59C-7 the toast says "already in the pool" for a posting sent twice.
+- R59B-1 a merged job is as fresh as its newest copy that is online (`freshPosted`, `freshDeadline`).
+- R59B-2 state changes of one job are stored one after the other. R59B-7 a job found by a search stays open when the search is cleared.
+- R59B-3/4 a merge moves the user's corrections and the only text to the kept job, and the undo gives them back (`merge_fields.go`, migration 1260).
+- R59B-5 a job kept open by another posting leads to that one (`liveAddress`).
+- R59B-6 a posting added by the extension or by address is checked at once. R59B-8 a hidden copy is no duplicate.
 Seen, open (low): "at a trial laboratory" is not an offer text for `onTrial`; "B sınıfı ehliyet (fiilen ...)" in `reOtherLicence`; wanted "Almanya" and a small town without a country is left out by the inbox place filter; extraction has 90 s also for local models; "Microsoft Word" is not "Word"; shadow DOM text is not sent by the extension.
 
 Round 58, fixed (tests: `zz_bughunt_r58{a,b,c}_test.go`, `round58a.spec.ts`, `round58c.spec.ts`):

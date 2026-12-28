@@ -85,7 +85,7 @@ export function QualityPanel({ job, onChanged }: Props) {
                     <GitMerge size={12} />
                     {t("inbox.quality.merge")}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => JobService.SetUserState(o.id, model.UserState.StateHidden))} title={t("inbox.quality.hideTitle")}>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => JobService.SetUserState(o.id, model.UserState.StateHidden).then(() => QualityService.Rescan()))} title={t("inbox.quality.hideTitle")}>
                     <EyeOff size={12} />
                     {t("inbox.quality.hide")}
                   </Button>

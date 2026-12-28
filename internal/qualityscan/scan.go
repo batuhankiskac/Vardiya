@@ -52,7 +52,13 @@ func Run(ctx context.Context, st *store.Store, now time.Time) (Result, error) {
 	}
 	jobs := ruleJobs(rows)
 	res.Jobs = len(jobs)
-	groups := quality.FindDuplicates(jobs)
+	shown := make([]quality.Job, 0, len(jobs)) // the user has decided about a hidden copy
+	for i, r := range rows {
+		if !r.Hidden {
+			shown = append(shown, jobs[i])
+		}
+	}
+	groups := quality.FindDuplicates(shown)
 	members := map[int64]int{}
 	for _, g := range groups {
 		members[g]++

@@ -58,11 +58,13 @@ export function useJobs(filter: model.JobFilter, selectedId: number | null = nul
     setLoading(true);
     const want = loadedFilter.current === filter ? Math.max(PAGE, itemsRef.current.length) : PAGE;
     const same = loadedFilter.current === filter;
+    // The search box was cleared: the job found by the search stays open.
+    const cleared = !filter.query && !!loadedFilter.current?.query;
     // Asked again before each page: the user may open another job meanwhile. A job
     // that was just hidden is no longer in the list.
     const missing = (rows: Map<number, unknown>) => {
       const id = openJob.current;
-      return same && id !== null && !rows.has(id) && itemsRef.current.some((j) => j.id === id);
+      return (same || cleared) && id !== null && !rows.has(id) && itemsRef.current.some((j) => j.id === id);
     };
     const fetchAll = async () => {
       const res = await JobService.ListJobs(filter, { offset: 0, limit: Math.min(want, maxPageSize) });
