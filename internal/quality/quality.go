@@ -128,7 +128,7 @@ var suspiciousRules = []rule{
 	{regexp.MustCompile(`\b(send|sending|buy|buying|purchase|forward|deposit)\b[^.!?,;\n]{0,60}\b(bitcoin|gift cards?|wire transfer|western union|moneygram)\b|\b(pay|paid|payment)\b[^.!?,;\n]{0,40}\b(by|in|with|via|through|using|as) (an? )?(\S+ )?(bitcoin|gift cards?|wire transfer|western union|moneygram)\b|\b(bitcoin|gift cards?|wire transfer|western union|moneygram)\b[^.!?\n]{0,60}\b(send|forward|codes)\b|\b(western union|moneygram) (ile|uzerinden)\b[^.!?\n]{0,40}\b(gonderin|gondermeniz|yatir\w*|odeyin|odemeniz)\b`), "quality.sus.upfront",
 		[]string{"bitcoin", "gift card", "wire transfer", "western union", "moneygram"}},
 	// An hourly or yearly wage beside "no experience needed" is an ordinary job.
-	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk (\d[\d.,]* ?(tl|₺|lira|dolar|usd|euro|eur)|[₺$€£] ?\d[\d.,]*).{0,20}kazan\w*|hemen zengin|ag pazarlama|piramit (sistem|satis)\w*|network marketing|multi.?level marketing|\bmlm\b|earn (up to )?[$£€]?\d[\d.,]*.{0,25}(per|a|each) ((day|week) online|(day|hour|week)( at home|.{0,30}from (the comfort of )?(your (own )?)?home|.{0,30}(work|working|jobs?) online))|work from home and earn|no experience (needed|required).{0,40}(earn|\$).{0,30}(\d( daily| weekly| (per|a|each) (day|week)| ?/ ?(day|week))|from home))\b`), "quality.sus.getRich",
+	{regexp.MustCompile(`\b(evden (para|gelir) kazan\w*|pasif gelir|gunluk (\d[\d.,]* ?(tl|₺|lira|dolar|usd|euro|eur)|[₺$€£] ?\d[\d.,]*).{0,20}kazan(in|iniz|mak|ma\w*|abil\w*|acak\w*|ir\w*)?|hemen zengin|ag pazarlama|piramit (sistem|satis)\w*|network marketing|multi.?level marketing|\bmlm\b|earn (up to )?[$£€]?\d[\d.,]*.{0,25}(per|a|each) ((day|week) online|(day|hour|week)( at home|.{0,30}from (the comfort of )?(your (own )?)?home|.{0,30}(work|working|jobs?) online))|work from home and earn|no experience (needed|required).{0,40}(earn|\$).{0,30}(\d( daily| weekly| (per|a|each) (day|week)| ?/ ?(day|week))|from home))\b`), "quality.sus.getRich",
 		[]string{"evden para", "evden gelir", "pasif gelir", "gunluk ", "hemen zengin", "ag pazarlama", "piramit ", "network marketing", "level marketing", "mlm", "work from home and earn", "no experience ", "earn $", "earn £", "earn €", "earn up to", "earn 0", "earn 1", "earn 2", "earn 3", "earn 4", "earn 5", "earn 6", "earn 7", "earn 8", "earn 9"}},
 	{regexp.MustCompile(`\bget rich( ((with|by|in|from|at|this|working|trading|selling|investing|doing|using|through|while|without) |like (me|us|them)\b|and (be|become|retire|quit|live) |(quick|easy|easily|now|today|overnight)\b|(online|fast)( (with|no|from|by|using|in|working|and)\b| ?[,!.;:]|\s*$)|[-–—] )| ?[,!.;:]|\s*$)`), "quality.sus.getRich",
 		[]string{"get rich"}},
@@ -189,6 +189,15 @@ var (
 	// too, except for the fee of a professional register.
 	feeBack     = regexp.MustCompile(`^(registration|training|application|processing) fees? (will be |is |are )?(fully )?reimbursed\b`)
 	feeRegister = regexp.MustCompile(`\b(nmc|pin|hcpc|gmc|gphc|sra|professional|nursing) registration fees? (will be |is |are )?(fully )?refunded\b`)
+	// feeFraud, matched on the sentence from the fee on: a warning against others.
+	feeFraud = regexp.MustCompile(`\b((is|are|be) (a |an )?(scams?|fraud\w*)|itibar etme\w*|dolandirici\w*)\b`)
+	// feeAskNone: "adaylardan kayıt ücreti, kimlik fotokopisi ve banka bilgisi istemez".
+	feeAskFrom = regexp.MustCompile(`\b(adaylardan|adaydan|basvuranlardan|kimseden|sizden)\b`)
+	feeAskNone = regexp.MustCompile(`\b(ve|veya|ya da)\b[^,;]*\b(istemez|istemeyiz|istemiyoruz|istenmez|talep etmez|talep etmeyiz|talep edilmez)\s*$`)
+	// feeCovered: "Visa application fee covered", "registration fee paid for nurses".
+	feeCovered = regexp.MustCompile(`^\S+ fees? (is |are |will be )?(fully )?(covered\s*$|paid for (you|all|our|international|overseas|nurses|staff|employees)\b)`)
+	feeTeacher = regexp.MustCompile(`\b(egitmen|ogretmen|antrenor)(e|lere|lerimize) (odenir|odenecek\w*|odenmektedir)\b`)
+	richFund   = regexp.MustCompile(`^pasif gelir (fon|urun|portfoy)\w*`)
 	// feePerk: "avans ve ön ödeme imkanı vardır".
 	feePerk = regexp.MustCompile(`^on odeme (imkan|olanag|kolaylig|destegi)`)
 
@@ -236,7 +245,9 @@ func asks(re *regexp.Regexp, text string) bool {
 		own := before[strings.LastIndexAny(before, ",;")+1:]
 		denied := notPyramid.FindString(text[loc[0]:])
 		if denied != "" && !notNeeded.MatchString(denied) || isRichNoun(text[loc[0]:]) ||
-			strings.HasPrefix(text[loc[0]:], "earn ") && strings.HasSuffix(text[:loc[1]], "home") && (homeward.MatchString(text[loc[1]:]) || homeJourney.MatchString(text[loc[0]:loc[1]])) || feeBack.MatchString(clause) || feeRegister.MatchString(own+clause) || feePerk.MatchString(clause) {
+			strings.HasPrefix(text[loc[0]:], "earn ") && strings.HasSuffix(text[:loc[1]], "home") && (homeward.MatchString(text[loc[1]:]) || homeJourney.MatchString(text[loc[0]:loc[1]])) || feeBack.MatchString(clause) || feeRegister.MatchString(own+clause) || feePerk.MatchString(clause) ||
+			feeCovered.MatchString(clause) || feeTeacher.MatchString(clause) || richFund.MatchString(text[loc[0]:]) ||
+			strings.HasPrefix(text[loc[0]:], "gunluk ") && strings.Contains(text[loc[0]:loc[1]], "bahsis") {
 			continue
 		}
 		refused := false
@@ -249,6 +260,9 @@ func asks(re *regexp.Regexp, text string) bool {
 		line := text[loc[0]:]
 		if i := strings.IndexAny(line, ".!?\n"); i >= 0 {
 			line = line[:i]
+		}
+		if feeFraud.MatchString(line) || feeAskFrom.MatchString(before) && feeAskNone.MatchString(line) && !feeVerb.MatchString(line) && !dutyPay.MatchString(line) {
+			continue
 		}
 		if duty.MatchString(line) || dutyBefore.MatchString(own) || rePaid.MatchString(text[loc[0]:loc[1]]) && payPaid.MatchString(own+text[loc[0]:loc[1]]) {
 			continue

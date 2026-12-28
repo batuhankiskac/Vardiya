@@ -230,6 +230,11 @@ var reOffice = regexp.MustCompile(`\b(genel )?mudurlu[kg]\w*`)
 // Technical Staff, Software Engineer").
 var noLevel = strings.NewReplacer("lead generation", " ", "member of technical staff", " ", "member of the technical staff", " ")
 
+// reNoLevel: an administrator of systems, a trauma centre or trial phase, a drip,
+// a home for the elderly and a scholar.
+var reNoLevel = regexp.MustCompile(`\b(sistem|ag|network|veri ?tabani|sunucu) yonetici(si|leri)?\b|\bphase (i|ii|iii|iv)\b|\blevel (i|ii|iii|iv) trauma\b|` +
+	`\biv (therapy|infusion|hydration|nurse|technician|certified)\b|\bsenior (living|citizens?)\b|\b(teaching|clinical|research|post-?doctoral) fellow\b`)
+
 // ClassifySeniority guesses seniority from the title; internships and new
 // grad roles are "intern" / "junior" regardless of title words.
 func ClassifySeniority(title string, et model.EmploymentType) string {
@@ -239,7 +244,7 @@ func ClassifySeniority(title string, et model.EmploymentType) string {
 	case model.EmploymentNewGrad:
 		return "junior"
 	}
-	t := reOffice.ReplaceAllString(noLevel.Replace(textnorm.Fold(title)), " ")
+	t := reOffice.ReplaceAllString(reNoLevel.ReplaceAllString(noLevel.Replace(textnorm.Fold(title)), " "), " ")
 	for _, s := range reSeniority {
 		if s.re.MatchString(t) {
 			return s.value // "" for the no-guess patterns

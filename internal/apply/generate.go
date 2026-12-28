@@ -524,6 +524,16 @@ func letterFactIDs(p *profile.Profile) []string {
 	return ids
 }
 
+// citable are the bullets that BuildCV prints: a fact deleted from the profile is
+// true no more, though the package keeps its bullet.
+func citable(p *profile.Profile, bullets []Bullet) []Bullet {
+	idx, _ := FactIndex(p)
+	return slices.DeleteFunc(slices.Clone(bullets), func(b Bullet) bool {
+		f, ok := idx[b.FactID]
+		return !ok || f.SupersededBy != "" && slices.ContainsFunc(bullets, func(o Bullet) bool { return o.FactID == f.SupersededBy })
+	})
+}
+
 func (g *Generator) letterFacts(p *profile.Profile, bullets []Bullet, sel Selection) (string, []string) {
 	texts := factTexts(p)
 	var sb strings.Builder
@@ -532,7 +542,7 @@ func (g *Generator) letterFacts(p *profile.Profile, bullets []Bullet, sel Select
 		fmt.Fprintf(&sb, "[%s] %s\n", id, texts[id])
 		ids = append(ids, id)
 	}
-	for _, b := range bullets {
+	for _, b := range citable(p, bullets) {
 		f := texts[parentID(b.FactID)]
 		fmt.Fprintf(&sb, "[%s] %s (context: %s)\n", b.FactID, b.Text, f)
 		ids = append(ids, b.FactID)
@@ -553,7 +563,8 @@ func (g *Generator) letterFacts(p *profile.Profile, bullets []Bullet, sel Select
 func availabilityLine(p *profile.Profile, j model.Job, now time.Time) string {
 	pr := p.Preferences
 	var parts []string
-	notice := pr.NoticePeriod != "" && !p.StudentMode(now)
+	notice := pr.NoticePeriod != "" && !p.StudentMode(now) ||
+		pr.NoticePeriod != "" && !noNotice(pr.NoticePeriod) && (pr.EarliestStart == "" || startPassed(pr.EarliestStart, now))
 	switch {
 	case pr.EarliestStart == "":
 	case !startPassed(pr.EarliestStart, now):

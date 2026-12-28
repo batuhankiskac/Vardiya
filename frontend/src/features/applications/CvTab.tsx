@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Loader2, Plus, RotateCcw, Trash2, Undo2 } from "luc
 import { ApplyService, apply } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { keepFocus, TextArea } from "../profile/fields";
 import { wordDiff } from "../../lib/diff";
@@ -103,6 +104,13 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
     });
   const remove = (i: number) => setDraft((d) => d.filter((_, k) => k !== i));
   const addable = (view.addable ?? []).filter((a) => !draft.some((d) => d.factId === a.factId));
+  const setItem = (id: string, on: boolean) =>
+    ApplyService.SetItem(jobId, id, on)
+      .then((v) => {
+        if (v) onView(v);
+        refreshPreview();
+      })
+      .catch((err) => setError(errText(err)));
   const anyEdited = !!view.selection?.edited || (view.bulletViews ?? []).some((b) => b.edited) || dirty;
 
   return (
@@ -200,6 +208,15 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
             })}
           </div>
           {draft.length === 0 && <p className="text-[13px] text-subtle">{t("applications.cv.empty")}</p>}
+
+          {(view.items ?? []).length > 0 && (
+            <fieldset className="space-y-1 pt-1">
+              <legend className="mb-1 text-[12px] font-semibold text-muted">{t("applications.cv.items")}</legend>
+              {(view.items ?? []).map((it) => (
+                <Checkbox key={it.id} checked={it.on} disabled={busy} onChange={(on) => setItem(it.id, on)} label={it.name} />
+              ))}
+            </fieldset>
+          )}
 
           {addable.length > 0 && (
             <div className="flex items-center gap-2 pt-1">

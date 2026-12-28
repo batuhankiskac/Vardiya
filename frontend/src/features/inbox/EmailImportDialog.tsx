@@ -59,6 +59,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   // A mailbox check that ended after the dialog was closed: the mailbox position
   // has moved on, so this is the only time these jobs are offered.
   const [late, setLate] = useState<EmailPreview | null>(null);
+  const unticked = useRef(new Set<string>()); // jobs of it the user took out
   const fromMailbox = useRef(false); // the preview has jobs of a mailbox check
   const [seenImap, setSeenImap] = useState(false); // keeps the settings typed there while the other tab shows
   const req = useLatestRequest(); // ignores the result of a cancelled request
@@ -74,7 +75,11 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   // Escape or a click beside the dialog may be an accident: jobs of a mailbox
   // check come only once, so they are shown again. "Cancel" drops them.
   const dismiss = () => {
-    if (fromMailbox.current && preview && !result && busy !== "add" && (preview.candidates ?? []).length > 0) setLate((l) => (l ? mergePreviews(l, preview) : preview));
+    if (fromMailbox.current && preview && !result && busy !== "add" && (preview.candidates ?? []).length > 0) {
+      for (const c of preview.candidates ?? []) if (picked.has(c.key)) unticked.current.delete(c.key);
+        else unticked.current.add(c.key);
+      setLate((l) => (l ? mergePreviews(l, preview) : preview));
+    }
     close();
   };
 
@@ -87,12 +92,12 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
     onClose();
   };
 
-  const show = (p: EmailPreview, mailbox = false) => {
+  const show = (p: EmailPreview, mailbox = false, without = new Set<string>()) => {
     if (p.cancelled) return;
     // The mailbox position has moved on: the next read adds to these jobs.
     const prev = fromMailbox.current ? preview : null;
     const have = new Set((prev?.candidates ?? []).map((c) => c.key));
-    const fresh = (p.candidates ?? []).filter((c) => !c.exists && !have.has(c.key)).map((c) => c.key);
+    const fresh = (p.candidates ?? []).filter((c) => !c.exists && !have.has(c.key) && !without.has(c.key)).map((c) => c.key);
     setPreview(prev ? { ...mergePreviews(prev, p), more: mailbox ? p.more : prev.more } : p);
     setPicked((cur) => new Set([...(prev ? cur : []), ...fresh]));
     fromMailbox.current = mailbox || prev !== null;
@@ -101,7 +106,8 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
 
   useEffect(() => {
     if (!open || !late || preview || result || busy) return;
-    show(late, true);
+    show(late, true, unticked.current);
+    unticked.current = new Set();
     setLate(null);
   }, [open, late, preview, result, busy]);
 

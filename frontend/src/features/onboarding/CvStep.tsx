@@ -35,7 +35,7 @@ export interface FoundCv {
  * quality provider proposes profile facts with verbatim quotes, and one click
  * accepts them. Without a provider the step first offers a compact setup.
  */
-export function CvStep({ draft, found, setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { /** Pasted text, kept while the user goes back a step. */ draft: MutableRefObject<string>; /** What the model read from the CV, kept the same way: it was paid for. */ found: MutableRefObject<FoundCv | null>; setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
+export function CvStep({ draft, read: readText, found, setBeforeNext, onProviderChanged, onProfileSaved, onAccepted, onBusy }: { /** Pasted text, kept while the user goes back a step. */ draft: MutableRefObject<string>; /** The text the model has read; it is not read twice. */ read: MutableRefObject<string>; /** What the model read from the CV, kept the same way: it was paid for. */ found: MutableRefObject<FoundCv | null>; setBeforeNext: (f: BeforeNext | null) => void; onProviderChanged: () => void; onProfileSaved: () => void; onAccepted: () => void; onBusy: (busy: boolean) => void }) {
   const t = useT();
   const [routed, setRouted] = useState<string | null>(null); // provider name, "" = none, null = loading
   const [showSetup, setShowSetup] = useState(false);
@@ -68,7 +68,6 @@ export function CvStep({ draft, found, setBeforeNext, onProviderChanged, onProfi
   useEffect(refresh, [refresh]);
 
   const hasRoute = !!routed;
-  const readText = useRef(found.current ? draft.current : ""); // the text the model has read
 
   const analyse = async (cv: string) => {
     const isLatest = runReq.begin();

@@ -30,21 +30,29 @@ const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate();
 export function DateSelect({ value, onChange, label, className, fillYear }: { value: string; onChange: (v: string) => void; label: string; className?: string; /** Day and month alone mean the next such day. */ fillYear?: boolean }) {
   const t = useT();
   const [p, setP] = useState<Parts>(parseDate(value));
+  // The year came from here, not from the user: it follows the day and the month.
+  const filled = useRef(false);
   // The value this control last sent: getting it back must not wipe a half-chosen date.
   const sent = useRef(value);
   useEffect(() => {
     if (value === sent.current) return;
     sent.current = value;
+    filled.current = false;
     setP(parseDate(value));
   }, [value]);
 
   const wanted = useWantedDay();
-  const update = (next: Parts) => {
+  const update = (next: Parts, byYear = false) => {
     let v = "";
-    if (fillYear && !p.y && !next.y && next.m && next.d) {
+    if (byYear) filled.current = false;
+    if (fillYear && !byYear && (filled.current || (!p.y && !next.y)) && next.m && next.d) {
+      filled.current = true;
       const today = new Date();
-      const past = Number(next.m) * 100 + Number(next.d) < (today.getMonth() + 1) * 100 + today.getDate();
-      next = { ...next, y: String(today.getFullYear() + (past ? 1 : 0)) };
+      const day = wanted.want(next.d);
+      const past = Number(next.m) * 100 + day < (today.getMonth() + 1) * 100 + today.getDate();
+      let y = today.getFullYear() + (past ? 1 : 0);
+      while (next.m === "2" && day === 29 && daysIn(y, 2) < 29) y++;
+      next = { ...next, y: String(y) };
     }
     if (next.y && next.m && next.d) {
       const day = wanted.fit(next.y, next.m, next.d);
@@ -62,7 +70,7 @@ export function DateSelect({ value, onChange, label, className, fillYear }: { va
   const known = p.y ? Number(p.y) : now;
   const years: number[] = [];
   for (let y = Math.min(now - 1, known); y <= Math.max(now + 5, known); y++) years.push(y);
-  const maxDay = p.y && p.m ? daysIn(Number(p.y), Number(p.m)) : 31;
+  const maxDay = p.y && p.m ? daysIn(filled.current ? 2000 : Number(p.y), Number(p.m)) : 31;
 
   return (
     <span className={className ?? "flex items-center gap-1"} role="group" aria-label={label} onBlur={wanted.onBlur}>
@@ -82,7 +90,7 @@ export function DateSelect({ value, onChange, label, className, fillYear }: { va
           </option>
         ))}
       </select>
-      <select className={selectClass} value={p.y} onChange={(e) => update({ ...p, y: e.target.value })} aria-label={`${label}: ${t("tracker.date.year")}`}>
+      <select className={selectClass} value={p.y} onChange={(e) => update({ ...p, y: e.target.value }, true)} aria-label={`${label}: ${t("tracker.date.year")}`}>
         <option value="">{t("tracker.date.year")}</option>
         {years.map((y) => (
           <option key={y} value={String(y)}>

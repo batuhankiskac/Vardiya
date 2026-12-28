@@ -111,6 +111,16 @@ export interface BulletView {
 }
 
 /**
+ * CVItem is a certificate or a project without bullets. It has no text to edit,
+ * only its place on the CV.
+ */
+export interface CVItem {
+    "id": string;
+    "name": string;
+    "on": boolean;
+}
+
+/**
  * Entailment is the cached verdict of the optional LLM faithfulness check.
  */
 export interface Entailment {
@@ -187,6 +197,7 @@ export interface LangVariant {
     "bullets": BulletView[] | null;
     "flagErrors": number;
     "flagWarns": number;
+    "warnings": string[] | null;
 
     /**
      * profile labels without a variant for the language
@@ -293,6 +304,7 @@ export interface View {
     "answerViews": AnswerView[] | null;
     "keywords": Keyword[] | null;
     "addable": Addable[] | null;
+    "items": CVItem[] | null;
 
     /**
      * skill names printed first

@@ -161,6 +161,13 @@ export function SetEntailment(on: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * SetItem puts a certificate or a project without bullets on the CV, or takes it off.
+ */
+export function SetItem(jobID: number, id: string, on: boolean): $CancellablePromise<apply$0.View | null> {
+    return $Call.ByID(2848047881, jobID, id, on);
+}
+
+/**
  * SetStatus sets draft, ready or applied ("Başvuruldu" also marks the job).
  */
 export function SetStatus(jobID: number, status: string): $CancellablePromise<apply$0.View | null> {

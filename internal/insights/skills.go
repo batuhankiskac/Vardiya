@@ -470,7 +470,7 @@ var (
 	reCertWord = regexp.MustCompile(`(?i)\s+(sertifikası|belgesi|certificate|certification)$`)
 	// "Ekskavatör ehliyeti" and "Provisional driving licence" are no driving licences.
 	reRoadLicence  = regexp.MustCompile(`\b(ehliyet(i|im|li)?|surucu belgesi|(driving|drivers?|driver s) licen[cs]es?)\b`)
-	reOtherLicence = regexp.MustCompile(`\b(forklift|ekskavator|excavator|digger|kepce|loder|loader|dozer|greyder|grader|telehandler|vinc|crane|traktor|tractor|is makine|makinist|machine|plant|iha\b|insansiz|drone|uav|motosiklet|motorsiklet|motorcycle|motorbike|moped|scooter|tekne|boat|gemi|ship|denizci|tren|train|provisional|learner|instructor|egitmen|ogretmen|kurs|expired|suspended|iptal)`)
+	reOtherLicence = regexp.MustCompile(`\b(forklift|ekskavator|excavator|digger|kepce|loder|loader|dozer|greyder|grader|telehandler|vinc|crane|traktor|tractor|is makin[ea]|istif|transpalet|kaptan|pilot|operator|telsiz|silindir|platform|bobcat|atv\b|yat\b|medeni|fiil|motor (ehliyet|surucu)|makinist|machine|plant|iha\b|insansiz|drone|uav|motosiklet|motorsiklet|motorcycle|motorbike|moped|scooter|tekne|boat|gemi|ship|denizci|tren|train|provisional|learner|instructor|egitmen|ogretmen|kurs|expired|suspended|iptal)`)
 	reClassCode    = regexp.MustCompile(`^(a[12m]?|m|b1?e?|c1?e?|d1?e?|f|g)$`)
 )
 

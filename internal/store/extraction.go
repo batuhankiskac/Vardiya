@@ -244,6 +244,12 @@ func (s *Store) ApplyExtraction(ctx context.Context, id int64, p Patch, at strin
 	if err := indexPlace(ctx, tx, id); err != nil {
 		return err
 	}
+	if nj.EmploymentType != j.EmploymentType || nj.Remote != j.Remote || nj.City != j.City || nj.Country != j.Country || nj.Seniority != j.Seniority ||
+		nj.RoleCategory != j.RoleCategory || nj.DeadlineAt != j.DeadlineAt || mustJSON(nj.Requirements) != mustJSON(j.Requirements) {
+		if err := rejudge(ctx, tx, id); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 
@@ -335,6 +341,9 @@ func (s *Store) SetUserField(ctx context.Context, id int64, field, value string)
 		if err := indexPlace(ctx, tx, id); err != nil {
 			return err
 		}
+	}
+	if err := rejudge(ctx, tx, id); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -526,6 +535,9 @@ func (s *Store) setUserRequirement(ctx context.Context, id int64, field, value s
 	m := parseFieldSrc(src)
 	m[field] = SrcUser
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET requirements = ?, field_src = ? WHERE id = ?`, mustJSON(r), encodeFieldSrc(m), id); err != nil {
+		return err
+	}
+	if err := rejudge(ctx, tx, id); err != nil {
 		return err
 	}
 	return tx.Commit()

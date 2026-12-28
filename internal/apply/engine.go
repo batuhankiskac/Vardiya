@@ -112,6 +112,52 @@ type Addable struct {
 	Text   string `json:"text"`
 }
 
+// CVItem is a certificate or a project without bullets. It has no text to edit,
+// only its place on the CV.
+type CVItem struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	On   bool   `json:"on"`
+}
+
+func cvItems(p *profile.Profile, a Application) []CVItem {
+	out := []CVItem{}
+	add := func(id, name string) {
+		out = append(out, CVItem{ID: id, Name: name, On: slices.Contains(a.Selection.FactIDs, id)})
+	}
+	for _, c := range p.Certifications {
+		add(c.ID, profile.Pick(a.Lang, c.Name, c.NameEN, c.NameTR))
+	}
+	for _, pr := range p.Projects {
+		if len(pr.Bullets) == 0 {
+			add(pr.ID, profile.Pick(a.Lang, pr.Name, pr.NameEN, pr.NameTR))
+		}
+	}
+	return out
+}
+
+// SetItem puts a certificate or a project without bullets on the CV, or takes it off.
+func (e *Engine) SetItem(ctx context.Context, jobID int64, id string, on bool) (*View, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, j, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(cvItems(p, a), func(it CVItem) bool { return it.ID == id }); i >= 0 && cvItems(p, a)[i].On != on {
+		ids := slices.DeleteFunc(slices.Clone(a.Selection.FactIDs), func(x string) bool { return x == id })
+		if on {
+			ids = append(ids, id)
+		}
+		a.Selection.FactIDs, a.Selection.Edited = ids, true
+		if a, err = e.save(ctx, a); err != nil {
+			return nil, err
+		}
+	}
+	v := e.BuildView(ctx, p, j, a, nil)
+	return &v, nil
+}
+
 // View is the whole package screen state.
 type View struct {
 	Application
@@ -122,6 +168,7 @@ type View struct {
 	AnswerViews []AnswerView `json:"answerViews"`
 	Keywords    []Keyword    `json:"keywords"`
 	Addable     []Addable    `json:"addable"`
+	Items       []CVItem     `json:"items"`
 	Emphasized  []string     `json:"emphasized"` // skill names printed first
 	Stale       bool         `json:"stale"`      // the profile changed after generation
 	FlagErrors  int          `json:"flagErrors"` // errors across CV, letter, answers
@@ -182,7 +229,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	lx := NewLexicon(p)
 	idx, order := FactIndex(p)
 	v := View{Application: a, Job: jobBrief(j), Warnings: warnings, Stale: a.ProfileVersion != profile.MatchVersion(p),
-		BulletViews: []BulletView{}, AnswerViews: []AnswerView{}, Addable: []Addable{}, Emphasized: []string{}}
+		BulletViews: []BulletView{}, AnswerViews: []AnswerView{}, Addable: []Addable{}, Items: cvItems(p, a), Emphasized: []string{}}
 	inCV := map[string]bool{}
 	for _, b := range a.Bullets {
 		inCV[b.FactID] = true
@@ -204,7 +251,8 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	for _, an := range a.Answers {
 		v.AnswerViews = append(v.AnswerViews, AnswerView{AnswerItem: an, Flags: nonNil(AnswerFlags(p, j, an))})
 	}
-	cvText := CVText(BuildCV(p, a))
+	cv := BuildCV(p, a)
+	cvText := CVText(cv)
 	v.Keywords = Keywords(p, j, cvText)
 	skillName := map[string]string{}
 	for _, g := range p.Skills {
@@ -237,6 +285,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	if n := toTranslate(p, a.Lang); n > 0 {
 		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L(i18n.KeyLangName(a.Lang))))
 	}
+	v.Warnings = append(v.Warnings, summaryWarning(cv)...)
 	return v
 }
 
@@ -520,6 +569,21 @@ func keepWritten(fresh, old []AnswerItem) []AnswerItem {
 	return fresh
 }
 
+// refreshAnswers replaces the answers in old that the bank or the profile gave by
+// what they give now, also by nothing.
+func refreshAnswers(fresh, old []AnswerItem) []AnswerItem {
+	out := slices.Clone(old)
+	for i, o := range out {
+		if o.Source != SourceBank && o.Source != SourceProfile {
+			continue
+		}
+		if k := slices.IndexFunc(fresh, func(f AnswerItem) bool { return f.Key == o.Key }); k >= 0 {
+			out[i] = fresh[k]
+		}
+	}
+	return out
+}
+
 // Regenerate rebuilds one section ("cv", "letter" or "answers") from scratch.
 // The caller asks the user to confirm first: edits in that section are lost.
 func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note string, progress Progress) (*View, error) {
@@ -571,7 +635,13 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	a.ProfileVariant = variant
 	switch section {
 	case "cv":
+		// The banner "profile changed" goes with this version, so what the profile
+		// answers follows it, and an older letter is told.
+		if a.ProfileVersion != gen.ProfileVersion && strings.TrimSpace(a.Letter.Text) != "" {
+			warns = append(warns, i18n.L("apply.letterOlder"))
+		}
 		a.Selection, a.Bullets, a.ProfileVersion = gen.Selection, gen.Bullets, gen.ProfileVersion
+		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)
 	case "letter":
 		a.Letter = gen.Letter
 	case "answers":

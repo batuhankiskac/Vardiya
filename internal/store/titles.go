@@ -46,8 +46,7 @@ func (s *Store) CorrectTitles(ctx context.Context, read func(title, level string
 		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET seniority = ?, employment_type = ? WHERE id = ?`, c.level, string(c.et), c.id); err != nil {
 			return 0, err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0,
-			match_profile = '', match_hash = '', matched_at = '' WHERE id = ? AND match_status = 'filtered_out'`, c.id); err != nil {
+		if err := rejudge(ctx, tx, c.id); err != nil {
 			return 0, err
 		}
 	}

@@ -47,6 +47,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   // Preferences picked but not saved yet: going back a step keeps them.
   const prefsDraft = useRef<PrefsDraft>({});
   const cvDraft = useRef("");
+  const cvRead = useRef("");
   const cvFound = useRef<FoundCv | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   useModalFocus(panel, open);
@@ -58,6 +59,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
       setAutoStart(false);
       prefsDraft.current = {};
       cvDraft.current = "";
+      cvRead.current = "";
       cvFound.current = null;
     }
   }, [open]);
@@ -120,6 +122,7 @@ export function Onboarding({ open, fetch, onClose }: Props) {
           {step === 1 && (
             <CvStep
               draft={cvDraft}
+              read={cvRead}
               found={cvFound}
               onProviderChanged={() => setChanged(true)}
               onProfileSaved={profileSaved}

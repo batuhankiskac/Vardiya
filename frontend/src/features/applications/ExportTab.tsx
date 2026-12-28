@@ -13,10 +13,12 @@ import { Flags } from "./shared";
 interface Props {
   jobId: number;
   view: apply.View;
+  /** Changes when the screen is opened again. */
+  visit: number;
 }
 
 /** Export extras: plain-text CV, LinkedIn suggestion, CV in the other language. */
-export function ExportTab({ jobId, view }: Props) {
+export function ExportTab({ jobId, view, visit }: Props) {
   const t = useT();
   const [plain, setPlain] = useState("");
   const [li, setLi] = useState<apply.LinkedInResult | null>(null);
@@ -37,19 +39,34 @@ export function ExportTab({ jobId, view }: Props) {
     setVariant(null);
   }, [cv]);
 
-  // A call that fails after the screen was left is still told.
-  const gone = useRef(false);
-  useEffect(() => {
-    gone.current = false;
-    return () => void (gone.current = true);
-  }, []);
-
   const ifCurrent = <T,>(set: (v: T) => void) => {
     const at = version.current;
     return (v: T) => {
       if (version.current === at) set(v);
     };
   };
+
+  // Name, phone and links are not part of the package: on the way back from the
+  // profile the CV text is read again (free), and texts made from an older one go.
+  const shown = useRef(false);
+  shown.current = !!plain || !!variant;
+  const basis = useRef("");
+  const setText = ifCurrent<string>((text) => {
+    if (basis.current && basis.current !== text) setVariant(null);
+    basis.current = text;
+    setPlain((p) => p && text);
+  });
+  useEffect(() => {
+    if (shown.current) ApplyService.PlainTextCV(jobId).then(setText).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visit, jobId]);
+
+  // A call that fails after the screen was left is still told.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
 
   const run = <T,>(key: string, p: Promise<T>, set: (v: T) => void) => {
     setBusy((b) => [...b, key]);
@@ -69,7 +86,7 @@ export function ExportTab({ jobId, view }: Props) {
             <FileText size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.plainTitle")}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy.includes("plain")} onClick={() => run("plain", ApplyService.PlainTextCV(jobId), ifCurrent(setPlain))}>
+            <Button size="sm" variant="outline" disabled={busy.includes("plain")} onClick={() => run("plain", ApplyService.PlainTextCV(jobId), ifCurrent((v: string) => (setPlain(v), setText(v))))}>
               {busy.includes("plain") && <Loader2 size={12} className="animate-spin" />}
               {plain ? t("applications.export.refresh") : t("applications.export.create")}
             </Button>
@@ -115,7 +132,7 @@ export function ExportTab({ jobId, view }: Props) {
             <Languages size={14} className="text-muted" />
             <h2 className="text-[18px] font-bold">{t("applications.export.langTitle", { lang: otherName })}</h2>
             <span className="flex-1" />
-            <Button size="sm" variant="outline" disabled={busy.includes("lang")} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other, !!variant), ifCurrent(setVariant))}>
+            <Button size="sm" variant="outline" disabled={busy.includes("lang")} onClick={() => run("lang", ApplyService.CVInLanguage(jobId, other, !!variant), ifCurrent((v: apply.LangVariant) => (setVariant(v), void ApplyService.PlainTextCV(jobId).then((x) => (basis.current = x)).catch(() => {}))))}>
               {busy.includes("lang") && <Loader2 size={12} className="animate-spin" />}
               {variant ? t("applications.export.regen") : t("applications.export.createLang", { lang: otherName })}
             </Button>
@@ -126,6 +143,11 @@ export function ExportTab({ jobId, view }: Props) {
               <p className="selectable">
                 {tRich("applications.export.savedAs", { path: <code>{variant.path}</code> }, variant.pages)}
               </p>
+              {(variant.warnings ?? []).map((w) => (
+                <p key={w} className="text-warning">
+                  {w}
+                </p>
+              ))}
               {variant.missingLabels > 0 && <p className="text-warning">{t("applications.export.missingLabels", { count: variant.missingLabels })}</p>}
               {(variant.flagErrors > 0 || variant.flagWarns > 0) && (
                 <p className={variant.flagErrors > 0 ? "text-danger" : "text-warning"}>

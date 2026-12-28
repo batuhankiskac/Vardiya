@@ -107,7 +107,10 @@ func EmployerTargets(resp Response, m Message, targets []model.ResponseTarget) [
 		late = 90 * 24 * time.Hour
 	}
 	return slices.DeleteFunc(slices.Clone(matched), func(t model.ResponseTarget) bool {
-		at := model.ParseTime(t.ChangedAt)
+		at, late := model.ParseTime(t.ChangedAt), late
+		if t.Answered { // its letter is here already
+			late = 24 * time.Hour
+		}
 		return !OpenTarget(t) && !m.Date.IsZero() && !at.IsZero() && at.Before(m.Date.Add(-late))
 	})
 }

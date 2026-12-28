@@ -392,7 +392,7 @@ func matchBank(p *profile.Profile, q questionDef, lang string, used map[string]b
 // startPassed reports whether the stated earliest start is behind us: a person
 // free from June can start at once in December.
 func startPassed(start string, now time.Time) bool {
-	for _, layout := range []string{time.DateOnly, "2006-01"} {
+	for _, layout := range []string{time.DateOnly, "2006-01", "2006"} {
 		if d, err := time.Parse(layout, start); err == nil {
 			return !d.After(now)
 		}
@@ -450,7 +450,7 @@ func availabilityAnswer(p *profile.Profile, j model.Job, lang string, now time.T
 	pr := p.Preferences
 	var s string
 	switch {
-	case startPassed(pr.EarliestStart, now) && (pr.NoticePeriod == "" || p.StudentMode(now)):
+	case startPassed(pr.EarliestStart, now) && (pr.NoticePeriod == "" || noNotice(pr.NoticePeriod)):
 		s = "I can start immediately."
 		if lang == "tr" {
 			s = "Hemen başlayabilirim."

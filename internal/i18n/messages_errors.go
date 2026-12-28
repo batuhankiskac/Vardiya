@@ -197,6 +197,8 @@ func init() {
 
 		"apply.entries.one":                             "%d kayıt",
 		"apply.entries.other":                           "%d kayıt",
+		"apply.summaryLanguage":                         "Profilindeki özet %s yazılmış; CV'de olduğu gibi kalır.",
+		"apply.letterOlder":                             "Ön yazı profilinin eski haliyle yazıldı; göndermeden önce oku ya da yeniden yaz.",
 		"apply.profileLabelsSchoolDepartmentRole.one":   "Profildeki %d etiketin (okul, bölüm, rol, proje, beceri adı vb.) %s karşılığı yok; CV'de ana dilde kalır. Profil > Etiketleri çevir ile ekle.",
 		"apply.profileLabelsSchoolDepartmentRole.other": "Profildeki %d etiketin (okul, bölüm, rol, proje, beceri adı vb.) %s karşılığı yok; CV'de ana dilde kalır. Profil > Etiketleri çevir ile ekle.",
 		"programs.expectedToOpenInDays.one":             "%s · %d gün sonra açılması bekleniyor%s",
@@ -396,6 +398,8 @@ func init() {
 
 		"apply.entries.one":                             "%d entry",
 		"apply.entries.other":                           "%d entries",
+		"apply.summaryLanguage":                         "The summary in your profile is written in %s; it stays as it is in the CV.",
+		"apply.letterOlder":                             "The cover letter was written from your profile as it was before; read or rewrite it before you send it.",
 		"apply.profileLabelsSchoolDepartmentRole.one":   "%d profile label (school, department, role, project, skill name, etc.) has no %s version; it stays in the original language in the CV. Add it with Profile > Translate labels.",
 		"apply.profileLabelsSchoolDepartmentRole.other": "%d profile labels (school, department, role, project, skill names, etc.) have no %s version; they stay in the original language in the CV. Add them with Profile > Translate labels.",
 		"programs.expectedToOpenInDays.one":             "%s · expected to open in %d day%s",

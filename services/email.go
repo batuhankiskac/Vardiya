@@ -67,6 +67,7 @@ type EmailService struct {
 	fetchResponses   func(context.Context, emailimport.IMAPConfig, string, emailimport.IMAPState) (emailimport.FetchResult, error)
 	checking         sync.Mutex
 	responseChecking sync.Mutex
+	imapSaves        atomic.Int64 // counts SaveIMAP: a check may end after its settings are gone
 	responseErr      atomic.Value // string: why the last automatic reply check failed
 }
 
@@ -360,6 +361,7 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 		}
 		return kerr
 	}
+	s.imapSaves.Add(1)
 	s.responseErr.Store("") // it was about the old settings
 	// Last, so a failed save keeps the mailbox position too.
 	if prev.Host != cfg.Host || prev.Username != cfg.Username || prev.Folder != cfg.Folder {
@@ -493,6 +495,7 @@ func (s *EmailService) bindPassword(host string) {
 }
 
 func (s *EmailService) autoCheckResponses(ctx context.Context) {
+	saves := s.imapSaves.Load()
 	cfg, _ := s.loadIMAP(ctx)
 	if cfg.Host == "" {
 		return
@@ -505,7 +508,9 @@ func (s *EmailService) autoCheckResponses(ctx context.Context) {
 	}
 	if _, err := s.CheckResponses(ctx); err != nil && ctx.Err() == nil {
 		slog.Warn("email response check", "err", err)
-		s.responseErr.Store(err.Error())
+		if s.imapSaves.Load() == saves {
+			s.responseErr.Store(err.Error())
+		}
 	}
 }
 

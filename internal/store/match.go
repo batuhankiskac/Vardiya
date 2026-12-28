@@ -237,6 +237,14 @@ func decodeVec(b []byte) []float32 {
 	return v
 }
 
+// rejudge takes back the exclusion of a job after a field the hard filters read has
+// changed: it is matched again like a new one. A score stays.
+func rejudge(ctx context.Context, tx *sql.Tx, id int64) error {
+	_, err := tx.ExecContext(ctx, `UPDATE jobs SET match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0,
+		match_profile = '', match_hash = '', matched_at = '' WHERE id = ? AND match_status = 'filtered_out'`, id)
+	return err
+}
+
 // UnscoredIDs returns the ids of open, untriaged jobs without a score, newest
 // first: never matched, or only pre-filtered because the run stopped before
 // them or the provider gave no answer. Those without a text cannot be scored

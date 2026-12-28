@@ -15,6 +15,8 @@ export function useWantedDay() {
       cut.current = Number(want) > last ? want : "";
       return Math.min(Number(want), last);
     },
+    /** The day the user means; day is the one shown. */
+    want: (day: string) => Number(cut.current || day),
     forget: () => void (cut.current = ""),
     onBlur: (e: FocusEvent<HTMLElement>) => {
       if (!e.currentTarget.contains(e.relatedTarget)) cut.current = "";

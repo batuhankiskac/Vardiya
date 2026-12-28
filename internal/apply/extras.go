@@ -141,7 +141,7 @@ func (g *Generator) LinkedIn(ctx context.Context, p *profile.Profile, lang strin
 		add(id, texts[id])
 	}
 	seenItem := map[string]bool{}
-	for _, b := range bullets {
+	for _, b := range citable(p, bullets) {
 		if it := parentID(b.FactID); !seenItem[it] {
 			seenItem[it] = true
 			add(it, texts[it])
@@ -247,6 +247,7 @@ type LangVariant struct {
 	Bullets    []BulletView `json:"bullets"`
 	FlagErrors int          `json:"flagErrors"`
 	FlagWarns  int          `json:"flagWarns"`
+	Warnings   []string     `json:"warnings"`
 	Missing    int          `json:"missingLabels"` // profile labels without a variant for the language
 }
 
@@ -304,7 +305,7 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 	if err := os.WriteFile(path, res.PDF, 0o644); err != nil {
 		return LangVariant{}, err
 	}
-	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Missing: toTranslate(p, lang)}
+	out := LangVariant{Lang: lang, Path: path, Pages: res.Pages, Text: PlainTextCV(cv), Bullets: []BulletView{}, Warnings: summaryWarning(cv), Missing: toTranslate(p, lang)}
 	lx := NewLexicon(p)
 	idx, _ := FactIndex(p)
 	for _, b := range b2.Bullets {

@@ -11,6 +11,7 @@ export type {
     Bullet,
     BulletEdit,
     BulletView,
+    CVItem,
     Entailment,
     Flag,
     JobBrief,

@@ -95,6 +95,9 @@ const PlaceUnknown = "unknown"
 // unknownIn starts a PlaceUnknown token for one country ("unknown:DE").
 const unknownIn = PlaceUnknown + ":"
 
+// inCountry starts the token of a wanted place that is a whole country ("country:DE").
+const inCountry = "country:"
+
 // remoteOpenSQL is the clause for "remote postings open to the home
 // country": no country, the home country, or a location text naming a region
 // wider than one foreign country or phrased by time zone rather than a
@@ -191,6 +194,9 @@ func (s *Store) withHome(f model.JobFilter) model.JobFilter {
 			}
 			places = append(places, textnorm.Key(p))
 			places = append(places, contract.PlaceKeys(p, f.HomeCountry)...)
+			if cc := contract.WholeCountry(p, f.HomeCountry); cc != "" {
+				places = append(places, inCountry+cc)
+			}
 			countries = append(countries, unknownIn+contract.PlaceCountry(p, f.HomeCountry))
 		}
 		// Without a city, a country none of the places is in excludes a posting.
@@ -282,6 +288,15 @@ func buildWhere(f model.JobFilter, skip string) (string, []any) {
 		for _, p := range f.Places {
 			if p == PlaceRemote {
 				ors = append(ors, remoteOpenSQL(f.HomeCountry, &args))
+				continue
+			}
+			if cc, ok := strings.CutPrefix(p, inCountry); ok {
+				c := "j.country = ?"
+				if !slices.Contains(f.Places, PlaceRemote) {
+					c = "(j.country = ? AND j.remote <> 'remote')"
+				}
+				ors = append(ors, c)
+				args = append(args, cc)
 				continue
 			}
 			if cc, one := strings.CutPrefix(p, unknownIn); one || p == PlaceUnknown {

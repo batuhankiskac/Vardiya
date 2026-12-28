@@ -172,6 +172,11 @@ func (s *ApplyService) SaveCV(ctx context.Context, jobID int64, edits []apply.Bu
 	return s.eng.SaveCV(ctx, jobID, edits)
 }
 
+// SetItem puts a certificate or a project without bullets on the CV, or takes it off.
+func (s *ApplyService) SetItem(ctx context.Context, jobID int64, id string, on bool) (*apply.View, error) {
+	return s.eng.SetItem(ctx, jobID, id, on)
+}
+
 // SaveLetter stores the cover letter text.
 func (s *ApplyService) SaveLetter(ctx context.Context, jobID int64, text string) (*apply.View, error) {
 	return s.eng.SaveLetter(ctx, jobID, text)

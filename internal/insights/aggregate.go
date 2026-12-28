@@ -136,9 +136,11 @@ func matchesPrefs(r store.InsightRow, p profile.Preferences) bool {
 	}
 	if len(p.Cities) > 0 || p.RemoteOK {
 		if r.Remote == string(model.RemoteRemote) {
-			return p.RemoteOK || cityIn(p.Cities, r.City) || r.City == ""
+			return p.RemoteOK || cityIn(p.Cities, r) || r.City == ""
 		}
-		if len(p.Cities) > 0 && r.City != "" && !cityIn(p.Cities, r.City) {
+		// "Türkiye Geneli" is no city, except in a posting of another country.
+		nationwide := slices.Contains(model.Nationwide, textnorm.Key(r.City)) && (r.Country == "" || r.Country == model.HomeCountryOr(""))
+		if len(p.Cities) > 0 && r.City != "" && !nationwide && !cityIn(p.Cities, r) {
 			return false
 		}
 	}
@@ -154,9 +156,12 @@ func contains(list []string, v string) bool {
 	return false
 }
 
-func cityIn(cities []string, city string) bool {
-	k := textnorm.Key(city)
+func cityIn(cities []string, r store.InsightRow) bool {
+	k := textnorm.Key(r.City)
 	for _, c := range cities {
+		if cc := contract.WholeCountry(c, ""); cc != "" && (r.Country == cc || r.Country == "") {
+			return true
+		}
 		if slices.Contains(contract.PlaceKeys(c, ""), k) { // as the inbox and the hard filters
 			return true
 		}

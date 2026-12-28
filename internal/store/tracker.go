@@ -184,6 +184,15 @@ func (s *Store) SaveTracking(ctx context.Context, id int64, u model.TrackingUpda
 	if n, _ := r.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
+	var deadline string
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT deadline_at FROM job_tracking WHERE job_id = ?), '')`, id).Scan(&deadline); err != nil {
+		return err
+	}
+	if deadline != u.DeadlineAt {
+		if err := rejudge(ctx, tx, id); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO job_tracking(job_id, next_action, next_action_at, contact, deadline_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)
 		ON CONFLICT(job_id) DO UPDATE SET next_action = excluded.next_action, next_action_at = excluded.next_action_at,

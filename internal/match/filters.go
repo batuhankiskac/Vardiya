@@ -184,7 +184,13 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	} else if j.Remote == model.RemoteRemote {
 		hay = textnorm.Key(j.LocationText) // restricted abroad: only what the posting says
 	}
+	whole := false
 	for _, c := range cities {
+		if cc := contract.WholeCountry(c, p.Basics.Country); cc != "" {
+			if whole = true; j.Country == cc {
+				return pass, ""
+			}
+		}
 		for _, k := range contract.PlaceKeys(c, p.Basics.Country) {
 			if strings.Contains(" "+hay+" ", " "+k+" ") {
 				return pass, "" // also remote work tied to a wanted city abroad
@@ -197,7 +203,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	if j.City == "" && otherCountry(cities, p.Basics.Country, j) {
 		return fail, i18n.L("match.filter.cityFail", cmp.Or(j.LocationText, j.Country))
 	}
-	if j.City == "" || slices.Contains(model.Nationwide, textnorm.Key(j.City)) && !abroad(j, p.Basics.Country) {
+	if j.City == "" || whole && j.Country == "" || slices.Contains(model.Nationwide, textnorm.Key(j.City)) && !abroad(j, p.Basics.Country) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
 	return fail, i18n.L("match.filter.cityFail", j.City)
@@ -261,6 +267,9 @@ var (
 	undergradToo = regexp.MustCompile(`\b(?:lisans|universite|bachelor\S*|undergraduate\S*|bsc)(?:\s+(?:ogrenci|student|degree)\S*)?\s*(?:,|/|&|\(|\b(?:veya|ya da|ve|or|and)\b)|(?:,|/|&|\b(?:veya|ya da|ve|or|and))\s*(?:lisans\b|bachelor|undergraduate|bsc\b)`)
 	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren", "3. sınıfı tamamlamış"
 	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)|sinif\S*\s+(?:tamamla|bitir)`)
+	classExcept  = regexp.MustCompile(`\b(?:haric|disinda|olmayan|except|excluding|not open to)\b`)
+	classUpTo    = regexp.MustCompile(`(?:en fazla|en cok|maksimum|max\.?)\s+\d\s*\.?\s*sinif|\d\s*\.?\s*sinifa kadar`)
+	postgradMay  = regexp.MustCompile(`(?:yuksek lisans|master|doktora)\S*(?:\s+ogrenci\S*)?\s+d[ae]\b|\bmay also apply|\b(?:can|could) also apply|also (?:open|welcome)`)
 	digitRe      = regexp.MustCompile(`\d+`)
 	yearRe       = regexp.MustCompile(`\b(20\d\d)\b`)
 	postgradReq  = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
@@ -280,6 +289,9 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	f = classRange.ReplaceAllString(f, "$1-$2")
 	f = lastYears.ReplaceAllString(f, " ") // depends on the programme, see checkClassYear
 	years = map[int]bool{}
+	if classExcept.MatchString(f) {
+		return nil, false, false, false // "1. sınıf öğrencileri hariç" names who may not
+	}
 	if strings.Contains(f, "mezun") && !strings.Contains(f, "sinif") {
 		return nil, false, false, false
 	}
@@ -299,6 +311,10 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 			continue
 		}
 		switch {
+		case len(ns) == 1 && len(digitRe.FindAllString(f, -1)) == 1 && classUpTo.MatchString(f): // "en fazla 3. sınıf"
+			for n := 1; n <= ns[0]; n++ {
+				years[n] = true
+			}
 		case m[2] != "" || len(ns) == 1 && classOpenEnd.MatchString(f): // "3. sınıf ve üzeri"
 			for n := ns[0]; n <= 7; n++ {
 				years[n] = true
@@ -317,6 +333,9 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	postgrad = postgradReq.MatchString(f)
 	if g := strings.NewReplacer("yuksek lisans", "master", "lisans ustu", "master").Replace(f); postgrad && len(years) == 0 && !final && undergradToo.MatchString(g) {
 		postgrad = false // open to undergraduates of any year
+	}
+	if len(years) == 0 && !final && postgradMay.MatchString(f) {
+		postgrad = false // they may apply as well
 	}
 	ok = len(years) > 0 || final || postgrad
 	// "3. sınıf veya yeni mezun": graduates are eligible too, so class year
@@ -345,7 +364,7 @@ func checkClassYear(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 			last = map[string]int{"": 2, "iki": 2, "uc": 3}[m[1]]
 		}
 	}
-	if !ok && last == 0 {
+	if !ok && (last == 0 || classExcept.MatchString(textnorm.Fold(req))) {
 		return unknown, i18n.L("match.filter.classUnparsed", req)
 	}
 	cy, student := profile.ClassYearAt(p, now)
@@ -498,7 +517,7 @@ var (
 	// "İngilizce, Almanca, Rusça dillerinden en az biri", "ikinci yabancı dil (Almanca, Rusça)"
 	langAny = regexp.MustCompile(`\b(?:ikinci|baska|diger|second|another|other|additional) (?:\S+ ){0,2}(?:dil|language)|\bbir yabanci dil|\ba foreign language|\b(?:gibi|vb|such as|etc)\b|\ben az bir|\bherhangi bir|\bbiri(?:ni|ne|si|sini)?\b|\bat least one\b|\b(?:one|any) of\b`)
 	// what is only an advantage excludes nobody
-	langNice = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu) degil|not required|optional|opsiyonel`)
+	langNice = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu|gerekli) degil|\bgerek(?:mez|miyor|memekte\w*)|\baranm(?:az|iyor|amakta\w*)|not (?:required|needed|necessary|mandatory)|\bno (?:knowledge of )?(?:\w+ ){1,2}(?:required|needed|necessary)|\bdesired\b|optional|opsiyonel`)
 	// "B2/C1": the lower level is enough
 	levelSpan = regexp.MustCompile(`\b([abc][12])\s*(?:/|-|–|veya|or)\s*[abc][12]\b`)
 )

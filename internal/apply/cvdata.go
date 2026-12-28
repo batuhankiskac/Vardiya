@@ -2,11 +2,16 @@ package apply
 
 import (
 	"fmt"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/batuhankiskac/vardiya/internal/contract"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 	"github.com/batuhankiskac/vardiya/internal/typst"
@@ -39,6 +44,29 @@ func clipSummary(s string) string {
 		cut = strings.TrimRight(cut[:i], " ,;:-–")
 	}
 	return cut + "…"
+}
+
+// summaryWarning tells of a summary paragraph in another language than the CV: it
+// is the user's own text and is printed as it is.
+func summaryWarning(cv typst.CV) []string {
+	if l := contract.DetectLanguage(cv.Summary); cv.Summary != "" && (l == "tr" || l == "en") && l != cv.Lang {
+		return []string{i18n.L("apply.summaryLanguage", i18n.L(i18n.KeyLangName(l)))}
+	}
+	return []string{}
+}
+
+// reEscapes: letters outside ASCII as browsers copy them ("ay%C5%9Fe").
+var reEscapes = regexp.MustCompile(`(?:%[89A-Fa-f][0-9A-Fa-f])+`)
+
+// shownURL is an address as people read it; the link itself stays.
+func shownURL(u string) string {
+	return reEscapes.ReplaceAllStringFunc(u, func(s string) string {
+		d, err := url.PathUnescape(s)
+		if err != nil || !utf8.ValidString(d) || strings.ContainsFunc(d, func(r rune) bool { return !unicode.IsLetter(r) }) {
+			return s
+		}
+		return d
+	})
 }
 
 // BuildCVAt turns the profile plus the package's bullets into the template
@@ -275,7 +303,7 @@ func contactLine(p *profile.Profile) []typst.Contact {
 		}
 		text := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(l.URL, "https://"), "http://"), "/")
 		text = strings.TrimPrefix(text, "www.")
-		out = append(out, typst.Contact{Text: text, URL: l.URL})
+		out = append(out, typst.Contact{Text: shownURL(text), URL: l.URL})
 	}
 	return out
 }

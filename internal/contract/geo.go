@@ -372,6 +372,19 @@ func PlaceCountry(c, home string) string {
 	return country
 }
 
+// WholeCountry returns the country of a preferred place that names nothing else
+// ("Almanya", "Tüm Türkiye"), or "".
+func WholeCountry(c, home string) string {
+	k := textnorm.Key(c)
+	if cc := countryNames[strings.TrimPrefix(strings.TrimSuffix(k, " geneli"), "tum ")]; cc != "" {
+		return cc
+	}
+	if slices.Contains(model.Nationwide, k) {
+		return model.HomeCountryOr(home)
+	}
+	return ""
+}
+
 // PlaceKeys returns the folded names a posting in the preferred city c may
 // carry: the places c names, each in its other spellings. The inbox filter
 // uses it too (the store's place filter), so that both find the same jobs.

@@ -138,6 +138,7 @@ export default {
     staleHint: "Your profile changed after this package was created. You can regenerate the CV; your edits in the regenerated part will be lost.",
   },
   cv: {
+    items: "Certificates and projects without bullets",
     regenTitle: "Re-select the facts and rewrite the bullets",
     regen: "Regenerate CV",
     title: "CV bullets",

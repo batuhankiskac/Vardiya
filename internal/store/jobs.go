@@ -388,12 +388,12 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	// must not erase the stored detail or its FTS index entry.
 	var cur struct {
 		et, remote, city, country, seniority, language, role, deadline, src string
-		descHTML, descText, posted                                          string
+		descHTML, descText, posted, location, source, sourceID              string
 	}
 	if err := tx.QueryRowContext(ctx, `SELECT employment_type, remote, city, country, seniority, language,
-		role_category, deadline_at, field_src, description_html, description_text, posted_at FROM jobs WHERE id = ?`, id).Scan(
+		role_category, deadline_at, field_src, description_html, description_text, posted_at, location_text, source, source_id FROM jobs WHERE id = ?`, id).Scan(
 		&cur.et, &cur.remote, &cur.city, &cur.country, &cur.seniority, &cur.language, &cur.role, &cur.deadline, &cur.src,
-		&cur.descHTML, &cur.descText, &cur.posted); err != nil {
+		&cur.descHTML, &cur.descText, &cur.posted, &cur.location, &cur.source, &cur.sourceID); err != nil {
 		return 0, false, err
 	}
 	src := parseFieldSrc(cur.src)
@@ -483,7 +483,51 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		// A board that drops its pay text keeps what we knew (see the CASE above).
 		err = writeSalaryFields(ctx, tx, id, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet)
 	}
+	if err != nil {
+		return id, false, err
+	}
+	// The copy of a posting on another board has its own words, in turn with these.
+	same := cur.source == string(j.Source) && cur.sourceID == j.SourceID
+	if gone["deadline"] || gone["remote"] || cur.et != string(j.EmploymentType) || cur.remote != string(j.Remote) || cur.city != j.City || cur.country != j.Country || cur.seniority != j.Seniority ||
+		cur.role != j.RoleCategory || cur.deadline != j.DeadlineAt || same && cur.location != j.LocationText {
+		if err := rejudge(ctx, tx, id); err != nil {
+			return id, false, err
+		}
+	}
+	if same && rewritten(cur.descText, j.DescriptionText) {
+		// The score stays, as an old one.
+		_, err = tx.ExecContext(ctx, `UPDATE jobs SET match_profile = '' WHERE id = ? AND match_status = 'ranked'`, id)
+	}
 	return id, false, err
+}
+
+// rewritten reports a posting whose text has other words now. Numbers do not count,
+// and neither does a word or two: boards print the age and the views of a posting.
+func rewritten(before, after string) bool {
+	if before == after || before == "" || after == "" {
+		return false
+	}
+	words := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, w := range strings.Fields(textnorm.Key(s)) {
+			if !strings.ContainsAny(w, "0123456789") {
+				m[w] = true
+			}
+		}
+		return m
+	}
+	old, now, n := words(before), words(after), 0
+	for w := range old {
+		if !now[w] {
+			n++
+		}
+	}
+	for w := range now {
+		if !old[w] {
+			n++
+		}
+	}
+	return n > 3
 }
 
 // dropUnquoted clears the deadline, work mode and pay the AI read from a

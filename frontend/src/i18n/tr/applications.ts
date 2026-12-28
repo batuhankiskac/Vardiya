@@ -136,6 +136,7 @@ export default {
     staleHint: "Profilin bu paket oluşturulduktan sonra değişti. İstersen CV'yi yeniden oluştur; düzenlemelerin yeniden oluşturulan bölümde silinir.",
   },
   cv: {
+    items: "Sertifikalar ve maddesiz projeler",
     regenTitle: "Olguları yeniden seç ve maddeleri yeniden yaz",
     regen: "CV'yi yeniden oluştur",
     title: "CV maddeleri",

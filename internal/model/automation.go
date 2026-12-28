@@ -40,6 +40,7 @@ type ResponseTarget struct {
 	Website     string `json:"website"`
 	AppliedAt   string `json:"appliedAt"` // as TrackedJob.AppliedAt, "" when unknown
 	ChangedAt   string `json:"-"`         // the last change of State, "" when unknown
+	Answered    bool   `json:"-"`         // a mail that rejects it is in the log
 }
 
 // CalendarExport is the outcome of "Takvimi dışa aktar". Path is empty when
