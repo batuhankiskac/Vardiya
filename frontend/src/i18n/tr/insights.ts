@@ -218,6 +218,7 @@ export default {
     answerPlaceholder: "Cevabını buraya yaz (pratik). Kaydedilir, geri bildirim isteğe bağlıdır.",
     feedbackTitle: "Kaydedilmiş cevabı modele değerlendirt",
     feedback: "Geri bildirim al",
+    answerTooLong: "{n} karakter: en fazla {max} kaydedilebilir, cevabı kısalt",
     unsaved: "Kaydedilmemiş değişiklik var",
     unsupported: "! Profilinle desteklenmiyor: {text}",
     confirmRegenerate: "Sorular yeniden üretilir; yazdığın pratik cevaplar ve geri bildirimler silinir. Devam edilsin mi?",

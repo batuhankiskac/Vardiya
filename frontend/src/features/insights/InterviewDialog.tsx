@@ -10,8 +10,10 @@ import { CopyButton } from "../../components/CopyButton";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
 import { cn } from "../../lib/cn";
-import { localeNames, tDynamic, useT } from "../../i18n";
+import { fmtNumber, localeNames, tDynamic, useT } from "../../i18n";
 
+/** maxAnswerLen of internal/interview: longer answers would be cut there. */
+const MAX_ANSWER = 4000;
 const kindLabel = (kind: string) => tDynamic(`insights.interview.kind.${kind}`, undefined, kind);
 
 type Lang = "tr" | "en";
@@ -178,6 +180,7 @@ function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: R
     return () => void shownCards.delete(card);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card]);
+  const length = [...text.trim()].length;
   const review = () => {
     if (reviewing.has(card)) return;
     const p = Promise.resolve(InsightsService.InterviewFeedback(jobId, q.id)).finally(() => reviewing.delete(card));
@@ -203,9 +206,9 @@ function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: R
         </Button>
       )}
       <div>
-        <TextArea rows={3} maxLength={4000} aria-label={q.text} value={text} placeholder={t("insights.interview.answerPlaceholder")} onChange={(e) => setText(e.target.value)} />
+        <TextArea rows={3} aria-label={q.text} value={text} placeholder={t("insights.interview.answerPlaceholder")} onChange={(e) => setText(e.target.value)} />
         <div className="mt-1.5 flex items-center gap-2">
-          <Button size="sm" variant="outline" disabled={!!busy || !dirty} onClick={() => run("save", InsightsService.SaveInterviewAnswer(jobId, q.id, text))}>
+          <Button size="sm" variant="outline" disabled={!!busy || !dirty || length > MAX_ANSWER} onClick={() => run("save", InsightsService.SaveInterviewAnswer(jobId, q.id, text))}>
             {busy === "save" && <Loader2 size={12} className="animate-spin" />}
             {t("common.save")}
           </Button>
@@ -213,7 +216,11 @@ function QuestionCard({ jobId, q, facts, practice, onPrep, drafts }: { drafts: R
             {busy === "fb" ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
             {t("insights.interview.feedback")}
           </Button>
-          {dirty && <span className="text-[12px] text-subtle">{t("insights.interview.unsaved")}</span>}
+          {length > MAX_ANSWER ? (
+            <span className="text-[12px] text-risk">{t("insights.interview.answerTooLong", { n: fmtNumber(length), max: fmtNumber(MAX_ANSWER) })}</span>
+          ) : (
+            dirty && <span className="text-[12px] text-subtle">{t("insights.interview.unsaved")}</span>
+          )}
         </div>
       </div>
       {error && (

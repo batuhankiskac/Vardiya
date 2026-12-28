@@ -63,7 +63,8 @@ export function FetchAll(): $CancellablePromise<void> {
 }
 
 /**
- * FetchCompany starts fetching one company in the background.
+ * FetchCompany starts fetching one company in the background, or right after the
+ * run that is active: its list of companies is fixed.
  */
 export function FetchCompany(slug: string): $CancellablePromise<void> {
     return $Call.ByID(2465307178, slug);
@@ -71,9 +72,10 @@ export function FetchCompany(slug: string): $CancellablePromise<void> {
 
 /**
  * FetchPackDelta fetches, in the background, the sources the pack defaults
- * newly switched on for the saved profile: it diffs the enabled slugs around
- * ApplyPackDefaults and fetches only the added ones. The returned done is nil
- * when no source switched on. The run stops when ctx ends.
+ * newly switched on for the saved profile, and the job sites that were last
+ * searched without its roles and cities: it diffs the enabled slugs around
+ * ApplyPackDefaults and fetches only those. The returned done is nil
+ * when there is none. The run stops when ctx ends.
  */
 export function FetchPackDelta(): $CancellablePromise<any> {
     return $Call.ByID(153178248);

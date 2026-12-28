@@ -595,7 +595,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
                   <li key={p.source + p.sourceId}>
                     <button
                       type="button"
-                      className={cn("rounded-sm text-lacivert hover:underline cursor-default", !p.active && "line-through opacity-60")}
+                      className={cn("rounded-sm text-lacivert hover:underline cursor-default", !p.active && "line-through")}
                       onClick={() => openExternal(p.url)}
                     >
                       {p.url}

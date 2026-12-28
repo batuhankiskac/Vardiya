@@ -69,6 +69,7 @@ export function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current:
     setBeforeNext(async () => {
       const cur = latest.current;
       if (!cur) return true;
+      setMsg("");
       try {
         // Re-read so edits made in the previous step are not overwritten.
         const doc = await ProfileService.Get();
@@ -95,6 +96,10 @@ export function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current:
     });
     return () => setBeforeNext(null);
   }, [setBeforeNext, onSaved, draft]);
+
+  // The message stands at the end of a long step.
+  const why = useRef<HTMLDivElement>(null);
+  useEffect(() => void (msg && why.current?.scrollIntoView({ block: "nearest" })), [msg]);
 
   if (!prefs) return <div className="text-[13px] text-muted">{msg || t("common.loading")}</div>;
   const edit = (patch: PrefsDraft) => {
@@ -163,7 +168,11 @@ export function PrefsStep({ draft, setBeforeNext, onSaved }: { draft: { current:
           ))}
         </Card>
       </div>
-      {msg && <div className="text-[13px] text-risk">{msg}</div>}
+      {msg && (
+        <div ref={why} role="alert" className="text-[13px] text-risk">
+          {msg}
+        </div>
+      )}
     </div>
   );
 }

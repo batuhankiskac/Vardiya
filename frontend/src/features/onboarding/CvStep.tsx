@@ -68,6 +68,7 @@ export function CvStep({ draft, found, setBeforeNext, onProviderChanged, onProfi
   useEffect(refresh, [refresh]);
 
   const hasRoute = !!routed;
+  const readText = useRef(found.current ? draft.current : ""); // the text the model has read
 
   const analyse = async (cv: string) => {
     const isLatest = runReq.begin();
@@ -76,6 +77,7 @@ export function CvStep({ draft, found, setBeforeNext, onProviderChanged, onProfi
     try {
       const p = await ProfileService.ImportCV(cv);
       if (!isLatest()) return;
+      readText.current = cv;
       setProp(p);
       setPhase("review");
     } catch (e) {
@@ -145,6 +147,16 @@ export function CvStep({ draft, found, setBeforeNext, onProviderChanged, onProfi
     onBusy(busy);
     return () => onBusy(false);
   }, [busy, onBusy]);
+
+  // "Continue" reads a pasted CV first; "Skip this step" goes past it.
+  useEffect(() => {
+    if (phase !== "idle" || !hasRoute || text.trim().length < MIN_CV_CHARS || text === readText.current) return;
+    setBeforeNext(async () => {
+      void analyse(text);
+      return false;
+    });
+    return () => setBeforeNext(null);
+  });
 
   if (phase === "review" && prop) {
     return (

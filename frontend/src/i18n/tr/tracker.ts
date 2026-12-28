@@ -41,6 +41,9 @@ export default {
     last: "son {n}",
     scan: "Yanıtları tara",
     none: "Henüz başvuru yanıtı bulunamadı. Tarama son 30 gündeki e-postalara bakar; Mülakat, Teklif ve Reddedildi yanıtları takibi otomatik günceller.",
+    autoFailed: "Otomatik yanıt taraması başarısız: {error}.",
+    autoLast: "Son başarılı tarama: {when}.",
+    never: "henüz yok",
     unmatched: "Eşleşmemiş yanıt",
   },
   board: {

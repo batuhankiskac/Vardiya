@@ -243,6 +243,8 @@ export default {
     missing: "(eksik)",
     saved: "Kaydedildi. Eşleşme sonuçları gerekirse eski sayılır: Gelen Kutusu'ndan yeniden eşleştir.",
     confirmExample: "Kaydedilmemiş değişiklikler var. Örneği yüklersen yazdıkların kaybolur. Devam edilsin mi?",
+    confirmOverwrite: "Profil dosyası, bu form açıldıktan sonra başka bir yerde değişti. Kaydedersen oradaki değişiklikler kaybolur. Dosyadaki hâli görmek için vazgeçip \"Geri al\" düğmesine bas.",
+    overwrite: "Yine de kaydet",
     confirmSwitch: "Kaydedilmemiş değişiklikler var. Varyantı değiştirirsen bunlar kaybolur. Devam edilsin mi?",
     activeProfile: "Aktif profil: {name}",
     variantCreated: "\"{slug}\" varyantı oluşturuldu ve aktif edildi.",

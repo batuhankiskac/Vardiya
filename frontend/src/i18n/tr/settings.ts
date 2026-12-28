@@ -185,6 +185,7 @@ export default {
     csvHint: "Tüm ilanlar (notlar ve eşleştirme puanı dahil) UTF-8 CSV olarak kaydedilir; Excel uyumluluğu için BOM eklenir.",
     csvButton: "İlanları CSV olarak dışa aktar…",
     auto: "Otomatik yedek",
+    autoFailed: "Otomatik yedek alınamadı: {error}",
     autoLast: "Son otomatik yedek: {when}.",
     notYet: "henüz yok",
     autoHint: "Yedekler Veri klasöründeki backups/ altına auto-*.zip olarak yazılır; API anahtarları yedeğe girmez ve son 10 otomatik yedek saklanır.",

@@ -290,6 +290,16 @@ export default function App() {
 
   return (
     <div className="flex h-full">
+      {/* First, as every other dialog lies above it: Escape goes to the last modal of the page. */}
+      <Onboarding
+        open={wizardOpen}
+        fetch={progress}
+        onClose={(changed, landToday) => {
+          setWizardOpen(false);
+          if (changed) setEpoch((n) => n + 1);
+          if (landToday) go("today");
+        }}
+      />
       <aside className={cn("flex shrink-0 flex-col border-r border-grid bg-paper", railCollapsed ? "w-[52px]" : "w-[180px]")}>
         {/* On macOS the traffic lights sit in this strip. */}
         <div className={cn("shrink-0", isMac ? "h-10" : "h-3")} style={dragStyle} />
@@ -460,15 +470,6 @@ export default function App() {
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} items={items} onOpenJob={openJob} />
       <ShortcutsOverlay open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <Onboarding
-        open={wizardOpen}
-        fetch={progress}
-        onClose={(changed, landToday) => {
-          setWizardOpen(false);
-          if (changed) setEpoch((n) => n + 1);
-          if (landToday) go("today");
-        }}
-      />
       <ConfirmHost />
       <Toaster atTop={wizardOpen} />
     </div>

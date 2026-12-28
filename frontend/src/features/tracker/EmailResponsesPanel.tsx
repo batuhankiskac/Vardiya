@@ -3,7 +3,7 @@ import { Loader2, Mail, RefreshCw } from "lucide-react";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
-import { formatDate } from "../../lib/format";
+import { formatDate, formatDateTime } from "../../lib/format";
 import { tDynamic, useT } from "../../i18n";
 import { EmailService, type EmailResponse, type EmailResponseSummary } from "./api";
 
@@ -21,6 +21,7 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
   const t = useT();
   const [responses, setResponses] = useState<EmailResponse[] | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [auto, setAuto] = useState({ last: "", error: "" }); // the hourly check in the background
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -33,7 +34,10 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
       })
       .catch((e) => setError(errText(e)));
     EmailService.GetIMAP()
-      .then((s) => setConfigured(s.configured && s.hasPassword))
+      .then((s) => {
+        setConfigured(s.configured && s.hasPassword);
+        setAuto({ last: s.lastReplyCheck, error: s.replyCheckError });
+      })
       .catch(() => setConfigured(false));
   }, []);
 
@@ -57,6 +61,7 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
           .then(([rows, s]) => {
             setResponses(rows ?? []);
             setConfigured(s.configured && s.hasPassword);
+            setAuto({ last: s.lastReplyCheck, error: s.replyCheckError });
           })
           .catch(() => {});
       })
@@ -87,7 +92,12 @@ export function EmailResponsesPanel({ active, onUpdated }: { active: boolean; on
           {t("tracker.email.scan")}
         </Button>
       </div>
-      {configured !== false && responses && responses.length === 0 && (
+      {auto.error && !error && (
+        <p className="selectable mt-1.5 text-[12px] text-warning">
+          {t("tracker.email.autoFailed", { error: auto.error })} {t("tracker.email.autoLast", { when: auto.last ? formatDateTime(auto.last) : t("tracker.email.never") })}
+        </p>
+      )}
+      {configured !== false && !auto.error && responses && responses.length === 0 && (
         <p className="mt-1.5 text-[12px] text-muted">
           {t("tracker.email.none")}
         </p>

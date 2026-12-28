@@ -13,7 +13,8 @@ interface CheckboxProps {
 /** A dense checkbox row with an optional right-aligned count (facet item). */
 export function Checkbox({ checked, onChange, label, count, disabled }: CheckboxProps) {
   return (
-    <label className={cn("flex h-6 items-center gap-2 rounded-sm px-1.5 text-[13px] hover:bg-hover", disabled && "opacity-45")}>
+    // relative: the hidden input is positioned, and without it the focus would scroll the whole page.
+    <label className={cn("relative flex h-6 items-center gap-2 rounded-sm px-1.5 text-[13px] hover:bg-hover", disabled && "opacity-45")}>
       <input
         type="checkbox"
         className="peer sr-only"

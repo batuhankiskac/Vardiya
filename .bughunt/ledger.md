@@ -1131,6 +1131,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 54 | fixes of round 53, clip/extension/e-mail, tracker/reminders/backup | 23 | 23 | 0 | 2 high, 15 medium | 3 reviewers + main |
 | 55 | fixes of round 54, insights/profile, sources and settings | 24 | 24 | 0 | 1 high, 12 medium | 3 reviewers + main |
 | 56 | fixes of round 55, schedule/start/Youthall, inbox at scale, accessibility | 24 | 24 | 0 | 2 high, 12 medium | 3 reviewers + main |
+| 57 | fixes of round 56, silent failures, dialogs/wizard/dark theme | 22 | 22 | 0 | 2 high, 12 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1212,6 +1213,13 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 57, fixed (tests: `zz_bughunt_r57a_test.go`, `round57a-d.spec.ts`):
+- Rules of round 56: a rejection letter more than a day after the application was closed by hand waited for, and rejected, the next application (high; for a rejection jobs closed in the last 90 days count); ordinary licence names no longer proved "Ehliyet" (back to a deny list, `reOtherLicence`); "a risk assessment company" was a try-out (`trialGroup`); "Paramedic - Recruiter" was HR (`namesJob`: only a department or employer name gives way); "Semi-monthly pay: $28.50 per hour"; "Entry level 3 - 15 USD"; `[0, 0, text]`; focus after a deletion; a job chosen during a reload.
+- Lost work: a note typed until the app quits (autosave after 0.8 s in `TrackingBox`, saves run one after the other, fields are not reloaded after an own save); profile.yaml changed elsewhere while the form was dirty was overwritten (asks first); jobs of a mailbox check on Escape (Cancel still drops them); a date without a year beside "Saved" (the next such day, `fillYear`); interview answers cut at 4,000; a pasted CV passed over by Continue.
+- Told now: a failing hourly reply check (`replyCheckError`) and automatic backup (`AutoBackupInfo.error`), both kept in memory only.
+- UI: a click on a checkbox scrolled the whole app out of the window (high; the hidden input needs a positioned label); Tab after a button that disabled itself; the wizard's refusal out of sight; faded rows below 4.5:1; late answer closes the reopened name dialog; Escape over the wizard (the wizard is first in the page now).
+- Open (seen, no test): after deleting a saved view by keyboard the focus is on the body; date on the highlighted row of the company page 3.75:1, "changes" badge of the CV review 4.14:1, added text of the CV comparison 3.59:1; "Queued" message keeps the old language after a switch; unsaved profile edits at quit are not asked about; an `AddCandidates` error after the dialog closed is dropped; `DateSelect` of programmes and of the field editor without a year stays empty.
 
 Round 56, fixed (tests: `zz_bughunt_r56*_test.go`, `round56c.spec.ts`, `round54c.spec.ts`):
 - Rules of round 55: "our trial lesson on Monday" was an offer again (high; "our trial X" is the job only before a group noun, `reTrialGroup`); an application closed long ago kept an invitation from waiting (`EmployerTargets` counts open ones and those closed since the mail); excavator, drone and A2 licences proved "Ehliyet" (`isRoadLicence` takes whole names only); "Healthcare - Recruiter"; `max: 0`; "Entry level 5 - 10 USD"; semi-monthly pay in other word orders; "Fluent English" and 24 more languages; a plan stored under the older key of its skill.

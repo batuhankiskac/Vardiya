@@ -102,7 +102,9 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   const form = useRef<HTMLDivElement>(null);
   useEffect(() => void form.current?.scrollTo(0, 0), [tab]);
 
+  const loadedYaml = useRef(""); // the file as the form was filled from it
   const adopt = useCallback(async (doc: ProfileDoc) => {
+    loadedYaml.current = doc.yaml ?? "";
     checkReq.invalidate(); // invalidate pending YAML validations of the previous variant
     yamlReq.invalidate();
     setYamlPending(false);
@@ -303,10 +305,16 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       .finally(() => setVariantBusy(false));
   };
 
-  const save = () => {
-    if (!draft) return;
+  const save = async () => {
+    if (!draft || busy) return;
     if (loadError && !yamlCheck?.ok) return;
     setBusy(true);
+    // The file may have been edited elsewhere while the form had unsaved edits.
+    const now = await ProfileService.Get().catch(() => null);
+    if (now && (now.yaml ?? "") !== loadedYaml.current && !(await confirmAction(t("profile.page.confirmOverwrite"), t("profile.page.overwrite")))) {
+      setBusy(false);
+      return;
+    }
     const p = tab === "yaml" && yamlCheck?.ok ? ProfileService.SaveYAML(yamlText) : ProfileService.Save(draft);
     p.then(afterSave)
       .catch((e) => setMsg(errText(e)))

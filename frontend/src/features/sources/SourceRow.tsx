@@ -27,7 +27,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
   const kw = (c.keywords ?? []).length;
   return (
     <>
-      <tr className={cn("border-t border-grid hover:bg-hover/60", off && "opacity-55")}>
+      <tr className={cn("border-t border-grid hover:bg-hover/60", off && "text-muted")}>
         <td className="w-8 pr-0 pl-6">
           <input
             type="checkbox"

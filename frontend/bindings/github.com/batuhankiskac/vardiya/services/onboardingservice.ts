@@ -35,7 +35,7 @@ export function FirstJobs(): $CancellablePromise<$models.FirstJobsStatus> {
 /**
  * StartFirstJobs fetches (or waits for / reuses a recent fetch) and then
  * scores the best topN eligible unscored jobs. topN <= 0 only fetches (no
- * provider configured yet). A run already active is left alone.
+ * provider configured yet). A run that still collects takes over a higher topN.
  */
 export function StartFirstJobs(topN: number): $CancellablePromise<void> {
     return $Call.ByID(3637396151, topN);

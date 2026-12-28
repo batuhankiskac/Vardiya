@@ -54,13 +54,13 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
   // Fields the user changed here: only these are written, the rest keep the stored value.
   const edited = useRef(new Set<Field>());
 
-  const load = () => {
+  const load = (keepFields = false) => {
     const unchanged = edits.current();
     return TrackerService.GetTracking(jobId)
       .then((tr) => {
         setInfo(tr);
         setError("");
-        if (!unchanged() || edits.version() !== savedRev.current) return;
+        if (keepFields || !unchanged() || edits.version() !== savedRev.current) return;
         setNotes(tr.notes);
         setAction(tr.nextAction);
         setActionAt(toLocalInput(tr.nextActionAt));
@@ -76,7 +76,9 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
     savedRev.current = edits.version();
     edited.current.clear();
     load();
-    const onOther = (e: Event) => (e as CustomEvent).detail === jobId && void load();
+    // After a save of its own the fields stay: the stored text is trimmed, and the
+    // user may have paused behind a space.
+    const onOther = (e: Event) => (e as CustomEvent).detail === jobId && void load(own.current);
     window.addEventListener(CHANGED, onOther);
     return () => window.removeEventListener(CHANGED, onOther);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -96,14 +98,17 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
   };
 
   const gone = useRef(false);
+  const own = useRef(false); // the CHANGED event on its way is from this box
+  const queue = useRef<Promise<unknown>>(Promise.resolve()); // one save after the other
   const save = () => {
-    if (!dirty) return;
+    if (!dirty || edits.version() === sentRev.current) return;
     const at = edits.version();
     sentRev.current = at;
     const has = (f: Field) => edited.current.has(f);
     const [n, a, c] = [has("notes"), has("nextAction"), has("contact")];
     const [aa, d] = [has("nextActionAt"), has("deadlineAt")];
-    TrackerService.GetTracking(jobId)
+    queue.current = queue.current
+      .then(() => TrackerService.GetTracking(jobId))
       .then((cur) =>
         TrackerService.SaveTracking(jobId, {
           notes: n ? notes : cur.notes,
@@ -121,7 +126,9 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
           setSaved(true);
         }
         onChanged?.();
+        own.current = true;
         window.dispatchEvent(new CustomEvent(CHANGED, { detail: jobId }));
+        own.current = false;
       })
       .catch((e) => {
         sentRev.current = savedRev.current;
@@ -140,6 +147,13 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
       if (edits.version() !== savedRev.current && edits.version() !== sentRev.current) saveRef.current();
     };
   }, []);
+
+  // Quitting the app gives no blur either.
+  useEffect(() => {
+    if (!dirty) return;
+    const timer = setTimeout(() => saveRef.current(), 800);
+    return () => clearTimeout(timer);
+  }, [dirty, notes, action, actionAt, contact, deadline]);
 
   const setState = (state: string) =>
     JobService.SetUserState(jobId, state as never)

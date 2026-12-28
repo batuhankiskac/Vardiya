@@ -186,6 +186,7 @@ export default {
     csvHint: "All jobs (including notes and match score) are saved as UTF-8 CSV; a BOM is added for Excel.",
     csvButton: "Export jobs as CSV…",
     auto: "Automatic backup",
+    autoFailed: "The automatic backup failed: {error}",
     autoLast: "Last automatic backup: {when}.",
     notYet: "none yet",
     autoHint: "Backups are written as auto-*.zip under backups/ in the data folder; API keys are not included and the last 10 automatic backups are kept.",

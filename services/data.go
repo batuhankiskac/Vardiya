@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -60,7 +61,8 @@ func validAutoBackupHours(hours int) bool {
 // Veri section.
 type AutoBackupInfo struct {
 	Hours int    `json:"hours"`
-	Last  string `json:"last"` // model.TimeFormat or "" when never run
+	Last  string `json:"last"`  // model.TimeFormat or "" when never run
+	Error string `json:"error"` // why the last try failed, "" when it worked
 }
 
 // DataService serves Settings → Veri: export, import, reset and the data
@@ -71,6 +73,7 @@ type DataService struct {
 	store   *store.Store
 	dataDir string
 	version string
+	autoErr atomic.Value // string: why the last automatic backup failed
 }
 
 // NewDataService binds the service.
@@ -132,8 +135,11 @@ func (s *DataService) ServiceStartup(ctx context.Context, _ application.ServiceO
 		tick := time.NewTicker(autoBackupCheckInterval)
 		defer tick.Stop()
 		for {
-			if err := s.runAutoBackup(ctx, time.Now()); err != nil && !errors.Is(err, context.Canceled) {
+			if err := s.runAutoBackup(ctx, time.Now()); err == nil {
+				s.autoErr.Store("")
+			} else if !errors.Is(err, context.Canceled) {
 				slog.Warn("auto backup", "err", err)
+				s.autoErr.Store(err.Error()) // kept in memory: a full disk takes no setting either
 			}
 			select {
 			case <-tick.C:
@@ -173,7 +179,8 @@ func (s *DataService) GetAutoBackupInfo(ctx context.Context) (AutoBackupInfo, er
 	if err != nil {
 		return AutoBackupInfo{}, err
 	}
-	return AutoBackupInfo{Hours: hours, Last: last}, nil
+	failed, _ := s.autoErr.Load().(string)
+	return AutoBackupInfo{Hours: hours, Last: last, Error: failed}, nil
 }
 
 // SetAutoBackupHours sets the scheduled backup interval: 0 (off), 24

@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
+import { useLatestRequest } from "../../lib/useLatestRequest";
 import { useT } from "../../i18n";
 
 interface NameProps {
@@ -22,20 +23,24 @@ export function NameDialog({ open, title, initial, submitLabel, onClose, onSubmi
   const [name, setName] = useState(initial);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const req = useLatestRequest(); // a late answer must not close the dialog opened again meanwhile
   useEffect(() => {
+    req.invalidate();
+    setBusy(false);
     if (open) {
       setName(initial);
       setError("");
     }
-  }, [open, initial]);
+  }, [open, initial, req]);
 
   const submit = () => {
     if (!name.trim() || busy) return;
+    const isLatest = req.begin();
     setBusy(true);
     onSubmit(name.trim())
-      .then(onClose)
-      .catch((e) => setError(errText(e)))
-      .finally(() => setBusy(false));
+      .then(() => isLatest() && onClose())
+      .catch((e) => isLatest() && setError(errText(e)))
+      .finally(() => isLatest() && setBusy(false));
   };
 
   return (
@@ -71,7 +76,11 @@ interface DeleteProps {
 export function DeleteViewDialog({ view, onClose, onDeleted }: DeleteProps) {
   const t = useT();
   const [error, setError] = useState("");
-  useEffect(() => setError(""), [view]);
+  const req = useLatestRequest();
+  useEffect(() => {
+    req.invalidate();
+    setError("");
+  }, [view, req]);
   return (
     <Dialog open={view !== null} title={t("saved.delete.title")} onClose={onClose} className="w-[400px]">
       <p className="text-[13px]">
@@ -84,15 +93,16 @@ export function DeleteViewDialog({ view, onClose, onDeleted }: DeleteProps) {
         </Button>
         <Button
           variant="danger"
-          onClick={() =>
-            view &&
+          onClick={() => {
+            if (!view) return;
+            const isLatest = req.begin();
             SavedSearchService.Delete(view.id)
               .then(() => {
                 onDeleted(view.id);
-                onClose();
+                if (isLatest()) onClose();
               })
-              .catch((e) => setError(errText(e)))
-          }
+              .catch((e) => isLatest() && setError(errText(e)));
+          }}
         >
           {t("common.delete")}
         </Button>

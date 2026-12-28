@@ -201,8 +201,8 @@ export interface Today {
 
     /**
      * Unscored counts open, untriaged jobs never matched; UnscoredEligible is
-     * how many of them pass the hard filters (checked on the newest
-     * contract.MaxJobBatch). HasProfile false means matching cannot start yet.
+     * how many of them pass the hard filters (at most
+     * contract.MaxJobBatch are counted). HasProfile false means matching cannot start yet.
      */
     "unscored": number;
     "unscoredEligible": number;

@@ -43,6 +43,9 @@ export default {
     last: "last {n}",
     scan: "Scan for responses",
     none: "No application responses found yet. The scan looks at emails from the last 30 days; Interview, Offer and Rejected responses update tracking automatically.",
+    autoFailed: "The automatic scan for responses failed: {error}.",
+    autoLast: "Last successful scan: {when}.",
+    never: "none yet",
     unmatched: "Unmatched response",
   },
   board: {

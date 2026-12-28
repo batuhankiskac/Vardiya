@@ -127,6 +127,7 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
         {virtualItems.map((v) => {
           const j = items[v.index];
           const selected = j.id === selectedId;
+          const dim = j.closed || j.matchStatus === "filtered_out"; // muted, not faded: it stays readable
           return (
             <div
               key={j.id}
@@ -140,8 +141,6 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
               className={cn(
                 "absolute left-0 flex w-full flex-col justify-center gap-0.5 border-b border-grid pr-3 pl-4",
                 selected ? "bg-selected" : "hover:bg-hover",
-                j.closed && "opacity-55",
-                j.matchStatus === "filtered_out" && "opacity-60",
               )}
               style={{ top: v.start, height: ROW }}
             >
@@ -153,11 +152,11 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
               />
               <div className="flex min-w-0 items-center gap-1.5">
                 {j.userState === "saved" && <Star size={12} className="shrink-0 fill-lacivert text-lacivert" aria-label={t("common.saved")} />}
-                <span className="truncate text-[13px] font-semibold">{j.title}</span>
+                <span className={cn("truncate text-[13px] font-semibold", dim && "text-muted")}>{j.title}</span>
                 <ExtractionMark status={j.extractionStatus} />
               </div>
               <div className="flex min-w-0 items-center gap-3 text-[12px] text-muted">
-                <span className="max-w-[45%] shrink-0 truncate text-ink">{j.company}</span>
+                <span className={cn("max-w-[45%] shrink-0 truncate", !dim && "text-ink")}>{j.company}</span>
                 <span className="min-w-0 flex-1 truncate">{placeText(j)}</span>
                 <span className="flex shrink-0 items-center gap-1 pl-1">
                   <FlagBadges codes={j.flags} compact />

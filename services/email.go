@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -66,6 +67,7 @@ type EmailService struct {
 	fetchResponses   func(context.Context, emailimport.IMAPConfig, string, emailimport.IMAPState) (emailimport.FetchResult, error)
 	checking         sync.Mutex
 	responseChecking sync.Mutex
+	responseErr      atomic.Value // string: why the last automatic reply check failed
 }
 
 // NewEmailService binds the service.
@@ -275,6 +277,10 @@ type IMAPSettings struct {
 	HasPassword bool                   `json:"hasPassword"`
 	LastCheck   string                 `json:"lastCheck"`
 	Configured  bool                   `json:"configured"`
+	// LastReplyCheck is the last scan for employers' replies that worked.
+	LastReplyCheck string `json:"lastReplyCheck"`
+	// ReplyCheckError is why the last automatic one failed, "" when it worked.
+	ReplyCheckError string `json:"replyCheckError"`
 }
 
 func (s *EmailService) loadIMAP(ctx context.Context) (cfg emailimport.IMAPConfig, st emailimport.IMAPState) {
@@ -314,6 +320,8 @@ func (s *EmailService) GetIMAP(ctx context.Context) (IMAPSettings, error) {
 		out.HasPassword = true
 	}
 	out.LastCheck, _ = s.store.GetSetting(ctx, settingIMAPLast)
+	out.LastReplyCheck, _ = s.store.GetSetting(ctx, settingIMAPResponseLast)
+	out.ReplyCheckError, _ = s.responseErr.Load().(string)
 	return out, nil
 }
 
@@ -352,6 +360,7 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 		}
 		return kerr
 	}
+	s.responseErr.Store("") // it was about the old settings
 	// Last, so a failed save keeps the mailbox position too.
 	if prev.Host != cfg.Host || prev.Username != cfg.Username || prev.Folder != cfg.Folder {
 		if err := s.store.SetSetting(ctx, settingIMAPState, "{}"); err != nil {
@@ -496,6 +505,7 @@ func (s *EmailService) autoCheckResponses(ctx context.Context) {
 	}
 	if _, err := s.CheckResponses(ctx); err != nil && ctx.Err() == nil {
 		slog.Warn("email response check", "err", err)
+		s.responseErr.Store(err.Error())
 	}
 }
 
@@ -541,6 +551,7 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 			break
 		}
 	}
+	s.responseErr.Store("")
 	return sum, nil
 }
 

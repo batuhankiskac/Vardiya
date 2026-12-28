@@ -199,6 +199,7 @@ export function DataSection({ active }: { active: boolean }) {
             ]}
           />
         </Row>
+        {!!auto?.hours && auto.error && <p className="selectable border-b border-grid py-2 text-[13px] text-risk">{t("settings.data.autoFailed", { error: auto.error })}</p>}
         <Row title={t("settings.data.folder")} hint={info?.dir ?? ""}>
           <Button variant="outline" onClick={() => DataService.OpenDataFolder().catch((e) => setError(errText(e)))}>
             <FolderOpen size={13} /> {t("common.open")}

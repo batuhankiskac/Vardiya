@@ -82,6 +82,11 @@ export interface AutoBackupInfo {
      * model.TimeFormat or "" when never run
      */
     "last": string;
+
+    /**
+     * why the last try failed, "" when it worked
+     */
+    "error": string;
 }
 
 /**
@@ -246,6 +251,16 @@ export interface IMAPSettings {
     "hasPassword": boolean;
     "lastCheck": string;
     "configured": boolean;
+
+    /**
+     * LastReplyCheck is the last scan for employers' replies that worked.
+     */
+    "lastReplyCheck": string;
+
+    /**
+     * ReplyCheckError is why the last automatic one failed, "" when it worked.
+     */
+    "replyCheckError": string;
 }
 
 /**

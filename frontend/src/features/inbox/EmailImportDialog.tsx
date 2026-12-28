@@ -71,6 +71,13 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
     setError("");
   }, []);
 
+  // Escape or a click beside the dialog may be an accident: jobs of a mailbox
+  // check come only once, so they are shown again. "Cancel" drops them.
+  const dismiss = () => {
+    if (fromMailbox.current && preview && !result && busy !== "add" && (preview.candidates ?? []).length > 0) setLate((l) => (l ? mergePreviews(l, preview) : preview));
+    close();
+  };
+
   const close = () => {
     req.invalidate();
     setBusy("");
@@ -133,7 +140,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   const selectable = candidates.filter((c) => !c.exists);
 
   return (
-    <Dialog open={open} title={t("inbox.email.title")} onClose={close} className="w-[760px]">
+    <Dialog open={open} title={t("inbox.email.title")} onClose={dismiss} className="w-[760px]">
       {result ? (
         <ResultView result={result} onDone={close} />
       ) : (
@@ -228,7 +235,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
 function CandidateRow({ c, checked, onChange }: { c: emailimport.Candidate; checked: boolean; onChange: (on: boolean) => void }) {
   const t = useT();
   return (
-    <li className={cn("flex items-center gap-2 px-2.5 py-1.5", c.exists && "opacity-60")}>
+    <li className={cn("flex items-center gap-2 px-2.5 py-1.5", c.exists && "text-muted")}>
       <input type="checkbox" className="shrink-0" checked={checked} disabled={c.exists} onChange={(e) => onChange(e.target.checked)} aria-label={c.title || c.url} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[13px] font-semibold">{c.title || c.url}</div>

@@ -27,7 +27,7 @@ function parseDate(v: string): Parts {
 const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate();
 
 /** Day / month / year selects. Emits "YYYY-MM-DD" once all three are chosen, "" when one of them is cleared. */
-export function DateSelect({ value, onChange, label, className }: { value: string; onChange: (v: string) => void; label: string; className?: string }) {
+export function DateSelect({ value, onChange, label, className, fillYear }: { value: string; onChange: (v: string) => void; label: string; className?: string; /** Day and month alone mean the next such day. */ fillYear?: boolean }) {
   const t = useT();
   const [p, setP] = useState<Parts>(parseDate(value));
   // The value this control last sent: getting it back must not wipe a half-chosen date.
@@ -41,6 +41,11 @@ export function DateSelect({ value, onChange, label, className }: { value: strin
   const wanted = useWantedDay();
   const update = (next: Parts) => {
     let v = "";
+    if (fillYear && !p.y && !next.y && next.m && next.d) {
+      const today = new Date();
+      const past = Number(next.m) * 100 + Number(next.d) < (today.getMonth() + 1) * 100 + today.getDate();
+      next = { ...next, y: String(today.getFullYear() + (past ? 1 : 0)) };
+    }
     if (next.y && next.m && next.d) {
       const day = wanted.fit(next.y, next.m, next.d);
       next = { ...next, d: String(day) };
@@ -104,7 +109,7 @@ export function DateTimeSelect({ value, onChange, label }: { value: string; onCh
   };
   return (
     <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label={label}>
-      <DateSelect value={date} onChange={(d) => emit(d, h, m)} label={label} />
+      <DateSelect value={date} onChange={(d) => emit(d, h, m)} label={label} fillYear />
       <span className="flex items-center gap-0.5">
         <select className={selectClass} value={h} disabled={!date} onChange={(e) => emit(date, e.target.value, m)} aria-label={`${label} (hh)`}>
           {hours.map((x) => (

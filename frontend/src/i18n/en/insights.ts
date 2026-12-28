@@ -220,6 +220,7 @@ export default {
     answerPlaceholder: "Write your answer here (practice). It is saved; feedback is optional.",
     feedbackTitle: "Have the model assess the saved answer",
     feedback: "Get feedback",
+    answerTooLong: "{n} characters: at most {max} can be saved, shorten the answer",
     unsaved: "You have unsaved changes",
     unsupported: "! Not supported by your profile: {text}",
     confirmRegenerate: "The questions will be regenerated; your practice answers and feedback will be deleted. Continue?",
