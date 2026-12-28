@@ -195,7 +195,10 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
 
   /** One model call per job at a time: a second would unlock the section the first still writes. */
   const regenerate = (part: Section, note = "") => {
-    if (!generating.has(jobId)) track(ApplyService.Regenerate(jobId, part, note), part);
+    if (generating.has(jobId)) return;
+    // Without a provider written text stays, also what still waits for the autosave.
+    const waiting = noProvider ? pendingSaves.current.get(part) : undefined;
+    track(Promise.resolve(waiting?.()).then(() => ApplyService.Regenerate(jobId, part, note)), part);
   };
 
   const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));

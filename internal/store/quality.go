@@ -321,8 +321,23 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 			return err
 		}
 	}
+	// So does a deadline one of them had given it.
+	var copied bool
+	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' FROM jobs WHERE id = ?`, dupID).Scan(&copied); err != nil {
+		return err
+	}
+	if copied {
+		if err := setDeadline(ctx, tx, dupID, "", ""); err != nil {
+			return err
+		}
+	}
 	if err := moveDeadline(ctx, tx, dupID, intoID); err != nil {
 		return err
+	}
+	if copied {
+		if err := nextDeadline(ctx, tx, intoID); err != nil {
+			return err
+		}
 	}
 	if err := moveFields(ctx, tx, dupID, intoID); err != nil {
 		return err
@@ -488,10 +503,14 @@ func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, o
 	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' OR `+deadlineSrc+` = 'user' AND deadline_at IS (SELECT deadline_at FROM jobs WHERE id = ? AND `+deadlineSrc+` = 'user') FROM jobs WHERE id = ?`, dupID, kept).Scan(&same); err != nil || !same {
 		return err
 	}
-	// Like the star, it is that of another copy that is still merged.
 	if err := setDeadline(ctx, tx, kept, old, oldSrc); err != nil {
 		return err
 	}
+	return nextDeadline(ctx, tx, kept)
+}
+
+// nextDeadline gives kept the deadline of a copy that is merged into it, if one has any.
+func nextDeadline(ctx context.Context, tx *sql.Tx, kept int64) error {
 	var other int64
 	err := tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE id IN (SELECT job_id FROM job_merges WHERE into_id = ?) AND deadline_at <> ''
 		AND (`+deadlineSrc+` = 'user' OR `+givesDeadline+`) ORDER BY `+deadlineSrc+` = 'user' DESC, id LIMIT 1`, kept).Scan(&other)
@@ -543,16 +562,6 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	if old.Valid {
 		if err := takeDeadlineBack(ctx, tx, id, kept, old.String, oldSrc); err != nil {
-			return err
-		}
-	}
-	// What was merged into this job before went on to the other one, with its deadline.
-	var alone bool
-	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' AND NOT EXISTS (SELECT 1 FROM job_merges WHERE into_id = jobs.id) FROM jobs WHERE id = ?`, id).Scan(&alone); err != nil {
-		return err
-	}
-	if alone {
-		if err := setDeadline(ctx, tx, id, "", ""); err != nil {
 			return err
 		}
 	}

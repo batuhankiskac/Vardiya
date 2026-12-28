@@ -49,12 +49,12 @@ func TestR65AAYesThatIsLost(t *testing.T) {
 // A figure of something else in the answer takes the confirmed one away.
 func TestR65AAnotherFigureBesideTheYes(t *testing.T) {
 	r64aFlagged(t, []r65aRow{
-		{"Did you see 50 patients a day?", "Yes, for two years", "Saw 50 patients a day.", false},  // control
-		{"Did you see 50 patients a day?", "Yes, about 20", "Saw 50 patients a day.", true},        // control: R64A-4
-		{"Did you see 50 patients a day?", "Yes, about 20", "Saw 20 patients a day.", false},       // control
-		{"Did you see 50 patients a day?", "Yes, for 2 years", "Saw 50 patients a day.", false},    // bug
-		{"Günde 50 hastaya baktınız mı?", "Evet, 2 yıl boyunca", "Günde 50 hastaya baktı.", false}, // bug
-		{"Did you work with ISO 9001?", "Yes, in 2 plants", "Worked with ISO 9001.", false},        // bug
+		{"Did you see 50 patients a day?", "Yes, for two years", "Saw 50 patients a day.", true},  // since R66: any figure of the answer
+		{"Did you see 50 patients a day?", "Yes, about 20", "Saw 50 patients a day.", true},       // control: R64A-4
+		{"Did you see 50 patients a day?", "Yes, about 20", "Saw 20 patients a day.", false},      // control
+		{"Did you see 50 patients a day?", "Yes, for 2 years", "Saw 50 patients a day.", true},    // since R66: any figure of the answer
+		{"Günde 50 hastaya baktınız mı?", "Evet, 2 yıl boyunca", "Günde 50 hastaya baktı.", true}, // since R66: any figure of the answer
+		{"Did you work with ISO 9001?", "Yes, in 2 plants", "Worked with ISO 9001.", false},       // bug
 	})
 }
 
@@ -123,7 +123,7 @@ func TestR65AMoreAnswers(t *testing.T) {
 		{"Did you see 50 patients a day?", "Yes, no problem", "Saw 50 patients a day.", false},
 		{"Did you see 50 patients a day?", "Yes, not only there", "Saw 50 patients a day.", false},
 		{"Did you see 50 patients a day?", "Yes, but not that many", "Saw 50 patients a day.", true},
-		{"Did you see 50 patients a day?", "Yes, in 2023", "Saw 50 patients a day.", false},
+		{"Did you see 50 patients a day?", "Yes, in 2023", "Saw 50 patients a day.", true}, // since R66: any figure of the answer
 		{"Did you do it for 5 years?", "Yes, for 2 years", "Did it for 5 years.", true},
 		{"Did you see 50 patients a day?", "Yes, 20 patients", "Saw 50 patients a day.", true},
 		{"Aylık 100.000 TL satış yaptınız mı?", "Evet, 150.000 dolar", "Aylık 150.000 TL satış yaptı.", true},
