@@ -33,6 +33,8 @@ type Profile struct {
 	Licences    []Licence   `yaml:"licences,omitempty" json:"licences"`
 	Preferences Preferences `yaml:"preferences" json:"preferences"`
 	Answers     []Answer    `yaml:"answer_bank,omitempty" json:"answerBank"`
+
+	retired map[string]string // see RetiredFileName
 }
 
 // Basics are contact details. They never reach a matching prompt.

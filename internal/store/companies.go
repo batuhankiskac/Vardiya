@@ -204,7 +204,10 @@ func (s *Store) SourceStatuses(ctx context.Context) ([]model.SourceStatus, error
 		SELECT `+companyCols+`, c.last_fetch_at, c.last_success_at, c.last_error, c.last_duration_ms,
 			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 0 AND j.id IN `+ofSource+`),
 			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 1 AND j.id IN `+ofSource+`),
-			(SELECT COUNT(*) FROM jobs j WHERE j.company_slug = c.slug AND j.closed = 0)
+			(SELECT COUNT(*) FROM jobs j WHERE j.closed = 0 AND j.id IN `+ofSource+` AND c.slug = CASE
+				WHEN j.company_slug = c.slug OR EXISTS (SELECT 1 FROM companies e WHERE e.slug = j.company_slug AND e.enabled = 1) THEN j.company_slug
+				ELSE (SELECT MIN(p.company_slug) FROM job_sources p JOIN companies e ON e.slug = p.company_slug AND e.enabled = 1 AND e.ats = p.source
+					WHERE p.job_id = j.id AND (e.user_added = 1 OR e.countries <> '')) END) -- its first source may be removed
 		FROM companies c WHERE c.enabled = 1 ORDER BY c.name COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
@@ -275,6 +278,7 @@ func (s *Store) AddUserCompany(ctx context.Context, c model.Company) error {
 // RemoveUserCompany deletes a user-added company (its jobs are kept but the
 // postings stop being refreshed; the quality scan marks them as old in time).
 func (s *Store) RemoveUserCompany(ctx context.Context, slug string) error {
+	co, cerr := s.Company(ctx, slug)
 	r, err := s.db.ExecContext(ctx, `DELETE FROM companies WHERE slug = ? AND user_added = 1`, slug)
 	if err != nil {
 		return err
@@ -282,7 +286,23 @@ func (s *Store) RemoveUserCompany(ctx context.Context, slug string) error {
 	if n, _ := r.RowsAffected(); n == 0 {
 		return fmt.Errorf("%w: %q is not a user-added company", ErrBadSource, slug)
 	}
+	if cerr == nil { // for SameBoardAsBefore
+		_ = s.SetSetting(ctx, removedBoard+slug, boardID(co))
+	}
 	return nil
+}
+
+const removedBoard = "removed_board."
+
+func boardID(c model.Company) string {
+	return string(c.ATS) + "|" + c.Region + "|" + strings.ToLower(c.Board)
+}
+
+// SameBoardAsBefore reports whether the source removed last under the slug of c read the
+// same board. "a.b" and "a-b" share a slug.
+func (s *Store) SameBoardAsBefore(ctx context.Context, c model.Company) bool {
+	v, err := s.GetSetting(ctx, removedBoard+c.Slug)
+	return err == nil && v == boardID(c)
 }
 
 // LastSuccess returns the last successful fetch time of a company ("" if never).

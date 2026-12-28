@@ -184,7 +184,7 @@
 | ST-9 | store ApplyFetch, ExpireStale, CloseJobByURL | STATE | A kept job was closed while a merged copy was still open | fixed | zz_bughunt_r8b_test.go |
 | PF-1 | profile/facts.go | BND | A graduation year without a month ended the studies on 1 January | fixed | zz_bughunt_r8b_test.go |
 | AP-13 | apply MatchVersion | STATE | Editing the summary or home country does not mark packages stale | open | a fix re-scores everything once; product decision |
-| PF-2 | profile normBullets | STATE | The ID of a deleted last bullet is used again | open | needs a new field in the profile file; product decision |
+| PF-2 | profile normBullets | STATE | The ID of a deleted last bullet is used again | fixed in round 81 | the IDs of what was deleted are kept in `profile.ids` |
 | FE-33 | PackageScreen | STATE | Save PDF or Show folder right after typing used the text before the edit | fixed | browser harness R1 |
 | FE-34 | PackageScreen | STATE | Leaving the screen while generating lost the progress and allowed a second paid run | fixed | browser harness R2, S5 |
 | FE-35 | InboxPage | ERR | A failed state change was only written to the console | fixed | browser harness X2 |
@@ -1155,6 +1155,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 78 | review of the round-77 diff; IMAP, sources, saved views, tracker dates | 11 | 10 | 1 | 0 (1 medium-high, 3 medium, 6 low) | 2 reviewers |
 | 79 | review of the round-78 diff; sources not read any more, saved views, provider replaced, reminders, keyboard | 10 | 9 | 0 (1 decision) | 0 (1 medium-high, 4 medium, 4 low) | 2 reviewers |
 | 80 | review of the round-79 diff; adding companies, provider changed in a run, company notes, PDF, wizard | 12 | 12 | 0 | 0 (1 high, 1 medium-high, 4 medium, 6 low) | 2 reviewers |
+| 81 | review of the round-80 diff; page intake, packages during provider changes, backup, CV PDF, profile IDs, autopilot card | 10 | 10 | 0 | 0 (1 medium-high, 3 medium, 2 medium-low, 1 low-medium, 3 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1236,6 +1237,19 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 81, fixed (tests: `zz_bughunt_r81a_test.go`, `zz_bughunt_r81b_test.go`, `zz_bughunt_r81_test.go`):
+- R81A-1 (from R80A-2) "we would appreciate you accepting" and "kabul ettiğiniz ve ... bildirmeniz için" are invitations, not thanks.
+- R81A-2 (from R80B-2) a board added again renames its jobs only when a name was typed and it is the same board (`SameBoardAsBefore`; "a.b" and "a-b" share a slug). Boards removed before this version are not known: no rename.
+- R81A-3 (from R80B-2) the rename reaches the search index.
+- R81A-4 (from R78B-2) a job that the listed source of the same board has too keeps the name used there.
+- R81A-5 (from R80B-5) the readability check compares right-to-left names word by word (lam-alef, hyphen, brackets, vowel signs, two scripts).
+- R81A-6 (from R80A-6) the total counts the jobs of a removed own source for the listed one that still has them.
+- R81A-7 (from R80B-1) a note on a source that hides the employer is not shown on the employer of a merged copy.
+- R81B-1 and PF-2 the ID of a deleted entry or sentence is given only to the same one again (`internal/profile/retired.go`, file `profile.ids` next to the profile, hashes only, no part of a backup): an old package printed the work at one employer under the next.
+- R81B-2 a page added again under another spelling of its address (campaign, "www.", final slash) is the same job (`usedAddress`).
+- R81B-3 the autopilot card says that no provider is chosen for reading (`CanExtract`).
+- Not tested: the tracker and the profile editor in a browser (two quick moves of a card: `TrackerPage.move` does not serialise its saves, by reading), page intake over HTTP and in a real browser, backup of an older schema, autopilot around midnight, macOS and Windows.
 
 Round 80, fixed (tests: `zz_bughunt_r80a_test.go`, `zz_bughunt_r80a_mail_test.go`, `zz_bughunt_r80b_test.go`, `round80a.spec.ts`, `round80b.spec.ts`):
 - R80A-1 (from R79B-1) Youthall reads only changed pages again; every page still in the sitemap now counts as seen (`TouchJobs`).

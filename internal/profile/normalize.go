@@ -71,7 +71,7 @@ func Normalize(p *Profile) {
 	newID := func(prefix, name string) string {
 		base := prefix + "." + slug(name)
 		id := base
-		for n := 2; used[id]; n++ {
+		for n := 2; used[id] || p.taken(id, name); n++ {
 			id = base + "-" + strconv.Itoa(n)
 		}
 		used[id] = true
@@ -102,7 +102,7 @@ func Normalize(p *Profile) {
 		if e.ID == "" {
 			e.ID = newID("exp", e.Company)
 		}
-		e.Bullets = normBullets(e.ID, e.Bullets, used)
+		e.Bullets = normBullets(p, e.ID, e.Bullets, used)
 		exp = append(exp, e)
 	}
 	p.Experience = exp
@@ -118,7 +118,7 @@ func Normalize(p *Profile) {
 		if e.ID == "" {
 			e.ID = newID("proj", e.Name)
 		}
-		e.Bullets = normBullets(e.ID, e.Bullets, used)
+		e.Bullets = normBullets(p, e.ID, e.Bullets, used)
 		prj = append(prj, e)
 	}
 	p.Projects = prj
@@ -252,8 +252,8 @@ func expandLegacyCategories(in []string) []string {
 
 // normBullets cleans a bullet list and gives new bullets "<item>.b<N>" with
 // N one above the largest number ever used under this item (so deleting a
-// bullet never makes its ID come back for different text).
-func normBullets(itemID string, in []Bullet, used map[string]bool) []Bullet {
+// bullet never makes its ID come back for different text; see RetiredFileName).
+func normBullets(p *Profile, itemID string, in []Bullet, used map[string]bool) []Bullet {
 	max := 0
 	prefix := itemID + ".b"
 	for _, b := range in {
@@ -271,10 +271,15 @@ func normBullets(itemID string, in []Bullet, used map[string]bool) []Bullet {
 			continue
 		}
 		if b.ID == "" {
+			if b.ID = p.oldBulletID(prefix, b.Text, used); b.ID != "" {
+				used[b.ID] = true
+			}
+		}
+		if b.ID == "" {
 			for {
 				max++
 				id := prefix + strconv.Itoa(max)
-				if !used[id] {
+				if !used[id] && !p.taken(id, b.Text) {
 					b.ID, used[id] = id, true
 					break
 				}

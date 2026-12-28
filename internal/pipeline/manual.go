@@ -261,7 +261,7 @@ func commonWords(a, b string) float64 {
 func (p *Pipeline) postingAddress(ctx context.Context, pageURL string) (string, error) {
 	link, ok := emailimport.ClassifyDirect(pageURL)
 	if !ok {
-		return pageURL, nil
+		return p.usedAddress(ctx, pageURL)
 	}
 	known, err := p.Store.SourceIDsWith(ctx, string(model.ATSManual), link.ID)
 	if err != nil {
@@ -277,6 +277,25 @@ func (p *Pipeline) postingAddress(ctx context.Context, pageURL string) (string, 
 	}
 	if q := strings.ToLower(pageURL); strings.Contains(q, "currentjobid=") || strings.Contains(q, "vjk=") {
 		return link.URL, nil // the address of the list shows something else tomorrow
+	}
+	return pageURL, nil
+}
+
+// usedAddress is the address the same page was added under before, or pageURL.
+func (p *Pipeline) usedAddress(ctx context.Context, pageURL string) (string, error) {
+	u, err := url.Parse(pageURL)
+	if err != nil || u.Hostname() == "" {
+		return pageURL, nil
+	}
+	known, err := p.Store.SourceIDsWith(ctx, string(model.ATSManual), strings.TrimPrefix(strings.ToLower(u.Hostname()), "www."))
+	if err != nil || slices.Contains(known, pageURL) {
+		return pageURL, err
+	}
+	page := pageAddress(pageURL)
+	for _, a := range known {
+		if !strings.Contains(a, "#:") && pageAddress(a) == page { // "#:" see showsAnother
+			return a, nil
+		}
 	}
 	return pageURL, nil
 }
@@ -400,11 +419,14 @@ func visitParam(k string) bool {
 	return strings.HasPrefix(k, "utm_") || slices.Contains(visitParams, k)
 }
 
-// pageKey names one page: its address without the parameters that only say where the visitor came from.
-func pageKey(pageURL string) string {
+// pageKey names one page, see pageAddress.
+func pageKey(pageURL string) string { return textnorm.Key(pageAddress(pageURL)) }
+
+// pageAddress is an address without the parameters that only say where the visitor came from.
+func pageAddress(pageURL string) string {
 	u, err := url.Parse(pageURL)
 	if err != nil {
-		return textnorm.Key(pageURL)
+		return pageURL
 	}
 	q := u.Query()
 	for k := range q {
@@ -412,11 +434,11 @@ func pageKey(pageURL string) string {
 			q.Del(k)
 		}
 	}
-	key := strings.TrimPrefix(u.Host, "www.") + u.Path + " " + q.Encode()
+	key := strings.TrimPrefix(strings.ToLower(u.Host), "www.") + strings.TrimSuffix(u.Path, "/") + " " + q.Encode()
 	if r := route(u.Fragment); r != "" {
 		key += " " + r
 	}
-	return textnorm.Key(key)
+	return key
 }
 
 // fetchRawJob downloads one job page (robots.txt honoured) and turns it into

@@ -443,6 +443,17 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 		&cur.descHTML, &cur.descText, &cur.posted, &cur.location, &cur.source, &cur.sourceID); err != nil {
 		return 0, false, err
 	}
+	// A job that the listed source of the same board has too keeps the name used there: with
+	// the two in turn the note on the employer would come and go.
+	var listed string
+	if err := tx.QueryRowContext(ctx, `SELECT c.name FROM job_sources s JOIN companies c ON c.slug = s.company_slug AND c.user_added = 0 AND c.countries <> ''
+		WHERE s.job_id = ? AND s.source = ? AND s.source_id = ? AND s.active = 1 AND s.company_slug <> ? AND c.enabled = 1 AND c.disabled = 0
+		AND EXISTS (SELECT 1 FROM companies u WHERE u.slug = ? AND u.user_added = 1)`,
+		id, string(j.Source), j.SourceID, j.CompanySlug, j.CompanySlug).Scan(&listed); err == nil && listed != "" {
+		j.Company = listed
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, false, err
+	}
 	src := parseFieldSrc(cur.src)
 	if j.Source.IsFeed() {
 		named := j.DeadlineAt

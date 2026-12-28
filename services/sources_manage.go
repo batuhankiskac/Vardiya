@@ -123,6 +123,9 @@ func (s *SourceService) AddCompany(ctx context.Context, name string, ats model.A
 		return "", err
 	}
 	// Removing and adding it again is how a wrong name is put right.
+	if strings.TrimSpace(name) == "" || !s.store.SameBoardAsBefore(ctx, co) {
+		return co.Slug, nil
+	}
 	if err := s.store.RenameEmployer(ctx, co.ATS, co.Slug, co.Name); err != nil {
 		slog.Warn("employer not renamed", "company", co.Slug, "err", err)
 	}

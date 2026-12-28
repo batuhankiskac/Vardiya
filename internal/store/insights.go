@@ -344,25 +344,51 @@ func (s *Store) CompanyNotes(ctx context.Context, slug string) (string, error) {
 }
 
 // MergedNotes returns the notes on the employers of the copies merged into a job, where
-// they are spelled differently: "Acme: ...", one per line.
+// they are spelled differently: "Acme: ...", one per line. A note on a source that hides
+// the employer is not about this one.
 func (s *Store) MergedNotes(ctx context.Context, jobID int64) (string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT MIN(j.company), n.notes FROM job_merges m JOIN jobs j ON j.id = m.job_id
-		JOIN company_notes n ON n.company_slug = `+employerExpr+`
-		WHERE m.into_id = ?1 AND n.company_slug <> (SELECT `+employerExpr+` FROM jobs j WHERE j.id = ?1)
-		GROUP BY n.company_slug ORDER BY n.company_slug`, jobID)
+	rows, err := s.db.QueryContext(ctx, `SELECT job_id FROM job_merges WHERE into_id = ? ORDER BY job_id`, jobID)
 	if err != nil {
 		return "", err
 	}
-	defer rows.Close()
-	var out []string
+	var ids []int64
 	for rows.Next() {
-		var name, notes string
-		if err := rows.Scan(&name, &notes); err != nil {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
 			return "", err
 		}
-		out = append(out, name+": "+notes)
+		ids = append(ids, id)
 	}
-	return strings.Join(out, "\n"), rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil || len(ids) == 0 {
+		return "", err
+	}
+	kept, err := s.GetJob(ctx, jobID)
+	if err != nil {
+		return "", err
+	}
+	seen := map[string]bool{s.EmployerKey(ctx, kept): true}
+	var out []string
+	for _, id := range ids {
+		j, err := s.GetJob(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		key := s.EmployerKey(ctx, j)
+		if seen[key] || strings.HasPrefix(key, jobKey) {
+			continue
+		}
+		seen[key] = true
+		notes, err := s.CompanyNotes(ctx, key)
+		if err != nil {
+			return "", err
+		}
+		if notes != "" {
+			out = append(out, j.Company+": "+notes)
+		}
+	}
+	return strings.Join(out, "\n"), nil
 }
 
 // SetCompanyNotes stores the notes of a company; empty notes delete the row.

@@ -82,8 +82,14 @@ func (r *Runner) Status(ctx context.Context) Status {
 	_, reading := r.providerPause(ClassExtract)
 	_, scoring := r.providerPause(ClassRerank)
 	failures := max(reading, scoring)
+	var noReader error
+	if x, ok := r.Extract.(interface{ CanExtract(context.Context) error }); ok && st.Funnel.Candidate > 0 {
+		noReader = x.CanExtract(ctx)
+	}
 	switch {
 	case !cfg.Enabled:
+	case noReader != nil:
+		st.Waiting = i18n.L("autopilot.waiting.noReader", noReader.Error())
 	case st.Funnel.Candidate+st.Funnel.Ready > 0 && failures > 0:
 		st.Waiting = i18n.L("autopilot.waiting.provider")
 	case st.Funnel.Candidate > 0 && st.Extract.Left == 0:

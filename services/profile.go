@@ -230,7 +230,7 @@ type YAMLCheck struct {
 
 // CheckYAML parses and validates YAML text without saving it.
 func (s *ProfileService) CheckYAML(_ context.Context, text string) YAMLCheck {
-	p, err := profile.Parse(text)
+	p, err := s.file.Parse(text)
 	if err != nil {
 		return YAMLCheck{Error: err.Error(), Issues: []profile.Issue{}}
 	}
@@ -240,7 +240,7 @@ func (s *ProfileService) CheckYAML(_ context.Context, text string) YAMLCheck {
 
 // SaveYAML stores the profile given as YAML text.
 func (s *ProfileService) SaveYAML(ctx context.Context, text string) SaveResult {
-	p, err := profile.Parse(text)
+	p, err := s.file.Parse(text)
 	if err != nil {
 		return SaveResult{Error: err.Error(), Issues: []profile.Issue{}, Doc: ProfileDoc{Issues: []profile.Issue{}}}
 	}
@@ -253,7 +253,7 @@ func (s *ProfileService) SaveYAML(ctx context.Context, text string) SaveResult {
 // YAML tab); the profile is normalized but not saved. The comments
 // are those of written, the text typed there before, or of the file.
 func (s *ProfileService) Render(_ context.Context, p profile.Profile, written string) (string, error) {
-	profile.Normalize(&p)
+	s.file.Normalize(&p)
 	return s.file.Text(&p, written)
 }
 

@@ -3,6 +3,7 @@ package apply
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -31,11 +32,12 @@ type ATSReport struct {
 }
 
 // squash folds text and removes whitespace, so line breaks and spacing
-// differences of the extractor do not matter when looking for a string.
+// differences of the extractor do not matter when looking for a string. Nor do vowel
+// signs drawn over right-to-left letters, which come back anywhere.
 func squash(s string) string {
 	var sb strings.Builder
 	for _, r := range textnorm.Fold(s) {
-		if !unicode.IsSpace(r) && !unicode.Is(unicode.Bidi_Control, r) {
+		if !unicode.IsSpace(r) && !unicode.In(r, unicode.Bidi_Control, unicode.Mn) {
 			sb.WriteRune(r)
 		}
 	}
@@ -43,23 +45,72 @@ func squash(s string) string {
 }
 
 // findIn returns where want stands in the squashed text sq, and its length there; -1 when
-// it does not. Extractors give right-to-left text word by word or letter by letter the
-// wrong way round, though the page is right.
+// it does not. Extractors turn right-to-left text round by word, by letter or by line and
+// swap its joined letters, though the page is right: there the words may stand in any
+// order, each forwards or backwards, but close together.
 func findIn(sq, want string) (at, n int) {
 	w := squash(want)
 	if i := strings.Index(sq, w); i >= 0 || !strings.ContainsFunc(want, rightToLeft) {
 		return i, len(w)
 	}
-	words := strings.Fields(want)
-	slices.Reverse(words)
-	letters := []rune(w)
-	slices.Reverse(letters)
-	for _, v := range []string{squash(strings.Join(words, "")), string(letters)} {
-		if i := strings.Index(sq, v); i >= 0 {
-			return i, len(v)
+	words := strings.FieldsFunc(want, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.Is(unicode.Mn, r)
+	})
+	if len(words) == 0 {
+		return -1, len(w)
+	}
+	reach := 2*len(w) + 16
+	for from := 0; ; {
+		i, n := wordIn(sq[from:], words[0])
+		if i < 0 {
+			return -1, len(w)
+		}
+		i += from
+		lo, hi := i, i+n
+		area, off, all := sq[max(0, i-reach):min(len(sq), i+n+reach)], max(0, i-reach), true
+		for _, o := range words[1:] {
+			k, m := wordIn(area, o)
+			if k < 0 {
+				all = false
+				break
+			}
+			lo, hi = min(lo, off+k), max(hi, off+k+m)
+		}
+		if all {
+			return lo, hi - lo
+		}
+		from = i + n
+	}
+}
+
+// lamAlef are two letters written as one; extractors return them the wrong way round.
+var lamAlef = regexp.MustCompile(`ل([اأإآ])`)
+
+// wordIn finds the first place of one word as an extractor may return it.
+func wordIn(sq, word string) (at, n int) {
+	w := squash(word)
+	at = -1
+	for _, f := range []string{w, lamAlef.ReplaceAllString(w, "${1}ل")} {
+		back := []rune(f)
+		slices.Reverse(back)
+		for _, v := range []string{f, string(back)} {
+			var m []int
+			if strings.ContainsFunc(w, rightToLeft) {
+				// A letter with a sign over it may come twice.
+				var re strings.Builder
+				for _, r := range v {
+					re.WriteString(regexp.QuoteMeta(string(r)) + "+")
+				}
+				m = regexp.MustCompile(re.String()).FindStringIndex(sq)
+			} else if i := strings.Index(sq, f); i >= 0 {
+				m = []int{i, i + len(f)}
+			}
+			if m != nil && (at < 0 || m[0] < at) {
+				at, n = m[0], m[1]-m[0]
+			}
 		}
 	}
-	return -1, len(w)
+	return at, n
 }
 
 func rightToLeft(r rune) bool {

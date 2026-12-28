@@ -2,6 +2,7 @@ package profile
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +23,15 @@ const FileName = "profile.yaml"
 // Parse decodes YAML into a normalized profile. Unknown keys are an error
 // (a typo in a hand-edited key would otherwise silently drop data).
 func Parse(text string) (*Profile, error) {
+	p, err := decode(text)
+	if err != nil {
+		return nil, err
+	}
+	Normalize(p)
+	return p, nil
+}
+
+func decode(text string) (*Profile, error) {
 	var p Profile
 	dec := yaml.NewDecoder(bytes.NewReader([]byte(text)))
 	dec.KnownFields(true)
@@ -32,7 +42,6 @@ func Parse(text string) (*Profile, error) {
 		return nil, yamlError(err)
 	}
 	ownIDs(&p)
-	Normalize(&p)
 	return &p, nil
 }
 
@@ -161,6 +170,7 @@ func (f File) LoadVariant(slug string) (*Profile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
 	}
+	p.retired = f.readRetired()
 	return p, nil
 }
 
@@ -190,6 +200,7 @@ func (f File) SaveText(p *Profile, written string) ([]Issue, error) {
 	if err != nil {
 		return nil, err
 	}
+	deleted := f.retire(p)
 	Normalize(p)
 	issues := Validate(p)
 	if HasErrors(issues) {
@@ -203,6 +214,12 @@ func (f File) SaveText(p *Profile, written string) ([]Issue, error) {
 	path := f.variantPath(slug)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return issues, err
+	}
+	if deleted { // first: an ID kept back for nothing does no harm
+		b, _ := json.Marshal(p.retired)
+		if err := writeAtomic(f.retiredPath(), b); err != nil {
+			return issues, err
+		}
 	}
 	if old, err := fsx.ReadFile(path); err == nil {
 		_ = fsx.WriteFile(path+".bak", old, 0o600)

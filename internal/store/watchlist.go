@@ -111,8 +111,11 @@ func (s *Store) RenameEmployer(ctx context.Context, source model.ATS, slug, name
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET company = ?3 WHERE id IN (SELECT j.id`+ofBoard+`)`, string(source), slug, name); err != nil {
-		return err
+	for _, q := range []string{`UPDATE jobs SET company = ?3 WHERE id IN (SELECT j.id` + ofBoard + `)`,
+		`UPDATE jobs_fts SET company = vardiya_fold(?3) WHERE rowid IN (SELECT j.id` + ofBoard + `)`} {
+		if _, err := tx.ExecContext(ctx, q, string(source), slug, name); err != nil {
+			return err
+		}
 	}
 	key := EmployerSlug(name)
 	for _, k := range old {

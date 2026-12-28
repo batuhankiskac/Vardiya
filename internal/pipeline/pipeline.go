@@ -309,6 +309,12 @@ func (p *Pipeline) extractOnce(ctx context.Context, queueID, jobID int64, check 
 	return false, p.Store.ApplyExtraction(ctx, jobID, patch, model.FormatTime(p.Now()))
 }
 
+// CanExtract is the error that keeps every reading from being queued: no provider is chosen.
+func (p *Pipeline) CanExtract(ctx context.Context) error {
+	_, err := p.LLM.Route(ctx, llm.ClassBulk)
+	return err
+}
+
 // EnqueueExtraction queues extraction for the given jobs, skipping ones
 // already queued. A finished one is read again: the cache answers unless its
 // text changed. It returns how many were queued.
