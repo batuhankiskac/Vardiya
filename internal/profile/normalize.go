@@ -129,7 +129,7 @@ func Normalize(p *Profile) {
 		for _, s := range g.Items {
 			s.Name, s.Level = strings.TrimSpace(s.Name), strings.TrimSpace(s.Level)
 			s.Aliases = cleanStrings(s.Aliases)
-			if s.Name == "" {
+			if s.Name == "" && s.Level == "" && len(s.Aliases) == 0 && strings.TrimSpace(s.NameEN+s.NameTR) == "" {
 				continue
 			}
 			if s.ID == "" {

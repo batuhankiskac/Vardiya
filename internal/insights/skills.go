@@ -90,6 +90,24 @@ var builtinGroups = [][]string{
 	{"HACCP", "Gıda Güvenliği", "Food Safety"},
 	{"AutoCAD", "Auto CAD"},
 	{"Sınıf Yönetimi", "Classroom Management"},
+	// Languages: postings list them among the skills.
+	{"İngilizce", "English"},
+	{"Almanca", "German", "Deutsch"},
+	{"Fransızca", "French"},
+	{"İspanyolca", "Spanish"},
+	{"İtalyanca", "Italian"},
+	{"Rusça", "Russian"},
+	{"Arapça", "Arabic"},
+	{"Çince", "Chinese", "Mandarin"},
+	{"Japonca", "Japanese"},
+	{"Korece", "Korean"},
+	{"Portekizce", "Portuguese"},
+	{"Hollandaca", "Dutch"},
+	{"Türkçe", "Turkish"},
+	{"Farsça", "Persian"},
+	{"Yunanca", "Greek"},
+	{"Ukraynaca", "Ukrainian"},
+	{"Lehçe", "Polish"},
 }
 
 // Canon is one normalized skill occurrence.
@@ -168,7 +186,7 @@ var noisePrefixes = []string{"experience with ", "knowledge of ", "proficiency i
 // reNamed: here "basic", "advanced" and "good" are part of the name.
 var reNamed = regexp.MustCompile(`^(basic|advanced|good) (([a-z]+ ){0,2}life support|(manufacturing|clinical|laboratory|distribution|hygiene|agricultural|documentation|pharmacy) practices?|food hygiene)\b`)
 
-var noiseSuffixes = []string{" experience", " knowledge", " skills", " bilgisi", " tecrübesi", " deneyimi", " becerisi", " hakimiyeti"}
+var noiseSuffixes = []string{" experience", " knowledge", " skills", " bilgisi", " tecrübesi", " deneyimi", " becerisi", " becerileri", " hakimiyeti"}
 
 // clean strips parenthesised remarks and filler words around a skill.
 func clean(raw string) string {
@@ -302,7 +320,7 @@ func noCarClass(class string) bool {
 }
 
 // ProfileSkills maps canonical skill keys to the profile fact IDs that prove
-// them: skill entries (name and aliases) and technologies named in bullets and
+// them: skill entries (name and aliases), languages, certificates, licences and technologies named in bullets and
 // projects. n must already contain the profile's alias groups
 // (see ProfileGroups).
 func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
@@ -328,6 +346,15 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 			}
 		}
 	}
+	for _, l := range p.Languages {
+		add(l.Language, l.ID)
+	}
+	for _, c := range p.Certifications {
+		for _, name := range []string{c.Name, c.NameEN, c.NameTR} {
+			add(name, c.ID)
+			add(reCertWord.ReplaceAllString(name, ""), c.ID)
+		}
+	}
 	for _, l := range p.Licences {
 		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) && noCarClass(l.Class) {
 			// "Driver's License" alone means a car; this one is for a motorcycle or tractor.
@@ -341,7 +368,14 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 		add(l.NameTR, l.ID)
 		if l.Class != "" && isDrivingName(l.Name+" "+l.NameEN) {
 			// "Sürücü belgesi" class "B" proves "B sınıfı ehliyet".
-			add(l.ClassCode()+" sınıfı ehliyet", l.ID)
+			for _, code := range classCodes(l.ClassCode()) {
+				add(code+" sınıfı ehliyet", l.ID)
+			}
+		}
+		if name := l.Name + " " + l.NameEN; isDrivingName(name) && !reMachine.MatchString(textnorm.Fold(name)) {
+			for _, other := range []string{"Ehliyet", "Sürücü belgesi", "Driving licence", "Driving license", "Driver's licence"} {
+				add(other, l.ID)
+			}
 		}
 	}
 	for _, e := range p.Experience {
@@ -362,6 +396,29 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 		}
 	}
 	return out
+}
+
+var (
+	reCertWord = regexp.MustCompile(`(?i)\s+(sertifikası|belgesi|certificate|certification)$`)
+	// reMachine: "Forklift ehliyeti" is no licence for the road.
+	reMachine   = regexp.MustCompile(`\b(forklift|operator|is makine|motosiklet|motorcycle|motorbike|moped|traktor|tractor|pilot|vinc|crane|tekne|boat)`)
+	reClassCode = regexp.MustCompile(`^[a-g][a-z0-9]{0,2}$`)
+)
+
+// classCodes splits the class of a driving licence ("B, C", "B ve C"). Free text
+// ("Full UK") stays whole.
+func classCodes(class string) []string {
+	var codes []string
+	for _, w := range strings.FieldsFunc(class, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		switch f := textnorm.Fold(w); {
+		case reClassFiller.MatchString(f):
+		case !reClassCode.MatchString(f):
+			return []string{class}
+		default:
+			codes = append(codes, w)
+		}
+	}
+	return codes
 }
 
 // isDrivingName reports whether a licence name is a driving licence.

@@ -158,6 +158,9 @@ func Validate(p *Profile) []Issue {
 		for i, s := range g.Items {
 			path := fmt.Sprintf("skills[%d].items[%d]", gi, i)
 			id(path+".id", s.ID)
+			if s.Name == "" {
+				add(SevError, path+".name", "profile.val.nameIsEmpty")
+			}
 			if !skillLevels[s.Level] {
 				add(SevError, path+".level", "profile.val.levelMustBeBeginnerIntermediate", s.Level)
 			}
