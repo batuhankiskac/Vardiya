@@ -181,6 +181,7 @@ export default {
     mergeTitle: "Merge this copy into this job: the copy leaves the list and its link shows on this job",
     hide: "Hide",
     hideTitle: "Hide this copy",
+    confirmHide: "\"{title}\" has the state \"{state}\". Hidden, it leaves your applications. You find it again with the \"Hidden\" filter.",
     merged: "Merged into this job",
     unmerge: "Unmerge",
   },

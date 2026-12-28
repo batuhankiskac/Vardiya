@@ -472,6 +472,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			Lines: compact(join(" – ", ed.Field, ed.Degree), shownSpan(ed.Start, ed.End), gpaLine(ed), ed.Notes)})
 	}
 
+	claimed := map[string]bool{}
 	for _, e := range res.Experience {
 		if e.Company == "" || !inCV(e.Quote) || !named(e.Company) {
 			prop.Dropped++
@@ -507,7 +508,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		already := []string{i18n.L("profile.import.already")}
 		if existing == nil {
-			if existing = retitled(cur.Experience, ex, res.Experience); existing != nil {
+			if existing = retitled(cur.Experience, ex, res.Experience, claimed); existing != nil {
 				already = append(already, existing.Role)
 			}
 		}
@@ -892,24 +893,28 @@ func drivingLicence(name string) bool {
 
 // retitled finds the job of the profile whose title was changed by hand: the same
 // employer and the same months. One that another job of the CV names is taken.
-func retitled(have []Experience, ex Experience, cv []cvExperience) *Experience {
+// Each stands for one job of the CV only.
+func retitled(have []Experience, ex Experience, cv []cvExperience, claimed map[string]bool) *Experience {
 	if len(ex.Start) < 7 {
 		return nil
 	}
 	for i := range have {
 		x := &have[i]
-		if len(x.Start) < 7 || x.Start[:7] != ex.Start[:7] || x.End[:min(7, len(x.End))] != ex.End[:min(7, len(ex.End))] ||
+		if claimed[x.ID] || len(x.Start) < 7 || x.Start[:7] != ex.Start[:7] || x.End[:min(7, len(x.End))] != ex.End[:min(7, len(ex.End))] ||
 			!sameAny(sameName, ex.Company, x.Company, x.CompanyEN, x.CompanyTR) {
 			continue
 		}
 		if !slices.ContainsFunc(cv, func(e cvExperience) bool {
 			return sameAny(sameName, e.Company, x.Company, x.CompanyEN, x.CompanyTR) && sameAny(sameName, e.Role, x.Role, x.RoleEN, x.RoleTR)
 		}) {
+			claimed[x.ID] = true
 			return x
 		}
 	}
 	return nil
 }
+
+var reCapitalWord = regexp.MustCompile(`\p{Lu}\S*`)
 
 // nearBullets returns, for each bullet of the CV, the line that says why it is not
 // ticked: the profile has it in other words, or its bullets are in another language.
@@ -920,7 +925,8 @@ func nearBullets(have, cv []Bullet) []string {
 		for _, b := range bs {
 			s += b.Text + " "
 		}
-		return contract.DetectLanguage(s)
+		// A name ("in Beşiktaş") does not tell the language of the sentence.
+		return contract.DetectLanguage(reCapitalWord.ReplaceAllString(s, " "))
 	}
 	a, b := all(have), all(cv)
 	translated := a != b && a != "other" && b != "other"

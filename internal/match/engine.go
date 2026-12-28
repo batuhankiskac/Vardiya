@@ -599,8 +599,8 @@ type rerankPayload struct {
 	At      string                 `json:"at"`
 }
 
-// revision is that of the provider settings, 0 for a runner without any (tests).
-func (e *Engine) revision() int {
+// Revision is that of the provider settings, 0 for a runner without any (tests).
+func (e *Engine) Revision() int {
 	if r, ok := e.LLM.(interface{ Revision() int }); ok {
 		return r.Revision()
 	}
@@ -656,7 +656,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					continue
 				}
 				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
-				rev := e.revision()
+				rev := e.Revision()
 				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced, cfg.Scoring)
 				fault := llm.FaultOf(err)
 				if err == nil {
@@ -678,7 +678,7 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					if fault != llm.FaultItem {
 						res.Unjudged++
 					}
-					if fault == llm.FaultRejected && fatal == nil && e.revision() == rev {
+					if fault == llm.FaultRejected && fatal == nil && e.Revision() == rev {
 						fatal = err
 					}
 				} else {

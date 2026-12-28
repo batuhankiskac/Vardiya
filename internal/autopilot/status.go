@@ -101,6 +101,8 @@ func (r *Runner) Status(ctx context.Context) Status {
 		st.Waiting = i18n.L("autopilot.note.fillProfile")
 	case noReader != nil:
 		st.Waiting = i18n.L("autopilot.waiting.noReader", noReader.Error())
+	case st.Funnel.Ready > 0 && st.NoProvider:
+		st.Waiting = i18n.L("autopilot.waiting.noScorer")
 	case readable+st.Funnel.Ready > 0 && failures > 0:
 		st.Waiting = i18n.L("autopilot.waiting.provider")
 	case st.Funnel.Ready > 0 && held:

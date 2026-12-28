@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { confirmAction } from "../../lib/confirm";
 import { errText } from "../../lib/errors";
 import { openExternal } from "../../lib/openExternal";
+import { useFocusBack } from "../../lib/useFocusBack";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { cn } from "../../lib/cn";
 import { fmtPercent, tDynamic, tRich, useLocale, useT, whenLocaleSaved } from "../../i18n";
@@ -139,6 +140,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState("");
   const [error, setError] = useState("");
+  useFocusBack(saving || !!generating);
 
   // Only the newest request may change what is shown.
   const req = useLatestRequest();

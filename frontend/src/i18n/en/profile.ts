@@ -246,6 +246,7 @@ export default {
     saved: "Saved. Match results may be out of date: re-match from the Inbox if needed.",
     confirmRevert: "You have unsaved changes. If you revert, what you typed will be lost. Continue?",
     confirmExample: "You have unsaved changes. If you load the example, what you typed will be lost. Continue?",
+    confirmOtherVariant: "This form shows \"{form}\", but \"{open}\" was made the active profile elsewhere. Saving writes into \"{form}\" and makes it active again.",
     confirmOverwrite: "The profile file was changed elsewhere after this form was opened. Saving loses those changes. To see the file as it is now, cancel and press \"Revert\".",
     overwrite: "Save anyway",
     confirmSwitch: "You have unsaved changes. If you switch variant they will be lost. Continue?",

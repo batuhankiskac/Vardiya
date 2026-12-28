@@ -27,7 +27,7 @@ func TestR81BCardWithoutAReadingProvider(t *testing.T) {
 				e.t.Fatal(err)
 			}
 		}, true, 1},
-		{"control: the provider refuses", func(e *env) { e.run.noteProvider(ClassExtract, false, true) }, true, 1},
+		{"control: the provider refuses", func(e *env) { e.run.noteProvider(ClassExtract, e.run.revision(), false, true) }, true, 1},
 		{"no provider is chosen", func(e *env) {
 			mgr := llm.NewManager(llm.NewDeps(e.st), &llm.MemoryKeys{})
 			if err := mgr.ClearRoute(ctx, llm.ClassBulk); err != nil {

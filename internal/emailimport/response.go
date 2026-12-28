@@ -712,14 +712,14 @@ var (
 	// What "it" is instead: "I rang you but it was unsuccessful".
 	reInVain = regexp.MustCompile(` (?:tried|trying|attempt\S*|rang|ring|call\S*|phon\S*|e?mail\S*|contact\S*|reach\S*|upload\S*|transfer\S*|pay\S*|login|log|link|sent|send|deliver\S*|open\S*|book\S*|connect\S*) `)
 	// What else than the application is the reader's own candidacy.
-	reCandidacy = regexp.MustCompile(` your (?:\S+ ){0,2}(?:interview|assessment) (?:\S+ ){0,12}$| your (?:\S+ ){0,2}(?:candidacy|candidature|profile|cv|resume|submission) (?:(?:for|with|on|at|this|\S+ly) (?:\S+ ){0,8})?$| (?:the|your) (?:\S+ )?(?:outcome|result) (?:\S+ ){0,6}$| yours $`)
-	reApplied   = regexp.MustCompile(` you (?:(?:have|had|were|been|also|\S+ly) ){0,3}(?:applied|interviewed|performed|shortlisted|considered|attended|came|did|made it|reached|scored|impressed|showed|presented) `)
-	reLongAgo   = regexp.MustCompile(` (?:in 20\d\d|last (?:time|year)|previously|before|ago|earlier this year) `)
+	reCandidacy = regexp.MustCompile(` your (?:\S+ ){0,2}(?:interview|assessment) (?:\S+ ){0,12}$| your (?:\S+ ){0,2}(?:candidacy|candidature|profile|cv|resume|submission) (?:(?:for|with|on|at|this|as|to|in|which|and (?:your )?(?:cover(?:ing)? letter|cv|resume|profile|interview|answers)|\S+ly) (?:\S+ ){0,8})?$| (?:the|your) (?:\S+ )?(?:outcome|result) (?:\S+ ){0,6}$| yours $`)
+	reApplied   = regexp.MustCompile(` you (?:(?:have|had|were|been|also|\S+ly) ){0,3}(?:applied|interviewed|performed|shortlisted|considered|attended|came|did|made (?:it|an? (?:\S+ ){0,2}(?:impression|application|start|case|effort))|reached|scored|impressed|showed|presented) `)
+	reLongAgo   = regexp.MustCompile(` (?:in 20\d\d|last (?:time|year)|previously|before (?:and|but)|(?:years?|months?|time) ago|earlier this year) `)
 	reThisTime  = regexp.MustCompile(`^(?:on this occasion|this time|in this instance) `)
 	// "I am emailing to let you know" is the letter itself, no call in vain.
 	reWritingNow = regexp.MustCompile(` (?:am|are|m|re) (?:e ?mailing|contacting|calling|phoning)(?: you)? `)
 	// reNewChance, in the mail of a weak refusal (see refusedWeak): something can be done again, or there is a new job.
-	reNewChance   = regexp.MustCompile(` please try (?:\S+ \S+ )?again (?:later )?$| (?:choose|pick|select) another | system error | (?:register|log in|sign in|book) again | reset your | we have a new (?:\S+ )?(?:role|vacancy|position|opening|job) | we are (?:hiring|recruiting) again `)
+	reNewChance   = regexp.MustCompile(` please try (?:\S+ \S+ )?again (?:later )?$| (?:choose|pick|select) (?:another|a new|a different) | send (?:it|them) again | system error | (?:register|log in|sign in|book) again | reset your | we have a new (?:\S+ )?(?:role|vacancy|position|opening|job) | we are (?:hiring|recruiting) again `)
 	reApplication = regexp.MustCompile(` (?:your|the|this) (?:\S+ )?applications? `)
 	reTried       = regexp.MustCompile(` (?:tried|trying|attempt\S*|called|calling|phoned) `)
 	reTryingYou   = regexp.MustCompile(` (?:attempt\S*|efforts?|calls?) (?:\S+ ){0,3}to (?:\S+|get \S+ of|speak (?:to|with)) you $`)
@@ -727,12 +727,19 @@ var (
 	reInDoing     = regexp.MustCompile(`^in (?:(?:confirm|upload|logg?|submitt?|contact|book|call|complet)ing |reaching (?:you|your|(?:\S+ ){0,2}referees?) )`)
 	reNotTheirs   = regexp.MustCompile(` (?:calls?|attempts?|upload\S*|submission|payment|link|request|transfer|login|booking|registration|recording|reschedul\S*|update|import|conversion|activation|invitation|reminder|reset|scheduling|check in|confirmation|reservation|verification|sign (?:in|up)|order|delivery) (?:to (?:\S+ ){1,5})?$`)
 	reOtherClause = regexp.MustCompile(` (?:but|because) (?:the|our|my|a|an|this) (?:\S+ )*$| (?:as|and) (?:our|we|i|my) (?:\S+ )*$`)
-	reForJob      = regexp.MustCompile(`^ (?:for|to|as|in|at|with) `)
-	reTriedBefore = regexp.MustCompile(` (?:attempts?|upload|submission|transfer|payment|calls?) (?:\S+ ){0,5}?(?:of|about|regarding|for|with|to)$| (?:submitt|upload|complet|send|process|sav)ing$| to (?:submit|upload|complete|send|process|save)$`)
+	reGetting     = regexp.MustCompile(`^in (?:obtaining|securing|getting|gaining|winning|landing) `)
+	// The words straight after "your interview" say whether something else failed: a booking, a camera test.
+	reOfInterview = regexp.MustCompile(` your (?:\S+ ){0,2}(?:interview|assessment) ((?:\S+ )*)$`)
+	reItsDetails  = regexp.MustCompile(` (?:for|on|with|from|as|in|at|to|of|which|that|you) .*$`)
+	reItsThing    = regexp.MustCompile(` (?:(?:connection|camera|sound|audio|video|system|browser) (?:test|check)|\S+ claim|refund|sync\S*|video|appointment) $`)
+	// reNoInvitation: a sentence that mentions an offer or an interview, but not for the reader now.
+	reNoInvitation = regexp.MustCompile(` (?:can|could) only | only (?:\S+ )?(?:candidates|applicants|those|people) | (?:we|i) (?:may|might) `)
+	reForJob       = regexp.MustCompile(`^ (?:for|to|as|in|at|with) `)
+	reTriedBefore  = regexp.MustCompile(` (?:attempts?|upload|submission|transfer|payment|calls?) (?:\S+ ){0,5}?(?:of|about|regarding|for|with|to)$| (?:submitt|upload|complet|send|process|sav)ing$| to (?:submit|upload|complete|send|process|save)$`)
 	// reWhenSo: general terms, not the news.
 	reWhenSo = regexp.MustCompile(` (?:in the event|in (?:the )?case|unless|means?|why|assume|(?:not|t) (?:\S+ )?(?:contacted|heard|hear)|(?:hear|heard|receive|received) nothing|(?:no|receive no) (?:reply|response|answer|contact|communication)|(?:if|where|should) (?:you|we) (?:\S+ ){0,2}(?:not|t) (?:\S+ ){0,2}?(?:invited|shortlisted|contact|in touch|get|got|receive|reply|respond|write|call|called)) | where $`)
 	// The same in Turkish: "30 gün içinde dönüş yapılmazsa ...", "dönüş yapılmayan başvurular".
-	reWhenSoTR  = regexp.MustCompile(` (?:(?:donus|haber|yanit|cevap|bilgi|iletisim\S*) (?:\S+ ){0,3}?|(?:size|sizi|sizinle|tarafiniza) (?:\S+ )?(?:ulas|ara|don|gec|yaz))\S*(?:m[ae]z(?:s[ae]k?|s[ae]niz)|m[ae]m[iu]ss[ae]|m[ae]y[ae]n (?:basvuru|aday)\S*|m[ae]d[iu]g\S* (?:basvuru|aday)\S*) `)
+	reWhenSoTR  = regexp.MustCompile(` (?:(?:donus|haber|yanit|cevap|bilgi|iletisim\S*) (?:\S+ ){0,3}?|(?:size|sizi|sizinle|tarafiniza) (?:\S+ )?(?:ulas|ara|don|gec|yaz))\S*(?:m[ae]z(?:s[ae]k?|s[ae]niz)|m[ae]m[iu]ss[ae]|m[ae]y[ae]n (?:basvurular|aday)\S*|m[ae]d[iu]g\S* (?:basvurular|aday)\S*) `)
 	reClauseEnd = regexp.MustCompile(` (?:but|however|so (?:i|we)) `)
 	// An earlier refusal, named in a mail about something new. "In the last round" is a
 	// stage of this one.
@@ -1143,6 +1150,15 @@ const (
 	refusedDirect // "your application was unsuccessful", without words between
 )
 
+// notTheInterview: something else than the candidacy failed, such as a booking.
+func notTheInterview(before string) bool {
+	if m := reOfInterview.FindStringSubmatch(before); m != nil {
+		head := reItsDetails.ReplaceAllString(" "+m[1], " ") // "booking", without "for Monday at 10:00"
+		return reNotTheirs.MatchString(head) || reItsThing.MatchString(head)
+	}
+	return reNotTheirs.MatchString(before)
+}
+
 // inVain: a call, a mail or an upload is what did not work.
 func inVain(s string) bool { return reInVain.MatchString(reWritingNow.ReplaceAllString(s, " ")) }
 
@@ -1169,7 +1185,7 @@ func unsuccessful(before, verb, after string) (kind, from int) {
 	case last == "i" || last == "we" || last == "who":
 		return notRefused, 0
 	case last == "but" || last == "and" || last == "which" || last == "that" || last == "however": // the subject stands before
-		if len(app) == 0 && (last == "and" || last == "but") && (!reLongAgo.MatchString(before) || reThisTime.MatchString(after)) && !reInDoingIt.MatchString(after) && !reTried.MatchString(before) {
+		if len(app) == 0 && (last == "and" || last == "but") && (!reLongAgo.MatchString(before) || reThisTime.MatchString(after)) && (!reInDoingIt.MatchString(after) || reGetting.MatchString(after)) && !reTried.MatchString(before) {
 			if app = reApplied.FindAllStringIndex(before, -1); len(app) > 0 { // "you interviewed well but were"
 				kind = refusedWeak
 			}
@@ -1191,12 +1207,12 @@ func unsuccessful(before, verb, after string) (kind, from int) {
 		if strings.TrimSpace(rest) == "" { // "your" tells the reader from other candidates
 			kind, from = refusedDirect, at[0]+1+strings.Index(before[at[0]+1:], " ")
 		}
-	case reNotTheirs.MatchString(before) || reOtherClause.MatchString(before) || !strings.Contains(verb, " been ") && !strings.HasPrefix(verb, "been ") && !reCandidacy.MatchString(before):
+	case notTheInterview(before) || reOtherClause.MatchString(before) || !strings.Contains(verb, " been ") && !strings.HasPrefix(verb, "been ") && !reCandidacy.MatchString(before):
 		return notRefused, 0
 	default:
 		kind = refusedWeak
 	}
-	if last != "you" && reEarlierOne.MatchString(before) || reLastTime.MatchString(before) || reBackThen.MatchString(after) && !reThisStage.MatchString(after) || reSurvey.MatchString(before) {
+	if (last != "you" || !reThisTime.MatchString(after)) && reEarlierOne.MatchString(before) || reLastTime.MatchString(before) || reBackThen.MatchString(after) && !reThisStage.MatchString(after) || reSurvey.MatchString(before) {
 		return notRefused, 0
 	}
 	clause := before[:start+1]
@@ -1247,7 +1263,16 @@ func signalText(s string) (sig signals) {
 		newChance = newChance || reNewChance.MatchString(n)
 		if weak && !reGivesNow.MatchString(n) {
 			weakNo = true // its own words ("your interview was") invite to nothing
-			continue
+			at := reUnsuccessful.FindAllStringIndex(n, -1)
+			rest := n[at[len(at)-1][1]-1:]
+			loc := reContrast.FindStringIndex(rest) // "..., but you are invited to"
+			if loc == nil {
+				continue
+			}
+			n = rest[loc[1]-1:]
+			if w = strings.Fields(n); len(w) == 0 || !interviewSignal(n) && !offerSignal(n, " ") {
+				continue
+			}
 		}
 		negated, passedOver = negated || decided, passedOver || passed
 		sig.jobGone = sig.jobGone || passed && reJobGone.MatchString(n)
@@ -1320,7 +1345,7 @@ func signalText(s string) (sig signals) {
 		}
 		kept = append(kept, n[1:])
 	}
-	if weakNo && !newChance && !inText && !sig.meets && !firm && !invites(kept) {
+	if weakNo && !newChance && !sig.meets && !firm && !invites(kept) {
 		negated = true
 	}
 	sig.clash = passedOver && !firm && !negated && (sig.meets || stillOpen)
@@ -1355,7 +1380,10 @@ func signalText(s string) (sig signals) {
 
 // invites reports an invitation or an offer in the text (not the subject) of a mail.
 func invites(kept []string) bool {
-	return len(kept) > 2 && slices.ContainsFunc(kept[2:], func(n string) bool { return givesNow(" "+n, false) })
+	return len(kept) > 2 && slices.ContainsFunc(kept[2:], func(n string) bool {
+		n = " " + n
+		return givesNow(n, false) && !reNoInvitation.MatchString(n) && (interviewSignal(n) || strings.Contains(n, " you") || !strings.Contains(n, " offer"))
+	})
 }
 
 // givesNow reports a sentence that makes an offer or an invitation, not one

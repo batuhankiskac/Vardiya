@@ -179,6 +179,7 @@ export default {
     mergeTitle: "Bu kopyayı bu ilanla birleştir: kopya listeden kalkar, bağlantısı bu ilanda görünür",
     hide: "Gizle",
     hideTitle: "Bu kopyayı gizle",
+    confirmHide: "\"{title}\" ilanının durumu \"{state}\". Gizlersen başvurularından çıkar. \"Gizli\" filtresiyle yeniden bulabilirsin.",
     merged: "Bu ilanla birleştirilenler",
     unmerge: "Ayır",
   },

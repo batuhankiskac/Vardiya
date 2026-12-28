@@ -276,7 +276,11 @@ func (m *Manager) ClearRoute(ctx context.Context, class string) error {
 	if !ValidClass(class) {
 		return fmt.Errorf("unknown task class %q", class)
 	}
-	return m.config.SetSetting(ctx, model.SettingRoutingKey(class), "")
+	err := m.config.SetSetting(ctx, model.SettingRoutingKey(class), "")
+	m.mu.Lock()
+	m.gen++
+	m.mu.Unlock()
+	return err
 }
 
 // CacheKey is sha256(task|prompt_version|provider|model|input), hex.

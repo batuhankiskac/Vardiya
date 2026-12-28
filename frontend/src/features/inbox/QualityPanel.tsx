@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, EyeOff, GitMerge, Undo2 } from "lucide-react";
 import { JobService, QualityService, model, type DuplicateInfo } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { errText } from "../../lib/errors";
-import { label, sourceLabels } from "../../lib/labels";
+import { confirmAction } from "../../lib/confirm";
+import { label, sourceLabels, stateLabels } from "../../lib/labels";
+import { useFocusBack } from "../../lib/useFocusBack";
 import { flagMeta } from "./FlagBadges";
 import { openExternal } from "../../lib/openExternal";
 import { useT } from "../../i18n";
@@ -27,7 +29,9 @@ export function QualityPanel({ job, onChanged }: Props) {
   const [info, setInfo] = useState<DuplicateInfo | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [version, setVersion] = useState(0);
+  const shown = useRef(job.id);
+  shown.current = job.id;
+  useFocusBack(busy);
 
   useEffect(() => {
     let alive = true;
@@ -37,18 +41,27 @@ export function QualityPanel({ job, onChanged }: Props) {
     return () => {
       alive = false;
     };
-  }, [job.id, isDup, (job.postings ?? []).length, version]);
+  }, [job.id, isDup, (job.postings ?? []).length]);
 
   const act = (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError("");
+    const id = job.id;
     fn()
       .then(() => {
-        setVersion((v) => v + 1);
         onChanged();
+        // Read before the buttons are enabled again: the row of this one may be gone.
+        return QualityService.Duplicates(id).then((d) => shown.current === id && setInfo(d));
       })
       .catch((e) => setError(errText(e)))
       .finally(() => setBusy(false));
+  };
+
+  // The list does not show it otherwise: a copy can be an application with notes and dates.
+  const hide = async (o: NonNullable<DuplicateInfo["others"]>[number]) => {
+    const plain = !o.userState || o.userState === model.UserState.StateNew || o.userState === model.UserState.StateSaved;
+    if (!plain && !(await confirmAction(t("inbox.quality.confirmHide", { title: o.title, state: label(stateLabels, o.userState) }), t("inbox.quality.hide")))) return;
+    act(() => JobService.SetUserState(o.id, model.UserState.StateHidden).then(() => QualityService.Rescan()));
   };
 
   const others = (info?.others ?? []).filter((o) => o.userState !== model.UserState.StateHidden);
@@ -80,12 +93,13 @@ export function QualityPanel({ job, onChanged }: Props) {
                   {o.title}
                 </button>
                 <span className="text-subtle">{o.company}</span>
+                {o.userState && o.userState !== model.UserState.StateNew && <Badge tone="accent">{label(stateLabels, o.userState)}</Badge>}
                 <span className="ml-auto flex gap-1">
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => act(() => QualityService.Merge(o.id, job.id))} title={t("inbox.quality.mergeTitle")}>
                     <GitMerge size={12} />
                     {t("inbox.quality.merge")}
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => JobService.SetUserState(o.id, model.UserState.StateHidden).then(() => QualityService.Rescan()))} title={t("inbox.quality.hideTitle")}>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => hide(o)} title={t("inbox.quality.hideTitle")}>
                     <EyeOff size={12} />
                     {t("inbox.quality.hide")}
                   </Button>

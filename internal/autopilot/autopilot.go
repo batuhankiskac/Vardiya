@@ -96,6 +96,7 @@ type Runner struct {
 type pause struct {
 	until    time.Time
 	failures int
+	revision int // of the provider settings; a change there ends the pause
 }
 
 // readFailure: first is r.read at the last failure, count the failures with an
@@ -531,7 +532,7 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 			return err
 		}
 	}
-	r.noteProvider(ClassExtract, answered > 0, failed)
+	r.noteProvider(ClassExtract, r.revision(), answered > 0, failed)
 	return nil
 }
 
@@ -584,9 +585,17 @@ func (r *Runner) givenUp(id int64) bool {
 	return f.count >= maxRerankAttempts
 }
 
+// revision changes with every change of a provider, a key or a route.
+func (r *Runner) revision() int {
+	if m, ok := r.Match.(interface{ Revision() int }); ok {
+		return m.Revision()
+	}
+	return 0
+}
+
 // noteProvider ends the pause after an answer and starts a longer one after a
-// provider failure.
-func (r *Runner) noteProvider(class string, answered, failed bool) {
+// provider failure. revision is that of the settings the calls were made with.
+func (r *Runner) noteProvider(class string, revision int, answered, failed bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.pauses == nil {
@@ -596,16 +605,23 @@ func (r *Runner) noteProvider(class string, answered, failed bool) {
 	case answered:
 		delete(r.pauses, class)
 	case failed:
-		r.pauses[class] = pause{r.Now().Add(min(minProviderPause<<min(p.failures, 10), maxProviderPause)), p.failures + 1}
+		if p.revision != revision {
+			p.failures = 0
+		}
+		r.pauses[class] = pause{r.Now().Add(min(minProviderPause<<min(p.failures, 10), maxProviderPause)), p.failures + 1, revision}
 	}
 }
 
 // providerPause returns the end of the current pause of a class (zero = none)
 // and how often in a row its provider has failed.
 func (r *Runner) providerPause(class string) (until time.Time, failures int) {
+	now := r.revision()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p := r.pauses[class]
+	if p.revision != now { // the user put something right in Settings
+		p = pause{}
+	}
 	if until = p.until; until.Before(r.stoppedUntil) {
 		until = r.stoppedUntil
 	}
@@ -825,9 +841,10 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 	for i := range batch {
 		batch[i] = elig[i].id
 	}
+	rev := r.revision()
 	mres, merr := r.Match.RunExclusive(ctx, match.RunRequest{IDs: batch, Limit: len(batch)})
 	spent := mres.Ranked + mres.Failed - mres.Unjudged // a refused call costs nothing
-	r.noteProvider(ClassRerank, mres.Ranked > 0, mres.Aborted || mres.Unjudged > 0)
+	r.noteProvider(ClassRerank, rev, mres.Ranked > 0, mres.Aborted || mres.Unjudged > 0)
 	if errors.Is(merr, context.Canceled) {
 		// Quitting leaves the open reranks in the queue; the next start runs them.
 		for _, id := range batch {

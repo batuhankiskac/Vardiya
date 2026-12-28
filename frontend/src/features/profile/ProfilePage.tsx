@@ -318,6 +318,21 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     if (!draft || busy) return;
     if (loadError && !yamlCheck?.ok) return;
     setBusy(true);
+    // Another profile was made active elsewhere: this form belongs to the one it was read from.
+    const open = (await ProfileService.Variants().catch(() => null))?.find((v) => v.active)?.slug;
+    if (open && activeSlug && open !== activeSlug) {
+      const name = (slug: string) => (slug === "main" ? mainLabel : slug);
+      if (!(await confirmAction(t("profile.page.confirmOtherVariant", { form: name(activeSlug), open: name(open) }), t("profile.page.overwrite")))) {
+        setBusy(false);
+        return;
+      }
+      const failed = await ProfileService.SetActiveVariant(activeSlug).then(() => "", errText);
+      if (failed) {
+        setMsg(failed);
+        setBusy(false);
+        return;
+      }
+    }
     // The file may have been edited elsewhere while the form had unsaved edits.
     const now = await ProfileService.Get().catch(() => null);
     if (now && (now.yaml ?? "") !== loadedYaml.current && !(await confirmAction(t("profile.page.confirmOverwrite"), t("profile.page.overwrite")))) {

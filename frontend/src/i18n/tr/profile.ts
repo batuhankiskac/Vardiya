@@ -244,6 +244,7 @@ export default {
     saved: "Kaydedildi. Eşleşme sonuçları gerekirse eski sayılır: Gelen Kutusu'ndan yeniden eşleştir.",
     confirmRevert: "Kaydedilmemiş değişiklikler var. Geri alırsan yazdıkların kaybolur. Devam edilsin mi?",
     confirmExample: "Kaydedilmemiş değişiklikler var. Örneği yüklersen yazdıkların kaybolur. Devam edilsin mi?",
+    confirmOtherVariant: "Bu form \"{form}\" profilini gösteriyor ama başka bir yerde \"{open}\" etkin yapıldı. Kaydedersen \"{form}\" profiline yazılır ve o yeniden etkin olur.",
     confirmOverwrite: "Profil dosyası, bu form açıldıktan sonra başka bir yerde değişti. Kaydedersen oradaki değişiklikler kaybolur. Dosyadaki hâli görmek için vazgeçip \"Geri al\" düğmesine bas.",
     overwrite: "Yine de kaydet",
     confirmSwitch: "Kaydedilmemiş değişiklikler var. Varyantı değiştirirsen bunlar kaybolur. Devam edilsin mi?",

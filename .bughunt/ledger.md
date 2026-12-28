@@ -1170,6 +1170,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 93 | review of the round-92 diff; fetch while a job or package is open, tracker, numbers, sources, restore, mail to state, settings, wizard in Turkish | 12 | 12 | 0 | 2 high, 4 medium, 3 low from A (6 regressions), 1 medium, 2 low from B | 2 reviewers |
 | 94 | review of the round-93 diff; autopilot, restore, old databases, CV files, packages to PDF, 5,000 jobs, wizard, layout, keyboard | 10 | 10 | 0 | 3 high, 3 medium from A (3 regressions), 1 medium, 3 low from B | 2 reviewers |
 | 95 | review of the round-94 diff; second CV over an edited profile, profile screen, inbox filters and views, interview preparation, providers, adding by link | 14 | 14 | 0 | 3 high, 4 medium from A (all regressions), 3 medium, 4 low from B | 2 reviewers |
+| 96 | review of the round-95 diff; merged copies, hand-set fields, mail files, two windows, autopilot with failing providers, learning plans, views, keyboard | 14 | 14 | 0 | 3 high, 4 medium from A (regressions), 3 medium, 4 low from B | 2 reviewers; last round, stopped by the user |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1251,6 +1252,15 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 96, fixed (tests: `zz_bughunt_r96a/b/c_test.go`, `round96b.spec.ts`):
+- R96A-1 only a sentence that gives the reader something outweighs a weak refusal, not a mention ("could only offer the position to one", "we may invite you", "all offers have been sent"; `reNoInvitation`). R96A-2 "your previous application ... you were unsuccessful" is the earlier one unless "on this occasion" follows; the part behind "but" of a weak refusal is read. R96A-3 the words straight after "your interview" say whether a booking or an upload failed (`notTheInterview`). R96A-5 more common refusals.
+- R96A-4 a postcode or "40h" beside a town is dropped, not the town.
+- R96A-6 names do not count for the language of the bullets. R96A-7 a retitled job of the profile stands for one job of the CV.
+- R96B-1 a copy shows its state, and hiding one that is an application asks. R96B-2 a change of provider, key, model or route ends the autopilot's pause (`Revision`; `ClearRoute` raises it). R96B-3 the card says that no provider is chosen for scoring.
+- R96B-4 saving a form of a profile that is no longer the active one asks and saves into that profile. R96B-5 mail import names jobs by title. R96B-6 focus kept in learning plans and in merge/unmerge. R96B-7 dialog header grows with a long title.
+- OPEN, low: "i" with a combining dot (NFD "İ" lower-cased) shifts the capital check; short bullets that differ in one word start unticked; "your application upload for the ... role was unsuccessful" and a Turkish mail with an earlier refusal beside an invitation read as refusals; the card gives the general text for "model does not exist" and "insufficient balance".
+- Not tested: a merge or removal while the package or interview dialog is open on screen, reply mails over a real IMAP server, the wizard's second run, macOS, Windows, Firefox, a real keychain.
 
 Round 95, fixed (tests: `zz_bughunt_r95a/b/c_test.go`, `round95b.spec.ts`):
 - R95A-1, -2, -4, -5 "unsuccessful" said of something near the application ("it", "your interview", "you applied and were") is now weak evidence (`refusedWeak`): it counts only when the mail neither invites, offers, asks to try again nor names a new job (`invites`, `reNewChance`). Nouns of other things (booking, upload) count only directly at the verb, not in a job title (`reForJob`); "I am emailing to let you know" is no call in vain (`reWritingNow`). More words for receipts with general terms.

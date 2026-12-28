@@ -149,7 +149,7 @@ export function EmailImportDialog({ open, onClose, onAdded }: Props) {
   return (
     <Dialog open={open} title={t("inbox.email.title")} onClose={dismiss} className="w-[760px]">
       {result ? (
-        <ResultView result={result} onDone={close} />
+        <ResultView result={result} candidates={candidates} onDone={close} />
       ) : (
         <div className="space-y-3">
           <Tabs
@@ -463,8 +463,12 @@ function Field({ label: text, children }: { label: string; children: React.React
   );
 }
 
-function ResultView({ result, onDone }: { result: EmailAddSummary; onDone: () => void }) {
+function ResultView({ result, candidates, onDone }: { result: EmailAddSummary; candidates: NonNullable<EmailPreview["candidates"]>; onDone: () => void }) {
   const t = useT();
+  const name = (key: string) => {
+    const c = candidates.find((x) => x.key === key);
+    return [c?.title, c?.company].filter(Boolean).join(", ") || key;
+  };
   const problems = (result.items ?? []).filter((i) => i.error || i.warning);
   return (
     <div className="space-y-3 text-[13px]">
@@ -477,7 +481,7 @@ function ResultView({ result, onDone }: { result: EmailAddSummary; onDone: () =>
         <ul className="selectable scroll-thin max-h-[160px] space-y-1 overflow-auto text-[12px] text-muted">
           {problems.map((i) => (
             <li key={i.key} className={i.error ? "text-risk" : "text-warning"}>
-              {i.key}: {i.error || i.warning}
+              {name(i.key)}: {i.error || i.warning}
             </li>
           ))}
         </ul>

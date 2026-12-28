@@ -48,9 +48,9 @@ export function Dialog({ open, title, onClose, children, className }: DialogProp
         className={cn("anim-pop w-[520px] max-w-[92vw] rounded-lg border border-grid bg-sheet shadow-pop focus-visible:outline-none", className)}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex h-11 items-center justify-between border-b border-grid pr-2 pl-4">
-          <h2 className="text-[15px] font-bold">{title}</h2>
-          <button type="button" onClick={onClose} className="flex h-7 w-7 cursor-default items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink" aria-label={t("common.close")}>
+        <div className="flex min-h-11 items-center justify-between gap-2 border-b border-grid py-1.5 pr-2 pl-4">
+          <h2 className="min-w-0 text-[15px] font-bold break-words">{title}</h2>
+          <button type="button" onClick={onClose} className="flex h-7 w-7 shrink-0 cursor-default items-center justify-center rounded-sm text-muted hover:bg-hover hover:text-ink" aria-label={t("common.close")}>
             <X size={15} />
           </button>
         </div>

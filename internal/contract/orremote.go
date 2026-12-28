@@ -24,6 +24,11 @@ var (
 		`|eu|emea|europe\w*|avrupa|global|worldwide|anywhere|international|dach|apac|latam|americas?|north america|south america|utc|gmt|cet|cest|est|edt|pst|pdt|cst|mst|bst|time ?zones?)\b`)
 )
 
+// reNumber finds the words with a digit, and a unit behind one.
+var reNumber = regexp.MustCompile(`\S*\d\S*(?: (?:h|hours?|days?|std|stunden|tage?|saat|gun|per|pro|week|woche|hafta))*`)
+
+var shortTowns = []string{"sf", "ny", "la", "of"}
+
 // townOrRemote keeps the answers: the inbox asks for every remote job several times, and
 // there are few different texts.
 var townOrRemote = struct {
@@ -57,7 +62,8 @@ func readTownOrRemote(location string) bool {
 	}
 	return slices.ContainsFunc(rePlaceSep.Split(f, -1), func(s string) bool {
 		k := textnorm.Key(reNoTown.ReplaceAllString(textnorm.Key(s), " "))
-		if len(strings.ReplaceAll(k, " ", "")) < 3 || strings.ContainsAny(k, "0123456789") { // "DE", "U.S.", "100%"
+		k = textnorm.Key(reNumber.ReplaceAllString(k, " "))                             // a postcode, "40h", "3 Tage", "100%"
+		if len(strings.ReplaceAll(k, " ", "")) < 3 && !slices.Contains(shortTowns, k) { // "DE", "U.S."
 			return false
 		}
 		return len(PartsOf(k)) > 0 || WholeCountry(k, "") == "" && CountryNamed(k) == "" && !slices.Contains(model.Nationwide, k)
