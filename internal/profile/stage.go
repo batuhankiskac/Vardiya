@@ -2,6 +2,8 @@ package profile
 
 import (
 	"github.com/batuhankiskac/vardiya/internal/contract"
+	"github.com/batuhankiskac/vardiya/internal/roles"
+	"slices"
 	"time"
 )
 
@@ -69,11 +71,33 @@ func (p *Profile) StudentMode(now time.Time) bool {
 	return s == StageStudent || s == StageNewGrad
 }
 
+// WantedEmployment returns the employment types the user wants, nil for any. A value the app
+// does not know, written into the file by hand, says nothing and must exclude nothing.
+func (pr Preferences) WantedEmployment() []string {
+	if slices.ContainsFunc(pr.EmploymentTypes, func(t string) bool { return !empTypes[t] }) {
+		return nil
+	}
+	return pr.EmploymentTypes
+}
+
+// WantedRoles is WantedEmployment for the role categories; the legacy "business" of
+// profiles saved before v0.8 is spelled out.
+func (pr Preferences) WantedRoles() []string {
+	want := roles.ExpandLegacy(pr.RoleCategories)
+	if slices.ContainsFunc(want, func(c string) bool { return !roles.Valid(c) }) {
+		return nil
+	}
+	return want
+}
+
 // WantedSeniority returns the seniority levels the user wants: the explicit
 // list, else a default per career stage. Matching treats a posting whose
 // seniority is unknown as wanted ("unknown never excludes").
 func (p *Profile) WantedSeniority(now time.Time) []string {
 	if p != nil && len(p.Preferences.SeniorityLevels) > 0 {
+		if slices.ContainsFunc(p.Preferences.SeniorityLevels, func(l string) bool { return !slices.Contains(contract.SeniorityLevels, l) }) {
+			return contract.SeniorityLevels // a word written by hand may mean any of them
+		}
 		return p.Preferences.SeniorityLevels
 	}
 	switch p.Stage(now) {

@@ -187,6 +187,45 @@ const otherCodes = `cad|aud|nzd|pln|inr|ngn|cop|brl|chf|sek|nok|dkk|jpy|cny|mxn|
 
 const isoOther = `AED|AFN|AMD|AZN|BAM|BDT|BHD|BOB|BYN|CLP|CRC|DOP|DZD|ETB|GEL|GHS|GTQ|HKD|IQD|IRR|ISK|JOD|KES|KGS|KWD|KZT|LBP|LKR|LYD|MAD|MDL|MKD|MMK|MYR|NPR|OMR|PAB|PEN|PKR|PYG|QAR|RSD|RUB|SAR|SYP|THB|TJS|TMT|TND|TWD|TZS|UGX|UYU|UZS|VND|XAF|XOF`
 
+var (
+	// rePart: "asgari ücretin %30'u", "yarısı", "1/3'ü"; reOfThat: "yarım asgari ücret".
+	rePart   = regexp.MustCompile(`asgari ucret\w*\s+(?:(?:net|brut|en az|en fazla|yaklasik)\s+)?(?:(?:yuzde\s+|%\s?)(\d{1,3}(?:[.,]\d+)?)\s?['’]?\s?s?[iu]\w*|(\d)\s?/\s?(\d)|(yari(?:si|m))|\w+t[ea]\s+(?:bir|iki|uc|dor)\w*)`)
+	reOfThat = regexp.MustCompile(`(?:(\d)\s?/\s?(\d)|\b(yarim|yari))\s+(?:net\s+)?asgari ucret`)
+	reMore   = regexp.MustCompile(`^\W*(?:kadar\s+|oraninda\s+)?(?:fazla|ust|uzeri|zam|art)`)
+)
+
+// partOf reads a share of the minimum wage. 0 is one it cannot read; partly is false when
+// the text names none.
+func partOf(f string) (factor float64, partly bool) {
+	num, over, half := "", "", ""
+	if m := rePart.FindStringSubmatchIndex(f); m != nil && !reMore.MatchString(f[m[1]:]) {
+		at := func(i int) string {
+			if m[2*i] < 0 {
+				return ""
+			}
+			return f[m[2*i]:m[2*i+1]]
+		}
+		if pct := at(1); pct != "" {
+			v, _ := parseNum(pct)
+			return v / 100, true
+		}
+		num, over, half = at(2), at(3), at(4)
+	} else if m := reOfThat.FindStringSubmatch(f); m != nil {
+		num, over, half = m[1], m[2], m[3]
+	} else {
+		return 1, false
+	}
+	if half != "" {
+		return .5, true
+	}
+	a, _ := parseNum(num)
+	b, _ := parseNum(over)
+	if b == 0 || a > b {
+		return 0, true
+	}
+	return a / b, true
+}
+
 // maxText bounds what Parse reads: its cost grows with the square of the length.
 const maxText = 2000
 
@@ -221,8 +260,13 @@ func Parse(text string) (Result, bool) {
 	// carries no explicit currency amount of its own.
 	extra, plus := asgariPlus(f)
 	if reAsgari.MatchString(f) && (!hasCur || plus && cur == TRY) {
-		factor := 1.0
-		if m := reKat.FindStringSubmatch(f); m != nil {
+		factor, partly := partOf(f)
+		if partly && factor == 0 {
+			return Result{}, false
+		}
+		if partly {
+			// "%30'u": a share of it, as for interns
+		} else if m := reKat.FindStringSubmatch(f); m != nil {
 			if v, ok := parseNum(m[1]); ok && v > 0 && v <= 10 {
 				factor = v
 			}

@@ -219,17 +219,13 @@ func (s *ApplyService) SavePDF(ctx context.Context, jobID int64) (string, error)
 	if app == nil {
 		return "", i18n.NewError("svc.theAppIsNotReady")
 	}
-	pdf, _, a, err := s.eng.RenderPDF(ctx, jobID)
-	if err != nil {
-		return "", err
-	}
-	p, err := s.file.Load()
+	pdf, cv, a, err := s.eng.RenderPDF(ctx, jobID)
 	if err != nil {
 		return "", err
 	}
 	dest, err := app.Dialog.SaveFile().
 		SetMessage(i18n.L("svc.savePDF")).
-		SetFilename(apply.PDFFileName(p.Basics.Name, a.Lang)).
+		SetFilename(apply.PDFFileName(cv.Name, a.Lang)).
 		AddFilter("PDF", "*.pdf").
 		CanCreateDirectories(true).
 		PromptForSingleSelection()

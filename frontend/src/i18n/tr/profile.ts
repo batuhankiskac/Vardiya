@@ -276,7 +276,7 @@ export default {
     strengthened: "Güçlendirilen maddeler yeni olgu olarak eklendi; cevapların kanıt olarak saklandı.",
     imported: "İçe aktarım uygulandı ve kaydedildi.",
     variantDialog: "Yeni profil varyantı",
-    variantIntro: "Aktif profilin ({name}) kopyası {file} dosyasına yazılır ve yeni varyant aktif edilir. Eşleştirme, başvurular ve içgörüler her zaman aktif varyantı kullanır.",
+    variantIntro: "Aktif profilin ({name}) kopyası {file} dosyasına yazılır ve yeni varyant aktif edilir. Eşleştirme, yeni başvurular ve içgörüler aktif varyantı kullanır; hazır paketler kendi varyantında kalır.",
     fileName: "ad",
     variantName: "Varyant adı",
     variantPlaceholder: "örn. backend, ai, fullstack",

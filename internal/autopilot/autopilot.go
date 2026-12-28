@@ -245,6 +245,9 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 	}
 	// Copies the user merged since they entered the funnel: the kept posting
 	// stands for them. When the merge is undone, discover takes them in again.
+	if err := r.unpaid(ctx, `job_id IN (SELECT job_id FROM job_merges)`, store.QueueDone, store.QueuePending); err != nil {
+		return err
+	}
 	if _, err := r.Store.DB().ExecContext(ctx, `DELETE FROM autopilot_jobs
 		WHERE stage IN ('new','candidate','extracting','ready','ranked') AND (stage <> 'ranked' OR notified_at = '')
 		AND job_id IN (SELECT job_id FROM job_merges)`); err != nil {
@@ -275,9 +278,16 @@ func (r *Runner) run(ctx context.Context, cfg Settings, rep *RunReport) error {
 		if err := r.extract(ctx, cfg, rep); err != nil {
 			rep.Notes = append(rep.Notes, i18n.L("autopilot.note.extractFailed", err.Error()))
 		}
+		// What is set now counts: a run takes minutes.
+		if cfg = LoadSettings(ctx, r.Store); !cfg.Enabled {
+			return stopReading(ctx, r.Store, r.Now())
+		}
 		if err := r.rerank(ctx, cfg, prof, rep); err != nil {
 			return err
 		}
+	}
+	if cfg = LoadSettings(ctx, r.Store); !cfg.Enabled {
+		return nil
 	}
 	return r.notify(ctx, cfg, rep)
 }
@@ -443,6 +453,9 @@ func (r *Runner) cheapFilter(ctx context.Context, prof *profile.Profile, rep *Ru
 // syncExtraction moves "extracting" jobs on according to their extraction
 // status, which the pipeline workers maintain (also across restarts).
 func (r *Runner) syncExtraction(ctx context.Context) error {
+	if err := r.unpaid(ctx, `job_id > 0`, store.QueueDone); err != nil {
+		return err
+	}
 	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.updated_at, j.extraction_status FROM autopilot_jobs a
 		JOIN jobs j ON j.id = a.job_id WHERE a.stage = ?`, StageExtracting)
 	if err != nil {
@@ -504,6 +517,37 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 		}
 	}
 	r.noteProvider(ClassExtract, answered > 0, failed)
+	return nil
+}
+
+// unpaid gives the daily limit back for jobs being read, matching where, that the pipeline
+// dropped without a call, or will: the user hid or merged them while they waited. Only
+// for items the autopilot queued itself; others never counted.
+func (r *Runner) unpaid(ctx context.Context, where string, states ...string) error {
+	for _, state := range states {
+		rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.updated_at FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id
+			JOIN job_queue q ON q.key = '`+store.KindExtract+`:' || a.job_id AND q.kind = '`+store.KindExtract+`'
+			WHERE a.stage = ? AND q.state = ? AND q.priority = ? AND (q.state = '`+store.QueuePending+`' OR j.extraction_status = ? OR j.extracted_at < a.updated_at) AND a.`+where,
+			StageExtracting, state, store.PriorityAutopilot, model.ExtractionNone)
+		if err != nil {
+			return err
+		}
+		var days []string
+		for rows.Next() {
+			var at string
+			if err := rows.Scan(&at); err != nil {
+				rows.Close()
+				return err
+			}
+			days = append(days, at)
+		}
+		rows.Close()
+		for _, at := range days {
+			if t := model.ParseTime(at); !t.IsZero() {
+				_ = r.budget().Release(ctx, Reservation{Class: ClassExtract, Day: DayKey(t.In(r.Now().Location())), Granted: 1}, 1)
+			}
+		}
+	}
 	return nil
 }
 

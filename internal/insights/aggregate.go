@@ -128,12 +128,12 @@ func SelectJobs(rows []store.InsightRow, scope string, prefs *profile.Preference
 // matchesPrefs applies role category, employment type and location. Unknown
 // values never exclude (same rule as the hard filters): an empty or "other"
 // role category passes. Profiles saved before v0.8 may list the legacy
-// "business" category; roles.ExpandLegacy maps it to the office categories.
+// "business" category; WantedRoles maps it to the office categories.
 func matchesPrefs(r store.InsightRow, p profile.Preferences) bool {
-	if want := roles.ExpandLegacy(p.RoleCategories); len(want) > 0 && r.RoleCategory != "" && r.RoleCategory != roles.Other && !contains(want, r.RoleCategory) {
+	if want := p.WantedRoles(); len(want) > 0 && r.RoleCategory != "" && r.RoleCategory != roles.Other && !contains(want, r.RoleCategory) {
 		return false
 	}
-	if len(p.EmploymentTypes) > 0 && r.EmploymentType != "" && r.EmploymentType != string(model.EmploymentUnknown) && !contains(p.EmploymentTypes, r.EmploymentType) {
+	if want := p.WantedEmployment(); len(want) > 0 && r.EmploymentType != "" && r.EmploymentType != string(model.EmploymentUnknown) && !contains(want, r.EmploymentType) {
 		return false
 	}
 	if len(p.Cities) > 0 || p.RemoteOK {

@@ -17,7 +17,9 @@ package autopilot
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
@@ -88,7 +90,39 @@ func SaveSettings(ctx context.Context, st *store.Store, in Settings, now time.Ti
 	if err := st.SetSetting(ctx, SettingKey, string(b)); err != nil {
 		return Settings{}, err
 	}
+	if prev.Enabled && !in.Enabled {
+		if err := stopReading(ctx, st, now); err != nil {
+			return in, err
+		}
+	}
 	return in, nil
+}
+
+// stopReading takes back what the autopilot queued and nobody has begun: the user switched
+// it off, and each reading costs a call. The calls go back to the day they were taken from,
+// the postings to the state they had. A call under way is paid for and ends.
+func stopReading(ctx context.Context, st *store.Store, now time.Time) error {
+	keys, err := st.DropPending(ctx, store.KindExtract, store.PriorityAutopilot)
+	if err != nil {
+		return err
+	}
+	b := &Budget{DB: st.DB(), Now: func() time.Time { return now }}
+	for _, key := range keys {
+		var id int64
+		var at string
+		err := st.DB().QueryRowContext(ctx, `UPDATE autopilot_jobs SET stage = ? WHERE stage = ? AND '`+store.KindExtract+`:' || job_id = ? RETURNING job_id, updated_at`,
+			StageCandidate, StageExtracting, key).Scan(&id, &at)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if t := model.ParseTime(at); !t.IsZero() {
+			_ = b.Release(ctx, Reservation{Class: ClassExtract, Day: DayKey(t.In(now.Location())), Granted: 1}, 1)
+		}
+	}
+	_, err = st.ReleaseQueuedJobs(ctx)
+	return err
 }
 
 // startNow moves the time of switching on to now.

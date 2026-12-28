@@ -381,6 +381,24 @@ func (s *Store) StopItems(ctx context.Context, kind string, keep int) (ids []int
 	return ids, rows.Err()
 }
 
+// DropPending removes the items of a kind and priority that nobody has begun, and returns
+// their keys.
+func (s *Store) DropPending(ctx context.Context, kind string, priority int) (keys []string, err error) {
+	rows, err := s.db.QueryContext(ctx, `DELETE FROM job_queue WHERE state = 'pending' AND kind = ? AND priority = ? RETURNING key`, kind, priority)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return keys, err
+		}
+		keys = append(keys, k)
+	}
+	return keys, rows.Err()
+}
+
 // ItemExists reports whether a queue item is still there.
 func (s *Store) ItemExists(ctx context.Context, id int64) (ok bool, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM job_queue WHERE id = ?)`, id).Scan(&ok)

@@ -289,6 +289,9 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 	if a.Status != StatusApplied && !j.UserState.IsApplied() && e.orphaned(p, j, a) {
 		v.Notices = append(v.Notices, i18n.L("apply.variantDeleted", a.ProfileVariant))
 	}
+	if err := e.unreadable(a.ProfileVariant); err != nil {
+		v.Notices = append(v.Notices, err.Error())
+	}
 	v.Warnings = append(v.Warnings, v.Notices...)
 	if n := toTranslate(p, a.Lang); n > 0 {
 		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L(i18n.KeyLangName(a.Lang))))
@@ -424,6 +427,20 @@ func (e *Engine) profileOf(active *profile.Profile, variant string) (p *profile.
 		return active, false
 	}
 	return p, true
+}
+
+// unreadable is the error of a package whose variant is there but cannot be read, as after
+// a typo made in an editor. Nothing is made for it with the profile that stands in.
+func (e *Engine) unreadable(variant string) error {
+	if e.DataDir == "" || sameVariant(variant, e.variant()) {
+		return nil
+	}
+	name := cmp.Or(variant, profile.DefaultVariant)
+	_, err := profile.File{Path: filepath.Join(e.DataDir, profile.FileName)}.LoadVariant(name)
+	if err == nil || errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return i18n.NewError("apply.variantUnreadable", name)
 }
 
 // orphaned reports a package whose variant was deleted while answers the bank or the profile
@@ -697,6 +714,8 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		return nil, err
 	} else if section == "cv" {
 		p, variant = active, now
+	} else if err := e.unreadable(variant); err != nil {
+		return nil, err
 	} else if _, ok := e.profileOf(active, variant); !ok && section == "answers" {
 		variant = now
 	}
@@ -1015,6 +1034,9 @@ func (e *Engine) RenderPDF(ctx context.Context, jobID int64) ([]byte, typst.CV, 
 	p, _, a, err := e.load(ctx, jobID)
 	if err != nil {
 		return nil, typst.CV{}, a, err
+	}
+	if err := e.unreadable(a.ProfileVariant); err != nil {
+		return nil, typst.CV{}, a, err // it would lack parts
 	}
 	bin, err := e.Binary(ctx)
 	if err != nil {

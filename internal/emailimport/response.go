@@ -422,9 +422,40 @@ func namesPosition(text, title string) bool {
 		regexp.MustCompile(` `+k+` `+positionWords+` | `+positionWords+` (?:of|as) (?:an? )?`+k+` `).MatchString(" "+textnorm.Key(text)+" ")
 }
 
+// reRecalled is an invitation of the past, like reGaveBefore.
+var reRecalled = regexp.MustCompile(reGaveBefore.String() + `| (?:were|was|had been) invited | davet edil(?:mis|di)`)
+
+// reTurns begins the second half of a sentence that reBut parted.
+var reTurns = regexp.MustCompile(`(?i)^(?:but|however|ancak|fakat|ama)\b`)
+
+// akin reports two titles that may mean one position: one holds the other ("Nurse",
+// "Registered Nurse"), or their words differ only in the ending ("Danışmanı", "Danışmanlığı").
+func akin(a, b string) bool {
+	if hasWords(a, b) || hasWords(b, a) {
+		return true
+	}
+	x, y := strings.Fields(textnorm.Key(a)), strings.Fields(textnorm.Key(b))
+	n := min(len(x), len(y))
+	if n == 0 {
+		return false
+	}
+	x, y = x[len(x)-n:], y[len(y)-n:]
+	for i := range x {
+		n := 0
+		for n < min(len(x[i]), len(y[i])) && x[i][n] == y[i][n] {
+			n++
+		}
+		if x[i] != y[i] && (n < 4 || 3*n < 2*max(len(x[i]), len(y[i]))) {
+			return false
+		}
+	}
+	return true
+}
+
 // OutcomeFor returns resp, or the outcome of t where the mail refuses another position and
 // invites for t, or offers it. A refusal counts as that of another position only when it
-// names one; in doubt the mail stays a refusal.
+// names one; in doubt the mail stays a refusal. When it names a title like that of t, or t
+// beside the other, only an invitation made in this mail goes before it.
 func OutcomeFor(resp Response, m Message, t model.ResponseTarget) Response {
 	if resp.Kind != ResponseRejected {
 		return resp
@@ -432,11 +463,15 @@ func OutcomeFor(resp Response, m Message, t model.ResponseTarget) Response {
 	body := reLabel.ReplaceAllString("\n"+messageBody(m), "\n\n$1: ")
 	body = reBut.ReplaceAllString(body, ". $1 ")
 	better, refusals := Response{}, 0
+	near, recalled := false, false // the refusal may be about t; better is a thing of the past
 	for _, part := range reSentenceEnd.Split(body, -1) {
 		one := m
 		one.Subject, one.HTML, one.Text = "", "", strings.TrimSpace(part)
 		r, ok := ClassifyResponse(one)
 		if !ok {
+			if recalled && reTurns.MatchString(one.Text) { // "we invited you, but we chose another candidate"
+				better = Response{}
+			}
 			continue
 		}
 		title, label := r.Title, false
@@ -451,13 +486,16 @@ func OutcomeFor(resp Response, m Message, t model.ResponseTarget) Response {
 				return resp
 			}
 			refusals++
+			near = near || akin(title, BaseTitle(t.Title)) || hasWords(one.Text, BaseTitle(t.Title))
 		case ResponseInterview, ResponseOffer:
 			if exact || len(titledTargets(Response{Text: one.Text}, []model.ResponseTarget{t})) > 0 {
-				better = r
+				if past := reRecalled.MatchString(normWords(one.Text)); better.Kind == "" || !past {
+					better, recalled = r, past
+				}
 			}
 		}
 	}
-	if refusals == 0 || better.Kind == "" {
+	if refusals == 0 || better.Kind == "" || near && recalled {
 		return resp
 	}
 	resp.Kind, resp.Excerpt = better.Kind, better.Excerpt

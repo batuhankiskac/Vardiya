@@ -31,8 +31,53 @@ func Parse(text string) (*Profile, error) {
 		}
 		return nil, yamlError(err)
 	}
+	ownIDs(&p)
 	Normalize(&p)
 	return &p, nil
+}
+
+// ownIDs takes an ID that is there twice from the later one, and Normalize gives a new one:
+// a block copied by hand would put the work at one employer under the other on the CV.
+func ownIDs(p *Profile) {
+	seen := map[string]bool{}
+	own := func(id *string) {
+		if *id = strings.TrimSpace(*id); seen[*id] {
+			*id = ""
+		}
+		seen[*id] = *id != ""
+	}
+	for i := range p.Education {
+		own(&p.Education[i].ID)
+	}
+	for i := range p.Experience {
+		own(&p.Experience[i].ID)
+		for k := range p.Experience[i].Bullets {
+			own(&p.Experience[i].Bullets[k].ID)
+		}
+	}
+	for i := range p.Projects {
+		own(&p.Projects[i].ID)
+		for k := range p.Projects[i].Bullets {
+			own(&p.Projects[i].Bullets[k].ID)
+		}
+	}
+	for i := range p.Skills {
+		for k := range p.Skills[i].Items {
+			own(&p.Skills[i].Items[k].ID)
+		}
+	}
+	for i := range p.Languages {
+		own(&p.Languages[i].ID)
+	}
+	for i := range p.Certifications {
+		own(&p.Certifications[i].ID)
+	}
+	for i := range p.Licences {
+		own(&p.Licences[i].ID)
+	}
+	for i := range p.Answers {
+		own(&p.Answers[i].ID)
+	}
 }
 
 var (
@@ -121,8 +166,23 @@ func (f File) LoadVariant(slug string) (*Profile, error) {
 
 // Save validates, then writes the active variant atomically (temp file +
 // rename), keeping the previous version as <file>.bak next to it. Validation
-// errors are returned and nothing is written.
+// errors are returned and nothing is written. The comments in the file stay.
 func (f File) Save(p *Profile) ([]Issue, error) {
+	old, _ := fsx.ReadFile(f.ActivePath())
+	return f.SaveText(p, string(old))
+}
+
+// Text is p as YAML with the comments of the active file.
+func (f File) Text(p *Profile) (string, error) {
+	text, err := Marshal(p)
+	if old, rerr := fsx.ReadFile(f.ActivePath()); err == nil && rerr == nil {
+		text = keepComments(text, string(old))
+	}
+	return text, err
+}
+
+// SaveText is Save with the comments of written, the text p was read from.
+func (f File) SaveText(p *Profile, written string) ([]Issue, error) {
 	slug, err := f.readActive()
 	if err != nil {
 		return nil, err
@@ -136,6 +196,7 @@ func (f File) Save(p *Profile) ([]Issue, error) {
 	if err != nil {
 		return issues, err
 	}
+	text = keepComments(text, written)
 	path := f.variantPath(slug)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return issues, err

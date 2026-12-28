@@ -188,6 +188,24 @@ func mergedCopies(ctx context.Context, tx *sql.Tx, kept int64) ([]mergedCopy, er
 // moveText gives the text of the copy to a kept job that has none, or only what an alert
 // mail said: the copy is out of sight and out of the search.
 func moveText(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
+	var before, after string
+	if err := tx.QueryRowContext(ctx, `SELECT description_text FROM jobs WHERE id = ?`, intoID).Scan(&before); err != nil {
+		return err
+	}
+	if err := giveText(ctx, tx, dupID, intoID); err != nil {
+		return err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT description_text FROM jobs WHERE id = ?`, intoID).Scan(&after); err != nil {
+		return err
+	}
+	if Rewritten(before, after) {
+		return markRewritten(ctx, tx, intoID)
+	}
+	return nil
+}
+
+// giveText is moveText without a word about what was made from the text before.
+func giveText(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 	var text, html, oldText, oldHTML string
 	if err := tx.QueryRowContext(ctx, `SELECT description_text, description_html FROM jobs WHERE id = ?`, dupID).Scan(&text, &html); err != nil {
 		return err
@@ -200,11 +218,6 @@ func moveText(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = ?, description_html = ? WHERE id = ?`, text, html, intoID); err != nil {
 		return err
-	}
-	if Rewritten(oldText, text) {
-		if err := markRewritten(ctx, tx, intoID); err != nil {
-			return err
-		}
 	}
 	// The text before may be that of another copy, which may leave first: the undo goes
 	// back to the job's own.
@@ -233,6 +246,10 @@ func onlyAlert(text string) bool {
 // takeTextBack undoes moveText while the text is still the given one. The copy may
 // have a newer one since.
 func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given, oldText, oldHTML string) error {
+	var before, after string
+	if err := tx.QueryRowContext(ctx, `SELECT description_text FROM jobs WHERE id = ?`, kept).Scan(&before); err != nil {
+		return err
+	}
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = ?, description_html = ?
 		WHERE id = ? AND description_text = COALESCE(NULLIF(?, ''), (SELECT description_text FROM jobs WHERE id = ?))`, oldText, oldHTML, kept, given, dupID)
 	if err != nil {
@@ -244,11 +261,6 @@ func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given, old
 	if err := indexText(ctx, tx, kept); err != nil {
 		return err
 	}
-	if Rewritten(given, oldText) {
-		if err := markRewritten(ctx, tx, kept); err != nil {
-			return err
-		}
-	}
 	// Another copy that is still merged gives its own; that of a posting goes before that
 	// of an alert mail.
 	copies, err := mergedCopies(ctx, tx, kept)
@@ -256,9 +268,15 @@ func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given, old
 		return err
 	}
 	for _, c := range copies {
-		if err := moveText(ctx, tx, c.id, kept); err != nil {
+		if err := giveText(ctx, tx, c.id, kept); err != nil {
 			return err
 		}
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT description_text FROM jobs WHERE id = ?`, kept).Scan(&after); err != nil {
+		return err
+	}
+	if Rewritten(before, after) {
+		return markRewritten(ctx, tx, kept)
 	}
 	return nil
 }

@@ -25,7 +25,6 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
-	"github.com/batuhankiskac/vardiya/internal/roles"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
@@ -107,7 +106,7 @@ func HardFilters(p *profile.Profile, j model.Job, now time.Time) model.HardFilte
 // directly as a two-value call.
 
 func checkEmployment(p *profile.Profile, j model.Job) (verdict, string) {
-	want := p.Preferences.EmploymentTypes
+	want := p.Preferences.WantedEmployment()
 	if len(want) == 0 {
 		return pass, ""
 	}
@@ -145,8 +144,7 @@ func checkSeniority(p *profile.Profile, j model.Job, now time.Time) (verdict, st
 }
 
 func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
-	// Profiles saved before v0.8 may still list the legacy "business".
-	want := roles.ExpandLegacy(p.Preferences.RoleCategories)
+	want := p.Preferences.WantedRoles()
 	if len(want) == 0 {
 		return pass, ""
 	}
@@ -608,6 +606,10 @@ func SpeaksAt(p *profile.Profile, term string) bool {
 			word = w
 		}
 	}
+	// "English and advanced Excel": the level is that of the other skill.
+	if own := slices.DeleteFunc(slices.Clone(parts), ofOtherSkill); len(own) > 0 && len(own) < len(parts) {
+		parts, f = own, strings.Join(own, ", ")
+	}
 	// "Fluent written and spoken Korean": the level is that of the one language. In
 	// "basic Korean and advanced Excel" each has its own.
 	if len(asks) == 1 && langModes.MatchString(f) && slices.ContainsFunc(parts, func(p string) bool {
@@ -647,6 +649,27 @@ func SpeaksAt(p *profile.Profile, term string) bool {
 }
 
 var langModes = regexp.MustCompile(`\b(?:written|spoken|oral|verbal|reading|writing|speaking|yazili|sozlu|okuma|yazma|konusma)\b`)
+
+// besideLevel are words that say nothing but how well: "at an advanced level", "C1 or above".
+var besideLevel = regexp.MustCompile(`^(?:levels?|seviye\S*|duzey\S*|derece\S*|at|an?|the|in|of|is|be|very|good|high|least|en|az|minimum|min|or|above|higher|better|uzeri\S*|ustu\S*|required|must|gerekli|sart|zorunlu|olarak|skills?|command|proficien\S*|knowledge|cefr|business|both|cok|iyi|bilgi\S*|\d+)$`)
+
+// ofOtherSkill reports a part with a level that names neither a language nor a way of using one.
+func ofOtherSkill(part string) bool {
+	if levelRank(part) == 0 || langModes.MatchString(part) || len(langsIn(part)) > 0 {
+		return false
+	}
+	for _, re := range levelPatterns {
+		part = re.ReplaceAllString(part, " ")
+	}
+	left := false
+	for _, w := range strings.Fields(textnorm.Key(part)) {
+		if _, _, ok := textnorm.SpokenLanguage(w); ok {
+			return false
+		}
+		left = left || !besideLevel.MatchString(w)
+	}
+	return left
+}
 
 func levelRank(f string) int {
 	for i, re := range levelPatterns {

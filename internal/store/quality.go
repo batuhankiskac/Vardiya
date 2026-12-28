@@ -635,11 +635,11 @@ func (s *Store) OpenPostingsAt(ctx context.Context, host string) ([]Posting, err
 	return out, rows.Err()
 }
 
-// PostingsNaming returns the postings of open jobs whose address or application link contains part.
+// PostingsNaming returns the postings of jobs that are open, or that the user keeps, whose address or application link contains part.
 func (s *Store) PostingsNaming(ctx context.Context, part string) ([]Posting, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT job_id, url, apply_url FROM job_sources
 		WHERE (instr(lower(url), lower(?1)) > 0 OR instr(lower(apply_url), lower(?1)) > 0)
-			AND EXISTS (SELECT 1 FROM jobs j WHERE j.closed = 0 AND j.id = COALESCE((SELECT into_id FROM job_merges m WHERE m.job_id = job_sources.job_id), job_sources.job_id))`, part)
+			AND EXISTS (SELECT 1 FROM jobs j WHERE (j.closed = 0 OR j.user_state NOT IN ('`+string(model.StateNew)+`', '`+string(model.StateHidden)+`')) AND j.id = COALESCE((SELECT into_id FROM job_merges m WHERE m.job_id = job_sources.job_id), job_sources.job_id))`, part)
 	if err != nil {
 		return nil, err
 	}

@@ -311,8 +311,18 @@ var (
 	stop = regexp.MustCompile(`^([,.;:!?()&]|and|ve|while|when|where|whereas|because|then|so)$`)
 	self = regexp.MustCompile(`^(i|we)(['’]\pL+)?$`)
 	// aside are the words that may stand between the speaker and the verb.
-	aside = regexp.MustCompile(`^(yes|yep|yeah|sure|correct|of|course|also|both|always|often|usually|still|now|later|first|even|too|to|for|in|once|sometimes|never|myself|have|had|has|was|were|am|are|be|been|being|did|do|used|responsible|` +
-		`every|each|all|day|week|month|year|quarter|\pL+(ly|ing|ed))$`)
+	aside = regexp.MustCompile(`^(yes|yep|yeah|sure|correct|of|course|also|both|always|often|usually|still|now|later|first|even|too|to|for|in|once|sometimes|never|myself|` +
+		`regularly|daily|weekly|monthly|quarterly|yearly|annually|hourly|nightly|mostly|mainly|only|partly|personally|really|actually|carefully|successfully|` +
+		`constantly|continuously|continually|frequently|finally|fully|subsequently|occasionally|directly|initially|previously|recently|currently|jointly|` +
+		`independently|manually|quickly|properly|consistently|periodically|routinely|eventually|simultaneously|completely|largely|primarily|normally|generally|` +
+		`have|had|has|was|were|am|are|be|been|being|did|do|used|responsible|` +
+		`every|each|all|day|week|month|year|quarter)$`)
+	// otherVerb may be another verb of the speaker, or a name or a department: "Fred", "marketing".
+	otherVerb = regexp.MustCompile(`(ed|ing)$`)
+	// goesTo stands before "to" and the verb when the speaker does it; in "asked Ali to" and
+	// "refused to" nobody or somebody else does.
+	goesTo    = regexp.MustCompile(`^(me|us|one|used|had|have|has|was|is|were|continued|started|began|helped|managed|got|able|needed|jobs?|works?|tasks?|roles?|duty|duties|responsibilit\pL+)$`)
+	being     = regexp.MustCompile(`^(was|is|am|were|are|been|(i|it)['’](m|s))$`)
 	preps     = regexp.MustCompile(`^(for|with|from|at|in|on|about|under|during|as|since|until|after|before)$`)
 	articles  = regexp.MustCompile(`^(the|an?|my|our|his|her|their|this|that|these|every|each|last|first)$`)
 	ownWork   = regexp.MustCompile(`^(jobs?|works?|tasks?|roles?|duty|duties|responsibilit\pL+)$`)
@@ -321,7 +331,10 @@ var (
 	finiteOwn = regexp.MustCompile(`([dt][iu][mk]|yor(um|uz)|[ae]r[iu][mz]|m[iu]s[iu][mz]|c[ae]g[iu][mz])$`)
 	finiteTR  = regexp.MustCompile(`([dt][iu]|yor|[dt][iu]l[ae]r)$`)
 	ownVerb   = regexp.MustCompile(`(m|k|uz|iz)$`)
-	noPerson  = regexp.MustCompile(`([lm][aeiu]k|[iu]nc[ae]|ken)$`)    // "düzenlemek", "hazırlık"
+	noPerson  = regexp.MustCompile(`([lm][aeiu]k|[iu]nc[ae]|ken)$`) // "düzenlemek", "hazırlık"
+	// causedTR follows the stem when somebody else did it for the speaker: "düzenle-ttim", "yaz-dırdım".
+	causedTR  = regexp.MustCompile(`^(t(t[iu]|[iu]yor|[iu]p|m[iu]s|[ae]r|[ae]c|m[ae])|[dt][iu]r([dt]|[iu]|m))`)
+	clauseTR  = regexp.MustCompile(`[dt][iu](kt[ae]n|g[iu]\pL*)$`)     // "onayladıktan", "verdiği": may have a subject of its own
 	leansOn   = regexp.MustCompile(`([iu]p|[ae]r[ae]k)$`)              // "yazıp", "yazarak": the next verb has the person
 	sharesEnd = regexp.MustCompile(`(yor|[aeiu]r|m[iu]s|[ae]c[ae]k)$`) // "hazırlıyor ve düzenliyordum"
 	// verbalTR may stand between a verbal noun and the word that says whose work it was:
@@ -360,29 +373,51 @@ func verbBy(w, answer string) int {
 		}
 		return said[i]
 	}
+	// meWho reports "it was me who", "I was the only one who" for the who at i.
+	meWho := func(i int) bool {
+		k := i - 2
+		if x := at(i - 1); x != "me" && x != "one" {
+			return false
+		}
+		for at(k) == "the" || at(k) == "only" {
+			k--
+		}
+		return being.MatchString(at(k))
+	}
+	other := false               // the clause began with an otherVerb
 	user, subject := true, false // of the clause; without a subject it goes on with that of the one before
 	for i := 0; i < len(said); i++ {
 		s := said[i]
 		switch {
 		case turkish:
 			if is(s) {
-				if turkishBy(said, i) {
+				rest, whole := strings.CutPrefix(s, w)
+				if !(whole && causedTR.MatchString(rest)) && turkishBy(said, i) {
 					return 1
 				}
 				by = 2
 			}
 		case stop.MatchString(s):
-			subject = false
+			subject, other = false, false
 		case self.MatchString(s):
-			user, subject = true, true
+			user, subject, other = true, true, false
 		case is(s):
 			before := at(i - 1)
-			who := user && (!subject || self.MatchString(before) || aside.MatchString(before) || before == "who" && (at(i-2) == "me" || at(i-2) == "one"))
+			who := user && (!subject || self.MatchString(before) || aside.MatchString(before) || before == "who" && meWho(i-1) ||
+				otherVerb.MatchString(before) && (self.MatchString(at(i-2)) || aside.MatchString(at(i-2)))) // "I enjoyed writing"
+			if before == "to" {
+				who = who && goesTo.MatchString(at(i-2))
+			} else if other {
+				who = false
+			}
 			for k := i + 1; k < len(said) && !stop.MatchString(said[k]); k++ {
 				if said[k] != "by" {
 					continue
 				}
 				for k++; articles.MatchString(at(k)); k++ {
+				}
+				for x := at(k + 1); x != "" && x != "of" && !stop.MatchString(x) && !preps.MatchString(x) && !aside.MatchString(x) && !articles.MatchString(x); x = at(k + 1) {
+					k++ // "by the phone team"
 				}
 				if x := at(k); x == "me" || x == "us" || x == "myself" {
 					who = true
@@ -394,7 +429,7 @@ func verbBy(w, answer string) int {
 				return 1
 			}
 			by, subject = 2, true
-		case s == "me" && (at(i+1) == "to" || at(i+1) == "who"): // "she asked me to write it"
+		case s == "me" && (at(i+1) == "to" || at(i+1) == "who" && meWho(i+1)): // "she asked me to write it"
 			user = true
 		case subject:
 		case (s == "my" || s == "our") && ownWork.MatchString(at(i+1)):
@@ -403,7 +438,8 @@ func verbBy(w, answer string) int {
 			for i++; articles.MatchString(at(i)); i++ {
 			}
 		case aside.MatchString(s):
-			subject = strings.HasSuffix(s, "ed") || strings.HasSuffix(s, "ing") // another verb, of the same person
+		case otherVerb.MatchString(s):
+			subject, other = true, true
 		default:
 			subject = true
 			if !slices.Contains(pasts, s) {
@@ -426,7 +462,7 @@ func turkishBy(said []string, i int) bool {
 		for _, n := range said[i+1:] {
 			if finiteOwn.MatchString(n) {
 				return true
-			} else if finiteTR.MatchString(n) || noPerson.MatchString(n) || strings.ContainsAny(n, ".;:!?") {
+			} else if finiteTR.MatchString(n) || clauseTR.MatchString(n) || noPerson.MatchString(n) || strings.ContainsAny(n, ".;:!?") {
 				return false
 			}
 		}

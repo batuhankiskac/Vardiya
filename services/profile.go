@@ -67,6 +67,15 @@ func doc(p *profile.Profile, exists bool) ProfileDoc {
 	return ProfileDoc{Profile: p, YAML: text, Issues: nonNilIssues(profile.Validate(p)), Exists: exists, Version: profile.MatchVersion(p)}
 }
 
+// doc is the profile with the text as it is in the file, comments included.
+func (s *ProfileService) doc(p *profile.Profile) ProfileDoc {
+	d := doc(p, s.file.Exists())
+	if text, err := s.file.Text(p); err == nil {
+		d.YAML = text
+	}
+	return d
+}
+
 func nonNilIssues(i []profile.Issue) []profile.Issue {
 	if i == nil {
 		return []profile.Issue{}
@@ -87,7 +96,7 @@ func (s *ProfileService) Get(ctx context.Context) (ProfileDoc, error) {
 		}
 		return ProfileDoc{YAML: string(raw), Issues: []profile.Issue{}, Exists: true, LoadError: err.Error()}, nil
 	}
-	d := doc(p, s.file.Exists())
+	d := s.doc(p)
 	if d.Exists && s.store != nil {
 		_ = s.store.SetSetting(ctx, model.SettingProfileVersion, d.Version)
 	}
@@ -143,7 +152,7 @@ func (s *ProfileService) CreateVariant(ctx context.Context, slug string) (Profil
 	if s.store != nil {
 		_ = s.store.SetSetting(ctx, model.SettingProfileVersion, profile.MatchVersion(p))
 	}
-	return doc(p, s.file.Exists()), nil
+	return s.doc(p), nil
 }
 
 // SetActiveVariant switches the active variant and records its profile version
@@ -163,7 +172,7 @@ func (s *ProfileService) SetActiveVariant(ctx context.Context, slug string) (Pro
 	if s.store != nil {
 		_ = s.store.SetSetting(ctx, model.SettingProfileVersion, profile.MatchVersion(p))
 	}
-	return doc(p, s.file.Exists()), nil
+	return s.doc(p), nil
 }
 
 // DeleteVariant removes a named variant; the default and active variants are refused.
@@ -189,11 +198,15 @@ func (s *ProfileService) save(ctx context.Context, p *profile.Profile) SaveResul
 }
 
 func (s *ProfileService) saveLocked(ctx context.Context, p *profile.Profile) SaveResult {
+	return s.saveWith(ctx, p, s.file.Save)
+}
+
+func (s *ProfileService) saveWith(ctx context.Context, p *profile.Profile, save func(*profile.Profile) ([]profile.Issue, error)) SaveResult {
 	if prev, err := s.file.Load(); err == nil {
 		profile.DropStaleLabels(prev, p)
 	}
-	issues, err := s.file.Save(p)
-	d := doc(p, s.file.Exists())
+	issues, err := save(p)
+	d := s.doc(p)
 	if err != nil {
 		return SaveResult{OK: false, Error: err.Error(), Issues: nonNilIssues(issues), Doc: d}
 	}
@@ -231,14 +244,16 @@ func (s *ProfileService) SaveYAML(ctx context.Context, text string) SaveResult {
 	if err != nil {
 		return SaveResult{Error: err.Error(), Issues: []profile.Issue{}, Doc: ProfileDoc{Issues: []profile.Issue{}}}
 	}
-	return s.save(ctx, p)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.saveWith(ctx, p, func(p *profile.Profile) ([]profile.Issue, error) { return s.file.SaveText(p, text) })
 }
 
 // Render returns the YAML text of a profile edited in the form (for the raw
 // YAML tab); the profile is normalized but not saved.
 func (s *ProfileService) Render(_ context.Context, p profile.Profile) (string, error) {
 	profile.Normalize(&p)
-	return profile.Marshal(&p)
+	return s.file.Text(&p)
 }
 
 // Example returns the fictional example profile (not saved) so the user can

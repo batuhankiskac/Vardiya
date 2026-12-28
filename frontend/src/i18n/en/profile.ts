@@ -278,7 +278,7 @@ export default {
     strengthened: "The strengthened bullets were added as new facts; your answers were kept as evidence.",
     imported: "The import was applied and saved.",
     variantDialog: "New profile variant",
-    variantIntro: "A copy of the active profile ({name}) is written to {file} and the new variant becomes active. Matching, applications and insights always use the active variant.",
+    variantIntro: "A copy of the active profile ({name}) is written to {file} and the new variant becomes active. Matching, new applications and insights use the active variant; a package keeps the variant it was made with.",
     fileName: "name",
     variantName: "Variant name",
     variantPlaceholder: "e.g. backend, ai, fullstack",

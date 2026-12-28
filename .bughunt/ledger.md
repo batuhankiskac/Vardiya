@@ -1148,6 +1148,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 71 | review of the round-70 diff; variants, first start, restore | 11 | 11 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
 | 72 | review of the round-71 diff; mail, merges, extension pages, custom sources | 12 | 12 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
 | 73 | review of the round-72 diff; variants, queues, PDFs, calendar, keyboard | 13 | 13 | 0 | 0 (2 high, 10 medium) | 2 reviewers |
+| 74 | review of the round-73 diff; autopilot in the UI, upgrades, hand-edited files, parsing | 15 | 15 | 0 | 0 (4 high, 7 medium, 4 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1229,6 +1230,21 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 74, fixed (tests: `zz_bughunt_r74a_test.go`, `zz_bughunt_r74b_test.go`, `round74b.spec.ts`, `comments_test.go`, `stop_test.go`):
+- R74A-1/2 (high, from R73A-1) `OutcomeFor`: when the refusal names a title like that of the job (`akin`), or the job beside another one, an invitation of the past (`reRecalled`) does not go before it; "we invited you, but <nothing recognised>" is no invitation.
+- R74A-3 (from R73A-2) `verbBy`: closed list of adverbs, "to <verb>" only after `goesTo`, the whole group after "by", "told me who"; Turkish causatives and clauses with a subject of their own. The decision of round 73 stands: a missed yes is accepted.
+- R74A-4 (from R73B-4) `Runner.unpaid`: a reading dropped without a call goes back to the daily limit.
+- R74A-5 (from R73A-5) an alert of a closed job the user keeps (saved, applied ...) is known. R74A-7 the undo of a merge marks only when the text changed.
+- R74A-6 a package whose variant file cannot be read says so; no new letter, answers or PDF until the file is corrected.
+- R74A-8 `SpeaksAt`: a part with a level that names another skill is left out (`ofOtherSkill`).
+- R74B-1/7 switching the autopilot off takes back what waits (`stopReading`) and gives the calls back; scoring and notification follow the settings of now.
+- R74B-2 `ownIDs`: an ID used twice in profile.yaml stays with the first, the later block gets a new one.
+- R74B-3 a preference value the app does not know excludes nothing (`WantedEmployment`, `WantedRoles`, `WantedSeniority`).
+- R74B-4 a share of the minimum wage ("%30'u", "yarisi", "1/3'u"). R74B-5 a programme that opened in December without a last day stays open over New Year (180 days).
+- R74B-6 `keepComments`: comments in profile.yaml survive a save; those without a place move to the end.
+- Open, low: a scoring batch under way when the autopilot is switched off ends (at most the daily limit); a posting the user asks to read while the autopilot has it queued counts as the autopilot's and goes with the switch; "Tagessatz 500 EUR" is read as monthly; a garbage vardiya.db ends the start with a message on stderr only.
+- Not tested: edits during a fetch in the UI, autopilot restart half way, contradictory insights data, read-only folder, macOS and Windows.
 
 Round 73, fixed (tests: `zz_bughunt_r73a_test.go`, `zz_bughunt_r73b_test.go`, `round73b.spec.ts`):
 - R73A-1/6 (high, from R72B-1) `OutcomeFor`: a refusal is that of another position only when it names one of a known field with the word for a position (or as the label of a line); the exact title goes before a similar one; ", but" splits a sentence. In doubt the mail stays a refusal.
