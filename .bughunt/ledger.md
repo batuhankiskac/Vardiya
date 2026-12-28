@@ -1139,6 +1139,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 62 | review of the round-61 diff; variants, CV import, translate, programmes, digest, autopilot settings, calendar | 16 | 16 | 0 | 0 | 2 reviewers |
 | 63 | review of the round-62 diff; strengthen bullets, digest, reminders, merge undo, English UI, keyboard | 15 | 15 | 0 | 0 (2 high, about 9 medium) | 2 reviewers |
 | 64 | review of the round-63 diff; restore of an old backup, documents, interview, tracker, exports, own sources, concurrency | 13 | 13 | 0 | 0 (7 medium) | 2 reviewers |
+| 65 | review of the round-64 diff; UI journeys | 8 | 8 | 0 | 0 (5 medium) | reviewer A; B still running |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1220,6 +1221,17 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 65, fixed (tests: `zz_bughunt_r65a_test.go`):
+- R65A-1 `confirms`: a verb is a yes only when it is the verb of the question; "I did" only at the end of a clause.
+- R65A-2 `doubts` no longer hits "medical", "hatırlatmak", "yoklama" or the Turkish "not"; "no problem" and "not only" are no doubt.
+- R65A-4 `ownFigure`: a duration or a date in the answer leaves the question's figure alone; "ISO 9001" is a name.
+- R65A-6 `currency`: no currency of the question beside another one; the same one asked twice counts once.
+- R65A-3 a search site's refresh keeps the mark of a copied deadline. R65A-5 the kept posting's own deadline, read later, replaces the copy's. R65A-8 a republished opening keeps the copy's deadline.
+- R65A-7 `keepWritten`: old bank and profile answers go when the profile no longer gives them, new ones come, also after a failed call.
+- Also: a deadline the user typed on the copy's day stays; an offline copy does not hide another one's deadline; a chain of merges leaves no foreign deadline.
+- Rejected: a merge stored by round 63 has no mark; that version was never released.
+- Open, low: "Bakıyordum" is no yes; a programme page with one unreadable check after its closing day is announced as open once more.
 
 Round 64, fixed (tests: `zz_bughunt_r64a_test.go`, `zz_bughunt_r64b_test.go`, `round64a.spec.ts`):
 - R64A-1 `ParseClassYears`: the final-year or master's students a posting prefers are not excluded.

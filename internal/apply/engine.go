@@ -522,11 +522,7 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 				}
 			}
 			if answersErr != nil && old.Lang == lang && len(old.Answers) > 0 {
-				if local {
-					a.Answers = keepWritten(e.fallbackAnswers(p, j, lang), old.Answers)
-				} else { // the pay and notice period the profile states now
-					a.Answers = refreshAnswers(e.fallbackAnswers(p, j, lang), old.Answers)
-				}
+				a.Answers = keepWritten(e.fallbackAnswers(p, j, lang), old.Answers)
 			}
 		}
 	}
@@ -556,11 +552,12 @@ func (e *Engine) fallbackAnswers(p *profile.Profile, j model.Job, lang string) [
 }
 
 // keepWritten fills fresh, the answers the bank and the profile give, with
-// what old has and they do not: the user's own text and generated text.
+// what old has and they do not: the user's own text and generated text. What the
+// bank or the profile gave earlier and no longer does goes.
 func keepWritten(fresh, old []AnswerItem) []AnswerItem {
 	for i, f := range fresh {
 		for _, o := range old {
-			if o.Key == f.Key && strings.TrimSpace(o.Text) != "" && (o.Source == SourceUser || strings.TrimSpace(f.Text) == "") {
+			if o.Key == f.Key && strings.TrimSpace(o.Text) != "" && (o.Source == SourceUser || strings.TrimSpace(f.Text) == "" && o.Source != SourceBank && o.Source != SourceProfile) {
 				fresh[i] = o
 			}
 		}

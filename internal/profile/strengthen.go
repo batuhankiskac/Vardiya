@@ -229,13 +229,17 @@ func AnswersOf(evidence string) string {
 		} else {
 			ans = notThis.ReplaceAllString(ans, "$1$2")
 			a := textnorm.Fold(ans)
-			own := digits.MatchString(a)
-			if saysYes.MatchString(a) && !doubts.MatchString(a) && !offersChoice.MatchString(textnorm.Fold(q)) {
-				if own {
-					q = digits.ReplaceAllString(q, "")
+			units := currency.MatchString(a)
+			if confirms(q, a) {
+				if ownFigure(q, a) {
+					q = dropFigures(q)
+				}
+				if units {
+					q = askedUnit.ReplaceAllString(q, "")
 				}
 				ans = q + " " + ans
-			} else if u := askedUnit.FindAllString(q, -1); own && len(u) == 1 && !strings.Contains(a, textnorm.Fold(u[0])) {
+			} else if u := askedUnit.FindAllString(q, -1); digits.MatchString(a) && !units && len(u) > 0 &&
+				!slices.ContainsFunc(u, func(x string) bool { return x != u[0] }) {
 				ans += " " + u[0]
 			}
 		}
@@ -245,15 +249,65 @@ func AnswersOf(evidence string) string {
 }
 
 var (
-	saysYes = regexp.MustCompile(`^((evet|yes|yep|yeah|aynen|tabii?|elbette|dogru|correct|sure|(i|we) (did|do|have|was|were|am|are))\b|\pL+([dt][iu][mk]|[iu]yor(um|uz))\b)`)
+	saysYes = regexp.MustCompile(`^((evet|yes|yep|yeah|aynen|tabii?|elbette|dogru|correct|sure)\b|(i|we) (did|do|have|was|were|am|are)\s*($|[,.;!]))`)
+	// firstPerson is a Turkish verb of the speaker with its stem: "kullandım".
+	firstPerson = regexp.MustCompile(`^(\pL{2,}?)(?:[dt][iu][mk]|[iu]yor(?:um|uz))\b`)
 	// doubts takes a yes back: "Tabii ki hayır", "Evet ama daha az", "Hatırlamıyorum".
-	doubts = regexp.MustCompile(`\b(hayir|degil\w*|ama|fakat|ancak|yok\w*|hic|sanirim|galiba|belki|emin|but|not|no|never|fewer|less|maybe|perhaps|think|guess)\b|\bhatirla|m[ae]d[iu]|m[iu]yor|n['’]t\b`)
+	doubts    = regexp.MustCompile(`\b(hayir|degil\w*|ama|fakat|ancak|yok(tu|tur)?|hic|sanirim|galiba|belki|emin|but|no|never|fewer|less|maybe|perhaps|think|guess)\b|\bhatirla(m|y|dig)|m[ae]d[iu](m|k|n|ler|lar|niz|nuz)?\b|m[iu]yor|n['’]t\b`)
+	notWord   = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
+	noDoubt   = regexp.MustCompile(`\b(no problem|not only)\b`)
+	durations = regexp.MustCompile(`\d+(?:[.,]\d+)*\s+(?:(yil|ay|hafta|gun|saat)(?:l[iu]k|d[ae]n?|t[ae]n?|d[iu]r)?|(year|month|week|day|hour)s?)\b`)
+	dates     = regexp.MustCompile(`\b(?:in|since) (?:19|20)\d\d\b|\b(?:19|20)\d\d(?:['’]?[dt][ae]n?\b| yil)`)
+	// named is a figure that is part of a name: "ISO 9001".
+	named = regexp.MustCompile(`\p{Lu}{2,}[ -]?\d+(?:[.,]\d+)*`)
 	// notThis is a figure the answer refuses: "50 değil", "not 50".
 	notThis      = regexp.MustCompile(`(?i)\d+(?:[.,]\d+)*((?:\s+\pL+)?\s+değil)|\b(not\s+)\d+(?:[.,]\d+)*`)
 	digits       = regexp.MustCompile(`\d+(?:[.,]\d+)*`)
 	askedUnit    = regexp.MustCompile(`\b(?:TL|TRY|USD|EUR|GBP|CHF|[Ll]ira|[Ee]uros?|[Dd]ol(?:ar|lars?)|[Pp]ounds?|[Ss]terlin)\b|[₺$€£]`)
+	currency     = regexp.MustCompile(`\b(?:tl|try|usd|eur|gbp|chf|lira|avro|dolar|dollar|pound|sterlin)|[₺$€£]`)
 	offersChoice = regexp.MustCompile(`\b(or|veya|ya da|yoksa|e\.g|for example|such as|like|orn|ornegin|mesela|gibi)\b|[,/(]`)
 )
+
+// confirms reports a plain yes in the folded answer a to the question q. A verb is one
+// when it is that of the question: "kullandınız mı?", "kullandım", but not "unuttum".
+func confirms(q, a string) bool {
+	q = textnorm.Fold(q)
+	if d := noDoubt.ReplaceAllString(a, ""); doubts.MatchString(d) || notWord.MatchString(d) || offersChoice.MatchString(q) {
+		return false
+	}
+	if saysYes.MatchString(a) {
+		return true
+	}
+	m := firstPerson.FindStringSubmatch(a)
+	return m != nil && regexp.MustCompile(`(?:^|[^\pL])`+m[1]+`(?:[dt][iu]n|[iu]yor)`).MatchString(q)
+}
+
+// ownFigure reports a figure in the folded answer a that stands for that of q. A date or
+// "for 2 years" beside "50 patients" does not.
+func ownFigure(q, a string) bool {
+	unit := func(m []string) string { return m[1] + m[2] }
+	asked := map[string]bool{}
+	for _, m := range durations.FindAllStringSubmatch(textnorm.Fold(q), -1) {
+		asked[unit(m)] = true
+	}
+	for _, m := range durations.FindAllStringSubmatch(a, -1) {
+		if !asked[unit(m)] {
+			a = strings.Replace(a, m[0], "", 1)
+		}
+	}
+	return digits.MatchString(dates.ReplaceAllString(a, ""))
+}
+
+// dropFigures removes the figures of a question, except those of a name.
+func dropFigures(q string) string {
+	var keep []string
+	for _, n := range named.FindAllString(q, -1) {
+		if !askedUnit.MatchString(n) {
+			keep = append(keep, n)
+		}
+	}
+	return strings.Join(append([]string{digits.ReplaceAllString(q, "")}, keep...), " ")
+}
 
 // Grounds is p with the evidence of its bullets cut down to the user's answers: what
 // a claim is checked against.

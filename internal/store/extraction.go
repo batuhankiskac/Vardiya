@@ -143,7 +143,7 @@ func MergeExtraction(j model.Job, p Patch) (model.Job, map[string]string) {
 	if p.Country != "" && can("country", false, j.Country == "") {
 		j.Country, src["country"] = p.Country, SrcLLM
 	}
-	if p.DeadlineAt != "" && can("deadline", false, j.DeadlineAt == "") {
+	if p.DeadlineAt != "" && can("deadline", false, j.DeadlineAt == "" || src["deadline"] == SrcCopy) {
 		j.DeadlineAt, src["deadline"] = p.DeadlineAt, SrcLLM
 	}
 	if (p.Language == "tr" || p.Language == "en") && can("language", false, j.Language == "" || j.Language == "other") {

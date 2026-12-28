@@ -399,8 +399,12 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	}
 	src := parseFieldSrc(cur.src)
 	if j.Source.IsFeed() {
+		named := j.DeadlineAt
 		if err := keepEmployerPosting(ctx, tx, id, j); err != nil {
 			return 0, false, err
+		}
+		if src["deadline"] == SrcCopy {
+			j.DeadlineAt = named // that of the copy is not the employer's
 		}
 	}
 	gone, err := dropUnquoted(ctx, tx, id, j, src, seenAt)
@@ -563,7 +567,7 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 	}
 	gone := map[string]bool{}
 	if again {
-		gone["deadline"] = src["deadline"] != SrcUser && (src["deadline"] != SrcLLM || j.DeadlineAt != "")
+		gone["deadline"] = src["deadline"] != SrcUser && (src["deadline"] != SrcCopy || deadline < seenAt) && (src["deadline"] != SrcLLM || j.DeadlineAt != "")
 		gone["salary_text"] = pay != "" && src["salary_text"] != SrcLLM && j.SalaryText == ""
 	}
 	if !again && !j.Source.IsFeed() && j.DeadlineAt == "" && deadline != "" && deadline < seenAt && (src["deadline"] == "" || src["deadline"] == SrcCopy) {

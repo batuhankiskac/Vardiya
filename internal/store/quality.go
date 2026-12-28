@@ -438,6 +438,10 @@ func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from, to, work st
 
 const deadlineSrc = `COALESCE(CASE WHEN json_valid(field_src) THEN json_extract(field_src, '$.deadline') END, '')`
 
+// givesDeadline: a copy that is online with a deadline ahead.
+const givesDeadline = `(deadline_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AND deadline_at < ` + farDeadline + `
+	AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1))`
+
 // moveDeadline gives a deadline the user typed into the fields of the copy to the
 // kept job, unless that has one of the user too. A kept posting that names none gets
 // that of a copy that is online: it stands for both, and reminders read it there. Of all
@@ -456,8 +460,7 @@ func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 	}
 	if src != "user" {
 		var ahead bool
-		if err := tx.QueryRowContext(ctx, `SELECT deadline_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AND deadline_at < `+farDeadline+`
-			AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1) FROM jobs WHERE id = ?`, dupID).Scan(&ahead); err != nil || !ahead || old != "" {
+		if err := tx.QueryRowContext(ctx, `SELECT `+givesDeadline+` FROM jobs WHERE id = ?`, dupID).Scan(&ahead); err != nil || !ahead || old != "" {
 			return err
 		}
 		src = SrcCopy
@@ -482,7 +485,7 @@ func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 // takeDeadlineBack undoes moveDeadline, unless the deadline was changed since.
 func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, oldSrc string) error {
 	var same bool
-	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' OR `+deadlineSrc+` = 'user' AND deadline_at = (SELECT deadline_at FROM jobs WHERE id = ?) FROM jobs WHERE id = ?`, dupID, kept).Scan(&same); err != nil || !same {
+	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' OR `+deadlineSrc+` = 'user' AND deadline_at IS (SELECT deadline_at FROM jobs WHERE id = ? AND `+deadlineSrc+` = 'user') FROM jobs WHERE id = ?`, dupID, kept).Scan(&same); err != nil || !same {
 		return err
 	}
 	// Like the star, it is that of another copy that is still merged.
@@ -490,8 +493,8 @@ func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, o
 		return err
 	}
 	var other int64
-	err := tx.QueryRowContext(ctx, `SELECT j.id FROM jobs j JOIN job_merges m ON m.job_id = j.id
-		WHERE m.into_id = ? AND j.deadline_at <> '' ORDER BY COALESCE(CASE WHEN json_valid(j.field_src) THEN json_extract(j.field_src, '$.deadline') END, '') = 'user' DESC, j.id LIMIT 1`, kept).Scan(&other)
+	err := tx.QueryRowContext(ctx, `SELECT id FROM jobs WHERE id IN (SELECT job_id FROM job_merges WHERE into_id = ?) AND deadline_at <> ''
+		AND (`+deadlineSrc+` = 'user' OR `+givesDeadline+`) ORDER BY `+deadlineSrc+` = 'user' DESC, id LIMIT 1`, kept).Scan(&other)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -540,6 +543,16 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	if old.Valid {
 		if err := takeDeadlineBack(ctx, tx, id, kept, old.String, oldSrc); err != nil {
+			return err
+		}
+	}
+	// What was merged into this job before went on to the other one, with its deadline.
+	var alone bool
+	if err := tx.QueryRowContext(ctx, `SELECT `+deadlineSrc+` = '`+SrcCopy+`' AND NOT EXISTS (SELECT 1 FROM job_merges WHERE into_id = jobs.id) FROM jobs WHERE id = ?`, id).Scan(&alone); err != nil {
+		return err
+	}
+	if alone {
+		if err := setDeadline(ctx, tx, id, "", ""); err != nil {
 			return err
 		}
 	}
