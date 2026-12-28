@@ -7,7 +7,7 @@ import (
 
 func r16cBody(t *testing.T, body string) string {
 	t.Helper()
-	s, err := docxBody(strings.NewReader(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><w:body>` + body + `</w:body></w:document>`))
+	s, err := docxBody(strings.NewReader(`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><w:body>`+body+`</w:body></w:document>`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

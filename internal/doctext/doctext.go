@@ -58,7 +58,7 @@ func Extract(ctx context.Context, name string, data []byte) (text, method string
 			}
 			return "", m, fmt.Errorf(i18n.L("doctext.couldNotReadThePdf"), err)
 		}
-		return clean(t), m, nil
+		return clean(withLinks(t, pdftext.Links(data))), m, nil
 	case ext == ".docx" || (ext == "" && bytes.HasPrefix(data, []byte("PK\x03\x04"))):
 		t, err := Docx(data)
 		if err != nil {
@@ -100,7 +100,7 @@ func Docx(data []byte) (string, error) {
 	if doc == nil {
 		return "", i18n.NewError("doctext.noDocumentTextFoundIn")
 	}
-	body, err := docxPart(doc, maxDocXMLBytes)
+	body, err := docxPart(zr.File, doc, maxDocXMLBytes)
 	if err != nil {
 		return "", err
 	}
@@ -109,7 +109,7 @@ func Docx(data []byte) (string, error) {
 		sort.Slice(files, func(i, j int) bool { return files[i].Name < files[j].Name })
 		var out strings.Builder
 		for _, h := range files[:min(len(files), maxDocxEdges)] {
-			t, err := docxPart(h, maxDocxEdgeBytes)
+			t, err := docxPart(zr.File, h, maxDocxEdgeBytes)
 			if err != nil {
 				continue // the body is what matters
 			}
@@ -129,23 +129,48 @@ const (
 	maxDocxEdgeBytes = 2 << 20
 )
 
-func docxPart(f *zip.File, limit int64) (string, error) {
+func docxPart(parts []*zip.File, f *zip.File, limit int64) (string, error) {
 	rc, err := f.Open()
 	if err != nil {
 		return "", err
 	}
 	defer rc.Close()
-	return docxBody(io.LimitReader(rc, limit))
+	return docxBody(io.LimitReader(rc, limit), linkTargets(parts, f.Name))
 }
 
 // docxBody walks WordprocessingML tokens. Only the "w" namespace elements
-// matter: t (text), tab, br/cr (line break), p (paragraph end), tc (cell end).
-func docxBody(r io.Reader) (string, error) {
+// matter: t (text), tab, br/cr (line break), p (paragraph end), tc (cell end), and the
+// links, whose addresses are in targets or in the code of a field.
+func docxBody(r io.Reader, targets map[string]string) (string, error) {
 	const transitional = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 	const strict = "http://purl.oclc.org/ooxml/wordprocessingml/main" // "Strict Open XML Document"
 	dec := xml.NewDecoder(r)
 	var b strings.Builder
 	inText := false
+	type link struct {
+		target string
+		from   int // where its text starts
+	}
+	var links, fields []link
+	code, inCode := "", false
+	open := func(target string) link { return link{target, b.Len()} }
+	closeLast := func(open *[]link) {
+		if n := len(*open); n > 0 {
+			l := (*open)[n-1]
+			*open = (*open)[:n-1]
+			if a := hiddenAddress(l.target, b.String()[l.from:]); a != "" {
+				b.WriteString(" (" + a + ")")
+			}
+		}
+	}
+	attr := func(t xml.StartElement, name string) string {
+		for _, a := range t.Attr {
+			if a.Name.Local == name {
+				return a.Value
+			}
+		}
+		return ""
+	}
 	for {
 		tok, err := dec.Token()
 		if errors.Is(err, io.EOF) {
@@ -175,6 +200,21 @@ func docxBody(r io.Reader) (string, error) {
 				}
 			case "t":
 				inText = true
+			case "hyperlink":
+				links = append(links, open(targets[attr(t, "id")]))
+			case "instrText":
+				inCode = true
+			case "fldChar":
+				switch attr(t, "fldCharType") {
+				case "begin":
+					fields, code = append(fields, open("")), ""
+				case "separate":
+					if m := reFieldLink.FindStringSubmatch(code); m != nil && len(fields) > 0 {
+						fields[len(fields)-1] = open(m[1])
+					}
+				case "end":
+					closeLast(&fields)
+				}
 			case "tab", "ptab": // ptab: the columns of Word's own page headers
 				b.WriteByte('\t')
 			case "noBreakHyphen":
@@ -189,6 +229,10 @@ func docxBody(r io.Reader) (string, error) {
 			switch t.Name.Local {
 			case "t":
 				inText = false
+			case "instrText":
+				inCode = false
+			case "hyperlink":
+				closeLast(&links)
 			case "p":
 				b.WriteByte('\n')
 			case "tc":
@@ -197,6 +241,8 @@ func docxBody(r io.Reader) (string, error) {
 		case xml.CharData:
 			if inText {
 				b.Write(t)
+			} else if inCode {
+				code += string(t)
 			}
 		}
 	}

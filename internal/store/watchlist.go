@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
-	"github.com/batuhankiskac/vardiya/internal/textnorm"
+	"github.com/batuhankiskac/vardiya/internal/quality"
 )
 
 // ErrBadWatchlist is returned for invalid watchlist input.
@@ -21,10 +21,11 @@ var ErrBadWatchlist = errors.New("invalid watchlist entry")
 func manyEmployers(a model.ATS) bool { return a.IsFeed() && a != model.ATSYouthall }
 
 // EmployerSlug is the key of an employer in the watchlist, the notes and the
-// company filter: its name without spaces and punctuation. A job's company slug
-// differs by where the job was found ("dreamgames", "kariyer", "manual-acme").
+// company filter: its name without spaces, punctuation and the legal form, which one board
+// writes and the other does not. A job's company slug differs by where the job was found
+// ("dreamgames", "kariyer", "manual-acme").
 func EmployerSlug(company string) string {
-	return strings.ReplaceAll(textnorm.Key(company), " ", "")
+	return strings.ReplaceAll(quality.CompanyName(company), " ", "")
 }
 
 // employerExpr is EmployerSlug for job j.

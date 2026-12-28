@@ -176,7 +176,7 @@ func TestR81ANoteOfAHiddenEmployer(t *testing.T) {
 		co   string
 		want bool
 	}{
-		{"control: another spelling", model.ATSSecretCV, "Acme A.Ş.", true},
+		{"control: another spelling", model.ATSSecretCV, "Acme Clinics", true},
 		{"source that hides the employer", model.ATSISKUR, "İŞKUR", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {

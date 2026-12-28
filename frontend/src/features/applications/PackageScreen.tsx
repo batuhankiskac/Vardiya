@@ -14,6 +14,7 @@ import { openExternal } from "../../lib/openExternal";
 import { dragStyle, headerClass, noDragStyle } from "../../lib/platform";
 import { toast } from "../../lib/toast";
 import { cn } from "../../lib/cn";
+import { useFocusBack } from "../../lib/useFocusBack";
 import { CvTab } from "./CvTab";
 import { LetterTab } from "./LetterTab";
 import { AnswersTab } from "./AnswersTab";
@@ -78,6 +79,7 @@ export function PackageScreen({ jobId, active, onBack, onMoved, onOpenProfile, o
   // package.
   const pendingSaves = useRef<Map<string, () => Promise<unknown>>>(new Map());
   const [busy, setBusy] = useState(false);
+  useFocusBack(busy);
   // The section being rewritten takes no edits: the result replaces its text.
   const [rewriting, setRewriting] = useState<Section | "all" | null>(null);
   const tRef = useRef(t);

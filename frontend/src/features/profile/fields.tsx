@@ -78,36 +78,22 @@ function splitTags(text: string): string[] {
 }
 
 /** Number input that keeps "" while empty (so clearing a field is possible). Without a step it takes whole numbers: Go refuses 2.5 for those fields. */
-export function NumberInput({ value, onChange, step, min, max, placeholder }: { value: number; onChange: (v: number) => void; step?: number; min?: number; max?: number; placeholder?: string }) {
+export function NumberInput({ value, onChange, step, placeholder }: { value: number; onChange: (v: number) => void; step?: number; placeholder?: string }) {
   // The typed text is kept as is: "3.0" on the way to "3.05" is the number 3, and
-  // writing that back would eat the decimals.
+  // writing that back would eat the decimals. A rounded number is shown on leaving the
+  // field: written at once, the next digit of "1.25" would join it.
+  const numberOf = (typed: string) => (step === undefined ? Math.round(Number(typed) || 0) : Number(typed) || 0);
   const [text, setText] = useState(value ? String(value) : "");
-  useEffect(() => setText((cur) => (Number(cur) === value ? cur : value ? String(value) : "")), [value]);
-  if (step !== undefined) {
-    return (
-      <DecimalInput
-        value={text}
-        placeholder={placeholder}
-        onChange={(v) => {
-          setText(v);
-          onChange(Number(v) || 0);
-        }}
-      />
-    );
-  }
+  useEffect(() => setText((cur) => (numberOf(cur) === value ? cur : value ? String(value) : "")), [value]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Input
-      type="number"
+    <DecimalInput
       value={text}
-      min={min}
-      max={max}
       placeholder={placeholder}
-      onChange={(e) => {
-        const typed = e.target.value === "" ? 0 : Number(e.target.value);
-        const n = Math.round(typed);
-        setText(n === typed ? e.target.value : String(n));
-        onChange(n);
+      onChange={(v) => {
+        setText(v);
+        onChange(numberOf(v));
       }}
+      onBlur={() => step === undefined && text !== "" && setText(String(numberOf(text)))}
     />
   );
 }

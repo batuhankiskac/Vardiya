@@ -203,7 +203,7 @@ export default {
     wizardHint: "Run the provider, profile and preference steps again.",
     reopen: "Reopen",
     reset: "Reset the database",
-    resetHint: "Jobs, saved views, providers and settings are deleted; the profile and application files stay. An automatic backup is taken first.",
+    resetHint: "Jobs, saved views, providers and settings are deleted; the profile and application files stay. An automatic backup is taken first. API keys stay in the system keychain, so that the backup can be used again; to delete them, delete the providers before the reset.",
     resetButton: "Reset…",
     restoreTitle: "Restore backup",
     restoreLead: "This backup will replace the data you use now:",

@@ -278,18 +278,40 @@ func IsForward(m Message) bool {
 	return loc != nil && reForwardTop.MatchString(body[:loc[0]])
 }
 
+var reQuoteTag = regexp.MustCompile(`(?i)<(/?)blockquote\b[^>]*>`)
+
+// outerQuotes opens the quotes of a page and leaves out those inside them.
+func outerQuotes(html string) string {
+	var b strings.Builder
+	depth, last := 0, 0
+	for _, m := range reQuoteTag.FindAllStringSubmatchIndex(html, -1) {
+		if depth < 2 {
+			b.WriteString(html[last:m[0]] + "<br>")
+		}
+		if m[2] == m[3] {
+			depth++
+		} else {
+			depth = max(depth-1, 0)
+		}
+		last = m[1]
+	}
+	if depth < 2 {
+		b.WriteString(html[last:])
+	}
+	return b.String()
+}
+
 func messageBody(m Message) string {
 	if h := reBlockquote.ReplaceAllString(m.HTML, " "); h != m.HTML {
 		cut := m
 		cut.HTML = h
 		t := rawBody(cut)
 		if reForwarded.MatchString(m.Subject) && !reQuoteHead.MatchString(t) {
-			// Apple Mail quotes all of what it forwards; a quote inside that is an older message.
-			q := reBlockquote.FindStringIndex(m.HTML)
-			open := q[0] + strings.IndexByte(m.HTML[q[0]:], '>') + 1
-			end := max(open, q[1]-len("</blockquote>"))
-			cut.HTML = m.HTML[:q[0]] + "<br>" + reBlockquote.ReplaceAllString(m.HTML[open:end], " ") + m.HTML[q[1]:]
-			if f := rawBody(cut); reQuoteHead.MatchString(f) || strings.TrimSpace(t) == "" {
+			// Mail on a phone or a Mac quotes all of what it forwards; a quote inside that is
+			// an older message. A head in another language is not known: then a short note
+			// outside tells that the quote is the news.
+			cut.HTML = outerQuotes(m.HTML)
+			if f := rawBody(cut); reQuoteHead.MatchString(f) || len(strings.Fields(t)) <= maxNote {
 				t = f
 			}
 		}
@@ -661,11 +683,12 @@ var (
 		`| (?:farkli|baska|diger) (?:bir )?aday\S* (?:ile )?(?:ilerleme|ilerlemeye|ilerlemeyi|ilerleyecegiz|ilerleyecegimiz\S*|devam etme\S*|devam edecegi\S*|tamamladik) `)
 	// reReplyAll: "unfortunately we cannot reply to everybody" decides nothing.
 	reReplyAll = regexp.MustCompile(` (?:geri donus|donus yap|respond|response|reply|replies|answer|feedback|individual)`)
-	// reUnsuccessful: "your application for the role of Staff Nurse was unsuccessful", but not
-	// "your application upload was", nor "about your application ..., but the call was".
-	reUnsuccessful = regexp.MustCompile(` your application ((?:(?:for|to|as|with) (?:\S+ ){1,13}?)?)(?:was|were|is) unsuccessful | (?:on this occasion|this time) (?:that )?you were ()unsuccessful `)
-	reNotTheirs    = regexp.MustCompile(` (?:about|regarding|concerning) your application (?:\S+ )*$| your application (?:\S+ )*(?:but|because|call|upload\S*|attempt\S*|submission|payment|link|we|our) (?:\S+ )*$`)
-	reWhenSo       = regexp.MustCompile(` (?:event|where|unless|means|mean|why|assume|contacted|heard|hear) `)
+	// reUnsuccessful: "you were unsuccessful", "your application for the role of Staff Nurse
+	// at our hospital was unsuccessful". reNotTheirs is another subject of the verb: "your
+	// application upload was", "about your application, but our attempt to call you was".
+	reUnsuccessful = regexp.MustCompile(` (?:(you) |your application ((?:\S+ ){0,20}?))(?:was|were|is|are|have been) unsuccessful (?:in (?:confirm|reach|upload|log|submit|contact|book|call|complet)ing )?`)
+	reNotTheirs    = regexp.MustCompile(` (?:we|calls?|attempts?|upload\S*|submission|payment|link|request|transfer|login) (?:to (?:\S+ ){1,5})?$| (?:but|because|as|and) (?:the|our|we|i|my|a|an|this) (?:\S+ )*$`)
+	reWhenSo       = regexp.MustCompile(` (?:in the event|unless|means?|why|assume|(?:not|t) (?:\S+ )?(?:contacted|heard|hear)) | where $`)
 	// reGeneral: how the process goes, not what was decided.
 	reGeneral = regexp.MustCompile(` (?:candidates|applicants|those) (?:who|that) (?:are|were|have) not (?:been )?(?:selected|shortlisted|chosen|successful) ` +
 		`| (?:selected|shortlisted|successful|suitable) (?:candidates|applicants) will be (?:invited|contacted) ` +
@@ -1014,7 +1037,7 @@ func verdict(n string) (decided, passed, open bool) {
 			check(i, i+len(a), &decided)
 		}
 	}
-	if m := reUnsuccessful.FindStringSubmatchIndex(n); m != nil && !reNotTheirs.MatchString(n[:max(m[0]+1, m[3])]) {
+	if m := reUnsuccessful.FindStringSubmatchIndex(n); m != nil && !strings.HasSuffix(n[:m[1]], "ing ") && (m[2] >= 0 || !reNotTheirs.MatchString(" "+n[m[4]:m[5]])) {
 		if reWhenSo.MatchString(n[:m[0]+1]) {
 			open = true
 		} else {

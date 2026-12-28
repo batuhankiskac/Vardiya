@@ -95,7 +95,7 @@ export function EducationSection({ p, set }: SectionProps) {
             </Field>
             {(student || !!e.classYear) && (
               <Field label={t("profile.edu.classYear")}>
-                <NumberInput value={e.classYear} min={0} max={7} onChange={(v) => u({ classYear: v })} placeholder={t("profile.edu.auto")} />
+                <NumberInput value={e.classYear} onChange={(v) => u({ classYear: v })} placeholder={t("profile.edu.auto")} />
               </Field>
             )}
             <Field label={t("profile.edu.start")}>
@@ -105,10 +105,10 @@ export function EducationSection({ p, set }: SectionProps) {
               <Input value={e.end} placeholder="2027-06" onChange={(ev) => u({ end: ev.target.value })} />
             </Field>
             <Field label={t("profile.edu.gpa")}>
-              <NumberInput value={e.gpa} step={0.01} min={0} onChange={(v) => u({ gpa: v })} />
+              <NumberInput value={e.gpa} step={0.01} onChange={(v) => u({ gpa: v })} />
             </Field>
             <Field label={t("profile.edu.scale")}>
-              <NumberInput value={e.gpaScale} step={1} min={0} onChange={(v) => u({ gpaScale: v })} placeholder="4" />
+              <NumberInput value={e.gpaScale} step={1} onChange={(v) => u({ gpaScale: v })} placeholder="4" />
             </Field>
           </div>
           <Field label={t("profile.edu.notes")}>
@@ -410,10 +410,10 @@ export function PreferencesSection({ p, set }: SectionProps) {
         {student && (
           <>
             <Field label={t("profile.prefs.internMin")}>
-              <NumberInput value={pr.internshipMonthsMin} min={0} onChange={(v) => set((d) => void (d.preferences.internshipMonthsMin = v))} />
+              <NumberInput value={pr.internshipMonthsMin} onChange={(v) => set((d) => void (d.preferences.internshipMonthsMin = v))} />
             </Field>
             <Field label={t("profile.prefs.internMax")}>
-              <NumberInput value={pr.internshipMonthsMax} min={0} onChange={(v) => set((d) => void (d.preferences.internshipMonthsMax = v))} />
+              <NumberInput value={pr.internshipMonthsMax} onChange={(v) => set((d) => void (d.preferences.internshipMonthsMax = v))} />
             </Field>
           </>
         )}

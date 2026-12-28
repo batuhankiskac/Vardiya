@@ -1164,6 +1164,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 87 | review of the round-86 diff; autopilot with failing providers, CV import in other languages, adding boards, tracker | 14 | 14 | 0 | 1 high, 4 medium, 6 low-medium, 3 low | 2 reviewers |
 | 88 | review of the round-87 diff; autopilot with the real pipeline, PDF forms, forwarded and English mails, saved views, extension, backup | 11 | 11 | 0 | 5 medium, 4 medium-low, 1 low-medium, 1 low | 2 reviewers |
 | 89 | review of the round-88 diff; feeds after a gap, number fields, merges in the statistics, backup, packages | 12 | 12 | 0 | 3 high (all from round 88), 5 medium, 4 low | 2 reviewers |
+| 90 | review of the round-89 diff; restore, CV files, packages, settings, programs, watched companies, keyboard | 10 | 10 | 0 | 2 high, 2 medium (all four from round 89), 6 low | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1245,6 +1246,21 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 90, fixed (tests: `zz_bughunt_r90a_test.go`, `zz_bughunt_r90b_test.go`, `round90a.spec.ts`, `round90b.spec.ts`):
+- R90A-1 (from R89A-1) "you were unsuccessful" is a refusal wherever it stands, except after "unless", "why", "in the event" and "unsuccessful in confirming/reaching ...".
+- R90A-2 (from R89A-1) the subject right before "was unsuccessful" decides, not a "but", "our" or "call" somewhere after "your application".
+- R90A-3 (from R89A-2) quotes of a forwarded mail are opened by depth (`outerQuotes`): two side by side, or a head in a language that is not known.
+- R90A-4 (from R89A-3) Turkish headings with more on their line, or numbered (`reTurkishHead`, `reTurkishPlace`).
+- R90A-5 whole-number fields take a comma too and show the rounded number on leaving the field ("1,25" was 15 on the way).
+- R90A-6 (from R89B-2) the comma stays as typed, so the cursor does too; ",5" is 0.5; of "3,42 / 4" the first number is taken.
+- R90B-1 the key of an employer has no legal form: "Acme A.Ş." is "Acme" for the watchlist, notes and filter (migration 1360 joins notes and moves views).
+- R90B-2 addresses behind words of a CV reach the import: in DOCX after the word, in PDF at the end of the text (`links.go` of doctext and pdftext).
+- R90B-3 DECISION: the reset keeps the API keys in the keychain, so that the backup made before it works; the reset dialog now says so.
+- R90B-4 the pressed button of a package gets the keyboard focus back (`useFocusBack`).
+- Run without a finding: restore of backups of four older schemas in the running server with restarts; bad backup files; the same CV imported twice; DOCX of python-docx, LibreOffice and pandoc; packages with the provider deleted or refusing meanwhile; limits in the settings; 13 dialogs by keyboard.
+- Seen, left open: an HTML-only forward from Proton Mail is not read; hidden text of a DOCX is read as text.
+- Not tested: restore during a fetch, an import with only some proposals in the UI, a package whose job is merged or hidden meanwhile, cut-off model answers, the theme after a restart, files saved by Word or Google Docs themselves, a real keychain, native file dialogs, macOS and Windows.
 
 Round 89, fixed (tests: `zz_bughunt_r89a_test.go`, `zz_bughunt_r89b_test.go`, `round89b.spec.ts`):
 - R89A-1 (from R88B-4) "unsuccessful" said of an upload, a call or in general terms is no refusal (`reUnsuccessful`, `reNotTheirs`, `reWhenSo`).

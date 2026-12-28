@@ -202,7 +202,7 @@ export default {
     wizardHint: "Sağlayıcı, profil ve tercih adımlarını yeniden çalıştır.",
     reopen: "Yeniden aç",
     reset: "Veritabanını sıfırla",
-    resetHint: "İlanlar, kayıtlı görünümler, sağlayıcılar ve ayarlar silinir; profil ve başvuru dosyaları kalır. Önce otomatik yedek alınır.",
+    resetHint: "İlanlar, kayıtlı görünümler, sağlayıcılar ve ayarlar silinir; profil ve başvuru dosyaları kalır. Önce otomatik yedek alınır. API anahtarları, yedeğe dönebilmen için sistem anahtarlığında kalır; silmek istersen sıfırlamadan önce sağlayıcıları sil.",
     resetButton: "Sıfırla…",
     restoreTitle: "Yedeği geri yükle",
     restoreLead: "Bu yedek şu an kullandığın verinin yerine geçecek:",

@@ -251,11 +251,18 @@ var turkishHeads = map[string]bool{"egitim": true, "egitimim": true, "egitim bil
 	"is deneyimim": true, "mesleki deneyim": true, "is tecrubesi": true, "tecrube": true, "tecrubeler": true, "beceriler": true, "yetenekler": true, "yetkinlikler": true,
 	"diller": true, "yabanci dil": true, "yabanci diller": true, "referanslar": true, "hakkimda": true, "kisisel bilgiler": true}
 
+// reTurkishHead is a heading with more on its line: "1. Eğitim", "Eğitim ve Sertifikalar",
+// "Eğitim - Ege Üniversitesi". reTurkishPlace is a line of a CV in any language.
+var (
+	reTurkishHead  = regexp.MustCompile(`^(?:(?:\d+|[ivx]+) )?(?:egitim|ogrenim|deneyim|(?:is|staj|calisma|mesleki) (?:deneyim|tecrube)|kisisel (?:beceri|bilgi)|beceriler|yabanci dil|bildigi(?:m)? dil)`)
+	reTurkishPlace = regexp.MustCompile(`^(?:(?:\d+|[ivx]+) )?egitim\S* (?:(?:ve|ile) (?:arastirma|uygulama|kultur|ogretim)|arastirma|fakulte|enstitu|hastane|bilimleri|merkezi|vakfi|dernegi|kurumlari|gonulluleri|kurumu)`)
+)
+
 // turkishCV goes by the headings: a CV in German can name an "Eğitim ve Araştırma Hastanesi".
 func turkishCV(cvText string) bool {
 	for line := range strings.Lines(cvText) {
 		head, _, _ := strings.Cut(line, ":")
-		if turkishHeads[textnorm.Key(head)] {
+		if key := textnorm.Key(line); turkishHeads[textnorm.Key(head)] || reTurkishHead.MatchString(key) && !reTurkishPlace.MatchString(key) {
 			return true
 		}
 	}
