@@ -346,6 +346,6 @@ func (e *Engine) SetTemplate(ctx context.Context, jobID int64, tpl string) (*Vie
 // against the bullet it improves and the user's typed answers: those are its
 // only sources, everything else in the profile counts as a mix-up.
 func CheckFromAnswers(p *profile.Profile, bulletID, text, evidence string) []Flag {
-	c := corpusFor(p, []string{bulletID}, []string{evidence})
+	c := corpusFor(p, []string{bulletID}, []string{profile.AnswersOf(evidence)})
 	return nonNil(Check(NewLexicon(p), text, c))
 }

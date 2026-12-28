@@ -197,6 +197,7 @@ type Company struct {
 	Region  string `json:"region" yaml:"region"`   // optional ATS region: "eu" selects api.eu.lever.co for Lever
 	Country string `json:"country" yaml:"country"` // HQ country hint (ISO-2), informational
 	Note    string `json:"note" yaml:"note"`       // why this company is in the list
+	NoteEN  string `json:"noteEn" yaml:"note_en"`  // the same for the English UI; not stored in the database
 	Website string `json:"website" yaml:"website"` // careers page, informational
 	// Countries, when set, keeps only postings located in these ISO-2
 	// countries (large global boards where only the Turkey slice matters).

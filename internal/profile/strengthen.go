@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -206,10 +208,68 @@ func EvidenceText(qa []QA) string {
 		if ans == "" {
 			continue
 		}
-		q := strings.Join(strings.Fields(a.Question), " ")
+		// The marks AnswersOf reads must be ours.
+		ans = strings.ReplaceAll(ans, " | ", ", ")
+		q := strings.NewReplacer(" → ", " - ", " | ", " / ").Replace(strings.Join(strings.Fields(a.Question), " "))
 		parts = append(parts, q+" → "+ans)
 	}
 	return strings.Join(parts, " | ")
+}
+
+// AnswersOf returns what the user said in an evidence text. The questions are the
+// model's words: "20 or 50 patients?" answered "I do not remember" supports no
+// figure. A plain yes confirms a question that names no choice or example.
+func AnswersOf(evidence string) string {
+	var said []string
+	for _, part := range strings.Split(evidence, " | ") {
+		q, ans, ok := strings.Cut(part, " → ")
+		if !ok {
+			ans = part // written by hand
+		} else if saysYes.MatchString(textnorm.Fold(ans)) && !offersChoice.MatchString(textnorm.Fold(q)) {
+			ans = q + " " + ans
+		}
+		said = append(said, ans)
+	}
+	return strings.Join(said, " | ")
+}
+
+var (
+	saysYes      = regexp.MustCompile(`^(evet|yes|yep|yeah|aynen|tabii?)\b`)
+	offersChoice = regexp.MustCompile(`\b(or|veya|ya da|yoksa|e\.g|for example|such as|like|orn|ornegin|mesela|gibi)\b|[,/(]`)
+)
+
+// Grounds is p with the evidence of its bullets cut down to the user's answers: what
+// a claim is checked against.
+func Grounds(p *Profile) *Profile {
+	out := *p
+	cut := func(bs []Bullet) []Bullet {
+		bs = slices.Clone(bs)
+		for i := range bs {
+			bs[i].Evidence = AnswersOf(bs[i].Evidence)
+		}
+		return bs
+	}
+	out.Experience, out.Projects = slices.Clone(p.Experience), slices.Clone(p.Projects)
+	for i := range out.Experience {
+		out.Experience[i].Bullets = cut(out.Experience[i].Bullets)
+	}
+	for i := range out.Projects {
+		out.Projects[i].Bullets = cut(out.Projects[i].Bullets)
+	}
+	return &out
+}
+
+// namesTool reports a tool written as a word of its own in the key said, a Turkish
+// ending aside ("Excelde").
+func namesTool(said, tool string) bool {
+	k := textnorm.SignedKey(tool)
+	if k == "" {
+		return false
+	}
+	if strings.Contains(" "+said+" ", " "+k+" ") {
+		return true
+	}
+	return len(k) >= 4 && regexp.MustCompile(` `+regexp.QuoteMeta(k)+`(?:[yn]?[aeiu]|n?[dt][ae]n?|y?l[ae]|n?[iu]n) `).MatchString(" "+said+" ")
 }
 
 var strengthenSchema = json.RawMessage(`{
@@ -311,10 +371,10 @@ func Strengthen(ctx context.Context, r Runner, p *Profile, in []BulletAnswers) (
 			continue
 		}
 		seen[b.ID] = true
-		allowed := textnorm.Fold(src.b.Text + " " + strings.Join(src.b.Tech, " ") + " " + evid[b.ID])
+		allowed := textnorm.SignedKey(src.b.Text + " , " + strings.Join(src.b.Tech, " , ") + " , " + AnswersOf(evid[b.ID]))
 		var tech []string
 		for _, t := range b.Tech {
-			if t = strings.TrimSpace(t); t != "" && strings.Contains(allowed, textnorm.Fold(t)) {
+			if t = strings.TrimSpace(t); namesTool(allowed, t) {
 				tech = append(tech, t)
 			}
 		}
@@ -351,6 +411,9 @@ func AddStrengthened(p *Profile, accepted []Strengthened) ([]string, error) {
 		dst := find(a.BulletID)
 		if dst == nil {
 			return nil, i18n.NewError("profile.bulletNotFound", a.BulletID)
+		}
+		if i := slices.IndexFunc(*dst, func(b Bullet) bool { return b.ID == a.BulletID }); a.Old != "" && (*dst)[i].Text != a.Old {
+			return nil, i18n.NewError("profile.bulletChanged", a.Old) // the user's new text wins
 		}
 		*dst = append(*dst, Bullet{Text: a.Text, Tech: a.Tech, Evidence: a.Evidence, Supersedes: a.BulletID})
 	}

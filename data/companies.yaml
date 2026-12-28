@@ -23,6 +23,7 @@ companies:
     board: trendyol
     country: TR
     note: "E-ticaret, İstanbul. Doğrulama: 29 ilan, 22 Türkiye."
+    note_en: "E-commerce, Istanbul."
     website: https://jobs.lever.co/trendyol
   - slug: dreamgames
     name: Dream Games
@@ -30,6 +31,7 @@ companies:
     board: dreamgames
     country: TR
     note: "Mobil oyun, İstanbul; New Grad ilanları var. Doğrulama: 22 ilan, 21 Türkiye."
+    note_en: "Mobile games, Istanbul; has New Grad openings."
     website: https://jobs.lever.co/dreamgames
   - slug: insider
     name: Insider One
@@ -37,6 +39,7 @@ companies:
     board: insiderone
     country: TR
     note: "Insider (useinsider) Lever panosu; staj ve yeni mezun ilanları. Doğrulama: 111 ilan, 20 Türkiye."
+    note_en: "Insider (useinsider) on Lever; internships and new graduate openings."
     website: https://jobs.lever.co/insiderone
   - slug: commencis
     name: Commencis
@@ -44,6 +47,7 @@ companies:
     board: commencis
     country: TR
     note: "Yazılım danışmanlığı, İstanbul; yaz staj programı. Doğrulama: 8 ilan, 8 Türkiye."
+    note_en: "Software consulting, Istanbul; summer internship programme."
     website: https://jobs.lever.co/commencis
   - slug: picus
     name: Picus Security
@@ -51,6 +55,7 @@ companies:
     board: picus
     country: TR
     note: "Siber güvenlik, Ankara/İstanbul + uzaktan. Doğrulama: 15 ilan."
+    note_en: "Cyber security, Ankara/Istanbul and remote."
     website: https://jobs.lever.co/picus
   - slug: loopgames
     name: Loop Games
@@ -58,6 +63,7 @@ companies:
     board: loopgames
     country: TR
     note: "Mobil oyun, İstanbul. Doğrulama: 4 ilan, 4 Türkiye."
+    note_en: "Mobile games, Istanbul."
     website: https://jobs.lever.co/loopgames
   - slug: rollic
     name: Rollic Games
@@ -65,6 +71,7 @@ companies:
     board: rollic
     country: TR
     note: "Mobil oyun (Zynga), İstanbul. Doğrulama: 4 ilan, 4 Türkiye."
+    note_en: "Mobile games (Zynga), Istanbul."
     website: https://job-boards.greenhouse.io/rollic
   - slug: codeway
     name: Codeway
@@ -72,6 +79,7 @@ companies:
     board: codeway
     country: TR
     note: "Mobil uygulama, İstanbul. Doğrulama: 10 ilan, 3 Türkiye."
+    note_en: "Mobile apps, Istanbul."
     website: https://jobs.ashbyhq.com/codeway
   - slug: agavegames
     name: Agave Games
@@ -79,6 +87,7 @@ companies:
     board: agavegames
     country: TR
     note: "Mobil oyun, İstanbul; New Grad ilanları. Doğrulama: 5 ilan, 5 Türkiye."
+    note_en: "Mobile games, Istanbul; New Grad openings."
     website: https://jobs.ashbyhq.com/agavegames
   - slug: biggergames
     name: Bigger Games
@@ -86,6 +95,7 @@ companies:
     board: biggergames
     country: TR
     note: "Mobil oyun, İstanbul; staj ilanı. Doğrulama: 15 ilan, 15 Türkiye."
+    note_en: "Mobile games, Istanbul; has an internship."
     website: https://jobs.ashbyhq.com/biggergames
   - slug: voodoo
     name: Voodoo
@@ -93,6 +103,7 @@ companies:
     board: voodoo
     country: FR
     note: "Mobil oyun; İstanbul stüdyosu ve Paris stajları. Doğrulama: 99 ilan, 13 Türkiye."
+    note_en: "Mobile games; Istanbul studio and internships in Paris."
     website: https://jobs.ashbyhq.com/voodoo
   - slug: deliveryhero
     name: Delivery Hero (Türkiye)
@@ -101,6 +112,7 @@ companies:
     country: DE
     countries: [TR]
     note: "Yemeksepeti'nin ana şirketi; yalnız Türkiye ilanları (?country=tr). Doğrulama: 13 Türkiye ilanı."
+    note_en: "Parent company of Yemeksepeti; only openings in Türkiye."
     website: https://jobs.smartrecruiters.com/DeliveryHero
   # --- Outside tech: hotels, retail, security, industry, laboratories (verified 2026-12-27) ---
   - slug: accor
@@ -110,6 +122,7 @@ companies:
     country: FR
     countries: [TR]
     note: "Otelcilik (Novotel, Mercure, ibis, Swissôtel ...): mutfak, ön büro, kat hizmetleri, satış. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 63 Türkiye ilanı."
+    note_en: "Hotels (Novotel, Mercure, ibis, Swissôtel ...): kitchen, front desk, housekeeping, sales. Only openings in Türkiye."
     website: https://jobs.smartrecruiters.com/AccorHotel
   - slug: hm
     name: H&M (Türkiye)
@@ -118,6 +131,7 @@ companies:
     country: SE
     countries: [TR]
     note: "Perakende mağazaları. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 6 Türkiye ilanı."
+    note_en: "Retail stores. Only openings in Türkiye."
     website: https://jobs.smartrecruiters.com/HMGroup
   - slug: securitas
     name: Securitas (Türkiye)
@@ -126,6 +140,7 @@ companies:
     country: SE
     countries: [TR]
     note: "Güvenlik hizmetleri: saha, satış, destek. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 9 Türkiye ilanı."
+    note_en: "Security services: field, sales, support. Only openings in Türkiye."
     website: https://jobs.smartrecruiters.com/Securitas
   - slug: bosch
     name: Bosch (Türkiye)
@@ -134,6 +149,7 @@ companies:
     country: DE
     countries: [TR]
     note: "Üretim, kalite, lojistik, satış (Manisa, Bursa, İstanbul). Yalnız Türkiye ilanları (?country=tr). Doğrulama: 41 Türkiye ilanı."
+    note_en: "Production, quality, logistics, sales (Manisa, Bursa, Istanbul). Only openings in Türkiye."
     website: https://jobs.smartrecruiters.com/BoschGroup
   - slug: eurofins
     name: Eurofins (Türkiye)
@@ -142,6 +158,7 @@ companies:
     country: LU
     countries: [TR]
     note: "Laboratuvar ve analiz; satın alma, muhasebe, satış. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 5 Türkiye ilanı."
+    note_en: "Laboratory and analysis; purchasing, accounting, sales. Only openings in Türkiye."
     website: https://jobs.smartrecruiters.com/Eurofins
   - slug: sgs
     name: SGS (Türkiye)
@@ -150,6 +167,7 @@ companies:
     country: CH
     countries: [TR]
     note: "Denetim, test ve belgelendirme. Yalnız Türkiye ilanları (?country=tr). Doğrulama: 1 Türkiye ilanı."
+    note_en: "Inspection, testing and certification. Only openings in Türkiye."
     website: https://jobs.smartrecruiters.com/SGS
   - slug: binance
     name: Binance (Türkiye)
@@ -158,6 +176,7 @@ companies:
     country: TR
     countries: [TR]
     note: "Kripto borsası; yalnız Türkiye konumlu ilanlar tutulur. Doğrulama: 235 ilan, 2 Türkiye."
+    note_en: "Crypto exchange; only openings located in Türkiye are kept."
     website: https://job-boards.greenhouse.io/binance
   - slug: obilet
     name: Obilet
@@ -165,6 +184,7 @@ companies:
     board: obilet
     country: TR
     note: "Seyahat platformu, İstanbul. Doğrulama: 2 ilan, 2 Türkiye."
+    note_en: "Travel platform, Istanbul."
     website: https://careers.obilet.com
 
   # --- Workable Trusted companies verified 2026-12-19 --------------------
@@ -174,6 +194,7 @@ companies:
     board: vertigogames
     country: TR
     note: "Oyun stüdyosu, İstanbul. Doğrulama (2026-12-19): 24 ilan, 24 Türkiye (İstanbul); 7 erken kariyer (Game Developer Intern/New Grad, Product Intern, Product Specialist New Grad)."
+    note_en: "Game studio, Istanbul; early career openings."
     website: https://apply.workable.com/vertigogames/
   - slug: rapsodo
     name: Rapsodo
@@ -182,6 +203,7 @@ companies:
     country: SG
     countries: [TR]
     note: "Spor teknolojisi; İzmir/Ankara Ar-Ge. Doğrulama (2026-12-19): 37 ilan, 10 Türkiye (9 İzmir, 1 Ankara); Research Intern + Backend/DevOps/Godot/Computer Vision."
+    note_en: "Sports technology; R&D in Izmir/Ankara."
     website: https://apply.workable.com/rapsodo/
   - slug: oredata
     name: Oredata Yazılım
@@ -189,6 +211,7 @@ companies:
     board: oredata
     country: TR
     note: "Yazılım danışmanlığı, İstanbul. Doğrulama (2026-12-19): 6 ilan, hepsi Türkiye (İstanbul); Java Full Stack, AI/Data, Azure/SAP."
+    note_en: "Software consulting, Istanbul."
     website: https://apply.workable.com/oredata/
   - slug: complead
     name: Complead
@@ -196,6 +219,7 @@ companies:
     board: complead
     country: TR
     note: "Eski Sanction Scanner; uyum/regtech, Üsküdar İstanbul. Doğrulama (2026-12-19): 2 ilan, 2 Türkiye (Growth Engineer, Product Owner)."
+    note_en: "Formerly Sanction Scanner; compliance and regtech, Üsküdar, Istanbul."
     website: https://apply.workable.com/complead/
   - slug: hyperlab
     name: Hyperlab
@@ -203,6 +227,7 @@ companies:
     board: hyperlab
     country: TR
     note: "Uzaktan ürün ekibi. Doğrulama (2026-12-19): 1 ilan, Product Intern (uzaktan Türkiye)."
+    note_en: "Remote product team."
     website: https://apply.workable.com/hyperlab/
 
   # --- Remote-first: hire across many countries (check each posting) ------
@@ -212,6 +237,7 @@ companies:
     board: gitlab
     country: US
     note: "Tamamen uzaktan. Doğrulama: 239 ilan, çoğu Remote."
+    note_en: "Fully remote."
     website: https://job-boards.greenhouse.io/gitlab
   - slug: grafanalabs
     name: Grafana Labs
@@ -219,6 +245,7 @@ companies:
     board: grafanalabs
     country: US
     note: "Uzaktan (EMEA dahil). Doğrulama: 121 ilan, hepsi Remote."
+    note_en: "Remote (including EMEA)."
     website: https://job-boards.greenhouse.io/grafanalabs
   - slug: wikimedia
     name: Wikimedia Foundation
@@ -226,6 +253,7 @@ companies:
     board: wikimedia
     country: US
     note: "Uzaktan. Doğrulama: 15 ilan, hepsi Remote."
+    note_en: "Remote."
     website: https://job-boards.greenhouse.io/wikimedia
   - slug: posthog
     name: PostHog
@@ -233,6 +261,7 @@ companies:
     board: posthog
     country: GB
     note: "Uzaktan. Doğrulama: 11 ilan, hepsi Remote."
+    note_en: "Remote."
     website: https://jobs.ashbyhq.com/posthog
   - slug: supabase
     name: Supabase
@@ -240,6 +269,7 @@ companies:
     board: supabase
     country: US
     note: "Uzaktan. Doğrulama: 81 ilan, 80 Remote."
+    note_en: "Remote."
     website: https://jobs.ashbyhq.com/supabase
   - slug: n8n
     name: n8n
@@ -247,6 +277,7 @@ companies:
     board: n8n
     country: DE
     note: "Uzaktan (Avrupa). Doğrulama: 76 ilan."
+    note_en: "Remote (Europe)."
     website: https://jobs.ashbyhq.com/n8n
   - slug: sentry
     name: Sentry
@@ -254,6 +285,7 @@ companies:
     board: sentry
     country: US
     note: "Uzaktan/hibrit. Doğrulama: 38 ilan."
+    note_en: "Remote or hybrid."
     website: https://jobs.ashbyhq.com/sentry
   - slug: onepassword
     name: 1Password
@@ -261,6 +293,7 @@ companies:
     board: 1password
     country: CA
     note: "Uzaktan. Doğrulama: 61 ilan."
+    note_en: "Remote."
     website: https://jobs.ashbyhq.com/1password
   - slug: toptal
     name: Toptal
@@ -268,6 +301,7 @@ companies:
     board: toptal
     country: US
     note: "Tamamen uzaktan. Doğrulama: 22 ilan, hepsi Remote."
+    note_en: "Fully remote."
     website: https://jobs.lever.co/toptal
 
   # --- Europe: early-career programmes (internships, graduate roles) -------
@@ -277,6 +311,7 @@ companies:
     board: celonis
     country: DE
     note: "Staj ve Graduate Program ilanları. Doğrulama: 247 ilan, 11 erken kariyer."
+    note_en: "Internships and Graduate Program openings."
     website: https://job-boards.greenhouse.io/celonis
   - slug: wolt
     name: Wolt
@@ -284,6 +319,7 @@ companies:
     board: wolt
     country: FI
     note: "Software Engineering yaz stajı (Helsinki). Doğrulama: 203 ilan."
+    note_en: "Software Engineering summer internship (Helsinki)."
     website: https://job-boards.greenhouse.io/wolt
   - slug: doctolib
     name: Doctolib
@@ -291,6 +327,7 @@ companies:
     board: doctolib
     country: FR
     note: "Yazılım stajları (Paris). Doğrulama: 119 ilan, 10 erken kariyer."
+    note_en: "Software internships (Paris)."
     website: https://jobs.ashbyhq.com/doctolib
   - slug: backmarket
     name: Back Market
@@ -298,6 +335,7 @@ companies:
     board: backmarket
     country: FR
     note: "Software Engineer Intern. Doğrulama: 26 ilan."
+    note_en: "Software Engineer Intern openings."
     website: https://jobs.ashbyhq.com/backmarket
   - slug: qonto
     name: Qonto
@@ -305,6 +343,7 @@ companies:
     board: qonto
     country: FR
     note: "Staj ilanları. Doğrulama: 59 ilan."
+    note_en: "Internships."
     website: https://jobs.ashbyhq.com/qonto
 
   # --- Added 2026-12-16 (second pass, probed live once each) ---------------
@@ -314,6 +353,7 @@ companies:
     board: peakgames
     country: TR
     note: "Mobil oyun, İstanbul; Illustrator/3D Artist/Marketing New Grad ilanları (Lever konum alanı boş geliyor, şehir ilan metninde). Doğrulama: 18 ilan, 5 New Grad."
+    note_en: "Mobile games, Istanbul; Illustrator, 3D Artist and Marketing New Grad openings."
     website: https://jobs.lever.co/peakgames
   - slug: docplanner
     name: Docplanner
@@ -321,6 +361,7 @@ companies:
     board: docplanner
     country: PL
     note: "Sağlık teknolojisi; İstanbul'dan tam uzaktan Platform Engineer ilanı var. Doğrulama: 26 ilan, 1 Türkiye."
+    note_en: "Health technology; has a fully remote opening from Istanbul."
     website: https://jobs.ashbyhq.com/docplanner
 
   # --- Aggregators and platforms (feeds, not company boards) ----------------
@@ -334,6 +375,7 @@ companies:
     board: feed
     country: TR
     note: "Türkiye'nin en büyük ilan sitesi; kimlik gerektirmeyen JSON arama ağ geçidi (belgelenmemiş). Aramalar ≥2,5 sn arayla, küçük sayfalar. Her meslek için en yeni ilanlar; boş sorgu genel liste, profildeki hedef rol/şehirlerden arama ifadeleri türetilir (ifadeye şehir eklenebilir: 2026-12-19 doğrulandı)."
+    note_en: "The largest job site in Türkiye. The newest openings for every occupation; searches come from the target roles and cities in your profile."
     website: https://www.kariyer.net/is-ilanlari
   - slug: secretcv
     name: SecretCV
@@ -341,6 +383,7 @@ companies:
     board: feed
     country: TR
     note: "Türkiye iş ilanları sitesi; robots.txt arama ve sayfalama sorgularını kapatıyor, izinli kategori sayfalarının ilk sayfası ve ilan detayları (schema.org JobPosting JSON-LD) okunur. Her meslek için genel liste; profildeki şehirlerden şehir sayfaları türetilir. İşveren karttan, açıklama/tarih/bitiş detaydan gelir."
+    note_en: "Job site in Türkiye. Only the pages it allows are read: the first page of its categories and of the cities in your profile."
     website: https://www.secretcv.com/is-ilanlari
   - slug: iskur
     name: İŞKUR
@@ -348,6 +391,7 @@ companies:
     board: feed
     country: TR
     note: "Türkiye İş Kurumu açık iş ilanları (esube.iskur.gov.tr); robots izinli, üyelik/captcha yok. ASP.NET arama formu gizli ViewState ile POST edilir; her aramada ilk sayfa (15 ilan) okunur. Varsayılan: boş arama = tüm açık ilanlar; profildeki hedef rollerden arama ifadeleri türetilir. İşveren adı üyeliksiz gizli olduğundan ilanlar İŞKUR adıyla kaydedilir; açıklama herkese açık detaydan alınır."
+    note_en: "Openings of the Turkish Employment Agency (İŞKUR). Searches come from the target roles in your profile. The employer's name is hidden without an account, so openings are stored under the name İŞKUR."
     website: https://esube.iskur.gov.tr/Istihdam/AcikIsIlanAra.aspx
   - slug: kariyerkapisi
     name: Kariyer Kapısı
@@ -356,12 +400,14 @@ companies:
     country: TR
     pack: public
     note: "Cumhurbaşkanlığı Kariyer Kapısı kamu işe alım ilanları (bakanlıklar, üniversiteler, kamu kurumları; sözleşmeli personel, memur, ÖSYM yerleştirme). Üyeliksiz herkese açık İşe Alım sayfasının kullandığı JSON okunur (resmî RSS akışı da var ama son başvuru tarihi yok); robots.txt yok. Tek istekle tüm aktif ilanlar (~50) gelir, yeni portal ilanlarının metni çalıştırma başına en çok 15 detay isteğiyle alınır. Son başvuru tarihi deadline olarak kaydedilir. Başvuru e-Devlet ile portalda ya da ilandaki dış bağlantıda (çoğunlukla ÖSYM) yapılır."
+    note_en: "Public sector openings of the Kariyer Kapısı portal (ministries, universities, public bodies). You apply with e-Devlet on the portal or at the link in the opening."
     website: https://kariyerkapisi.gov.tr/isealim
   - slug: remotive
     name: Remotive
     ats: remotive
     board: feed
     note: "Uzaktan çalışma ilanları. Kaynak gösterimi zorunlu (bağlantı + \"via Remotive\"), 24 saat gecikmeli, günde en çok ~4 istek (6 saatte bir çekilir)."
+    note_en: "Remote jobs. Shown with a link and \"via Remotive\", 24 hours late, fetched every 6 hours at most."
     website: https://remotive.com
     pack: tech
   - slug: remoteok
@@ -369,6 +415,7 @@ companies:
     ats: remoteok
     board: feed
     note: "Uzaktan çalışma ilanları. Kaynak gösterimi zorunlu (RemoteOK bağlantısı + \"via RemoteOK\")."
+    note_en: "Remote jobs. Shown with a link and \"via RemoteOK\"."
     website: https://remoteok.com
     pack: tech
   - slug: arbeitnow
@@ -376,6 +423,7 @@ companies:
     ats: arbeitnow
     board: feed
     note: "Avrupa (çoğunlukla Almanya) ilanları, vize desteği olanlar dahil; ilk 2 sayfa (600 ilan)."
+    note_en: "Jobs in Europe (mostly Germany), some with visa sponsorship; the first 2 pages."
     website: https://www.arbeitnow.com
     pack: tech
   - slug: himalayas
@@ -383,6 +431,7 @@ companies:
     ats: himalayas
     board: feed
     note: "Uzaktan çalışma ilanları; varsayılan boş arama = tüm kategorilerin en yeni ilanları."
+    note_en: "Remote jobs; the newest of all categories by default."
     website: https://himalayas.app
     pack: tech
   - slug: weworkremotely
@@ -390,6 +439,7 @@ companies:
     ats: weworkremotely
     board: feed
     note: "Uzaktan çalışma ilanları (tüm kategoriler RSS). Kaynak bağlantısı korunur."
+    note_en: "Remote jobs of all categories. The link to the source is kept."
     website: https://weworkremotely.com
     pack: tech
   - slug: hackernews
@@ -397,5 +447,6 @@ companies:
     ats: hackernews
     board: feed
     note: "Hacker News aylık \"Who is hiring?\" başlığının ana yorumları (sezgisel ayrıştırma). Tüm kıdem düzeyleri; kıdem süzmesi eşleştirmede yapılır."
+    note_en: "Top-level comments of the monthly \"Who is hiring?\" thread on Hacker News, all seniority levels."
     website: https://news.ycombinator.com/submitted?id=whoishiring
     pack: tech

@@ -32,6 +32,7 @@ type Keyword struct {
 // list, or the fact text mentions it. Absent ones are reported as honest gaps:
 // nothing here ever adds them to the CV.
 func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
+	p = profile.Grounds(p) // a tool the strengthening only asked about is no skill
 	lx := NewLexicon(p)
 	profHay := newHay(append(factTextList(p), skillNames(p)...))
 	cvHay := newHay([]string{cvText})

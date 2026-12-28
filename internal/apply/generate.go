@@ -24,7 +24,7 @@ import (
 // schema changes. AnswersVersion lives in answers.go next to its prompt.
 const (
 	SelectVersion   = "apply-select-v2"
-	RephraseVersion = "apply-rephrase-v2"
+	RephraseVersion = "apply-rephrase-v3"
 	LetterVersion   = "apply-letter-v2"
 	EntailVersion   = "apply-entail-v1"
 )
@@ -332,7 +332,7 @@ func (g *Generator) Rephrase(ctx context.Context, p *profile.Profile, j model.Jo
 		ids = append(ids, id)
 		fmt.Fprintf(&sb, "[%s] %s\n   context: %s\n   ALLOWED TERMS: %s\n", id, f.Text, f.Item, strings.Join(allowedTerms(lx, f), ", "))
 		if f.Evidence != "" {
-			fmt.Fprintf(&sb, "   candidate's own notes about this fact (also true, may be used): %s\n", f.Evidence)
+			fmt.Fprintf(&sb, "   candidate's own notes about this fact, as question → answer (only the answers are true and may be used): %s\n", f.Evidence)
 		}
 	}
 	out := make([]Bullet, 0, len(sel.FactIDs))

@@ -105,6 +105,19 @@ func packBySlug() map[string]string {
 	return out
 }
 
+// englishNotes maps the Turkish notes of the curated sources to the English ones.
+func englishNotes() map[string]string {
+	out := map[string]string{}
+	list, err := data.Companies()
+	if err != nil {
+		return out
+	}
+	for _, c := range list {
+		out[c.Note] = c.NoteEN
+	}
+	return out
+}
+
 // packs is packBySlug plus the packs of declarative sources.
 func (s *SourceService) packs() map[string]string {
 	out := packBySlug()

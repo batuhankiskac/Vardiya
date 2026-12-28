@@ -67,12 +67,21 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
 
   const byId = useMemo(() => new Map(weak.map((w) => [w.id, w])), [weak]);
 
+  /** The texts of the bullets as they are now: the user may have rewritten one while an answer was written. */
+  const current = async () => {
+    const w = (await ProfileService.WeakBullets()) ?? [];
+    setWeak(w);
+    return new Map(w.map((b) => [b.id, b.text]));
+  };
+
   const ask = () => {
     setBusy(true);
     setError("");
     ProfileService.StrengthenQuestions([...picked])
-      .then((q) => {
-        const list = q ?? [];
+      .then(async (q) => {
+        const texts = await current();
+        const list = (q ?? []).filter((b) => texts.get(b.id) === byId.get(b.id)?.text);
+        if (list.length === 0) return;
         // After "back" the same question keeps its answer.
         const before = new Map(questions.flatMap((b) => (b.questions ?? []).map((q, i) => [`${b.id}\n${q}`, answers[b.id]?.[i] ?? ""] as const)));
         setQuestions(list);
@@ -102,9 +111,17 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
       answers: (b.questions ?? []).map((q, i) => ({ question: q, answer: answers[b.id]?.[i] ?? "" })),
     })) as profile.BulletAnswers[];
     ProfileService.StrengthenPropose(payload)
-      .then((r) => {
+      .then(async (r) => {
         const kept = new Map(edited.map((p) => [p.bulletId, p]));
-        const list = [...(r ?? []).filter((p) => !kept.has(p.bulletId)), ...edited];
+        const written = [...(r ?? []).filter((p) => !kept.has(p.bulletId)), ...edited];
+        const now = await current();
+        const list = written.filter((p) => now.get(p.bulletId) === p.old);
+        if (written.length > 0 && list.length === 0) {
+          setQuestions([]);
+          setProposals([]);
+          setStep("pick");
+          return;
+        }
         askedWith.current = sent;
         setProposals(list);
         setTexts(Object.fromEntries(list.map((p) => [p.bulletId, kept.has(p.bulletId) ? texts[p.bulletId] : p.text])));
@@ -257,6 +274,15 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
                 </label>
                 <p className="selectable mb-1 text-[13px] text-risk line-through">{p.old}</p>
                 <TextArea rows={2} aria-label={p.item} value={texts[p.bulletId] ?? ""} onChange={(e) => setTexts({ ...texts, [p.bulletId]: e.target.value })} />
+                {(p.tech ?? []).length > 0 && (
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    {(p.tech ?? []).map((x) => (
+                      <Badge key={x} tone="outline">
+                        {x}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
                 <Flags flags={p.flags} />
                 <p className="selectable mt-1 text-[12px] text-subtle">{t("profile.strengthen.evidence", { text: p.evidence })}</p>
               </div>

@@ -56,6 +56,7 @@ func contactTexts(p *profile.Profile) []string {
 // Profile is the whole profile so a claim lifted from another fact is told
 // apart from an invention.
 func corpusFor(p *profile.Profile, factIDs []string, extra []string) Corpus {
+	p = profile.Grounds(p)
 	texts := factTexts(p)
 	var src []string
 	seen := map[string]bool{}

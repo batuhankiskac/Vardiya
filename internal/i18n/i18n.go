@@ -102,6 +102,14 @@ func ShortDateTime(lang string, t time.Time) string {
 	return fmt.Sprintf("%d %s %s", t.Day(), monthsTR[t.Month()-1], t.Format("15:04"))
 }
 
+// ShortDate formats "04.05.2026" (tr) / "4 May 2026" (en).
+func ShortDate(lang string, t time.Time) string {
+	if Normalize(lang) == EN {
+		return t.Format("2 Jan 2006")
+	}
+	return t.Format("02.01.2006")
+}
+
 // current is the process-wide UI language for code that has no request
 // context (engines, collectors, package-level sentinels). It is written at
 // start-up (main.go) and whenever the user switches language

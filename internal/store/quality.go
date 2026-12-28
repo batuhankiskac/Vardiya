@@ -390,6 +390,13 @@ func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from, to string, 
 	if last != row || state != want {
 		return nil
 	}
+	if to == "" { // notes, a next step or a contact are the user's work as well
+		var work bool
+		if err := tx.QueryRowContext(ctx, `SELECT TRIM(COALESCE(notes, '')) <> '' OR EXISTS (SELECT 1 FROM applications a WHERE a.job_id = jobs.id)
+			OR EXISTS (SELECT 1 FROM job_tracking t WHERE t.job_id = jobs.id AND t.next_action || t.next_action_at || t.contact || t.deadline_at <> '') FROM jobs WHERE id = ?`, kept).Scan(&work); err != nil || work {
+			return err
+		}
+	}
 	r, err := tx.ExecContext(ctx, `UPDATE job_merges SET star_from = ?, star_to = ?, star_row = ? WHERE job_id =
 		(SELECT m.job_id FROM job_merges m JOIN jobs d ON d.id = m.job_id WHERE m.into_id = ? AND d.user_state = 'saved' ORDER BY m.job_id LIMIT 1)`, from, to, row, kept)
 	if err != nil {
@@ -413,7 +420,8 @@ func takeStarBack(ctx context.Context, tx *sql.Tx, kept int64, from, to string, 
 const deadlineSrc = `COALESCE(CASE WHEN json_valid(field_src) THEN json_extract(field_src, '$.deadline') END, '')`
 
 // moveDeadline gives a deadline the user typed into the fields of the copy to the
-// kept job, unless that has one of the user too.
+// kept job, unless that has one of the user too. A kept posting that names none gets
+// that of a copy that is online: it stands for both, and reminders read it there.
 func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 	var typed, src, old, oldSrc string
 	const read = `SELECT deadline_at, ` + deadlineSrc + ` FROM jobs WHERE id = ?`
@@ -423,8 +431,16 @@ func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 	if err := tx.QueryRowContext(ctx, read, intoID).Scan(&old, &oldSrc); err != nil {
 		return err
 	}
-	if typed == "" || src != "user" || oldSrc == "user" {
+	if typed == "" || oldSrc == "user" {
 		return nil
+	}
+	if src != "user" {
+		var ahead bool
+		if err := tx.QueryRowContext(ctx, `SELECT deadline_at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now') AND deadline_at < `+farDeadline+`
+			AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id AND s.active = 1) FROM jobs WHERE id = ?`, dupID).Scan(&ahead); err != nil || !ahead || old != "" {
+			return err
+		}
+		src = "" // as if its own board had named it: dropped when it is over and the posting is still listed
 	}
 	if err := setDeadline(ctx, tx, intoID, typed, src); err != nil {
 		return err
@@ -436,25 +452,23 @@ func moveDeadline(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
 // takeDeadlineBack undoes moveDeadline, unless the deadline was changed since.
 func takeDeadlineBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, old, oldSrc string) error {
 	var same bool
-	if err := tx.QueryRowContext(ctx, `SELECT deadline_at = (SELECT deadline_at FROM jobs WHERE id = ?) AND `+deadlineSrc+` = 'user' FROM jobs WHERE id = ?`, dupID, kept).Scan(&same); err != nil || !same {
+	if err := tx.QueryRowContext(ctx, `SELECT deadline_at = (SELECT deadline_at FROM jobs WHERE id = ?) AND `+deadlineSrc+` = (SELECT CASE WHEN `+deadlineSrc+` = 'user' THEN 'user' ELSE '' END FROM jobs WHERE id = ?) FROM jobs WHERE id = ?`, dupID, dupID, kept).Scan(&same); err != nil || !same {
 		return err
 	}
 	// Like the star, it is that of another copy that is still merged.
+	if err := setDeadline(ctx, tx, kept, old, oldSrc); err != nil {
+		return err
+	}
 	var other int64
-	var typed string
-	err := tx.QueryRowContext(ctx, `SELECT j.id, j.deadline_at FROM jobs j JOIN job_merges m ON m.job_id = j.id
-		WHERE m.into_id = ? AND j.deadline_at <> '' AND CASE WHEN json_valid(j.field_src) THEN json_extract(j.field_src, '$.deadline') END = 'user' ORDER BY j.id LIMIT 1`, kept).Scan(&other, &typed)
+	err := tx.QueryRowContext(ctx, `SELECT j.id FROM jobs j JOIN job_merges m ON m.job_id = j.id
+		WHERE m.into_id = ? AND j.deadline_at <> '' ORDER BY COALESCE(CASE WHEN json_valid(j.field_src) THEN json_extract(j.field_src, '$.deadline') END, '') = 'user' DESC, j.id LIMIT 1`, kept).Scan(&other)
 	if errors.Is(err, sql.ErrNoRows) {
-		return setDeadline(ctx, tx, kept, old, oldSrc)
+		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if err := setDeadline(ctx, tx, kept, typed, "user"); err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `UPDATE job_merges SET old_deadline = ?, old_deadline_src = ? WHERE job_id = ?`, old, oldSrc, other)
-	return err
+	return moveDeadline(ctx, tx, other, kept)
 }
 
 func setDeadline(ctx context.Context, tx *sql.Tx, id int64, at, src string) error {

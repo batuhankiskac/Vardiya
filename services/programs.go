@@ -166,6 +166,7 @@ func (s *ProgramsService) person() programs.Person {
 
 func (s *ProgramsService) view(p programs.Program, tr programs.Tracking, who programs.Person, now time.Time) ProgramView {
 	w := programs.NextWindow(p, now)
+	p.Notes = programs.NotesIn(i18n.Current(), p)
 	return ProgramView{Program: p, Tracking: tr, Window: w, State: w.StateAt(now), Eligibility: programs.Check(p, who), OpenNow: programs.SeenOpen(p, tr, now)}
 }
 

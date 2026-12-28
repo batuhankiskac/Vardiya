@@ -122,6 +122,11 @@ export interface Company {
     "note": string;
 
     /**
+     * the same for the English UI; not stored in the database
+     */
+    "noteEn": string;
+
+    /**
      * careers page, informational
      */
     "website": string;

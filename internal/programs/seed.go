@@ -1,10 +1,14 @@
 package programs
 
 import (
+	"cmp"
 	_ "embed"
 	"fmt"
+	"sync"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 //go:embed seed.yaml
@@ -25,12 +29,34 @@ type seedEntry struct {
 	EndMonth    int      `yaml:"end_month"`
 	URL         string   `yaml:"url"`
 	Notes       string   `yaml:"notes"`
+	NotesEN     string   `yaml:"notes_en"`
 	Windows     []struct {
 		Year   int    `yaml:"year"`
 		Open   string `yaml:"open"`
 		Close  string `yaml:"close"`
 		Source string `yaml:"source"`
 	} `yaml:"windows"`
+}
+
+// englishNotes maps the Turkish notes of the curated programs to the English ones;
+// the database holds only the former.
+var englishNotes = sync.OnceValue(func() map[string]string {
+	var entries []seedEntry
+	m := map[string]string{}
+	if yaml.Unmarshal(seedYAML, &entries) == nil {
+		for _, e := range entries {
+			m[e.Notes] = e.NotesEN
+		}
+	}
+	return m
+})
+
+// NotesIn returns the notes of p for the UI language. A user's own stay as written.
+func NotesIn(lang string, p Program) string {
+	if lang == i18n.EN && p.Source == SourceSeed {
+		return cmp.Or(englishNotes()[p.Notes], p.Notes)
+	}
+	return p.Notes
 }
 
 // Seed returns the curated programs. Seed windows are always verified (they

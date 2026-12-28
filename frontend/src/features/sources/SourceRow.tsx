@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/button";
 import { formatDateTime, formatDuration, relativeTime } from "../../lib/format";
 import { countryLabel, label, sourceLabels } from "../../lib/labels";
 import { cn } from "../../lib/cn";
-import { fmtNumber, useT } from "../../i18n";
+import { fmtNumber, useLocale, useT } from "../../i18n";
 
 interface Props {
   row: model.SourceStatus;
@@ -21,8 +21,10 @@ interface Props {
 /** One source line of the Sources table; a failed fetch expands to its full error text. */
 export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConfig, onRemove }: Props) {
   const t = useT();
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const c = r.company;
+  const note = (locale === "en" && c.noteEn) || c.note;
   const off = c.disabled;
   const kw = (c.keywords ?? []).length;
   return (
@@ -57,9 +59,9 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
               </Badge>
             )}
           </div>
-          {c.note && (
-            <div className="truncate text-[12px] text-subtle" title={c.note}>
-              {c.note}
+          {note && (
+            <div className="truncate text-[12px] text-subtle" title={note}>
+              {note}
             </div>
           )}
         </td>

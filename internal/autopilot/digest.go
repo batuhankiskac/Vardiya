@@ -120,7 +120,7 @@ func local(iso string) string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.In(Zone).Format("02.01.2006")
+	return i18n.ShortDate(i18n.Current(), t.In(Zone))
 }
 
 func localTime(it model.DeadlineItem) string {
@@ -128,7 +128,7 @@ func localTime(it model.DeadlineItem) string {
 	if t.IsZero() {
 		return ""
 	}
-	return strings.TrimSuffix(t.Format("02.01.2006 15:04"), " 00:00") // midnight: no time was given
+	return strings.TrimSuffix(i18n.ShortDate(i18n.Current(), t)+t.Format(" 15:04"), " 00:00") // midnight: no time was given
 }
 
 func (d Digest) period() string { return local(d.From) + " – " + local(d.To) }
@@ -203,8 +203,8 @@ h1{font-size:1.5rem}h2{font-size:1.05rem;margin-top:1.8rem;border-bottom:1px sol
 </style></head><body>`)
 	fmt.Fprintf(&b, "<h1>%s</h1><p class=\"muted\">%s</p>", e(i18n.L("digest.title")), e(d.period()))
 	fmt.Fprintf(&b, `<div class="stats"><div><b>%d</b>%s</div><div><b>%d</b>%s</div><div><b>%d</b>%s</div><div><b>%d</b>%s</div></div>`,
-		d.NewJobs, e(i18n.L("digest.stat.newJobs")), d.Summary.Applied, e(i18n.L("digest.stat.applied")),
-		d.Summary.Responses, e(i18n.L("digest.stat.responses")), len(d.Upcoming), e(i18n.L("digest.stat.upcoming")))
+		d.NewJobs, e(i18n.LN("digest.stat.newJobs", d.NewJobs)), d.Summary.Applied, e(i18n.LN("digest.stat.applied", d.Summary.Applied)),
+		d.Summary.Responses, e(i18n.LN("digest.stat.responses", d.Summary.Responses)), len(d.Upcoming), e(i18n.LN("digest.stat.upcoming", len(d.Upcoming))))
 
 	fmt.Fprintf(&b, "<h2>%s</h2>", e(i18n.L("digest.top", d.Threshold)))
 	if len(d.TopMatches) == 0 {

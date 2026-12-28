@@ -156,9 +156,10 @@ func (s *SourceService) ListSources(ctx context.Context) ([]model.SourceStatus, 
 	if err != nil {
 		return nil, err
 	}
-	packs := s.packs()
+	packs, notes := s.packs(), englishNotes()
 	for i := range list {
 		list[i].Company.Pack = packs[list[i].Company.Slug]
+		list[i].Company.NoteEN = notes[list[i].Company.Note]
 		if e, ok := s.Declared.Lookup(list[i].Company.Slug); ok {
 			list[i].Company.Custom = e.Origin
 		}

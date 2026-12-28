@@ -847,7 +847,7 @@ func (e *Engine) Feedback(ctx context.Context, jobID int64, qid string) (*Prep, 
 		Improve: clean(pickList(r.Improve, r.ImproveTR), 3), Unsupported: clean(pickList(r.Unsupported, r.UnsupportedTR), 5),
 		Rubric: r.rubric(), At: model.FormatTime(e.now())}
 	profNums := map[string]bool{}
-	for _, f := range profile.Facts(prof) {
+	for _, f := range profile.Facts(profile.Grounds(prof)) {
 		for n := range grounding.Numbers(f.Text, true) {
 			profNums[n] = true
 		}
