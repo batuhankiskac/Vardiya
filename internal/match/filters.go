@@ -595,6 +595,12 @@ var levelPatterns = func() []*regexp.Regexp {
 	return out
 }()
 
+// LevelAsked is the CEFR rank of the language level a text asks for, 0 = none; of
+// "B2/C1" the lower one is enough.
+func LevelAsked(s string) int {
+	return levelRank(levelSpan.ReplaceAllString(textnorm.Fold(s), "$1"))
+}
+
 func levelRank(f string) int {
 	for i, re := range levelPatterns {
 		if re.MatchString(f) {

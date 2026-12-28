@@ -215,26 +215,25 @@ func PromptText(p *Profile, now time.Time) string {
 		sb.WriteString("Career stage: " + stageText(stage) + "\n")
 	}
 	if student {
-		if cy, ok := ClassYearAt(p, now); ok {
-			fmt.Fprintf(&sb, "Situation: currently a student, class year %d", cy)
-			if gy, ok := GraduationYear(p, now); ok {
-				fmt.Fprintf(&sb, ", expected graduation %d", gy)
+		var under []string // every study under way of which something is known
+		for _, s := range Studies(p, now) {
+			var parts []string
+			if cy, ok := ClassYearAt(s, now); ok {
+				parts = append(parts, fmt.Sprintf("class year %d", cy))
 			}
-			for _, s := range Studies(p, now)[1:] {
-				if cy, ok := ClassYearAt(s, now); ok {
-					fmt.Fprintf(&sb, "; at the same time class year %d of another study", cy)
-					if gy, ok := GraduationYear(s, now); ok {
-						fmt.Fprintf(&sb, ", expected graduation %d", gy)
-					}
+			if e, _ := CurrentEducation(s, now); studying(e, now) {
+				if gy, ok := GraduationYear(s, now); ok {
+					parts = append(parts, fmt.Sprintf("expected graduation %d", gy))
 				}
 			}
-			sb.WriteString("\n")
-		} else if gy, ok := GraduationYear(p, now); ok {
-			if e, _ := CurrentEducation(p, now); studying(e, now) {
-				fmt.Fprintf(&sb, "Situation: currently a student, expected graduation %d\n", gy)
-			} else {
-				fmt.Fprintf(&sb, "Situation: graduated %d\n", gy)
+			if len(parts) > 0 {
+				under = append(under, strings.Join(parts, ", "))
 			}
+		}
+		if len(under) > 0 {
+			sb.WriteString("Situation: currently a student, " + strings.Join(under, "; in another study at the same time: ") + "\n")
+		} else if gy, ok := GraduationYear(p, now); ok {
+			fmt.Fprintf(&sb, "Situation: graduated %d\n", gy)
 		}
 	} else if gy, ok := GraduationYear(p, now); ok && gy <= now.Year() {
 		fmt.Fprintf(&sb, "Highest/latest education completed %d\n", gy)
@@ -635,30 +634,44 @@ func Studies(p *Profile, now time.Time) []*Profile {
 }
 
 // GraduationYear is the year of the current (or latest) education's end. That of a
-// study under way without an end date is unknown, whatever school ended before.
+// study under way without an end date is unknown, whatever school ended before, and so
+// is that of a higher degree without any dates.
 func GraduationYear(p *Profile, now time.Time) (int, bool) {
 	if e, ok := CurrentEducation(p, now); ok && e.End == "" && studying(e, now) {
 		return 0, false
 	}
-	best := 0
+	best, rank := 0, 0
 	for _, e := range p.Education {
 		if t, ok := parseDate(e.End); ok && t.Year() > best {
-			best = t.Year()
+			best, rank = t.Year(), levelOf(e)
+		}
+	}
+	for _, e := range p.Education {
+		if e.Start == "" && e.End == "" && e.ClassYear == 0 && levelOf(e) > rank {
+			return 0, false
 		}
 	}
 	return best, best > 0
 }
 
-// EarlierDegreeYears are the years of the finished first degrees of somebody in
-// (or after) a postgraduate programme; schools before university do not count.
+// levelOf is the rank of the degree of e. One without a known name counts as a
+// bachelor's degree, unless the school tells otherwise.
+func levelOf(e Education) int {
+	if r := degreeRank(e.Degree); r > 0 {
+		return r
+	}
+	if f := " " + textnorm.Key(e.Degree+" "+e.School) + " "; strings.Contains(f, " lise") || strings.Contains(f, " high school ") {
+		return rankSchool
+	}
+	return rankBachelor
+}
+
+// EarlierDegreeYears are the years of the first degrees, which count beside a later
+// study (a master's degree, a second university); schools before university do not.
 func EarlierDegreeYears(p *Profile) []int {
 	var out []int
-	if !HasPostgrad(p) {
-		return nil
-	}
 	for _, e := range p.Education {
-		f := " " + textnorm.Key(e.Degree+" "+e.School) + " "
-		if IsPostgrad(e.Degree) || strings.Contains(f, " lise") || strings.Contains(f, " high school ") {
+		if r := levelOf(e); r == rankSchool || r >= rankMaster {
 			continue
 		}
 		if t, ok := parseDate(e.End); ok {
@@ -666,6 +679,15 @@ func EarlierDegreeYears(p *Profile) []int {
 		}
 	}
 	return out
+}
+
+// Graduate returns the profile with its finished education only, when a higher degree is
+// among it and another study is under way: such a person is a graduate as well.
+func Graduate(p *Profile, now time.Time) (*Profile, bool) {
+	c := *p
+	c.Education = slices.DeleteFunc(slices.Clone(p.Education), func(e Education) bool { return studying(e, now) })
+	higher := slices.ContainsFunc(c.Education, func(e Education) bool { return e.End != "" && levelOf(e) > rankSchool })
+	return &c, higher && len(c.Education) < len(p.Education)
 }
 
 // IsPostgrad reports whether a degree name is a master's or doctorate.

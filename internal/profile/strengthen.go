@@ -272,6 +272,7 @@ var (
 	justOne = regexp.MustCompile(`\b(sadece|yalniz(ca)?|only|just) (the )?(first|second|former|latter|ilk\pL*|ikinci\pL*|birin?i|one( of\b|\s*$|[,.;!]))`)
 	// ending is a Turkish ending or a plural; "script" is none, so "JavaScript" does not name Java.
 	ending  = regexp.MustCompile(`^(['’].*|s|([yns]?[aeiu]|l[ae]r|[dt][ae]|n?[iu]n)\pL{0,4})?$`)
+	article = regexp.MustCompile(`^(a|an|the|bir)$`)
 	askedOf = regexp.MustCompile(`([dt][iu]n([iu]z)?|[iu]yor(sun(uz)?)?)$`)      // "hazırladınız"
 	notWord = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
 	noDoubt = regexp.MustCompile(`\b(no problem|not only|with no \pL+|hic (\pL+ )?\pL+m[ae]d[ae]n)\b`)
@@ -331,6 +332,8 @@ func oneOfTwo(q, a string) bool {
 			w = askedOf.ReplaceAllString(w, "")
 			if r := []rune(w); len(r) > 4 {
 				w = string(r[:len(r)-1]) // "build", "built"
+			} else if len(r) < 4 {
+				return slices.Contains(said, w)
 			}
 			return slices.ContainsFunc(said, func(s string) bool { return strings.HasPrefix(s, w) })
 		}
@@ -349,12 +352,24 @@ func oneOfTwo(q, a string) bool {
 		default:
 			continue
 		}
-		left, right := names(i-1), names(i+1)
+		next := i + 1
+		if article.MatchString(textnorm.Fold(words[next])) && next+1 < len(words) {
+			next++
+		}
+		left, right := names(i-1), names(next)
 		for k := i - 2; k > 0 && name(i-1) && name(k); k-- {
 			left = left || names(k)
 		}
-		for k := i + 2; name(i+1) && name(k); k++ {
+		for k := next + 1; name(next) && name(k); k++ {
 			right = right || names(k)
+		}
+		if left != right && !name(i-1) && !name(next) { // "write and maintain": "wrote and maintained"
+			l, r := textnorm.Fold(words[i-1])[:1], textnorm.Fold(words[next])[:1]
+			for k := 1; k+1 < len(said); k++ {
+				if (said[k] == "and" || said[k] == "ve") && strings.HasPrefix(said[k-1], l) && strings.HasPrefix(said[k+1], r) {
+					left, right = true, true
+				}
+			}
 		}
 		if left != right || justOne.MatchString(noDoubt.ReplaceAllString(a, "")) {
 			return true

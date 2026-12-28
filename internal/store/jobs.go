@@ -611,7 +611,16 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 		r.Languages = slices.DeleteFunc(r.Languages, func(l string) bool {
 			in := func(text string) bool {
 				l, _, _ := strings.Cut(l, "(")
-				return slices.ContainsFunc(strings.Fields(textnorm.Key(l)), func(w string) bool { return len(w) > 4 && strings.Contains(text, w) })
+				words, found := strings.Fields(textnorm.Key(l)), false
+				for _, w := range words { // stored in Turkish, also for a posting in English
+					if tr, en, ok := textnorm.SpokenLanguage(w); ok {
+						tr, en, found = textnorm.Key(tr), textnorm.Key(en), true
+						if slices.ContainsFunc(strings.Fields(text), func(t string) bool { return t == en || strings.HasPrefix(t, tr) }) {
+							return true
+						}
+					}
+				}
+				return !found && slices.ContainsFunc(words, func(w string) bool { return len(w) > 4 && strings.Contains(text, w) })
 			}
 			return reworded != "" && (in(reworded) || !in(is)) || in(was) && !in(is)
 		})

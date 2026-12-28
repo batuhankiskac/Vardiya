@@ -1020,8 +1020,10 @@ func (e *Engine) CheckATS(ctx context.Context, jobID int64) (ATSReport, error) {
 			key = append(key, n)
 		}
 	}
-	for _, k := range Keywords(p, j, CVText(cv)) {
-		if k.Required && k.Status == KWShown {
+	text := CVText(cv)
+	for _, k := range Keywords(p, j, text) {
+		// The CV may show it under another name: "İngilizce" for "English".
+		if k.Required && k.Status == KWShown && strings.Contains(squash(text), squash(k.Term)) {
 			key = append(key, k.Term)
 		}
 	}

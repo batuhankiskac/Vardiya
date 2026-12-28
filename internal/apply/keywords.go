@@ -7,6 +7,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/grounding"
 	"github.com/batuhankiskac/vardiya/internal/insights"
+	"github.com/batuhankiskac/vardiya/internal/match"
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -47,26 +48,33 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 			}
 		}
 	}
-	// What Insights finds in the profile is no gap here: "English" for İngilizce, "B sınıfı
-	// ehliyet" for a licence of class B.
+	// "English" for İngilizce and "B sınıfı ehliyet" for a licence of class B are no gaps.
+	// Only languages, at the level asked for, and licences are looked up by Insights: its
+	// groups join what is one skill for a count ("SAP FI", "SAP MM"), not for a claim.
 	norm := insights.NewNormalizer(insights.ProfileGroups(p)...)
 	skills := insights.ProfileSkills(p, norm)
 	known := func(term string) (ids []string, shown, ok bool) {
-		canon := norm.Canon(term)
+		canon, need := norm.Canon(term), match.LevelAsked(term)
 		shown = true
 		for _, c := range canon {
-			proof := skills[c.Key]
-			if len(proof) == 0 {
-				return nil, false, false
-			}
-			names := norm.Names(c.Key)
-			for _, l := range p.Licences {
-				if slices.Contains(proof, l.ID) {
-					names = append(names, l.Name, l.NameEN, l.NameTR)
+			names, proved := norm.Names(c.Key), false
+			for _, id := range skills[c.Key] {
+				for _, l := range p.Languages {
+					if l.ID == id && profile.LanguageRank(l.Level) >= need {
+						ids, proved = append(ids, id), true
+					}
+				}
+				for _, l := range p.Licences {
+					if l.ID == id {
+						ids, proved = append(ids, id), true
+						names = append(names, l.Name, l.NameEN, l.NameTR)
+					}
 				}
 			}
+			if !proved {
+				return nil, false, false
+			}
 			shown = shown && slices.ContainsFunc(names, func(s string) bool { return containsWords(cvHay.folded, textnorm.Fold(s)) })
-			ids = append(ids, proof...)
 		}
 		slices.Sort(ids)
 		return slices.Compact(ids), shown, len(canon) > 0
@@ -81,6 +89,10 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 		}
 		seen[key] = true
 		k := Keyword{Term: term, Required: required, Status: KWMissing, FactIDs: []string{}}
+		remark := insights.Remark(term) // "Python (Django, Flask)" asks for these too
+		if plain := textnorm.Fold(insights.Plain(term)); !remark && plain != "" && !slices.ContainsFunc(norm.Canon(term), func(c insights.Canon) bool { return norm.Language(c.Key) }) {
+			key = plain // "İleri düzey Excel"; the level of a language counts, see known
+		}
 		group := lx.groupOf(key)
 		// "Go" and "Spring" are also everyday words: only the capitalised name
 		// counts, unless the profile itself lists the skill in lower case.
@@ -100,7 +112,7 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 				}
 			}
 			sort.Strings(k.FactIDs)
-		} else if ids, shown, ok := known(term); ok && !grounding.AmbiguousNames[key] {
+		} else if ids, shown, ok := known(term); ok && !remark {
 			k.Status, k.FactIDs = KWHidden, ids
 			if shown {
 				k.Status = KWShown

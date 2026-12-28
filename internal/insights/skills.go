@@ -192,6 +192,24 @@ func NewNormalizer(extra ...[]string) *Normalizer {
 	return n
 }
 
+// Plain is the skill a posting names, without filler such as "ileri düzey" or "skills".
+func Plain(raw string) string { return clean(raw) }
+
+// Remark reports brackets that say more than a level: "Python (Django, Flask)".
+func Remark(raw string) bool {
+	for _, b := range reBrackets.FindAllString(raw, -1) {
+		for _, w := range strings.FieldsFunc(textnorm.Fold(b), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+			if !reLevelWord.MatchString(w) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Language reports whether the skill with this key is a spoken language.
+func (n *Normalizer) Language(key string) bool { return n.language[key] }
+
 // Names are all the names of the skill with this key, for a search in a text.
 func (n *Normalizer) Names(key string) []string {
 	return append(n.spellings(key), key, n.display[key])

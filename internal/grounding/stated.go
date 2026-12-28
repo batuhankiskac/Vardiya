@@ -16,17 +16,21 @@ import (
 type Stated struct {
 	Texts []string // start date with its day, notice period, expected pay, total years
 	years map[string]bool
-	// months are the same lengths in months, class is the year of study (0 = none).
+	// months are the same lengths in months, class are the years of study, one for each.
 	months map[int]bool
-	class  int
+	class  map[string]bool
 }
 
 // StatedBy reads it from the profile. The years are the total work experience and
 // the time in each job and with each employer, computed from the dates.
 func StatedBy(p *profile.Profile, now time.Time) Stated {
 	pr := p.Preferences
-	st := Stated{Texts: []string{pr.EarliestStart, pr.NoticePeriod, pr.SalaryExpectation}, years: map[string]bool{}, months: map[int]bool{}}
-	st.class, _ = profile.ClassYearAt(p, now)
+	st := Stated{Texts: []string{pr.EarliestStart, pr.NoticePeriod, pr.SalaryExpectation}, years: map[string]bool{}, months: map[int]bool{}, class: map[string]bool{}}
+	for _, s := range profile.Studies(p, now) {
+		if cy, ok := profile.ClassYearAt(s, now); ok {
+			st.class[strconv.Itoa(cy)] = true
+		}
+	}
 	if d, err := time.Parse(time.DateOnly, pr.EarliestStart); err == nil {
 		st.Texts = append(st.Texts, strconv.Itoa(d.Day())) // "15 March 2027"
 	}
@@ -103,10 +107,10 @@ func (st Stated) WithoutYears(text string) string {
 	if len(st.years)+len(st.months) > 0 {
 		text = withHalves(text)
 	}
-	if locs := reClass.FindAllStringIndex(text, -1); st.class > 0 {
+	if locs := reClass.FindAllStringIndex(text, -1); len(st.class) > 0 {
 		for _, loc := range slices.Backward(locs) {
 			m := text[loc[0]:loc[1]]
-			if g := reClass.FindStringSubmatch(m); g[1]+g[2] == strconv.Itoa(st.class) && ownClass(textnorm.Fold(m), textnorm.Fold(text[loc[1]:])) {
+			if g := reClass.FindStringSubmatch(m); st.class[g[1]+g[2]] && ownClass(textnorm.Fold(m), textnorm.Fold(text[loc[1]:])) {
 				text = text[:loc[0]] + " " + text[loc[1]:]
 			}
 		}

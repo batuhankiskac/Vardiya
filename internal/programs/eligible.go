@@ -135,6 +135,9 @@ func PersonFrom(pr *profile.Profile, now time.Time) Person {
 	}
 	var who Person
 	studies := profile.Studies(pr, now)
+	if g, ok := profile.Graduate(pr, now); ok {
+		studies = append(studies, g)
+	}
 	for i := len(studies) - 1; i >= 0; i-- {
 		also := who
 		who = personIn(studies[i], now)
@@ -157,7 +160,8 @@ func personIn(pr *profile.Profile, now time.Time) Person {
 	}
 	who.Field, who.Postgrad = e.Field, profile.IsPostgrad(e.Degree)
 	if !who.Student {
-		if end, ok := profile.StudyEnd(e.End); ok && end.Before(now.AddDate(0, 0, -1)) {
+		_, known := profile.GraduationYear(pr, now) // not when a higher degree has no dates
+		if end, ok := profile.StudyEnd(e.End); ok && known && end.Before(now.AddDate(0, 0, -1)) {
 			who.Graduated = true
 		}
 	}
