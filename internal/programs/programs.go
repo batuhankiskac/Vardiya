@@ -98,6 +98,7 @@ type Tracking struct {
 	ApplyURL  string `json:"applyUrl"`
 	CheckedAt string `json:"checkedAt"`
 	ChangedAt string `json:"changedAt"`
+	SeenAt    string `json:"-"` // when its page last offered to apply
 }
 
 // DefaultLeadDays is how many days before the estimated opening a tracked

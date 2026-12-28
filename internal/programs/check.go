@@ -79,13 +79,14 @@ func (c *Checker) CheckOne(ctx context.Context, it Tracked) error {
 	applyURL := it.Tracking.ApplyURL
 	changed := false
 	if det.Status != StatusUnknown {
-		changed = det.Status != status
+		changed = det.Status != status ||
+			det.Status == StatusOpen && !thisSeason(it.Program, it.Tracking, now) // the button is back a year later
 		status = det.Status
 		if det.ApplyURL != "" {
 			applyURL = det.ApplyURL
 		}
 	}
-	if err := c.Repo.RecordCheck(ctx, it.Program.ID, status, applyURL, changed, now); err != nil {
+	if err := c.Repo.RecordCheck(ctx, it.Program.ID, status, applyURL, changed, det.Status == StatusOpen, now); err != nil {
 		return err
 	}
 	openedAt := now

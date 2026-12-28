@@ -12,7 +12,7 @@ interface Props {
   provider: ProviderView | null;
   preset: llm.Preset | null;
   notice: string;
-  onSaved: (id: string) => void;
+  onSaved: (id: string) => unknown;
   /** Holds a function that stores what was typed and not saved yet, or null. */
   unsaved?: MutableRefObject<(() => Promise<boolean>) | null>;
   onDeleted: () => void;
@@ -29,7 +29,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-type ProviderTest = { ok: boolean; message: string; ms: number };
+type ProviderTest = { of: string; ok: boolean; message: string; ms: number };
 
 /** Add / edit form of one provider. API keys go straight to the OS keychain. */
 export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onCancel, unsaved }: Props) {
@@ -47,7 +47,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [test, setTest] = useState<ProviderTest | null>(null);
+  const [tried, setTest] = useState<ProviderTest | null>(null);
 
   const typed = (): model.ProviderConfig => ({
     id: provider?.id ?? "",
@@ -59,6 +59,10 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
     cliPath,
     maxConcurrency: Math.round(Number(conc)) || 0,
   });
+
+  // A result is of the values that were tried: a corrected key has none yet.
+  const values = JSON.stringify([typed(), apiKey]);
+  const test = tried?.of === values ? tried : null;
 
   const save = async (): Promise<string | null> => {
     setError("");
@@ -76,7 +80,7 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
     setBusy("save");
     const id = await save();
     setBusy("");
-    if (id) onSaved(id);
+    if (id) await onSaved(id);
     return !!id;
   };
   useEffect(() => {
@@ -92,9 +96,9 @@ export function ProviderForm({ provider, preset, notice, onSaved, onDeleted, onC
     setTest(null);
     try {
       const r = await SettingsService.TryProvider(typed(), apiKey);
-      setTest({ ok: r.ok, message: r.message, ms: r.latencyMs });
+      setTest({ of: values, ok: r.ok, message: r.message, ms: r.latencyMs });
     } catch (e) {
-      setTest({ ok: false, message: errText(e), ms: 0 });
+      setTest({ of: values, ok: false, message: errText(e), ms: 0 });
     }
     setBusy("");
   };

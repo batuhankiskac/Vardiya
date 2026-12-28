@@ -230,7 +230,7 @@ var (
 
 // sentenceEnd finds the sign that ends a sentence, not one before a closing quote:
 // "kayıt ücreti yatırın!" diyen kişiler.
-var sentenceEnd = regexp.MustCompile(`^(?:[^.!?\n]|[.!?]+["'”’»] ?\p{L})*([.!?\n])`)
+var sentenceEnd = regexp.MustCompile(`^(?:[^.!?\n]|[.!?]+["'”’»] ?\p{L})*([.!?\n]|$)`)
 
 // ordersFee: the sentence tells the reader to pay, and does not quote who does.
 func ordersFee(line string) bool {
@@ -247,7 +247,7 @@ func asks(re *regexp.Regexp, text string) bool {
 	for _, loc := range re.FindAllStringIndex(text, -1) {
 		start := strings.LastIndexAny(text[:loc[0]], ".!?\n") + 1
 		end := loc[1]
-		for {
+		for items := 0; ; items++ {
 			i := strings.IndexAny(text[end:], ".!?,;\n")
 			if i < 0 {
 				end = len(text)
@@ -256,7 +256,8 @@ func asks(re *regexp.Regexp, text string) bool {
 			end += i
 			// "kayıt ücreti, eğitim ücreti talep edilmez" is one clause; "kayıt
 			// ücreti 500 TL, eğitim ücreti yok" is not.
-			if !feeList.MatchString(text[end:]) || strings.ContainsAny(text[loc[0]:end], "0123456789") || feeVerb.MatchString(text[loc[0]:end]) ||
+			if items == 20 || // no honest list is longer, and the time grows with it
+				!feeList.MatchString(text[end:]) || strings.ContainsAny(text[loc[0]:end], "0123456789") || feeVerb.MatchString(text[loc[0]:end]) ||
 				feePaid.MatchString(text[loc[0]:end]) && feeNext.MatchString(text[end:]) &&
 					(feeCandidate.MatchString(text[loc[0]:end]) || feeNextDenied.MatchString(text[end:]) && !feeOther.MatchString(text[loc[0]:end])) {
 				break

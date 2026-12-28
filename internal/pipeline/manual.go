@@ -114,7 +114,7 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	if other, err := p.showsAnother(ctx, pageURL, raw, fromLD); err != nil {
 		return res, err
 	} else if other {
-		raw.SourceID += "#:" + strings.ReplaceAll(textnorm.Key(raw.Title), " ", "-")
+		raw.SourceID = besideID(pageURL, raw.Title)
 	}
 	ownOrg := org != ""
 	if !ownOrg {
@@ -157,13 +157,19 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	return res, nil
 }
 
+// besideID names another posting at the address of a job.
+func besideID(pageURL, title string) string {
+	return pageURL + "#:" + strings.ReplaceAll(textnorm.Key(title), " ", "-")
+}
+
 // showsAnother reports that the address of a job the user added before shows
 // something else now: the next posting, a login wall, "this job is closed". An
 // edited title goes with much the same text. A page that shows no posting is
 // refused, and so is another title on a big job site, whose address names the
 // posting, when the user already works with the job. A page that does not describe a
 // posting as data becomes a job of its own: this one or the first may be a wall, and
-// walls have many titles. A posting replaces a wall known as one.
+// walls have many titles; so does one beside a job the user hid, and one stored before
+// goes to its own job. A posting replaces a wall known as one.
 func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources.RawJob, fromLD bool) (bool, error) {
 	id, found, err := p.Store.JobIDBySource(ctx, string(model.ATSManual), pageURL)
 	if err != nil || !found {
@@ -183,7 +189,11 @@ func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources
 	if direct && fromLD && untouched {
 		return false, nil
 	}
-	if direct && !untouched || wall {
+	if _, stored, err := p.Store.JobIDBySource(ctx, string(model.ATSManual), besideID(pageURL, raw.Title)); err != nil || stored && !wall {
+		return stored, err
+	}
+	hidden := old.UserState == model.StateHidden && old.Notes == ""
+	if direct && !untouched && !hidden || wall {
 		return false, i18n.NewError("pipeline.pageShowsAnother", old.Title)
 	}
 	return true, nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -244,7 +245,7 @@ ON CONFLICT(program_id, year) DO UPDATE SET open_date=excluded.open_date, close_
 
 // Trackings returns the tracking rows by program id.
 func (r *Repo) Trackings(ctx context.Context) (map[int64]Tracking, error) {
-	rows, err := r.DB.QueryContext(ctx, `SELECT program_id, lead_days, status, apply_url, checked_at, changed_at FROM program_tracking`)
+	rows, err := r.DB.QueryContext(ctx, `SELECT program_id, lead_days, status, apply_url, checked_at, changed_at, seen_at FROM program_tracking`)
 	if err != nil {
 		return nil, err
 	}
@@ -253,7 +254,7 @@ func (r *Repo) Trackings(ctx context.Context) (map[int64]Tracking, error) {
 	for rows.Next() {
 		var id int64
 		t := Tracking{Tracked: true}
-		if err := rows.Scan(&id, &t.LeadDays, &t.Status, &t.ApplyURL, &t.CheckedAt, &t.ChangedAt); err != nil {
+		if err := rows.Scan(&id, &t.LeadDays, &t.Status, &t.ApplyURL, &t.CheckedAt, &t.ChangedAt, &t.SeenAt); err != nil {
 			return nil, err
 		}
 		out[id] = t
@@ -285,14 +286,18 @@ func (r *Repo) Untrack(ctx context.Context, id int64) error {
 }
 
 // RecordCheck stores the result of an open-check. changed marks a status flip
-// (changed_at is only rewritten then).
-func (r *Repo) RecordCheck(ctx context.Context, id int64, status, applyURL string, changed bool, now time.Time) error {
+// (changed_at is only rewritten then), seen that the page offers to apply now.
+func (r *Repo) RecordCheck(ctx context.Context, id int64, status, applyURL string, changed, seen bool, now time.Time) error {
 	at := model.FormatTime(now)
 	q := `UPDATE program_tracking SET status = ?, apply_url = ?, checked_at = ? WHERE program_id = ?`
 	args := []any{status, applyURL, at, id}
 	if changed {
 		q = `UPDATE program_tracking SET status = ?, apply_url = ?, checked_at = ?, changed_at = ? WHERE program_id = ?`
 		args = []any{status, applyURL, at, at, id}
+	}
+	if seen {
+		q = strings.Replace(q, " WHERE", ", seen_at = ? WHERE", 1)
+		args = slices.Insert(args, len(args)-1, any(at))
 	}
 	_, err := r.DB.ExecContext(ctx, q, args...)
 	return err

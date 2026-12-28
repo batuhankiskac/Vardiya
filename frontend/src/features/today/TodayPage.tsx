@@ -39,7 +39,7 @@ function upcomingPrograms(list: ProgramView[]): ProgramItem[] {
     if (!tracked && v.eligibility.verdict === "no") continue;
     if (v.state === programState.Open && close !== null && close >= 0 && close <= WINDOW_DAYS && tracked) {
       out.push({ v, kind: "closing", days: close });
-    } else if (v.state === programState.Upcoming && open !== null && open >= 0 && open <= WINDOW_DAYS) {
+    } else if (v.state === programState.Upcoming && open !== null && open >= 0 && (v.openNow || open <= WINDOW_DAYS)) {
       out.push({ v, kind: v.openNow ? "open" : tracked ? "opening" : "opens-soon", days: v.openNow ? 0 : open });
     }
   }

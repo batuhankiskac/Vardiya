@@ -160,7 +160,7 @@ func TestCheckerUnknownKeepsStatusAndFetchErrorSkips(t *testing.T) {
 	now := time.Date(2027, 3, 1, 9, 0, 0, 0, time.UTC)
 	id, _ := r.Add(ctx, Program{Key: "k", Company: "X", Name: "Y", Type: TypeSummer, URL: "https://x/p", Source: SourceUser}, now)
 	r.Track(ctx, id, 14, now)
-	r.RecordCheck(ctx, id, StatusOpen, "https://x/apply", true, now.Add(-48*time.Hour))
+	r.RecordCheck(ctx, id, StatusOpen, "https://x/apply", true, true, now.Add(-48*time.Hour))
 	s := &sink{}
 	c := s.checker(r, "<html><body>no signal</body></html>", now)
 	c.Run(ctx)

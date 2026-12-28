@@ -52,7 +52,7 @@ func outgrown(p *Profile, c ImportChange) bool {
 	case "education":
 		var v Education
 		return read(&v) && slices.ContainsFunc(p.Education, func(e Education) bool {
-			return same(e.School, v.School) && same(e.Field, v.Field) && start(e.Start, v.Start)
+			return same(e.School, v.School) && same(e.Field, v.Field) && start(e.Start, v.Start) && !otherDegree(e, v)
 		})
 	case "experience":
 		var v Experience

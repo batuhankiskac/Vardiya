@@ -35,13 +35,7 @@ func openedSince(t Tracking, from time.Time) bool {
 // SeenOpen reports whether a live check saw the season of p open that is on or next
 // at now. The page may have opened well before the usual date.
 func SeenOpen(p Program, t Tracking, now time.Time) bool {
-	from := now.AddDate(0, -6, 0)
-	if open := parseDate(NextWindow(p, now).Open, now.Location()); !open.IsZero() {
-		if from = open.AddDate(0, -6, 0); from.After(now.AddDate(0, 0, -60)) {
-			from = now.AddDate(0, 0, -60)
-		}
-	}
-	if !openedSince(t, from) {
+	if !thisSeason(p, t, now) {
 		return false
 	}
 	at := model.ParseTime(t.ChangedAt)
@@ -49,6 +43,21 @@ func SeenOpen(p Program, t Tracking, now time.Time) bool {
 		c := parseDate(w.Close, now.Location())
 		return w.Confidence == Verified && !c.IsZero() && at.Before(c.AddDate(0, 0, 1)) && contract.DayStart(now).After(c)
 	})
+}
+
+// thisSeason reports an opening that belongs to the season of p at now, or a page
+// that offered to apply lately.
+func thisSeason(p Program, t Tracking, now time.Time) bool {
+	if seen := model.ParseTime(t.SeenAt); t.Status == StatusOpen && !seen.IsZero() && now.Sub(seen) < 30*24*time.Hour {
+		return true
+	}
+	from := now.AddDate(0, -6, 0)
+	if open := parseDate(NextWindow(p, now).Open, now.Location()); !open.IsZero() {
+		if from = open.AddDate(0, -6, 0); from.After(now.AddDate(0, 0, -60)) {
+			from = now.AddDate(0, 0, -60)
+		}
+	}
+	return openedSince(t, from)
 }
 
 // Reminders returns the notices due at now for tracked programs:

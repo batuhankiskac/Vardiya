@@ -421,7 +421,7 @@ var writtenCountries = sync.OnceValue(func() map[string]string {
 		for a := 'A'; a <= 'Z'; a++ {
 			for b := 'A'; b <= 'Z'; b++ {
 				cc := string([]rune{a, b})
-				if r, err := language.ParseRegion(cc); err == nil && r.IsCountry() && r.String() == cc {
+				if r, err := language.ParseRegion(cc); err == nil && r.IsCountry() && r.String() == cc && r.Canonicalize() == r { // not Rhodesia
 					if k := textnorm.Key(names.Name(r)); k != "" && m[k] == "" {
 						m[k] = cc
 					}

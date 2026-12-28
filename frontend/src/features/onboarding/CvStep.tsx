@@ -152,10 +152,11 @@ export function CvStep({ draft, read: readText, found, setBeforeNext, onProvider
   const unsavedProvider = useRef<(() => Promise<boolean>) | null>(null);
   useEffect(() => {
     if (phase !== "idle") return;
-    const read = hasRoute && text.trim().length >= MIN_CV_CHARS && text !== readText.current;
+    const read = text.trim().length >= MIN_CV_CHARS && text !== readText.current;
     setBeforeNext(async () => {
-      if (unsavedProvider.current && !(await unsavedProvider.current())) return false;
-      if (!read) return true;
+      const store = unsavedProvider.current;
+      if (store && !(await store())) return false;
+      if (!read || !(hasRoute || store)) return true;
       void analyse(text);
       return false;
     });

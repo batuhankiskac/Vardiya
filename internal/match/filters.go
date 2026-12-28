@@ -281,15 +281,17 @@ var (
 	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)|sinif\S*\s+(?:tamamla|bitir)`)
 	classExcept  = regexp.MustCompile(`\b(?:haric|disinda|olmayan|except|excluding|not open to)\b`)
 	classAll     = regexp.MustCompile(`\b(?:tum|butun|her|all|any)\b`)
-	classOpen    = regexp.MustCompile(classAll.String() + `|lisans|universite|bachelor|undergrad|ogrenci|student`) // who may apply
-	classPrefer  = regexp.MustCompile(`\btercih|\bprefer`)
-	classClause  = regexp.MustCompile(`[,;()]`)
-	classRemark  = regexp.MustCompile(`\([^()\d]*\)|\byurt (?:icinde (?:veya|ya da|ve) yurt )?disinda\b`)
-	classUpTo    = regexp.MustCompile(`(?:en fazla|en cok|maksimum|max\.?)\s+\d\s*\.?\s*sinif|\d\s*\.?\s*sinifa kadar`)
-	postgradMay  = regexp.MustCompile(`(?:yuksek lisans|master|doktora)\S*(?:\s+ogrenci\S*)?\s+d[ae]\b|\bmay also apply|\b(?:can|could) also apply|also (?:open|welcome)`)
-	digitRe      = regexp.MustCompile(`\d+`)
-	yearRe       = regexp.MustCompile(`\b(20\d\d)\b`)
-	postgradReq  = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
+	// classGroup: "tüm sınıflar", not "her gün ofise gelebilen"
+	classGroup  = regexp.MustCompile(`\b(?:tum|butun|her|all|any)\s+(?:\S+\s+){0,2}?(?:sinif|ogrenci|class|year|student|lisans|universite|undergrad)`)
+	classOpen   = regexp.MustCompile(classAll.String() + `|lisans|universite|bachelor|undergrad|ogrenci|student`) // who may apply
+	classPrefer = regexp.MustCompile(`\btercih|\bprefer`)
+	classClause = regexp.MustCompile(`[,;()]`)
+	classRemark = regexp.MustCompile(`\([^()\d]*\)|\byurt (?:icinde (?:veya|ya da|ve) yurt )?disinda\b`)
+	classUpTo   = regexp.MustCompile(`(?:en fazla|en cok|maksimum|max\.?)\s+\d\s*\.?\s*sinif|\d\s*\.?\s*sinifa kadar`)
+	postgradMay = regexp.MustCompile(`(?:yuksek lisans|master|doktora)\S*(?:\s+ogrenci\S*)?\s+d[ae]\b|\bmay also apply|\b(?:can|could) also apply|also (?:open|welcome)`)
+	digitRe     = regexp.MustCompile(`\d+`)
+	yearRe      = regexp.MustCompile(`\b(20\d\d)\b`)
+	postgradReq = regexp.MustCompile(`yuksek lisans|master|msc|doktora|phd`)
 	// "2027 ve sonrası" and "en geç 2027" name one end of the window only.
 	gradOpenEnd   = regexp.MustCompile(`en erken|\bustu\b|no earlier than|not before|sonra(si(nda|ndan)?)?\b|uzeri|itibaren|(or|and) (later|after)\b|onwards?\b|and beyond|\bafter\b|\bfrom 20\d\d$|20\d\d\s*\+`)
 	gradNotBefore = regexp.MustCompile(`not before|no earlier than`)
@@ -313,11 +315,21 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 		i := slices.IndexFunc(clauses, classPrefer.MatchString)
 		f = strings.Join(clauses[:i], ",")
 		rest := classPrefer.ReplaceAllString(strings.Join(clauses[i:], ","), " ")
-		if classAll.MatchString(rest) {
+		first, firstLast, firstMaster, named := ParseClassYears(f)
+		inside := "" // "3. veya 4. sınıf (tercihen son sınıf)" only narrows the group
+		if named {
+			inside, rest = clauses[i], strings.Join(clauses[i+1:], ",")
+		}
+		if classGroup.MatchString(rest) {
 			return nil, false, false, false
 		}
+		more, _, _, _ := ParseClassYears(classPrefer.ReplaceAllString(inside, " "))
+		for y := range more {
+			if !first[y] {
+				return nil, false, false, false
+			}
+		}
 		if more, last, master, ok := ParseClassYears(rest); ok {
-			first, firstLast, firstMaster, _ := ParseClassYears(f)
 			for y := range more {
 				if !first[y] {
 					return nil, false, false, false
