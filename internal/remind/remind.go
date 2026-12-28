@@ -53,6 +53,10 @@ type Candidate struct {
 	State model.UserState
 	// JobTitle is the job posting title, for the click-through event.
 	JobTitle string
+
+	at    time.Time
+	timed bool   // at names an hour, not only a day
+	lead  string // the end of Key
 }
 
 // Config is the user's reminder preferences (stored as JSON in settings).
@@ -118,6 +122,20 @@ func (c Config) InQuiet(now time.Time) bool {
 		return cur >= s && cur < e
 	}
 	return cur >= s || cur < e
+}
+
+// beforeQuietEnds reports an appointment that is over the night: held back until the quiet
+// hours end, its reminder would never come. One entered during them is reminded of at once.
+func (c Config) beforeQuietEnds(cand Candidate, now time.Time) bool {
+	if cand.Kind != KindInterview || !cand.timed {
+		return false
+	}
+	for t := now; !t.After(cand.at); t = t.Add(15 * time.Minute) {
+		if !c.InQuiet(t) {
+			return false
+		}
+	}
+	return true
 }
 
 // leadText is the Turkish lead used inside reminder keys. Do not localise it:
@@ -225,6 +243,9 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		out = append(out, Candidate{
 			Key:      fmt.Sprintf("remind:%s:%d:%s:%s", kind, it.JobID, it.At, leadText(lead)),
 			Kind:     kind,
+			at:       at,
+			timed:    !dateOnly,
+			lead:     leadText(lead),
 			JobID:    it.JobID,
 			Title:    title,
 			Body:     i18n.T(lang, "remind.body", it.Company, it.Title, when),
@@ -359,20 +380,24 @@ func (s *Scheduler) Tick(ctx context.Context) (sent, today int, err error) {
 		cfg = s.Config(ctx)
 	}
 	today = TodayCount(jobs, now, cfg)
-	if cfg.InQuiet(now) {
-		return 0, today, nil
-	}
+	quiet := cfg.InQuiet(now)
 	lang := i18n.Default
 	if s.Lang != nil {
 		lang = s.Lang(ctx)
 	}
 	for _, c := range CandidatesIn(jobs, now, lang) {
-		if !cfg.Enabled(c.Kind) {
+		if !cfg.Enabled(c.Kind) || quiet && !cfg.beforeQuietEnds(c, now) {
 			continue
 		}
 		done, err := s.Store.Notified(ctx, c.Key)
 		if err != nil {
 			return sent, today, err
+		}
+		for i := 0; quiet && !done && i < len(interviewLeads); i++ { // one earlier is enough
+			done, err = s.Store.Notified(ctx, strings.TrimSuffix(c.Key, c.lead)+leadText(interviewLeads[i]))
+			if err != nil {
+				return sent, today, err
+			}
 		}
 		if done {
 			continue

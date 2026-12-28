@@ -35,6 +35,8 @@ interface Props {
   /** The applications screen is the one shown. */
   active: boolean;
   onBack: () => void;
+  /** The package went to another job: this one was merged into it meanwhile. */
+  onMoved: (jobId: number) => void;
   onOpenProfile: () => void;
   onOpenSettings: () => void;
   /** The job's user_state or the application changed: lists must refetch. */
@@ -57,7 +59,7 @@ function useApplyProgress(jobId: number): [ApplyProgressData | null, () => void]
 /** Generations and rewrites in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
 const generating = new Map<number, { promise: Promise<apply.View | null>; part: Section | "all" }>();
 
-export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
+export function PackageScreen({ jobId, active, onBack, onMoved, onOpenProfile, onOpenSettings, onChanged }: Props) {
   const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
   const [userState, setUserState] = useState<string>();
@@ -166,6 +168,11 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
     setMsg("");
     p.then((v) => {
       if (!here()) return;
+      if (v && v.jobId !== jobId) {
+        onChanged();
+        if (!gone.current) onMoved(v.jobId);
+        return;
+      }
       regenerated ? replace(v, regenerated === "all" ? undefined : regenerated) : adopt(v);
       onChanged();
     })

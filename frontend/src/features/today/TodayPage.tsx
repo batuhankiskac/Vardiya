@@ -9,6 +9,7 @@ import { cn } from "../../lib/cn";
 import { once } from "../../lib/dom";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
+import { inJobOrder } from "../../lib/jobQueue";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { formatDeadlineDate, relativeTime } from "../../lib/format";
 import { label, sourceLabels, stateLabels } from "../../lib/labels";
@@ -400,7 +401,7 @@ export function TodayPage({ active, refreshKey, matching, studentMode, onOpenJob
           ? { ...d, localTotal: d.localTotal - 1, localMatches: (d.localMatches ?? []).filter((x) => x.id !== m.id) }
           : { ...d, matchTotal: d.matchTotal - 1, matches: (d.matches ?? []).filter((x) => x.id !== m.id) },
     );
-    JobService.SetUserState(m.id, state as never)
+    inJobOrder(m.id, () => JobService.SetUserState(m.id, state as never))
       .catch((e) => toast(errText(e), "error"))
       .finally(() => {
         load();

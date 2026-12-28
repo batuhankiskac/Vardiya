@@ -121,6 +121,24 @@ func (f File) retire(p *Profile) (deleted bool) {
 	return deleted
 }
 
+// writeIDs stores the IDs of p, the active profile, when its file, written by hand, has not
+// all of them. Given anew at every reading, they would shift with what a variant deletes.
+func (f File) writeIDs(p *Profile) error {
+	slug, err := f.readActive()
+	if err != nil {
+		return err
+	}
+	b, err := fsx.ReadFile(f.variantPath(slug))
+	if err != nil {
+		return err
+	}
+	if raw, err := decode(string(b)); err != nil || len(citedIDs(raw)) == len(citedIDs(p)) {
+		return err
+	}
+	_, err = f.Save(p)
+	return err
+}
+
 // retireVariant keeps back the IDs of a variant that is deleted.
 func (f File) retireVariant(slug string) error {
 	p, err := f.LoadVariant(slug)
@@ -133,7 +151,8 @@ func (f File) retireVariant(slug string) error {
 	}
 	changed := false
 	for id, name := range citedIDs(p) {
-		if now[id] != name && p.retired[id] != name {
+		// What main deleted under this ID stays remembered: it may be typed again.
+		if _, ok := p.retired[id]; !ok && now[id] != name {
 			p.retired[id], changed = name, true
 		}
 	}

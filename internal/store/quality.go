@@ -362,6 +362,11 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
 		return err
 	}
+	// A deadline the user was reminded of is no new one under the other ID (keys: package remind).
+	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO notified(key, at) SELECT 'remind:deadline:' || ?2 || substr(key, length('remind:deadline:' || ?1) + 1), at
+		FROM notified WHERE substr(key, 1, length('remind:deadline:' || ?1 || ':')) = 'remind:deadline:' || ?1 || ':'`, dupID, intoID); err != nil {
+		return err
+	}
 	// The kept job stands for the copy, which may be the one still online.
 	if err := reopenMerged(ctx, tx, `m.into_id = ?`, intoID); err != nil {
 		return err

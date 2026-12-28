@@ -567,15 +567,18 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
           setMsg(t("profile.page.strengthened"));
         }}
       />
-      <ImportDialog
-        key={`import-${activeSlug}`}
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        onApplied={(res) => {
-          adopt(res.doc);
-          setMsg(t("profile.page.imported"));
-        }}
-      />
+      {/* One for each variant: a CV read for one is still there after a look at another. */}
+      {(variants.length ? variants.map((v) => v.slug) : [""]).map((slug) => (
+        <ImportDialog
+          key={`import-${slug}`}
+          open={importOpen && slug === activeSlug}
+          onClose={() => setImportOpen(false)}
+          onApplied={(res) => {
+            adopt(res.doc);
+            setMsg(t("profile.page.imported"));
+          }}
+        />
+      ))}
       <Dialog open={variantDialog} onClose={() => !variantBusy && setVariantDialog(false)} title={t("profile.page.variantDialog")} className="w-[440px]">
         <div className="space-y-3">
           <p className="text-[12px] text-muted">

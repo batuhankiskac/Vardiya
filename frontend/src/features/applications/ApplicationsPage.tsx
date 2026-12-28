@@ -54,6 +54,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
         jobId={jobId}
         active={active}
         onBack={() => onOpen(null)}
+        onMoved={onOpen}
         onOpenProfile={onOpenProfile}
         onOpenSettings={onOpenSettings}
         onChanged={() => {

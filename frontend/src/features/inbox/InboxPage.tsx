@@ -10,6 +10,7 @@ import { NameDialog } from "../saved/ViewDialogs";
 import { sameFilter } from "../saved/viewFilter";
 import { emitCommand, useCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
+import { inJobOrder } from "../../lib/jobQueue";
 import { toast } from "../../lib/toast";
 import { useT } from "../../i18n";
 import { levelChipsFor, placeChipsFor } from "./fitPreset";
@@ -109,7 +110,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         return want;
       };
       // One after the other: saving is two calls, and hiding must not land between them.
-      const done = (before?.done ?? Promise.resolve()).then(set);
+      const done = inJobOrder(id, set);
       const entry = { asked, done: done.catch(() => {}) };
       pending.current.set(id, entry);
       done

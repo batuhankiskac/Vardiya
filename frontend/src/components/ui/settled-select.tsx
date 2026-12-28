@@ -10,7 +10,8 @@ interface Props {
   onCommit: (value: string) => void | Promise<unknown>;
 }
 
-const settleMs = 700;
+/** How long the arrow keys rest before the choice counts. */
+export const settleMs = 700;
 
 /**
  * A select whose choice is stored at once. The arrow keys change a closed select

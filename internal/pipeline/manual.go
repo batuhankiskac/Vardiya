@@ -300,34 +300,35 @@ func (p *Pipeline) usedAddress(ctx context.Context, pageURL string) (string, err
 }
 
 // samePage reports two addresses of one page. Unlike pageKey, which goes with the title, it
-// must not take two postings for one: "refid" may be the number of the posting.
+// must not take two postings for one: "refid" may be the number of the posting, when nothing
+// else in the address is one.
 func samePage(a, b string) bool {
-	read := func(s string) (page string, params []string, unsure map[string]string) {
+	read := func(s string) (page string, params []string, ref string) {
 		u, err := url.Parse(s)
 		if err != nil {
-			return s, nil, nil
+			return s, nil, ""
 		}
-		unsure = map[string]string{}
 		for _, p := range strings.Split(u.RawQuery, "&") {
 			k, v, _ := strings.Cut(p, "=")
-			k = strings.ToLower(k)
-			if k == "refid" || k == "trk" || k == "trackingid" {
-				unsure[k] = v
+			if strings.EqualFold(k, "refid") {
+				ref = v
 			} else if p != "" && !visitParam(k) {
+				p = k + "=" + v
+				if d, err := url.QueryUnescape(p); err == nil {
+					p = d
+				}
 				params = append(params, p)
 			}
 		}
 		slices.Sort(params)
-		return strings.TrimPrefix(strings.ToLower(u.Host), "www.") + strings.TrimSuffix(u.Path, "/") + " " + route(u.Fragment), params, unsure
+		return strings.TrimPrefix(strings.ToLower(u.Host), "www.") + strings.TrimSuffix(u.Path, "/") + " " + route(u.Fragment), params, ref
 	}
-	pa, qa, ua := read(a)
-	pb, qb, ub := read(b)
-	for k, v := range ua {
-		if w, ok := ub[k]; ok && v != w {
-			return false
-		}
+	pa, qa, ra := read(a)
+	pb, qb, rb := read(b)
+	if pa != pb || !slices.Equal(qa, qb) {
+		return false
 	}
-	return pa == pb && slices.Equal(qa, qb)
+	return ra == rb || ra == "" || rb == "" || strings.ContainsAny(pa[strings.IndexAny(pa+"/", "/"):]+strings.Join(qa, ""), "0123456789")
 }
 
 // collectedJob finds the open job a source has already brought from this page

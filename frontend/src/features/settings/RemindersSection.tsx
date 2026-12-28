@@ -58,7 +58,7 @@ export function RemindersSection() {
   const locale = useLocale();
   const [perm, setPerm] = useState<PermissionInfo | null>(null);
   const [error, setError] = useState("");
-  const { value: cfg, change, loaded } = useStoredValue<remind.Config>(defaults, RemindService.SaveConfig, (e) => setError(errText(e)));
+  const { value: cfg, change, loaded, ready } = useStoredValue<remind.Config>(defaults, RemindService.SaveConfig, (e) => setError(errText(e)));
 
   const loadPerm = useCallback(() => {
     RemindService.Permission()
@@ -82,6 +82,8 @@ export function RemindersSection() {
 
   return (
     <div className="border-y border-grid">
+      {/* Every switch stores all of them: before they are read these are only the defaults. */}
+      <fieldset disabled={!ready} className="min-w-0">
       {kinds.map((k) => (
         <label key={k.key} className="flex cursor-default items-start gap-2 border-b border-grid py-3 text-[13px]">
           <input type="checkbox" className="mt-0.5" checked={cfg[k.key]} onChange={(e) => save({ ...cfg, [k.key]: e.target.checked })} />
@@ -110,6 +112,7 @@ export function RemindersSection() {
           </div>
         )}
       </div>
+      </fieldset>
 
       <div className="flex flex-wrap items-center gap-3 border-b border-grid py-3 text-[13px]">
         <span className="font-semibold">{t("settings.reminders.permission")}</span>

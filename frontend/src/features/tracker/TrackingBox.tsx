@@ -7,6 +7,7 @@ import { DateTimeSelect } from "./DateFields";
 import { SettledSelect } from "../../components/ui/settled-select";
 import { stateLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
+import { inJobOrder } from "../../lib/jobQueue";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { toast } from "../../lib/toast";
 import { formatDeadlineDate, formatDateTime } from "../../lib/format";
@@ -156,7 +157,7 @@ export function TrackingBox({ jobId, full, state, onChanged }: Props) {
   }, [dirty, notes, action, actionAt, contact, deadline]);
 
   const setState = (state: string) =>
-    JobService.SetUserState(jobId, state as never)
+    inJobOrder(jobId, () => JobService.SetUserState(jobId, state as never))
       .then(() => {
         onChanged?.();
         window.dispatchEvent(new CustomEvent(CHANGED, { detail: jobId }));

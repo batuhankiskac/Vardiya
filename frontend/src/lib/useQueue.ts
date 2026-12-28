@@ -15,14 +15,16 @@ export function useQueue() {
 
 /**
  * A setting stored at every change: shown at once, saved in order, and back to what is
- * stored when the last save fails. `loaded` takes the value read at the start.
+ * stored when the last save fails. `loaded` takes the value read at the start; `ready` says it was.
  */
 export function useStoredValue<T>(initial: T, store: (v: T) => Promise<unknown>, onError: (e: unknown) => void) {
   const [value, setValue] = useState(initial);
   const stored = useRef(initial);
   const changes = useRef(0);
+  const [ready, setReady] = useState(false);
   const queue = useQueue();
   const loaded = useCallback((v: T) => {
+    setReady(true);
     if (changes.current > 0) return; // the user was faster
     stored.current = v;
     setValue(v);
@@ -38,5 +40,5 @@ export function useStoredValue<T>(initial: T, store: (v: T) => Promise<unknown>,
       },
     );
   };
-  return { value, change, loaded };
+  return { value, change, loaded, ready };
 }

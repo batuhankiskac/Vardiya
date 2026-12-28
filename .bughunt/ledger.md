@@ -1157,6 +1157,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 80 | review of the round-79 diff; adding companies, provider changed in a run, company notes, PDF, wizard | 12 | 12 | 0 | 0 (1 high, 1 medium-high, 4 medium, 6 low) | 2 reviewers |
 | 81 | review of the round-80 diff; page intake, packages during provider changes, backup, CV PDF, profile IDs, autopilot card | 10 | 10 | 0 | 0 (1 medium-high, 3 medium, 2 medium-low, 1 low-medium, 3 low) | 2 reviewers |
 | 82 | review of the round-81 diff; quick changes in the browser (tracker, settings, sources), package, profile, extension over HTTP, autopilot at midnight | 13 | 13 | 0 | 0 (1 medium-high, 7 medium, 1 low-medium, 4 low) | 2 reviewers |
+| 83 | review of the round-82 diff; backup under load, inbox fields, package of a merged job, CV import and variants, reminders | 11 | 11 | 0 | 0 (4 medium, 2 low-medium, 5 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1238,6 +1239,21 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 83, fixed (tests: `zz_bughunt_r83a_test.go`, `zz_bughunt_r83b_test.go`, `round83a.spec.ts`, `round83b.spec.ts`):
+- R83A-1 (from R82A-2) another "trk" or "trackingId" is the same page again; "refid" separates two only when no number stands elsewhere in the address; parameters are compared decoded.
+- R83A-2 (from R82A-4, -7) a hand-written profile without IDs gets them stored when a variant is made of it: they shifted with what the variant deleted. Known limit: variants made before this version, until main is saved once.
+- R83A-3 (from R82A-3) "kabul ettiğiniz ve ... için" looks back only with thanks after it.
+- R83A-4 the state of a job set on two screens is stored in order (`lib/jobQueue.ts`: tracker, panel, Today, inbox).
+- R83A-5 (from R82A-4) deleting a variant no longer overwrites what main had deleted under an ID.
+- R83A-6 the reminder switches are locked until the stored settings were read: each stores all of them. DECISION: they stay locked when the reading failed.
+- R83B-1 the deadline in the inbox waits until the arrow keys rest and is saved in order.
+- R83B-2 a package written while its job was merged opens under the kept job.
+- R83B-3 the CV import keeps its text and proposal for each variant.
+- R83B-4 a merge takes along that the user was reminded of the deadline.
+- R83B-5 an appointment entered during the quiet hours and over before they end is reminded of at once, and only then. DECISION: the one exception to the quiet hours.
+- Run without a finding: export to a full disk, export killed 12 times, 10 backups during writes.
+- Not tested: restore during a fetch or scoring, inbox bulk actions during a fetch, drag or menu during a refresh, a variant switched with unsaved changes, bullets edited during a regeneration, the autopilot summary around midnight, `ExtensionSection` and `TypstSection` switches (no queue, by reading), macOS and Windows.
 
 Round 82, fixed (tests: `zz_bughunt_r82a_test.go`, `zz_bughunt_r82b_test.go`, `round82b.spec.ts`, `round82b2.spec.ts`):
 - R82A-1 (from R81A-5) the readability check hung on a right-to-left title that starts with an emoji of two signs; words with a zero-width joiner (Persian) are read.

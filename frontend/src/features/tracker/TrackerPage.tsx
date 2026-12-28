@@ -8,6 +8,7 @@ import { ScrollArea } from "../../components/ui/scroll-area";
 import { cn } from "../../lib/cn";
 import { emitCommand } from "../../lib/commands";
 import { errText } from "../../lib/errors";
+import { inJobOrder } from "../../lib/jobQueue";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { useReturn } from "../../lib/useReturn";
 import { dragStyle, headerClass, isMac, noDragStyle } from "../../lib/platform";
@@ -82,25 +83,21 @@ export function TrackerPage({ active }: { active: boolean }) {
     return moving.current === 0 ? reload() : Promise.resolve(); // the last move reloads
   };
 
-  const moves = useRef(new Map<number, Promise<unknown>>()); // of a card, one after the other
   const move = (id: number, state: string) => {
     // Optimistic: the card jumps at once, reload reconciles (or reverts on error).
     req.invalidate();
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, state: state as TrackedJob["state"] } : j)));
     setError("");
     moving.current++;
-    const mine = (moves.current.get(id) ?? Promise.resolve())
-      .then(() => JobService.SetUserState(id, state as never))
+    inJobOrder(id, () => JobService.SetUserState(id, state as never))
       .then(
         () => window.dispatchEvent(new CustomEvent(CHANGED, { detail: id })), // the open panel
         (e) => setError(errText(e)),
       )
       .then(() => {
         moving.current--;
-        if (moves.current.get(id) === mine) moves.current.delete(id);
         void changed();
       });
-    moves.current.set(id, mine);
   };
 
   // The panel gives the keyboard focus back to the card it was opened from.

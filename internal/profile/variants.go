@@ -232,6 +232,9 @@ func (f File) CreateVariant(slug string) error {
 	if issues := Validate(p); HasErrors(issues) {
 		return i18n.NewError("profile.theProfileIsInvalidFix")
 	}
+	if err := f.writeIDs(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	text, err := Marshal(p)
 	if err != nil {
 		return err

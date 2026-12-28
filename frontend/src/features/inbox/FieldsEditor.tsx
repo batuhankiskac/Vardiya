@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { JobService, model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
-import { SettledSelect } from "../../components/ui/settled-select";
+import { SettledSelect, settleMs } from "../../components/ui/settled-select";
 import { errText } from "../../lib/errors";
+import { useQueue } from "../../lib/useQueue";
 import { useWantedDay } from "../../lib/wantedDay";
 import { remoteLabels, roleLabels, seniorityLabels, typeLabels } from "../../lib/labels";
 import { endOfDaySuffix } from "../../lib/vocab.generated";
@@ -22,9 +23,10 @@ const selectClass = "h-7 rounded-sm border border-grid-strong/70 bg-field px-1.5
  * Day / month / year picker for "YYYY-MM-DD" values ("" = no date). A native
  * `<input type="date">` follows the OS locale inside the Wails webview rather
  * than the UI language, so three selects are used instead. onChange fires once
- * all three parts are chosen, or with "" when all three are cleared.
+ * all three parts are chosen, or with "" when all three are cleared; by keyboard when the
+ * keys rest or the list is left, as in SettledSelect, and one save after the other.
  */
-function DateSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function DateSelect({ value, onChange }: { value: string; onChange: (v: string) => Promise<boolean> }) {
   const t = useT();
   const parse = (v: string) => {
     const [y = "", m = "", d = ""] = v.split("-");
@@ -33,7 +35,36 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
   };
   const [parts, setParts] = useState(() => parse(value));
   // A date the user has half chosen stays when the stored one changes behind it.
-  useEffect(() => setParts((p) => ([p.y, p.m, p.d].filter(Boolean).length % 3 ? p : parse(value))), [value]);
+  // So does one on its way to the store: value is still an older one.
+  useEffect(() => {
+    if (waiting.current === null && sending.current === 0) setParts((p) => ([p.y, p.m, p.d].filter(Boolean).length % 3 ? p : parse(value)));
+  }, [value]);
+  const waiting = useRef<string | null>(null);
+  const sending = useRef(0);
+  const timer = useRef(0);
+  const byKey = useRef(false);
+  const queue = useQueue();
+  const commit = () => {
+    window.clearTimeout(timer.current);
+    const v = waiting.current;
+    waiting.current = null;
+    if (v === null) return;
+    sending.current++;
+    void queue(() => onChange(v)).then((ok) => {
+      if (--sending.current === 0 && !ok && waiting.current === null) setParts(parse(stored.current));
+    });
+  };
+  const stored = useRef(value);
+  stored.current = value;
+  const latest = useRef(commit);
+  latest.current = commit;
+  useEffect(() => () => latest.current(), []); // closed before the time was up
+  const choose = (v: string) => {
+    waiting.current = v;
+    window.clearTimeout(timer.current);
+    if (byKey.current) timer.current = window.setTimeout(() => latest.current(), settleMs);
+    else commit();
+  };
 
   const thisYear = new Date().getFullYear();
   const storedYear = Number(parts.y) || thisYear;
@@ -46,12 +77,22 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
     // Clamp the day to the month's length (31 Feb -> 28/29 Feb).
     if (next.y && next.m && next.d) next = { ...next, d: pad(day.fit(next.y, next.m, next.d)) };
     setParts(next);
-    if (next.y && next.m && next.d) onChange(`${next.y}-${next.m}-${next.d}`);
-    else if (!next.y && !next.m && !next.d) onChange("");
+    if (next.y && next.m && next.d) choose(`${next.y}-${next.m}-${next.d}`);
+    else if (!next.y && !next.m && !next.d) choose("");
   };
 
   return (
-    <span className="flex flex-wrap items-center gap-1" role="group" onBlur={day.onBlur}>
+    <span className="flex flex-wrap items-center gap-1" role="group"
+      onPointerDown={() => (byKey.current = false)}
+      onKeyDown={(e) => {
+        byKey.current = true;
+        if (e.key === "Enter") commit();
+      }}
+      onBlur={(e) => {
+        day.onBlur(e);
+        commit();
+      }}
+    >
       <select className={selectClass} value={parts.d} onChange={(e) => (day.forget(), update({ ...parts, d: e.target.value }))} aria-label={t("inbox.fields.day")}>
         <option value="">–</option>
         {Array.from({ length: 31 }, (_, i) => pad(i + 1)).map((d) => (
