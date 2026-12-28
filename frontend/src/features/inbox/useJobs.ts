@@ -143,6 +143,9 @@ export function useJobs(filter: model.JobFilter, selectedId: number | null = nul
       .then((res) => listUnchanged() && isLatestCount() && setFacets(res.facets))
       .catch(() => {});
   }, [filter, listReq, countReq]);
+  const latestRecount = useRef(recount);
+  latestRecount.current = recount;
+  const recountNow = useCallback(() => latestRecount.current(), []);
 
-  return { items, itemsFilter, total, facets, loading, error, loadMore, reload: reloadNow, patch, recount };
+  return { items, itemsFilter, total, facets, loading, error, loadMore, reload: reloadNow, patch, recount: recountNow };
 }

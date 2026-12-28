@@ -4,8 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
@@ -308,13 +311,17 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	if dupID == intoID {
 		return i18n.NewError("store.theseJobsAreAlreadyMerged")
 	}
+	reminded, err := moveReminded(ctx, tx, dupID, intoID)
+	if err != nil {
+		return err
+	}
 	// Whatever was merged into the duplicate follows it. What those merges changed
 	// there is no longer theirs to undo.
 	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET into_id = ?, star_from = '', star_to = '', star_row = 0, star_work = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '', old_text = '', old_html = '' WHERE into_id = ?`, intoID, dupID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at) VALUES (?,?,?)
-		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_work = '', star_to = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '', old_text = '', old_html = ''`, dupID, intoID, now); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO job_merges(job_id, into_id, merged_at, reminded) VALUES (?,?,?,?)
+		ON CONFLICT(job_id) DO UPDATE SET into_id = excluded.into_id, reminded = excluded.reminded, merged_at = excluded.merged_at, star_from = '', star_row = 0, star_work = '', star_to = '', old_deadline = NULL, old_deadline_src = '', old_fields = '', text_given = 0, given_text = '', old_text = '', old_html = ''`, dupID, intoID, now, reminded); err != nil {
 		return err
 	}
 	if model.UserState(state) == model.StateSaved {
@@ -359,12 +366,12 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 	if err := moveText(ctx, tx, dupID, intoID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
-		return err
+	for _, id := range []int64{dupID, intoID} { // what the duplicate had from its own copies goes along
+		if err := fillSalary(ctx, tx, id); err != nil {
+			return err
+		}
 	}
-	// A deadline the user was reminded of is no new one under the other ID (keys: package remind).
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO notified(key, at) SELECT 'remind:deadline:' || ?2 || substr(key, length('remind:deadline:' || ?1) + 1), at
-		FROM notified WHERE substr(key, 1, length('remind:deadline:' || ?1 || ':')) = 'remind:deadline:' || ?1 || ':'`, dupID, intoID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM job_flags WHERE job_id = ?`, dupID); err != nil {
 		return err
 	}
 	// The kept job stands for the copy, which may be the one still online.
@@ -372,6 +379,70 @@ func (s *Store) MergeJobs(ctx context.Context, dupID, intoID int64, now string) 
 		return err
 	}
 	return tx.Commit()
+}
+
+// moveReminded gives the job that stays the reminder marks of a merged copy: a deadline the
+// user was reminded of is no new one under the other ID (keys: package remind). It returns
+// those that were new there, for UnmergeJob. What an earlier merge had brought the copy is
+// taken from it and stays noted with that merge, which follows it.
+func moveReminded(ctx context.Context, tx *sql.Tx, dupID, intoID int64) (string, error) {
+	const prefix = "remind:deadline:%d:"
+	from, to := fmt.Sprintf(prefix, dupID), fmt.Sprintf(prefix, intoID)
+	fresh := map[string]bool{}
+	rows, err := tx.QueryContext(ctx, `INSERT OR IGNORE INTO notified(key, at) SELECT ?2 || substr(key, length(?1) + 1), at
+		FROM notified WHERE substr(key, 1, length(?1)) = ?1 RETURNING substr(key, length(?2) + 1)`, from, to)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return "", err
+		}
+		fresh[k] = true
+	}
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	earlier := map[int64][]string{}
+	merges, err := tx.QueryContext(ctx, `SELECT m.job_id, k.value FROM job_merges m, json_each(m.reminded) k WHERE m.into_id = ? ORDER BY m.job_id`, dupID)
+	if err != nil {
+		return "", err
+	}
+	defer merges.Close()
+	for merges.Next() {
+		var id int64
+		var k string
+		if err := merges.Scan(&id, &k); err != nil {
+			return "", err
+		}
+		earlier[id] = append(earlier[id], k)
+	}
+	if err := merges.Err(); err != nil {
+		return "", err
+	}
+	for id, keys := range earlier {
+		left := []string{}
+		for _, k := range keys {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM notified WHERE key = ?`, from+k); err != nil {
+				return "", err
+			}
+			if fresh[k] {
+				left = append(left, k)
+				delete(fresh, k)
+			}
+		}
+		b, err := json.Marshal(left)
+		if err != nil {
+			return "", err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET reminded = ? WHERE job_id = ?`, string(b), id); err != nil {
+			return "", err
+		}
+	}
+	b, err := json.Marshal(slices.AppendSeq([]string{}, maps.Keys(fresh)))
+	return string(b), err
 }
 
 // moveStar gives the star of a merged copy to the job that stays visible. A
@@ -564,12 +635,12 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback()
 	var kept int64
-	var starFrom, starTo, starWork, oldSrc, oldFields, givenText, oldText, oldHTML string
+	var reminded, starFrom, starTo, starWork, oldSrc, oldFields, givenText, oldText, oldHTML string
 	var starRow int64
 	var textGiven bool
 	var old sql.NullString
-	err = tx.QueryRowContext(ctx, `SELECT into_id, star_from, star_to, star_work, star_row, old_deadline, old_deadline_src, old_fields, text_given, given_text, old_text, old_html FROM job_merges WHERE job_id = ?`, id).Scan(
-		&kept, &starFrom, &starTo, &starWork, &starRow, &old, &oldSrc, &oldFields, &textGiven, &givenText, &oldText, &oldHTML)
+	err = tx.QueryRowContext(ctx, `SELECT into_id, reminded, star_from, star_to, star_work, star_row, old_deadline, old_deadline_src, old_fields, text_given, given_text, old_text, old_html FROM job_merges WHERE job_id = ?`, id).Scan(
+		&kept, &reminded, &starFrom, &starTo, &starWork, &starRow, &old, &oldSrc, &oldFields, &textGiven, &givenText, &oldText, &oldHTML)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -597,9 +668,11 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 			return err
 		}
 	}
+	if err := fillSalary(ctx, tx, kept); err != nil {
+		return err
+	}
 	// The marks MergeJobs gave the other job: nobody was reminded of that posting.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM notified WHERE (key, at) IN (SELECT 'remind:deadline:' || ?2 || substr(key, length('remind:deadline:' || ?1) + 1), at
-		FROM notified WHERE substr(key, 1, length('remind:deadline:' || ?1 || ':')) = 'remind:deadline:' || ?1 || ':')`, id, kept); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM notified WHERE key IN (SELECT 'remind:deadline:' || ? || ':' || value FROM json_each(?))`, kept, reminded); err != nil {
 		return err
 	}
 	// The copy may have been the only posting that kept the other job open, and

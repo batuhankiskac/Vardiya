@@ -158,7 +158,7 @@ func MergeExtraction(j model.Job, p Patch) (model.Job, map[string]string) {
 	if p.Seniority != "" && p.Seniority != "unknown" && can("seniority", true, j.Seniority == "") {
 		j.Seniority, src["seniority"] = p.Seniority, SrcLLM
 	}
-	if p.SalaryText != "" && can("salary_text", false, j.SalaryText == "") {
+	if p.SalaryText != "" && can("salary_text", false, j.SalaryText == "" || src["salary_text"] == SrcCopy) {
 		j.SalaryText, src["salary_text"] = p.SalaryText, SrcLLM
 		j.SalaryMin, j.SalaryMax = p.SalaryMin, p.SalaryMax
 		j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet = p.SalaryCurrency, p.SalaryPeriod, p.SalaryNet

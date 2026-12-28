@@ -54,6 +54,9 @@
 #let contact-line = if arr(d.contact).len() > 0 {
   arr(d.contact).enumerate().map(((i, c)) => {
     let t = if c.url != "" { link(c.url)[#c.text] } else { [#c.text] }
+    // Lines break between two items only: an address torn at its hyphen is no address. One
+    // wider than the line would run off the page in a box.
+    let t = context if measure(t).width < 15cm { box(t) } else { t }
     if i == 0 { t } else { [ | #t] }
   }).join()
 }

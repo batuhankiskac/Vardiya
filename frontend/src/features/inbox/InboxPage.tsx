@@ -85,6 +85,10 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
 
   const { selected, move } = useInboxSelection({ items, itemsFilter, selectedId, setSelectedId, beforeJump, jumped, jumping, listRef });
 
+  // The filter may have changed when a state is stored at last.
+  const shownFilter = useRef(filter);
+  shownFilter.current = filter;
+
   // The last change asked for of a job, while it is being stored.
   const pending = useRef(new Map<number, { asked: model.UserState | null; done: Promise<model.UserState | void> }>());
   const setState = useCallback(
@@ -117,7 +121,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         .finally(() => pending.current.get(id) === entry && pending.current.delete(id))
         .then((state) => {
           // States filter: "" means "everything but hidden".
-          const visibleStates = filter.states?.length ? filter.states : null;
+          const { states } = shownFilter.current;
+          const visibleStates = states?.length ? states : null;
           const stays = visibleStates ? visibleStates.includes(state) : state !== "hidden";
           jobs.patch(id, stays ? { userState: state } : null);
           // The counts of the filters and of the saved views follow the list.
@@ -127,7 +132,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
         })
         .catch((e) => toast(errText(e), "error"));
     },
-    [filter.states, jobs],
+    [jobs],
   );
 
   // A job was added or edited: the list, the open job and the saved views show it.

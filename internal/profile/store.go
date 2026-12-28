@@ -14,6 +14,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/fsx"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
+	"github.com/batuhankiskac/vardiya/internal/yamlone"
 )
 
 // FileName is the profile file inside the data dir.
@@ -39,6 +40,11 @@ func decode(text string) (*Profile, error) {
 			return New(), nil // empty document
 		}
 		return nil, yamlError(err)
+	}
+	if line, err := yamlone.Second(dec); err != nil {
+		return nil, yamlError(err)
+	} else if line > 0 {
+		return nil, i18n.NewError("profile.yaml.second", line)
 	}
 	ownIDs(&p)
 	return &p, nil

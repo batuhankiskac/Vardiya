@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -279,6 +280,45 @@ func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given, old
 		return markRewritten(ctx, tx, kept)
 	}
 	return nil
+}
+
+// fillSalary gives a job whose own posting names no pay that of the copy merged into it
+// first, and takes back one of a copy that has gone.
+func fillSalary(ctx context.Context, tx *sql.Tx, id int64) error {
+	var pay, fields string
+	if err := tx.QueryRowContext(ctx, `SELECT salary_text, field_src FROM jobs WHERE id = ?`, id).Scan(&pay, &fields); err != nil {
+		return err
+	}
+	src := parseFieldSrc(fields)
+	if pay != "" && src["salary_text"] != SrcCopy {
+		return nil
+	}
+	var from int64
+	err := tx.QueryRowContext(ctx, `SELECT m.job_id FROM job_merges m JOIN jobs j ON j.id = m.job_id WHERE m.into_id = ? AND j.salary_text <> '' ORDER BY m.merged_at, m.job_id LIMIT 1`, id).Scan(&from)
+	switch {
+	case err == nil:
+		src["salary_text"] = SrcCopy
+	case !errors.Is(err, sql.ErrNoRows):
+		return err
+	case pay == "":
+		return nil
+	default:
+		delete(src, "salary_text")
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET salary_text = '' WHERE id = ?`, id); err != nil {
+			return err
+		}
+		if err := clearSalary(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	if from != 0 {
+		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET (salary_text, salary_min, salary_max, salary_currency, salary_period, salary_net) =
+			(SELECT salary_text, salary_min, salary_max, salary_currency, salary_period, salary_net FROM jobs WHERE id = ?) WHERE id = ?`, from, id); err != nil {
+			return err
+		}
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE jobs SET field_src = ? WHERE id = ?`, encodeFieldSrc(src), id)
+	return err
 }
 
 // indexText brings the text in the search index up to date.

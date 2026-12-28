@@ -19,6 +19,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/yamlone"
 	"gopkg.in/yaml.v3"
 )
 
@@ -138,6 +139,11 @@ func ParseDef(b []byte) (*Def, error) {
 	dec.KnownFields(true)
 	if err := dec.Decode(&d); err != nil {
 		return nil, fmt.Errorf(i18n.L("sources.decl.invalidYaml"), err)
+	}
+	if line, err := yamlone.Second(dec); err != nil {
+		return nil, fmt.Errorf(i18n.L("sources.decl.invalidYaml"), err)
+	} else if line > 0 {
+		return nil, i18n.Errorf("sources.decl.second", line)
 	}
 	if err := d.Validate(); err != nil {
 		return nil, err

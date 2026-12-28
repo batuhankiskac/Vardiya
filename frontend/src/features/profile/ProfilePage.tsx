@@ -562,6 +562,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
           />
           <StrengthenDialog
             open={strengthenOpen && slug === activeSlug}
+            active={slug === activeSlug && !variantBusy}
             onOpenSettings={onOpenSettings}
             onClose={() => setStrengthenOpen(false)}
             onApplied={(res) => {

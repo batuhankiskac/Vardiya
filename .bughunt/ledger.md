@@ -1159,6 +1159,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 82 | review of the round-81 diff; quick changes in the browser (tracker, settings, sources), package, profile, extension over HTTP, autopilot at midnight | 13 | 13 | 0 | 0 (1 medium-high, 7 medium, 1 low-medium, 4 low) | 2 reviewers |
 | 83 | review of the round-82 diff; backup under load, inbox fields, package of a merged job, CV import and variants, reminders | 11 | 11 | 0 | 0 (4 medium, 2 low-medium, 5 low) | 2 reviewers |
 | 84 | review of the round-83 diff; restore, inbox extraction, switches, salary texts, profile dialogs | 13 | 13 | 0 | 0 (2 high, 4 medium, 7 low) | 2 reviewers |
+| 85 | review of the round-84 diff; restore during a fetch, merges, YAML files, CV contact line | 9 | 9 | 0 | 0 (3 high, 4 medium, 1 medium-low, 1 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1240,6 +1241,19 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 85, fixed (tests: `zz_bughunt_r85a_test.go`, `zz_bughunt_r85b_test.go`, `zz_bughunt_r85c_test.go`, `round85a.spec.ts`, `round85b.spec.ts`):
+- R85A-1 (from R84A-2) "kabul ettiğiniz ve görüşmek için zaman ayırdığınız için teşekkür" is thanks; so is a list with commas.
+- R85A-2 (from R84A-2) without a word of thanks "kabul ettiğiniz ve ... için" is no look back; "görüşmeniz ... yapılacaktır" is an invitation of now; "will greatly appreciate" is a request.
+- R85A-3 (from R84A-1) "2026-0077", "R77" and "77/2026" in "refid" are numbers of postings too.
+- R85A-4 a state stored late goes by the filter of now, for the row and for the counts.
+- R85A-5 (from R84B-5) "strengthen" keeps questions and proposals that arrive while another variant is in use; they are checked when the dialog is opened.
+- R85A-6 (from R84A-4) an undone merge takes back only the reminder marks it had brought (`job_merges.reminded`, migration 1340), also after a chain.
+- R85B-1 the pay of a merged copy goes to a kept job that names none, and back with the undo (`fillSalary`, source "copy"). Known limit: a pay the copy changes later is not passed on.
+- R85B-2 a second YAML document in a profile or source file is an error with its line (`internal/yamlone`): it was dropped, and deleted by the next save.
+- R85B-3 the contact line of the CV breaks between two items; only one wider than 15 cm breaks inside.
+- Run without a finding: restore during a fetch and a scoring run, merge and undo during a fetch, saved views, notes and drag during a fetch, quick template changes, calendar text in four time zones, long names in PDFs.
+- Not tested: midnight or a time zone change in a running app, autopilot settings after a restore, native file dialogs, regeneration of one section during a merge, the profile changed during a CV import or translation, table sorting and contacts, DOCX, extension with its port in use, macOS and Windows.
 
 Round 84, fixed (tests: `zz_bughunt_r84a_test.go`, `zz_bughunt_r84b_test.go`, `round84a.spec.ts`, `round84a2.spec.ts`, `round84b.spec.ts`):
 - R84A-1 (from R83A-1) two "refid" that are both plain numbers are two postings, whatever other number is in the address: the second overwrote an applied job.

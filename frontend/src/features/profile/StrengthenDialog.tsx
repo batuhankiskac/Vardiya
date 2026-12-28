@@ -12,6 +12,8 @@ import { TextArea } from "./fields";
 
 interface Props {
   open: boolean;
+  /** The variant this dialog belongs to is the one in use; the others cannot be asked for. */
+  active: boolean;
   onClose: () => void;
   onApplied: (res: SaveResult) => void;
   onOpenSettings: () => void;
@@ -25,7 +27,7 @@ type Step = "pick" | "ask" | "review";
  * the fabrication validator, and added as a NEW fact with the answers kept as
  * its evidence. The old bullet stays.
  */
-export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: Props) {
+export function StrengthenDialog({ open, active, onClose, onApplied, onOpenSettings }: Props) {
   const t = useT();
   const locale = useLocale();
   const [step, setStep] = useState<Step>("pick");
@@ -68,8 +70,12 @@ export function StrengthenDialog({ open, onClose, onApplied, onOpenSettings }: P
   const byId = useMemo(() => new Map(weak.map((w) => [w.id, w])), [weak]);
 
   /** The texts of the bullets as they are now: the user may have rewritten one while an answer was written. */
+  const inUse = useRef(active);
+  inUse.current = active;
   const current = async () => {
-    const w = (await ProfileService.WeakBullets()) ?? [];
+    const w = inUse.current ? ((await ProfileService.WeakBullets()) ?? []) : null;
+    // Those of another variant say nothing about this one: checked when the dialog is opened.
+    if (!w || !inUse.current) return new Map(weak.map((b) => [b.id, b.text]));
     setWeak(w);
     return new Map(w.map((b) => [b.id, b.text]));
   };

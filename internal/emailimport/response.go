@@ -434,33 +434,38 @@ var (
 	reInvitesNow = regexp.MustCompile(` (?:(?:would|d)(?: \S+){0,2} (?:like|love)|want|wish|pleased|delighted|happy|excited|thrilled|glad)(?: \S+)? to (?:invite|extend` +
 		`|(?:meet|schedule|arrange|set up|organi[sz]e|book|hold|conduct|move|proceed|confirm)(?: \S+){0,5} (?:interview|call|meeting|conversation)|offer you (?:an?|the) (?:\S+ ){0,4}(?:interview|position|job|role|place)) ` +
 		`| (?:are|am|re|m) (?:\S+ )?inviting | are (?:\S+ )?invited | (?:we|i)(?: \S+)? invite you ` +
-		`| davet (?:ediyor|etmekte|ed(?:er|ece[gk])iz )| davetlisiniz | davet etmekten \S+ duy(?:ar|uyor)| (?:sizi|mulakat\S*|gorusme\S*) (?:\S+ )?(?:bekliyoruz|bekleriz|beklemekteyiz)` +
+		`| davet (?:ediyor|etmekte|ed(?:er|ece[gk])iz )| davetlisiniz | (?:gorusme|mulakat)(?:niz|iniz|miz|imiz) (?:\S+ ){0,8}(?:yapilacak|gerceklesecek|gerceklestirilecek|olacak)\S* | davet etmekten \S+ duy(?:ar|uyor)| (?:sizi|mulakat\S*|gorusme\S*) (?:\S+ )?(?:bekliyoruz|bekleriz|beklemekteyiz)` +
 		`| (?:davet etmek|yapmak|planlamak|gerceklestirmek|gorusmek|tanismak|duzenlemek|ayarlamak|sunmak|teklif etmek) (?:istiyoruz|isteriz|arzu ed)` +
 		`| (?:mulakat|gorusme)\S* (?:\S+ )?(?:planliyoruz|duzenliyoruz)| teklif(?:\S* \S+)? (?:ediyoruz|sunuyoruz|ederiz|sunariz)`)
 )
 
 // reAsks is what the reader is still to do: "we would really appreciate you accepting",
 // "grateful if you accepted". It is no thanks for something done.
-var reAsks = regexp.MustCompile(` (?:(?:would|d|should)(?: \S+){0,2} (?:appreciate|(?:grateful|thankful) for)|(?:will|ll) appreciate|if you accepted) `)
+var reAsks = regexp.MustCompile(` (?:(?:would|d|should)(?: \S+){0,2} (?:appreciate|(?:grateful|thankful) for)|(?:will|ll) (?:(?:really|greatly|truly|highly|very|much|certainly|also|sincerely) ){0,2}appreciate|if you accepted) `)
 
 var (
-	// reAcceptedAnd is "davetimizi kabul ettiğiniz ve ... için ...", which goes on with thanks
-	// or with what to do next: the words before "için" and those after it.
-	reAcceptedAnd = regexp.MustCompile(` (davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))) ve ((?:\S+ ){1,8}?)icin (.*)$`)
-	reDidSo       = regexp.MustCompile(`[dt][iu]g[iu]n[iu]z $`)
+	// reAcceptedAnd is "davetimizi kabul ettiğiniz (ve) ... için ...", which goes on with
+	// thanks or with what to do next: the words before "için" and those after it.
+	reAcceptedAnd = regexp.MustCompile(` (davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))) (?:ve )?((?:\S+ ){1,8}?)icin (.*)$`)
 	reToDo        = regexp.MustCompile(`m[ae]k $|\b(?:takdirde|halinde|durumda|durumunda) `)
 	reThanks      = regexp.MustCompile(`\b(?:tesekkur|mutesekkir|minnettar|memnun|mutlu|sukran|sag ?ol)`)
+	// "görüşmek için zaman ayırdığınız için teşekkür ederiz"
+	reThanksForIt = regexp.MustCompile(`[dt][iu]g[iu]n[iu]z (?:\S+ ){0,3}icin (?:\S+ )*(?:tesekkur|mutesekkir|minnettar|memnun|mutlu|sukran|sag ?ol)`)
+	reInAdvance   = regexp.MustCompile(` simdiden (?:\S+ ){0,3}tesekkur`)
 )
 
 // thanksOrTask cuts reAcceptedAnd out of a sentence, but for the thanks.
 func thanksOrTask(n string) string {
 	m := reAcceptedAnd.FindStringSubmatchIndex(n)
-	if m == nil {
+	if m == nil || strings.HasPrefix(n[m[4]:], "icin ") {
 		return n
 	}
 	what, rest := n[m[4]:m[5]], n[m[6]:m[7]]
-	thanks := reThanks.MatchString(rest) && !strings.Contains(rest, "simdiden ") // in advance: a request
-	if !reToDo.MatchString(what) && (thanks || reDidSo.MatchString(what)) {
+	thanks := reThanks
+	if reToDo.MatchString(what) {
+		thanks = reThanksForIt
+	}
+	if thanks.MatchString(rest) && !reInAdvance.MatchString(" "+rest) {
 		return n[:m[3]] + " icin " + rest
 	}
 	return n[:m[2]] + "| " + rest
