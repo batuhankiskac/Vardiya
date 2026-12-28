@@ -19,9 +19,9 @@ import (
 const SettingProfileVersion = model.SettingProfileVersion
 
 // staleExpr is a SQL expression (over jobs aliased j) that is 1 when the
-// row has a match result computed against an older profile version. An exclusion
-// in doubt (see rejudge) is settled without the user.
-const staleExpr = `(j.match_status <> '' AND NOT (j.match_status = 'filtered_out' AND j.match_profile = '') AND j.match_profile <> COALESCE((SELECT value FROM settings WHERE key = '` + model.SettingProfileVersion + `'), ''))`
+// row has a match result computed against an older profile version. So has
+// an exclusion in doubt (see rejudge) until it is settled.
+const staleExpr = `(j.match_status <> '' AND j.match_profile <> COALESCE((SELECT value FROM settings WHERE key = '` + model.SettingProfileVersion + `'), ''))`
 
 // MatchRow is a job as the matcher needs it, with the bookkeeping of its
 // previous match result.
@@ -248,13 +248,23 @@ func rejudge(ctx context.Context, tx *sql.Tx, id int64) error {
 
 // DoubtedMatchIDs returns the excluded jobs that rejudge put in doubt.
 func (s *Store) DoubtedMatchIDs(ctx context.Context) ([]int64, error) {
-	return s.jobIDs(ctx, `SELECT id FROM jobs WHERE match_status = 'filtered_out' AND match_profile = '' ORDER BY id`)
+	return s.jobIDs(ctx, `SELECT id FROM jobs WHERE `+doubted+` ORDER BY id`)
 }
 
 // ClearExclusion takes back the exclusion of a job: it is matched again like a new one.
 func (s *Store) ClearExclusion(ctx context.Context, id int64) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0,
-		match_profile = '', match_hash = '', matched_at = '' WHERE id = ? AND match_status = 'filtered_out'`, id)
+		match_profile = '', match_hash = '', matched_at = '' WHERE id = ? AND `+doubted, id)
+	return err
+}
+
+// doubted is an exclusion rejudge has put in doubt. A score that arrives while it
+// is being settled wins.
+const doubted = `match_status = 'filtered_out' AND match_profile = ''`
+
+// KeepExclusion stores that a job in doubt is excluded still.
+func (s *Store) KeepExclusion(ctx context.Context, id int64, r MatchRecord) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET match_reasons = ?, match_profile = ?, matched_at = ? WHERE id = ? AND `+doubted, mustJSON(r.Reasons), r.Profile, r.At, id)
 	return err
 }
 

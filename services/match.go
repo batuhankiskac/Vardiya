@@ -58,6 +58,9 @@ func (s *MatchService) Status(ctx context.Context) (MatchStatus, error) {
 	st := MatchStatus{Settings: match.LoadSettings(ctx, s.store), Running: s.engine.Progress().Active}
 	if p, err := s.file.Load(); err == nil {
 		st.HasProfile = !p.Empty()
+		if err := match.Recheck(ctx, s.store, p, time.Now()); err != nil { // after a refresh or a reading by the AI
+			slog.Warn("recheck excluded jobs", "err", err)
+		}
 	}
 	st.HasProvider = s.engine.HasProvider(ctx)
 	var err error

@@ -1134,6 +1134,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 57 | fixes of round 56, silent failures, dialogs/wizard/dark theme | 22 | 22 | 0 | 2 high, 12 medium | 3 reviewers + main |
 | 58 | review of the round-57 diff; scoring and quality rules; CV, letter and PDF output | 24 | 24 | 0 | 0 (4 high, about 14 medium) | 3 reviewers |
 | 59 | review of the round-58 diff; model handling, extension and learning plans; inbox at scale and duplicates | 24 | 24 | 0 | 0 (2 high, about 15 medium) | 3 reviewers |
+| 60 | review of the first round-59 diff; autopilot, notices, backup, statistics | 14 | 14 | 0 | 0 (4 high, about 8 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1215,6 +1216,18 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 60, fixed (tests: `zz_bughunt_r60{,a,b}_test.go`):
+- R60A-1/2 `showsAnother`: a posting replaces the login wall sent first; a wall titled with the site's name no longer replaces a saved job (`noPosting`, `sameTitle`, `withoutSite`).
+- R60A-3/4 only the part of a bracket about the certificate is dropped; a part with "hariç" stays when it says who may apply; years that are only preferred exclude nobody.
+- R60A-5 a wanted part of a country (`countryParts`) knows its larger cities and those elsewhere; any other city there is unknown.
+- R60A-6 an exclusion in doubt is settled after a refresh and by `MatchService.Status`; until then it counts as stale. A score that arrives meanwhile wins (`KeepExclusion`).
+- R60A-7 warnings that quote the demand and ordinary jobs with a telephone are not suspicious.
+- R60A-8 a new learning plan replaces only the plan of its own skill.
+- R60B-1/3 the autopilot remembers a shown notice when the disk is full, and announces nothing "Bugün" does not show.
+- R60B-2 the deadline no longer excludes a job the user has applied to: its score stays.
+- R60B-4/5 a reminder counts calendar days, and minutes below 45. R60B-6 "closing soon" includes day 14.
+Seen, open (low): the weekly digest can list one job under responses twice; its "Upcoming" can hold a step of earlier the same day; a posting stored under "...#:title" becomes one more job when its title gets an addition; in the inbox place filter an unlisted Scottish city without "Scotland" is missing.
 
 Round 59, fixed (tests: `zz_bughunt_r59{a,b,c}_test.go`, `round59{a,b,c}.spec.ts`):
 - R59A-1 (high, from round 58) an excluded job lost its mark on any small change: `rejudge` now only puts it in doubt (`match_profile = ''`) and `match.Recheck` decides, locally.

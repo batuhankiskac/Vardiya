@@ -206,6 +206,11 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	if j.City == "" || whole && j.Country == "" || slices.Contains(model.Nationwide, textnorm.Key(j.City)) && !abroad(j, p.Basics.Country) {
 		return unknown, i18n.L("match.filter.cityUnknown")
 	}
+	for _, c := range cities { // "Perth, UK" may be in the Scotland the user wants
+		if contract.MaybeInPart(c, j.City, j.Country) {
+			return unknown, i18n.L("match.filter.cityUnknown")
+		}
+	}
 	return fail, i18n.L("match.filter.cityFail", j.City)
 }
 
@@ -268,6 +273,9 @@ var (
 	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren", "3. sınıfı tamamlamış"
 	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)|sinif\S*\s+(?:tamamla|bitir)`)
 	classExcept  = regexp.MustCompile(`\b(?:haric|disinda|olmayan|except|excluding|not open to)\b`)
+	classOpen    = regexp.MustCompile(`\b(?:tum|butun|her|all|any)\b|lisans|universite|bachelor|undergrad|ogrenci|student`) // who may apply
+	classPrefer  = regexp.MustCompile(`\btercih|\bprefer`)
+	classClause  = regexp.MustCompile(`[,;()]`)
 	classRemark  = regexp.MustCompile(`\([^()\d]*\)|\byurt (?:icinde (?:veya|ya da|ve) yurt )?disinda\b`)
 	classUpTo    = regexp.MustCompile(`(?:en fazla|en cok|maksimum|max\.?)\s+\d\s*\.?\s*sinif|\d\s*\.?\s*sinifa kadar`)
 	postgradMay  = regexp.MustCompile(`(?:yuksek lisans|master|doktora)\S*(?:\s+ogrenci\S*)?\s+d[ae]\b|\bmay also apply|\b(?:can|could) also apply|also (?:open|welcome)`)
@@ -290,10 +298,13 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	f = classRange.ReplaceAllString(f, "$1-$2")
 	f = lastYears.ReplaceAllString(f, " ") // depends on the programme, see checkClassYear
 	years = map[int]bool{}
+	if classPrefer.MatchString(f) { // "tüm sınıflar, tercihen 3. ve 4. sınıf": the others may apply too
+		f = strings.Join(slices.DeleteFunc(classClause.Split(f, -1), classPrefer.MatchString), ",")
+	}
 	if classExcept.MatchString(f) { // "(hazırlık hariç)", ", askerlikle ilişiği olmayan" say nothing of a year
 		f = classRemark.ReplaceAllString(f, " ")
 		f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), func(s string) bool {
-			return classExcept.MatchString(s) && !digitRe.MatchString(s)
+			return classExcept.MatchString(s) && !digitRe.MatchString(s) && !classOpen.MatchString(s)
 		}), ",")
 	}
 	if classExcept.MatchString(f) {
@@ -525,7 +536,8 @@ var (
 	langAny = regexp.MustCompile(`\b(?:ikinci|baska|diger|second|another|other|additional) (?:\S+ ){0,2}(?:dil|language)|\bbir yabanci dil|\ba foreign language|\b(?:gibi|vb|such as|etc)\b|\ben az bir|\bherhangi bir|\bbiri(?:ni|ne|si|sini)?\b|\bat least one\b|\b(?:one|any) of\b`)
 	// what is only an advantage excludes nobody
 	langNice  = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu|gerekli) degil|\bgerek(?:mez|miyor|memekte\w*)|\baranm(?:az|iyor|amakta\w*)|not (?:required|needed|necessary|mandatory)|\bno (?:knowledge of )?(?:\w+ ){1,2}(?:required|needed|necessary)|\bdesired\b|optional|opsiyonel`)
-	langPaper = regexp.MustCompile(`\([^()]*\b(?:sertifika|belge|certificat)[^()]*\)`)
+	rePaper   = regexp.MustCompile(`\b(?:sertifika|belge|certificat)`)
+	langPaper = regexp.MustCompile(`\([^()]*` + rePaper.String() + `[^()]*\)`)
 	// "B2/C1": the lower level is enough
 	levelSpan = regexp.MustCompile(`\b([abc][12])\s*(?:/|-|–|veya|or)\s*[abc][12]\b`)
 )
@@ -556,7 +568,8 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 			if len(langsIn(s)) > 0 {
 				return s
 			}
-			return " "
+			rest := slices.DeleteFunc(langList.Split(strings.Trim(s, "()"), -1), rePaper.MatchString)
+			return " (" + strings.Join(rest, ",") + ") "
 		})
 		if langNice.MatchString(f) {
 			f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), langNice.MatchString), ",")
@@ -633,6 +646,9 @@ func checkGPA(p *profile.Profile, j model.Job, now time.Time) (verdict, string) 
 }
 
 func checkDeadline(j model.Job, now time.Time) (verdict, string) {
+	if j.UserState.IsApplied() {
+		return pass, "" // it was met; the score of an application stays for the statistics
+	}
 	if j.DeadlineAt == "" {
 		return unknown, i18n.L("match.filter.noDeadline")
 	}

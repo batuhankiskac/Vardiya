@@ -69,6 +69,8 @@ type Runner struct {
 	mu           sync.Mutex
 	running      bool
 	notifyFailed time.Time
+	// shown holds the announced jobs for which that could not be stored.
+	shown map[int64]bool
 	// While its provider refuses or cannot be reached, extraction or scoring
 	// (they may use different ones) waits and then asks with one posting.
 	pauses map[string]pause // by ClassExtract, ClassRerank
@@ -793,7 +795,8 @@ const goneNotified = "closed"
 // retried; a successful one is never repeated, across restarts too.
 func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error {
 	threshold := match.LoadSettings(ctx, r.Store).Threshold
-	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, j.title, j.company, j.match_score, j.user_state, j.closed, j.match_status
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, j.title, j.company, j.match_score, j.user_state, j.closed, j.match_status, j.first_seen_at, `+
+		strings.ReplaceAll(effectiveDeadline, "jobs.", "j.")+`
 		FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id
 		WHERE a.stage = ? AND a.notified_at = '' ORDER BY j.match_score DESC, a.job_id`, StageRanked)
 	if err != nil {
@@ -805,20 +808,26 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 		score          float64
 	}
 	var good []cand
-	var dead, gone []int64
+	var dead, gone, unmarked []int64
+	now := r.Now()
+	since := model.FormatTime(now.Add(-matchWindow))
 	for rows.Next() {
 		var c cand
-		var state, status string
+		var state, status, seen, deadline string
 		var closed int
-		if err := rows.Scan(&c.id, &c.title, &c.company, &c.score, &state, &closed, &status); err != nil {
+		if err := rows.Scan(&c.id, &c.title, &c.company, &c.score, &state, &closed, &status, &seen, &deadline); err != nil {
 			rows.Close()
 			return err
 		}
 		switch {
+		case r.shown[c.id]:
+			unmarked = append(unmarked, c.id)
 		case status != model.MatchRanked || int(c.score+0.5) < threshold || state != string(model.StateNew):
 			dead = append(dead, c.id)
 		case closed == 1:
 			gone = append(gone, c.id)
+		case tooLate(deadline, now) || seen < since: // held back until "Bugün" no longer has it
+			dead = append(dead, c.id)
 		default:
 			good = append(good, c)
 		}
@@ -827,6 +836,13 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 	mark := func(id int64, v string) error {
 		_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET notified_at = ? WHERE job_id = ? AND notified_at = ''`, v, id)
 		return err
+	}
+	for _, id := range unmarked { // shown before, but the disk was full
+		if err := mark(id, model.FormatTime(now)); err != nil {
+			slog.Warn("autopilot notification not recorded", "err", err)
+			break
+		}
+		delete(r.shown, id)
 	}
 	for _, id := range dead {
 		if err := mark(id, notNotified); err != nil {
@@ -870,11 +886,18 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 		return nil
 	}
 	r.notifyFailed = time.Time{}
+	if r.shown == nil {
+		r.shown = map[int64]bool{}
+	}
+	for _, c := range good {
+		r.shown[c.id] = true
+	}
 	at := model.FormatTime(r.Now())
 	for _, c := range good {
 		if err := mark(c.id, at); err != nil {
 			return err
 		}
+		delete(r.shown, c.id)
 	}
 	rep.Notified += len(good)
 	return nil

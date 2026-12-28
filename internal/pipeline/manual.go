@@ -111,7 +111,7 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	}
 	pageURL = address
 	raw.SourceID = pageURL // one manual job per URL
-	if other, err := p.showsAnother(ctx, pageURL, raw); err != nil {
+	if other, err := p.showsAnother(ctx, pageURL, raw, fromLD); err != nil {
 		return res, err
 	} else if other {
 		raw.SourceID += "#:" + strings.ReplaceAll(textnorm.Key(raw.Title), " ", "-")
@@ -159,9 +159,11 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 
 // showsAnother reports that the address of a job the user added before shows
 // something else now: the next posting, a login wall, "this job is closed". An
-// edited title goes with much the same text. On a big job site the address names
-// the posting, so there only the page is wrong, and nothing is added.
-func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources.RawJob) (bool, error) {
+// edited title goes with much the same text. A page that shows no posting is
+// refused, and so is another title on a big job site, whose address names the
+// posting, when the user already works with the job. A posting replaces the login
+// wall that was sent first.
+func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources.RawJob, fromLD bool) (bool, error) {
 	id, found, err := p.Store.JobIDBySource(ctx, string(model.ATSManual), pageURL)
 	if err != nil || !found {
 		return false, err
@@ -171,17 +173,60 @@ func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources
 		return false, err
 	}
 	now := collect.Normalize(model.Company{Slug: "x", Name: "x", ATS: model.ATSManual}, raw)
-	if sameJob(now.Title, old.Title) || old.DescriptionText == "" || sameText(now.DescriptionText, old.DescriptionText) {
+	if old.DescriptionText == "" || sameTitle(now.Title, old.Title, pageURL, commonWords(now.DescriptionText, old.DescriptionText)) || noPosting(old.Title) {
 		return false, nil
 	}
-	if _, ok := emailimport.ClassifyDirect(pageURL); ok {
+	wall := !fromLD && noPosting(now.Title)
+	_, direct := emailimport.ClassifyDirect(pageURL)
+	if direct && !wall && old.UserState == model.StateNew && old.Notes == "" {
+		return false, nil
+	}
+	if direct || wall {
 		return false, i18n.NewError("pipeline.pageShowsAnother", old.Title)
 	}
 	return true, nil
 }
 
-// sameText reports two texts with nearly the same words.
-func sameText(a, b string) bool {
+// reNoPosting is the title of a page that shows no posting.
+var reNoPosting = regexp.MustCompile(`^(oturum ac(in)?\b|giris yap(in)?\b|uye girisi|sign in\b|log ?in( to\b.*)?$|(security|robot) (check|verification)$|guvenlik (kontrolu|dogrulamasi)$|are you (a )?(human|robot)|just a moment|access denied|erisim engellendi|attention required|captcha|(403|404)\b|page not found|sayfa bulunamadi|ilan (yayindan|bulunamadi|kapandi|sona erdi)|(this |the )?job (is |has )?(closed|expired|no longer|been removed))`)
+
+func noPosting(title string) bool {
+	return reNoPosting.MatchString(strings.TrimSpace(textnorm.Fold(titleParts.Split(title, 2)[0])))
+}
+
+// sameTitle reports two titles of one page address that name one job. The name of
+// the site is no part of a title. Titles that only partly agree need common, the
+// share of words in both texts, to agree a little as well.
+func sameTitle(a, b, pageURL string, common float64) bool {
+	if common >= 0.8 || textnorm.Key(a) == textnorm.Key(b) {
+		return true
+	}
+	a, b = withoutSite(a, pageURL), withoutSite(b, pageURL)
+	if a == "" || b == "" {
+		return false
+	}
+	return textnorm.Key(a) == textnorm.Key(b) || common >= 0.2 && sameJob(a, b)
+}
+
+// withoutSite drops the parts of a title made of words of the host name:
+// "Hemşire | Acme Kariyer" on kariyer.acme.com.
+func withoutSite(title, pageURL string) string {
+	u, err := url.Parse(pageURL)
+	if err != nil {
+		return title
+	}
+	host := textnorm.Key(strings.NewReplacer(".", " ", "-", " ").Replace(u.Hostname()))
+	var kept []string
+	for _, part := range titleParts.Split(title, -1) {
+		if slices.ContainsFunc(strings.Fields(textnorm.Key(part)), func(w string) bool { return !strings.Contains(host, w) }) {
+			kept = append(kept, strings.TrimSpace(part))
+		}
+	}
+	return strings.Join(kept, " - ")
+}
+
+// commonWords is the share of the words of two texts that is in both.
+func commonWords(a, b string) float64 {
 	words := func(s string) map[string]bool {
 		m := map[string]bool{}
 		for _, w := range strings.Fields(textnorm.Key(s)) {
@@ -195,7 +240,7 @@ func sameText(a, b string) bool {
 			both++
 		}
 	}
-	return both*5 >= (len(x)+len(y)-both)*4
+	return float64(both) / float64(max(1, len(x)+len(y)-both))
 }
 
 // postingAddress is the address a posting is stored under. A big job site shows

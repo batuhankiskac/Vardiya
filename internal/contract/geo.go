@@ -372,16 +372,48 @@ func PlaceCountry(c, home string) string {
 	return country
 }
 
-// countryParts are the names in countryNames that are only a part of the country.
-// "England" and "İngiltere" are not among them: they mostly stand for all of it.
-var countryParts = []string{"scotland", "wales", "northern ireland", "kktc"}
+// countryPart is a wanted place that is only a part of a country, with the larger
+// cities in it and those known to lie elsewhere in that country. Postings mostly
+// write "Glasgow, UK"; of any other city we do not know the part.
+type countryPart struct {
+	country string
+	in, out []string
+}
+
+var (
+	outsideScotland = []string{"london", "manchester", "birmingham", "leeds", "liverpool", "bristol", "sheffield", "nottingham", "leicester",
+		"newcastle", "newcastle upon tyne", "cambridge", "oxford", "reading", "brighton", "southampton", "portsmouth", "coventry", "york", "milton keynes"}
+	inScotland = []string{"edinburgh", "glasgow", "aberdeen", "dundee", "inverness", "stirling"}
+	inWales    = []string{"cardiff", "swansea", "wrexham"}
+	inUlster   = []string{"belfast", "derry", "londonderry", "lisburn"}
+	// "England" and "İngiltere" are not among them: they mostly stand for all of it.
+	countryParts = map[string]countryPart{
+		"scotland":         {"GB", inScotland, slices.Concat(outsideScotland, inWales, inUlster)},
+		"wales":            {"GB", inWales, slices.Concat(outsideScotland, inScotland, inUlster)},
+		"northern ireland": {"GB", inUlster, slices.Concat(outsideScotland, inScotland, inWales)},
+		"kktc":             {"CY", []string{"lefkosa", "girne", "gazimagusa", "magusa", "guzelyurt", "iskele", "kyrenia", "famagusta"}, []string{"limassol", "limasol", "larnaca", "larnaka", "paphos", "pafos", "baf", "ayia napa"}},
+	}
+)
+
+// partKey is the key of a wanted place in countryNames.
+func partKey(c string) string {
+	return strings.TrimPrefix(strings.TrimSuffix(textnorm.Key(c), " geneli"), "tum ")
+}
+
+// MaybeInPart reports a city that may be in the wanted part c of its country.
+func MaybeInPart(c, city, country string) bool {
+	p, ok := countryParts[partKey(c)]
+	return ok && p.country == country && !slices.Contains(p.out, textnorm.Key(city))
+}
 
 // WholeCountry returns the country of a preferred place that names nothing else
 // ("Almanya", "Tüm Türkiye"), or "".
 func WholeCountry(c, home string) string {
 	k := textnorm.Key(c)
-	k0 := strings.TrimPrefix(strings.TrimSuffix(k, " geneli"), "tum ")
-	if cc := countryNames[k0]; cc != "" && !slices.Contains(countryParts, k0) {
+	if _, part := countryParts[partKey(c)]; part {
+		return ""
+	}
+	if cc := countryNames[partKey(c)]; cc != "" {
 		return cc
 	}
 	if slices.Contains(model.Nationwide, k) {
@@ -394,7 +426,7 @@ func WholeCountry(c, home string) string {
 // carry: the places c names, each in its other spellings. The inbox filter
 // uses it too (the store's place filter), so that both find the same jobs.
 func PlaceKeys(c, home string) []string {
-	var out []string
+	out := slices.Clone(countryParts[partKey(c)].in)
 	for _, part := range cityParts(c, home) {
 		if k := textnorm.Key(part); k != "" {
 			out = append(out, cityNames(k)...)

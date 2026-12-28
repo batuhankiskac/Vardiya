@@ -140,6 +140,10 @@ func timeLeft(lang string, d time.Duration) string {
 		n := int(d.Round(24*time.Hour) / (24 * time.Hour))
 		return i18n.TN(lang, "remind.lead.days", n, n)
 	}
+	if d < 45*time.Minute {
+		n := max(1, int(d.Round(time.Minute)/time.Minute))
+		return i18n.TN(lang, "remind.lead.minutes", n, n)
+	}
 	n := max(1, int(d.Round(time.Hour)/time.Hour))
 	return i18n.TN(lang, "remind.lead.hours", n, n)
 }
@@ -200,13 +204,20 @@ func CandidatesIn(jobs []model.TrackedJob, now time.Time, lang string) []Candida
 		if it.Kind == "deadline" && model.IsEndOfDay(model.ParseTime(it.At)) { // a date only
 			when = strings.TrimSuffix(when, at.Format(" 15:04"))
 		}
-		title := i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(now)))
+		left := at.Sub(now)
+		// Whole days, as in the lists, also when the clock changes. On the day itself
+		// the hours are said.
+		ny, nm, nd := now.Date()
+		wholeDays := at.Sub(time.Date(ny, nm, nd, 0, 0, 0, 0, now.Location()))
+		if it.Kind == "deadline" && model.IsEndOfDay(model.ParseTime(it.At)) && wholeDays > 26*time.Hour {
+			left = time.Date(y, m, d, 0, 0, 0, 0, now.Location()).Sub(time.Date(ny, nm, nd, 0, 0, 0, 0, now.Location())).Round(24 * time.Hour)
+		}
+		title := i18n.T(lang, "remind.title", name, timeLeft(lang, left))
 		if dateOnly {
 			when = strings.TrimSuffix(when, " 00:00")
 			if at.After(now) {
 				lead = max(lead, 24*time.Hour) // the last reminder comes on the day itself
-				ny, nm, nd := now.Date()
-				title = i18n.T(lang, "remind.title", name, timeLeft(lang, at.Sub(time.Date(ny, nm, nd, 0, 0, 0, 0, now.Location())).Round(24*time.Hour))) // whole days, also when the clock changes
+				title = i18n.T(lang, "remind.title", name, timeLeft(lang, wholeDays.Round(24*time.Hour)))
 			} else {
 				title = i18n.T(lang, "remind.titleToday", name)
 			}

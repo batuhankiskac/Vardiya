@@ -50,7 +50,7 @@ func Market(rows []store.InsightRow, now time.Time) MarketReport {
 	}
 	src, role, typ, city, rem := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	weekAgo := now.AddDate(0, 0, -7)
-	horizon := now.AddDate(0, 0, ClosingSoonDays)
+	horizon := startOfDay(now).AddDate(0, 0, ClosingSoonDays+1).Add(-time.Second) // the whole last day
 	for _, r := range rows {
 		if r.Closed || r.UserState == string(model.StateHidden) {
 			continue

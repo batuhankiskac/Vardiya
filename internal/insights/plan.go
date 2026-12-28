@@ -349,12 +349,18 @@ func (e *Engine) GeneratePlan(ctx context.Context, skill string, demand int, exa
 	if prof != nil {
 		ver = profile.MatchVersion(prof)
 	}
-	prev, prevErr := e.planRow(ctx, key)
+	prev, _ := e.Store.GetPlan(ctx, key)
+	// The plan of this skill from before the alias that gives it its key now. Those
+	// of other skills under the same alias group stay.
+	own := NewNormalizer().Key(skill)
+	older, olderErr := e.Store.GetPlan(ctx, own)
+	moved := own != key && olderErr == nil
+	prev.Saved = prev.Saved || moved && older.Saved
 	if err := e.Store.PutPlan(ctx, store.PlanRow{SkillKey: key, Skill: display, Plan: string(body), Saved: prev.Saved, ProfileVersion: ver}); err != nil {
 		return nil, err
 	}
-	if prevErr == nil && prev.SkillKey != key { // the new one replaces it
-		if err := e.Store.DeletePlan(ctx, prev.SkillKey); err != nil {
+	if moved { // the new one replaces it
+		if err := e.Store.DeletePlan(ctx, own); err != nil {
 			return nil, err
 		}
 	}

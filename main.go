@@ -304,6 +304,11 @@ func main() {
 	autopilotSvc := services.NewAutopilotService(ap, st)
 	todaySvc := services.NewTodayService(st, ap)
 	sourceSvc.AfterRun = func(since string) {
+		if p, err := profFile.Load(); err == nil {
+			if err := match.Recheck(context.Background(), st, p, time.Now()); err != nil {
+				log.Printf("recheck excluded jobs: %v", err)
+			}
+		}
 		if autopilotSvc.Enabled(context.Background()) {
 			autopilotSvc.Kick("fetch")
 		} else {

@@ -2,7 +2,6 @@ package match
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"time"
 
@@ -47,9 +46,9 @@ func Recheck(ctx context.Context, st *store.Store, prof *profile.Profile, now ti
 			if f.Passed {
 				err = st.ClearExclusion(ctx, r.Job.ID)
 			} else {
-				err = st.SaveMatch(ctx, r.Job.ID, store.MatchRecord{Status: model.MatchFilteredOut, Reasons: model.MatchReasons{Filter: f}, Profile: profile.MatchVersion(prof), At: model.FormatTime(now)})
+				err = st.KeepExclusion(ctx, r.Job.ID, store.MatchRecord{Reasons: model.MatchReasons{Filter: f}, Profile: profile.MatchVersion(prof), At: model.FormatTime(now)})
 			}
-			if err != nil && !errors.Is(err, store.ErrNotFound) {
+			if err != nil {
 				return err
 			}
 		}

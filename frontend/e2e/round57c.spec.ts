@@ -181,7 +181,7 @@ for (const theme of ["dark", "light"]) {
   test(`6 a filtered-out job is readable, ${theme}`, async ({ browser }) => {
     await own(browser, en, async (page, data) => {
       const db = new DatabaseSync(path.join(data, "vardiya.db"), { timeout: 5000 });
-      db.exec("UPDATE jobs SET match_status = 'filtered_out' WHERE title = 'Sorumlu Hemşire'");
+      db.exec("UPDATE jobs SET match_status = 'filtered_out', match_profile = 'x' WHERE title = 'Sorumlu Hemşire'");
       db.close();
       await page.evaluate((t) => document.documentElement.setAttribute("data-theme", t), theme);
       await nav(page, "Inbox");

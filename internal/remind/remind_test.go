@@ -173,10 +173,10 @@ func TestCandidateTextsFollowLanguageButKeysDoNot(t *testing.T) {
 	if tr[0].Key != en[0].Key {
 		t.Fatalf("keys differ by language: %q vs %q", tr[0].Key, en[0].Key)
 	}
-	if tr[0].Title != "Sonraki adım: 1 saat kaldı" {
+	if tr[0].Title != "Sonraki adım: 30 dakika kaldı" {
 		t.Errorf("tr title = %q", tr[0].Title)
 	}
-	if en[0].Title != "Next step: 1 hour left" {
+	if en[0].Title != "Next step: 30 minutes left" {
 		t.Errorf("en title = %q", en[0].Title)
 	}
 	if en[0].Body != "Acme · Muhasebeci (10 Mar 12:30)" || tr[0].Body != "Acme · Muhasebeci (10 Mar 12:30)" {
@@ -205,7 +205,7 @@ func TestSchedulerUsesLang(t *testing.T) {
 	if _, _, err := s.Tick(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].Title != "Mülakat: 1 hour left" {
+	if len(got) != 1 || got[0].Title != "Mülakat: 30 minutes left" {
 		t.Fatalf("got %+v", got)
 	}
 }
