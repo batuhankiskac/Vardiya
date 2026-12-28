@@ -245,6 +245,7 @@ export default {
     neverChecked: "Not checked yet",
     passwordSavedNote: "Password saved",
     removeMailbox: "Remove mailbox",
+    confirmRemoveMailbox: "Remove this mailbox? Its settings and the saved app password are deleted, and Vardiya stops checking it for replies.",
     checkNow: "Check now",
     resultCreated: { one: "{count} job added to the pool", other: "{count} jobs added to the pool" },
     resultExisting: { one: "{count} job was already in the pool", other: "{count} jobs were already in the pool" },

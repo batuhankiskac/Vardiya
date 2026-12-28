@@ -302,7 +302,7 @@ func outerQuotes(html string) string {
 }
 
 // reLetter: words of an employer to the applicant, not a note of the user ("no offer, sadly").
-var reLetter = regexp.MustCompile(` (?:we|our|your|you|siz\S*|basvurunuz\S*|\S+[iu]yoruz|\S+r[iu]z) `)
+var reLetter = regexp.MustCompile(` (?:we|our|your|you|dear|hello|merhaba|sayin|regards|sincerely|saygilar\S*|siz\S*|basvurunuz\S*|\S{3,}n[iu]z|\S+[iu]yoruz|\S+r[iu]z|\S+m[iu]st[iu]r) `)
 
 // tells: the text has news of its own, so what it quotes is older.
 func tells(s string) bool {
@@ -695,7 +695,7 @@ var (
 	reGaveBefore = regexp.MustCompile(` (?:was|were)(?: \S+)? (?:pleased|delighted|happy|excited|thrilled|glad) to (?:offer|invite|extend|make)| (?:we|had) invited you | davet et(?:mis|ti)`)
 
 	// rePassedOver: the job went another way, said without a negated offer.
-	rePassedOver = regexp.MustCompile(` not (?:been )?successful | (?:positions?|role|vacancy|job|opening) (?:has|have|is) (?:(?:now|already|since|been) )*filled | filled (?:the|this) (?:position|role|vacancy) ` +
+	rePassedOver = regexp.MustCompile(` (?:application|candidacy|status|outcome|result) not (?:been )?successful | (?:positions?|role|vacancy|job|opening) (?:has|have|is) (?:(?:now|already|since|been) )*filled | filled (?:the|this) (?:position|role|vacancy) ` +
 		`| (?:pursu(?:e|ing)|(?:proceed(?:ing)?|continu(?:e|ing)|mov(?:e|ing) (?:ahead|forward)|go(?:ing)?) with|(?:hire|hired|chosen|selected)) (?:an)?other (?:candidates?|applicants?|profiles?) ` +
 		`| not (?:to )?(?:pursue|pursuing|be taking|taking) your application | no longer (?:under consideration|being considered) ` +
 		`| (?:not|unable|cannot|t) (?:(?:to|be|been|able|going) )*(?:mov(?:e|ing) forward|proceed(?:ing)?|continu(?:e|ing)|progress(?:ing)?) (?:with )?(?:your (?:application|candidacy)|you) ` +
@@ -704,13 +704,21 @@ var (
 	// reReplyAll: "unfortunately we cannot reply to everybody" decides nothing.
 	reReplyAll = regexp.MustCompile(` (?:geri donus|donus yap|respond|response|reply|replies|answer|feedback|individual)`)
 	// For unsuccessful, below: the verb, the application, and what else can be in vain.
-	reUnsuccessful = regexp.MustCompile(` (?:has|have|had|is|are|was|were)(?: (?:been|also|again|sadly|unfortunately|now|therefore)){0,3} unsuccessful `)
-	reApplication  = regexp.MustCompile(` (?:your|the|this) application `)
-	reTried        = regexp.MustCompile(` (?:tried|trying|attempt\S*|called|calling|phoned) `)
-	reTryingYou    = regexp.MustCompile(` (?:attempt\S*|efforts?|calls?) (?:\S+ ){0,3}to (?:\S+|get \S+ of|speak (?:to|with)) you $`)
-	reInDoing      = regexp.MustCompile(`^in (?:confirm|reach|upload|logg?|submitt?|contact|book|call|complet)ing `)
-	reNotTheirs    = regexp.MustCompile(` (?:calls?|attempts?|upload\S*|submission|payment|link|request|transfer|login) (?:to (?:\S+ ){1,5})?$| (?:but|because) (?:the|our|my|a|an|this) (?:\S+ )*$| (?:as|and) (?:our|we|i|my) (?:\S+ )*$`)
-	reTriedBefore  = regexp.MustCompile(` (?:attempts?|upload|submission|transfer|payment|calls?) (?:\S+ ){0,5}?(?:of|about|regarding|for|with|to)$| (?:submitt|upload|complet|send|process|sav)ing$| to (?:submit|upload|complete|send|process|save)$`)
+	reUnsuccessful = regexp.MustCompile(` (?:(?:has|have|had|is|are|was|were|ve|s|re) (?:(?:\S+ ){0,4}?been |(?:(?:\S+ly|also|again|now|therefore|on this occasion|this time|in this instance) ){0,3})(?:unsuccessful|not successful)` +
+		`|(?:has|have|had|is|are|was|were|ve|s|re) (?:(?:\S+ly|also|therefore|on this occasion|this time) ){0,3}not (?:been )?successful|(?:haven|hasn|hadn|weren|wasn|aren|isn) t (?:been )?successful) `)
+	reVerb = regexp.MustCompile(` (?:has|have|had|is|are|was|were) `)
+	// "It was unsuccessful" after a sentence about the application.
+	reItWas = regexp.MustCompile(`^((?: \S+){0,6}?) (?:it|this) ((?:was|has|s|wasn|hasn) )`)
+	// What else than the application is the reader's own candidacy.
+	reCandidacy   = regexp.MustCompile(` your (?:\S+ ){0,2}(?:interview|candidacy|assessment|submission)(?: \S+){0,10} $| (?:outcome|result) (?:\S+ ){0,6}$| yours $`)
+	reApplied     = regexp.MustCompile(` you (?:\S+ )?applied `)
+	reThisTime    = regexp.MustCompile(`^(?:on this occasion|this time|in this instance) `)
+	reApplication = regexp.MustCompile(` (?:your|the|this) application `)
+	reTried       = regexp.MustCompile(` (?:tried|trying|attempt\S*|called|calling|phoned) `)
+	reTryingYou   = regexp.MustCompile(` (?:attempt\S*|efforts?|calls?) (?:\S+ ){0,3}to (?:\S+|get \S+ of|speak (?:to|with)) you $`)
+	reInDoing     = regexp.MustCompile(`^in (?:confirm|reach|upload|logg?|submitt?|contact|book|call|complet)ing `)
+	reNotTheirs   = regexp.MustCompile(` (?:calls?|attempts?|upload\S*|submission|payment|link|request|transfer|login) (?:to (?:\S+ ){1,5})?$| (?:but|because) (?:the|our|my|a|an|this) (?:\S+ )*$| (?:as|and) (?:our|we|i|my) (?:\S+ )*$`)
+	reTriedBefore = regexp.MustCompile(` (?:attempts?|upload|submission|transfer|payment|calls?) (?:\S+ ){0,5}?(?:of|about|regarding|for|with|to)$| (?:submitt|upload|complet|send|process|sav)ing$| to (?:submit|upload|complete|send|process|save)$`)
 	// reWhenSo: general terms, not the news.
 	reWhenSo    = regexp.MustCompile(` (?:in the event|in (?:the )?case|unless|means?|why|assume|(?:not|t) (?:\S+ )?(?:contacted|heard|hear)|(?:hear|heard|receive|received) nothing|no (?:reply|response|answer)) | where $`)
 	reClauseEnd = regexp.MustCompile(` (?:but|however|so (?:i|we)) `)
@@ -1069,6 +1077,8 @@ func verdict(n string) (decided, passed, open bool) {
 		}
 	}
 	for _, m := range reUnsuccessful.FindAllStringIndex(n, -1) {
+		// "have called you but have been": the verb is the last one.
+		m[0] += lastVerb(n[m[0]:m[1]])
 		switch who, from := unsuccessful(n[:m[0]+1], n[m[0]+1:m[1]], n[m[1]:]); who {
 		case refusedGeneral:
 			open = true
@@ -1095,6 +1105,19 @@ func verdict(n string) (decided, passed, open bool) {
 	return decided, passed, open && !decided && !passed
 }
 
+// lastVerb is where the last form of have or be stands in s.
+func lastVerb(s string) int {
+	at := 0
+	for i := range s {
+		if s[i] == ' ' {
+			if loc := reVerb.FindStringIndex(s[i:]); loc != nil && loc[0] == 0 {
+				at = i
+			}
+		}
+	}
+	return at
+}
+
 const (
 	notRefused     = iota // a call in vain, an earlier application, other candidates
 	refusedGeneral        // "unless you hear from us ..."
@@ -1117,7 +1140,7 @@ func unsuccessful(before, verb, after string) (kind, from int) {
 	start := from // of the subject: what stands before it may be a condition
 	switch app := reApplication.FindAllStringIndex(before, -1); {
 	case last == "you":
-		if strings.HasPrefix(verb, "was ") || strings.HasPrefix(verb, "has ") || reTryingYou.MatchString(before) {
+		if strings.HasPrefix(verb, "was") || strings.HasPrefix(verb, "has") || reTryingYou.MatchString(before) {
 			return notRefused, 0 // "our attempt to reach you was"
 		}
 		start = strings.LastIndex(before, " you ")
@@ -1125,6 +1148,9 @@ func unsuccessful(before, verb, after string) (kind, from int) {
 	case last == "i" || last == "we" || last == "who":
 		return notRefused, 0
 	case last == "but" || last == "and" || last == "which" || last == "that" || last == "however": // the subject stands before
+		if len(app) == 0 && last == "and" && reThisTime.MatchString(after) {
+			app = reApplied.FindAllStringIndex(before, -1) // "you applied for ... and were"
+		}
 		if len(app) == 0 || last != "which" && reTried.MatchString(before) {
 			return notRefused, 0
 		}
@@ -1139,7 +1165,7 @@ func unsuccessful(before, verb, after string) (kind, from int) {
 		if strings.TrimSpace(rest) == "" { // "your" tells the reader from other candidates
 			kind, from = refusedDirect, at[0]+1+strings.Index(before[at[0]+1:], " ")
 		}
-	case !strings.Contains(verb, " been "):
+	case reNotTheirs.MatchString(before) || !strings.Contains(verb, " been ") && !strings.HasPrefix(verb, "been ") && !reCandidacy.MatchString(before):
 		return notRefused, 0
 	}
 	if reLastTime.MatchString(before) || reBackThen.MatchString(after) && !reThisStage.MatchString(after) || reSurvey.MatchString(before) {
@@ -1172,8 +1198,13 @@ func signalText(s string) (sig signals) {
 	made := madeOffer(s)
 	goesOn := reGoesOn.MatchString(normWords(s)) || reQuestion.MatchString(s)
 	farewell := reFarewell.MatchString(normWords(s)) && !goesOn
+	before := ""
 	for i, sent := range reSentenceEnd.Split(s, -1) {
 		n := formal(normWords(sent))
+		if reUnsuccessful.MatchString(n) && reApplication.MatchString(before) && !reTried.MatchString(before) && !strings.Contains(before, " upload") {
+			n = reItWas.ReplaceAllString(n, "$1 your application $2")
+		}
+		before = n
 		if m := reBeforeOffer.ReplaceAllString(n, " "); m != n && (reMeet.MatchString(m) || interviewSignal(m)) {
 			n = m
 		}

@@ -262,10 +262,15 @@ func (s *OnboardingService) runOnce(ctx context.Context) bool {
 		s.finishFetched(i18n.L("svc.jobsFetched"))
 		return false
 	}
-	s.set(func(st *FirstJobsStatus) {
-		st.Phase, st.WaitingFetch = "score", false
-		s.version = s.profileVersion()
-	})
+	s.mu.Lock()
+	if s.askedAgain { // since the last fetch looked
+		s.askedAgain = false
+		s.mu.Unlock()
+		return true
+	}
+	s.st.Phase, s.st.WaitingFetch = "score", false
+	s.version = s.profileVersion()
+	s.mu.Unlock()
 	n, err := s.startScoring(ctx, topN)
 	switch {
 	case ctx.Err() == nil && s.startOver():
@@ -342,8 +347,25 @@ func (s *OnboardingService) fetchPhase(ctx context.Context) error {
 
 // fetchPackDelta fetches the sources the saved profile switched on (e.g. the
 // Teknoloji pack) that the earlier fetch, run before the profile existed,
-// did not include.
+// did not include. A role added while it fetches is searched for in another round.
 func (s *OnboardingService) fetchPackDelta(ctx context.Context) error {
+	for {
+		s.mu.Lock()
+		s.askedAgain = false
+		s.mu.Unlock()
+		if err := s.fetchDeltaOnce(ctx); err != nil {
+			return err
+		}
+		s.mu.Lock()
+		again := s.askedAgain
+		s.mu.Unlock()
+		if !again {
+			return nil
+		}
+	}
+}
+
+func (s *OnboardingService) fetchDeltaOnce(ctx context.Context) error {
 	done, err := s.deps.fetchNewPackSources(ctx)
 	if errors.Is(err, ErrFetchRunning) {
 		return nil // someone else is fetching; their run covers it soon enough
@@ -355,6 +377,8 @@ func (s *OnboardingService) fetchPackDelta(ctx context.Context) error {
 	return waitDone(ctx, done)
 }
 
+var errStartOver = errors.New("the profile changed")
+
 // startScoring retries while another matching run (autopilot, a click on
 // "Eşleştir") holds the engine, so the onboarding queues behind it.
 func (s *OnboardingService) startScoring(ctx context.Context, topN int) (int, error) {
@@ -363,6 +387,10 @@ func (s *OnboardingService) startScoring(ctx context.Context, topN int) (int, er
 			return 0, err
 		}
 		s.mu.Lock()
+		if s.again { // changed while it queued: look for the new roles first
+			s.mu.Unlock()
+			return 0, errStartOver
+		}
 		n, err := s.deps.startScoring(ctx, topN)
 		if err == nil {
 			s.scored = true

@@ -8,6 +8,7 @@ import { Dialog } from "../../components/ui/dialog";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { cn } from "../../lib/cn";
+import { confirmAction } from "../../lib/confirm";
 import { errText } from "../../lib/errors";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { formatDate } from "../../lib/format";
@@ -365,6 +366,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
   };
 
   const remove = async () => {
+    if (!(await confirmAction(t("inbox.email.confirmRemoveMailbox"), t("inbox.email.removeMailbox")))) return;
     try {
       await EmailService.RemoveIMAP();
       const s = await EmailService.GetIMAP();

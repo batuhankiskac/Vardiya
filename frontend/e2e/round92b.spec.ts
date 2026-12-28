@@ -134,7 +134,10 @@ test("R92B-E1 a mailbox that was saved can be taken out again", async ({ browser
     expect(stored()).toBe("127.0.0.1"); // control
     // Whatever way there is: a button for it, or an emptied form.
     const remove = d.getByRole("button", { name: /remove|delete|forget|disconnect/i });
-    if (await remove.count()) await remove.first().click();
+    if (await remove.count()) {
+      await remove.first().click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Remove mailbox" }).click();
+    }
     else {
       await d.getByPlaceholder("imap.gmail.com").fill("");
       await d.getByPlaceholder("ad@gmail.com").fill("");

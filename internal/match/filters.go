@@ -171,8 +171,31 @@ const remoteWord = `\b(?:remote|uzaktan|evden|home ?office|wfh)\b`
 
 // remoteOrThere: "İstanbul / Remote" can be done in that city. A user who set the job to
 // remote knows better.
-func remoteOrThere(j model.Job) bool {
-	return j.City != "" && j.FieldSrc["remote"] != store.SrcUser && j.FieldSrc["city"] != store.SrcUser && reOrRemote.MatchString(textnorm.Fold(j.LocationText))
+func remoteOrThere(p *profile.Profile, j model.Job) bool {
+	if j.FieldSrc["remote"] == store.SrcUser || j.FieldSrc["city"] == store.SrcUser || !reOrRemote.MatchString(textnorm.Fold(j.LocationText)) {
+		return false
+	}
+	if j.City != "" {
+		return true
+	}
+	// "Kassel / Remote": a wanted place the app's list does not have.
+	hay := textnorm.Key(j.LocationText)
+	for _, c := range p.Preferences.Cities {
+		if contract.WholeCountry(c, p.Basics.Country) != "" {
+			continue
+		}
+		for _, part := range contract.PartsOf(c) {
+			if sure, _ := contract.InPart(part, "", hay, j.Country); sure {
+				return true
+			}
+		}
+		for _, k := range contract.PlaceKeys(c, p.Basics.Country) {
+			if strings.Contains(" "+hay+" ", " "+k+" ") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
@@ -180,7 +203,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	if len(cities) == 0 {
 		return pass, ""
 	}
-	remote := j.Remote == model.RemoteRemote && (p.Preferences.RemoteOK || !remoteOrThere(j))
+	remote := j.Remote == model.RemoteRemote && (p.Preferences.RemoteOK || !remoteOrThere(p, j))
 	if remote {
 		if !p.Preferences.RemoteOK {
 			return fail, i18n.L("match.filter.remoteOff")

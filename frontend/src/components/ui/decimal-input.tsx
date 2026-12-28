@@ -31,7 +31,7 @@ export function DecimalInput({ value, onChange, onBlur, ...props }: Omit<InputHT
         const atEnd = raw.startsWith(text) && raw.length > text.length;
         if (closed.current && atEnd) return;
         closed.current = false;
-        if (/[/-]/.test(raw) && raw.length === text.length + 1) {
+        if (/[/-]/.test(raw) && raw.replace(/[/-]/, "") === text) {
           closed.current = atEnd && /\d/.test(text);
           return;
         }

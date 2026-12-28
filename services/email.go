@@ -392,10 +392,15 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 // hourly reply check ends with it.
 func (s *EmailService) RemoveIMAP(ctx context.Context) error {
 	// The password first: when the keychain refuses, nothing has changed.
-	for _, k := range []string{keyIMAPPassword, keyIMAPHost} {
-		if err := s.keys.Delete(k); err != nil {
-			return err
+	old, had := s.keys.Get(keyIMAPPassword)
+	if err := s.keys.Delete(keyIMAPPassword); err != nil {
+		return err
+	}
+	if err := s.keys.Delete(keyIMAPHost); err != nil {
+		if had == nil {
+			err = errors.Join(err, s.keys.Set(keyIMAPPassword, old))
 		}
+		return err
 	}
 	s.imapSaves.Add(1)
 	s.responseErr.Store("")

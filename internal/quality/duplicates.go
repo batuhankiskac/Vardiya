@@ -29,6 +29,9 @@ func companyTokens(name string) []string {
 	return out
 }
 
+// reSAS: "Acme S.A.S.", not the S of "M&S A.Ş.".
+var reSAS = regexp.MustCompile(`(?i)\ss\.\s?a\.\s?s\.?\s*$`)
+
 // CompanyName is the folded name without the legal form at its end: "Acme A.Ş."
 // and "Acme" are one employer.
 func CompanyName(name string) string {
@@ -37,7 +40,7 @@ func CompanyName(name string) string {
 		// Letters can be the name: "M&S" and "M&Co" are two employers, "Plan A" is not "Plan".
 		cut := 1
 		if last := w[len(w)-1]; last == "a" || last == "s" { // "A.Ş.", "S.A."
-			if cut = 2; len(w) > 3 && last == "s" && w[len(w)-2] == "a" && w[len(w)-3] == "s" { // "S.A.S."
+			if cut = 2; len(w) > 3 && reSAS.MatchString(name) {
 				cut = 3
 			} else if len(w) == 2 || len(w[len(w)-2]) != 1 || w[len(w)-2] == last || !companyNoise[w[len(w)-2]] {
 				break

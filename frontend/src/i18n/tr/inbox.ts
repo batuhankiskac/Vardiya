@@ -243,6 +243,7 @@ export default {
     neverChecked: "Henüz kontrol edilmedi",
     passwordSavedNote: "Şifre kayıtlı",
     removeMailbox: "Posta kutusunu kaldır",
+    confirmRemoveMailbox: "Bu posta kutusu kaldırılsın mı? Ayarları ve kayıtlı uygulama şifresi silinir, Vardiya artık yanıtları kontrol etmez.",
     checkNow: "Şimdi kontrol et",
     resultCreated: { one: "{count} ilan havuza eklendi", other: "{count} ilan havuza eklendi" },
     resultExisting: { one: "{count} ilan zaten havuzdaydı", other: "{count} ilan zaten havuzdaydı" },
