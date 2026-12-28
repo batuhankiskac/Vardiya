@@ -40,9 +40,9 @@ func TestEngineStampsProfileVariant(t *testing.T) {
 		t.Fatalf("list = %+v, %v", list, err)
 	}
 
-	// Regenerating a section records the variant active at that moment.
+	// Regenerating the CV records the variant active at that moment.
 	active = "ai"
-	v, err = e.Regenerate(ctx, jobID, "letter", "", nil)
+	v, err = e.Regenerate(ctx, jobID, "cv", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestEngineStampsProfileVariant(t *testing.T) {
 
 	// A nil Variant (other callers, tests) stamps empty rather than failing.
 	e.Variant = nil
-	v, err = e.Regenerate(ctx, jobID, "letter", "", nil)
+	v, err = e.Regenerate(ctx, jobID, "cv", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,11 +110,11 @@ func TestGenerateStampsVariantMatchedToLoadedProfile(t *testing.T) {
 	// Regenerate captures the active variant alongside the loaded profile too.
 	active = "ai"
 	runner.onCall = func(task string) {
-		if task == "apply_letter" {
+		if task == "apply_select" {
 			active = "backend"
 		}
 	}
-	v, err = e.Regenerate(ctx, jobID, "letter", "", nil)
+	v, err = e.Regenerate(ctx, jobID, "cv", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

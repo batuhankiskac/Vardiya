@@ -205,7 +205,11 @@ func (s *Store) Enqueue(ctx context.Context, kind, key, payload string, priority
 	case err != nil:
 		return false, err
 	case state == QueuePending || state == QueueRunning:
-		return false, nil
+		// It waits with what is known now; one under way keeps what it began with.
+		if _, err := tx.ExecContext(ctx, `UPDATE job_queue SET payload = ? WHERE key = ? AND state = 'pending'`, payload, key); err != nil {
+			return false, err
+		}
+		return false, tx.Commit()
 	default:
 		if _, err := tx.ExecContext(ctx, `UPDATE job_queue SET state='pending', attempts=0, last_error='', payload=?, priority=?,
 			next_run_at='', updated_at=? WHERE key = ?`, payload, priority, now, key); err != nil {
@@ -325,6 +329,20 @@ func (s *Store) ReleaseQueuedJobs(ctx context.Context) (int64, error) {
 		return 0, err
 	}
 	return r.RowsAffected()
+}
+
+// ReleaseJob is ReleaseQueuedJobs for one job whose item is dropped by its worker.
+func (s *Store) ReleaseJob(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET extraction_status = CASE WHEN COALESCE(extracted_at, '') <> '' THEN ? WHEN COALESCE(extraction_error, '') <> '' THEN ? ELSE ? END
+		WHERE extraction_status = ? AND id = ?`, model.ExtractionDone, model.ExtractionFailed, model.ExtractionNone, model.ExtractionQueued, id)
+	return err
+}
+
+// PutAway reports a job the user hid or merged into another one. Work that waits for it
+// costs money and is dropped, unless it was so when the work was asked for.
+func (s *Store) PutAway(ctx context.Context, id int64) (away bool, err error) {
+	err = s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM jobs WHERE id = ?1 AND user_state = ?2) OR EXISTS (SELECT 1 FROM job_merges WHERE job_id = ?1)`, id, model.StateHidden).Scan(&away)
+	return away, err
 }
 
 // ResetRunningKind is ResetRunning for one kind.

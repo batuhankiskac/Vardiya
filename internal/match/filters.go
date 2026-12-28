@@ -601,13 +601,18 @@ var levelPatterns = func() []*regexp.Regexp {
 func SpeaksAt(p *profile.Profile, term string) bool {
 	f := levelSpan.ReplaceAllString(textnorm.Fold(term), "$1")
 	parts, known, own := langAnd.Split(f, -1), []string{}, false
-	asks := map[string]bool{}
+	asks, word := map[string]bool{}, ""
 	for _, w := range strings.Fields(textnorm.Key(f)) {
 		if _, name, ok := textnorm.SpokenLanguage(w); ok {
 			asks[name] = true
+			word = w
 		}
 	}
-	if len(asks) == 1 { // "Fluent written and spoken Korean": the level is that of the one language
+	// "Fluent written and spoken Korean": the level is that of the one language. In
+	// "basic Korean and advanced Excel" each has its own.
+	if len(asks) == 1 && langModes.MatchString(f) && slices.ContainsFunc(parts, func(p string) bool {
+		return strings.Contains(" "+textnorm.Key(p)+" ", " "+word+" ") && levelRank(p) == 0
+	}) {
 		parts = []string{f}
 	}
 	for _, part := range parts {
@@ -640,6 +645,8 @@ func SpeaksAt(p *profile.Profile, term string) bool {
 	v, _ := languagesFit(p, model.Job{Requirements: model.Requirements{Languages: []string{f}}}, 1)
 	return v != fail
 }
+
+var langModes = regexp.MustCompile(`\b(?:written|spoken|oral|verbal|reading|writing|speaking|yazili|sozlu|okuma|yazma|konusma)\b`)
 
 func levelRank(f string) int {
 	for i, re := range levelPatterns {

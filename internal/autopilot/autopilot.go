@@ -850,7 +850,7 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, j.title, j.company, j.match_score, j.user_state, j.closed, j.match_status, j.first_seen_at, `+
 		strings.ReplaceAll(effectiveDeadline, "jobs.", "j.")+`
 		FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id
-		WHERE a.stage = ? AND a.notified_at = '' ORDER BY j.match_score DESC, a.job_id`, StageRanked)
+		WHERE a.stage = ? AND a.notified_at = '' AND a.job_id NOT IN (SELECT job_id FROM job_merges) ORDER BY j.match_score DESC, a.job_id`, StageRanked)
 	if err != nil {
 		return err
 	}

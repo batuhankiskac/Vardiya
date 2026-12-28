@@ -94,14 +94,21 @@ func (f File) Load() (*Profile, error) {
 	if err != nil {
 		return nil, err
 	}
-	path := f.variantPath(slug)
-	b, err := fsx.ReadFile(path)
+	p, err := f.LoadVariant(slug)
 	if errors.Is(err, os.ErrNotExist) {
 		if slug == DefaultVariant {
 			return New(), nil
 		}
 		return nil, i18n.NewError("profile.activeProfileVariantNotFound", slug)
 	}
+	return p, err
+}
+
+// LoadVariant reads the file of a variant, active or not. The error of a missing one is
+// os.ErrNotExist.
+func (f File) LoadVariant(slug string) (*Profile, error) {
+	path := f.variantPath(slug)
+	b, err := fsx.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}

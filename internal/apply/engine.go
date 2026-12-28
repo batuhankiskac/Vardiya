@@ -390,9 +390,10 @@ func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model
 		return p, j, Application{}, err
 	}
 	a, err := rowToApp(row)
+	p, own := e.profileOf(p, a.ProfileVariant)
 	// What the bank and the profile answer follows them (a new pay, a start date that has
 	// passed), until it is sent; another variant's answers are not those of this package.
-	if err == nil && a.Status != StatusApplied && !j.UserState.IsApplied() && sameVariant(a.ProfileVariant, e.variant()) {
+	if err == nil && a.Status != StatusApplied && !j.UserState.IsApplied() && own {
 		was := a.Answers
 		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), was)
 		// Stored as well: marked as applied elsewhere, it keeps what was shown and sent.
@@ -403,6 +404,26 @@ func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model
 		}
 	}
 	return p, j, a, err
+}
+
+// profileOf returns the profile of a variant: active when that is the variant in use, else
+// the one in its file. ok is false when there is none, and active stands in for it. A
+// package belongs to its variant: the active one may lack experience its CV has.
+func (e *Engine) profileOf(active *profile.Profile, variant string) (p *profile.Profile, ok bool) {
+	if sameVariant(variant, e.variant()) {
+		return active, true
+	}
+	if e.DataDir == "" {
+		return active, false
+	}
+	p, err := profile.File{Path: filepath.Join(e.DataDir, profile.FileName)}.LoadVariant(cmp.Or(variant, profile.DefaultVariant))
+	if err != nil {
+		if !errors.Is(err, os.ErrNotExist) {
+			slog.Warn("variant of a package not read", "variant", variant, "err", err)
+		}
+		return active, false
+	}
+	return p, true
 }
 
 // orphaned reports a package whose variant was deleted while answers the bank or the profile
@@ -669,7 +690,16 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	if err != nil {
 		return nil, err
 	}
-	variant := e.variant()
+	// A new CV is of the variant in use, and the package with it. A letter or answers go
+	// with the CV there is, unless its variant was deleted.
+	variant := a.ProfileVariant
+	if active, now, err := e.loadProfile(); err != nil {
+		return nil, err
+	} else if section == "cv" {
+		p, variant = active, now
+	} else if _, ok := e.profileOf(active, variant); !ok && section == "answers" {
+		variant = now
+	}
 	a.ProfileVariant = variant
 	g := e.generator(ctx)
 	g.Fresh = true
@@ -717,6 +747,13 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		}
 	}
 	a.ProfileVariant = variant
+	if active, err := e.Profile(); err != nil {
+		return nil, err
+	} else if q, ok := e.profileOf(active, variant); ok {
+		p = q
+	} else {
+		p = wrote
+	}
 	switch section {
 	case "cv":
 		// The banner "profile changed" goes with this version, so what the profile
@@ -724,10 +761,7 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		a.Letter.ProfileVersion = cmp.Or(a.Letter.ProfileVersion, a.ProfileVersion)
 		written(partCV)
 		a.Selection, a.Bullets, a.ProfileVersion = gen.Selection, gen.Bullets, gen.ProfileVersion
-		if sameVariant(variant, e.variant()) {
-			wrote = p
-		} // else the user switched meanwhile: the answers are those of the variant the CV is from
-		a.Answers = refreshAnswers(e.fallbackAnswers(wrote, j, a.Lang), a.Answers)
+		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)
 	case "letter":
 		a.Letter = gen.Letter
 		written(partLetter)

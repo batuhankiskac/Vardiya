@@ -227,6 +227,7 @@ func providerFault(err error) int {
 
 type extractPayload struct {
 	JobID int64 `json:"jobId"`
+	Away  bool  `json:"away,omitempty"` // hidden or merged already when it was queued
 }
 
 func (p *Pipeline) handle(ctx context.Context, it store.QueueItem) error {
@@ -235,6 +236,9 @@ func (p *Pipeline) handle(ctx context.Context, it store.QueueItem) error {
 		var pl extractPayload
 		if err := json.Unmarshal([]byte(it.Payload), &pl); err != nil {
 			return llm.Permanent(err)
+		}
+		if away, err := p.Store.PutAway(ctx, pl.JobID); err == nil && away && !pl.Away {
+			return p.Store.ReleaseJob(ctx, pl.JobID)
 		}
 		return p.ExtractJob(ctx, it.ID, pl.JobID)
 	}
@@ -336,7 +340,8 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 		if stopped && priority != store.PriorityAutopilot {
 			return false, nil
 		}
-		payload, _ := json.Marshal(extractPayload{JobID: id})
+		away, _ := p.Store.PutAway(ctx, id)
+		payload, _ := json.Marshal(extractPayload{JobID: id, Away: away})
 		ok, err := p.Store.Enqueue(ctx, store.KindExtract, store.QueueKey(store.KindExtract, id), string(payload), priority)
 		if err == nil && ok {
 			n++

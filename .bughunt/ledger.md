@@ -1147,6 +1147,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 70 | review of the round-69 diff; little covered areas | 14 | 14 | 0 | 0 (2 high, 7 medium) | 2 reviewers, chaos test |
 | 71 | review of the round-70 diff; variants, first start, restore | 11 | 11 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
 | 72 | review of the round-71 diff; mail, merges, extension pages, custom sources | 12 | 12 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
+| 73 | review of the round-72 diff; variants, queues, PDFs, calendar, keyboard | 13 | 13 | 0 | 0 (2 high, 10 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1228,6 +1229,18 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 73, fixed (tests: `zz_bughunt_r73a_test.go`, `zz_bughunt_r73b_test.go`, `round73b.spec.ts`):
+- R73A-1/6 (high, from R72B-1) `OutcomeFor`: a refusal is that of another position only when it names one of a known field with the word for a position (or as the label of a line); the exact title goes before a similar one; ", but" splits a sentence. In doubt the mail stays a refusal.
+- R73A-2/3 (high, from R72A) `verbBy`: a verb counts only with the speaker as subject, or without one after a clause of the speaker; there is no list of persons in English any more. DECISION: in doubt a yes to two verbs is not taken. A missed yes costs only the words of the question, the answer itself stays evidence. Do not report missed confirmations of unusual wording again; a wrong yes is a bug.
+- R73A-4 a merge or its undo that changes the text marks score, package and preparation as old (`markRewritten`). Not done: reading the posting again (extraction) after it.
+- R73A-5 an alert of a posting known only as closed can be added. R73A-7 the full text goes before that of an alert also with several copies; the undo goes back to the job's own text.
+- R73A-8 (from R72A-4) the level of another skill beside a language is not that of the language.
+- R73B-1/2 a package belongs to its variant (`Engine.profileOf`): text, checks, answers and exports use that variant while its file exists. Only a new CV moves it to the variant in use. Changed intent: `variant_test.go`.
+- R73B-3 no notification for a copy merged during the run. R73B-4 `Store.PutAway`: queued work for a job hidden or merged since is dropped before the call; what was so when it was asked for is done.
+- R73B-5 Escape in "Edit fields" gives the typed text up.
+- Open, low: the first Escape with the command palette over a question answers the question; one unbroken word of over 100 characters runs off the page of the PDF; an alert preview takes about 15 ms per posting with 20,000 jobs.
+- Not tested: autopilot in the real UI, edits during a fetch, variant switch during a score run, file dialogs, macOS and Windows.
 
 Round 72, fixed (tests: `zz_bughunt_r72a_test.go`, `zz_bughunt_r72b_test.go`, `round72a.spec.ts`):
 - R72A-1/2/7 (high, from R71A-2) `verbBy` follows the subject from clause to clause; only a person or a name as subject (or after "by") makes a verb somebody else's. Turkish verbs go by their personal ending (`turkishBy`). Change these three together.

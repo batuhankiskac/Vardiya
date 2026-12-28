@@ -125,7 +125,16 @@ function DraftInput({ value, placeholder, onSave }: { value: string; placeholder
         setDraft(e.target.value);
       }}
       onBlur={commit}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          // Given up: leaving the field must not store the half-typed value.
+          sent.current = true;
+          setDraft(null);
+          e.currentTarget.blur();
+          sent.current = false;
+        }
+      }}
     />
   );
 }

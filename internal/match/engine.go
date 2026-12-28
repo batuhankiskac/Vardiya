@@ -569,7 +569,8 @@ func (e *Engine) rerank(ctx context.Context, prof *profile.Profile, top []*cand,
 		_ = e.Store.PurgeFailed(ctx, store.KindRerank)
 	}
 	for _, c := range top {
-		pl, _ := json.Marshal(rerankPayload{JobID: c.row.Job.ID, Hash: c.hash, Pre: c.pre, Method: res.Method,
+		away, _ := e.Store.PutAway(ctx, c.row.Job.ID)
+		pl, _ := json.Marshal(rerankPayload{Away: away, JobID: c.row.Job.ID, Hash: c.hash, Pre: c.pre, Method: res.Method,
 			Filter: c.filter, Forced: selected, Profile: pv, At: at})
 		key := store.QueueKey(store.KindRerank, c.row.Job.ID)
 		// Enqueue keeps an item that waits already; one of an earlier run may
@@ -593,7 +594,8 @@ type rerankPayload struct {
 	Method  string                 `json:"method"`
 	Filter  model.HardFilterResult `json:"filter"`
 	Forced  bool                   `json:"forced"`
-	Profile string                 `json:"profile"` // profile version the run started with
+	Away    bool                   `json:"away,omitempty"` // hidden or merged already when it was queued
+	Profile string                 `json:"profile"`        // profile version the run started with
 	At      string                 `json:"at"`
 }
 
@@ -636,6 +638,15 @@ func (e *Engine) drain(ctx context.Context, prof *profile.Profile, cfg Settings,
 					continue
 				}
 				c := &cand{row: rows[0], filter: pl.Filter, pre: pl.Pre, hash: pl.Hash, method: pl.Method}
+				if away, err := e.Store.PutAway(ctx, pl.JobID); err == nil && away && !pl.Away {
+					bg := context.WithoutCancel(ctx)
+					if !hasRank(c.row) {
+						_ = e.Store.SaveMatch(bg, c.row.Job.ID, prefiltered(fit, c.row.Job, c.filter, c.method, c.pre, pv, pl.At))
+					}
+					_ = e.Store.CompleteItem(bg, it.ID)
+					e.publish(func(p *model.MatchProgress) { p.Reranked++; p.Done++ })
+					continue
+				}
 				e.publish(func(p *model.MatchProgress) { p.Phase, p.Current = "rerank", c.row.Job.Title })
 				rec, err := e.rerankOne(ctx, task, profText, valid, c, pv, pl.At, pl.Forced, cfg.Scoring)
 				fault := llm.FaultOf(err)

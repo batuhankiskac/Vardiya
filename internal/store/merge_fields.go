@@ -188,17 +188,28 @@ func mergedCopies(ctx context.Context, tx *sql.Tx, kept int64) ([]mergedCopy, er
 // moveText gives the text of the copy to a kept job that has none, or only what an alert
 // mail said: the copy is out of sight and out of the search.
 func moveText(ctx context.Context, tx *sql.Tx, dupID, intoID int64) error {
-	var text, html, oldText, oldHTML, source string
+	var text, html, oldText, oldHTML string
 	if err := tx.QueryRowContext(ctx, `SELECT description_text, description_html FROM jobs WHERE id = ?`, dupID).Scan(&text, &html); err != nil {
 		return err
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT description_text, description_html, source FROM jobs WHERE id = ?`, intoID).Scan(&oldText, &oldHTML, &source); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT description_text, description_html FROM jobs WHERE id = ?`, intoID).Scan(&oldText, &oldHTML); err != nil {
 		return err
 	}
-	if strings.TrimSpace(text) == "" || strings.TrimSpace(oldText) != "" && !(strings.HasPrefix(source, "email:") && onlyAlert(oldText) && !onlyAlert(text)) {
+	if strings.TrimSpace(text) == "" || strings.TrimSpace(oldText) != "" && !(onlyAlert(oldText) && !onlyAlert(text)) {
 		return nil
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET description_text = ?, description_html = ? WHERE id = ?`, text, html, intoID); err != nil {
+		return err
+	}
+	if Rewritten(oldText, text) {
+		if err := markRewritten(ctx, tx, intoID); err != nil {
+			return err
+		}
+	}
+	// The text before may be that of another copy, which may leave first: the undo goes
+	// back to the job's own.
+	err := tx.QueryRowContext(ctx, `SELECT old_text, old_html FROM job_merges WHERE into_id = ? AND job_id <> ? AND text_given = 1 AND given_text = ? LIMIT 1`, intoID, dupID, oldText).Scan(&oldText, &oldHTML)
+	if err != nil && err != sql.ErrNoRows {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE job_merges SET text_given = 1, given_text = ?, old_text = ?, old_html = ? WHERE job_id = ?`, text, oldText, oldHTML, dupID); err != nil {
@@ -233,17 +244,23 @@ func takeTextBack(ctx context.Context, tx *sql.Tx, dupID, kept int64, given, old
 	if err := indexText(ctx, tx, kept); err != nil {
 		return err
 	}
-	// Another copy that is still merged gives its own.
-	var other int64
-	err = tx.QueryRowContext(ctx, `SELECT m.job_id FROM job_merges m JOIN jobs j ON j.id = m.job_id
-		WHERE m.into_id = ? AND trim(j.description_text) <> '' ORDER BY m.job_id LIMIT 1`, kept).Scan(&other)
-	if err == sql.ErrNoRows {
-		return nil
+	if Rewritten(given, oldText) {
+		if err := markRewritten(ctx, tx, kept); err != nil {
+			return err
+		}
 	}
+	// Another copy that is still merged gives its own; that of a posting goes before that
+	// of an alert mail.
+	copies, err := mergedCopies(ctx, tx, kept)
 	if err != nil {
 		return err
 	}
-	return moveText(ctx, tx, other, kept)
+	for _, c := range copies {
+		if err := moveText(ctx, tx, c.id, kept); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // indexText brings the text in the search index up to date.
