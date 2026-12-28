@@ -157,6 +157,9 @@ func (s *SourceService) ApplyPackDefaults(ctx context.Context) error {
 	if p == nil {
 		return nil
 	}
+	if len(p.Preferences.RoleCategories) > 0 && p.Preferences.WantedRoles() == nil {
+		return nil // a category written by hand that the app does not know says nothing
+	}
 	want := isTechProfile(p.Preferences.RoleCategories)
 	packs := s.packs()
 	list, err := s.store.SourceStatuses(ctx)

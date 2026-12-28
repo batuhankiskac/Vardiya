@@ -172,9 +172,12 @@ func (f File) Save(p *Profile) ([]Issue, error) {
 	return f.SaveText(p, string(old))
 }
 
-// Text is p as YAML with the comments of the active file.
-func (f File) Text(p *Profile) (string, error) {
+// Text is p as YAML with the comments of written, or of the active file without it.
+func (f File) Text(p *Profile, written string) (string, error) {
 	text, err := Marshal(p)
+	if err == nil && written != "" {
+		return keepComments(text, written), nil
+	}
 	if old, rerr := fsx.ReadFile(f.ActivePath()); err == nil && rerr == nil {
 		text = keepComments(text, string(old))
 	}

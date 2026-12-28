@@ -70,7 +70,7 @@ func doc(p *profile.Profile, exists bool) ProfileDoc {
 // doc is the profile with the text as it is in the file, comments included.
 func (s *ProfileService) doc(p *profile.Profile) ProfileDoc {
 	d := doc(p, s.file.Exists())
-	if text, err := s.file.Text(p); err == nil {
+	if text, err := s.file.Text(p, ""); err == nil {
 		d.YAML = text
 	}
 	return d
@@ -250,10 +250,11 @@ func (s *ProfileService) SaveYAML(ctx context.Context, text string) SaveResult {
 }
 
 // Render returns the YAML text of a profile edited in the form (for the raw
-// YAML tab); the profile is normalized but not saved.
-func (s *ProfileService) Render(_ context.Context, p profile.Profile) (string, error) {
+// YAML tab); the profile is normalized but not saved. The comments
+// are those of written, the text typed there before, or of the file.
+func (s *ProfileService) Render(_ context.Context, p profile.Profile, written string) (string, error) {
 	profile.Normalize(&p)
-	return s.file.Text(&p)
+	return s.file.Text(&p, written)
 }
 
 // Example returns the fictional example profile (not saved) so the user can

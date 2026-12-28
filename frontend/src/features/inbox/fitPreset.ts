@@ -1,6 +1,7 @@
 import { model, type profile } from "../../lib/api";
 import { isStudentMode, levelsFrom, wantedSeniority } from "../../lib/stage";
 import { seniorityLabels } from "../../lib/labels";
+import { employmentTypes, roleCategories } from "../../lib/vocab.generated";
 import { t as translate } from "../../i18n";
 
 export const FIT_KEY = "vardiya.inbox-fit";
@@ -14,6 +15,9 @@ export function readFitPref(): boolean {
   }
 }
 
+// A value written into profile.yaml by hand that the app does not know narrows nothing.
+const known = (chosen: string[] | null | undefined, all: readonly string[]) => (chosen?.every((v) => all.includes(v)) ? chosen : []);
+
 /**
  * The "Fits me" preset: the profile's preferences mapped approximately onto the
  * existing filter fields ("unknown never excludes": unknown type, role and city
@@ -24,8 +28,8 @@ export function readFitPref(): boolean {
  */
 export function fitFields(p: profile.Profile | null): Partial<model.JobFilter> {
   const prefs = p?.preferences;
-  const types = prefs?.employmentTypes ?? [];
-  const roles = prefs?.roleCategories ?? [];
+  const types = known(prefs?.employmentTypes, employmentTypes);
+  const roles = known(prefs?.roleCategories, [...roleCategories, "business"]);
   // No city means every place, so remote work alone is no restriction.
   const cities = prefs?.cities ?? [];
   const places = cities.length ? [...cities, "unknown", ...(prefs?.remoteOk ? ["remote"] : [])] : [];

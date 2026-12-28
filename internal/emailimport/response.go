@@ -422,8 +422,19 @@ func namesPosition(text, title string) bool {
 		regexp.MustCompile(` `+k+` `+positionWords+` | `+positionWords+` (?:of|as) (?:an? )?`+k+` `).MatchString(" "+textnorm.Key(text)+" ")
 }
 
-// reRecalled is an invitation of the past, like reGaveBefore.
-var reRecalled = regexp.MustCompile(reGaveBefore.String() + `| (?:were|was|had been) invited | davet edil(?:mis|di)`)
+var (
+	// reInvitesNow is an invitation or offer made in this sentence, rePastTime one of before.
+	reInvitesNow = regexp.MustCompile(reGivesNow.String() + `| (?:are|is|have been|been) (?:\S+ )?(?:invited|selected|shortlisted) | (?:we|i)(?: \S+)? (?:invite|offer) you | (?:want|wish|like) to (?:invite|offer|meet|schedule)` +
+		`| (?:please|let us|could you|can you) (?:\S+ )?(?:know|choose|pick|book|confirm|reply|tell)| davet (?:ediyor|edildiniz|edilmis bulun|edilmektesiniz|etmekte|etmek|eder)| gorusmek ist| gorusmeye bekli| teklif(?:\S* \S+)? (?:ediyor|sunuyor|etmek|sunmak)`)
+	rePastTime = regexp.MustCompile(` (?:last|previous|previously|earlier|ago|yesterday|gecen|gectigimiz|dun|onceki|daha once) `)
+)
+
+// invitesToday tells an invitation of this mail from one it looks back at. In doubt it
+// looks back: beside the refusal of a position with a similar name that decides.
+func invitesToday(sentence string) bool {
+	n := normWords(sentence)
+	return reInvitesNow.MatchString(n) && !reGaveBefore.MatchString(n) && !rePastTime.MatchString(n)
+}
 
 // reTurns begins the second half of a sentence that reBut parted.
 var reTurns = regexp.MustCompile(`(?i)^(?:but|however|ancak|fakat|ama)\b`)
@@ -489,7 +500,7 @@ func OutcomeFor(resp Response, m Message, t model.ResponseTarget) Response {
 			near = near || akin(title, BaseTitle(t.Title)) || hasWords(one.Text, BaseTitle(t.Title))
 		case ResponseInterview, ResponseOffer:
 			if exact || len(titledTargets(Response{Text: one.Text}, []model.ResponseTarget{t})) > 0 {
-				if past := reRecalled.MatchString(normWords(one.Text)); better.Kind == "" || !past {
+				if past := !invitesToday(one.Text); better.Kind == "" || !past {
 					better, recalled = r, past
 				}
 			}

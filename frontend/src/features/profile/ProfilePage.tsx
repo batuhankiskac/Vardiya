@@ -103,8 +103,9 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
   useEffect(() => void form.current?.scrollTo(0, 0), [tab]);
 
   const loadedYaml = useRef(""); // the file as the form was filled from it
+  // The last text of the raw tab that could be read: its comments are not in the draft.
+  const [written, setWritten] = useState("");
   const adopt = useCallback(async (doc: ProfileDoc) => {
-    loadedYaml.current = doc.yaml ?? "";
     checkReq.invalidate(); // invalidate pending YAML validations of the previous variant
     yamlReq.invalidate();
     setYamlPending(false);
@@ -112,6 +113,8 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       // The empty draft is never saved: dirty stays false until the YAML parses.
       const p = emptyProfile();
       const info = await deriveStageInfo(p);
+      loadedYaml.current = doc.yaml ?? "";
+      setWritten(doc.yaml ?? "");
       setDraft(clone(p));
       setSavedJson(JSON.stringify(p));
       setExists(true);
@@ -129,6 +132,8 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     // Derive the stage facts from Go before the draft reaches the sections, so
     // their synchronous reads (via DraftStageContext) are never stale on adopt.
     const info = await deriveStageInfo(p);
+    loadedYaml.current = doc.yaml ?? "";
+    setWritten(doc.yaml ?? "");
     setDraft(clone(p));
     setSavedJson(JSON.stringify(p));
     setExists(doc.exists);
@@ -153,7 +158,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
 
   // YAML text that does not parse, or was not checked yet, is not in the draft: it is unsaved work of its own.
   const yamlBroken = tab === "yaml" && (loadError ? yamlText !== brokenText : yamlPending || (!!yamlCheck && !yamlCheck.profile));
-  const dirty = draft != null && (yamlBroken || JSON.stringify(draft) !== savedJson);
+  const dirty = draft != null && (yamlBroken || written !== loadedYaml.current || JSON.stringify(draft) !== savedJson);
   useEffect(() => {
     unsaved = dirty;
     return () => {
@@ -173,7 +178,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
         .then((doc) => {
           // A file that is missing or half written keeps the form as it is.
           if (clean.current !== before || !doc.exists || doc.loadError) return;
-          if (!loadError && JSON.stringify(doc.profile) === before) {
+          if (!loadError && JSON.stringify(doc.profile) === before && doc.yaml === loadedYaml.current) {
             setIssues(doc.issues ?? []); // in the language chosen meanwhile
             return;
           }
@@ -207,7 +212,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     if (!draft) return;
     const isLatest = checkReq.begin();
     const timer = setTimeout(() => {
-      ProfileService.Render(draft)
+      ProfileService.Render(draft, "")
         .then((y) => ProfileService.CheckYAML(y))
         .then((c) => isLatest() && setIssues(c.issues ?? []))
         .catch(() => {});
@@ -315,7 +320,8 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       setBusy(false);
       return;
     }
-    const p = tab === "yaml" && yamlCheck?.ok ? ProfileService.SaveYAML(yamlText) : ProfileService.Save(draft);
+    const p = tab === "yaml" && yamlCheck?.ok ? ProfileService.SaveYAML(yamlText)
+      : written !== loadedYaml.current ? ProfileService.Render(draft, written).then((y) => ProfileService.SaveYAML(y)) : ProfileService.Save(draft);
     p.then(afterSave)
       .catch((e) => setMsg(errText(e)))
       .finally(() => setBusy(false));
@@ -346,7 +352,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
     if (tab !== "yaml" || !draft || loadError) return;
     setYamlCheck(null);
     const isLatest = checkReq.current();
-    ProfileService.Render(draft)
+    ProfileService.Render(draft, written)
       .then((y) => {
         if (!isLatest()) return;
         setYamlText(y);
@@ -366,7 +372,9 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
       .then((c) => {
         if (!isLatest()) return;
         setYamlCheck(c);
-        if (c.profile) setDraft(clone(c.profile));
+        if (!c.profile) return;
+        setDraft(clone(c.profile));
+        setWritten(text);
       })
       .catch((e) => isLatest() && setMsg(errText(e)))
       .finally(() => isLatest() && setYamlPending(false));

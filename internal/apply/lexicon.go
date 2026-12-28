@@ -137,7 +137,7 @@ func techOnlyAmbiguous(folded string) bool {
 // profile has a technical role category, or states no category at all
 // (older profiles were all software profiles).
 func techPack(p *profile.Profile) bool {
-	if p == nil || len(p.Preferences.RoleCategories) == 0 {
+	if p == nil || len(p.Preferences.WantedRoles()) == 0 {
 		return true
 	}
 	for _, c := range p.Preferences.RoleCategories {

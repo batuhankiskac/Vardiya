@@ -99,7 +99,9 @@ func NextWindow(p Program, now time.Time) Window {
 	}
 	// One that opened before New Year and has no known last day goes on, as within a year,
 	// unless this year's has opened or its last day is known.
-	if last := Resolve(p, now.Year()-1, loc); last.Close == "" && last.Confidence == Verified && (w.Confidence != Verified || parseDate(w.Open, loc).After(today)) {
+	this := Resolve(p, now.Year(), loc)
+	begun := this.Confidence == Verified && (this.Close != "" || !parseDate(this.Open, loc).After(today))
+	if last := Resolve(p, now.Year()-1, loc); !begun && last.Close == "" && last.Confidence == Verified {
 		if o := parseDate(last.Open, loc); !o.IsZero() && !o.After(today) && today.Sub(o) <= 180*24*time.Hour {
 			return last
 		}

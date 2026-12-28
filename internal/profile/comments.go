@@ -2,6 +2,7 @@ package profile
 
 import (
 	"bytes"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -19,17 +20,31 @@ func keepComments(text, old string) string {
 	if yaml.Unmarshal([]byte(old), &src) != nil || yaml.Unmarshal([]byte(text), &dst) != nil || len(dst.Content) == 0 {
 		return text
 	}
+	// Entries written without an ID have one now, given in the order of the file.
+	if p, err := Parse(old); err == nil {
+		var same yaml.Node
+		if t, err := Marshal(p); err == nil && yaml.Unmarshal([]byte(t), &same) == nil {
+			giveIDs(&src, &same)
+		}
+	}
 	var lost []string
 	moveComments(&dst, &src, &lost)
-	end := ""
-	if len(lost) > 0 {
-		end = "\n" + strings.Join(lost, "\n") + "\n"
-	}
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
 	enc.SetIndent(2)
-	if enc.Encode(&dst) == nil && enc.Close() == nil && sameValues(buf.String()+end, text) {
-		return buf.String() + end
+	if enc.Encode(&dst) == nil && enc.Close() == nil {
+		// What the library did not write goes to the end as well.
+		var out yaml.Node
+		if yaml.Unmarshal(buf.Bytes(), &out) == nil {
+			lost = missing(&src, &out)
+		}
+		with := buf.String()
+		if len(lost) > 0 {
+			with += "\n" + strings.Join(lost, "\n") + "\n"
+		}
+		if sameValues(with, text) {
+			return with
+		}
 	}
 	// The library moved something: then all of them stand at the end.
 	lost = nil
@@ -38,6 +53,61 @@ func keepComments(text, old string) string {
 		return with
 	}
 	return text
+}
+
+// missing returns the comment lines of src that out has not, or not as often.
+func missing(src, out *yaml.Node) []string {
+	var want, have []string
+	allComments(src, &want)
+	allComments(out, &have)
+	n := map[string]int{}
+	for _, l := range strings.Split(strings.Join(have, "\n"), "\n") {
+		n[strings.TrimSpace(l)]++
+	}
+	var lost []string
+	for _, l := range strings.Split(strings.Join(want, "\n"), "\n") {
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		if n[l]--; n[l] < 0 {
+			lost = append(lost, l)
+		}
+	}
+	return lost
+}
+
+// giveIDs puts the IDs of same, src as the app reads it, into src.
+func giveIDs(src, same *yaml.Node) {
+	if src.Kind != same.Kind {
+		return
+	}
+	switch src.Kind {
+	case yaml.DocumentNode:
+		if len(src.Content) > 0 && len(same.Content) > 0 {
+			giveIDs(src.Content[0], same.Content[0])
+		}
+	case yaml.MappingNode:
+		for i := 0; i+1 < len(src.Content); i += 2 {
+			if k := keyAt(same, src.Content[i].Value); k >= 0 {
+				giveIDs(src.Content[i+1], same.Content[k+1])
+			}
+		}
+	case yaml.SequenceNode:
+		if len(src.Content) != len(same.Content) {
+			return // an empty entry was left out
+		}
+		for i, n := range src.Content {
+			id := keyAt(same.Content[i], "id")
+			if n.Kind == yaml.MappingNode && id >= 0 {
+				if k := keyAt(n, "id"); k >= 0 {
+					n.Content[k+1].Value = same.Content[i].Content[id+1].Value
+				} else {
+					n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "id"}, &yaml.Node{Kind: yaml.ScalarNode, Value: same.Content[i].Content[id+1].Value})
+				}
+			}
+			giveIDs(n, same.Content[i])
+		}
+	}
 }
 
 func sameValues(a, b string) bool {
@@ -53,6 +123,11 @@ func sameValues(a, b string) bool {
 
 func moveComments(dst, src *yaml.Node, lost *[]string) {
 	dst.HeadComment, dst.LineComment, dst.FootComment = src.HeadComment, src.LineComment, src.FootComment
+	if src.LineComment != "" && src.Kind != yaml.ScalarNode {
+		// Behind a list in one line; the app writes it in several, and there it has no place.
+		dst.LineComment = ""
+		dst.HeadComment = strings.TrimPrefix(dst.HeadComment+"\n"+src.LineComment, "\n")
+	}
 	if dst.Kind != src.Kind {
 		for _, c := range src.Content {
 			allComments(c, lost)
@@ -75,35 +150,38 @@ func moveComments(dst, src *yaml.Node, lost *[]string) {
 			}
 		}
 	case yaml.SequenceNode:
-		at := map[string]*yaml.Node{}
-		for i, n := range dst.Content {
-			at[entryName(n, i)] = n
-		}
+		to, from := entryNames(dst), entryNames(src)
 		for i, n := range src.Content {
-			name := entryName(n, i)
-			to := at[name]
-			if to == nil && strings.HasPrefix(name, "#") && i < len(dst.Content) && len(src.Content) == len(dst.Content) {
-				to = dst.Content[i] // the app gave it an ID since
+			k := slices.Index(to, from[i])
+			if k < 0 && len(to) == len(from) && !strings.HasPrefix(from[i], "id ") && !slices.Contains(from, to[i]) {
+				k = i // changed in place
 			}
-			if to == nil {
+			if k < 0 {
 				allComments(n, lost)
 				continue
 			}
-			moveComments(to, n, lost)
-			delete(at, name)
+			moveComments(dst.Content[k], n, lost)
 		}
 	}
 }
 
-// entryName tells the entries of a list apart: the ID, else the value, else the place.
-func entryName(n *yaml.Node, i int) string {
-	if n.Kind == yaml.ScalarNode {
-		return n.Value
+// entryNames tells the entries of a list apart: by ID, else address or name, else the
+// value. A name that is there again gets its number.
+func entryNames(list *yaml.Node) []string {
+	names, n := []string{}, map[string]int{}
+	for _, e := range list.Content {
+		name := "value " + e.Value
+		for _, key := range []string{"name", "url", "id"} {
+			if k := keyAt(e, key); k >= 0 && e.Content[k+1].Value != "" {
+				name = key + " " + e.Content[k+1].Value
+			}
+		}
+		if n[name]++; n[name] > 1 {
+			name += " #" + strconv.Itoa(n[name])
+		}
+		names = append(names, name)
 	}
-	if k := keyAt(n, "id"); n.Kind == yaml.MappingNode && k >= 0 {
-		return "id " + n.Content[k+1].Value
-	}
-	return "#" + strconv.Itoa(i)
+	return names
 }
 
 func keyAt(m *yaml.Node, key string) int {

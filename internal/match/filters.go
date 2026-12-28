@@ -650,25 +650,14 @@ func SpeaksAt(p *profile.Profile, term string) bool {
 
 var langModes = regexp.MustCompile(`\b(?:written|spoken|oral|verbal|reading|writing|speaking|yazili|sozlu|okuma|yazma|konusma)\b`)
 
-// besideLevel are words that say nothing but how well: "at an advanced level", "C1 or above".
-var besideLevel = regexp.MustCompile(`^(?:levels?|seviye\S*|duzey\S*|derece\S*|at|an?|the|in|of|is|be|very|good|high|least|en|az|minimum|min|or|above|higher|better|uzeri\S*|ustu\S*|required|must|gerekli|sart|zorunlu|olarak|skills?|command|proficien\S*|knowledge|cefr|business|both|cok|iyi|bilgi\S*|\d+)$`)
+// otherSkill names things that have a level of their own. Only these: said wrongly of the
+// user, "fluent" would be a claim, so in doubt a level belongs to the language.
+var otherSkill = regexp.MustCompile(`\b(?:excel|word|powerpoint|outlook|office|google|windows|linux|sql|python|java|javascript|typescript|golang|php|html|css|react|git|docker|kubernetes|sap|erp|crm|logo|mikro|netsis|luca|autocad|solidworks|catia|revit|matlab|photoshop|illustrator|indesign|figma|canva|jira|tableau|power bi|bilgisayar|computers?|muhasebe|accounting)\b`)
 
-// ofOtherSkill reports a part with a level that names neither a language nor a way of using one.
+// ofOtherSkill reports a part with a level that is that of another skill.
 func ofOtherSkill(part string) bool {
-	if levelRank(part) == 0 || langModes.MatchString(part) || len(langsIn(part)) > 0 {
-		return false
-	}
-	for _, re := range levelPatterns {
-		part = re.ReplaceAllString(part, " ")
-	}
-	left := false
-	for _, w := range strings.Fields(textnorm.Key(part)) {
-		if _, _, ok := textnorm.SpokenLanguage(w); ok {
-			return false
-		}
-		left = left || !besideLevel.MatchString(w)
-	}
-	return left
+	return levelRank(part) > 0 && otherSkill.MatchString(part) && !langModes.MatchString(part) && len(langsIn(part)) == 0 &&
+		!slices.ContainsFunc(strings.Fields(textnorm.Key(part)), func(w string) bool { _, _, ok := textnorm.SpokenLanguage(w); return ok })
 }
 
 func levelRank(f string) int {

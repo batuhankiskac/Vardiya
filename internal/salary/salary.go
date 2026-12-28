@@ -189,9 +189,11 @@ const isoOther = `AED|AFN|AMD|AZN|BAM|BDT|BHD|BOB|BYN|CLP|CRC|DOP|DZD|ETB|GEL|GH
 
 var (
 	// rePart: "asgari ücretin %30'u", "yarısı", "1/3'ü"; reOfThat: "yarım asgari ücret".
-	rePart   = regexp.MustCompile(`asgari ucret\w*\s+(?:(?:net|brut|en az|en fazla|yaklasik)\s+)?(?:(?:yuzde\s+|%\s?)(\d{1,3}(?:[.,]\d+)?)\s?['’]?\s?s?[iu]\w*|(\d)\s?/\s?(\d)|(yari(?:si|m))|\w+t[ea]\s+(?:bir|iki|uc|dor)\w*)`)
-	reOfThat = regexp.MustCompile(`(?:(\d)\s?/\s?(\d)|\b(yarim|yari))\s+(?:net\s+)?asgari ucret`)
+	rePart   = regexp.MustCompile(`asgari ucret\w*\s+(?:(?:net|brut|en az|en fazla|yaklasik)\s+)?(?:(?:yuzde\s+|%\s?)(\d{1,3}(?:[.,]\d+)?)\s?['’]?\s?s?[iu](?:n\w*)?\b|(\d)\s?/\s?(\d)|(yarisi)|\w+t[ea]\s+(?:bir|iki|uc|dor)\w*)`)
+	reOfThat = regexp.MustCompile(`(?:(?:^|\s)(\d)\s?/\s?(\d)|\b(yarim|yari))\s+(?:net\s+)?asgari ucret`)
 	reMore   = regexp.MustCompile(`^\W*(?:kadar\s+|oraninda\s+)?(?:fazla|ust|uzeri|zam|art)`)
+	// "%10'u kadar prim" is no pay.
+	reShareOf = regexp.MustCompile(`^\W*(?:kadar\s+|tutarinda\s+)?(?:prim|ikramiye|bonus|yemek|yol|harcirah|ek )`)
 )
 
 // partOf reads a share of the minimum wage. 0 is one it cannot read; partly is false when
@@ -204,6 +206,9 @@ func partOf(f string) (factor float64, partly bool) {
 				return ""
 			}
 			return f[m[2*i]:m[2*i+1]]
+		}
+		if reShareOf.MatchString(f[m[1]:]) {
+			return 0, true
 		}
 		if pct := at(1); pct != "" {
 			v, _ := parseNum(pct)
@@ -437,6 +442,9 @@ func netAt(f string, start, end int, net *bool) *bool {
 // isRange reports whether a and the next number b are the two ends of a range.
 func isRange(f string, a, b numTok) bool {
 	between := f[a.end:b.start]
+	if x, y := currencyAt(f, a.start, a.end), currencyAt(f, b.start, b.end); x != "" && y != "" && x != y {
+		return false // "45.000 TL / 1.500 USD" is one pay, said twice
+	}
 	after := ""
 	if m := basisAfter.FindStringIndex(f[b.end:]); m != nil && !basisOfNext.MatchString(f[b.end+m[1]:]) {
 		after = f[b.end:][:m[1]]

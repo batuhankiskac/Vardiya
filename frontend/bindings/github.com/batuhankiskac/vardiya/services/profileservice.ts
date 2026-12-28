@@ -122,10 +122,11 @@ export function LabelStatus(): $CancellablePromise<$models.LabelStatus> {
 
 /**
  * Render returns the YAML text of a profile edited in the form (for the raw
- * YAML tab); the profile is normalized but not saved.
+ * YAML tab); the profile is normalized but not saved. The comments
+ * are those of written, the text typed there before, or of the file.
  */
-export function Render(p: profile$0.Profile): $CancellablePromise<string> {
-    return $Call.ByID(2057331443, p);
+export function Render(p: profile$0.Profile, written: string): $CancellablePromise<string> {
+    return $Call.ByID(2057331443, p, written);
 }
 
 /**

@@ -1149,6 +1149,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 72 | review of the round-71 diff; mail, merges, extension pages, custom sources | 12 | 12 | 0 | 0 (2 high, 6 medium) | 2 reviewers |
 | 73 | review of the round-72 diff; variants, queues, PDFs, calendar, keyboard | 13 | 13 | 0 | 0 (2 high, 10 medium) | 2 reviewers |
 | 74 | review of the round-73 diff; autopilot in the UI, upgrades, hand-edited files, parsing | 15 | 15 | 0 | 0 (4 high, 7 medium, 4 low) | 2 reviewers |
+| 75 | review of the round-74 diff; autopilot over changes, plans, interviews, board, extension | 12 | 12 | 0 | 0 (9 medium, 3 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1230,6 +1231,22 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 75, fixed (tests: `zz_bughunt_r75a_test.go`, `zz_bughunt_r75b_test.go`, `round75a.spec.ts`, `round75b.spec.ts`):
+- R75A-1 (from R74B-4) "%20 üzerinde" is above the minimum wage, no share of it; "%10'u kadar prim" is no pay.
+- R75A-2/3 (from R74A-1) `invitesToday`: beside the refusal of a position with a similar title only a sentence that invites now goes before it. DECISION: in doubt it looks back and the mail stays a refusal.
+- R75A-4 (from R74A-8) `ofOtherSkill` knows other skills by a closed list. DECISION: in doubt a level belongs to the language; an unlisted tool beside a language may show a gap that is none.
+- R75A-5 (from R74B-6) `keepComments`: comments behind one-line lists, entries told apart by ID, address or name; whatever the library drops goes to the end (`missing`).
+- R75A-6 (from R74B-6) the raw YAML tab counts a changed comment as an edit and keeps it over a change of tab (`Render(p, written)`).
+- R75A-7 (from R74A-6) no CV in the other language and no LinkedIn text from a variant that cannot be read.
+- R75A-8 (from R74B-5) last year's window without a last day does not come back once this year's has begun.
+- Same class: `fitPreset.ts`, the tech pack of the sources and `techPack` ignore preference values the app does not know.
+- R75B-1 "45.000 TL / 1.500 USD" is no range. Not done: jobs stored with such a range keep it until the posting is fetched again.
+- R75B-2 `notify` checks the hard filters with the profile of now; an old score alone is no reason to say nothing.
+- R75B-3/4 a plan can be ticked while another is written; the open plan follows the language and the profile.
+- Test only: `TestImportRestoresDataAfterRestart` relied on two backups made in the same second.
+- Open, low: a reading queued in the moment the autopilot is switched off (before `setStage`) is dropped but not given back to the daily limit.
+- Not tested: killing the app during an autopilot run, provider changed during one, several clip requests at once, macOS and Windows.
 
 Round 74, fixed (tests: `zz_bughunt_r74a_test.go`, `zz_bughunt_r74b_test.go`, `round74b.spec.ts`, `comments_test.go`, `stop_test.go`):
 - R74A-1/2 (high, from R73A-1) `OutcomeFor`: when the refusal names a title like that of the job (`akin`), or the job beside another one, an invitation of the past (`reRecalled`) does not go before it; "we invited you, but <nothing recognised>" is no invitation.

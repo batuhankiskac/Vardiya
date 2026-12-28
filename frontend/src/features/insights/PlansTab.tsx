@@ -8,7 +8,7 @@ import { errText } from "../../lib/errors";
 import { openExternal } from "../../lib/openExternal";
 import { useLatestRequest } from "../../lib/useLatestRequest";
 import { cn } from "../../lib/cn";
-import { fmtPercent, tDynamic, tRich, useT } from "../../i18n";
+import { fmtPercent, tDynamic, tRich, useLocale, useT, whenLocaleSaved } from "../../i18n";
 
 /** A plan generation requested from the skills tab. */
 export interface PlanRequest {
@@ -19,9 +19,10 @@ export interface PlanRequest {
 
 const kindLabel = (kind: string) => tDynamic(`insights.plans.kind.${kind}`, undefined, kind);
 
-function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
+function PlanView({ plan, busy, locked, onSave, onRegenerate, onToggle, onDelete }: {
   plan: insights.Plan;
   busy: boolean;
+  locked: boolean; // this plan is being saved or written again
   onSave: (saved: boolean) => void;
   onRegenerate: () => void;
   onToggle: (taskId: string, done: boolean) => void;
@@ -79,8 +80,8 @@ function PlanView({ plan, busy, onSave, onRegenerate, onToggle, onDelete }: {
                   className="mt-0.5"
                   checked={done.has(task.id)}
                   disabled={!plan.saved}
-                  // Not disabled while busy: that would take the keyboard focus away.
-                  onChange={(e) => !busy && onToggle(task.id, e.target.checked)}
+                  // Not disabled while locked: that would take the keyboard focus away.
+                  onChange={(e) => !locked && onToggle(task.id, e.target.checked)}
                   title={plan.saved ? "" : t("insights.plans.saveToTrack")}
                 />
                 <span id={"task-" + task.id} className={cn("selectable", done.has(task.id) && "text-subtle line-through")}>{task.text}</span>
@@ -135,7 +136,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   const [current, setCurrent] = useState<insights.Plan | null>(null);
   const shown = useRef(current);
   shown.current = current;
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [generating, setGenerating] = useState("");
   const [error, setError] = useState("");
 
@@ -146,14 +147,28 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   const [picked, setPicked] = useState(false); // opened while one is being generated
   const [ready, setReady] = useState<insights.Plan | null>(null); // made meanwhile; in no list until it is saved
 
+  // A change of the open plan is a request of its own: a plan can be ticked while another is written.
+  const edit = useLatestRequest();
+  const list = useLatestRequest();
+  const locale = useLocale();
+
   const loadSaved = useCallback(() => {
-    InsightsService.Plans()
-      .then((p) => setSaved(p ?? []))
+    const isLatest = list.begin();
+    const unchanged = edit.current();
+    // Go writes the warning and the state of the open plan too: they follow the language and the profile.
+    const key = shown.current?.skillKey;
+    whenLocaleSaved()
+      .then(() => Promise.all([InsightsService.Plans(), key ? InsightsService.Plan(key) : null]))
+      .then(([p, open]) => {
+        if (!isLatest()) return;
+        setSaved(p ?? []);
+        if (open && unchanged()) setCurrent((c) => (c?.skillKey === open.skillKey ? open : c));
+      })
       .catch((e) => setError(errText(e)));
-  }, []);
+  }, [list, edit]);
   useEffect(() => {
     if (active) loadSaved();
-  }, [active, loadSaved]);
+  }, [active, loadSaved, locale]);
 
   const generate = useCallback(
     (skill: string, demand: number, force: boolean) => {
@@ -161,7 +176,6 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
       const stillOpen = pick.begin();
       setPicked(false);
       setReady(null);
-      setBusy(true);
       setGenerating(skill);
       setError("");
       InsightsService.GeneratePlan(skill, demand, force)
@@ -172,9 +186,7 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
         })
         .catch((e) => isLatest() && setError(errText(e)))
         .finally(() => {
-          if (!isLatest()) return;
-          setBusy(false);
-          setGenerating("");
+          if (isLatest()) setGenerating("");
         });
     },
     [loadSaved, req, pick],
@@ -188,17 +200,16 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
   }, [nonce]);
 
   const apply = (p: Promise<insights.Plan | null>) => {
-    const isLatest = req.begin();
+    const isLatest = edit.begin();
     const stillOpen = pick.current();
-    setGenerating("");
-    setBusy(true);
+    setSaving(true);
     setError("");
     p.then((pl) => {
       if (isLatest() && stillOpen()) setCurrent(pl);
       loadSaved();
     })
       .catch((e) => isLatest() && setError(errText(e)))
-      .finally(() => isLatest() && setBusy(false));
+      .finally(() => isLatest() && setSaving(false));
   };
 
   /** A saved plan and its ticked tasks are gone afterwards. */
@@ -264,7 +275,8 @@ export function PlansTab({ active, request }: { active: boolean; request: PlanRe
           <PlanView
             key={current.skillKey}
             plan={current}
-            busy={busy}
+            busy={saving || !!generating}
+            locked={saving || generating === current.skill}
             onSave={(s) => {
               const save = () => apply(InsightsService.SavePlan(current.skillKey, s));
               if (s) save();

@@ -231,6 +231,9 @@ func (e *Engine) LinkedIn(ctx context.Context, jobID int64, fresh bool) (LinkedI
 	if err != nil {
 		return LinkedInResult{}, err
 	}
+	if err := e.unreadable(a.ProfileVariant); err != nil {
+		return LinkedInResult{}, err // it would lack parts
+	}
 	g := e.generator(ctx)
 	g.Fresh = fresh
 	return g.LinkedIn(ctx, p, a.Lang, a.Bullets)
@@ -260,6 +263,9 @@ func (e *Engine) LangVariant(ctx context.Context, jobID int64, lang string, fres
 	p, j, a, err := e.load(ctx, jobID)
 	if err != nil {
 		return LangVariant{}, err
+	}
+	if err := e.unreadable(a.ProfileVariant); err != nil {
+		return LangVariant{}, err // it would lack parts
 	}
 	bin, err := e.Binary(ctx)
 	if err != nil {

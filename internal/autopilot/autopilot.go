@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -929,6 +930,24 @@ func (r *Runner) notify(ctx context.Context, cfg Settings, rep *RunReport) error
 		}
 	}
 	rows.Close()
+	// The profile may have changed since the score: what it excludes now is no match. An old
+	// score alone is no reason to say nothing.
+	if prof, err := r.Profile(); err == nil && !prof.Empty() && len(good) > 0 {
+		var ids []int64
+		for _, c := range good {
+			ids = append(ids, c.id)
+		}
+		jobs, err := r.Store.MatchRows(ctx, ids)
+		if err != nil {
+			return err
+		}
+		for _, row := range jobs {
+			if !row.Forced && !match.HardFilters(prof, row.Job, now).Passed {
+				dead = append(dead, row.Job.ID)
+				good = slices.DeleteFunc(good, func(c cand) bool { return c.id == row.Job.ID })
+			}
+		}
+	}
 	mark := func(id int64, v string) error {
 		_, err := r.Store.DB().ExecContext(ctx, `UPDATE autopilot_jobs SET notified_at = ? WHERE job_id = ? AND notified_at = ''`, v, id)
 		return err
