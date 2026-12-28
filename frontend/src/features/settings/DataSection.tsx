@@ -38,7 +38,7 @@ type Pending = { kind: "import" | "reset"; preBackup: string } | null;
  * and reset are staged and take effect when the app is reopened; both take an
  * automatic backup first. API keys are never part of a backup.
  */
-export function DataSection() {
+export function DataSection({ active }: { active: boolean }) {
   const t = useT();
   const [info, setInfo] = useState<DataInfo | null>(null);
   const [auto, setAuto] = useState<AutoBackupInfo | null>(null);
@@ -57,7 +57,10 @@ export function DataSection() {
       .then(setAuto)
       .catch(() => {});
   }, []);
-  useEffect(load, [load]);
+  // Automatic backups are made while another screen is open.
+  useEffect(() => {
+    if (active) load();
+  }, [active, load]);
 
   const run = async (name: string, fn: () => Promise<void>) => {
     setBusy(name);

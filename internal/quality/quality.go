@@ -180,7 +180,7 @@ var (
 	// richNoun: "get rich, varied experience in patient care".
 	richNoun = regexp.MustCompile(`^get rich, ((hands-on|practical|varied|diverse|in-depth|meaningful|relevant|professional|personal|cultural|clinical|experience|training|support|learning|insights?|feedback|content)\b|[a-z-]+ (experience|training|support|learning|insights?|feedback|content|development|environment|exposure)\b)`)
 	// homeward, matched behind a lure: "driving patients from home to hospital".
-	homeward    = regexp.MustCompile(`^ (town|city|visits?|care|address(es)?|to (the )?(hospitals?|schools?|clinics?|appointments?|town|city))\b`)
+	homeward    = regexp.MustCompile(`^ (town|city|visits?|care|address(es)?|to (the )?(hospitals?|schools?|clinics?|appointments?|town|city|home|vets?|labs?|laborator(y|ies)|day cent(re|er)s?|surger(y|ies)))\b`)
 	richNothing = regexp.MustCompile(`^get rich, (no|zero|without) `)
 	// homeJourney: "driving patients from home to dialysis" is the work, "from home
 	// to support your family" the lure.

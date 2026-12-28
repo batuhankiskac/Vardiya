@@ -1129,6 +1129,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 52 | fixes of round 51, inbox and search, applications and learning plans | 24 | 24 | 0 | 1 high, 14 medium | 3 reviewers + main |
 | 53 | fixes of round 52, matching/providers/autopilot, programmes/sources/onboarding | 22 | 22 | 0 | 2 high, 14 medium | 3 reviewers + main |
 | 54 | fixes of round 53, clip/extension/e-mail, tracker/reminders/backup | 23 | 23 | 0 | 2 high, 15 medium | 3 reviewers + main |
+| 55 | fixes of round 54, insights/profile, sources and settings | 24 | 24 | 0 | 1 high, 12 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1210,6 +1211,14 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 55, fixed (tests: `zz_bughunt_r55*_test.go`, `round55c.spec.ts`):
+- Rules of round 54: a waiting rejection fell on another application of the same employer (high, `takeResponse`: once a job of the employer is known, only a mail that names its job waits); a posting that always fails was sent without end when alone (`maxFreeFailures`, then the daily limit counts); "our trial preparation team" was no offer; "transporting pets from home to vet" flagged; "Software Engineer, Recruiter" was HR; "Entry level 2 - 12.08"; a restore stopped half way cut the Dropbox link when repeated; waiting mails outlived the removed password.
+- Profile skills called missing: languages, certificates, a driving licence in general words or with several classes; "becerileri". The learning plan follows the app language. A skill with a cleared name was deleted on save, now an error.
+- Sources: a passed deadline is read again (Kariyer.net, SecretCV) and dropped when the board took it off; unusable SecretCV category pages ended as success; errors in the language of the interface; `salary: [min, max]` is a range; "semi-month" and "one-time" pay is no monthly pay.
+- The buttons of a package follow its badge (`shownStatus`), also when the job was marked in the tracker.
+- Settings: last automatic backup and the update result are read again when the screen opens.
+- Open: SmartRecruiters boards above 300 postings (Bosch: 4009) cannot be added; the error now says so, a country choice in the dialog is missing. A check stopped between recording a mail and storing it as waiting loses the waiting. A backup made within 24 h may hold a waiting mail.
 
 Round 54, fixed (tests: `zz_bughunt_r54*_test.go`, `round54c.spec.ts`):
 - Rules of round 53: "for a paid trial with our head chef" became an offer (high, `onTrial`); an outage inside a batch dropped the other postings for good (high, `givenUp` needs a new answer per failure); lures "taking surveys from home", "get rich investing"; "Entry level 12 - 15.50"; HN pay as "120-150k EUR"; a recruiter behind a hyphen.

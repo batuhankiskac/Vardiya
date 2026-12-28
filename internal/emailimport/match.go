@@ -42,29 +42,7 @@ func TargetsFor(m Message, targets []model.ResponseTarget) []model.ResponseTarge
 // have their answer take part, so a mail about one of them does not move
 // another; one is returned only when the mail names its title.
 func MatchResponseTarget(resp Response, m Message, targets []model.ResponseTarget) (model.ResponseTarget, bool, bool) {
-	hints := append([]string(nil), resp.CompanyHints...)
-	if resp.Company != "" {
-		hints = append(hints, resp.Company)
-	}
-	senderHost := hostOf(m.FromDomain())
-	senderBase := Registrable(senderHost)
-	label, _, _ := strings.Cut(senderBase, ".")
-	if senderHost == "" || HostUnder(senderHost, JobBoardDomains) {
-		// "Kariyer.net" as the sender is the platform, not the employer.
-		hints = slices.DeleteFunc(hints, func(h string) bool {
-			k := compactKey(h)
-			return k != "" && (k == compactKey(label) || k == compactKey(senderBase))
-		})
-		senderHost, senderBase, label = "", "", ""
-	}
-	if label != "" && hasWords(m.FromName+" "+resp.Text, label) {
-		label = "" // the mail itself says the name too
-	}
-
-	matched := companyTargets(hints, label, senderHost, senderBase, targets, false)
-	if len(matched) == 0 {
-		matched = companyTargets(resp.Mentioned, "", "", "", targets, true)
-	}
+	hints, matched := employerTargets(resp, m, targets)
 	// Together: "Nurse - Leeds" at the longer name goes before "Nurse" at the shorter.
 	named := titledTargets(resp, append(slices.Clone(matched), longerNames(hints, matched, targets)...))
 	if here := slices.DeleteFunc(slices.Clone(named), func(t model.ResponseTarget) bool { return !slices.Contains(matched, t) }); len(here) > 0 {
@@ -116,6 +94,39 @@ func MatchResponseTarget(resp Response, m Message, targets []model.ResponseTarge
 		return model.ResponseTarget{}, false, false
 	}
 	return matched[0], true, false
+}
+
+// EmployerTargets returns the jobs of the employer a response comes from.
+func EmployerTargets(resp Response, m Message, targets []model.ResponseTarget) []model.ResponseTarget {
+	_, matched := employerTargets(resp, m, targets)
+	return matched
+}
+
+func employerTargets(resp Response, m Message, targets []model.ResponseTarget) (hints []string, matched []model.ResponseTarget) {
+	hints = append([]string(nil), resp.CompanyHints...)
+	if resp.Company != "" {
+		hints = append(hints, resp.Company)
+	}
+	senderHost := hostOf(m.FromDomain())
+	senderBase := Registrable(senderHost)
+	label, _, _ := strings.Cut(senderBase, ".")
+	if senderHost == "" || HostUnder(senderHost, JobBoardDomains) {
+		// "Kariyer.net" as the sender is the platform, not the employer.
+		hints = slices.DeleteFunc(hints, func(h string) bool {
+			k := compactKey(h)
+			return k != "" && (k == compactKey(label) || k == compactKey(senderBase))
+		})
+		senderHost, senderBase, label = "", "", ""
+	}
+	if label != "" && hasWords(m.FromName+" "+resp.Text, label) {
+		label = "" // the mail itself says the name too
+	}
+
+	matched = companyTargets(hints, label, senderHost, senderBase, targets, false)
+	if len(matched) == 0 {
+		matched = companyTargets(resp.Mentioned, "", "", "", targets, true)
+	}
+	return hints, matched
 }
 
 // namesUnrelatedTitle reports whether the mail names a position that is plainly

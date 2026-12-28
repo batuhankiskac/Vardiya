@@ -92,7 +92,12 @@ type pause struct {
 	failures int
 }
 
-type readFailure struct{ first, count int }
+// readFailure: first is r.read at the last failure, count the failures with an
+// answer for others in between, total all of them.
+type readFailure struct{ first, count, total int }
+
+// maxFreeFailures is how many failed readings of one posting give their call back.
+const maxFreeFailures = 8
 
 // switchedOnAhead reports that the autopilot was switched on while the
 // computer's clock was ahead: it would find no job until that day. When jobs
@@ -436,7 +441,9 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
 				break
 			}
-			if t := model.ParseTime(it.updated); !t.IsZero() {
+			// A posting that keeps failing uses the daily limit: alone in the queue it
+			// is never given up, and nothing else would stop the calls.
+			if t := model.ParseTime(it.updated); !t.IsZero() && r.unread[it.id].total <= maxFreeFailures {
 				_ = r.budget().Release(ctx, Reservation{Class: ClassExtract, Day: DayKey(t.In(r.Now().Location())), Granted: 1}, 1)
 			}
 			err = r.setStage(ctx, it.id, StageCandidate, "", r.preOf(ctx, it.id))
@@ -468,6 +475,7 @@ func (r *Runner) givenUp(id int64) bool {
 		f.count++
 	}
 	f.first = r.read
+	f.total++
 	r.unread[id] = f
 	return f.count >= maxRerankAttempts
 }

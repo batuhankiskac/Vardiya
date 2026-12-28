@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"net/url"
 	"strings"
 
@@ -94,7 +95,7 @@ func (s *SmartRecruiters) Fetch(ctx context.Context, c Doer, req Request) (Resul
 				return Result{}, errNoList // an incomplete listing would close the rest
 			}
 			if list.TotalFound > maxN {
-				return Result{}, fmt.Errorf("smartrecruiters board %q has %d postings (cap %d); narrow it with countries", req.Company.Board, list.TotalFound, maxN)
+				return Result{}, i18n.NewError("sources.boardTooLarge", req.Company.Board, list.TotalFound, maxN)
 			}
 			if offset > 0 && list.TotalFound < total {
 				return Result{}, fmt.Errorf("smartrecruiters board %q changed while it was read", req.Company.Board)

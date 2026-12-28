@@ -204,8 +204,21 @@ func (a *Declarative) mapItem(it declItem, requestURL string) (RawJob, bool) {
 		DescriptionHTML: it.text(f.Desc),
 		PostedAt:        declTime(it.text(f.Posted), f.PostedFormat),
 		DeadlineAt:      declTime(wholeDay(it.text(f.Deadline)), f.PostedFormat),
-		SalaryText:      strings.TrimSpace(it.text(f.Salary)),
+		SalaryText:      payText(it, f.Salary),
 	}, true
+}
+
+var rePlainAmount = regexp.MustCompile(`^\d+([.,]\d+)?$`)
+
+// payText joins "salary: [min, max]" as a range: a comma would leave two amounts.
+func payText(it declItem, p Paths) string {
+	if len(p) >= 2 {
+		lo, hi := strings.TrimSpace(it.text(p[:1])), strings.TrimSpace(it.text(p[1:2]))
+		if rePlainAmount.MatchString(lo) && rePlainAmount.MatchString(hi) {
+			return strings.TrimSpace(lo + " - " + hi + " " + it.text(p[2:]))
+		}
+	}
+	return strings.TrimSpace(it.text(p))
 }
 
 // firstText is the text of the first path with one. An RSS item may hold a

@@ -276,7 +276,7 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 		if co.ATS == model.ATSKariyerKapisi {
 			minLen = 400 // its postings always have a short summary
 		}
-		if req.Thin, err = c.store.ThinSourceIDs(ctx, co.ATS, co.Slug, minLen); err != nil {
+		if req.Thin, err = c.store.ThinSourceIDs(ctx, co.ATS, co.Slug, minLen, c.now()); err != nil {
 			return 0, 0, err
 		}
 	}

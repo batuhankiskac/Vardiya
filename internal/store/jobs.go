@@ -464,7 +464,8 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	}
 
 	// posted_at/deadline_at only move when the board provides a value, so a
-	// board that drops the field does not erase what we knew.
+	// board that drops the field does not erase what we knew (but see dropUnquoted
+	// for a deadline that is over).
 	_, err = tx.ExecContext(ctx, `UPDATE jobs SET source = ?, source_id = ?, url = ?, apply_url = ?, title = ?, company = ?,
 		department = ?, location_text = ?, city = ?, country = ?, remote = ?, employment_type = ?, seniority = ?,
 		description_html = ?, description_text = ?,
@@ -516,6 +517,9 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 	if again {
 		gone["deadline"] = src["deadline"] != SrcUser && (src["deadline"] != SrcLLM || j.DeadlineAt != "")
 		gone["salary_text"] = pay != "" && src["salary_text"] != SrcLLM && j.SalaryText == ""
+	}
+	if !again && !j.Source.IsFeed() && j.DeadlineAt == "" && deadline != "" && deadline < seenAt && src["deadline"] == "" {
+		gone["deadline"] = true // the board took it off and still lists the posting
 	}
 	was, is := "", ""
 	if j.DescriptionText != "" && (again || text != j.DescriptionText) && (src["deadline"] == SrcLLM || src["remote"] == SrcLLM || src["salary_text"] == SrcLLM) {

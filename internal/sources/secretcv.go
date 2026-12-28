@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"net/url"
 	"regexp"
 	"strings"
@@ -357,6 +358,9 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	queries := queriesOr(req.Company, secretCVDefaultQueries...)
 	read, missing := 0, error(nil)
 	for _, q := range queries {
+		if u, err := url.Parse(strings.TrimSpace(q)); err == nil && strings.TrimPrefix(u.Hostname(), "www.") == "secretcv.com" && u.RawQuery == "" {
+			q = u.EscapedPath() // the pasted address of a page
+		}
 		path, ok := secretCVListPath(q)
 		if !ok {
 			continue
@@ -410,6 +414,9 @@ func (s *SecretCV) Fetch(ctx context.Context, c Doer, req Request) (Result, erro
 	}
 	if read == 0 && missing != nil {
 		return Result{}, missing // no page at all: the site changed
+	}
+	if read == 0 {
+		return Result{}, i18n.NewError("sources.secretcv.badPages")
 	}
 	for n, i := range withRetries(fresh, retry, limit) {
 		if n >= limit {

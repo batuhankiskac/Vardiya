@@ -195,7 +195,7 @@ export function SettingsPage({ active }: { active: boolean }) {
           </Section>
 
           <Section title={t("settings.update.title")}>
-            <UpdateSection />
+            <UpdateSection active={active} />
           </Section>
 
           <Section title={t("settings.autopilot.title")} hint={t("settings.autopilot.hint")}>
@@ -370,7 +370,7 @@ export function SettingsPage({ active }: { active: boolean }) {
             )}
           </Section>
 
-          <DataSection />
+          <DataSection active={active} />
         </div>
       </ScrollArea>
     </div>

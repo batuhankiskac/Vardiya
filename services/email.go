@@ -360,6 +360,8 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 		if err := s.store.SetSetting(ctx, settingIMAPResponseState, "{}"); err != nil {
 			return err
 		}
+	}
+	if clearPassword || prev.Host != cfg.Host || prev.Username != cfg.Username || prev.Folder != cfg.Folder {
 		if err := s.store.SetSetting(ctx, settingIMAPWaiting, "[]"); err != nil {
 			return err
 		}
@@ -487,6 +489,9 @@ func (s *EmailService) autoCheckResponses(ctx context.Context) {
 		return
 	}
 	if _, err := s.imapPassword(cfg.Host); err != nil {
+		if list := s.loadWaiting(ctx); len(list) > 0 {
+			s.saveWaiting(ctx, list) // no check comes to drop the old ones
+		}
 		return
 	}
 	if _, err := s.CheckResponses(ctx); err != nil && ctx.Err() == nil {
@@ -629,6 +634,14 @@ func (s *EmailService) takeResponse(ctx context.Context, m emailimport.Message, 
 		}
 		matched = !emailimport.NamesOther(resp.Title, target.Title, others)
 	}
+	employer := emailimport.EmployerTargets(resp, m, targets)
+	if again && len(employer) > 1 && resp.Title != "" && !emailimport.TitleFits(resp.Title, target.Title) {
+		matched = false
+	}
+	// Once a job of the employer is known, only a mail that names its job may wait.
+	// Any other one would fall on whatever job is left when the user records the
+	// answer by hand.
+	wait = len(employer) == 0 || resp.Title != ""
 	rec := model.EmailResponse{
 		MessageID:  mid,
 		Kind:       string(resp.Kind),
@@ -683,7 +696,7 @@ func (s *EmailService) takeResponse(ctx context.Context, m emailimport.Message, 
 		return false, nil
 	}
 	if again {
-		return true, nil
+		return wait, nil
 	}
 	sum.Unmatched++
 	inserted, err := s.store.RecordEmailResponse(ctx, rec)
@@ -693,7 +706,7 @@ func (s *EmailService) takeResponse(ctx context.Context, m emailimport.Message, 
 	if !inserted {
 		sum.Duplicates++
 	}
-	return true, nil
+	return wait, nil
 }
 
 // responseWait is how long a mail that fits no job waits for the user to mark

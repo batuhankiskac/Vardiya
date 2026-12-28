@@ -199,6 +199,10 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   };
 
   const setApplication = (s: string) => run(ApplyService.SetStatus(jobId, s));
+  // Marked in the tracker, the package itself may still be a draft: Go takes the job
+  // back only together with a package that was marked.
+  const undoApplied = () =>
+    run((view?.status === "applied" ? Promise.resolve(null) : ApplyService.SetStatus(jobId, "applied")).then(() => ApplyService.SetStatus(jobId, "ready")));
 
   /** Runs the edits that still wait for the autosave; Go renders from the stored package. */
   const flush = async () => {
@@ -284,14 +288,15 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
               <FolderOpen size={12} />
               {t("applications.pkg.reveal")}
             </Button>
-            {view.status === "applied" ? (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setApplication("ready")} title={t("applications.pkg.undoApplied")}>
+            {shownAs === "applied" ? (
+              // Past "applied" the tracker leads: there is nothing to take back here.
+              (!userState || userState === "applied") && <Button size="sm" variant="ghost" disabled={busy} onClick={undoApplied} title={t("applications.pkg.undoApplied")}>
                 <Undo2 size={12} />
                 {t("applications.pkg.undo")}
               </Button>
             ) : (
               <>
-                {view.status === "draft" && (
+                {shownAs === "draft" && (
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => setApplication("ready")}>
                     <Check size={12} />
                     {t("applications.pkg.markReady")}

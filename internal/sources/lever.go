@@ -6,6 +6,7 @@ import (
 	"html"
 	"math"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -113,10 +114,16 @@ func (l *Lever) Fetch(ctx context.Context, c Doer, req Request) (Result, error) 
 // "28.125" (58,500 a year by the hour) as 28,125.
 func PayAmount(v float64) string { return strconv.FormatFloat(math.Round(v*100)/100, 'f', -1, 64) }
 
+// reHalfPay: "semi-month-salary" is no monthly pay.
+var reHalfPay = regexp.MustCompile(`\b(semi|bi)[-_ ]?(week|month)`)
+
 // PayInterval turns "per-year-salary", "per-hour-wage" or "YEAR" into "per year" and
 // "per hour", the form salary.Parse reads.
 func PayInterval(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
+	if m := reHalfPay.FindStringSubmatch(s); m != nil {
+		return m[1] + "-" + m[2] + "ly" // salary.Parse reads no amount from it
+	}
 	for _, u := range []string{"year", "month", "week", "day", "hour"} {
 		if strings.Contains(s, u) {
 			return "per " + u

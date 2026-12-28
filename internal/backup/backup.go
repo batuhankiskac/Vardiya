@@ -649,6 +649,15 @@ func putBack(staged, live string) error {
 	target := live
 	if fi, err := os.Lstat(live); err == nil && fi.Mode()&os.ModeSymlink != 0 {
 		target = followLink(live)
+		// A restore stopped half way has removed the folder the link points to.
+		if to, err := os.Readlink(live); err == nil && target == live {
+			if !filepath.IsAbs(to) {
+				to = filepath.Join(filepath.Dir(live), to)
+			}
+			if st, err := os.Stat(filepath.Dir(to)); err == nil && st.IsDir() && !exists(to) {
+				target = to
+			}
+		}
 	}
 	replace := func(from string) error {
 		if !isRegular(from) { // a file is replaced in one step, a folder has to go first
@@ -675,6 +684,11 @@ func putBack(staged, live string) error {
 		return err
 	}
 	return replace(tmp)
+}
+
+func exists(p string) bool {
+	_, err := os.Lstat(p)
+	return err == nil
 }
 
 // movable checks that the live database file can be replaced.

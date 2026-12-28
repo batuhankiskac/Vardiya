@@ -15,8 +15,8 @@ package sources
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"html"
 	"io"
 	"net/http"
@@ -101,7 +101,7 @@ type Source interface {
 }
 
 // ErrBoardNotFound means the board slug does not exist (HTTP 404).
-var ErrBoardNotFound = errors.New("board not found")
+var ErrBoardNotFound = i18n.NewError("sources.boardNotFound")
 
 // maxBody caps a board response; the largest seen boards are a few MB.
 const maxBody = 32 << 20
@@ -112,11 +112,11 @@ type HTTPError struct {
 	URL    string
 }
 
-func (e *HTTPError) Error() string { return fmt.Sprintf("HTTP %d from %s", e.Status, e.URL) }
+func (e *HTTPError) Error() string { return i18n.L("sources.httpStatus", e.Status, e.URL) }
 
 // errNoList: a 200 answer without the list of postings (an error object, a new
 // format). Taken for an empty board, it would close every job.
-var errNoList = errors.New("unexpected answer: no list of postings")
+var errNoList = i18n.NewError("sources.noList")
 
 // getJSON performs a GET (or POST when body != nil) and decodes JSON into out.
 // It honours validators in req when conditional is true. A 304 returns

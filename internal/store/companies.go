@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
@@ -287,10 +288,12 @@ func (s *Store) TrackedSourceIDs(ctx context.Context, source model.ATS, slug str
 }
 
 // ThinSourceIDs returns the stored source ids whose job has a description
-// shorter than minLen, so an adapter can ask for a detail that failed before.
-func (s *Store) ThinSourceIDs(ctx context.Context, source model.ATS, slug string, minLen int) (map[string]bool, error) {
+// shorter than minLen, so an adapter can ask for a detail that failed before, and
+// those past their deadline: one that is still listed may have been extended.
+func (s *Store) ThinSourceIDs(ctx context.Context, source model.ATS, slug string, minLen int, now time.Time) (map[string]bool, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT s.source_id FROM job_sources s JOIN jobs j ON j.id = s.job_id
-		WHERE s.source = ? AND s.company_slug = ? AND length(TRIM(j.description_text)) < ?`, string(source), slug, minLen)
+		WHERE s.source = ? AND s.company_slug = ? AND (length(TRIM(j.description_text)) < ?
+			OR j.deadline_at <> '' AND j.deadline_at < ? AND j.closed = 0)`, string(source), slug, minLen, model.FormatTime(now))
 	if err != nil {
 		return nil, err
 	}

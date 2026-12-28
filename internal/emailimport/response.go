@@ -670,11 +670,13 @@ var (
 	reForADay     = regexp.MustCompile(`(?:^| )(?:for|at|on|during) (?:(?:\S+ ){0,3}(?:interviews?|trials?|assessments?|events?|call|webinar)|(?:an?|one|the|our) (?:\S+ )?(?:day|shift)|(?:two|three|\d|a few|a couple of) (?:\S+ )?(?:days|shifts)(?: (?:next|this|in|on|from|at|to)|$))(?: |$)`)
 	// Behind the job only the trial itself tells: "for our events team", "on call".
 	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:\S+ ){0,3}?(?:interviews?|(?:trial|taster|assessment) (?:shift|day|session)s?) `)
-	// In group 1 stands the kind of the trial, in 3 the word behind it: see onTrial.
-	reATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:an?|our|your) ((?:\S+ ){0,3}?)(trial|assessment) (\S*)`)
+	// In group 1 stands the article, in 2 the kind of the trial, in 4 the word behind it: see onTrial.
+	reATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (an?|our|your) ((?:\S+ ){0,3}?)(trial|assessment) (\S*)`)
 	// reWorkTrial: a trial or an assessment that is the work, or a job on trial.
-	reWorkTrial = regexp.MustCompile(`\b(?:clinical|medical|drug|research|field) (?:trial|assessment)|(?:trial|assessment) (?:basis|period|unit|ward|team|clinic|service)|assessment (?:and|centre and)`)
+	reWorkTrial = regexp.MustCompile(`\b(?:clinical|medical|drug|research|field|vaccine|cancer|phase \S+|impact|risk|environmental|(?:weeks?|months?)) (?:trial|assessment)|(?:trial|assessment) (?:basis|period|unit|ward|team|clinic|service)|assessment (?:and|centre and)`)
 )
+
+var reTrialEnds = regexp.MustCompile(`^(?:|with|at|in|on|from|for|next|this|tomorrow|today|before|after|to|and|day|shift|session|cent(?:re|er)|starting|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$`)
 
 // reGladOffer: glad to offer the job itself; in group 1 stands what else is given
 // ("an interview", "an invitation").
@@ -688,7 +690,11 @@ var reOfferSent = regexp.MustCompile(` offer (?:letter )?is (?:\S+ )?being (?:\S
 // onTrial: what follows "join our team" is "as a chef for a paid trial".
 func onTrial(n string) bool {
 	m := reATrial.FindStringSubmatch(n)
-	return reForATrial.MatchString(n) || m != nil && !reWorkTrial.MatchString(m[1]+m[2]+" "+m[3])
+	if m == nil || reForATrial.MatchString(n) {
+		return reForATrial.MatchString(n)
+	}
+	// "Our trial preparation team" is where the job is; "our trial on Monday" is a try-out.
+	return !reWorkTrial.MatchString(m[2]+m[3]+" "+m[4]) && (m[1] != "our" || reTrialEnds.MatchString(m[4]))
 }
 
 func madeOffer(s string) bool {

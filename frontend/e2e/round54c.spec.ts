@@ -25,4 +25,12 @@ test("a job marked as applied in the tracker is no draft in the applications lis
   await nav(page, "Applications");
   await expect(row(page)).toBeVisible(); // control
   await expect(row(page)).not.toContainText("Draft", { timeout: 2000 });
+  // The buttons of the package follow the badge.
+  await row(page).getByRole("button").first().click();
+  const undo = main(page).getByRole("button", { name: "Undo" }).filter({ visible: true });
+  const done = main(page).getByTitle(/^Mark this after you have applied/).filter({ visible: true });
+  await expect(undo).toBeVisible();
+  await expect(done).toHaveCount(0);
+  await undo.click();
+  await expect(done).toBeVisible();
 });

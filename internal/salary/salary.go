@@ -156,7 +156,7 @@ var (
 	// reBinRest: "47 bin 500 TL" is one number.
 	reBinRest = regexp.MustCompile(`\b(\d{1,3}) ?bin (\d{3})\b`)
 	// reTwoWeeks: a period we do not know.
-	reTwoWeeks = regexp.MustCompile(`\bbi-?\s?weekly|\bfortnight|every (two|2|other) weeks?`)
+	reTwoWeeks = regexp.MustCompile(`\b(bi|semi)-?\s?(week|month)ly|\bone-time$|\bfortnight|every (two|2|other) weeks?`)
 
 	reAsgari = regexp.MustCompile(`asgari`)
 	// reAbove: "asgari ücretin %20 fazlası"; reWages: "2 asgari ücret".
@@ -281,6 +281,9 @@ func Parse(text string) (Result, bool) {
 		cur = TRY
 	}
 
+	if rePartMonth.MatchString(f[end:]) {
+		return Result{}, false
+	}
 	period := periodOf(f, first.start, end, cur, (lo+hi)/2)
 	if period == "" && (cur == TRY || (lo+hi)/2 < 15000) {
 		// "€400 paid monthly": the rhythm is all there is.
@@ -306,6 +309,11 @@ var (
 	reGradeBefore = regexp.MustCompile(`\b(band|grade|level|kademe|derece)\s*$`)
 	rePayBand     = regexp.MustCompile(`\b((salary|pay|wages?|ucret|maas|compensation|hourly|rate) \S+|(entry|junior|mid|senior|experience|this)[ -]level)\s*$`)
 )
+
+// rePartMonth: "2500 USD semi-monthly" is a period we do not know.
+var rePartMonth = regexp.MustCompile(`^\s*([a-z]{2,4}|[$€£₺])?\s*(semi|bi)-?\s?monthly\b`)
+
+var reNamedLevel = regexp.MustCompile(`\b(entry|junior|mid|senior|experience|this)[ -]level\s*$`)
 
 var reRankBefore = regexp.MustCompile(`\b(band|grade|level|scale|kademe|derece|yas)\s*:?\s*$`)
 
@@ -391,7 +399,9 @@ func isRange(f string, a, b numTok) bool {
 	}
 	lo := lowEnd(a, b)
 	// "Salary band: 45-55k" is a range; a sign at the second number only is not.
-	if grade := a.raw < 100 && b.mult == 1 && (a.value*20 < b.value || (b.value > 1.9*a.value || a.value <= 13 && a.value == math.Trunc(a.value) && b.value != math.Trunc(b.value)) && reGradeBefore.MatchString(f[:a.start]) && !rePayBand.MatchString(f[:a.start])) || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
+	// "Entry level 2 - 12.08 GBP": too little for a wage.
+	levelNo := a.value < 8 && a.value == math.Trunc(a.value) && b.value > 1.9*a.value && reNamedLevel.MatchString(f[:a.start])
+	if grade := a.raw < 100 && b.mult == 1 && (a.value*20 < b.value || (b.value > 1.9*a.value || a.value <= 13 && a.value == math.Trunc(a.value) && b.value != math.Trunc(b.value)) && reGradeBefore.MatchString(f[:a.start]) && (!rePayBand.MatchString(f[:a.start]) || levelNo)) || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
 		return false // "Grade 12 - $45,000", "Band 5 - £15.50 per hour"
 	}
 	if a.mult == 1 && a.raw <= 20 && lo == a.value && b.value >= 1000 {

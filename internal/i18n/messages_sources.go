@@ -4,6 +4,11 @@ package i18n
 // shown on the Sources screen. Wrapping messages keep %w for fmt.Errorf.
 func init() {
 	tr := map[string]string{
+		"sources.boardNotFound":          "kariyer sayfası bulunamadı",
+		"sources.httpStatus":             "HTTP %d yanıtı geldi: %s",
+		"sources.noList":                 "beklenmeyen yanıt: ilan listesi yok",
+		"sources.boardTooLarge":          "%q sayfasında %d ilan var; uygulama tek sayfadan en fazla %d ilan okuyabiliyor",
+		"sources.secretcv.badPages":      "kategori sayfaları okunamadı; \"is-ilanlari/staj-is-ilanlari\" gibi yaz ya da sayfanın adresini yapıştır",
 		"sources.iskur.noForm":           "İŞKUR arama formu bulunamadı",
 		"sources.kariyerkapisi.noList":   "Kariyer Kapısı ilan listesi bulunamadı",
 		"sources.decl.fieldMappingShape": "satır %d: alan eşlemesi bir yol ya da yol listesi olmalı",
@@ -46,6 +51,11 @@ func init() {
 		"sources.decl.notRegularFile":    "normal bir dosya değil",
 	}
 	en := map[string]string{
+		"sources.boardNotFound":          "board not found",
+		"sources.httpStatus":             "HTTP %d from %s",
+		"sources.noList":                 "unexpected answer: no list of postings",
+		"sources.boardTooLarge":          "%q has %d postings; the app can read at most %d from one board",
+		"sources.secretcv.badPages":      "no usable category page; write it like \"is-ilanlari/staj-is-ilanlari\" or paste the address of the page",
 		"sources.iskur.noForm":           "the search form of the site was not found",
 		"sources.kariyerkapisi.noList":   "the posting list of the site was not found",
 		"sources.decl.fieldMappingShape": "line %d: a field mapping must be a path or a list of paths",

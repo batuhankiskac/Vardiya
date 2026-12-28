@@ -68,6 +68,7 @@ inbox("3 no role ticked means no role filter", async (page) => {
   await page.getByRole("button", { name: "Fits me", exact: true }).click();
   const role = box(page, /^Healthcare/);
   await expect(role.locator("input")).toBeChecked(); // control: the preset ticks the role
+  await expect(rows(page)).not.toHaveCount(13); // the list of the preset has arrived
   const fit = await rows(page).count();
   expect(fit).toBeGreaterThan(0);
   await role.click();

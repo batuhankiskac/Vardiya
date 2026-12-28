@@ -8,7 +8,7 @@ import { useT } from "../../i18n";
 type Result = update.Result;
 
 /** Settings → Güncellemeler: manual check, daily auto-check switch, link to the release page. No auto-install. */
-export function UpdateSection() {
+export function UpdateSection({ active }: { active: boolean }) {
   const t = useT();
   const [version, setVersion] = useState("");
   const [auto, setAuto] = useState(true);
@@ -23,10 +23,14 @@ export function UpdateSection() {
     UpdateService.AutoEnabled()
       .then(setAuto)
       .catch(() => {});
+  }, []);
+  // The daily check may have run while another screen was open.
+  useEffect(() => {
+    if (!active) return;
     UpdateService.Latest()
       .then((r) => r.status && setRes(r))
       .catch(() => {});
-  }, []);
+  }, [active]);
 
   const check = () => {
     setBusy(true);

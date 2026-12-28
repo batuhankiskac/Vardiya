@@ -115,11 +115,16 @@ func mk(cat, pattern string) rule {
 // generic "engineer", which no longer means software) → profession
 // categories from specific to broad → generic engineering → weak catch-alls.
 // Add a title to roles_test.go for every change.
+// reLateRecruiter: "Remote - Nurse Recruiter", but not "Software Engineer, Recruiter",
+// where group 1 names the job.
+var reLateRecruiter = regexp.MustCompile(`^(.*)[-–,(/|][^-–,(/|]*\brecruiter\s*([-–,(/|]|$)`)
+
 var rules = []rule{
 	// --- narrow overrides ---
 	mk(Engineering, `is sagligi\w*|is guvenli[gk]\w*|isg|hse|ehs|osha|yapi denetim\w*|quantity surveyor|metraj\w*`),
 	// The job itself comes first; what follows is its place ("Hastane Projesi").
-	{HRAdmin, regexp.MustCompile(`^([^,(/-]+ )?recruiter\b|\brecruiter\s*([-–,(/|]|$)`)},
+	{HRAdmin, regexp.MustCompile(`^([^,(/-]+ )?recruiter\b`)},
+	{HRAdmin, reLateRecruiter},
 	{Engineering, regexp.MustCompile(`^((senior|junior|kidemli|stajyer) )?(insaat muhendisi|civil engineer|food scientist)\b[^/]*\b(hospital|hastane\w*|clinic\w*|klinik|saglik|health\w*)`)},
 	mk(Security, `siber guvenlik (personeli|elemani|amiri|sefi)`),
 	mk(Other, `guvenlik (gorevlisi|personeli|elemani|amiri|sefi)|sila(hli|hsiz) guvenlik|security guard|^security officer|ozel guvenlik\w*`),
@@ -185,6 +190,12 @@ func FromTitle(title, department string) string {
 
 func match(folded string) string {
 	for _, r := range rules {
+		if r.re == reLateRecruiter {
+			if m := r.re.FindStringSubmatch(folded); m != nil && match(m[1]) == "" {
+				return r.cat
+			}
+			continue
+		}
 		if r.re.MatchString(folded) {
 			return r.cat
 		}
