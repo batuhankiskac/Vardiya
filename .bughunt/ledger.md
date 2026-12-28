@@ -1139,7 +1139,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 62 | review of the round-61 diff; variants, CV import, translate, programmes, digest, autopilot settings, calendar | 16 | 16 | 0 | 0 | 2 reviewers |
 | 63 | review of the round-62 diff; strengthen bullets, digest, reminders, merge undo, English UI, keyboard | 15 | 15 | 0 | 0 (2 high, about 9 medium) | 2 reviewers |
 | 64 | review of the round-63 diff; restore of an old backup, documents, interview, tracker, exports, own sources, concurrency | 13 | 13 | 0 | 0 (7 medium) | 2 reviewers |
-| 65 | review of the round-64 diff; UI journeys | 8 | 8 | 0 | 0 (5 medium) | reviewer A; B still running |
+| 65 | review of the round-64 diff; UI journeys | 10 | 10 | 0 | 0 (6 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1230,7 +1230,10 @@ Round 65, fixed (tests: `zz_bughunt_r65a_test.go`):
 - R65A-3 a search site's refresh keeps the mark of a copied deadline. R65A-5 the kept posting's own deadline, read later, replaces the copy's. R65A-8 a republished opening keeps the copy's deadline.
 - R65A-7 `keepWritten`: old bank and profile answers go when the profile no longer gives them, new ones come, also after a failed call.
 - Also: a deadline the user typed on the copy's day stays; an offline copy does not hide another one's deadline; a chain of merges leaves no foreign deadline.
+- R65B-1 `AnswersTab`: texts the user did not type follow the view, and only the user's are saved (`round65b.spec.ts`).
+- R65B-2 the inbox detail shows the user's own deadline (`Job.UserDeadline`, filled by `JobService.GetJob` only), the posting's beside it.
 - Rejected: a merge stored by round 63 has no mark; that version was never released.
+- Open, low: a package's language cannot be changed and a package cannot be deleted; provider connection errors are raw English text; the LinkedIn suggestion stays after CV changes; clearing only the day of a date says nothing; "Only jobs that fit me" keeps its old threshold; the note for a new letter is lost on Back.
 - Open, low: "Bakıyordum" is no yes; a programme page with one unreadable check after its closing day is announced as open once more.
 
 Round 64, fixed (tests: `zz_bughunt_r64a_test.go`, `zz_bughunt_r64b_test.go`, `round64a.spec.ts`):

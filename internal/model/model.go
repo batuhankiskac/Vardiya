@@ -253,6 +253,7 @@ type Job struct {
 	DescriptionText string         `json:"descriptionText"`
 	PostedAt        string         `json:"postedAt"`
 	DeadlineAt      string         `json:"deadlineAt"`
+	UserDeadline    string         `json:"userDeadline"` // the tracker's own date, which wins; only JobService.GetJob fills it
 	SalaryText      string         `json:"salaryText"`
 	// Structured salary parsed from SalaryText (internal/salary); nil/"" when
 	// the text states no readable amount. SalaryNet nil = net/gross unknown.

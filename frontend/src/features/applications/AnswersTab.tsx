@@ -1,4 +1,4 @@
-import { useState, type MutableRefObject } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { Loader2, RotateCcw } from "lucide-react";
 import { ApplyService, apply } from "../../lib/api";
 import { Badge, type BadgeTone } from "../../components/ui/badge";
@@ -32,10 +32,33 @@ const sourceLabel: Record<string, [MessageKey, BadgeTone]> = {
 export function AnswersTab({ jobId, view, onView, onRegenerate, busy, noProvider, pending }: Props) {
   const t = useT();
   const [texts, setTexts] = useState<Record<string, string>>(() => Object.fromEntries((view.answers ?? []).map((a) => [a.key, a.text])));
+  // The keys whose text is the user's; "sent" ones may be stored although no view has
+  // come back yet. The others follow the view: rewriting the CV takes over the notice
+  // period and pay the profile states now.
+  const mine = useRef(new Map<string, "typed" | "sent">());
+  const edit = (key: string, text: string, stored: string) => {
+    if (text === stored && mine.current.get(key) !== "sent") mine.current.delete(key);
+    else if (!mine.current.has(key)) mine.current.set(key, "typed");
+    setTexts((cur) => ({ ...cur, [key]: text }));
+  };
+  useEffect(() => {
+    setTexts((cur) => {
+      const next = { ...cur };
+      for (const a of view.answers ?? []) {
+        if (cur[a.key] === a.text) mine.current.delete(a.key);
+        else if (!mine.current.has(a.key)) next[a.key] = a.text;
+      }
+      return JSON.stringify(next) === JSON.stringify(cur) ? cur : next;
+    });
+  }, [view.answers]);
   const { saving, error, dirty } = useDebouncedSave<apply.View, Record<string, string>>({
     value: texts,
     snapshot: JSON.stringify(texts),
-    save: (ts) => ApplyService.SaveAnswers(jobId, Object.entries(ts).map(([key, text]) => ({ key, text }))),
+    save: (ts) => {
+      const own = Object.entries(ts).filter(([key]) => mine.current.has(key));
+      for (const [key] of own) mine.current.set(key, "sent");
+      return ApplyService.SaveAnswers(jobId, own.map(([key, text]) => ({ key, text })));
+    },
     delay: 800,
     slot: "answers",
     pending,
@@ -75,7 +98,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy, noProvider
                 <span className="flex-1" />
                 <CopyButton text={text} />
               </div>
-              <TextArea rows={3} value={text} placeholder={t("applications.answers.placeholder")} onChange={(e) => setTexts((cur) => ({ ...cur, [a.key]: e.target.value }))} />
+              <TextArea rows={3} value={text} placeholder={t("applications.answers.placeholder")} onChange={(e) => edit(a.key, e.target.value, a.text)} />
               {a.note && !text.trim() && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
               {a.note && text.trim() && a.source === "bank" && <p className="mt-1 text-[12px] text-subtle">{a.note}</p>}
               {(a.factIds ?? []).length > 0 && (

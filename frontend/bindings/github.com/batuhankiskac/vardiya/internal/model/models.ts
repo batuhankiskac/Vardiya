@@ -432,6 +432,11 @@ export interface Job {
     "descriptionText": string;
     "postedAt": string;
     "deadlineAt": string;
+
+    /**
+     * the tracker's own date, which wins; only JobService.GetJob fills it
+     */
+    "userDeadline": string;
     "salaryText": string;
 
     /**

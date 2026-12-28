@@ -496,10 +496,15 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
               <dt className="text-[12px] text-muted">{t("inbox.detail.firstSeen")}</dt>
               <dd>{formatDate(job.firstSeenAt)}</dd>
             </div>
-            {job.deadlineAt && (
+            {(job.userDeadline || job.deadlineAt) && (
               <div>
                 <dt className="text-[12px] text-muted">{t("inbox.detail.deadline")}</dt>
-                <dd className="font-semibold">{formatDeadlineDate(job.deadlineAt)}</dd>
+                <dd className="font-semibold">
+                  {formatDeadlineDate(job.userDeadline || job.deadlineAt)}
+                  {job.userDeadline && job.deadlineAt && formatDeadlineDate(job.userDeadline) !== formatDeadlineDate(job.deadlineAt) && (
+                    <span className="block text-[12px] font-normal text-subtle">{t("inbox.detail.inPosting", { text: formatDeadlineDate(job.deadlineAt) })}</span>
+                  )}
+                </dd>
               </div>
             )}
             {(job.salaryText || job.salaryMin != null) && (

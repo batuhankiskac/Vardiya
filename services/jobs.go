@@ -49,6 +49,11 @@ func (s *JobService) GetJob(ctx context.Context, id int64) (model.Job, error) {
 	j, err := s.store.GetJob(ctx, id)
 	// Again: the row may come from an imported backup, not from collect.
 	j.DescriptionHTML = collect.SanitizeHTML(j.DescriptionHTML)
+	if err == nil {
+		if tr, terr := s.store.GetTracking(ctx, j.ID); terr == nil {
+			j.UserDeadline = tr.DeadlineAt
+		}
+	}
 	if err == nil && j.MatchStatus == "" && s.Profile != nil {
 		// Never matched: the estimate "Bugün" suggests such a job by.
 		if p, perr := s.Profile(); perr == nil && !p.Empty() {
