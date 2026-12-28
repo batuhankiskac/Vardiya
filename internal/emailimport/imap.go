@@ -3,6 +3,7 @@ package emailimport
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"slices"
@@ -252,6 +253,8 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	}
 	// In small batches, oldest first: what was read before the line dropped or the
 	// time ran out counts, else a slow line would start over at every check.
+	var refusal error // of the messages since the last one that was read
+	refused := 0
 	for len(uids) > 0 {
 		n, bytes := 0, int64(0)
 		for n < len(uids) && n < batchMessages && (n == 0 || bytes+min(size[uids[n]], maxMessageBytes) <= batchBytes) {
@@ -259,6 +262,31 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 			n++
 		}
 		msgs, err := fetchBatch(c, uids[:n], size)
+		if serverRefused(err) {
+			// One message the server cannot hand out must not hide the others for good.
+			msgs, err = nil, nil
+			for _, u := range uids[:n] {
+				one, oerr := fetchBatch(c, []imap.UID{u}, size)
+				if serverRefused(oerr) {
+					refusal = oerr
+					refused++
+					continue
+				}
+				if err = oerr; err != nil {
+					break
+				}
+				if len(one) > 0 {
+					refusal, refused = nil, 0
+					res.Messages = append(res.Messages, one...)
+					res.State.LastUID = uint32(u)
+				}
+			}
+			if err == nil && refused >= batchMessages {
+				err = refusal // it is the server, not a message
+			}
+		} else if len(msgs) > 0 {
+			refusal, refused = nil, 0
+		}
 		if err != nil {
 			if res.State.LastUID > uint32(last) && ctx.Err() == nil {
 				res.More = true
@@ -267,13 +295,28 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 			return res, fmt.Errorf(i18n.L("emailimport.couldNotFetchTheMessages"), err)
 		}
 		res.Messages = append(res.Messages, msgs...)
-		res.State.LastUID = uint32(uids[n-1])
+		if refusal == nil {
+			res.State.LastUID = uint32(uids[n-1])
+		}
 		uids = uids[n:]
+	}
+	if refusal != nil && (refused > 1 || len(res.Messages) == 0) {
+		// Nothing after them was read: the server may only be busy. The next check asks again.
+		if len(res.Messages) > 0 {
+			return res, nil
+		}
+		return res, fmt.Errorf(i18n.L("emailimport.couldNotFetchTheMessages"), refusal)
 	}
 	if !res.More && sel.UIDNext > 1 {
 		res.State.LastUID = max(res.State.LastUID, uint32(sel.UIDNext)-1)
 	}
 	return res, nil
+}
+
+// serverRefused reports an answer NO or BAD on a connection that still works.
+func serverRefused(err error) bool {
+	var e *imap.Error
+	return errors.As(err, &e) && e.Type != imap.StatusResponseTypeBye
 }
 
 // What one FETCH asks for at most.

@@ -193,7 +193,7 @@ var (
 	reOfThat = regexp.MustCompile(`(?:(?:^|\s)(\d)\s?/\s?(\d)|\b(yarim|yari))\s+(?:net\s+)?asgari ucret`)
 	reMore   = regexp.MustCompile(`^\W*(?:kadar\s+|oraninda\s+)?(?:fazla|ust|uzeri|zam|art)`)
 	// "%10'u kadar prim" is no pay.
-	reShareOf = regexp.MustCompile(`^\s*(?:(?:kadar|tutarinda)\s+(?:yemek|yol|harcirah|ek )|(?:kadar\s+|tutarinda\s+)?(?:prim|ikramiye|bonus))`)
+	reShareOf = regexp.MustCompile(`^\s*(?:(?:kadar|tutarinda)\s+(?:yemek|yol|harcirah|ek )|(?:kadar\s+|tutarinda\s+)?(?:prim|ikramiye|bonus|harcirah|(?:yemek|yol|ek) (?:yardim|ucret|para|odeme|gelir|destek)))`)
 )
 
 // partOf reads a share of the minimum wage. 0 is one it cannot read; partly is false when

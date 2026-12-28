@@ -426,6 +426,7 @@ var (
 	// reLooksBack tells of an invitation or an interview of before.
 	reLooksBack = regexp.MustCompile(reGaveBefore.String() + `| \S+m[ea]k iste(?:mis|di)\S*| (?:were|was|had) (?:\S+ ){0,2}(?:invited|inviting|selected|shortlisted|scheduled|arranged|pleasure)` +
 		`| (?:after|since) (?:our|your|the) (?:\S+ )?(?:invitation|interview) | (?:we|i|you) (?:have |ve )?(?:met|interviewed|spoke|attended|enjoyed|offered) | thank you for (?:\S+ )?(?:attending|coming|taking|joining|interviewing|meeting) ` +
+		`| (?:accepted|accepting) (?:our|the) (?:\S+ )?invitation | davet\S* (?:kabul ettig|olumlu \S+ (?:verdig|yaptig))\S* | davet edilen (?:aday|kisi)\S* | (?:biriy|adayiy|aday)diniz | katildiginiz icin ` +
 		`| (?:last|previous|previously|earlier|ago|yesterday|gecen|gectigimiz|dun|onceki|daha once) ` +
 		`| \S+m[iu]st(?:ik|iniz|uk|unuz|i|u) | (?:gorustuk|gorusmustuk|tanistik|bulustuk|gerceklestirdik|yaptik) `)
 	// reInvitesNow is an invitation in the present tense. It has to invite: "we invited you, and

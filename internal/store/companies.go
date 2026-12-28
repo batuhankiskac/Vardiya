@@ -120,6 +120,22 @@ func (s *Store) CompanyBoardTaken(ctx context.Context, ats, board, region string
 	return n > 0, err
 }
 
+// KeySlug returns the slug the canonical keys of c are made with: its own, or for a board
+// the user added as a whole that of the listed company which reads a part of the same
+// board, so an opening on both is one job.
+func (s *Store) KeySlug(ctx context.Context, c model.Company) (string, error) {
+	if !c.UserAdded {
+		return c.Slug, nil
+	}
+	var slug string
+	err := s.db.QueryRowContext(ctx, `SELECT slug FROM companies WHERE user_added = 0 AND countries <> '' AND ats = ? AND lower(board) = lower(?) AND region = ? ORDER BY slug LIMIT 1`,
+		string(c.ATS), c.Board, c.Region).Scan(&slug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return c.Slug, nil
+	}
+	return slug, err
+}
+
 // Validators returns the HTTP validators saved from the last successful fetch.
 func (s *Store) Validators(ctx context.Context, slug string) (etag, lastModified string, err error) {
 	err = s.db.QueryRowContext(ctx, `SELECT etag, last_modified FROM companies WHERE slug = ?`, slug).Scan(&etag, &lastModified)

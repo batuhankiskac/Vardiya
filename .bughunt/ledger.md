@@ -1152,6 +1152,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 75 | review of the round-74 diff; autopilot over changes, plans, interviews, board, extension | 12 | 12 | 0 | 0 (9 medium, 3 low) | 2 reviewers |
 | 76 | review of the round-75 diff; app killed, second start, first run, provider changes, extension | 11 | 11 | 0 | 0 (3 high, 6 medium, 2 low) | 2 reviewers |
 | 77 | review of the round-76 diff; kills, refused providers, merge and undo, long lists, packages | 10 | 10 | 0 | 0 (2 high, 3 medium, 5 low) | 2 reviewers |
+| 78 | review of the round-77 diff; IMAP, sources, saved views, tracker dates | 11 | 10 | 1 | 0 (1 medium-high, 3 medium, 6 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1233,6 +1234,19 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 78, fixed (tests: `zz_bughunt_r78a_test.go`, `zz_bughunt_r78b_test.go`, `zz_round78_test.go`, `round78a.spec.ts`, `round78b.spec.ts`):
+- R78A-1 (from R77A-1) the usual thanks for accepting an invitation look back (`reLooksBack`); the refusal after them counts.
+- R78A-2/3 (from R77B-1) a batch dropped after a refusal is "stopped", not "finished". A refusal of a call from before the last queueing (`Pipeline.batch`) drops nothing. A posting asked for by itself is still tried, so it shows its own error.
+- R78A-4 (from R77A-5) "%20'si yemek yardımı", "yol ücreti", "ek ödeme", "harcırah" are no pay.
+- R78A-5 (from R77B-4) `Letter.NoteChanged`: a note typed after the letter was written never becomes its ground.
+- R78A-7 (from R77A-4) `FollowingSeen`: no "expected to open" for a following window whose page opened early.
+- R78B-1 one mail the server refuses is skipped; its batch is read one by one. DECISION: it is passed only when a later one was read, or when it is the single last one and others were read in this check; else the server may be busy and the next check asks again. The user is not told of a skipped mail.
+- R78B-2 a board added as a whole shares its canonical keys with the listed, country-limited source (`KeySlug`): one job, open while either source has it. Postings of a source that is off or removed end with the other one. Copies stored before stay separate until the next fetch, then the user's copy closes.
+- R78B-3 a day more than about half a year away (or 60 days in another year) names its year (`whenLabel`).
+- R78B-4 a saved view with a lowest score keeps the jobs seen in it (`viewed_ids`, migration 1330), so one scored later is new. Views by level or city still count by collection only.
+- REJECTED R78A-6 undo of a merge stored by 4b6177f: that version was never released (as in round 64).
+- Not tested: native dialogs, a provider replaced during a run, adding a company through the UI, keyboard-only paths, macOS and Windows.
 
 Round 77, fixed (tests: `zz_bughunt_r77a_test.go`, `zz_bughunt_r77b_test.go`, `round77b.spec.ts`):
 - R77A-1/2/3 (from R75A-2/3, R76A-1) `invitesToday` turned round. DECISION, replaces that of R75A-2/3: a sentence read as an invitation is one of today unless `reLooksBack` finds a word of the past; then only a present form that really invites wins. An unusual way to speak of the past beside the refusal of a similar title may show an interview.

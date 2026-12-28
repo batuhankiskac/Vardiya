@@ -55,6 +55,14 @@ func (s *Store) ApplyFetch(ctx context.Context, companySlug, seenAt string, jobs
 	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE company_slug = ? AND source <> 'youthall'`, companySlug); err != nil {
 		return res, err
 	}
+	// The same postings read through a source of the same board that is off or removed:
+	// nothing else would ever end them (KeySlug).
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE rowid IN (SELECT s.rowid FROM job_sources o
+		JOIN job_sources s ON s.job_id = o.job_id AND s.source = o.source AND s.source_id = o.source_id AND s.company_slug <> o.company_slug
+		WHERE o.company_slug = ? AND s.active = 1 AND s.source <> 'youthall'
+		AND s.company_slug NOT IN (SELECT slug FROM companies WHERE enabled = 1 AND disabled = 0))`, companySlug); err != nil {
+		return res, err
+	}
 
 	listed := listedKeys(jobs)
 	var left []int64
@@ -180,7 +188,7 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 	err := tx.QueryRowContext(ctx, `SELECT j.id, j.canonical_key, j.title, j.user_state, j.field_src FROM job_sources s JOIN jobs j ON j.id = s.job_id
 		WHERE s.source = ?1 AND s.company_slug = ?2 AND s.source_id IN (SELECT value FROM json_each(?3))
 		AND NOT EXISTS (SELECT 1 FROM job_sources o WHERE o.job_id = j.id AND o.rowid <> s.rowid
-			AND NOT (o.source = ?1 AND o.company_slug = ?2 AND o.source_id IN (SELECT value FROM json_each(?3)))
+			AND NOT (o.source = ?1 AND o.source_id IN (SELECT value FROM json_each(?3)))
 			AND (o.active = 1 OR o.last_seen_at >= s.last_seen_at))
 		AND NOT EXISTS (SELECT 1 FROM jobs k WHERE k.canonical_key = ?4)
 		ORDER BY j.user_state = 'hidden', j.user_state = 'new', j.id LIMIT 1`,

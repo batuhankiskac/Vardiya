@@ -312,6 +312,10 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	}
 	// The filter chooses new jobs. One the user works on is still on the board:
 	// leaving it out would call it closed.
+	keySlug, err := c.store.KeySlug(ctx, co)
+	if err != nil {
+		return len(res.Jobs), 0, err
+	}
 	tracked, err := c.store.TrackedSourceIDs(ctx, co.ATS, co.Slug)
 	if err != nil {
 		return 0, 0, err
@@ -325,6 +329,9 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 			continue
 		}
 		j := Normalize(co, r)
+		if keySlug != co.Slug && !co.ATS.IsFeed() {
+			j.CanonicalKey = CanonicalKey(keySlug, j.Title, j.City)
+		}
 		if !tracked[r.SourceID] && len(co.Countries) > 0 && !inCountries(co.Countries, j) {
 			continue
 		}
@@ -349,7 +356,7 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	}
 	// Jobs a feed brought before this company had a board of its own carry the
 	// employer's name; the board must find them, not add them again as new.
-	if name, slug := textnorm.Key(co.Name), textnorm.Key(co.Slug); name != "" && name != slug {
+	if name, slug := textnorm.Key(co.Name), textnorm.Key(keySlug); name != "" && name != slug {
 		if err := c.store.RenameEmployerKeys(ctx, name, slug); err != nil {
 			return len(res.Jobs), 0, err
 		}
@@ -413,8 +420,12 @@ func (c *Collector) alignEmployerKeys(ctx context.Context, jobs []model.Job) []m
 		if co.ATS.IsFeed() {
 			continue
 		}
-		slugs[compact(co.Name)] = co.Slug
-		slugs[compact(co.Slug)] = co.Slug
+		slug, err := c.store.KeySlug(ctx, co)
+		if err != nil {
+			return jobs
+		}
+		slugs[compact(co.Name)] = slug
+		slugs[compact(co.Slug)] = slug
 	}
 	for i := range jobs {
 		if slug, ok := slugs[compact(jobs[i].Company)]; ok {

@@ -48,7 +48,9 @@ export function whenLabel(iso: string): string {
   if (diff === 0) return `${t("tracker.when.today")}${time}`;
   if (diff === 1) return `${t("tracker.when.tomorrow")}${time}`;
   if (diff === -1) return `${t("tracker.when.yesterday")}${time}`;
-  const date = fmtDate(d, { day: "numeric", month: "short" });
+  // "3 Jan" reads as the nearest one: a day far from it names its year.
+  const far = Math.abs(diff) > 180 || (Math.abs(diff) > 60 && d.getFullYear() !== new Date().getFullYear());
+  const date = fmtDate(d, { day: "numeric", month: "short", ...(far ? { year: "numeric" as const } : {}) });
   return `${date}${time}`;
 }
 

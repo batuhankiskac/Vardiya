@@ -66,14 +66,15 @@ type Letter struct {
 	Note    string   `json:"note"` // the user's motivation note
 	// WrittenFrom is the note the text was written from, when the user changed it since.
 	WrittenFrom string `json:"writtenFrom,omitempty"`
+	NoteChanged bool   `json:"noteChanged,omitempty"` // WrittenFrom counts, also when it is empty
 	// ProfileVersion is the profile it was written from; "" = that of the package.
 	ProfileVersion string `json:"profileVersion"`
 }
 
 // setNote changes the note. The text still rests on the one before.
 func (l *Letter) setNote(note string) {
-	if l.WrittenFrom == "" && note != l.Note {
-		l.WrittenFrom = l.Note
+	if !l.NoteChanged && l.WrittenFrom == "" && note != l.Note {
+		l.WrittenFrom, l.NoteChanged = l.Note, true
 	}
 	l.Note = note
 }

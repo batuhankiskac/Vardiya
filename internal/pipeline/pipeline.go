@@ -57,6 +57,7 @@ type Pipeline struct {
 	// keeps an item from being queued between the two halves of a Cancel.
 	running    map[int64]context.CancelFunc
 	stops      int
+	batch      int  // counts what the user or the toggle queued
 	stopped    bool // the last batch was cut short
 	queueing   sync.Mutex
 	publishing sync.Mutex
@@ -140,6 +141,7 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 	defer cancel()
 	p.mu.Lock()
 	p.running[it.ID] = cancel
+	batch := p.batch
 	p.mu.Unlock()
 	defer func() {
 		p.mu.Lock()
@@ -177,7 +179,7 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 				if code := providerFault(err); code != 0 {
 					p.settle(ctx, func() error { return p.Store.SetExtractionProviderFailed(bg, pl.JobID, err.Error(), code) })
 					if code == store.ProviderRejected {
-						p.dropWaiting(bg)
+						p.dropWaiting(bg, batch)
 					}
 				} else {
 					p.settle(ctx, func() error { return p.Store.SetExtractionStatus(bg, pl.JobID, model.ExtractionFailed, err.Error()) })
@@ -332,6 +334,9 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 	}
 	n := 0
 	p.mu.Lock()
+	if priority != store.PriorityAutopilot {
+		p.batch++
+	}
 	stops := p.stops
 	p.mu.Unlock()
 	add := func(id int64) (more bool, err error) {
@@ -396,14 +401,24 @@ func (p *Pipeline) Cancel(ctx context.Context) error {
 
 // dropWaiting ends the batch after the provider refused a call: a refused key or an empty
 // balance is the same for the rest, which goes back to the status it had. The autopilot
-// has a budget and pauses of its own.
-func (p *Pipeline) dropWaiting(ctx context.Context) {
+// has a budget and pauses of its own. When more was queued since the refused call began the
+// user may have stored another key: then the rest has to find out for itself.
+func (p *Pipeline) dropWaiting(ctx context.Context, batch int) {
 	p.queueing.Lock()
 	defer p.queueing.Unlock()
 	p.mu.Lock()
+	if p.batch != batch {
+		p.mu.Unlock()
+		return
+	}
 	p.stops++ // the list may still be on its way into the queue
 	p.mu.Unlock()
-	err := p.Store.DropWaiting(ctx, store.KindExtract, store.PriorityAutopilot)
+	n, err := p.Store.DropWaiting(ctx, store.KindExtract, store.PriorityAutopilot, store.PriorityUserSingle)
+	if n > 0 {
+		p.mu.Lock()
+		p.stopped = true
+		p.mu.Unlock()
+	}
 	if err == nil {
 		_, err = p.Store.ReleaseQueuedJobs(ctx)
 	}

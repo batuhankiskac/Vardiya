@@ -103,6 +103,9 @@ func (s *Store) CreateSavedSearch(ctx context.Context, name string, f model.JobF
 		return model.SavedSearch{}, err
 	}
 	id, _ := res.LastInsertId()
+	if err := s.MarkSavedSearchViewed(ctx, id); err != nil {
+		return model.SavedSearch{}, err
+	}
 	return s.SavedSearch(ctx, id)
 }
 
@@ -134,7 +137,7 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 		return nil, err
 	}
 	defer tx.Rollback()
-	q := `SELECT id, name, filter, created_at, last_viewed_at, last_viewed_id FROM saved_searches`
+	q := `SELECT id, name, filter, created_at, last_viewed_at, last_viewed_id, viewed_ids FROM saved_searches`
 	var args []any
 	if onlyID != 0 {
 		q += ` WHERE id = ?`
@@ -146,11 +149,13 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 	}
 	out := []model.SavedSearch{}
 	var viewedID []int64
+	var viewedIDs []string
 	for rows.Next() {
 		var ss model.SavedSearch
 		var raw string
 		var last int64
-		if err := rows.Scan(&ss.ID, &ss.Name, &raw, &ss.CreatedAt, &ss.LastViewedAt, &last); err != nil {
+		var ids string
+		if err := rows.Scan(&ss.ID, &ss.Name, &raw, &ss.CreatedAt, &ss.LastViewedAt, &last, &ids); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -160,7 +165,7 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 		}
 		ss.Filter = NormalizeFilter(ss.Filter)
 		out = append(out, ss)
-		viewedID = append(viewedID, last)
+		viewedID, viewedIDs = append(viewedID, last), append(viewedIDs, ids)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -172,6 +177,13 @@ func (s *Store) savedSearches(ctx context.Context, onlyID int64) ([]model.SavedS
 		where, wargs := buildWhere(s.withHome(out[i].Filter), dimNone)
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where, wargs...).Scan(&out[i].Total); err != nil {
 			return nil, err
+		}
+		if viewedIDs[i] != "" {
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where+` AND j.id NOT IN (SELECT value FROM json_each(?))`,
+				append(wargs, viewedIDs[i])...).Scan(&out[i].New); err != nil {
+				return nil, err
+			}
+			continue
 		}
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs j WHERE `+where+` AND CASE WHEN ? >= 0 THEN j.id > ? ELSE j.first_seen_at > ? END`,
 			append(wargs, viewedID[i], viewedID[i], out[i].LastViewedAt)...).Scan(&out[i].New); err != nil {
@@ -200,13 +212,28 @@ func (s *Store) UpdateSavedSearchFilter(ctx context.Context, id int64, f model.J
 	if err != nil {
 		return err
 	}
-	return s.execOne(ctx, `UPDATE saved_searches SET filter = ?, last_viewed_at = ?, last_viewed_id = (SELECT COALESCE(MAX(id), 0) FROM jobs) WHERE id = ?`,
-		string(b), model.FormatTime(time.Now()), id)
+	if err := s.execOne(ctx, `UPDATE saved_searches SET filter = ? WHERE id = ?`, string(b), id); err != nil {
+		return err
+	}
+	return s.MarkSavedSearchViewed(ctx, id)
 }
 
-// MarkSavedSearchViewed resets the "new" badge of a saved search.
+// MarkSavedSearchViewed resets the "new" badge of a saved search. A view with a lowest
+// score also keeps which jobs were in it: one that was collected before gets its score,
+// and enters the view, later.
 func (s *Store) MarkSavedSearchViewed(ctx context.Context, id int64) error {
-	return s.execOne(ctx, `UPDATE saved_searches SET last_viewed_at = ?, last_viewed_id = (SELECT COALESCE(MAX(id), 0) FROM jobs) WHERE id = ?`, model.FormatTime(time.Now()), id)
+	var raw string
+	if err := s.db.QueryRowContext(ctx, `SELECT filter FROM saved_searches WHERE id = ?`, id).Scan(&raw); err != nil {
+		return err
+	}
+	ids, args := `''`, []any{model.FormatTime(time.Now())}
+	var f model.JobFilter
+	if json.Unmarshal([]byte(raw), &f) == nil && f.MinScore > 0 {
+		where, wargs := buildWhere(s.withHome(NormalizeFilter(f)), dimNone)
+		ids = `(SELECT json_group_array(j.id) FROM jobs j WHERE ` + where + `)`
+		args = append(args, wargs...)
+	}
+	return s.execOne(ctx, `UPDATE saved_searches SET last_viewed_at = ?, last_viewed_id = (SELECT COALESCE(MAX(id), 0) FROM jobs), viewed_ids = `+ids+` WHERE id = ?`, append(args, id)...)
 }
 
 // DeleteSavedSearch removes a saved search.
@@ -228,7 +255,7 @@ func (s *Store) execOne(ctx context.Context, q string, args ...any) error {
 
 // markSavedSearchViewedAt is the test hook for deterministic timestamps.
 func (s *Store) markSavedSearchViewedAt(ctx context.Context, id int64, at string) error {
-	return s.execOne(ctx, `UPDATE saved_searches SET last_viewed_at = ?, last_viewed_id = -1 WHERE id = ?`, at, id)
+	return s.execOne(ctx, `UPDATE saved_searches SET last_viewed_at = ?, last_viewed_id = -1, viewed_ids = '' WHERE id = ?`, at, id)
 }
 
 // KnownSchemaVersion is the highest migration this build knows. Backups from

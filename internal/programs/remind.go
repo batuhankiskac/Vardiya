@@ -91,7 +91,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 		open, cl := parseDate(w.Open, now.Location()), parseDate(w.Close, now.Location())
 		coming, opens, seen := w, open, SeenOpen(it.Program, it.Tracking, now)
 		if f := FollowingWindow(it.Program, w, now); f.Open != "" {
-			coming, opens, seen = f, parseDate(f.Open, now.Location()), false // seen open is the one before
+			coming, opens, seen = f, parseDate(f.Open, now.Location()), FollowingSeen(w, f, it.Tracking, now)
 		}
 		lead := it.Tracking.LeadDays
 		if lead <= 0 {

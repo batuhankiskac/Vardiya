@@ -236,6 +236,11 @@ export interface Letter {
     "writtenFrom"?: string;
 
     /**
+     * WrittenFrom counts, also when it is empty
+     */
+    "noteChanged"?: boolean;
+
+    /**
      * ProfileVersion is the profile it was written from; "" = that of the package.
      */
     "profileVersion": string;

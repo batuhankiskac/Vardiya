@@ -124,6 +124,16 @@ func FollowingWindow(p Program, w Window, now time.Time) Window {
 	return Window{}
 }
 
+// FollowingSeen reports whether a live check saw the season of f, the FollowingWindow of w,
+// open early. A page open since w began says nothing about it.
+func FollowingSeen(w, f Window, t Tracking, now time.Time) bool {
+	from := parseDate(f.Open, now.Location()).AddDate(0, 0, -60)
+	if o := parseDate(w.Open, now.Location()).AddDate(0, 0, 14); o.After(from) {
+		from = o
+	}
+	return openedSince(t, from)
+}
+
 // State places today relative to a window.
 type State string
 

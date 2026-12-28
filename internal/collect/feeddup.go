@@ -47,8 +47,12 @@ func MergeFeedDuplicates(ctx context.Context, st *store.Store, now time.Time) (i
 		if co.ATS.IsFeed() {
 			continue
 		}
-		slugs[compact(co.Name)] = co.Slug
-		slugs[compact(co.Slug)] = co.Slug
+		slug, err := st.KeySlug(ctx, co)
+		if err != nil {
+			return 0, err
+		}
+		slugs[compact(co.Name)] = slug
+		slugs[compact(co.Slug)] = slug
 	}
 	rows, err := st.DB().QueryContext(ctx, `SELECT id, source, company, title, city, canonical_key FROM jobs
 		WHERE id NOT IN (SELECT job_id FROM job_merges)`)

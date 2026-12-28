@@ -381,10 +381,14 @@ func (s *Store) StopItems(ctx context.Context, kind string, keep int) (ids []int
 	return ids, rows.Err()
 }
 
-// DropWaiting removes the items of a kind that nobody has begun, except those of the priority keep.
-func (s *Store) DropWaiting(ctx context.Context, kind string, keep int) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM job_queue WHERE state = 'pending' AND kind = ? AND priority <> ?`, kind, keep)
-	return err
+// DropWaiting removes the items of a kind that nobody has begun, except those of the two
+// priorities, and says how many.
+func (s *Store) DropWaiting(ctx context.Context, kind string, keep, keep2 int) (int64, error) {
+	r, err := s.db.ExecContext(ctx, `DELETE FROM job_queue WHERE state = 'pending' AND kind = ? AND priority NOT IN (?, ?)`, kind, keep, keep2)
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
 }
 
 // DropPending removes the items of a kind and priority that nobody has begun, and returns
