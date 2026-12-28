@@ -42,7 +42,7 @@ export function useConfirmedRun<C>(filter: model.JobFilter) {
   }, []);
 
   const askCount = useCallback(
-    (count: () => Promise<number>, onCount: (n: number) => void) => {
+    <N,>(count: () => Promise<N>, onCount: (n: N) => void) => {
       setBusy(true);
       const asked = filterRef.current;
       count()

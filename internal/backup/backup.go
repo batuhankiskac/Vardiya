@@ -6,6 +6,7 @@
 //     file plus -wal/-shm, which could be torn)
 //   - profile.yaml     the master profile, when present
 //   - profile.active   the active variant pointer, when valid
+//   - profile.ids      the IDs of deleted profile entries, when present
 //   - profiles/*.yaml  named profile variants, when present
 //   - sources/*.yaml   the user's declarative source files, when present
 //   - applications/**  generated application files, when present
@@ -52,6 +53,7 @@ const (
 	dbName          = "vardiya.db"
 	profileName     = profile.FileName
 	pointerName     = profile.PointerFileName
+	idsName         = profile.RetiredFileName
 	profilesDir     = profile.VariantsDirName
 	sourcesDir      = "sources"
 	appsDir         = "applications"
@@ -140,6 +142,11 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 			if err := addFile(zw, pointerName, p); err != nil {
 				return fail(err)
 			}
+		}
+	}
+	if p := filepath.Join(dataDir, idsName); isRegular(p) {
+		if err := addFile(zw, idsName, p); err != nil {
+			return fail(err)
 		}
 	}
 	variantsRoot := filepath.Join(dataDir, profilesDir)
@@ -294,7 +301,7 @@ func safeName(name string) bool {
 		return false
 	}
 	switch name {
-	case manifestName, dbName, profileName, pointerName:
+	case manifestName, dbName, profileName, pointerName, idsName:
 		return true
 	}
 	if strings.HasPrefix(name, appsDir+"/") {
@@ -619,6 +626,11 @@ func ApplyPending(dataDir string) (string, error) {
 	}
 	if p := filepath.Join(pending, pointerName); isRegular(p) {
 		if err := fsx.Rename(p, filepath.Join(dataDir, pointerName)); err != nil {
+			return "", err
+		}
+	}
+	if p := filepath.Join(pending, idsName); isRegular(p) {
+		if err := (profile.File{Path: filepath.Join(dataDir, profileName)}).RestoreRetired(p); err != nil {
 			return "", err
 		}
 	}

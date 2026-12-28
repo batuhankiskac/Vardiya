@@ -27,7 +27,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   const [addOpen, setAddOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   // The shared count → confirm → run flow: filter guard, busy flag, message line.
-  const { confirm, setConfirm, busy, msg, report, askCount, track } = useConfirmedRun<number>(filter);
+  const { confirm, setConfirm, busy, msg, report, askCount, track } = useConfirmedRun<number[]>(filter);
 
   const extractSelected = () => {
     if (selectedId == null) return;
@@ -41,9 +41,9 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
 
   const askFiltered = () =>
     askCount(
-      () => PipelineService.CountExtractable(filter, false),
+      () => PipelineService.Extractable(filter, false).then((ids) => ids ?? []),
       (n) => {
-        if (n === 0) report(t("inbox.extract.allDone"));
+        if (n.length === 0) report(t("inbox.extract.allDone"));
         else setConfirm(n);
       },
     );
@@ -54,9 +54,10 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
   useCommand("email-import", () => setEmailOpen(true));
 
   const doFiltered = () => {
+    const asked = confirm ?? [];
     setConfirm(null);
     track(() =>
-      PipelineService.ExtractFiltered(filter, false).then((n) => {
+      PipelineService.ExtractFiltered(filter, false, asked).then((n) => {
         report(t("inbox.extract.queuedN", { count: n }));
         onQueued();
       }),
@@ -93,7 +94,7 @@ export function ExtractBar({ filter, selectedId, onQueued, onAdded }: Props) {
       </span>
       {confirm !== null && (
         <div className="order-2 mt-1 flex basis-full flex-wrap items-center gap-2 rounded-sm border-l-2 border-lacivert bg-accent-soft px-2 py-1.5 text-[13px]">
-          <span>{t("inbox.extract.confirm", { count: confirm })}</span>
+          <span>{t("inbox.extract.confirm", { count: confirm.length })}</span>
           <Button size="sm" variant="primary" onClick={doFiltered}>
             {t("inbox.extract.confirmYes")}
           </Button>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, FileUp, Languages, Loader2, Plus, RotateCcw, Save, Trash2, Wand2 } from "lucide-react";
 import { confirmAction } from "../../lib/confirm";
 import { ProfileService, profile, type ProfileDoc, type SaveResult, type YAMLCheck } from "../../lib/api";
@@ -548,36 +548,36 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
           </ScrollArea>
         </div>
       </div>
-      <TranslateDialog
-        key={`translate-${activeSlug}`}
-        open={translateOpen}
-        onClose={() => setTranslateOpen(false)}
-        onApplied={(res) => {
-          adopt(res.doc);
-          setMsg(t("profile.page.translated"));
-        }}
-      />
-      <StrengthenDialog
-        key={activeSlug}
-        open={strengthenOpen}
-        onOpenSettings={onOpenSettings}
-        onClose={() => setStrengthenOpen(false)}
-        onApplied={(res) => {
-          adopt(res.doc);
-          setMsg(t("profile.page.strengthened"));
-        }}
-      />
-      {/* One for each variant: a CV read for one is still there after a look at another. */}
+      {/* One of each for each variant: what was read, typed or proposed for one is still there
+          after a look at another, and is never applied to that one. */}
       {(variants.length ? variants.map((v) => v.slug) : [""]).map((slug) => (
-        <ImportDialog
-          key={`import-${slug}`}
-          open={importOpen && slug === activeSlug}
-          onClose={() => setImportOpen(false)}
-          onApplied={(res) => {
-            adopt(res.doc);
-            setMsg(t("profile.page.imported"));
-          }}
-        />
+        <Fragment key={slug}>
+          <TranslateDialog
+            open={translateOpen && slug === activeSlug}
+            onClose={() => setTranslateOpen(false)}
+            onApplied={(res) => {
+              adopt(res.doc);
+              setMsg(t("profile.page.translated"));
+            }}
+          />
+          <StrengthenDialog
+            open={strengthenOpen && slug === activeSlug}
+            onOpenSettings={onOpenSettings}
+            onClose={() => setStrengthenOpen(false)}
+            onApplied={(res) => {
+              adopt(res.doc);
+              setMsg(t("profile.page.strengthened"));
+            }}
+          />
+          <ImportDialog
+            open={importOpen && slug === activeSlug}
+            onClose={() => setImportOpen(false)}
+            onApplied={(res) => {
+              adopt(res.doc);
+              setMsg(t("profile.page.imported"));
+            }}
+          />
+        </Fragment>
       ))}
       <Dialog open={variantDialog} onClose={() => !variantBusy && setVariantDialog(false)} title={t("profile.page.variantDialog")} className="w-[440px]">
         <div className="space-y-3">

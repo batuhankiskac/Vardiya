@@ -12,6 +12,8 @@ interface Props {
   row: model.SourceStatus;
   running: boolean;
   fetching: boolean; // this very source is being fetched right now
+  /** The switch as last set, also while it is being saved. */
+  on: boolean;
   onToggle: (enabled: boolean) => void;
   onFetch: () => void;
   onConfig: () => void;
@@ -19,7 +21,7 @@ interface Props {
 }
 
 /** One source line of the Sources table; a failed fetch expands to its full error text. */
-export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConfig, onRemove }: Props) {
+export function SourceRow({ row: r, on, running, fetching, onToggle, onFetch, onConfig, onRemove }: Props) {
   const t = useT();
   const locale = useLocale();
   const [open, setOpen] = useState(false);
@@ -33,7 +35,7 @@ export function SourceRow({ row: r, running, fetching, onToggle, onFetch, onConf
         <td className="w-8 pr-0 pl-6">
           <input
             type="checkbox"
-            checked={!off}
+            checked={on}
             onChange={(e) => onToggle(e.target.checked)}
             title={off ? t("sources.row.offTitle") : t("sources.row.onTitle")}
             aria-label={t("sources.row.toggle", { name: c.name })}

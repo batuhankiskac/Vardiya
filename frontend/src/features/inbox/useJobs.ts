@@ -119,6 +119,8 @@ export function useJobs(filter: model.JobFilter, selectedId: number | null = nul
 
   const latestReload = useRef(reload);
   latestReload.current = reload;
+  // A save that ends late calls the one of the render it began in, whose filter is over.
+  const reloadNow = useCallback(() => latestReload.current(), []);
   const loadingRef = useRef(loading);
   loadingRef.current = loading;
   const patch = useCallback((id: number, change: Partial<model.JobSummary> | null) => {
@@ -142,5 +144,5 @@ export function useJobs(filter: model.JobFilter, selectedId: number | null = nul
       .catch(() => {});
   }, [filter, listReq, countReq]);
 
-  return { items, itemsFilter, total, facets, loading, error, loadMore, reload, patch, recount };
+  return { items, itemsFilter, total, facets, loading, error, loadMore, reload: reloadNow, patch, recount };
 }

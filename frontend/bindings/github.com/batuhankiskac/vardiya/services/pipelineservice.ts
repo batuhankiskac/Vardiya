@@ -39,18 +39,11 @@ export function Cancel(): $CancellablePromise<void> {
 }
 
 /**
- * CountExtractable says how many jobs of the filter an "Ayrıştır" would queue
- * (for the confirmation text), capped at contract.MaxJobBatch.
+ * ExtractFiltered queues extraction for those of the asked jobs that still match the inbox
+ * filter. The user confirmed their number: what a fetch brought since is not sent.
  */
-export function CountExtractable(filter: model$0.JobFilter, force: boolean): $CancellablePromise<number> {
-    return $Call.ByID(2740149582, filter, force);
-}
-
-/**
- * ExtractFiltered queues extraction for every job matching the inbox filter.
- */
-export function ExtractFiltered(filter: model$0.JobFilter, force: boolean): $CancellablePromise<number> {
-    return $Call.ByID(423916896, filter, force);
+export function ExtractFiltered(filter: model$0.JobFilter, force: boolean, asked: number[] | null): $CancellablePromise<number> {
+    return $Call.ByID(423916896, filter, force, asked);
 }
 
 /**
@@ -70,6 +63,14 @@ export function ExtractJobs(ids: number[] | null, force: boolean): $CancellableP
  */
 export function ExtractNewSince(since: string): $CancellablePromise<void> {
     return $Call.ByID(2579525127, since);
+}
+
+/**
+ * Extractable returns the jobs of the filter an "Ayrıştır" would queue (for the
+ * confirmation text, and to be handed to ExtractFiltered), at most contract.MaxJobBatch.
+ */
+export function Extractable(filter: model$0.JobFilter, force: boolean): $CancellablePromise<number[] | null> {
+    return $Call.ByID(1310374715, filter, force);
 }
 
 /**

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -45,16 +46,24 @@ func (s *PipelineService) ExtractJobs(ctx context.Context, ids []int64, force bo
 	return s.pipe.EnqueueExtraction(ctx, ids, force, store.PriorityUserBatch)
 }
 
-// ExtractFiltered queues extraction for every job matching the inbox filter.
-func (s *PipelineService) ExtractFiltered(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
-	return s.pipe.EnqueueFiltered(ctx, expandLegacyRoles(filter), force, contract.MaxJobBatch)
+// ExtractFiltered queues extraction for those of the asked jobs that still match the inbox
+// filter. The user confirmed their number: what a fetch brought since is not sent.
+func (s *PipelineService) ExtractFiltered(ctx context.Context, filter model.JobFilter, force bool, asked []int64) (int, error) {
+	if len(asked) > contract.MaxJobBatch {
+		return 0, i18n.NewError("svc.atMost2000JobsCan")
+	}
+	ids, err := s.pipe.Store.ExtractionTargets(ctx, expandLegacyRoles(filter), force, 0)
+	if err != nil {
+		return 0, err
+	}
+	ids = slices.DeleteFunc(ids, func(id int64) bool { return !slices.Contains(asked, id) })
+	return s.pipe.EnqueueExtraction(ctx, ids, force, store.PriorityBackground)
 }
 
-// CountExtractable says how many jobs of the filter an "Ayrıştır" would queue
-// (for the confirmation text), capped at contract.MaxJobBatch.
-func (s *PipelineService) CountExtractable(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
-	ids, err := s.pipe.Store.ExtractionTargets(ctx, expandLegacyRoles(filter), force, contract.MaxJobBatch)
-	return len(ids), err
+// Extractable returns the jobs of the filter an "Ayrıştır" would queue (for the
+// confirmation text, and to be handed to ExtractFiltered), at most contract.MaxJobBatch.
+func (s *PipelineService) Extractable(ctx context.Context, filter model.JobFilter, force bool) ([]int64, error) {
+	return s.pipe.Store.ExtractionTargets(ctx, expandLegacyRoles(filter), force, contract.MaxJobBatch)
 }
 
 // Cancel stops the extraction that waits or runs, except the autopilot's.

@@ -780,7 +780,7 @@ var (
 // reFromEnding: "40.000 TL'den 50.000 TL'ye kadar".
 var reFromEnding = regexp.MustCompile(`['’]?\s?([dt][ae]n)\b`)
 
-var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "and": true, "ve": true}
+var joinWords = map[string]bool{"": true, "ile": true, "ila": true, "to": true, "bis": true, "and": true, "ve": true}
 
 // isRangeJoin reports whether the text between two numbers only joins a
 // range ("-", "–", "ile", "to", "TL -", "€ –").

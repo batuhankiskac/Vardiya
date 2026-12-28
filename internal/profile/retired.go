@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -168,6 +169,21 @@ func (f File) writeRetired(ids map[string]string) error {
 		return err
 	}
 	return writeAtomic(f.retiredPath(), b)
+}
+
+// RestoreRetired adds the IDs of a backup's profile.ids, the restored packages cite them.
+func (f File) RestoreRetired(from string) error {
+	b, err := fsx.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	var old map[string]string
+	if json.Unmarshal(b, &old) != nil || len(old) == 0 {
+		return nil
+	}
+	ids := f.readRetired()
+	maps.Copy(ids, old)
+	return f.writeRetired(ids)
 }
 
 // Parse is Parse for a text that is to replace the active profile.

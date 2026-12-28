@@ -597,6 +597,11 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 			return err
 		}
 	}
+	// The marks MergeJobs gave the other job: nobody was reminded of that posting.
+	if _, err := tx.ExecContext(ctx, `DELETE FROM notified WHERE (key, at) IN (SELECT 'remind:deadline:' || ?2 || substr(key, length('remind:deadline:' || ?1) + 1), at
+		FROM notified WHERE substr(key, 1, length('remind:deadline:' || ?1 || ':')) = 'remind:deadline:' || ?1 || ':')`, id, kept); err != nil {
+		return err
+	}
 	// The copy may have been the only posting that kept the other job open, and
 	// its own posting may be gone since.
 	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+` WHERE id IN (?, ?) AND EXISTS (SELECT 1 FROM job_sources s WHERE s.job_id = jobs.id) `+noActivePosting, kept, id); err != nil {

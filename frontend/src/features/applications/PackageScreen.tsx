@@ -56,6 +56,9 @@ function useApplyProgress(jobId: number): [ApplyProgressData | null, () => void]
   return [p, useCallback(() => setP(null), [])];
 }
 
+/** A package was stored for another job than it was asked for: that one took the first in. */
+const WRITTEN = "vardiya:package-written";
+
 /** Generations and rewrites in progress by job ID. They take minutes and cost money, so leaving the screen must not lose them. */
 const generating = new Map<number, { promise: Promise<apply.View | null>; part: Section | "all" }>();
 
@@ -143,6 +146,14 @@ export function PackageScreen({ jobId, active, onBack, onMoved, onOpenProfile, o
     }
     wasActive.current = active;
   }, [active, jobId, adopt]);
+  useEffect(() => {
+    const onWritten = (e: Event) => {
+      if ((e as CustomEvent).detail !== jobId || generating.has(jobId) || pendingSaves.current.size > 0) return;
+      ApplyService.Get(jobId).then(adopt).catch(() => {});
+    };
+    window.addEventListener(WRITTEN, onWritten);
+    return () => window.removeEventListener(WRITTEN, onWritten);
+  }, [jobId, adopt]);
   // The tracker, an answer in the mailbox and "Applied" here all move the job.
   useEffect(() => {
     let alive = true;
@@ -187,6 +198,7 @@ export function PackageScreen({ jobId, active, onBack, onMoved, onOpenProfile, o
   /** Runs a model call that must survive leaving the screen. */
   const track = (call: Promise<apply.View | null>, part: Section | "all") => {
     const promise = Promise.resolve(call).finally(() => generating.delete(jobId));
+    promise.then((v) => v && v.jobId !== jobId && window.dispatchEvent(new CustomEvent(WRITTEN, { detail: v.jobId })), () => {});
     promise.catch((e) => gone.current && toast(title + ": " + errText(e), "error"));
     generating.set(jobId, { promise, part });
     run(promise, part);

@@ -11,6 +11,7 @@ import { useT } from "../../i18n";
 import { errText } from "../../lib/errors";
 import { cn } from "../../lib/cn";
 import { useLatestRequest } from "../../lib/useLatestRequest";
+import { useSwitches } from "../../lib/useQueue";
 import { useDebouncedSave } from "../../lib/useDebouncedSave";
 import { ConfirmButton, Flags } from "./shared";
 
@@ -104,13 +105,14 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
     });
   const remove = (i: number) => setDraft((d) => d.filter((_, k) => k !== i));
   const addable = (view.addable ?? []).filter((a) => !draft.some((d) => d.factId === a.factId));
+  const items = useSwitches((id, on) =>
+    ApplyService.SetItem(jobId, id, on).then((v) => {
+      if (v) onView(v);
+      refreshPreview();
+    }),
+  );
   const setItem = (id: string, on: boolean) =>
-    ApplyService.SetItem(jobId, id, on)
-      .then((v) => {
-        if (v) onView(v);
-        refreshPreview();
-      })
-      .catch((err) => setError(errText(err)));
+    items.change(id, on).catch((err) => setError(errText(err)));
   const anyEdited = !!view.selection?.edited || (view.bulletViews ?? []).some((b) => b.edited) || dirty;
 
   return (
@@ -213,7 +215,7 @@ export function CvTab({ jobId, view, onView, onRegenerate, busy, visit, pending 
             <fieldset className="space-y-1 pt-1">
               <legend className="mb-1 text-[12px] font-semibold text-muted">{t("applications.cv.items")}</legend>
               {(view.items ?? []).map((it) => (
-                <Checkbox key={it.id} checked={it.on} disabled={busy} onChange={(on) => setItem(it.id, on)} label={it.name} />
+                <Checkbox key={it.id} checked={items.want[it.id] ?? it.on} disabled={busy} onChange={(on) => setItem(it.id, on)} label={it.name} />
               ))}
             </fieldset>
           )}

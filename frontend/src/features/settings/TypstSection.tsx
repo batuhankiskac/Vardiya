@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { TypstInstall } from "../../components/TypstInstall";
 import { errText } from "../../lib/errors";
+import { useStoredValue } from "../../lib/useQueue";
 import { useLocale, useT, whenLocaleSaved } from "../../i18n";
 
 /** Typst (CV rendering) and the optional faithfulness check of application packages. */
@@ -15,10 +16,17 @@ export function TypstSection() {
   const [path, setPath] = useState("");
   const [msg, setMsg] = useState("");
 
+  const { value: entailment, change, loaded } = useStoredValue<boolean>(
+    true,
+    (on: boolean) => ApplyService.SetEntailment(on),
+    (e) => setMsg(errText(e)),
+  );
+
   const load = () =>
     ApplyService.Status().then((s) => {
       setSt(s);
       setPath(s.customPath);
+      loaded(s.entailment);
     });
   useEffect(() => {
     load().catch((e) => setMsg(errText(e)));
@@ -65,10 +73,8 @@ export function TypstSection() {
         <input
           type="checkbox"
           className="mt-0.5"
-          checked={st?.entailment ?? true}
-          onChange={(e) => {
-            ApplyService.SetEntailment(e.target.checked).then(() => ApplyService.Status()).then(setSt).catch((er) => setMsg(errText(er)));
-          }}
+          checked={entailment}
+          onChange={(e) => change(e.target.checked)}
         />
         <span>
           {t("settings.typst.entailment")}

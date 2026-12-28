@@ -299,9 +299,11 @@ func (p *Pipeline) usedAddress(ctx context.Context, pageURL string) (string, err
 	return pageURL, nil
 }
 
+func isNumber(s string) bool { return strings.Trim(s, "0123456789") == "" }
+
 // samePage reports two addresses of one page. Unlike pageKey, which goes with the title, it
-// must not take two postings for one: "refid" may be the number of the posting, when nothing
-// else in the address is one.
+// must not take two postings for one: "refid" may be the number of the posting. Another
+// number beside it may be that of the menu; a "refid" of letters names a visit then.
 func samePage(a, b string) bool {
 	read := func(s string) (page string, params []string, ref string) {
 		u, err := url.Parse(s)
@@ -328,7 +330,10 @@ func samePage(a, b string) bool {
 	if pa != pb || !slices.Equal(qa, qb) {
 		return false
 	}
-	return ra == rb || ra == "" || rb == "" || strings.ContainsAny(pa[strings.IndexAny(pa+"/", "/"):]+strings.Join(qa, ""), "0123456789")
+	if ra == rb || ra == "" || rb == "" {
+		return true
+	}
+	return !(isNumber(ra) && isNumber(rb)) && strings.ContainsAny(pa[strings.IndexAny(pa+"/", "/"):]+strings.Join(qa, ""), "0123456789")
 }
 
 // collectedJob finds the open job a source has already brought from this page

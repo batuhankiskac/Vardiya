@@ -37,8 +37,11 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
   // A date the user has half chosen stays when the stored one changes behind it.
   // So does one on its way to the store: value is still an older one.
   useEffect(() => {
-    if (waiting.current === null && sending.current === 0) setParts((p) => ([p.y, p.m, p.d].filter(Boolean).length % 3 ? p : parse(value)));
+    if (waiting.current === null && sending.current === 0) follow(value);
+    else missed.current = true;
   }, [value]);
+  const follow = (v: string) => setParts((p) => ([p.y, p.m, p.d].filter(Boolean).length % 3 ? p : parse(v)));
+  const missed = useRef(false);
   const waiting = useRef<string | null>(null);
   const sending = useRef(0);
   const timer = useRef(0);
@@ -51,7 +54,16 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
     if (v === null) return;
     sending.current++;
     void queue(() => onChange(v)).then((ok) => {
-      if (--sending.current === 0 && !ok && waiting.current === null) setParts(parse(stored.current));
+      const over = () => {
+        if (--sending.current > 0 || waiting.current !== null) return;
+        if (!ok) setParts(parse(stored.current));
+        else if (missed.current) follow(stored.current);
+        missed.current = false;
+      };
+      // The job is read again after a save: the answer to the one before may still come,
+      // and the next part chosen would be stored with the old others.
+      if (ok) window.setTimeout(over, 500);
+      else over();
     });
   };
   const stored = useRef(value);
@@ -79,6 +91,11 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
     setParts(next);
     if (next.y && next.m && next.d) choose(`${next.y}-${next.m}-${next.d}`);
     else if (!next.y && !next.m && !next.d) choose("");
+    else {
+      // Half chosen: the date passed on the way was not meant.
+      waiting.current = null;
+      window.clearTimeout(timer.current);
+    }
   };
 
   return (

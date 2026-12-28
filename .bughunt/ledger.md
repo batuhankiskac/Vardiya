@@ -1158,6 +1158,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 81 | review of the round-80 diff; page intake, packages during provider changes, backup, CV PDF, profile IDs, autopilot card | 10 | 10 | 0 | 0 (1 medium-high, 3 medium, 2 medium-low, 1 low-medium, 3 low) | 2 reviewers |
 | 82 | review of the round-81 diff; quick changes in the browser (tracker, settings, sources), package, profile, extension over HTTP, autopilot at midnight | 13 | 13 | 0 | 0 (1 medium-high, 7 medium, 1 low-medium, 4 low) | 2 reviewers |
 | 83 | review of the round-82 diff; backup under load, inbox fields, package of a merged job, CV import and variants, reminders | 11 | 11 | 0 | 0 (4 medium, 2 low-medium, 5 low) | 2 reviewers |
+| 84 | review of the round-83 diff; restore, inbox extraction, switches, salary texts, profile dialogs | 13 | 13 | 0 | 0 (2 high, 4 medium, 7 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1240,6 +1241,23 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
 
+Round 84, fixed (tests: `zz_bughunt_r84a_test.go`, `zz_bughunt_r84b_test.go`, `round84a.spec.ts`, `round84a2.spec.ts`, `round84b.spec.ts`):
+- R84A-1 (from R83A-1) two "refid" that are both plain numbers are two postings, whatever other number is in the address: the second overwrote an applied job.
+- R84A-2 (from R83A-3) "kabul ettiğiniz ve ... için" is thanks after a "-diğiniz" or before any word of thanks; a request after "-mek için", or with "şimdiden". "Grateful if you accepted" is a request, "will always be grateful for" is not (`thanksOrTask`).
+- R84A-3 a save that ends late reloads the list with the filter of now (`useJobs` `reloadNow`).
+- R84A-4 (from R83B-4) an undone merge takes the copied reminder marks back.
+- R84A-5 (from R83B-5) the exception to the quiet hours goes by the minute.
+- R84A-6 a date passed on the way to "–" is not stored.
+- R84A-7 the package screen of the kept job shows a package written meanwhile for the merged one.
+- R84-8 (found by its own test) two parts of a deadline chosen at once: an older answer put the old month back.
+- R84B-1 `profile.ids` is in the backup; a restore adds it to what is there. Known limit: archives made before do not have it.
+- R84B-2 only the jobs whose number was confirmed are sent (`Extractable`, `ExtractFiltered`).
+- R84B-3 the switches of sources, extension, faithfulness check and CV entries take two quick clicks (`useSwitches`, `useStoredValue`).
+- R84B-4 "48.000 bis 55.000 €" is a range.
+- R84B-5 the answers of "strengthen" and the proposals of "translate" are kept for each variant.
+- Run without a finding: restore during an extraction, inbox keys with late lists, bullet and template or tab changes, 19 salary texts.
+- Not tested: restore during a fetch or scoring, bulk selection, merge and undo during a fetch, time zone change and midnight in a running app, very long names in a PDF, undo of a CV import, drag or menu during a refresh, regeneration of one section during a merge, the template select of the CV (no queue, by reading), macOS and Windows.
+
 Round 83, fixed (tests: `zz_bughunt_r83a_test.go`, `zz_bughunt_r83b_test.go`, `round83a.spec.ts`, `round83b.spec.ts`):
 - R83A-1 (from R82A-2) another "trk" or "trackingId" is the same page again; "refid" separates two only when no number stands elsewhere in the address; parameters are compared decoded.
 - R83A-2 (from R82A-4, -7) a hand-written profile without IDs gets them stored when a variant is made of it: they shifted with what the variant deleted. Known limit: variants made before this version, until main is saved once.
@@ -1278,7 +1296,7 @@ Round 81, fixed (tests: `zz_bughunt_r81a_test.go`, `zz_bughunt_r81b_test.go`, `z
 - R81A-5 (from R80B-5) the readability check compares right-to-left names word by word (lam-alef, hyphen, brackets, vowel signs, two scripts).
 - R81A-6 (from R80A-6) the total counts the jobs of a removed own source for the listed one that still has them.
 - R81A-7 (from R80B-1) a note on a source that hides the employer is not shown on the employer of a merged copy.
-- R81B-1 and PF-2 the ID of a deleted entry or sentence is given only to the same one again (`internal/profile/retired.go`, file `profile.ids` next to the profile, hashes only, no part of a backup): an old package printed the work at one employer under the next.
+- R81B-1 and PF-2 the ID of a deleted entry or sentence is given only to the same one again (`internal/profile/retired.go`, file `profile.ids` next to the profile, hashes only; part of a backup since round 84): an old package printed the work at one employer under the next.
 - R81B-2 a page added again under another spelling of its address (campaign, "www.", final slash) is the same job (`usedAddress`).
 - R81B-3 the autopilot card says that no provider is chosen for reading (`CanExtract`).
 - Not tested: the tracker and the profile editor in a browser (two quick moves of a card: `TrackerPage.move` does not serialise its saves, by reading), page intake over HTTP and in a real browser, backup of an older schema, autopilot around midnight, macOS and Windows.

@@ -4,6 +4,7 @@ import { confirmAction } from "../../lib/confirm";
 import { SourceService, model, type YouthallInfo } from "../../lib/api";
 import { errText } from "../../lib/errors";
 import { useLatestRequest } from "../../lib/useLatestRequest";
+import { useSwitches } from "../../lib/useQueue";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
@@ -70,9 +71,15 @@ export function SourcesPage({ progress, active }: Props) {
     );
   };
 
+  const switches = useSwitches((slug, on) =>
+    SourceService.SetSourceEnabled(slug, on).then(() =>
+      setRows((rs) => rs.map((r) => (r.company.slug === slug ? { ...r, company: { ...r.company, disabled: !on } } : r))),
+    ),
+  );
   const toggle = (slug: string, enabled: boolean) => {
     setError("");
-    SourceService.SetSourceEnabled(slug, enabled)
+    switches
+      .change(slug, enabled)
       .then(load)
       .catch((e) => setError(errText(e)));
   };
@@ -237,6 +244,7 @@ export function SourcesPage({ progress, active }: Props) {
                     <SourceRow
                       key={r.company.slug}
                       row={r}
+                      on={switches.want[r.company.slug] ?? !r.company.disabled}
                       running={running}
                       fetching={running && progress.current === r.company.slug}
                       onToggle={(on) => toggle(r.company.slug, on)}

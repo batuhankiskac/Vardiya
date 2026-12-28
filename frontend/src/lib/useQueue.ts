@@ -14,6 +14,25 @@ export function useQueue() {
 }
 
 /**
+ * The switches of a list: each is shown at once and saved in order. `want` holds those
+ * whose save is still on its way; `store` has to bring the new state into the list.
+ */
+export function useSwitches(store: (key: string, on: boolean) => Promise<unknown>) {
+  const [want, setWant] = useState<Record<string, boolean>>({});
+  const turns = useRef(new Map<string, number>());
+  const queue = useQueue();
+  const change = (key: string, on: boolean) => {
+    const my = (turns.current.get(key) ?? 0) + 1;
+    turns.current.set(key, my);
+    setWant((w) => ({ ...w, [key]: on }));
+    return queue(() => store(key, on)).finally(() => {
+      if (turns.current.get(key) === my) setWant(({ [key]: _, ...rest }) => rest);
+    });
+  };
+  return { want, change };
+}
+
+/**
  * A setting stored at every change: shown at once, saved in order, and back to what is
  * stored when the last save fails. `loaded` takes the value read at the start; `ready` says it was.
  */

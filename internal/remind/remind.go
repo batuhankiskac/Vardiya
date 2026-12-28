@@ -130,7 +130,7 @@ func (c Config) beforeQuietEnds(cand Candidate, now time.Time) bool {
 	if cand.Kind != KindInterview || !cand.timed {
 		return false
 	}
-	for t := now; !t.After(cand.at); t = t.Add(15 * time.Minute) {
+	for t := now; t.Before(cand.at); t = t.Add(time.Minute) {
 		if !c.InQuiet(t) {
 			return false
 		}

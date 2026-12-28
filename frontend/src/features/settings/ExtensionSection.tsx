@@ -6,6 +6,7 @@ import { Button } from "../../components/ui/button";
 import { copyText } from "../../lib/clipboard";
 import { errText } from "../../lib/errors";
 import { openExternal } from "../../lib/openExternal";
+import { useStoredValue } from "../../lib/useQueue";
 import { useLocale, useT, whenLocaleSaved } from "../../i18n";
 
 const GUIDE = "https://github.com/batuhankiskac/Vardiya/blob/main/extension/README.md";
@@ -17,6 +18,11 @@ export function ExtensionSection() {
   const [st, setSt] = useState<ClipStatus | null>(null);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const { value: enabled, change, loaded } = useStoredValue<boolean>(
+    false,
+    (on: boolean) => ClipService.SetEnabled(on).then(setSt),
+    (e) => setError(errText(e)),
+  );
 
   useEffect(() => {
     // The error text is written by Go in the stored language.
@@ -24,10 +30,11 @@ export function ExtensionSection() {
       .then(() => ClipService.Status())
       .then((s) => {
         setSt(s);
+        loaded(s.enabled);
         setError("");
       })
       .catch((e) => setError(errText(e)));
-  }, [locale]);
+  }, [locale, loaded]);
 
   const act = (call: Promise<ClipStatus>, done = "") => {
     setMsg("");
@@ -50,7 +57,11 @@ export function ExtensionSection() {
   return (
     <div className="space-y-3 border-y border-grid py-3 text-[13px]">
       <label className="flex cursor-default items-start gap-2">
-        <input type="checkbox" className="mt-0.5" checked={st?.enabled ?? false} disabled={!st} onChange={(e) => act(ClipService.SetEnabled(e.target.checked))} />
+        <input type="checkbox" className="mt-0.5" checked={enabled} disabled={!st} onChange={(e) => {
+            setMsg("");
+            setError("");
+            change(e.target.checked);
+          }} />
         <span>
           {t("settings.extension.enable")} {st?.running && <Badge tone="success">{t("settings.extension.running")}</Badge>}
           <span className="block text-[12px] text-muted">{t("settings.extension.enableHint")}</span>
