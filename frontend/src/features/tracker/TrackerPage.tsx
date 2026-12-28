@@ -18,7 +18,7 @@ import { BoardView } from "./BoardView";
 import { DeadlinesView } from "./DeadlinesView";
 import { EmailResponsesPanel } from "./EmailResponsesPanel";
 import { TableView } from "./TableView";
-import { TrackingBox } from "./TrackingBox";
+import { CHANGED, TrackingBox } from "./TrackingBox";
 import { WeeklyCard } from "./WeeklyCard";
 
 type View = "board" | "table" | "deadlines";
@@ -79,18 +79,28 @@ export function TrackerPage({ active }: { active: boolean }) {
 
   const changed = () => {
     emitCommand("saved-searches-changed"); // views can filter by state
-    return reload();
+    return moving.current === 0 ? reload() : Promise.resolve(); // the last move reloads
   };
 
+  const moves = useRef(new Map<number, Promise<unknown>>()); // of a card, one after the other
   const move = (id: number, state: string) => {
     // Optimistic: the card jumps at once, reload reconciles (or reverts on error).
     req.invalidate();
     setJobs((js) => js.map((j) => (j.id === id ? { ...j, state: state as TrackedJob["state"] } : j)));
     setError("");
     moving.current++;
-    JobService.SetUserState(id, state as never)
-      .finally(() => moving.current--)
-      .then(changed, (e) => reload().then(() => setError(errText(e))));
+    const mine = (moves.current.get(id) ?? Promise.resolve())
+      .then(() => JobService.SetUserState(id, state as never))
+      .then(
+        () => window.dispatchEvent(new CustomEvent(CHANGED, { detail: id })), // the open panel
+        (e) => setError(errText(e)),
+      )
+      .then(() => {
+        moving.current--;
+        if (moves.current.get(id) === mine) moves.current.delete(id);
+        void changed();
+      });
+    moves.current.set(id, mine);
   };
 
   // The panel gives the keyboard focus back to the card it was opened from.

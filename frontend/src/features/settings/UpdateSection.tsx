@@ -3,6 +3,7 @@ import { SystemService, UpdateService, type update } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
+import { useStoredValue } from "../../lib/useQueue";
 import { useT } from "../../i18n";
 
 type Result = update.Result;
@@ -11,7 +12,7 @@ type Result = update.Result;
 export function UpdateSection({ active }: { active: boolean }) {
   const t = useT();
   const [version, setVersion] = useState("");
-  const [auto, setAuto] = useState(true);
+  const { value: auto, change: setAuto, loaded } = useStoredValue<boolean>(true, UpdateService.SetAutoEnabled, (e) => toast(errText(e), "error"));
   const [res, setRes] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -21,9 +22,9 @@ export function UpdateSection({ active }: { active: boolean }) {
       .then((i) => setVersion(i.version))
       .catch(() => {});
     UpdateService.AutoEnabled()
-      .then(setAuto)
+      .then(loaded)
       .catch(() => {});
-  }, []);
+  }, [loaded]);
   // The daily check may have run while another screen was open.
   useEffect(() => {
     if (!active) return;
@@ -66,14 +67,7 @@ export function UpdateSection({ active }: { active: boolean }) {
           type="checkbox"
           className="mt-0.5"
           checked={auto}
-          onChange={(e) => {
-            const next = e.target.checked;
-            setAuto(next);
-            UpdateService.SetAutoEnabled(next).catch((err) => {
-              setAuto(!next);
-              toast(errText(err), "error");
-            });
-          }}
+          onChange={(e) => setAuto(e.target.checked)}
         />
         <span>
           {t("settings.update.auto")}

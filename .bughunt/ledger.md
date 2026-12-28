@@ -1156,6 +1156,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 79 | review of the round-78 diff; sources not read any more, saved views, provider replaced, reminders, keyboard | 10 | 9 | 0 (1 decision) | 0 (1 medium-high, 4 medium, 4 low) | 2 reviewers |
 | 80 | review of the round-79 diff; adding companies, provider changed in a run, company notes, PDF, wizard | 12 | 12 | 0 | 0 (1 high, 1 medium-high, 4 medium, 6 low) | 2 reviewers |
 | 81 | review of the round-80 diff; page intake, packages during provider changes, backup, CV PDF, profile IDs, autopilot card | 10 | 10 | 0 | 0 (1 medium-high, 3 medium, 2 medium-low, 1 low-medium, 3 low) | 2 reviewers |
+| 82 | review of the round-81 diff; quick changes in the browser (tracker, settings, sources), package, profile, extension over HTTP, autopilot at midnight | 13 | 13 | 0 | 0 (1 medium-high, 7 medium, 1 low-medium, 4 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1238,7 +1239,7 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
 
-Round 82, fixed (tests: `zz_bughunt_r82a_test.go`):
+Round 82, fixed (tests: `zz_bughunt_r82a_test.go`, `zz_bughunt_r82b_test.go`, `round82b.spec.ts`, `round82b2.spec.ts`):
 - R82A-1 (from R81A-5) the readability check hung on a right-to-left title that starts with an emoji of two signs; words with a zero-width joiner (Persian) are read.
 - R82A-2 (from R81B-2) "?id=77;lang=tr" and "?refid=77" may be the number of a posting: another number is another page (`samePage`). Open (low): with the same title too they are still one job (`pageKey`, as before round 81).
 - R82A-3 (from R81A-1) thanks "ve ayırdığınız zaman için", "ve ilginiz için" look back; "we would really appreciate you accepting" and "bildirmeniz için" ask (`reAsks`).
@@ -1246,6 +1247,12 @@ Round 82, fixed (tests: `zz_bughunt_r82a_test.go`):
 - R82A-5 (from R81B-1) a sentence typed again does not get the ID that a strengthened one says it replaces.
 - R82A-6 (from R81A-2, R81A-4) a board added again without a name has the name it had; a job shared with the listed source keeps its name and note.
 - R82A-7 (from R81B-1) an entry written into profile.yaml with an editor gets no ID of a deleted one.
+- Pattern of R82B-1 to R82B-6: two saves sent at once are stored in any order (the store has one connection, `database/sql` gives it to a random waiter). Seen only with delayed requests. Class fix: `lib/useQueue.ts` (`useQueue`, `useStoredValue`), or `SettledSelect` for lists.
+- R82B-1 autopilot switched off, then "Save" before the answer: it was stored as on. The form takes `enabled` from the store.
+- R82B-2 two quick moves of one card: one after the other, and the board is read again after the last.
+- R82B-3 reminder switches; R82B-5 the refresh interval; R82B-6 automatic extraction, keep in background, daily update check.
+- R82B-4 the open panel reads the job again when its card has been stored in another column.
+- Not tested: tracker bulk actions and menus during a refresh, a variant switched in the browser, a CV import that ends while the page is open, PDF download in the browser, restore during a fetch, an export killed midway, time zone change of a running app, macOS and Windows.
 
 Round 81, fixed (tests: `zz_bughunt_r81a_test.go`, `zz_bughunt_r81b_test.go`, `zz_bughunt_r81_test.go`):
 - R81A-1 (from R80A-2) "we would appreciate you accepting" and "kabul ettiğiniz ve ... bildirmeniz için" are invitations, not thanks.

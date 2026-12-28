@@ -5,6 +5,7 @@ interface Props {
   value: string;
   options: SelectOption[];
   "aria-label": string;
+  className?: string;
   /** Stores the choice; the control shows it until this settles. */
   onCommit: (value: string) => void | Promise<unknown>;
 }
@@ -16,7 +17,7 @@ const settleMs = 700;
  * on every press, so a choice made by keyboard is stored when the user stops or
  * leaves: the values passed on the way were never meant.
  */
-export function SettledSelect({ value, options, onCommit, "aria-label": label }: Props) {
+export function SettledSelect({ value, options, onCommit, "aria-label": label, className }: Props) {
   const [shown, setShown] = useState<string | null>(null);
   const waiting = useRef<string | null>(null);
   const timer = useRef(0);
@@ -55,6 +56,7 @@ export function SettledSelect({ value, options, onCommit, "aria-label": label }:
       value={shown ?? value}
       options={options}
       aria-label={label}
+      className={className}
       onPointerDown={() => (byKey.current = false)}
       onKeyDown={(e) => {
         byKey.current = true;

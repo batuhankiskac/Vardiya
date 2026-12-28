@@ -73,7 +73,7 @@ async function home(browser: Browser, args: string[], body: (o: { data: string; 
     app = null;
   };
   const start = async () => {
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = 20000 + Math.floor(Math.random() * 12000);
     app = spawn(path.join(root, "bin/e2e/vardiya"), { cwd: dir, env: { ...env, WAILS_SERVER_HOST: "127.0.0.1", WAILS_SERVER_PORT: String(port) }, stdio: "ignore" });
     const url = `http://127.0.0.1:${port}/`;
     for (let i = 0; i < 100 && !(await fetch(url).then((r) => r.ok, () => false)); i++) await new Promise((r) => setTimeout(r, 100));

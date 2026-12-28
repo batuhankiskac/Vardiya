@@ -27,7 +27,7 @@ interface Props {
 }
 
 /** The inbox and the tracker can show the same job; a save in one box reloads the other. */
-const CHANGED = "vardiya:tracking-changed";
+export const CHANGED = "vardiya:tracking-changed";
 
 type Field = keyof Parameters<typeof TrackerService.SaveTracking>[1];
 

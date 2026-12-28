@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AutopilotService, autopilot } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { errText } from "../../lib/errors";
 import { relativeTime } from "../../lib/format";
+import { useQueue } from "../../lib/useQueue";
 import { tRich, useLocale, useT, whenLocaleSaved } from "../../i18n";
 
 function Num({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
@@ -32,6 +33,8 @@ export function AutopilotSection({ active }: { active: boolean }) {
   const locale = useLocale();
   const [s, setS] = useState<autopilot.Settings | null>(null);
   const [saved, setSaved] = useState<autopilot.Settings | null>(null);
+  const stored = useRef<autopilot.Settings | null>(null); // as saved, but at once
+  const queue = useQueue();
   const [status, setStatus] = useState<autopilot.Status | null>(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false); // stored; said until the next edit
@@ -41,6 +44,7 @@ export function AutopilotSection({ active }: { active: boolean }) {
       .then(([cfg, st]) => {
         setS(cfg);
         setSaved(cfg);
+        stored.current = cfg;
         setStatus(st);
       })
       .catch((e) => setError(errText(e)));
@@ -54,10 +58,13 @@ export function AutopilotSection({ active }: { active: boolean }) {
   if (!s || !saved) return <div className="text-[12px] text-subtle">{error || t("common.loading")}</div>;
   const dirty = JSON.stringify({ ...s, enabledAt: "" }) !== JSON.stringify({ ...saved, enabledAt: "" });
 
+  const numbers = (x: autopilot.Settings) => JSON.stringify({ ...x, enabled: false, enabledAt: "" });
+  // The switch may still be on its way to the store: the form does not turn it back.
   const save = (next: autopilot.Settings) =>
-    AutopilotService.SaveSettings(next)
+    queue(() => AutopilotService.SaveSettings({ ...next, enabled: (stored.current ?? next).enabled }))
       .then((r) => {
-        setS(r);
+        stored.current = r;
+        setS((cur) => (cur && numbers(cur) !== numbers(next) ? { ...cur, enabled: r.enabled, enabledAt: r.enabledAt } : r));
         setSaved(r);
         setError("");
         setDone(true);
@@ -71,8 +78,9 @@ export function AutopilotSection({ active }: { active: boolean }) {
   // The switch stores nothing else: numbers being typed wait for "Save", and an
   // invalid one must not keep the autopilot running.
   const toggle = (enabled: boolean) =>
-    AutopilotService.SaveSettings({ ...saved, enabled })
+    queue(() => AutopilotService.SaveSettings({ ...(stored.current ?? saved), enabled }))
       .then((r) => {
+        stored.current = r;
         setS((cur) => cur && { ...cur, enabled: r.enabled, enabledAt: r.enabledAt });
         setSaved(r);
         setError("");

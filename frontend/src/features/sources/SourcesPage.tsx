@@ -7,7 +7,7 @@ import { useLatestRequest } from "../../lib/useLatestRequest";
 import { Button } from "../../components/ui/button";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { Separator } from "../../components/ui/separator";
-import { Select } from "../../components/ui/select";
+import { SettledSelect } from "../../components/ui/settled-select";
 import { formatDateTime, relativeTime } from "../../lib/format";
 import { fmtNumber, tDynamic, useT } from "../../i18n";
 import { AddCompanyDialog } from "./AddCompanyDialog";
@@ -63,13 +63,11 @@ export function SourcesPage({ progress, active }: Props) {
   }, []);
 
   const changeHours = (v: string) => {
-    const before = hours;
     const n = Number(v);
-    setHours(n);
-    SourceService.SetAutoRefreshHours(n).catch((e) => {
-      setHours(before);
-      setError(errText(e));
-    });
+    return SourceService.SetAutoRefreshHours(n).then(
+      () => setHours(n),
+      (e) => setError(errText(e)),
+    );
   };
 
   const toggle = (slug: string, enabled: boolean) => {
@@ -127,10 +125,11 @@ export function SourcesPage({ progress, active }: Props) {
         <div className="ml-auto flex flex-wrap items-center gap-2" style={noDragStyle}>
           <label className="flex items-center gap-1.5 text-[13px] text-muted" title={t("sources.page.autoTitle")}>
             {t("sources.page.auto")}
-            <Select
+            <SettledSelect
               className="w-[110px]"
+              aria-label={t("sources.page.auto")}
               value={String(hours)}
-              onValueChange={changeHours}
+              onCommit={changeHours}
               options={[
                 { value: "0", label: t("sources.page.autoOff") },
                 { value: "1", label: t("sources.page.everyHours", { count: 1 }) },

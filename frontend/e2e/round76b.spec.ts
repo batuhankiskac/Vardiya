@@ -26,7 +26,7 @@ async function home(browser: Browser, args: string[], body: (o: { data: string; 
   if (args[0] !== "empty") execFileSync(path.join(root, "bin/e2e/demodata"), ["-dir", data, ...args], { cwd: root, env });
   const all: App[] = [];
   const start = async (locale = "en-GB") => {
-    const port = 20000 + Math.floor(Math.random() * 20000);
+    const port = 20000 + Math.floor(Math.random() * 12000);
     const proc = spawn(path.join(root, "bin/e2e/vardiya"), { cwd: dir, env: { ...env, WAILS_SERVER_HOST: "127.0.0.1", WAILS_SERVER_PORT: String(port) }, stdio: "ignore" });
     const gone = new Promise<void>((r) => proc.once("exit", () => r()));
     const url = `http://127.0.0.1:${port}/`;

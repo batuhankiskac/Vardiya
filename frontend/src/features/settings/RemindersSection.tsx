@@ -5,6 +5,7 @@ import { Badge } from "../../components/ui/badge";
 import { BackgroundSetting } from "../tracker/BackgroundSetting";
 import { errText } from "../../lib/errors";
 import { toast } from "../../lib/toast";
+import { useStoredValue } from "../../lib/useQueue";
 import { useLocale, useT, whenLocaleSaved, type MessageKey } from "../../i18n";
 
 const defaults: remind.Config = { interview: true, deadline: true, followUp: true, quietOn: true, quietStart: "22:00", quietEnd: "08:00" };
@@ -55,9 +56,9 @@ function ClockSelect({ value, onChange, label }: { value: string; onChange: (v: 
 export function RemindersSection() {
   const t = useT();
   const locale = useLocale();
-  const [cfg, setCfg] = useState<remind.Config>(defaults);
   const [perm, setPerm] = useState<PermissionInfo | null>(null);
   const [error, setError] = useState("");
+  const { value: cfg, change, loaded } = useStoredValue<remind.Config>(defaults, RemindService.SaveConfig, (e) => setError(errText(e)));
 
   const loadPerm = useCallback(() => {
     RemindService.Permission()
@@ -66,22 +67,17 @@ export function RemindersSection() {
   }, []);
   useEffect(() => {
     RemindService.Config()
-      .then(setCfg)
+      .then(loaded)
       .catch((e) => setError(errText(e)));
-  }, []);
+  }, [loaded]);
   // perm.message is rendered by Go in the stored UI language: reload after a switch is saved.
   useEffect(() => {
     whenLocaleSaved().then(loadPerm);
   }, [loadPerm, locale]);
 
   const save = (next: remind.Config) => {
-    const prev = cfg;
-    setCfg(next);
     setError("");
-    RemindService.SaveConfig(next).catch((e) => {
-      setCfg(prev);
-      setError(errText(e));
-    });
+    change(next);
   };
 
   return (
