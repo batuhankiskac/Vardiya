@@ -246,14 +246,11 @@ func trimLabels(p *Profile) {
 func SpokenLanguage(word string) (tr, en string, ok bool) { return textnorm.SpokenLanguage(word) }
 
 // LanguageName is the name of a spoken language in lang ("tr" or "en"), or
-// name itself when it is not in the table.
+// name itself when it is not in the table or a name in that language already.
 func LanguageName(name, lang string) string {
-	tr, en, ok := SpokenLanguage(name)
-	switch {
-	case !ok:
+	names := textnorm.LanguageNames(name, lang)
+	if len(names) == 0 || slices.ContainsFunc(names[1:], func(n string) bool { return textnorm.Key(n) == textnorm.Key(name) }) {
 		return name
-	case lang == "tr":
-		return tr
 	}
-	return en
+	return names[0]
 }

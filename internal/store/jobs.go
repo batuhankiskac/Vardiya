@@ -503,7 +503,7 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 			return id, false, err
 		}
 	}
-	if same && rewritten(cur.descText, j.DescriptionText) {
+	if same && Rewritten(cur.descText, j.DescriptionText) {
 		// The score stays, as an old one.
 		_, err = tx.ExecContext(ctx, `UPDATE jobs SET match_profile = '' WHERE id = ? AND match_status = 'ranked'`, id)
 		// A package and an interview preparation are about the old text.
@@ -517,9 +517,9 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	return id, false, err
 }
 
-// rewritten reports a posting whose text has other words now. Numbers do not count,
+// Rewritten reports a posting whose text has other words now. Numbers do not count,
 // and neither does a word or two: boards print the age and the views of a posting.
-func rewritten(before, after string) bool {
+func Rewritten(before, after string) bool {
 	if before == after || before == "" || after == "" {
 		return false
 	}
@@ -620,11 +620,13 @@ func dropUnquoted(ctx context.Context, tx *sql.Tx, id int64, j *model.Job, src m
 				l, _, _ := strings.Cut(l, "(")
 				words, found := strings.Fields(textnorm.Key(l)), false
 				for _, w := range words { // stored in Turkish, also for a posting in English
-					if tr, en, ok := textnorm.SpokenLanguage(w); ok {
-						tr, en, found = textnorm.Key(tr), textnorm.Key(en), true
-						if slices.ContainsFunc(strings.Fields(text), func(t string) bool { return t == en || strings.HasPrefix(t, tr) }) {
-							return true
-						}
+					tr, en := textnorm.LanguageNames(w, "tr"), textnorm.LanguageNames(w, "en")
+					found = found || len(tr) > 0
+					if slices.ContainsFunc(strings.Fields(text), func(t string) bool {
+						return slices.ContainsFunc(en, func(n string) bool { return t == textnorm.Key(n) }) ||
+							slices.ContainsFunc(tr, func(n string) bool { return strings.HasPrefix(t, textnorm.Key(n)) })
+					}) {
+						return true
 					}
 				}
 				return !found && slices.ContainsFunc(words, func(w string) bool { return len(w) > 4 && strings.Contains(text, w) })

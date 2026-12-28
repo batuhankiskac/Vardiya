@@ -73,6 +73,13 @@ func (s *Store) DeleteApplication(ctx context.Context, jobID int64) error {
 	return err
 }
 
+// ReplaceAnswers stores the answers of a package if they are still was. It is no edit of
+// the user, so the package keeps its place in the list.
+func (s *Store) ReplaceAnswers(ctx context.Context, jobID int64, was, now string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE applications SET answers = ? WHERE job_id = ? AND answers = ?`, now, jobID, was)
+	return err
+}
+
 // ListApplications lists applications with the job fields the list shows,
 // most recently updated first.
 func (s *Store) ListApplications(ctx context.Context) ([]model.ApplicationSummary, error) {

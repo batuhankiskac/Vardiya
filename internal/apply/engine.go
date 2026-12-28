@@ -285,7 +285,7 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 		count(an.Flags)
 	}
 	v.FolderPath = e.folder(j)
-	v.Notices = notices(a, v.Stale)
+	v.Notices = notices(a, v.Stale, j.UserState.IsApplied())
 	v.Warnings = append(v.Warnings, v.Notices...)
 	if n := toTranslate(p, a.Lang); n > 0 {
 		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L(i18n.KeyLangName(a.Lang))))
@@ -296,9 +296,9 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 
 // notices tells which parts of a package not sent yet are older than the profile or the
 // posting. "Profile changed" covers the letter while the CV is old as well.
-func notices(a Application, stale bool) []string {
+func notices(a Application, stale, applied bool) []string {
 	out := []string{}
-	if a.Status == StatusApplied {
+	if applied || a.Status == StatusApplied {
 		return out
 	}
 	letter := strings.TrimSpace(a.Letter.Text) != ""
@@ -362,8 +362,10 @@ func rowToApp(r model.ApplicationRow) (Application, error) {
 	return a, nil
 }
 
+func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
+
 func appToRow(a Application) model.ApplicationRow {
-	enc := func(v any) string { b, _ := json.Marshal(v); return string(b) }
+	enc := mustJSON
 	return model.ApplicationRow{ID: a.ID, JobID: a.JobID, Status: a.Status, Lang: a.Lang, Template: typst.NormTemplate(a.Template), Selection: enc(a.Selection), Bullets: enc(a.Bullets),
 		Letter: enc(a.Letter), Answers: enc(a.Answers), ProfileVersion: a.ProfileVersion, ProfileVariant: a.ProfileVariant, PDFPath: a.PDFPath, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, PostingChanged: a.PostingChanged}
 }
@@ -385,7 +387,14 @@ func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model
 	// What the bank and the profile answer follows them (a new pay, a start date that has
 	// passed), until it is sent; another variant's answers are not those of this package.
 	if err == nil && a.Status != StatusApplied && !j.UserState.IsApplied() && sameVariant(a.ProfileVariant, e.variant()) {
-		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)
+		was := a.Answers
+		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), was)
+		// Stored as well: marked as applied elsewhere, it keeps what was shown and sent.
+		if now := mustJSON(a.Answers); now != mustJSON(was) {
+			if err := e.Store.ReplaceAnswers(ctx, jobID, row.Answers, now); err != nil {
+				slog.Warn("answers of the profile not stored", "job", jobID, "err", err)
+			}
+		}
 	}
 	return p, j, a, err
 }
@@ -496,6 +505,7 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 	if lang != "tr" && lang != "en" {
 		lang = j.WritingLanguage()
 	}
+	from := j.DescriptionText
 	g := e.generator(ctx)
 	if _, err := e.Store.GetApplication(ctx, jobID); err == nil {
 		g.Fresh = true // replacing an existing package
@@ -551,6 +561,7 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 		if j, err = e.Store.GetJob(ctx, kept); err != nil {
 			return nil, err
 		}
+		from = "" // the other copy has its own words
 		jobID, a.JobID = kept, kept
 	}
 	// Read after the model calls: the user may have changed them meanwhile.
@@ -574,6 +585,9 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 	}
 	if cur, err := e.Store.GetJob(ctx, jobID); err == nil {
 		j.UserState = cur.UserState
+		if store.Rewritten(from, cur.DescriptionText) { // while the model was writing
+			a.PostingChanged = partCV | partLetter | partAnswers
+		}
 	}
 	saved, err := e.save(ctx, a)
 	if err != nil {
@@ -615,7 +629,8 @@ func keepWritten(fresh, old []AnswerItem) []AnswerItem {
 }
 
 // refreshAnswers replaces the answers in old that the bank or the profile gave by
-// what they give now, also by nothing.
+// what they give now, also by nothing. An answer without a text keeps its source then,
+// and follows it again; one the user emptied is SourceEmpty.
 func refreshAnswers(fresh, old []AnswerItem) []AnswerItem {
 	out := slices.Clone(old)
 	for i, o := range out {
@@ -624,6 +639,9 @@ func refreshAnswers(fresh, old []AnswerItem) []AnswerItem {
 		}
 		if k := slices.IndexFunc(fresh, func(f AnswerItem) bool { return f.Key == o.Key }); k >= 0 {
 			out[i] = fresh[k]
+			if fresh[k].Source == SourceEmpty {
+				out[i].Source = o.Source
+			}
 		}
 	}
 	return out
@@ -674,9 +692,14 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	defer e.mu.Unlock()
 	// The model call takes minutes. Reload, and replace only the regenerated
 	// section, so edits made meanwhile survive and a deleted package stays deleted.
-	gen := a
+	gen, from := a, j.DescriptionText
 	if p, j, a, err = e.load(ctx, jobID); err != nil {
 		return nil, err
+	}
+	written := func(part int) { // unless the posting was rewritten during the call
+		if !store.Rewritten(from, j.DescriptionText) {
+			a.PostingChanged &^= part
+		}
 	}
 	a.ProfileVariant = variant
 	switch section {
@@ -684,16 +707,16 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 		// The banner "profile changed" goes with this version, so what the profile
 		// answers follows it, and an older letter is told.
 		a.Letter.ProfileVersion = cmp.Or(a.Letter.ProfileVersion, a.ProfileVersion)
-		a.PostingChanged &^= partCV
+		written(partCV)
 		a.Selection, a.Bullets, a.ProfileVersion = gen.Selection, gen.Bullets, gen.ProfileVersion
 		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)
 	case "letter":
 		a.Letter = gen.Letter
-		a.PostingChanged &^= partLetter
+		written(partLetter)
 	case "answers":
 		a.Answers = gen.Answers
 		if e.hasProvider(ctx) { // else the written ones stayed
-			a.PostingChanged &^= partAnswers
+			written(partAnswers)
 		}
 	}
 	saved, err := e.save(ctx, a)
@@ -768,6 +791,9 @@ func (e *Engine) SaveCV(ctx context.Context, jobID int64, edits []BulletEdit) (*
 	}
 	if !slices.EqualFunc(a.Bullets, next, func(x, y Bullet) bool { return x.FactID == y.FactID }) {
 		a.Selection.Edited = true
+	}
+	if !slices.EqualFunc(a.Bullets, next, func(x, y Bullet) bool { return x.FactID == y.FactID && x.Text == y.Text }) {
+		a.PostingChanged &^= partCV // read and corrected by the user, as a letter
 	}
 	a.Bullets = next
 	// Keep the selection in step: bullets in editor order, certifications and bare items kept.

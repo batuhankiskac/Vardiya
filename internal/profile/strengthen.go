@@ -271,11 +271,14 @@ var (
 	// justOne is one of two things without its name.
 	justOne = regexp.MustCompile(`\b(sadece|yalniz(ca)?|only|just) (the )?(first|second|former|latter|ilk\pL*|ikinci\pL*|birin?i|one( of\b|\s*$|[,.;!]))`)
 	// ending is a Turkish ending or a plural; "script" is none, so "JavaScript" does not name Java.
-	ending  = regexp.MustCompile(`^(['’].*|s|([yns]?[aeiu]|l[ae]r|[dt][ae]|n?[iu]n)\pL{0,4})?$`)
-	article = regexp.MustCompile(`^(a|an|the|bir)$`)
-	askedOf = regexp.MustCompile(`([dt][iu]n([iu]z)?|[iu]yor(sun(uz)?)?)$`)      // "hazırladınız"
-	notWord = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
-	noDoubt = regexp.MustCompile(`\b(no problem|not only|with no \pL+|hic (\pL+ )?\pL+m[ae]d[ae]n)\b`)
+	ending = regexp.MustCompile(`^(['’].*|s|([yns]?[aeiu]|l[ae]r|[dt][ae]|n?[iu]n)\pL{0,4})?$`)
+	// verbEnding follows a short verb: "yaz-dım", "fix-ed", "run-ning".
+	verbEnding = regexp.MustCompile(`^(\pL?(ed|ing)|d|s|es|[dt][iu]\pL{0,3}|[iu]yor\pL*)?$`)
+	otherDid   = regexp.MustCompile(`\b(and|ve|while) (my|our|the|his|her|their|a|another) (\pL+ )?(colleagues?|team|boss|managers?|friends?|supervisors?|others?|coworkers?|staff|lead|chief)\b|\b(and|ve|while) (he|she|they|someone|somebody|others|(arkadas|meslektas)\pL*|(mudur|patron|sef)(um|im|umuz|imiz)|ekibim\pL*|ekip|baskasi|baskalari|digerleri|onlar)\b`)
+	article    = regexp.MustCompile(`^(a|an|the|bir)$`)
+	askedOf    = regexp.MustCompile(`([dt][iu]n([iu]z)?|[iu]yor(sun(uz)?)?)$`)      // "hazırladınız"
+	notWord    = regexp.MustCompile(`^(yes|yep|yeah|correct|sure|i|we)\b.*\bnot\b`) // "not" is a grade in Turkish
+	noDoubt    = regexp.MustCompile(`\b(no problem|not only|with no \pL+|hic (\pL+ )?\pL+m[ae]d[ae]n)\b`)
 	// ownFigure is a figure or an amount in the user's own words.
 	ownFigure = regexp.MustCompile(`\d|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|dozens?|half|less|fewer|more|` +
 		`iki|uc|dort|bes|alti|yedi|sekiz|dokuz|yirmi|otuz|kirk|elli|altmis|yetmis|seksen|doksan|yuz|bin|yarim|yari\pL*|(daha|az) (az|cok|fazla))\b|\bon (bir|iki|uc|dort|bes|alti|yedi|sekiz|dokuz|kisi|kadar)`)
@@ -293,6 +296,12 @@ var (
 	listNumber   = regexp.MustCompile(`^(\d+)[.)]\s+`)
 	digitComma   = regexp.MustCompile(`(\d),(\d)`)
 )
+
+// irregular are the verbs of work whose past does not begin like the verb.
+var irregular = map[string]string{"write": "wrote", "lead": "led", "teach": "taught", "run": "ran", "sell": "sold", "buy": "bought",
+	"make": "made", "keep": "kept", "hold": "held", "draw": "drew", "drive": "drove", "speak": "spoke", "give": "gave", "take": "took",
+	"find": "found", "choose": "chose", "do": "did", "get": "got", "grow": "grew", "meet": "met", "send": "sent", "bring": "brought",
+	"tell": "told", "feed": "fed", "see": "saw", "oversee": "oversaw", "begin": "began", "undertake": "undertook", "pay": "paid", "lay": "laid"}
 
 // confirms reports a plain yes in the folded answer a to the question q. A verb is one
 // when it is that of the question: "kullandınız mı?", "kullandım", but not "unuttum".
@@ -326,14 +335,22 @@ func oneOfTwo(q, a string) bool {
 		r, _ := utf8.DecodeRuneInString(words[i])
 		return unicode.IsUpper(r) || unicode.IsDigit(r)
 	}
+	// Another person did the second thing: "I wrote and my colleague maintained them".
+	other := otherDid.MatchString(a)
 	names := func(i int) bool { // the answer has word i of the question
 		w, _, _ := strings.Cut(strings.ReplaceAll(textnorm.Fold(words[i]), "’", "'"), "'")
 		if !name(i) {
 			w = askedOf.ReplaceAllString(w, "")
+			if past := irregular[w]; past != "" && slices.Contains(said, past) {
+				return true
+			}
 			if r := []rune(w); len(r) > 4 {
 				w = string(r[:len(r)-1]) // "build", "built"
-			} else if len(r) < 4 {
-				return slices.Contains(said, w)
+			} else if len(r) < 4 { // "yaz" is in "yazdım", "fix" in "fixed", "bir" not in "birlikte"
+				return slices.ContainsFunc(said, func(s string) bool {
+					rest, ok := strings.CutPrefix(s, w)
+					return ok && verbEnding.MatchString(rest)
+				})
 			}
 			return slices.ContainsFunc(said, func(s string) bool { return strings.HasPrefix(s, w) })
 		}
@@ -363,15 +380,7 @@ func oneOfTwo(q, a string) bool {
 		for k := next + 1; name(next) && name(k); k++ {
 			right = right || names(k)
 		}
-		if left != right && !name(i-1) && !name(next) { // "write and maintain": "wrote and maintained"
-			l, r := textnorm.Fold(words[i-1])[:1], textnorm.Fold(words[next])[:1]
-			for k := 1; k+1 < len(said); k++ {
-				if (said[k] == "and" || said[k] == "ve") && strings.HasPrefix(said[k-1], l) && strings.HasPrefix(said[k+1], r) {
-					left, right = true, true
-				}
-			}
-		}
-		if left != right || justOne.MatchString(noDoubt.ReplaceAllString(a, "")) {
+		if left != right || other && !name(i-1) && !name(next) || justOne.MatchString(noDoubt.ReplaceAllString(a, "")) {
 			return true
 		}
 	}

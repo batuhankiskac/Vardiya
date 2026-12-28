@@ -546,7 +546,7 @@ var langKeys = map[string]string{
 	"ingilizce": "en", "english": "en", "turkce": "tr", "turkish": "tr", "almanca": "de", "german": "de",
 	"fransizca": "fr", "french": "fr", "ispanyolca": "es", "spanish": "es", "italyanca": "it", "italian": "it",
 	"rusca": "ru", "russian": "ru", "arapca": "ar", "arabic": "ar", "japonca": "ja", "japanese": "ja",
-	"cince": "zh", "chinese": "zh", "felemenkce": "nl", "dutch": "nl", "portekizce": "pt", "portuguese": "pt",
+	"cince": "zh", "chinese": "zh", "felemenkce": "nl", "hollandaca": "nl", "dutch": "nl", "deutsch": "de", "mandarin": "zh", "portekizce": "pt", "portuguese": "pt",
 }
 
 // levelWords maps level wording in postings to a CEFR rank.
@@ -595,10 +595,25 @@ var levelPatterns = func() []*regexp.Regexp {
 	return out
 }()
 
-// LevelAsked is the CEFR rank of the language level a text asks for, 0 = none; of
-// "B2/C1" the lower one is enough.
-func LevelAsked(s string) int {
-	return levelRank(levelSpan.ReplaceAllString(textnorm.Fold(s), "$1"))
+// SpeaksAt reports whether the languages of the profile reach the levels a skill of a
+// posting asks for ("Fluent English, basic German"). It reads them as the filter does, but
+// allows no level less: this is said about the user. A level the profile leaves open counts.
+func SpeaksAt(p *profile.Profile, term string) bool {
+	if len(langsIn(term)) > 0 {
+		v, _ := languagesFit(p, model.Job{Requirements: model.Requirements{Languages: []string{term}}}, 1)
+		return v != fail
+	}
+	need := levelRank(levelSpan.ReplaceAllString(textnorm.Fold(term), "$1"))
+	for _, l := range p.Languages {
+		if r := profile.LanguageRank(l.Level); r > 0 && r < need && slices.ContainsFunc(strings.Fields(textnorm.Key(term)), func(w string) bool {
+			_, asked, ok := textnorm.SpokenLanguage(w)
+			_, has, _ := textnorm.SpokenLanguage(l.Language)
+			return ok && asked == has
+		}) {
+			return false
+		}
+	}
+	return true
 }
 
 func levelRank(f string) int {
@@ -626,7 +641,10 @@ var (
 	levelSpan = regexp.MustCompile(`\b([abc][12])\s*(?:/|-|–|veya|or)\s*[abc][12]\b`)
 )
 
-func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
+func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) { return languagesFit(p, j, 2) }
+
+// languagesFit is checkLanguages; a level that is short levels too low does not fit.
+func languagesFit(p *profile.Profile, j model.Job, short int) (verdict, string) {
 	if len(j.Requirements.Languages) == 0 {
 		return unknown, i18n.L("match.filter.langUnknown")
 	}
@@ -692,7 +710,7 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 				if why == "" {
 					why = i18n.L("match.filter.langMissing", req)
 				}
-			case ok && need > 0 && lvl > 0 && lvl <= need-2:
+			case ok && need > 0 && lvl > 0 && lvl <= need-short:
 				why = i18n.L("match.filter.langLow", req)
 			default:
 				met = true

@@ -639,7 +639,9 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, force bool, lang str
 		rev = old.Rev + 1
 	}
 	d := doc{Rev: rev, Questions: build(raw, lang, rev), Ask: cleanAsk(raw.Ask), Language: lang, GeneratedBy: strings.TrimSpace(resp.Provider + " " + resp.Model)}
-	if err := e.save(ctx, jobID, d, profile.MatchVersion(prof)); err != nil {
+	now, err := e.Store.GetJob(ctx, jobID)
+	changed := err == nil && store.Rewritten(job.DescriptionText, now.DescriptionText) // while the model was writing
+	if err := e.save(ctx, jobID, d, profile.MatchVersion(prof), changed); err != nil {
 		return nil, err
 	}
 	return e.Get(ctx, jobID)

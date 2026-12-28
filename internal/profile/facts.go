@@ -683,10 +683,11 @@ func EarlierDegreeYears(p *Profile) []int {
 
 // Graduate returns the profile with its finished education only, when a higher degree is
 // among it and another study is under way: such a person is a graduate as well.
+// The degree has to be known: an exchange term that ended is none.
 func Graduate(p *Profile, now time.Time) (*Profile, bool) {
 	c := *p
 	c.Education = slices.DeleteFunc(slices.Clone(p.Education), func(e Education) bool { return studying(e, now) })
-	higher := slices.ContainsFunc(c.Education, func(e Education) bool { return e.End != "" && levelOf(e) > rankSchool })
+	higher := slices.ContainsFunc(c.Education, func(e Education) bool { return e.End != "" && degreeRank(e.Degree) > rankSchool })
 	return &c, higher && len(c.Education) < len(p.Education)
 }
 

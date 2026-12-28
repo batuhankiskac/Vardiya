@@ -87,7 +87,7 @@ export function AnswersTab({ jobId, view, onView, onRegenerate, busy, noProvider
         {error && <p className="selectable text-[13px] text-risk">{error}</p>}
         {(view.answers ?? []).map((a) => {
           const text = texts[a.key] ?? "";
-          const [lblKey, tone] = sourceLabel[a.source] ?? [null, "neutral" as BadgeTone];
+          const [lblKey, tone] = sourceLabel[a.text.trim() ? a.source : "empty"] ?? [null, "neutral" as BadgeTone];
           const lbl = lblKey ? t(lblKey) : a.source;
           const changed = text !== a.text;
           return (

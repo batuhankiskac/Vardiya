@@ -98,9 +98,14 @@ var languageLands = map[string]string{"English": "england", "French": "france", 
 // hasLanguage reports whether the hay names the language, its country, or its
 // people in Turkish ("Alman müşteriler" is translated as "German customers").
 func (h *hay) hasLanguage(tr, en string) bool {
-	root := []rune(textnorm.Fold(tr))
-	root = root[:min(5, len(root)-2)] // without "-ca"
-	keys := []string{string(root), textnorm.Fold(en)}
+	var keys []string
+	for _, n := range textnorm.LanguageNames(tr, "tr") {
+		root := []rune(textnorm.Fold(n))
+		keys = append(keys, string(root[:min(5, len(root)-2)])) // without "-ca"
+	}
+	for _, n := range textnorm.LanguageNames(en, "en") {
+		keys = append(keys, textnorm.Fold(n))
+	}
 	if land := languageLands[en]; land != "" {
 		keys = append(keys, land)
 	}

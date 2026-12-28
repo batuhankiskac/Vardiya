@@ -54,13 +54,13 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 	norm := insights.NewNormalizer(insights.ProfileGroups(p)...)
 	skills := insights.ProfileSkills(p, norm)
 	known := func(term string) (ids []string, shown, ok bool) {
-		canon, need := norm.Canon(term), match.LevelAsked(term)
+		canon := norm.Canon(term)
 		shown = true
 		for _, c := range canon {
 			names, proved := norm.Names(c.Key), false
 			for _, id := range skills[c.Key] {
 				for _, l := range p.Languages {
-					if l.ID == id && profile.LanguageRank(l.Level) >= need {
+					if l.ID == id {
 						ids, proved = append(ids, id), true
 					}
 				}
@@ -77,7 +77,7 @@ func Keywords(p *profile.Profile, j model.Job, cvText string) []Keyword {
 			shown = shown && slices.ContainsFunc(names, func(s string) bool { return containsWords(cvHay.folded, textnorm.Fold(s)) })
 		}
 		slices.Sort(ids)
-		return slices.Compact(ids), shown, len(canon) > 0
+		return slices.Compact(ids), shown, len(canon) > 0 && match.SpeaksAt(p, term)
 	}
 	var out []Keyword
 	seen := map[string]bool{}

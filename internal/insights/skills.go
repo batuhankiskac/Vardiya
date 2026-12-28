@@ -106,7 +106,7 @@ var languageGroups = [][]string{
 	{"Japonca", "Japanese"},
 	{"Korece", "Korean"},
 	{"Portekizce", "Portuguese"},
-	{"Hollandaca", "Dutch"},
+	{"Hollandaca", "Dutch", "Felemenkçe"},
 	{"Türkçe", "Turkish"},
 	{"Farsça", "Persian"},
 	{"Yunanca", "Greek"},
