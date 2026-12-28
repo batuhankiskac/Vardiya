@@ -217,6 +217,11 @@ export interface Letter {
      * the user's motivation note it was written from
      */
     "note": string;
+
+    /**
+     * ProfileVersion is the profile it was written from; "" = that of the package.
+     */
+    "profileVersion": string;
 }
 
 /**
@@ -297,6 +302,11 @@ export interface View {
     "pdfPath": string;
     "createdAt": string;
     "updatedAt": string;
+
+    /**
+     * the parts older than the posting's text, see partCV
+     */
+    "postingChanged": number;
     "job": JobBrief;
     "bulletViews": BulletView[] | null;
     "letterFlags": Flag[] | null;
@@ -323,8 +333,13 @@ export interface View {
     "flagWarns": number;
 
     /**
-     * soft failures of the last generation
+     * soft failures of the last generation, and Notices
      */
     "warnings": string[] | null;
+
+    /**
+     * what stays true until the user acts: a part is older than its source
+     */
+    "notices": string[] | null;
     "folderPath": string;
 }

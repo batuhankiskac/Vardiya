@@ -5,7 +5,7 @@ import { model } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { MatchEdge } from "../../components/MatchMeter";
 import { cn } from "../../lib/cn";
-import { fullDateTime, shortAge } from "../../lib/format";
+import { fullDateTime, postedIso, shortAge } from "../../lib/format";
 import { countryLabel, extractionLabels } from "../../lib/labels";
 import { FlagBadges } from "./FlagBadges";
 import { useT } from "../../i18n";
@@ -164,8 +164,8 @@ export const JobList = forwardRef<JobListHandle, Props>(function JobList(
                   <TypeBadge type={j.employmentType} />
                   <RemoteBadge remote={j.remote} />
                   {j.closed && <Badge tone="danger">{t("inbox.list.closed")}</Badge>}
-                  <span className="w-[44px] text-right text-[12px] whitespace-nowrap text-muted" title={fullDateTime(j.postedAt || j.firstSeenAt)}>
-                    {shortAge(j.postedAt || j.firstSeenAt)}
+                  <span className="w-[44px] text-right text-[12px] whitespace-nowrap text-muted" title={fullDateTime(postedIso(j.postedAt) || j.firstSeenAt)}>
+                    {shortAge(postedIso(j.postedAt) || j.firstSeenAt)}
                   </span>
                 </span>
               </div>

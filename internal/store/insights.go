@@ -177,16 +177,17 @@ type PrepRow struct {
 	ProfileVersion string
 	CreatedAt      string
 	UpdatedAt      string
+	PostingChanged bool // the employer rewrote the posting since
 }
 
 // GetPrep returns the interview prep of a job or else of a copy merged into
 // it (undoing the merge gives it back), or ErrNotFound.
 func (s *Store) GetPrep(ctx context.Context, jobID int64) (PrepRow, error) {
 	var r PrepRow
-	err := s.db.QueryRowContext(ctx, `SELECT job_id, data, profile_version, created_at, updated_at FROM interview_prep
+	err := s.db.QueryRowContext(ctx, `SELECT job_id, data, profile_version, created_at, updated_at, posting_changed FROM interview_prep
 		WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)
 		ORDER BY job_id <> ?1, updated_at DESC LIMIT 1`, jobID).
-		Scan(&r.JobID, &r.Data, &r.ProfileVersion, &r.CreatedAt, &r.UpdatedAt)
+		Scan(&r.JobID, &r.Data, &r.ProfileVersion, &r.CreatedAt, &r.UpdatedAt, &r.PostingChanged)
 	if errors.Is(err, sql.ErrNoRows) {
 		return r, ErrNotFound
 	}
@@ -196,9 +197,9 @@ func (s *Store) GetPrep(ctx context.Context, jobID int64) (PrepRow, error) {
 // PutPrep inserts or replaces the prep of a job.
 func (s *Store) PutPrep(ctx context.Context, r PrepRow) error {
 	now := nowStr()
-	_, err := s.db.ExecContext(ctx, `INSERT INTO interview_prep(job_id, data, profile_version, created_at, updated_at) VALUES (?,?,?,?,?)
-		ON CONFLICT(job_id) DO UPDATE SET data=excluded.data, profile_version=excluded.profile_version, updated_at=excluded.updated_at`,
-		r.JobID, r.Data, r.ProfileVersion, now, now)
+	_, err := s.db.ExecContext(ctx, `INSERT INTO interview_prep(job_id, data, profile_version, created_at, updated_at, posting_changed) VALUES (?,?,?,?,?,?)
+		ON CONFLICT(job_id) DO UPDATE SET data=excluded.data, profile_version=excluded.profile_version, updated_at=excluded.updated_at, posting_changed=excluded.posting_changed`,
+		r.JobID, r.Data, r.ProfileVersion, now, now, r.PostingChanged)
 	return err
 }
 

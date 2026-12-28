@@ -149,14 +149,10 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 			return fail(err)
 		}
 		for _, e := range entries {
-			p := followLink(filepath.Join(variantsRoot, e.Name())) // the app reads a linked variant too
-			if !isRegular(p) {
+			if !savedVariant(variantsRoot, e) {
 				continue
 			}
-			entry := profilesDir + "/" + e.Name()
-			if !safeName(entry) {
-				continue
-			}
+			p, entry := followLink(filepath.Join(variantsRoot, e.Name())), profilesDir+"/"+e.Name()
 			// A file can be deleted while the backup runs.
 			if err := addFile(zw, entry, p); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return fail(err)
@@ -172,21 +168,11 @@ func export(ctx context.Context, db *sql.DB, dataDir, appVersion, dest string, r
 			return fail(err)
 		}
 		for _, e := range entries {
-			if !e.Type().IsRegular() {
+			if !savedSource(sourcesRoot, e) {
 				continue
 			}
 			name := e.Name()
-			if strings.HasPrefix(name, ".") {
-				continue
-			}
-			ext := strings.ToLower(filepath.Ext(name))
-			if ext != ".yaml" && ext != ".yml" {
-				continue
-			}
 			entry := sourcesDir + "/" + name
-			if !safeName(entry) {
-				continue
-			}
 			// A file can be deleted while the backup runs.
 			if err := addFile(zw, entry, filepath.Join(sourcesRoot, name)); err != nil {
 				if errors.Is(err, os.ErrNotExist) {
@@ -614,6 +600,9 @@ func ApplyPending(dataDir string) (string, error) {
 	if st, err := os.Stat(filepath.Join(pending, profilesDir)); err == nil && st.IsDir() {
 		// After a failed launch the user may have made a variant here.
 		live := filepath.Join(dataDir, profilesDir)
+		if err := keepOthers(live, filepath.Join(pending, profilesDir), savedVariant); err != nil {
+			return "", err
+		}
 		if err := fsx.RemoveAll(live); err != nil {
 			return "", err
 		}
@@ -629,6 +618,9 @@ func ApplyPending(dataDir string) (string, error) {
 	// User sources come back with the archive. An archive without a sources
 	// folder (an older backup) leaves the live ones alone, like applications/.
 	if st, err := os.Stat(filepath.Join(pending, sourcesDir)); err == nil && st.IsDir() {
+		if err := keepOthers(filepath.Join(dataDir, sourcesDir), filepath.Join(pending, sourcesDir), savedSource); err != nil {
+			return "", err
+		}
 		if err := putBack(filepath.Join(pending, sourcesDir), filepath.Join(dataDir, sourcesDir)); err != nil {
 			return "", err
 		}
@@ -709,12 +701,90 @@ func movable(p string) error {
 	return fsx.Rename(p+".moved", p)
 }
 
-// removeVariants clears the active pointer and named variant directory.
+// savedVariant and savedSource report the files of profiles/ and sources/ a backup
+// holds: those the app reads. The app reads a linked variant too.
+func savedVariant(dir string, e fs.DirEntry) bool {
+	return isRegular(followLink(filepath.Join(dir, e.Name()))) && safeName(profilesDir+"/"+e.Name())
+}
+
+func savedSource(_ string, e fs.DirEntry) bool {
+	return e.Type().IsRegular() && safeName(sourcesDir+"/"+e.Name())
+}
+
+// oldVariant reports the copy a save leaves beside a variant; it goes with it.
+func oldVariant(name string) bool {
+	v, ok := strings.CutSuffix(name, ".bak")
+	return ok && safeName(profilesDir+"/"+v)
+}
+
+// keepOthers copies what no backup holds (a source switched off by renaming, notes)
+// from the live folder into the staged one that replaces it. It copies, so that nothing
+// is lost with a restore that is given up.
+func keepOthers(live, staged string, saved func(string, fs.DirEntry) bool) error {
+	entries, err := os.ReadDir(live)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		from, to := filepath.Join(live, e.Name()), filepath.Join(staged, e.Name())
+		if saved(live, e) || exists(to) || oldVariant(e.Name()) {
+			continue
+		}
+		var err error
+		switch {
+		case e.Type()&os.ModeSymlink != 0:
+			// Only the link goes when it cannot be made again, never what it points to.
+			if target, err := os.Readlink(from); err == nil {
+				_ = os.Symlink(target, to)
+			}
+		case e.IsDir():
+			// Not under its own name before it is complete: a repeated run skips it.
+			if err = fsx.RemoveAll(to + partSuffix); err == nil {
+				if err = os.CopyFS(to+partSuffix, os.DirFS(from)); err == nil {
+					err = fsx.Rename(to+partSuffix, to)
+				}
+			}
+		case e.Type().IsRegular():
+			if err = copyFile(from, to+partSuffix); err == nil {
+				err = fsx.Rename(to+partSuffix, to)
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// removeVariants clears the active pointer and the named variants. Files the app does
+// not read stay: no backup holds them.
 func removeVariants(dataDir string) error {
 	if err := fsx.Remove(filepath.Join(dataDir, pointerName)); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return fsx.RemoveAll(filepath.Join(dataDir, profilesDir))
+	dir := filepath.Join(dataDir, profilesDir)
+	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() { // of a link only the link goes
+		return fsx.RemoveAll(dir)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	left := false
+	for _, e := range entries {
+		if !savedVariant(dir, e) && !oldVariant(e.Name()) {
+			left = true
+		} else if err := fsx.Remove(filepath.Join(dir, e.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	if left {
+		return nil
+	}
+	return fsx.RemoveAll(dir)
 }
 
 // checkDB opens the staged database read-only and verifies it is a Vardiya

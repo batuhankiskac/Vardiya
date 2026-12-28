@@ -8,7 +8,7 @@ import { canSave } from "./state";
 import { Kbd } from "../../components/ui/kbd";
 import { ScrollArea } from "../../components/ui/scroll-area";
 import { MatchSegments } from "../../components/MatchMeter";
-import { formatDate, formatDeadlineDate, relativeTime } from "../../lib/format";
+import { formatDate, formatDeadlineDate, postedIso, relativeTime } from "../../lib/format";
 import { aggregatorSources, isCustomSource, countryLabel, evidenceFieldLabels, extractionLabels, label, remoteLabels, roleLabels, seniorityLabels, sourceLabels, typeLabels } from "../../lib/labels";
 import { errText } from "../../lib/errors";
 import { openExternal } from "../../lib/openExternal";
@@ -492,7 +492,7 @@ export function JobDetail({ active, jobId, version, onSetState, onPrepare, onMat
               <div>
                 <dt className="text-[12px] text-muted">{t("inbox.detail.posted")}</dt>
                 <dd>
-                  {formatDate(job.postedAt)} <span className="text-muted">({relativeTime(job.postedAt)})</span>
+                  {formatDate(postedIso(job.postedAt))} <span className="text-muted">({relativeTime(postedIso(job.postedAt))})</span>
                 </dd>
               </div>
             )}

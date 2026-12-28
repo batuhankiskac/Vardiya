@@ -506,6 +506,13 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	if same && rewritten(cur.descText, j.DescriptionText) {
 		// The score stays, as an old one.
 		_, err = tx.ExecContext(ctx, `UPDATE jobs SET match_profile = '' WHERE id = ? AND match_status = 'ranked'`, id)
+		// A package and an interview preparation are about the old text.
+		for _, q := range []string{`UPDATE applications SET posting_changed = 7 WHERE job_id = ?1`,
+			`UPDATE interview_prep SET posting_changed = 1 WHERE job_id = ?1 OR job_id IN (SELECT job_id FROM job_merges WHERE into_id = ?1)`} {
+			if err == nil {
+				_, err = tx.ExecContext(ctx, q, id)
+			}
+		}
 	}
 	return id, false, err
 }

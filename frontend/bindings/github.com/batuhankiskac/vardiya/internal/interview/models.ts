@@ -44,9 +44,14 @@ export interface Prep {
     "updatedAt": string;
 
     /**
-     * the profile changed since generation
+     * the profile or the posting changed since generation
      */
     "stale": boolean;
+
+    /**
+     * PostingChanged: it is stale because the employer rewrote the posting.
+     */
+    "postingChanged": boolean;
     "disclaimer": string;
 }
 

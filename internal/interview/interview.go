@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -133,8 +134,10 @@ type Prep struct {
 	GeneratedBy string            `json:"generatedBy"`
 	CreatedAt   string            `json:"createdAt"`
 	UpdatedAt   string            `json:"updatedAt"`
-	Stale       bool              `json:"stale"` // the profile changed since generation
-	Disclaimer  string            `json:"disclaimer"`
+	Stale       bool              `json:"stale"` // the profile or the posting changed since generation
+	// PostingChanged: it is stale because the employer rewrote the posting.
+	PostingChanged bool   `json:"postingChanged"`
+	Disclaimer     string `json:"disclaimer"`
 }
 
 // disclaimerKey is the message shown with every prep (see Prep.Disclaimer).
@@ -554,6 +557,7 @@ func (e *Engine) view(ctx context.Context, row store.PrepRow) *Prep {
 	}
 	p := &Prep{JobID: row.JobID, Questions: d.Questions, Ask: ask, Language: d.Language, Facts: map[string]string{},
 		GeneratedBy: d.GeneratedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt, Disclaimer: i18n.L(disclaimerKey)}
+	p.PostingChanged, p.Stale = row.PostingChanged, row.PostingChanged
 	if prof, err := e.Profile(); err == nil && prof != nil {
 		idx := map[string]string{}
 		for _, f := range profile.DisplayFacts(prof) {
@@ -568,17 +572,17 @@ func (e *Engine) view(ctx context.Context, row store.PrepRow) *Prep {
 				}
 			}
 		}
-		p.Stale = row.ProfileVersion != "" && row.ProfileVersion != profile.MatchVersion(prof)
+		p.Stale = p.Stale || row.ProfileVersion != "" && row.ProfileVersion != profile.MatchVersion(prof)
 	}
 	return p
 }
 
-func (e *Engine) save(ctx context.Context, jobID int64, d doc, version string) error {
+func (e *Engine) save(ctx context.Context, jobID int64, d doc, version string, postingChanged ...bool) error {
 	b, err := json.Marshal(d)
 	if err != nil {
 		return err
 	}
-	return e.Store.PutPrep(ctx, store.PrepRow{JobID: jobID, Data: string(b), ProfileVersion: version})
+	return e.Store.PutPrep(ctx, store.PrepRow{JobID: jobID, Data: string(b), ProfileVersion: version, PostingChanged: slices.Contains(postingChanged, true)})
 }
 
 // Generate builds the questions of a job (quality route). lang selects the
@@ -664,7 +668,7 @@ func (e *Engine) mutate(ctx context.Context, jobID int64, qid string, fn func(q 
 	if !found {
 		return nil, i18n.NewError("interview.unknownQuestion", qid)
 	}
-	if err := e.save(ctx, jobID, d, row.ProfileVersion); err != nil {
+	if err := e.save(ctx, jobID, d, row.ProfileVersion, row.PostingChanged); err != nil {
 		return nil, err
 	}
 	return e.Get(ctx, jobID)

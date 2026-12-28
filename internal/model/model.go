@@ -718,6 +718,7 @@ type ApplicationRow struct {
 	PDFPath        string `json:"pdfPath"`
 	CreatedAt      string `json:"createdAt"`
 	UpdatedAt      string `json:"updatedAt"`
+	PostingChanged int    `json:"postingChanged"` // parts written before the employer rewrote the posting: 1 CV, 2 letter, 4 answers
 }
 
 // ApplicationSummary is one row of the "Başvurular" list.

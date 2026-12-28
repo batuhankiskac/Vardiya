@@ -196,21 +196,33 @@ func (m *Manager) build(cfg model.ProviderConfig, key string) (Provider, error) 
 	return nil, i18n.NewError("llm.err.unknownKind", cfg.Kind)
 }
 
+// className is a task class in the words of the Settings screen, in the language the
+// message is shown in.
+type className string
+
+func (c className) String() string {
+	switch string(c) {
+	case ClassBulk, ClassQuality:
+		return i18n.L("llm.class." + string(c))
+	}
+	return string(c)
+}
+
 // Route returns the provider+model configured for a class.
 func (m *Manager) Route(ctx context.Context, class string) (Route, error) {
 	var r Route
 	v, err := m.config.GetSetting(ctx, model.SettingRoutingKey(class))
 	if err != nil {
 		if errors.Is(err, model.ErrNoSetting) {
-			return r, Permanent(i18n.NewError("llm.err.noRoute", class))
+			return r, Permanent(i18n.NewError("llm.err.noRoute", className(class)))
 		}
 		return r, err
 	}
 	if v == "" {
-		return r, Permanent(i18n.NewError("llm.err.noRoute", class))
+		return r, Permanent(i18n.NewError("llm.err.noRoute", className(class)))
 	}
 	if err := json.Unmarshal([]byte(v), &r); err != nil || r.ProviderID == "" {
-		return Route{}, i18n.NewError("llm.err.badRoute", class)
+		return Route{}, i18n.NewError("llm.err.badRoute", className(class))
 	}
 	return r, nil
 }

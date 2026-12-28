@@ -307,8 +307,11 @@ func TestRestoreLegacyBackupWithoutVariantsClearsStaleVariants(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "profile.active")); !os.IsNotExist(err) {
 		t.Fatalf("stale active pointer survived legacy restore: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "profiles")); !os.IsNotExist(err) {
-		t.Fatalf("stale variants survived legacy restore: %v", err)
+	// Files the app does not read stay (R69B-5): no backup holds them.
+	for _, name := range []string{"backend.yaml", "ai.yaml", "backend.yaml.bak"} {
+		if _, err := os.Stat(filepath.Join(dir, "profiles", name)); !os.IsNotExist(err) {
+			t.Fatalf("stale variant %s survived legacy restore: %v", name, err)
+		}
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "profile.yaml")); !strings.Contains(string(b), "legacy") {
 		t.Fatalf("profile not restored from legacy archive: %s", b)

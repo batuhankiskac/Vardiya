@@ -1,6 +1,7 @@
 package apply
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -47,7 +48,8 @@ type Engine struct {
 	DataDir string
 	Now     func() time.Time
 
-	mu sync.Mutex // serialises read-modify-write of application rows
+	mu      sync.Mutex // serialises read-modify-write of application rows
+	filesMu sync.Mutex // the texts in the application folders
 }
 
 func (e *Engine) variant() string {
@@ -173,7 +175,8 @@ type View struct {
 	Stale       bool         `json:"stale"`      // the profile changed after generation
 	FlagErrors  int          `json:"flagErrors"` // errors across CV, letter, answers
 	FlagWarns   int          `json:"flagWarns"`
-	Warnings    []string     `json:"warnings"` // soft failures of the last generation
+	Warnings    []string     `json:"warnings"` // soft failures of the last generation, and Notices
+	Notices     []string     `json:"notices"`  // what stays true until the user acts: a part is older than its source
 	FolderPath  string       `json:"folderPath"`
 }
 
@@ -282,11 +285,41 @@ func (e *Engine) BuildView(ctx context.Context, p *profile.Profile, j model.Job,
 		count(an.Flags)
 	}
 	v.FolderPath = e.folder(j)
+	v.Notices = notices(a, v.Stale)
+	v.Warnings = append(v.Warnings, v.Notices...)
 	if n := toTranslate(p, a.Lang); n > 0 {
 		v.Warnings = append(v.Warnings, i18n.LN("apply.profileLabelsSchoolDepartmentRole", n, n, i18n.L(i18n.KeyLangName(a.Lang))))
 	}
 	v.Warnings = append(v.Warnings, summaryWarning(cv)...)
 	return v
+}
+
+// notices tells which parts of a package not sent yet are older than the profile or the
+// posting. "Profile changed" covers the letter while the CV is old as well.
+func notices(a Application, stale bool) []string {
+	out := []string{}
+	if a.Status == StatusApplied {
+		return out
+	}
+	letter := strings.TrimSpace(a.Letter.Text) != ""
+	if letter && !stale && a.Letter.ProfileVersion != "" && a.Letter.ProfileVersion != a.ProfileVersion {
+		out = append(out, i18n.L("apply.letterOlder"))
+	}
+	var parts []string
+	for _, p := range []struct {
+		bit  int
+		key  string
+		used bool
+	}{{partCV, "apply.partCV", true}, {partLetter, "apply.partLetter", letter},
+		{partAnswers, "apply.partAnswers", slices.ContainsFunc(a.Answers, func(an AnswerItem) bool { return an.Source == SourceGenerated })}} {
+		if p.used && a.PostingChanged&p.bit != 0 {
+			parts = append(parts, i18n.L(p.key))
+		}
+	}
+	if len(parts) > 0 {
+		out = append(out, i18n.L("apply.postingRewritten", strings.Join(parts, ", ")))
+	}
+	return out
 }
 
 func nonNil(f []Flag) []Flag {
@@ -299,7 +332,7 @@ func nonNil(f []Flag) []Flag {
 // ---- persistence helpers ---------------------------------------------
 
 func rowToApp(r model.ApplicationRow) (Application, error) {
-	a := Application{ID: r.ID, JobID: r.JobID, Status: r.Status, Lang: r.Lang, Template: typst.NormTemplate(r.Template), ProfileVersion: r.ProfileVersion, ProfileVariant: r.ProfileVariant, PDFPath: r.PDFPath, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	a := Application{ID: r.ID, JobID: r.JobID, Status: r.Status, Lang: r.Lang, Template: typst.NormTemplate(r.Template), ProfileVersion: r.ProfileVersion, ProfileVariant: r.ProfileVariant, PDFPath: r.PDFPath, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, PostingChanged: r.PostingChanged}
 	for _, f := range []struct {
 		raw string
 		dst any
@@ -332,7 +365,7 @@ func rowToApp(r model.ApplicationRow) (Application, error) {
 func appToRow(a Application) model.ApplicationRow {
 	enc := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 	return model.ApplicationRow{ID: a.ID, JobID: a.JobID, Status: a.Status, Lang: a.Lang, Template: typst.NormTemplate(a.Template), Selection: enc(a.Selection), Bullets: enc(a.Bullets),
-		Letter: enc(a.Letter), Answers: enc(a.Answers), ProfileVersion: a.ProfileVersion, ProfileVariant: a.ProfileVariant, PDFPath: a.PDFPath, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
+		Letter: enc(a.Letter), Answers: enc(a.Answers), ProfileVersion: a.ProfileVersion, ProfileVariant: a.ProfileVariant, PDFPath: a.PDFPath, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, PostingChanged: a.PostingChanged}
 }
 
 func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model.Job, Application, error) {
@@ -349,7 +382,16 @@ func (e *Engine) load(ctx context.Context, jobID int64) (*profile.Profile, model
 		return p, j, Application{}, err
 	}
 	a, err := rowToApp(row)
+	// What the bank and the profile answer follows them (a new pay, a start date that has
+	// passed), until it is sent; another variant's answers are not those of this package.
+	if err == nil && a.Status != StatusApplied && !j.UserState.IsApplied() && sameVariant(a.ProfileVariant, e.variant()) {
+		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)
+	}
 	return p, j, a, err
+}
+
+func sameVariant(a, b string) bool {
+	return cmp.Or(a, profile.DefaultVariant) == cmp.Or(b, profile.DefaultVariant)
 }
 
 func (e *Engine) save(ctx context.Context, a Application) (Application, error) {
@@ -484,6 +526,7 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 			warns = append(warns, i18n.L("apply.letterFailed", letterErr.Error()))
 		} else {
 			a.Letter = l
+			a.Letter.ProfileVersion = a.ProfileVersion
 		}
 		if progress != nil {
 			progress(i18n.L("apply.progress.answers"), 5, 5)
@@ -517,12 +560,12 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 			// What could not be written again stays, unless it is in another language.
 			if letterErr != nil && old.Lang == lang {
 				a.Letter = old.Letter
-				if strings.TrimSpace(a.Letter.Text) != "" && old.ProfileVersion != a.ProfileVersion {
-					warns = append(warns, i18n.L("apply.letterOlder"))
-				}
+				a.Letter.ProfileVersion = cmp.Or(a.Letter.ProfileVersion, old.ProfileVersion)
+				a.PostingChanged |= old.PostingChanged & partLetter
 			}
 			if answersErr != nil && old.Lang == lang && len(old.Answers) > 0 {
 				a.Answers = keepWritten(e.fallbackAnswers(p, j, lang), old.Answers)
+				a.PostingChanged |= old.PostingChanged & partAnswers
 			}
 		}
 	}
@@ -613,6 +656,7 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 			return nil, fmt.Errorf(i18n.L("apply.couldNotGenerateTheCover"), err)
 		}
 		a.Letter = l
+		a.Letter.ProfileVersion = profile.MatchVersion(p)
 	case "answers":
 		if !e.hasProvider(ctx) {
 			a.Answers = keepWritten(e.fallbackAnswers(p, j, a.Lang), a.Answers)
@@ -639,15 +683,18 @@ func (e *Engine) Regenerate(ctx context.Context, jobID int64, section, note stri
 	case "cv":
 		// The banner "profile changed" goes with this version, so what the profile
 		// answers follows it, and an older letter is told.
-		if a.ProfileVersion != gen.ProfileVersion && strings.TrimSpace(a.Letter.Text) != "" {
-			warns = append(warns, i18n.L("apply.letterOlder"))
-		}
+		a.Letter.ProfileVersion = cmp.Or(a.Letter.ProfileVersion, a.ProfileVersion)
+		a.PostingChanged &^= partCV
 		a.Selection, a.Bullets, a.ProfileVersion = gen.Selection, gen.Bullets, gen.ProfileVersion
 		a.Answers = refreshAnswers(e.fallbackAnswers(p, j, a.Lang), a.Answers)
 	case "letter":
 		a.Letter = gen.Letter
+		a.PostingChanged &^= partLetter
 	case "answers":
 		a.Answers = gen.Answers
+		if e.hasProvider(ctx) { // else the written ones stayed
+			a.PostingChanged &^= partAnswers
+		}
 	}
 	saved, err := e.save(ctx, a)
 	if err != nil {
@@ -753,6 +800,10 @@ func (e *Engine) SaveLetter(ctx context.Context, jobID int64, text string) (*Vie
 	}
 	if text != a.Letter.Text {
 		a.Letter.Text, a.Letter.Edited = text, true
+		a.PostingChanged &^= partLetter // read and corrected by the user
+		if v := profile.MatchVersion(p); v == a.ProfileVersion {
+			a.Letter.ProfileVersion = v
+		}
 	}
 	saved, err := e.save(ctx, a)
 	if err != nil {
@@ -943,9 +994,29 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 	if strings.TrimSpace(a.Letter.Text) != "" {
 		letter = a.Letter.Text + "\n"
 	}
-	// The user sends these files on, so an old text must not stay behind unnoticed.
+	// The user sends these files on, so an old text must not stay behind unnoticed. One
+	// finished in an editor stays under another name.
+	e.filesMu.Lock()
+	defer e.filesMu.Unlock()
+	record := filepath.Join(folder, writtenFile)
+	written := map[string]string{}
+	if b, err := fsx.ReadFile(record); err == nil {
+		_ = json.Unmarshal(b, &written)
+	}
 	for _, f := range [][2]string{{"cv-metin.txt", PlainTextCV(BuildCV(p, a))}, {"on-yazi.txt", letter}, {"form-cevaplari.txt", form.String()}} {
-		if err := writeSection(filepath.Join(folder, f[0]), f[1]); err != nil {
+		path := filepath.Join(folder, f[0])
+		if b, err := fsx.ReadFile(path); err == nil && string(b) != f[1] && TextHash(string(b)) != written[f[0]] {
+			if err := setAside(path); err != nil {
+				return "", "", err
+			}
+		}
+		if err := writeSection(path, f[1]); err != nil {
+			return "", "", err
+		}
+		written[f[0]] = TextHash(f[1])
+	}
+	if b, err := json.Marshal(written); err == nil {
+		if err := fsx.WriteFile(record, b, 0o644); err != nil {
 			return "", "", err
 		}
 	}
@@ -958,6 +1029,22 @@ func (e *Engine) WriteFiles(ctx context.Context, jobID int64) (folder, pdfPath s
 		}
 	}
 	return folder, pdfPath, nil
+}
+
+// writtenFile holds the hashes of the texts WriteFiles wrote into a folder.
+const writtenFile = ".vardiya.json"
+
+// setAside renames a file to the first free "name (1).ext".
+func setAside(path string) error {
+	ext := filepath.Ext(path)
+	for n := 1; ; n++ {
+		to := fmt.Sprintf("%s (%d)%s", strings.TrimSuffix(path, ext), n, ext)
+		if _, err := os.Lstat(to); errors.Is(err, fs.ErrNotExist) {
+			return fsx.Rename(path, to)
+		} else if err != nil {
+			return err
+		}
+	}
 }
 
 // writeSection writes text to path; an empty section removes the file of an

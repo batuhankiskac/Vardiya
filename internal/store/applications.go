@@ -10,11 +10,11 @@ import (
 )
 
 // applicationColumns is the column list every application read-back uses.
-const applicationColumns = `id, job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at`
+const applicationColumns = `id, job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at, posting_changed`
 
 // scanApplicationRow scans one application row into r.
 func scanApplicationRow(row *sql.Row, r *model.ApplicationRow) error {
-	return row.Scan(&r.ID, &r.JobID, &r.Status, &r.Lang, &r.Selection, &r.Bullets, &r.Letter, &r.Answers, &r.Template, &r.ProfileVersion, &r.ProfileVariant, &r.PDFPath, &r.CreatedAt, &r.UpdatedAt)
+	return row.Scan(&r.ID, &r.JobID, &r.Status, &r.Lang, &r.Selection, &r.Bullets, &r.Letter, &r.Answers, &r.Template, &r.ProfileVersion, &r.ProfileVariant, &r.PDFPath, &r.CreatedAt, &r.UpdatedAt, &r.PostingChanged)
 }
 
 // GetApplication returns the application of a job, or ErrNotFound.
@@ -49,12 +49,12 @@ func (s *Store) SaveApplication(ctx context.Context, r model.ApplicationRow) (mo
 		return r, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO applications(job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO applications(job_id, status, lang, selection, bullets, letter, answers, template, profile_version, profile_variant, pdf_path, created_at, updated_at, posting_changed)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(job_id) DO UPDATE SET status=excluded.status, lang=excluded.lang, selection=excluded.selection, bullets=excluded.bullets,
 			letter=excluded.letter, answers=excluded.answers, template=excluded.template, profile_version=excluded.profile_version,
-			profile_variant=excluded.profile_variant, pdf_path=excluded.pdf_path, updated_at=excluded.updated_at`,
-		r.JobID, r.Status, r.Lang, r.Selection, r.Bullets, r.Letter, r.Answers, r.Template, r.ProfileVersion, r.ProfileVariant, r.PDFPath, r.CreatedAt, r.UpdatedAt); err != nil {
+			profile_variant=excluded.profile_variant, pdf_path=excluded.pdf_path, updated_at=excluded.updated_at, posting_changed=excluded.posting_changed`,
+		r.JobID, r.Status, r.Lang, r.Selection, r.Bullets, r.Letter, r.Answers, r.Template, r.ProfileVersion, r.ProfileVariant, r.PDFPath, r.CreatedAt, r.UpdatedAt, r.PostingChanged); err != nil {
 		return r, err
 	}
 	err = scanApplicationRow(tx.QueryRowContext(ctx, `SELECT `+applicationColumns+` FROM applications WHERE job_id = ?`, r.JobID), &r)

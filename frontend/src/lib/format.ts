@@ -52,6 +52,14 @@ export function formatDeadlineDate(iso: string): string {
   return formatDate(isEndOfDayIso(iso) ? iso.slice(0, 10) : iso);
 }
 
+/**
+ * The time of publication for the functions here. A board that gives only the day is
+ * stored as 00:00 UTC; it is that day in every time zone.
+ */
+export function postedIso(iso: string): string {
+  return iso.replace(/T00:00:00(\.0+)?(Z|\+00:00)$/, "");
+}
+
 /** "12 Ara 14:05" / "12 Dec, 14:05". */
 export function formatDateTime(iso: string): string {
   const d = parse(iso);
@@ -81,5 +89,6 @@ export function shortAge(iso: string, now = Date.now()): string {
 /** Full date and 24h time for tooltips. */
 export function fullDateTime(iso: string): string {
   const d = parse(iso);
+  if (d && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return fmtDate(d);
   return d ? `${fmtDate(d)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
 }

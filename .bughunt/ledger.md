@@ -1143,7 +1143,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 66 | review of the round-65 diff; UI areas only read before | 12 | 12 | 0 | 0 (1 high) | 2 reviewers |
 | 67 | review of the round-66 diff; weeks of use | 11 | 12 | 0 | 0 (6 medium) | 2 reviewers |
 | 68 | review of the round-67 diff; little covered areas | 14 | 14 | 0 | 0 (1 high, 7 medium) | 2 reviewers |
-| 69 | review of the round-68 diff; failures, restore, time, exports | 8 | 8 | 0 | 0 (2 high, 4 medium) | reviewer A; B still running |
+| 69 | review of the round-68 diff; failures, restore, time, exports | 15 | 15 | 0 | 0 (2 high, 8 medium) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1226,13 +1226,20 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
 
-Round 69, fixed (tests: `zz_bughunt_r69a_test.go`):
+Round 69, fixed (tests: `zz_bughunt_r69a_test.go`, `zz_bughunt_r69b_test.go`, `round69b.spec.ts`):
 - R69A-1 `Keywords`: Insights is asked only for languages (at the level asked for, `match.LevelAsked`) and licences; its alias groups ("SAP FI" = "SAP MM") prove no claim. Names in brackets count.
 - R69A-2 the ATS check looks only for terms that stand literally on the CV.
 - R69A-3/4 `EarlierDegreeYears` counts first degrees beside any later study; a higher degree without dates makes the graduation year unknown; `profile.Graduate` gives programmes the finished degree beside a running study.
 - R69A-5 languages of a posting are compared in Turkish and English (`textnorm.SpokenLanguage`).
 - R69A-6 `Stated.class` has the class year of every study. R69A-7 `PromptText` names every study of which something is known.
 - R69A-8 `oneOfTwo`: articles, short words, two irregular verbs.
+- R69B-1 bank and profile answers of a package not sent yet follow their source when it is loaded (`Engine.load`); not in another variant.
+- R69B-2 `posting_changed` (migration 1310) on packages (per part: 1 CV, 2 letter, 4 answers) and interview preparations, set where `rewritten` is found.
+- R69B-3 `Letter.ProfileVersion`; `View.Notices` are derived each time and always shown.
+- R69B-4 `.vardiya.json` in an application folder has the hashes of the written texts; an edited file is renamed "name (1).txt" first. PDFs are not covered.
+- R69B-5 a restore keeps files of `sources/` and `profiles/` that no backup holds (`keepOthers`), except `<variant>.yaml.bak`.
+- R69B-6 "no provider" names the task class as Settings do. R69B-7 `postedIso`: a posting day without a time is that day in every zone.
+- Open, low: raw SQLite text when the database is locked; many rewrites of up to 3 words each are never told.
 
 Round 68, fixed (tests: `zz_bughunt_r68a_test.go`, `round68a.spec.ts`; B: `zz_bughunt_r68b_test.go`, `round68b.spec.ts`):
 - R68A-1/2 `oneOfTwo` replaces the pattern `joined`: names of several words, Turkish endings, "ile" as "with", two verbs. An answer that repeats one of two joined things confirms neither beyond its own words.

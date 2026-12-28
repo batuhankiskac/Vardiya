@@ -153,7 +153,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
     if (v) {
       setView(v);
       setEpochs((e) => (section ? { ...e, [section]: e[section] + 1 } : { cv: e.cv + 1, letter: e.letter + 1, answers: e.answers + 1 }));
-      setMsg((v.warnings ?? []).join(" "));
+      setMsg((v.warnings ?? []).filter((w) => !(v.notices ?? []).includes(w)).join(" "));
     }
   }, []);
 
@@ -449,12 +449,15 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
           </span>
         )}
       </div>
-      {(error || msg || view.stale || typstNotice) && (
+      {(error || msg || view.stale || (view.notices ?? []).length > 0 || typstNotice) && (
         <div className="shrink-0 space-y-1 px-6 pt-2 text-[13px]">
           {typstNotice}
           {error && <div className="selectable border-l-2 border-risk bg-risk/8 px-3 py-1.5 text-risk">{error}</div>}
           {msg && <div className="selectable border-l-2 border-lacivert bg-accent-soft px-3 py-1.5">{msg}</div>}
           {view.stale && <div className="border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-warning">{t("applications.pkg.staleHint")}</div>}
+          {(view.notices ?? []).map((n) => (
+            <div key={n} className="selectable border-l-2 border-warning bg-warning/8 px-3 py-1.5 text-warning">{n}</div>
+          ))}
         </div>
       )}
       <div className="flex min-h-0 flex-1">

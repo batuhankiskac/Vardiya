@@ -203,6 +203,7 @@ export default {
     },
   },
   interview: {
+    postingChanged: "Posting changed",
     kind: { technical: "Technical", behavioral: "Behavioural", company: "Company / role" },
     language: "Language",
     rubric: { title: "Assessment", structure: "Structure (STAR)", evidence: "Evidence", result: "Result", clarity: "Clarity" },

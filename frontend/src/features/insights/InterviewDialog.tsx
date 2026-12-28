@@ -396,7 +396,7 @@ export function InterviewDialog({ jobId, title, open, onClose, onOpenProfile, la
               <span className="text-[12px] text-muted">
                 {t("insights.interview.counts", { questions: questions.length, answered })}
               </span>
-              {prep.stale && <Badge tone="warning">{t("insights.plans.profileChanged")}</Badge>}
+              {prep.stale && <Badge tone="warning">{t(prep.postingChanged ? "insights.interview.postingChanged" : "insights.plans.profileChanged")}</Badge>}
               <span className="flex-1" />
               <Button size="sm" variant="outline" active={practice} onClick={() => setPractice((v) => !v)} title={t("insights.interview.practiceTitle")}>
                 {t("insights.interview.practice")}

@@ -201,6 +201,7 @@ export default {
     },
   },
   interview: {
+    postingChanged: "İlan metni değişti",
     kind: { technical: "Mesleki", behavioral: "Davranışsal", company: "Şirket / rol" },
     language: "Dil",
     rubric: { title: "Değerlendirme", structure: "Yapı (STAR)", evidence: "Kanıt", result: "Sonuç", clarity: "Netlik" },

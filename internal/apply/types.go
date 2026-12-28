@@ -64,6 +64,8 @@ type Letter struct {
 	FactIDs []string `json:"factIds"`
 	Edited  bool     `json:"edited"`
 	Note    string   `json:"note"` // the user's motivation note it was written from
+	// ProfileVersion is the profile it was written from; "" = that of the package.
+	ProfileVersion string `json:"profileVersion"`
 }
 
 // Answer sources.
@@ -102,7 +104,15 @@ type Application struct {
 	PDFPath        string       `json:"pdfPath"`
 	CreatedAt      string       `json:"createdAt"`
 	UpdatedAt      string       `json:"updatedAt"`
+	PostingChanged int          `json:"postingChanged"` // the parts older than the posting's text, see partCV
 }
+
+// Parts of a package in Application.PostingChanged.
+const (
+	partCV = 1 << iota
+	partLetter
+	partAnswers
+)
 
 // TextHash identifies a text for cache-style comparisons.
 func TextHash(s string) string {
