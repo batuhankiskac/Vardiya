@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -35,6 +36,7 @@ const (
 	settingIMAPState         = "email.imap.state"
 	settingIMAPLast          = "email.imap.last_check"
 	settingIMAPResponseState = "email.imap.response_state"
+	settingIMAPWaiting       = "email.imap.response_waiting"
 	settingIMAPResponseLast  = "email.imap.response_last_check"
 	keyIMAPPassword          = model.KeyEmailIMAPPrefix + "password"
 	keyIMAPHost              = model.KeyEmailIMAPPrefix + "password-host" // the server the password was typed for
@@ -45,7 +47,7 @@ const (
 	EmailResponseCheckInterval = time.Hour
 
 	maxImportFileBytes = 64 << 20
-	maxAddBatch        = 200
+	maxWaitingMails    = 20
 	maxResponseRounds  = 30 // fetches in one check for responses
 )
 
@@ -221,9 +223,6 @@ type EmailAddSummary struct {
 // AddCandidates adds the jobs the user ticked in the preview.
 func (s *EmailService) AddCandidates(ctx context.Context, items []emailimport.Candidate) (EmailAddSummary, error) {
 	sum := EmailAddSummary{Items: []EmailAddItem{}}
-	if len(items) > maxAddBatch {
-		return sum, i18n.NewError("svc.tooManyAdded", maxAddBatch)
-	}
 	for _, c := range items {
 		if err := ctx.Err(); err != nil {
 			return sum, err
@@ -341,7 +340,7 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 	case password != "":
 		old, _ := s.keys.Get(keyIMAPHost)
 		if kerr = s.keys.Set(keyIMAPHost, cfg.Host); kerr == nil {
-			if kerr = s.keys.Set(keyIMAPPassword, password); kerr != nil && old != "" {
+			if kerr = s.keys.Set(keyIMAPPassword, appPassword(password)); kerr != nil && old != "" {
 				_ = s.keys.Set(keyIMAPHost, old)
 			}
 		}
@@ -361,12 +360,26 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 		if err := s.store.SetSetting(ctx, settingIMAPResponseState, "{}"); err != nil {
 			return err
 		}
+		if err := s.store.SetSetting(ctx, settingIMAPWaiting, "[]"); err != nil {
+			return err
+		}
 	}
 	if !slices.Equal(prev.Senders, cfg.Senders) {
 		// Alerts of a new sender may be waiting below the position.
 		return s.store.SetSetting(ctx, settingIMAPState, "{}")
 	}
 	return nil
+}
+
+var reAppPassword = regexp.MustCompile(`^[\s\p{Z}]*([a-z]{4})[\s\p{Z}]+([a-z]{4})[\s\p{Z}]+([a-z]{4})[\s\p{Z}]+([a-z]{4})[\s\p{Z}]*$`)
+
+// appPassword joins an app password that Google and Yahoo show in four groups:
+// the gaps may be copied as no-break spaces, which no server takes.
+func appPassword(s string) string {
+	if m := reAppPassword.FindStringSubmatch(s); m != nil {
+		return m[1] + m[2] + m[3] + m[4]
+	}
+	return s
 }
 
 // CheckIMAP fetches new messages (read-only) and returns the candidates for
@@ -500,6 +513,9 @@ func (s *EmailService) CheckResponses(ctx context.Context) (model.EmailResponseS
 		return sum, i18n.NewError("svc.aReplyScanIsAlready")
 	}
 	defer s.responseChecking.Unlock()
+	if err := s.retryWaiting(ctx, &sum); err != nil {
+		return sum, err
+	}
 	// One fetch is a small part of a full mailbox, the oldest mails first: go on
 	// until the newest are read as well.
 	for round := range maxResponseRounds {
@@ -540,15 +556,12 @@ func (s *EmailService) checkResponsesOnce(ctx context.Context) (model.EmailRespo
 	}
 	sum.More = res.More
 
-	targets, err := s.store.ListResponseTargets(ctx)
+	targets, current, err := s.responseTargets(ctx)
 	if err != nil {
 		return sum, err
 	}
-	current := make(map[int64]model.UserState, len(targets))
-	for _, t := range targets {
-		current[t.JobID] = model.UserState(t.State)
-	}
 	now := time.Now()
+	var waiting []emailimport.Message
 	for _, raw := range res.Messages {
 		if err := ctx.Err(); err != nil {
 			return sum, err
@@ -571,84 +584,20 @@ func (s *EmailService) checkResponsesOnce(ctx context.Context) (model.EmailRespo
 			sum.Duplicates++
 			continue
 		}
-		resp, ok := emailimport.ClassifyResponse(m)
-		if !ok {
-			continue
+		wait, err := s.takeResponse(ctx, m, mid, targets, current, &sum, false)
+		if err != nil {
+			return sum, err
 		}
-		sum.Detected++
-
-		target, matched, _ := emailimport.MatchResponseTarget(resp, m, emailimport.TargetsFor(m, targets))
-		// The titles of the employer take a scan of all jobs: not for the plain case.
-		if n := textnorm.Key(resp.Title); matched && n != "" && n != textnorm.Key(target.Title) && n != textnorm.Key(emailimport.BaseTitle(target.Title)) {
-			// The mail may name another job of this employer, one that already has
-			// its answer or was never marked as applied.
-			others, err := s.store.EmployerJobTitles(ctx, target.Company, target.JobID)
-			if err != nil {
-				return sum, err
-			}
-			matched = !emailimport.NamesOther(resp.Title, target.Title, others)
-		}
-		rec := model.EmailResponse{
-			MessageID:  mid,
-			Kind:       string(resp.Kind),
-			Subject:    cutRunes(strings.TrimSpace(m.Subject), 300),
-			FromAddr:   cutRunes(m.From, 200),
-			ReceivedAt: m.DateString(),
-			Excerpt:    cutRunes(resp.Excerpt, 500),
-		}
-		if rec.ReceivedAt == "" {
-			rec.ReceivedAt = model.FormatTime(now)
-		}
-		if matched {
-			rec.JobID = target.JobID
-			from := current[target.JobID]
-			if from == "" {
-				from = model.UserState(target.State)
-			}
-			// The user may have changed the state since the list was read.
-			if j, err := s.store.GetJob(ctx, target.JobID); err == nil {
-				from = j.UserState
-			}
-			to, changes := nextResponseState(resp.Kind, from)
-			rec.FromState, rec.ToState = string(from), string(to)
-			if changes {
-				if err := s.store.SetUserState(ctx, target.JobID, to); err != nil {
-					return sum, err
-				}
-				current[target.JobID] = to
-				// Update the in-memory target so later messages in the same
-				// batch see the new state.
-				for i := range targets {
-					if targets[i].JobID == target.JobID {
-						targets[i].State = string(to)
-					}
-				}
-			}
-			inserted, err := s.store.RecordEmailResponse(ctx, rec)
-			if err != nil {
-				return sum, err
-			}
-			if !inserted {
-				sum.Duplicates++
-				continue
-			}
-			if changes {
-				sum.Updated++
-			}
-		} else {
-			sum.Unmatched++
-			inserted, err := s.store.RecordEmailResponse(ctx, rec)
-			if err != nil {
-				return sum, err
-			}
-			if !inserted {
-				sum.Duplicates++
-			}
+		if wait {
+			waiting = append(waiting, m)
 		}
 	}
 
 	if !s.sameMailbox(ctx, cfg) {
 		return sum, nil
+	}
+	if len(waiting) > 0 {
+		s.saveWaiting(ctx, append(s.loadWaiting(ctx), waiting...))
 	}
 	b, _ := json.Marshal(res.State)
 	if err := s.store.SetSetting(ctx, settingIMAPResponseState, string(b)); err != nil {
@@ -656,6 +605,153 @@ func (s *EmailService) checkResponsesOnce(ctx context.Context) (model.EmailRespo
 	}
 	_ = s.store.SetSetting(ctx, settingIMAPResponseLast, model.FormatTime(now))
 	return sum, nil
+}
+
+// takeResponse matches one mail to a job and records it. wait: no job fits yet.
+// again: it was recorded by an earlier check.
+func (s *EmailService) takeResponse(ctx context.Context, m emailimport.Message, mid string, targets []model.ResponseTarget, current map[int64]model.UserState, sum *model.EmailResponseSummary, again bool) (wait bool, err error) {
+	resp, ok := emailimport.ClassifyResponse(m)
+	if !ok {
+		return false, nil
+	}
+	if !again {
+		sum.Detected++
+	}
+
+	target, matched, _ := emailimport.MatchResponseTarget(resp, m, emailimport.TargetsFor(m, targets))
+	// The titles of the employer take a scan of all jobs: not for the plain case.
+	if n := textnorm.Key(resp.Title); matched && n != "" && n != textnorm.Key(target.Title) && n != textnorm.Key(emailimport.BaseTitle(target.Title)) {
+		// The mail may name another job of this employer, one that already has
+		// its answer or was never marked as applied.
+		others, err := s.store.EmployerJobTitles(ctx, target.Company, target.JobID)
+		if err != nil {
+			return false, err
+		}
+		matched = !emailimport.NamesOther(resp.Title, target.Title, others)
+	}
+	rec := model.EmailResponse{
+		MessageID:  mid,
+		Kind:       string(resp.Kind),
+		Subject:    cutRunes(strings.TrimSpace(m.Subject), 300),
+		FromAddr:   cutRunes(m.From, 200),
+		ReceivedAt: m.DateString(),
+		Excerpt:    cutRunes(resp.Excerpt, 500),
+	}
+	if rec.ReceivedAt == "" {
+		rec.ReceivedAt = model.FormatTime(time.Now())
+	}
+	if matched {
+		rec.JobID = target.JobID
+		from := current[target.JobID]
+		if from == "" {
+			from = model.UserState(target.State)
+		}
+		// The user may have changed the state since the list was read.
+		if j, err := s.store.GetJob(ctx, target.JobID); err == nil {
+			from = j.UserState
+		}
+		to, changes := nextResponseState(resp.Kind, from)
+		rec.FromState, rec.ToState = string(from), string(to)
+		if changes {
+			if err := s.store.SetUserState(ctx, target.JobID, to); err != nil {
+				return false, err
+			}
+			current[target.JobID] = to
+			// Update the in-memory target so later messages in the same
+			// batch see the new state.
+			for i := range targets {
+				if targets[i].JobID == target.JobID {
+					targets[i].State = string(to)
+				}
+			}
+		}
+		if again {
+			if changes {
+				sum.Updated++
+			}
+			return false, s.store.MatchEmailResponse(ctx, rec)
+		}
+		inserted, err := s.store.RecordEmailResponse(ctx, rec)
+		if err != nil {
+			return false, err
+		}
+		if !inserted {
+			sum.Duplicates++
+		} else if changes {
+			sum.Updated++
+		}
+		return false, nil
+	}
+	if again {
+		return true, nil
+	}
+	sum.Unmatched++
+	inserted, err := s.store.RecordEmailResponse(ctx, rec)
+	if err != nil {
+		return false, err
+	}
+	if !inserted {
+		sum.Duplicates++
+	}
+	return true, nil
+}
+
+// responseWait is how long a mail that fits no job waits for the user to mark
+// the job as applied: the slack of emailimport.TargetsFor.
+const responseWait = 24 * time.Hour
+
+func (s *EmailService) loadWaiting(ctx context.Context) (list []emailimport.Message) {
+	if v, err := s.store.GetSetting(ctx, settingIMAPWaiting); err == nil {
+		_ = json.Unmarshal([]byte(v), &list)
+	}
+	return list
+}
+
+func (s *EmailService) saveWaiting(ctx context.Context, list []emailimport.Message) {
+	list = slices.DeleteFunc(list, func(m emailimport.Message) bool { return time.Since(m.Date) > responseWait })
+	b, err := json.Marshal(list[max(0, len(list)-maxWaitingMails):])
+	if err == nil {
+		err = s.store.SetSetting(ctx, settingIMAPWaiting, string(b))
+	}
+	if err != nil {
+		slog.Warn("waiting response e-mails", "err", err)
+	}
+}
+
+// retryWaiting looks again at the recent mails that fitted no job.
+func (s *EmailService) retryWaiting(ctx context.Context, sum *model.EmailResponseSummary) error {
+	list := s.loadWaiting(ctx)
+	if len(list) == 0 {
+		return nil
+	}
+	targets, current, err := s.responseTargets(ctx)
+	if err != nil {
+		return err
+	}
+	var left []emailimport.Message
+	for _, m := range list {
+		wait, err := s.takeResponse(ctx, m, responseMessageID(m), targets, current, sum, true)
+		if err != nil {
+			return err
+		}
+		if wait {
+			left = append(left, m)
+		}
+	}
+	s.saveWaiting(ctx, left)
+	return nil
+}
+
+func (s *EmailService) responseTargets(ctx context.Context) ([]model.ResponseTarget, map[int64]model.UserState, error) {
+	targets, err := s.store.ListResponseTargets(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	current := make(map[int64]model.UserState, len(targets))
+	for _, t := range targets {
+		current[t.JobID] = model.UserState(t.State)
+	}
+	return targets, current, nil
 }
 
 // ResponseLog returns recent detected response e-mails for the tracker panel.

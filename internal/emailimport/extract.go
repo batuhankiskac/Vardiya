@@ -1,7 +1,6 @@
 package emailimport
 
 import (
-	"fmt"
 	"html"
 	"regexp"
 	"slices"
@@ -10,6 +9,8 @@ import (
 	"unicode/utf8"
 
 	xhtml "golang.org/x/net/html"
+
+	"github.com/batuhankiskac/vardiya/internal/i18n"
 )
 
 // Candidate is one job found in an alert e-mail, before the user decides to
@@ -425,11 +426,11 @@ func (c Candidate) Description() string {
 		sb.WriteString(strings.Join(nonEmpty(c.Title, c.Company, c.Location), "\n"))
 		sb.WriteString("\n\n")
 	}
-	fmt.Fprintf(&sb, "Bu ilan bir iş alarmı e-postasından eklendi")
+	subject := ""
 	if c.Subject != "" {
-		fmt.Fprintf(&sb, " (%s)", c.Subject)
+		subject = " (" + c.Subject + ")"
 	}
-	sb.WriteString(". İlanın tam metni için bağlantıyı aç.")
+	sb.WriteString(i18n.L("emailimport.fromAlert", subject))
 	return sb.String()
 }
 

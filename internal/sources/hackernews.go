@@ -99,14 +99,18 @@ var (
 	reHNJob   = regexp.MustCompile(`^(?:[\w&/'’.+-]+ ){0,4}(?:specialist|executive|nurse|writer|bookkeeper|recruiter|accountant|assistant|associate|coordinator|representative|consultant|technician|teacher|marketer|editor|operator|officer|advis[eo]r|buyer|clerk|cook|chef|driver|lawyer|counsel|attorney|paralegal|physician|doctor|therapist|pharmacist|mechanic|electrician|planner|producer|strategist|instructor|trainer|supervisor|receptionist|salesperson|controller|sdr|bdr|csm|cfo|coo|cmo|vp|president|generalist|evangelist|advocate|copywriter|translator|economist|biologist|chemist|geologist|machinist|welder|assembler)s?$`)
 	reHNProse = regexp.MustCompile(`\b(?:for|that|the|your|our|we|with|by|is|are)\b`)
 	// reHNNoTitle: pay, funding stage or web address.
-	reHNAmount  = regexp.MustCompile(`^(?:up to )?(?:[$£€]\s?\d|\d[\d.,]*k\b)`)
-	reHNProduct = regexp.MustCompile(`\b(?:ai|open[- ]source|apps?|cod(?:e|ing))\b.*\b(?:assistant|editor|writer|operator|producer|planner|trainer|instructor|controller|assembler|translator|advocate)s?$`) // software, no person
-	reHNNoTitle = regexp.MustCompile(`^(?:pre-?)?seed\b|^series [a-h]\b|^(?:yc|y combinator)\b|^bootstrapped$|^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/\S*)?$`)
+	reHNAmount = regexp.MustCompile(`^(?:up to )?(?:[$£€]\s?\d|\d[\d.,]*k\b)`)
+	// reHNPay are the words of pay written in another way ("120-150k EUR").
+	reHNPay       = regexp.MustCompile(`[$£€]\s?\d[\d.,]*\s?[km]?\b|\b\d[\d.,]*k?\b|\b(?:usd|eur|gbp|cad|aud|chf|base|equity|ote|salary|per|year|yr|annum|and|up to)\b`)
+	reHNPayNumber = regexp.MustCompile(`\d\dk?\b`)
+	reHNLetters   = regexp.MustCompile(`[a-z]`)
+	reHNProduct   = regexp.MustCompile(`\b(?:ai|open[- ]source|apps?|cod(?:e|ing))\b.*\b(?:assistant|editor|writer|operator|producer|planner|trainer|instructor|controller|assembler|translator|advocate)s?$`) // software, no person
+	reHNNoTitle   = regexp.MustCompile(`^(?:pre-?)?seed\b|^series [a-h]\b|^(?:yc|y combinator)\b|^bootstrapped$|^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/\S*)?$`)
 )
 
 // noHNTitle: pay, a funding stage or a web address.
 func noHNTitle(folded string) bool {
-	return reHNAmount.MatchString(folded) ||
+	return reHNAmount.MatchString(folded) || reHNPayNumber.MatchString(folded) && !reHNLetters.MatchString(reHNPay.ReplaceAllString(folded, " ")) ||
 		reHNNoTitle.MatchString(folded) && !strings.HasSuffix(folded, ".js") && !strings.HasSuffix(folded, ".net")
 }
 

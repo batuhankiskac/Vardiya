@@ -532,3 +532,22 @@ func (s *Store) JobIDBySource(ctx context.Context, source, sourceID string) (int
 	}
 	return id, err == nil, err
 }
+
+// SourceIDsWith returns the ids of the postings of a source that contain part,
+// oldest first.
+func (s *Store) SourceIDsWith(ctx context.Context, source, part string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT source_id FROM job_sources WHERE source = ? AND instr(lower(source_id), lower(?)) > 0 ORDER BY first_seen_at, rowid`, source, part)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}

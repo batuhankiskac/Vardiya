@@ -99,6 +99,17 @@ func keptParams(q string) string {
 // addManual stores a job the user added by hand and queues its extraction.
 func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.RawJob, org string, fromLD bool) (AddResult, error) {
 	res := AddResult{FromLD: fromLD}
+	address, err := p.postingAddress(ctx, pageURL)
+	if err != nil {
+		return res, err
+	}
+	if raw.URL == pageURL {
+		raw.URL = address
+	}
+	if raw.ApplyURL == pageURL {
+		raw.ApplyURL = address
+	}
+	pageURL = address
 	raw.SourceID = pageURL // one manual job per URL
 	ownOrg := org != ""
 	if !ownOrg {
@@ -139,6 +150,28 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 		res.Queued = n > 0
 	}
 	return res, nil
+}
+
+// postingAddress is the address a posting is stored under. A big job site shows
+// one posting under many, so its own number of it finds the one used before.
+func (p *Pipeline) postingAddress(ctx context.Context, pageURL string) (string, error) {
+	link, ok := emailimport.ClassifyDirect(pageURL)
+	if !ok {
+		return pageURL, nil
+	}
+	known, err := p.Store.SourceIDsWith(ctx, string(model.ATSManual), link.ID)
+	if err != nil {
+		return "", err
+	}
+	for _, a := range known {
+		if l, ok := emailimport.ClassifyDirect(a); ok && l.Site == link.Site && l.ID == link.ID {
+			return a, nil
+		}
+	}
+	if q := strings.ToLower(pageURL); strings.Contains(q, "currentjobid=") || strings.Contains(q, "vjk=") {
+		return link.URL, nil // the address of the list shows something else tomorrow
+	}
+	return pageURL, nil
 }
 
 // collectedJob finds the open job a source has already brought from this page

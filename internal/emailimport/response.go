@@ -669,9 +669,11 @@ var (
 	reAsAJob      = regexp.MustCompile(`(?:^| )as (?:an?|our|the) .*$`)
 	reForADay     = regexp.MustCompile(`(?:^| )(?:for|at|on|during) (?:(?:\S+ ){0,3}(?:interviews?|trials?|assessments?|events?|call|webinar)|(?:an?|one|the|our) (?:\S+ )?(?:day|shift)|(?:two|three|\d|a few|a couple of) (?:\S+ )?(?:days|shifts)(?: (?:next|this|in|on|from|at|to)|$))(?: |$)`)
 	// Behind the job only the trial itself tells: "for our events team", "on call".
-	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:(?:\S+ ){0,3}?(?:interviews?|(?:trial|taster|assessment) (?:shift|day|session)s?) |(?:an?|our|your) (?:\S+ ){0,3}?(?:trial|assessment) (?:(?:on|at|in|for|next|this|tomorrow|cent(?:re|er)|days?) .*)?$)`)
-	// reWorkTrial: a trial or an assessment that is the work.
-	reWorkTrial = regexp.MustCompile(` (?:clinical|medical|drug|research|field) (?:trial|assessment)s? `)
+	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:\S+ ){0,3}?(?:interviews?|(?:trial|taster|assessment) (?:shift|day|session)s?) `)
+	// In group 1 stands the kind of the trial, in 3 the word behind it: see onTrial.
+	reATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:an?|our|your) ((?:\S+ ){0,3}?)(trial|assessment) (\S*)`)
+	// reWorkTrial: a trial or an assessment that is the work, or a job on trial.
+	reWorkTrial = regexp.MustCompile(`\b(?:clinical|medical|drug|research|field) (?:trial|assessment)|(?:trial|assessment) (?:basis|period|unit|ward|team|clinic|service)|assessment (?:and|centre and)`)
 )
 
 // reGladOffer: glad to offer the job itself; in group 1 stands what else is given
@@ -683,13 +685,19 @@ var reOtherGift = regexp.MustCompile(`(?:^| )(?:interviews?|invit\S*|assessment|
 // reOfferSent: the offer has left, or its approval is over.
 var reOfferSent = regexp.MustCompile(` offer (?:letter )?is (?:\S+ )?being (?:\S+ )?(?:sent|issued|delivered|held|emailed|extended|made|presented|offered) | teklif\S* (?:\S+ )?onay surec\S* (?:\S+ )?(?:gecti|gecmistir|tamamlan(?:di|mistir)|bitti) `)
 
+// onTrial: what follows "join our team" is "as a chef for a paid trial".
+func onTrial(n string) bool {
+	m := reATrial.FindStringSubmatch(n)
+	return reForATrial.MatchString(n) || m != nil && !reWorkTrial.MatchString(m[1]+m[2]+" "+m[3])
+}
+
 func madeOffer(s string) bool {
 	return slices.ContainsFunc(reSentenceEnd.Split(s, -1), func(sent string) bool {
 		n := normWords(sent)
 		if isConditional(n) {
 			return false
 		}
-		if j := reOfferToJoin.FindStringSubmatch(n); j != nil && !reForADay.MatchString(reAsAJob.ReplaceAllString(j[1], " ")) && (!reForATrial.MatchString(" "+j[1]) || reWorkTrial.MatchString(" "+j[1])) {
+		if j := reOfferToJoin.FindStringSubmatch(n); j != nil && !reForADay.MatchString(reAsAJob.ReplaceAllString(j[1], " ")) && !onTrial(" "+j[1]) {
 			return true
 		}
 		m := reGladOffer.FindStringSubmatch(n)
@@ -1241,6 +1249,15 @@ var freeMailDomains = map[string]bool{
 	"live.com": true, "msn.com": true, "yahoo.com": true, "icloud.com": true,
 	"me.com": true, "proton.me": true, "protonmail.com": true, "mail.com": true,
 	"yandex.com": true, "yandex.ru": true, "gmx.com": true, "aol.com": true,
+	"mynet.com": true, "btinternet.com": true, "gmx.net": true, "web.de": true, "t-online.de": true,
+}
+
+// freeMailBrands also give addresses under country endings (hotmail.co.uk).
+var freeMailBrands = map[string]bool{"hotmail": true, "outlook": true, "live": true, "yahoo": true, "yandex": true, "gmx": true}
+
+func freeMail(domain string) bool {
+	brand, ending, _ := strings.Cut(Registrable(domain), ".")
+	return HostUnder(domain, freeMailDomains) || freeMailBrands[brand] && len(ending[strings.LastIndex(ending, ".")+1:]) == 2
 }
 
 // JobBoardDomains belong to boards and applicant systems that write for many
@@ -1282,7 +1299,7 @@ var SharedATSHosts = map[string]bool{
 // "hr@mail.acme.com" -> "acme", free mail and job-board domains -> "".
 func domainCompany(domain string) string {
 	domain = strings.ToLower(strings.TrimSpace(domain))
-	if domain == "" || HostUnder(domain, freeMailDomains) || HostUnder(domain, JobBoardDomains) {
+	if domain == "" || freeMail(domain) || HostUnder(domain, JobBoardDomains) {
 		return ""
 	}
 	labels := strings.Split(domain, ".")

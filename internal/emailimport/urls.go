@@ -192,6 +192,12 @@ func ClassifyDirect(raw string) (Link, bool) {
 	if err != nil || u.Scheme != "http" && u.Scheme != "https" {
 		return Link{}, false
 	}
+	// Indeed names the posting it shows beside a list by another parameter.
+	if q := u.Query(); HostUnder(strings.ToLower(u.Hostname()), boardDomains[SiteIndeed]) && (u.Path == "/jobs" || u.Path == "/" || u.Path == "") && reJK.MatchString(q.Get("vjk")) {
+		open := *u
+		open.Path, open.RawQuery = "/viewjob", "jk="+q.Get("vjk")
+		u = &open
+	}
 	return classifyDirect(u)
 }
 

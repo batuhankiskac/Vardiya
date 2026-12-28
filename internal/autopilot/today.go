@@ -112,6 +112,34 @@ const (
 	sinceWindow = 24 * time.Hour
 )
 
+// effectiveDeadline is the deadline the user has set, else that of the posting.
+const effectiveDeadline = `COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), jobs.deadline_at)`
+
+// tooLate reports a deadline that has passed; an unknown one has not.
+func tooLate(deadline string, now time.Time) bool {
+	t := model.ParseTime(deadline)
+	return !t.IsZero() && model.DeadlineEnd(t, now.Location()).Before(now)
+}
+
+// countTopMatches counts the untriaged jobs TopMatches lists without a limit.
+func countTopMatches(ctx context.Context, st *store.Store, since string, threshold int, now time.Time) (n int, err error) {
+	rows, err := st.DB().QueryContext(ctx, `SELECT `+effectiveDeadline+` FROM jobs WHERE `+topMatchWhere(true), threshold, since)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var deadline string
+		if err := rows.Scan(&deadline); err != nil {
+			return 0, err
+		}
+		if !tooLate(deadline, now) {
+			n++
+		}
+	}
+	return n, rows.Err()
+}
+
 // topMatchWhere selects the jobs of TopMatches; its arguments are the threshold and since.
 func topMatchWhere(onlyNew bool) string {
 	w := `match_status = '` + model.MatchRanked + `' AND match_score >= ? AND closed = 0 AND first_seen_at >= ? AND id NOT IN (SELECT job_id FROM job_merges) AND `
@@ -124,24 +152,28 @@ func topMatchWhere(onlyNew bool) string {
 // TopMatches returns ranked jobs at or above threshold first seen since the
 // given time, best first. onlyNew limits it to untriaged jobs; otherwise every
 // state but hidden counts (the digest also lists what the user already saved).
+// A job not applied to whose deadline has passed is left out.
 func TopMatches(ctx context.Context, st *store.Store, since string, threshold, limit int, onlyNew bool, now time.Time) ([]MatchItem, error) {
 	q := `SELECT id, title, company, city, source, url, match_score, COALESCE(match_reasons, ''), first_seen_at,
-		COALESCE(NULLIF((SELECT t.deadline_at FROM job_tracking t WHERE t.job_id = jobs.id), ''), jobs.deadline_at), user_state
+		` + effectiveDeadline + `, user_state
 		FROM jobs WHERE ` + topMatchWhere(onlyNew)
-	q += ` ORDER BY match_score DESC, id LIMIT ?`
-	rows, err := st.DB().QueryContext(ctx, q, threshold, since, limit)
+	q += ` ORDER BY match_score DESC, id`
+	rows, err := st.DB().QueryContext(ctx, q, threshold, since)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []MatchItem{}
 	fresh := model.FormatTime(now.Add(-sinceWindow))
-	for rows.Next() {
+	for len(out) < limit && rows.Next() {
 		var m MatchItem
 		var score float64
 		var reasons string
 		if err := rows.Scan(&m.ID, &m.Title, &m.Company, &m.City, &m.Source, &m.URL, &score, &reasons, &m.FirstSeenAt, &m.Deadline, &m.State); err != nil {
 			return nil, err
+		}
+		if s := model.UserState(m.State); (s == model.StateNew || s == model.StateSaved || s == model.StatePreparing) && tooLate(m.Deadline, now) {
+			continue
 		}
 		m.Score = int(score + 0.5)
 		m.Fresh = m.FirstSeenAt >= fresh
@@ -210,7 +242,7 @@ func BuildToday(ctx context.Context, st *store.Store, prof *profile.Profile, sta
 	if t.Matches, err = TopMatches(ctx, st, since, status.Threshold, matchLimit, true, now); err != nil {
 		return t, err
 	}
-	if err = st.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM jobs WHERE `+topMatchWhere(true), status.Threshold, since).Scan(&t.MatchTotal); err != nil {
+	if t.MatchTotal, err = countTopMatches(ctx, st, since, status.Threshold, now); err != nil {
 		return t, err
 	}
 	if t.Deadlines, err = DueSoon(ctx, st, now); err != nil {

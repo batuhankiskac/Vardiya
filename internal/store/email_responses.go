@@ -42,6 +42,13 @@ func (s *Store) RecordEmailResponse(ctx context.Context, r model.EmailResponse) 
 	return n > 0, nil
 }
 
+// MatchEmailResponse gives a recorded e-mail that fitted no job the job of r.
+func (s *Store) MatchEmailResponse(ctx context.Context, r model.EmailResponse) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE email_responses SET job_id = ?, applied_state = ?, new_state = ? WHERE message_id = ? AND job_id = 0`,
+		r.JobID, r.FromState, r.ToState, r.MessageID)
+	return err
+}
+
 // ListEmailResponses returns the most recent processed response e-mails with
 // the matched job's title and company, newest first.
 func (s *Store) ListEmailResponses(ctx context.Context, limit int) ([]model.EmailResponse, error) {

@@ -119,7 +119,7 @@ var rules = []rule{
 	// --- narrow overrides ---
 	mk(Engineering, `is sagligi\w*|is guvenli[gk]\w*|isg|hse|ehs|osha|yapi denetim\w*|quantity surveyor|metraj\w*`),
 	// The job itself comes first; what follows is its place ("Hastane Projesi").
-	{HRAdmin, regexp.MustCompile(`^([^,(/-]+ )?recruiter\b`)},
+	{HRAdmin, regexp.MustCompile(`^([^,(/-]+ )?recruiter\b|\brecruiter\s*([-–,(/|]|$)`)},
 	{Engineering, regexp.MustCompile(`^((senior|junior|kidemli|stajyer) )?(insaat muhendisi|civil engineer|food scientist)\b[^/]*\b(hospital|hastane\w*|clinic\w*|klinik|saglik|health\w*)`)},
 	mk(Security, `siber guvenlik (personeli|elemani|amiri|sefi)`),
 	mk(Other, `guvenlik (gorevlisi|personeli|elemani|amiri|sefi)|sila(hli|hsiz) guvenlik|security guard|^security officer|ozel guvenlik\w*`),

@@ -589,7 +589,7 @@ func ApplyPending(dataDir string) (string, error) {
 	// way (a file open in another program) is finished at the next launch. So
 	// every step before it must be safe to repeat.
 	if p := filepath.Join(pending, profileName); isRegular(p) {
-		if err := fsx.Rename(p, filepath.Join(dataDir, profileName)); err != nil {
+		if err := putBack(p, filepath.Join(dataDir, profileName)); err != nil {
 			return "", err
 		}
 	}
@@ -622,22 +622,14 @@ func ApplyPending(dataDir string) (string, error) {
 		}
 	}
 	if st, err := os.Stat(filepath.Join(pending, appsDir)); err == nil && st.IsDir() {
-		live := filepath.Join(dataDir, appsDir)
-		if err := fsx.RemoveAll(live); err != nil {
-			return "", err
-		}
-		if err := fsx.Rename(filepath.Join(pending, appsDir), live); err != nil {
+		if err := putBack(filepath.Join(pending, appsDir), filepath.Join(dataDir, appsDir)); err != nil {
 			return "", err
 		}
 	}
 	// User sources come back with the archive. An archive without a sources
 	// folder (an older backup) leaves the live ones alone, like applications/.
 	if st, err := os.Stat(filepath.Join(pending, sourcesDir)); err == nil && st.IsDir() {
-		live := filepath.Join(dataDir, sourcesDir)
-		if err := fsx.RemoveAll(live); err != nil {
-			return "", err
-		}
-		if err := fsx.Rename(filepath.Join(pending, sourcesDir), live); err != nil {
+		if err := putBack(filepath.Join(pending, sourcesDir), filepath.Join(dataDir, sourcesDir)); err != nil {
 			return "", err
 		}
 	}
@@ -648,6 +640,41 @@ func ApplyPending(dataDir string) (string, error) {
 		return "", err
 	}
 	return "restore", fsx.RemoveAll(pending)
+}
+
+// putBack replaces live by the staged file or folder. When live is a link the
+// user made (to Dropbox), what it points to is replaced, as a save does. That may
+// be on another disk: it is copied, and the staged one stays for a repeated run.
+func putBack(staged, live string) error {
+	target := live
+	if fi, err := os.Lstat(live); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		target = followLink(live)
+	}
+	replace := func(from string) error {
+		if !isRegular(from) { // a file is replaced in one step, a folder has to go first
+			if err := fsx.RemoveAll(target); err != nil {
+				return err
+			}
+		}
+		return fsx.Rename(from, target)
+	}
+	if target == live {
+		return replace(staged)
+	}
+	tmp := target + partSuffix
+	if err := fsx.RemoveAll(tmp); err != nil {
+		return err
+	}
+	var err error
+	if isRegular(staged) {
+		err = copyFile(staged, tmp)
+	} else {
+		err = os.CopyFS(tmp, os.DirFS(staged))
+	}
+	if err != nil {
+		return err
+	}
+	return replace(tmp)
 }
 
 // movable checks that the live database file can be replaced.

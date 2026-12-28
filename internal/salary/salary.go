@@ -304,7 +304,7 @@ var reSignEnd = regexp.MustCompile(`[$£€₺]\s*$`)
 // scale 15 - 20" are ranges.
 var (
 	reGradeBefore = regexp.MustCompile(`\b(band|grade|level|kademe|derece)\s*$`)
-	rePayBand     = regexp.MustCompile(`\b(salary|pay|wages?|ucret|maas|compensation|hourly|rate) \S+\s*$`)
+	rePayBand     = regexp.MustCompile(`\b((salary|pay|wages?|ucret|maas|compensation|hourly|rate) \S+|(entry|junior|mid|senior|experience|this)[ -]level)\s*$`)
 )
 
 var reRankBefore = regexp.MustCompile(`\b(band|grade|level|scale|kademe|derece|yas)\s*:?\s*$`)

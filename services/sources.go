@@ -63,7 +63,7 @@ type SourceService struct {
 	mu        sync.Mutex
 	ctx       context.Context
 	fetch     chan struct{}       // open while a collector run is active, nil otherwise (mu)
-	asked     map[string][]string // slug -> queries of its last fetch (mu)
+	asked     map[string][]string // slug -> queries of its last fetch that worked (mu)
 	waiting   []string            // slugs to fetch when the active run ends (mu)
 	watchMu   sync.Mutex
 	watchRuns int // fetch runs whose jobs are not announced yet (watchMu)
@@ -84,7 +84,7 @@ const watchNoticeFor = 14 * 24 * time.Hour
 func NewSourceService(st *store.Store, c *collect.Collector, yt *youthall.Crawler) *SourceService {
 	s := &SourceService{store: st, collector: c, youthall: yt, ctx: context.Background()}
 	if c != nil {
-		c.Adjust = s.adjustCompany
+		c.Adjust, c.Fetched = s.adjustCompany, s.fetchedCompany
 	}
 	return s
 }
@@ -417,6 +417,13 @@ func (s *SourceService) start(ctx context.Context, run func(context.Context) err
 	s.runTracked(life, func(string) error {
 		defer func() {
 			for next := s.endRun(life); next != nil; next = s.endRun(life) {
+				next = slices.DeleteFunc(next, func(slug string) bool { // removed while it waited
+					_, err := s.store.Company(life, slug)
+					return err != nil
+				})
+				if len(next) == 0 {
+					continue
+				}
 				if _, err := s.collector.FetchCompanies(life, next...); err != nil {
 					slog.Warn("fetch of an added company", "err", err)
 				}

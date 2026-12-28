@@ -1128,6 +1128,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 51 | fixes of round 50, HN and YAML sources, CV output, start on a locked disk, plans, exports | 25 | 25 | 0 | 2 high, 11 medium | 3 reviewers + main |
 | 52 | fixes of round 51, inbox and search, applications and learning plans | 24 | 24 | 0 | 1 high, 14 medium | 3 reviewers + main |
 | 53 | fixes of round 52, matching/providers/autopilot, programmes/sources/onboarding | 22 | 22 | 0 | 2 high, 14 medium | 3 reviewers + main |
+| 54 | fixes of round 53, clip/extension/e-mail, tracker/reminders/backup | 23 | 23 | 0 | 2 high, 15 medium | 3 reviewers + main |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1209,6 +1210,15 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 54, fixed (tests: `zz_bughunt_r54*_test.go`, `round54c.spec.ts`):
+- Rules of round 53: "for a paid trial with our head chef" became an offer (high, `onTrial`); an outage inside a batch dropped the other postings for good (high, `givenUp` needs a new answer per failure); lures "taking surveys from home", "get rich investing"; "Entry level 12 - 15.50"; HN pay as "120-150k EUR"; a recruiter behind a hyphen.
+- A removed waiting company dropped the others that waited; a failed or stopped search for the target roles counted as done (`Collector.Fetched`).
+- Clip: one LinkedIn/Indeed posting under two addresses became two jobs (`postingAddress`, `vjk`).
+- E-mail: more than 200 jobs could not be added; no-break spaces in an app password; a page without data overwrote the mail; an answer read before the job was marked as applied was lost (`retryWaiting`, 24 h); hotmail.co.uk as an employer; a Turkish sentence in English postings.
+- Today and digest listed jobs whose deadline has passed; 00:00 in the digest; follow-ups named the milestone instead of the days, came for applications of any age and beside a step planned for today.
+- Applications: the badge contradicted the tracker (`shownStatus`). A restore cut a linked profile or applications folder (`putBack`).
+- Open, low: "driving licence ... sales role" is not answered from the bank (`not` words of QDrivingLicence); 6,000 excluded unscored jobs cost Today 0.55 s.
 
 Round 53, fixed (tests: `zz_bughunt_r53*_test.go`, `round53c.spec.ts`):
 - Rules of round 52 (8, one high): trial phrases in replies, driving licence answers, grade next to pay, "get rich"/homeward phrases, recruiter as a head word, HN titles; the city of a job is always searchable (`indexedPlace`, migration 1249).

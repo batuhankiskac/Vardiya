@@ -23,6 +23,7 @@ import { InterviewDialog } from "../insights/InterviewDialog";
 import { CompanyDialog } from "../insights/CompanyDialog";
 import { ExportTab } from "./ExportTab";
 import { variantLabel } from "./shared";
+import { shownStatus } from "./status";
 
 type Section = "cv" | "letter" | "answers";
 type Tab = "cv" | "letter" | "answers" | "keywords" | "ats" | "export";
@@ -59,6 +60,7 @@ const generating = new Map<number, { promise: Promise<apply.View | null>; part: 
 export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSettings, onChanged }: Props) {
   const t = useT();
   const [job, setJob] = useState<model.Job | null>(null);
+  const [userState, setUserState] = useState<string>();
   const [view, setView] = useState<apply.View | null | undefined>(undefined);
   const [status, setStatus] = useState<ApplyStatus | null>(null);
   const [tab, setTab] = useState<Tab>("cv");
@@ -101,6 +103,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   useEffect(() => {
     setView(undefined);
     setJob(null);
+    setUserState(undefined);
     setError("");
     setMsg("");
     setBusy(false);
@@ -138,6 +141,14 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
     }
     wasActive.current = active;
   }, [active, jobId, adopt]);
+  // The tracker, an answer in the mailbox and "Applied" here all move the job.
+  useEffect(() => {
+    let alive = true;
+    JobService.GetJob(jobId).then((j) => alive && setUserState(j.userState)).catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [jobId, view?.status, visit]);
   const replace = useCallback((v: apply.View | null, section?: Section) => {
     if (v) {
       setView(v);
@@ -213,6 +224,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   const title = job ? `${job.company}: ${job.title}` : t("applications.pkg.title");
   const j = view?.job ?? (job ? { url: job.url, applyUrl: job.applyUrl } : null);
 
+  const shownAs = shownStatus(view?.status ?? "", userState);
   const header = (
     <div className="shrink-0">
       <div className={cn("flex items-center gap-3 px-6", headerClass)} style={dragStyle}>
@@ -226,7 +238,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
             <h1 className="selectable truncate text-[18px] leading-tight font-[750] tracking-tight">{job ? job.title : t("applications.pkg.title")}</h1>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {view && <Badge tone={view.status === "applied" ? "success" : view.status === "ready" ? "accent" : "neutral"}>{view.status in statusKey ? t(statusKey[view.status as keyof typeof statusKey]) : view.status}</Badge>}
+            {view && <Badge tone={shownAs === "applied" ? "success" : shownAs === "ready" ? "accent" : "neutral"}>{shownAs in statusKey ? t(statusKey[shownAs as keyof typeof statusKey]) : shownAs}</Badge>}
             {view && <Badge tone="outline">{view.lang === "tr" ? t("applications.lang.tr") : t("applications.lang.en")}</Badge>}
             {view && <Badge tone="outline" title={t("applications.pkg.variantTitle")}>{variantLabel(view.profileVariant)}</Badge>}
             {view?.stale && <Badge tone="warning">{t("applications.pkg.stale")}</Badge>}

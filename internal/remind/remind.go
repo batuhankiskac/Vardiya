@@ -287,7 +287,7 @@ func TodayCount(jobs []model.TrackedJob, now time.Time, cfg Config) int {
 	n := 0
 	for _, j := range jobs {
 		applied := model.ParseTime(j.AppliedAt)
-		if !cfg.FollowUp || j.State != model.StateApplied || applied.IsZero() || model.ParseTime(j.NextActionAt).After(now) {
+		if !cfg.FollowUp || j.State != model.StateApplied || applied.IsZero() || tracker.StepAhead(j, now) {
 			continue
 		}
 		for _, days := range tracker.FollowUpMilestones {

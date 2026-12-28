@@ -18,6 +18,17 @@ const (
 // the single source for iteration sites; per-milestone guards stay local.
 var FollowUpMilestones = []int{FollowUpFirstDays, FollowUpSecondDays}
 
+// followUpMaxDays: a reminder that comes later than this helps nobody, and all
+// old applications would be announced at once when reminders are switched on.
+const followUpMaxDays = 30
+
+// StepAhead reports whether the next step of a job is still to come. One left at
+// 00:00 has no time and is ahead until the end of its day.
+func StepAhead(j model.TrackedJob, now time.Time) bool {
+	at := model.ParseTime(j.NextActionAt)
+	return !at.IsZero() && model.DeadlineEnd(at, now.Location()).After(now)
+}
+
 // FollowUpNotices returns follow-up reminders for jobs still in "applied" at
 // 7 and 14 days after AppliedAt. Only the highest reached milestone is emitted
 // so a missed earlier check never wakes the user with two stale reminders at
@@ -32,11 +43,11 @@ func FollowUpNotices(jobs []model.TrackedJob, now time.Time) []Notice {
 		if applied.IsZero() {
 			continue
 		}
-		if na := model.ParseTime(j.NextActionAt); !na.IsZero() && na.After(now) {
+		if StepAhead(j, now) {
 			continue
 		}
 		elapsed := now.Sub(applied)
-		if elapsed < 0 {
+		if elapsed < 0 || elapsed > followUpMaxDays*24*time.Hour {
 			continue
 		}
 		milestone := 0
@@ -48,13 +59,14 @@ func FollowUpNotices(jobs []model.TrackedJob, now time.Time) []Notice {
 		if milestone == 0 {
 			continue
 		}
+		passed := int(elapsed / (24 * time.Hour)) // more than the milestone when the app was closed
 		out = append(out, Notice{
 			Key:   fmt.Sprintf(model.NoticeFollowUpPrefix+"%d:%s:%d", j.ID, j.AppliedAt, milestone),
-			Title: i18n.L("remind.followUp.title", milestone),
+			Title: i18n.L("remind.followUp.title", passed),
 			Body: i18n.L("remind.followUp.body",
-				j.Company, j.Title, milestone),
+				j.Company, j.Title, passed),
 			JobID: j.ID,
-			Days:  milestone,
+			Days:  passed,
 		})
 	}
 	return out

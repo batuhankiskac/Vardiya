@@ -107,7 +107,7 @@ func TestTrackerServiceCheckSendsFollowUpOnce(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("sent %d notices: %+v", len(sent), sent)
 	}
-	if !strings.Contains(sent[0].Key, "followup:") || !strings.HasSuffix(sent[0].Key, ":7") || !strings.Contains(sent[0].Title, "7 gün") {
+	if !strings.Contains(sent[0].Key, "followup:") || !strings.HasSuffix(sent[0].Key, ":7") || !strings.Contains(sent[0].Title, "8 gün") {
 		t.Errorf("notice = %+v", sent[0])
 	}
 	if !strings.Contains(sent[0].Body, "Acme") || !strings.Contains(sent[0].Body, "Stajyer") {

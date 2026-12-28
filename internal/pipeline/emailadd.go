@@ -62,17 +62,29 @@ func (p *Pipeline) AddEmailJob(ctx context.Context, f *webfetch.Fetcher, c email
 	org := strings.TrimSpace(c.Company)
 
 	if link.Site.MayFetchPage() {
-		page, pageOrg, _, err := fetchRawJob(ctx, f, link.URL)
-		if err != nil {
+		page, pageOrg, fromLD, err := fetchRawJob(ctx, f, link.URL)
+		mailTitle := strings.TrimSpace(c.Title)
+		switch {
+		case err != nil:
 			res.Warning = i18n.L("pipeline.pageUnreadable", err.Error())
-		} else {
+		case !fromLD && mailTitle != "" && !sameJob(page.Title, mailTitle): // a robot check, a login page
+			res.Warning = i18n.L("pipeline.pageOtherJob")
+		default:
 			res.Fetched = true
 			page.SourceID, page.URL, page.ApplyURL = link.URL, link.URL, link.URL
 			if page.PostedAt == "" {
 				page.PostedAt = c.PostedAt
 			}
+			// The same rules as in fillFromPage: without its data as JSON-LD the page
+			// may name only the site, and the mail knows better.
+			if !fromLD && mailTitle != "" {
+				page.Title = mailTitle
+			}
+			if strings.TrimSpace(page.LocationText) == "" {
+				page.LocationText = raw.LocationText
+			}
 			raw = page
-			if pageOrg != "" {
+			if pageOrg != "" && (fromLD || org == "") {
 				org = pageOrg
 			}
 		}

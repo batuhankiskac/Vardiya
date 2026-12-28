@@ -74,7 +74,7 @@ type Runner struct {
 	pauses map[string]pause // by ClassExtract, ClassRerank
 	// stoppedUntil: the user pressed Stop. Only time ends it.
 	stoppedUntil time.Time
-	// read counts extracted jobs; unread holds that count before a job's first
+	// read counts extracted jobs; unread holds that count at a job's last
 	// reading that failed at the provider: see givenUp.
 	read   int
 	unread map[int64]readFailure
@@ -422,6 +422,7 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 	for _, it := range items {
 		switch it.state {
 		case model.ExtractionDone:
+			delete(r.unread, it.id)
 			err = r.setStage(ctx, it.id, StageReady, "", r.preOf(ctx, it.id))
 		case model.ExtractionFailed:
 			code := r.Store.ExtractionProviderFailed(ctx, it.id)
@@ -431,7 +432,7 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 			}
 			// The posting was not judged: give the call back and ask again later.
 			failed = true
-			if r.givenUp(it.id, answered) {
+			if r.givenUp(it.id) {
 				err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), 0)
 				break
 			}
@@ -455,17 +456,18 @@ func (r *Runner) syncExtraction(ctx context.Context) error {
 }
 
 // givenUp reports whether the readings of a job keep failing while the provider
-// answers for others (answered of them just now): then it is the posting's fault.
-func (r *Runner) givenUp(id int64, answered int) bool {
+// answers for others: then it is the posting's fault. Each failure that counts
+// needs an answer since the one before, as an outage fails all of them.
+func (r *Runner) givenUp(id int64) bool {
 	f, tried := r.unread[id]
 	if !tried {
 		if r.unread == nil {
 			r.unread = map[int64]readFailure{}
 		}
-		f.first = r.read - answered
 	} else if r.read > f.first {
 		f.count++
 	}
+	f.first = r.read
 	r.unread[id] = f
 	return f.count >= maxRerankAttempts
 }

@@ -191,7 +191,7 @@ func TestFollowUpInEnglish(t *testing.T) {
 	if len(got) != 1 || got[0].Kind != KindFollowUp {
 		t.Fatalf("want one follow-up, got %+v", got)
 	}
-	if got[0].Title != "Application follow-up: 7 days" || got[0].Body != "Acme · Nurse — 7 days since you applied, still no reply." {
+	if got[0].Title != "Application follow-up: 8 days" || got[0].Body != "Acme · Nurse — 8 days since you applied, still no reply." {
 		t.Errorf("en follow-up = %q / %q", got[0].Title, got[0].Body)
 	}
 }

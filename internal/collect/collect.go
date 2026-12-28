@@ -72,6 +72,8 @@ type Collector struct {
 	now     func() time.Time
 	// Adjust is set once at wiring time, before the first fetch.
 	Adjust AdjustFunc
+	// Fetched, set like Adjust, is told the adjusted company of every fetch that worked.
+	Fetched func(co model.Company)
 
 	running  atomic.Bool
 	mu       sync.Mutex
@@ -281,6 +283,9 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 	res, err := src.Fetch(ctx, c.client, req)
 	if err != nil {
 		return 0, 0, err
+	}
+	if c.Fetched != nil {
+		c.Fetched(co)
 	}
 	if !c.wanted(ctx, co.Slug, false) {
 		return 0, 0, nil // removed during the request

@@ -128,7 +128,7 @@ func localTime(it model.DeadlineItem) string {
 	if t.IsZero() {
 		return ""
 	}
-	return t.Format("02.01.2006 15:04")
+	return strings.TrimSuffix(t.Format("02.01.2006 15:04"), " 00:00") // midnight: no time was given
 }
 
 func (d Digest) period() string { return local(d.From) + " – " + local(d.To) }

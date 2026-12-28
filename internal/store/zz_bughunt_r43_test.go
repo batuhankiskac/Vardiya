@@ -44,8 +44,8 @@ func TestR43UndoneAnswerKeepsAppliedAt(t *testing.T) {
 	if jobs[0].AppliedAt != "2026-12-05T09:00:00Z" {
 		t.Errorf("ListTracked: applied at %s, want 5 December", jobs[0].AppliedAt)
 	}
-	if n := tracker.FollowUpNotices(jobs, time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)); len(n) != 1 || n[0].Days != 14 {
-		t.Errorf("15 days after applying: notices %+v, want the 14-day one", n)
+	if n := tracker.FollowUpNotices(jobs, time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)); len(n) != 1 || n[0].Days != 15 {
+		t.Errorf("15 days after applying: notices %+v, want one that says 15 days", n)
 	}
 	targets, err := st.ListResponseTargets(ctx)
 	if err != nil {

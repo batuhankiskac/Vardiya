@@ -12,6 +12,7 @@ import { cn } from "../../lib/cn";
 import { EmptyState } from "../../components/EmptyState";
 import { PackageScreen } from "./PackageScreen";
 import { variantLabel } from "./shared";
+import { shownStatus } from "./status";
 
 const statusTone: Record<string, BadgeTone> = { draft: "neutral", ready: "accent", applied: "success" };
 const statusKey = { draft: "applications.list.statusDraft", ready: "applications.list.statusReady", applied: "applications.list.statusApplied" } as const;
@@ -89,7 +90,7 @@ export function ApplicationsPage({ jobId, active, onOpen, onOpenProfile, onOpenS
             </div>
           )}
           <ul>
-            {(rows ?? []).map((r) => (
+            {(rows ?? []).map((r) => ({ ...r, status: shownStatus(r.status, r.userState) })).map((r) => (
               <li key={r.id} className="flex items-center gap-3 border-b border-grid pr-2 hover:bg-hover">
                 <button type="button" onClick={() => onOpen(r.jobId)} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-2 text-left cursor-default">
                   <div className="min-w-0 flex-1">
