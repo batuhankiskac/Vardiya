@@ -25,7 +25,7 @@ export default {
     summary: { one: "{count} suggestion.", other: "{count} suggestions." },
     cut: "Your CV is very long: only its first {n} characters were read. Paste the rest and import it separately.",
     dropped: { one: "{count} entry was dropped because it could not be verified in the CV.", other: "{count} entries were dropped because they could not be verified in the CV." },
-    pickHint: "Pick what to apply; ones marked \"already there\" start unticked.",
+    pickHint: "Pick what to apply; what is already there and what would replace a value of yours start unticked.",
     changing: "changes",
     new: "new",
     exists: "already there",

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/batuhankiskac/vardiya/internal/contract"
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/llm"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -115,6 +116,17 @@ type cvBullet struct {
 	Quote string   `json:"quote"`
 }
 
+type cvExperience struct {
+	Company  string     `json:"company"`
+	Role     string     `json:"role"`
+	Type     string     `json:"type"`
+	Location *string    `json:"location"`
+	Start    *string    `json:"start"`
+	End      *string    `json:"end"`
+	Quote    string     `json:"quote"`
+	Bullets  []cvBullet `json:"bullets"`
+}
+
 type cvResult struct {
 	Basics struct {
 		Name  *string `json:"name"`
@@ -137,17 +149,8 @@ type cvResult struct {
 		Notes    *string  `json:"notes"`
 		Quote    string   `json:"quote"`
 	} `json:"education"`
-	Experience []struct {
-		Company  string     `json:"company"`
-		Role     string     `json:"role"`
-		Type     string     `json:"type"`
-		Location *string    `json:"location"`
-		Start    *string    `json:"start"`
-		End      *string    `json:"end"`
-		Quote    string     `json:"quote"`
-		Bullets  []cvBullet `json:"bullets"`
-	} `json:"experience"`
-	Projects []struct {
+	Experience []cvExperience `json:"experience"`
+	Projects   []struct {
 		Name    string     `json:"name"`
 		URL     *string    `json:"url"`
 		Start   *string    `json:"start"`
@@ -401,7 +404,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		switch {
 		case b.old == "":
 			c.Op = OpFill
-		case textnorm.Key(b.old) == textnorm.Key(b.val):
+		case textnorm.Key(b.old) == textnorm.Key(b.val), b.field == "phone" && samePhone(b.old, b.val):
 			continue
 		default:
 			c.Op, c.Old = OpUpdate, b.old
@@ -502,6 +505,12 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 				existing = x
 			}
 		}
+		already := []string{i18n.L("profile.import.already")}
+		if existing == nil {
+			if existing = retitled(cur.Experience, ex, res.Experience); existing != nil {
+				already = append(already, existing.Role)
+			}
+		}
 		bl, quotes, dropped := verifiedBullets(e.Bullets, hay, cvText)
 		prop.Dropped += dropped
 		if existing == nil {
@@ -511,10 +520,11 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		add(ImportChange{Section: "experience", Op: OpAdd, Title: join(" @ ", ex.Role, ex.Company), Duplicate: true, Quote: clipRunes(e.Quote, 200),
-			Lines: []string{i18n.L("profile.import.already")}, Payload: payload(ex)})
+			Lines: already, Payload: payload(ex)})
 		ended("experience", existing.ID, ex.Company, join(" @ ", ex.Role, ex.Company), existing.Start, existing.End, ex.Start, ex.End, e.Quote)
+		near := nearBullets(existing.Bullets, bl)
 		for i, b := range bl {
-			add(bulletChange("experience", existing.ID, existing.Bullets, b, quotes[i], join(" @ ", ex.Role, ex.Company), payload))
+			add(bulletChange("experience", existing.ID, existing.Bullets, b, near[i], quotes[i], join(" @ ", ex.Role, ex.Company), payload))
 		}
 	}
 
@@ -544,8 +554,9 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			continue
 		}
 		add(ImportChange{Section: "projects", Op: OpAdd, Title: pr.Name, Duplicate: true, Quote: clipRunes(e.Quote, 200), Lines: []string{i18n.L("profile.import.already")}, Payload: payload(pr)})
+		near := nearBullets(existing.Bullets, bl)
 		for i, b := range bl {
-			add(bulletChange("projects", existing.ID, existing.Bullets, b, quotes[i], pr.Name, payload))
+			add(bulletChange("projects", existing.ID, existing.Bullets, b, near[i], quotes[i], pr.Name, payload))
 		}
 	}
 
@@ -637,7 +648,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 		}
 		dup := false
 		for _, x := range cur.Licences {
-			if sameAny(sameName, li.Name, x.Name, x.NameEN, x.NameTR) && strings.EqualFold(x.ClassCode(), li.Class) {
+			if (sameAny(sameName, li.Name, x.Name, x.NameEN, x.NameTR) || drivingLicence(li.Name) && drivingLicence(x.Name)) && strings.EqualFold(x.ClassCode(), li.Class) {
 				dup = true
 			}
 		}
@@ -858,7 +869,98 @@ func verifiedBullets(in []cvBullet, hay, cv string) (out []Bullet, quotes []stri
 	return out, quotes, dropped
 }
 
-func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title string, payload func(any) string) ImportChange {
+// samePhone: "+90 555 000 00 01", "0555 000 00 01" and "555 000 00 01" are one number.
+func samePhone(a, b string) bool {
+	x, y := strings.TrimLeft(digitsOf(a), "0"), strings.TrimLeft(digitsOf(b), "0")
+	if len(x) < len(y) {
+		x, y = y, x
+	}
+	// The longer one may state the country, of up to three digits.
+	return len(y) >= 7 && (x == y || len(x)-len(y) <= 3 && len(y) >= 9 && strings.HasSuffix(x, y))
+}
+
+var reLicenceClass = regexp.MustCompile(`\b(?:[a-e]\d?e?|sinifi?|class|category|tam|full|uk|eu)\b`)
+
+// drivingLicence knows the names of the licence for the road, not "forklift ehliyeti".
+func drivingLicence(name string) bool {
+	switch textnorm.Key(reLicenceClass.ReplaceAllString(textnorm.Key(name), " ")) {
+	case "ehliyet", "ehliyeti", "surucu belgesi", "surucu ehliyeti", "driving licence", "driving license", "driver s licence", "driver s license", "drivers licence", "drivers license", "driver licence", "driver license":
+		return true
+	}
+	return false
+}
+
+// retitled finds the job of the profile whose title was changed by hand: the same
+// employer and the same months. One that another job of the CV names is taken.
+func retitled(have []Experience, ex Experience, cv []cvExperience) *Experience {
+	if len(ex.Start) < 7 {
+		return nil
+	}
+	for i := range have {
+		x := &have[i]
+		if len(x.Start) < 7 || x.Start[:7] != ex.Start[:7] || x.End[:min(7, len(x.End))] != ex.End[:min(7, len(ex.End))] ||
+			!sameAny(sameName, ex.Company, x.Company, x.CompanyEN, x.CompanyTR) {
+			continue
+		}
+		if !slices.ContainsFunc(cv, func(e cvExperience) bool {
+			return sameAny(sameName, e.Company, x.Company, x.CompanyEN, x.CompanyTR) && sameAny(sameName, e.Role, x.Role, x.RoleEN, x.RoleTR)
+		}) {
+			return x
+		}
+	}
+	return nil
+}
+
+// nearBullets returns, for each bullet of the CV, the line that says why it is not
+// ticked: the profile has it in other words, or its bullets are in another language.
+func nearBullets(have, cv []Bullet) []string {
+	out := make([]string, len(cv))
+	all := func(bs []Bullet) string {
+		s := " "
+		for _, b := range bs {
+			s += b.Text + " "
+		}
+		return contract.DetectLanguage(s)
+	}
+	a, b := all(have), all(cv)
+	translated := a != b && a != "other" && b != "other"
+	for i, c := range cv {
+		best := 0.0
+		if translated {
+			out[i] = i18n.L("profile.import.otherLanguage")
+		}
+		for _, x := range have {
+			// One that the CV has word for word is that one.
+			if slices.ContainsFunc(cv, func(o Bullet) bool { return sameKey(o.Text, x.Text) }) {
+				continue
+			}
+			if s := sharedWords(c.Text, x.Text); s >= 0.7 && s > best {
+				best, out[i] = s, i18n.L("profile.import.similar", x.Text)
+			}
+		}
+	}
+	return out
+}
+
+// sharedWords is the share of the words that two texts have in common, 0 to 1.
+func sharedWords(a, b string) float64 {
+	x, y := strings.Fields(textnorm.Key(a)), strings.Fields(textnorm.Key(b))
+	left := map[string]int{}
+	for _, w := range x {
+		left[w]++
+	}
+	n := 0
+	for _, w := range y {
+		if left[w] > 0 {
+			left[w]--
+			n++
+		}
+	}
+	return 2 * float64(n) / float64(max(1, len(x)+len(y)))
+}
+
+// near: see nearBullets.
+func bulletChange(section, itemID string, have []Bullet, b Bullet, near, quote, title string, payload func(any) string) ImportChange {
 	dup := false
 	kb := textnorm.Key(b.Text)
 	for _, x := range have {
@@ -866,7 +968,10 @@ func bulletChange(section, itemID string, have []Bullet, b Bullet, quote, title 
 			dup = true
 		}
 	}
-	return ImportChange{Section: "bullet", Op: OpAdd, Title: title, Duplicate: dup, Lines: []string{"• " + b.Text}, Quote: quote,
+	if dup {
+		near = ""
+	}
+	return ImportChange{Section: "bullet", Op: OpAdd, Title: title, Duplicate: dup || near != "", Lines: compact("• "+b.Text, near), Quote: quote,
 		Payload: payload(map[string]any{"section": section, "itemId": itemID, "bullet": b})}
 }
 

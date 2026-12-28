@@ -8,6 +8,8 @@ WHERE instr(title || company || location_text || description_text, 'ß') > 0;
 CREATE TEMP TABLE sharp_keys AS
 SELECT id, canonical_key AS old, user_state, replace(canonical_key, 'ß', 'ss') AS key FROM jobs;
 DELETE FROM sharp_keys WHERE key = old;
+CREATE UNIQUE INDEX temp.sharp_ids ON sharp_keys(id);
+CREATE INDEX temp.sharp_new ON sharp_keys(key);
 
 -- The same job under both spellings: the one the user works with takes the
 -- place, and the postings, of the one never touched.
@@ -29,6 +31,9 @@ UPDATE jobs SET closed = 0 WHERE id IN (SELECT keep FROM sharp_pairs)
 UPDATE OR IGNORE jobs SET canonical_key = (SELECT key FROM sharp_keys k WHERE k.id = jobs.id)
 WHERE id IN (SELECT id FROM sharp_keys)
 	AND user_state NOT IN ('new','hidden','saved') AND (id IN (SELECT keep FROM sharp_pairs) OR id NOT IN (SELECT id FROM sharp_keys WHERE key IN (SELECT key FROM sharp_pairs)));
+UPDATE OR IGNORE jobs SET canonical_key = (SELECT key FROM sharp_keys k WHERE k.id = jobs.id)
+WHERE id IN (SELECT id FROM sharp_keys)
+	AND user_state = 'saved' AND (id IN (SELECT keep FROM sharp_pairs) OR id NOT IN (SELECT id FROM sharp_keys WHERE key IN (SELECT key FROM sharp_pairs)));
 UPDATE OR IGNORE jobs SET canonical_key = (SELECT key FROM sharp_keys k WHERE k.id = jobs.id)
 WHERE id IN (SELECT id FROM sharp_keys)
 	AND (id IN (SELECT keep FROM sharp_pairs) OR id NOT IN (SELECT id FROM sharp_keys WHERE key IN (SELECT key FROM sharp_pairs)));

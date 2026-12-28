@@ -162,5 +162,5 @@ export function useInboxFilter({ userProfile, viewRequest, activeView, focusJob,
     return () => clearTimeout(t);
   }, [query]);
 
-  return { fit, filter, setFilter, query, beforeJump, setBeforeJump, setQuery, baseline, setFitMode, keepJump, search, toggleIn, showJob };
+  return { fit, filter, setFilter, query, beforeJump, setBeforeJump, setQuery, baseline, setFitMode, keepJump, search, toggleIn };
 }

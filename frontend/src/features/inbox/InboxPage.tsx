@@ -40,6 +40,8 @@ interface Props {
   onViewDrift: (drifted: boolean) => void;
   /** A job to jump to (command palette); a new object per request. */
   focusJob: { id: number; title: string; userState: model.UserState } | null;
+  /** Show a job added here; like every jump it leaves the saved view. */
+  onOpenAdded: (id: number, title: string) => void;
   onViewSaved: (v: model.SavedSearch) => void;
   /** Open the application package of a job. */
   onPrepare: (jobId: number) => void;
@@ -47,7 +49,7 @@ interface Props {
   refreshKey: number;
 }
 
-export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, profile: userProfile, viewRequest, activeView, onViewDrift, focusJob, onViewSaved, onPrepare, refreshKey }: Props) {
+export function InboxPage({ progress, pipeline, matching, active, onOpenProfile, profile: userProfile, viewRequest, activeView, onViewDrift, focusJob, onOpenAdded, onViewSaved, onPrepare, refreshKey }: Props) {
   const t = useT();
   // Chip labels are translated, so they are computed at render time (not memoised) to follow a language switch.
   const levelChips = levelChipsFor(userProfile);
@@ -62,7 +64,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const jumped = useRef<number | null>(null);
   const jumping = useRef(false); // the jump is not rendered yet
 
-  const { fit, filter, setFilter, query, beforeJump, setBeforeJump, setQuery, baseline, setFitMode, keepJump, search, toggleIn, showJob } = useInboxFilter({
+  const { fit, filter, setFilter, query, beforeJump, setBeforeJump, setQuery, baseline, setFitMode, keepJump, search, toggleIn } = useInboxFilter({
     userProfile,
     viewRequest,
     activeView,
@@ -211,7 +213,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
             selectedId={selectedId}
             onQueued={jobsChanged}
             onAdded={(id, title) => {
-              showJob(id, title);
+              onOpenAdded(id, title);
               jobsChanged();
             }}
           />

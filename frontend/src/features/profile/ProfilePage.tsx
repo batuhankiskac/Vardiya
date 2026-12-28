@@ -498,7 +498,7 @@ export function ProfilePage({ active, onOpenSettings }: { active: boolean; onOpe
               disabled={(!!loadError || yamlBroken) && id !== "yaml"}
               onClick={() => setTab(id)}
               aria-current={tab === id ? "page" : undefined}
-              className={cn("relative h-8 px-4 text-left text-[13px] cursor-default disabled:opacity-40", tab === id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink")}
+              className={cn("relative min-h-8 px-4 py-1.5 text-left text-[13px] cursor-default disabled:opacity-40", tab === id ? "font-semibold text-lacivert" : "text-muted hover:bg-hover hover:text-ink")}
             >
               {tab === id && <span aria-hidden className="absolute inset-y-1 left-0 w-[3px] bg-lacivert" />}
               {t(`profile.page.tabs.${id}`)}

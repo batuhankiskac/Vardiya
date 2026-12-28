@@ -151,6 +151,9 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	switch {
 	case qerr != nil && llm.IsPermanent(qerr):
 		res.Warning = i18n.L("pipeline.addedNoProvider")
+		if !res.Created {
+			res.Warning = i18n.L("pipeline.knownNoProvider")
+		}
 	case qerr != nil:
 		return res, qerr
 	default:

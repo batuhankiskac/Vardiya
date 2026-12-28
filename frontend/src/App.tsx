@@ -414,6 +414,7 @@ export default function App() {
             activeView={activeView}
             onViewDrift={setViewDrifted}
             focusJob={focusJob}
+            onOpenAdded={(id, title) => openJob({ id, title, userState: "" as model.UserState } as model.JobSummary)}
             onPrepare={(id) => {
               setPackageJobId(id);
               go("applications");

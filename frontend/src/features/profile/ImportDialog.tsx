@@ -85,7 +85,8 @@ interface ReviewProps {
   listClassName?: string;
 }
 
-/** What was ticked in a proposal: it outlives the dialog, as the proposal does. */
+/** What was ticked in a proposal (at first all but what is there already and what would
+ * replace a value of the user): it outlives the dialog, as the proposal does. */
 const picks = new WeakMap<profile.ImportProposal, Set<string>>();
 
 /**
@@ -98,7 +99,7 @@ export function ImportReview({ proposal, onBack, onApplied, backLabel, applyLabe
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const changes = proposal.changes ?? [];
-  const [picked, setPicked] = useState<Set<string>>(() => picks.get(proposal) ?? new Set(changes.filter((c) => !c.duplicate).map((c) => c.key)));
+  const [picked, setPicked] = useState<Set<string>>(() => picks.get(proposal) ?? new Set(changes.filter((c) => !c.duplicate && !c.old).map((c) => c.key)));
 
   const grouped = useMemo(() => {
     const by = new Map<string, profile.ImportChange[]>();

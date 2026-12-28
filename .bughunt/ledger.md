@@ -1169,6 +1169,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 92 | review of the round-91 diff; first-jobs step with a provider, IMAP servers, extension in Chromium | 13 | 13 | 0 | 2 high, 4 medium and 2 low from A (5 regressions), 2 medium, 1 medium-low, 2 low from B | 2 reviewers |
 | 93 | review of the round-92 diff; fetch while a job or package is open, tracker, numbers, sources, restore, mail to state, settings, wizard in Turkish | 12 | 12 | 0 | 2 high, 4 medium, 3 low from A (6 regressions), 1 medium, 2 low from B | 2 reviewers |
 | 94 | review of the round-93 diff; autopilot, restore, old databases, CV files, packages to PDF, 5,000 jobs, wizard, layout, keyboard | 10 | 10 | 0 | 3 high, 3 medium from A (3 regressions), 1 medium, 3 low from B | 2 reviewers |
+| 95 | review of the round-94 diff; second CV over an edited profile, profile screen, inbox filters and views, interview preparation, providers, adding by link | 14 | 14 | 0 | 3 high, 4 medium from A (all regressions), 3 medium, 4 low from B | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1250,6 +1251,16 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 95, fixed (tests: `zz_bughunt_r95a/b/c_test.go`, `round95b.spec.ts`):
+- R95A-1, -2, -4, -5 "unsuccessful" said of something near the application ("it", "your interview", "you applied and were") is now weak evidence (`refusedWeak`): it counts only when the mail neither invites, offers, asks to try again nor names a new job (`invites`, `reNewChance`). Nouns of other things (booking, upload) count only directly at the verb, not in a job title (`reForJob`); "I am emailing to let you know" is no call in vain (`reWritingNow`). More words for receipts with general terms.
+- R95A-3 (from R94B-1) `grounding.Capitalised` finds the place behind "ß" by folding rune by rune.
+- R95A-6, -7 contract, hours, time-zone words, codes and percentages are no town; `TownOrRemote` keeps its answers by text.
+- Migration 1370: index for the keys; of two rows with "ß" the saved one takes the key first.
+- R95B-1 a job retitled by hand is known by employer and months (`retitled`). R95B-2 a reworded bullet starts unticked with the profile's wording beside it (`nearBullets`), and so do bullets in another language than the profile's of that job. R95B-4 one phone number in several spellings, one driving licence under several names.
+- R95B-3 DECISION: a change that replaces a value of the user starts unticked, in the profile's import and in the wizard.
+- R95B-5 a job added by link leaves the saved view, like every other jump. R95B-6 a link already in the pool does not say "added". R95B-7 long section names of the profile menu wrap.
+- OPEN, low: "SAP (FI, CO)" is split when its list field is edited; a page saying "This position is closed" is added as open.
 
 Round 94, fixed (tests: `zz_bughunt_r94a/b/c_test.go`, `TestR94TurkishAnswerWords`, more rows in `TestR92UnsuccessfulInCommonWords`, `round94a.spec.ts`, `round94b.spec.ts`):
 - R94A-1, -2, -3 (from R93A-1, -3) "it was unsuccessful" is the application only without a call or an upload before it (`reInVain`) and not behind an invitation; "recent/job/online application", "you interviewed well but were not"; a failed booking or check-in for an interview is no refusal.

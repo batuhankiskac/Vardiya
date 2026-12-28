@@ -4,6 +4,11 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
 
 // AmbiguousNames (folded) need an upper-case first letter to count.
@@ -39,11 +44,23 @@ func EverydayUse(orig, folded string, sp [2]int) bool {
 }
 
 // Capitalised tells whether the rune at position pos of the folded
-// text starts an upper-case word in the original text. Folding can change
-// the rune count only for "i̇" (two runes), which we ignore; positions are
-// compared by rune index.
+// text starts an upper-case word in the original text. Folding changes
+// the number of runes for "ß" and the like: then each rune is folded to find the place.
 func Capitalised(orig, folded string, pos int) bool {
 	o := []rune(orig)
+	if len(o) != utf8.RuneCountInString(folded) {
+		o = []rune(norm.NFC.String(orig))
+		at := 0
+		for i, r := range o {
+			if at >= pos {
+				return at == pos && unicode.IsUpper(o[i])
+			}
+			if at++; r > unicode.MaxASCII {
+				at += utf8.RuneCountInString(textnorm.Fold(string(r))) - 1
+			}
+		}
+		return false
+	}
 	if pos >= len(o) {
 		return false
 	}

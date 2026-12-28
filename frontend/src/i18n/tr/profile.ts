@@ -23,7 +23,7 @@ export default {
     summary: { one: "{count} öneri.", other: "{count} öneri." },
     cut: "CV'n çok uzun: yalnızca ilk {n} karakteri okundu. Kalan kısmı ayrıca yapıştırıp içe aktarabilirsin.",
     dropped: { one: "{count} kayıt CV'de doğrulanamadığı için elendi.", other: "{count} kayıt CV'de doğrulanamadığı için elendi." },
-    pickHint: "Uygulanacakları seç; \"zaten var\" olanlar işaretsiz gelir.",
+    pickHint: "Uygulanacakları seç; \"zaten var\" olanlar ve senin yazdığını değiştirecek olanlar işaretsiz gelir.",
     changing: "değişiyor",
     new: "yeni",
     exists: "zaten var",

@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/batuhankiskac/vardiya/internal/model"
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
@@ -18,18 +19,47 @@ var reOrRemote = regexp.MustCompile(`(?:[/;|]|\b(?:or|veya|ya da|oder))\s*(?:ful
 var (
 	rePlaceSep = regexp.MustCompile(`[/;|,()\[\]·•–—]| - |\b(?:or|veya|ya da|oder)\b`)
 	// reNoTown: what such a text says beside places.
-	reNoTown = regexp.MustCompile(remoteWord + `|\b(?:fully|is|possible|optional|moglich|mumkun|opsiyonel|imkan\w*|hybrid|hibrit|onsite|on site|office|ofis\w*|full time|part time|tam zamanli|yari zamanli|contract|eu|emea|europe|avrupa|global|worldwide|anywhere|dach|apac|latam|americas|utc|gmt|cet|time ?zone)\b`)
+	reNoTown = regexp.MustCompile(remoteWord + `|\b(?:fully|is|possible|optional|moglich|mumkun|opsiyonel|imkan\w*|hybrid|hibrit|on ?site|office|ofis\w*|work|working|from|home|calisma|any|location|various|country|region` +
+		`|full|part|time|tam|yari|zamanli|vollzeit|teilzeit|contract\w*|permanent|temporary|freelance\w*|intern\w*|staj\w*|donemsel|surekli|sozlesmeli|unbefristet|befristet|festanstellung|praktikum|minijob` +
+		`|eu|emea|europe\w*|avrupa|global|worldwide|anywhere|international|dach|apac|latam|americas?|north america|south america|utc|gmt|cet|cest|est|edt|pst|pdt|cst|mst|bst|time ?zones?)\b`)
 )
+
+// townOrRemote keeps the answers: the inbox asks for every remote job several times, and
+// there are few different texts.
+var townOrRemote = struct {
+	sync.Mutex
+	known map[string]bool
+}{known: map[string]bool{}}
 
 // TownOrRemote reports a location text that leaves the choice between a town (or a region)
 // and remote work. "Germany / Remote" names no town. The store's place filter asks it too.
 func TownOrRemote(location string) bool {
+	townOrRemote.Lock()
+	yes, ok := townOrRemote.known[location]
+	townOrRemote.Unlock()
+	if ok {
+		return yes
+	}
+	yes = readTownOrRemote(location)
+	townOrRemote.Lock()
+	if len(townOrRemote.known) >= 20_000 {
+		clear(townOrRemote.known)
+	}
+	townOrRemote.known[location] = yes
+	townOrRemote.Unlock()
+	return yes
+}
+
+func readTownOrRemote(location string) bool {
 	f := textnorm.Fold(location)
 	if !reOrRemote.MatchString(f) {
 		return false
 	}
 	return slices.ContainsFunc(rePlaceSep.Split(f, -1), func(s string) bool {
-		k := textnorm.Key(reNoTown.ReplaceAllString(s, " "))
-		return len(strings.ReplaceAll(k, " ", "")) > 1 && (len(PartsOf(k)) > 0 || WholeCountry(k, "") == "" && CountryNamed(k) == "" && !slices.Contains(model.Nationwide, k))
+		k := textnorm.Key(reNoTown.ReplaceAllString(textnorm.Key(s), " "))
+		if len(strings.ReplaceAll(k, " ", "")) < 3 || strings.ContainsAny(k, "0123456789") { // "DE", "U.S.", "100%"
+			return false
+		}
+		return len(PartsOf(k)) > 0 || WholeCountry(k, "") == "" && CountryNamed(k) == "" && !slices.Contains(model.Nationwide, k)
 	})
 }
