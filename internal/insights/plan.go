@@ -223,6 +223,12 @@ func (e *Engine) SkillKey(skill string) string {
 func (e *Engine) GetPlan(ctx context.Context, key string) (*Plan, error) {
 	row, err := e.Store.GetPlan(ctx, key)
 	if errors.Is(err, store.ErrNotFound) {
+		// The plan may be older than the alias group of its skill.
+		for _, k := range NewNormalizer().spellings(key) {
+			if row, err := e.Store.GetPlan(ctx, k); err == nil {
+				return e.fromRow(ctx, row), nil
+			}
+		}
 		return nil, nil
 	}
 	if err != nil {

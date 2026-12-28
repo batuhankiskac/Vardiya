@@ -49,4 +49,5 @@ const KeyEmailIMAPPrefix = "email-imap-"
 const (
 	NoticeFollowUpPrefix    = "followup:"     // built by tracker, read back by remind
 	NoticeProgramOpenPrefix = "program:open:" // built by programs
+	NoticeProgramLeadPrefix = "program:lead:"
 )

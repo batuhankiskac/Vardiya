@@ -12,6 +12,7 @@ package insights
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -90,7 +91,10 @@ var builtinGroups = [][]string{
 	{"HACCP", "Gıda Güvenliği", "Food Safety"},
 	{"AutoCAD", "Auto CAD"},
 	{"Sınıf Yönetimi", "Classroom Management"},
-	// Languages: postings list them among the skills.
+}
+
+// languageGroups: postings list languages among the skills.
+var languageGroups = [][]string{
 	{"İngilizce", "English"},
 	{"Almanca", "German", "Deutsch"},
 	{"Fransızca", "French"},
@@ -108,6 +112,51 @@ var builtinGroups = [][]string{
 	{"Yunanca", "Greek"},
 	{"Ukraynaca", "Ukrainian"},
 	{"Lehçe", "Polish"},
+	{"Romence", "Romanian"},
+	{"Bulgarca", "Bulgarian"},
+	{"İsveççe", "Swedish"},
+	{"Danca", "Danish"},
+	{"Norveççe", "Norwegian"},
+	{"Fince", "Finnish"},
+	{"Çekçe", "Czech"},
+	{"Slovakça", "Slovak"},
+	{"Slovence", "Slovenian", "Slovene"},
+	{"Macarca", "Hungarian"},
+	{"Sırpça", "Serbian"},
+	{"Hırvatça", "Croatian"},
+	{"Boşnakça", "Bosnian"},
+	{"Arnavutça", "Albanian"},
+	{"Makedonca", "Macedonian"},
+	{"Azerice", "Azerbaijani", "Azerbaycanca"},
+	{"Gürcüce", "Georgian"},
+	{"Ermenice", "Armenian"},
+	{"Kürtçe", "Kurdish"},
+	{"İbranice", "Hebrew"},
+	{"Hintçe", "Hindi"},
+	{"Urduca", "Urdu"},
+	{"Kazakça", "Kazakh"},
+	{"Özbekçe", "Uzbek"},
+}
+
+// reLevelWord: "Fluent English", "İyi derecede İngilizce", "English language skills".
+var reLevelWord = regexp.MustCompile(`^(fluent|fluency|native|bilingual|business|professional|proficient|proficiency|conversational|working|intermediate|upper|advanced|basic|excellent|very|good|strong|full|level|languages?|skills?|knowledge|speakers?|speaking|written|spoken|verbal|oral|command|in|of|and|cok|iyi|ileri|orta|temel|akici|mukemmel|ana|anadil\w*|dil\w*|derece\w*|duzey\w*|seviye\w*|bilgisi|bilen|konusma|yazma|yazili|sozlu|ve|[abc][12])$`)
+
+// languageOf is the group of the language a text names with its level only.
+func (n *Normalizer) languageOf(s string) string {
+	left := ""
+	for _, w := range strings.FieldsFunc(textnorm.Fold(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		if reLevelWord.MatchString(w) {
+			continue
+		}
+		if left != "" {
+			return "" // "English teacher"
+		}
+		left = w
+	}
+	if g := n.groupOf[spellKey(left)]; left != "" && n.language[g] {
+		return g
+	}
+	return ""
 }
 
 // Canon is one normalized skill occurrence.
@@ -120,22 +169,38 @@ type Canon struct {
 // Normalizer maps raw skill spellings to canonical keys. Build it with the
 // profile's skill aliases so a user alias such as "Golang" also matches "Go".
 type Normalizer struct {
-	groupOf map[string]string // spelling key -> group key
-	display map[string]string // group key -> display name
+	groupOf  map[string]string // spelling key -> group key
+	display  map[string]string // group key -> display name
+	language map[string]bool   // group keys of languages
 }
 
 // NewNormalizer builds a normalizer from the built-in table plus extra groups
 // (first entry = display name). An extra group that shares a spelling with an
 // existing group is merged into it instead of creating a second identity.
 func NewNormalizer(extra ...[]string) *Normalizer {
-	n := &Normalizer{groupOf: map[string]string{}, display: map[string]string{}}
+	n := &Normalizer{groupOf: map[string]string{}, display: map[string]string{}, language: map[string]bool{}}
 	for _, g := range builtinGroups {
 		n.add(g)
+	}
+	for _, g := range languageGroups {
+		n.add(g)
+		n.language[n.groupOf[spellKey(g[0])]] = true
 	}
 	for _, g := range extra {
 		n.add(g)
 	}
 	return n
+}
+
+// spellings are the other keys that lead to the group key.
+func (n *Normalizer) spellings(key string) (out []string) {
+	for k, g := range n.groupOf {
+		if g == key && k != key {
+			out = append(out, k)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 func (n *Normalizer) add(group []string) {
@@ -256,6 +321,9 @@ func (n *Normalizer) one(s string) (Canon, bool) {
 	if g, ok := n.groupOf[k]; ok {
 		return Canon{Key: g, Display: n.display[g], Known: true}, true
 	}
+	if g := n.languageOf(s); g != "" {
+		return Canon{Key: g, Display: n.display[g], Known: true}, true
+	}
 	return Canon{}, false
 }
 
@@ -372,7 +440,7 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 				add(code+" sınıfı ehliyet", l.ID)
 			}
 		}
-		if name := l.Name + " " + l.NameEN; isDrivingName(name) && !reMachine.MatchString(textnorm.Fold(name)) {
+		if isRoadLicence(l.Name) || isRoadLicence(l.NameEN) || isRoadLicence(l.NameTR) {
 			for _, other := range []string{"Ehliyet", "Sürücü belgesi", "Driving licence", "Driving license", "Driver's licence"} {
 				add(other, l.ID)
 			}
@@ -400,9 +468,10 @@ func ProfileSkills(p *profile.Profile, n *Normalizer) map[string][]string {
 
 var (
 	reCertWord = regexp.MustCompile(`(?i)\s+(sertifikası|belgesi|certificate|certification)$`)
-	// reMachine: "Forklift ehliyeti" is no licence for the road.
-	reMachine   = regexp.MustCompile(`\b(forklift|operator|is makine|motosiklet|motorcycle|motorbike|moped|traktor|tractor|pilot|vinc|crane|tekne|boat)`)
-	reClassCode = regexp.MustCompile(`^[a-g][a-z0-9]{0,2}$`)
+	// reRoadLicence is a whole name without its classes: "Ekskavatör ehliyeti" and
+	// "Provisional driving licence" are no driving licences.
+	reRoadLicence = regexp.MustCompile(`^((full|valid|clean|current|uk|eu|car|turk|turkish|tc|gecerli|aktif|otomobil) )*(ehliyet(i|im)?|surucu (belgesi|ehliyeti)|(driving|drivers?|driver s) licen[cs]es?)$`)
+	reClassCode   = regexp.MustCompile(`^(a[12m]?|m|b1?e?|c1?e?|d1?e?|f|g)$`)
 )
 
 // classCodes splits the class of a driving licence ("B, C", "B ve C"). Free text
@@ -419,6 +488,20 @@ func classCodes(class string) []string {
 		}
 	}
 	return codes
+}
+
+// isRoadLicence reports a driving licence that is not for a motorcycle or tractor only.
+func isRoadLicence(name string) bool {
+	var codes, words []string
+	for _, w := range strings.FieldsFunc(textnorm.Fold(name), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		switch {
+		case reClassCode.MatchString(w):
+			codes = append(codes, w)
+		case w != "class" && w != "sinif" && w != "sinifi" && w != "category":
+			words = append(words, w)
+		}
+	}
+	return reRoadLicence.MatchString(strings.Join(words, " ")) && !noCarClass(strings.Join(codes, " "))
 }
 
 // isDrivingName reports whether a licence name is a driving licence.

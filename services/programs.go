@@ -108,6 +108,10 @@ func (s *ProgramsService) ServiceStartup(ctx context.Context, _ application.Serv
 }
 
 func (s *ProgramsService) checker() *programs.Checker {
+	send := s.Send
+	if s.Quiet != nil && s.Quiet() {
+		send = nil // pages are read, the notices follow on the first tick after
+	}
 	return &programs.Checker{
 		Repo:         s.repo,
 		Notified:     s.store.Notified,
@@ -116,7 +120,7 @@ func (s *ProgramsService) checker() *programs.Checker {
 			pg, err := s.fetcher.FetchPage(ctx, url)
 			return pg.HTML, err
 		},
-		Send: s.Send,
+		Send: send,
 	}
 }
 
@@ -140,9 +144,6 @@ func (s *ProgramsService) tick(ctx context.Context) {
 		return // reminders and page checks are student-only
 	}
 	c := s.checker()
-	if s.Quiet != nil && s.Quiet() {
-		c.Send = nil // pages are read, the notices follow on the first tick after
-	}
 	if _, err := c.SendReminders(ctx); err != nil {
 		slog.Warn("program reminders", "err", err)
 	}

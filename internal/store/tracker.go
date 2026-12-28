@@ -288,8 +288,8 @@ func (s *Store) Notified(ctx context.Context, key string) (bool, error) {
 }
 
 // MarkNotified records a notification as shown (idempotent) and drops records
-// older than 60 days so the table stays small. A follow-up or an opened
-// program stays due for longer and would be announced again.
+// older than 60 days so the table stays small. A follow-up and the notices of a
+// program stay due for longer and would be announced again.
 func (s *Store) MarkNotified(ctx context.Context, key string, at time.Time) error {
 	if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO notified(key, at) VALUES (?, ?)`, key, model.FormatTime(at)); err != nil {
 		// It was shown: showing it again every minute until the disk has room or
@@ -306,6 +306,6 @@ func (s *Store) MarkNotified(ctx context.Context, key string, at time.Time) erro
 	s.notifiedMu.Lock()
 	delete(s.shown, key)
 	s.notifiedMu.Unlock()
-	_, err := s.db.ExecContext(ctx, `DELETE FROM notified WHERE at < ? AND key NOT LIKE '`+model.NoticeFollowUpPrefix+`%' AND key NOT LIKE '`+model.NoticeProgramOpenPrefix+`%'`, model.FormatTime(at.AddDate(0, 0, -60)))
+	_, err := s.db.ExecContext(ctx, `DELETE FROM notified WHERE at < ? AND key NOT LIKE '`+model.NoticeFollowUpPrefix+`%' AND key NOT LIKE '`+model.NoticeProgramOpenPrefix+`%' AND key NOT LIKE '`+model.NoticeProgramLeadPrefix+`%'`, model.FormatTime(at.AddDate(0, 0, -60)))
 	return err
 }

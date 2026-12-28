@@ -421,11 +421,12 @@ type URLState struct {
 	FetchedAt string
 	JobID     int64
 	Status    string
+	Error     string // of the last reading
 }
 
 // URLStates returns every known URL of a source.
 func (s *Store) URLStates(ctx context.Context, source string) (map[string]URLState, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT url, source, kind, lastmod, fetched_at, job_id, status FROM url_state WHERE source = ?`, source)
+	rows, err := s.db.QueryContext(ctx, `SELECT url, source, kind, lastmod, fetched_at, job_id, status, error FROM url_state WHERE source = ?`, source)
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +434,7 @@ func (s *Store) URLStates(ctx context.Context, source string) (map[string]URLSta
 	out := map[string]URLState{}
 	for rows.Next() {
 		var u URLState
-		if err := rows.Scan(&u.URL, &u.Source, &u.Kind, &u.Lastmod, &u.FetchedAt, &u.JobID, &u.Status); err != nil {
+		if err := rows.Scan(&u.URL, &u.Source, &u.Kind, &u.Lastmod, &u.FetchedAt, &u.JobID, &u.Status, &u.Error); err != nil {
 			return nil, err
 		}
 		out[u.URL] = u

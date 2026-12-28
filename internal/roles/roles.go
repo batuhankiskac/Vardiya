@@ -119,6 +119,13 @@ func mk(cat, pattern string) rule {
 // where group 1 names the job.
 var reLateRecruiter = regexp.MustCompile(`^(.*)[-–,(/|][^-–,(/|]*\brecruiter\s*([-–,(/|]|$)`)
 
+// reJobNoun: "Healthcare - Recruiter" names the department first, no job.
+var (
+	reJobNoun = regexp.MustCompile(`\b(engineer|developer|programmer|manager|nurse|doctor|physician|therapist|physiotherapist|pharmacist|dentist|carer|designer|analyst|architect|scientist|administrator|accountant|auditor|teacher|tutor|lecturer|trainer|driver|courier|technician|electrician|mechanic|welder|plumber|operator|consultant|specialist|assistant|officer|director|coordinator|supervisor|representative|advisor|adviser|agent|executive|cashier|chef|cook|waiter|waitress|barista|receptionist|cleaner|lawyer|solicitor|paralegal|editor|writer|translator|tester|intern|muhendis\w*|gelistirici\w*|yazilimci|uzman\w*|mudur\w*|hemsire\w*|ogretmen\w*|teknisyen\w*|tekniker\w*|sofor\w*|asci\w*|garson\w*|danisman\w*|temsilci\w*|analist\w*|tasarimci\w*|avukat\w*|muhasebeci\w*|eleman\w*|personel\w*|sorumlu\w*|asistan\w*|stajyer\w*)s?\b`)
+	// reByRecruiter: the recruiter is who published the posting.
+	reByRecruiter = regexp.MustCompile(`\b(by|via|through|no) (an? |our |the )?recruiter`)
+)
+
 var rules = []rule{
 	// --- narrow overrides ---
 	mk(Engineering, `is sagligi\w*|is guvenli[gk]\w*|isg|hse|ehs|osha|yapi denetim\w*|quantity surveyor|metraj\w*`),
@@ -191,7 +198,7 @@ func FromTitle(title, department string) string {
 func match(folded string) string {
 	for _, r := range rules {
 		if r.re == reLateRecruiter {
-			if m := r.re.FindStringSubmatch(folded); m != nil && match(m[1]) == "" {
+			if m := r.re.FindStringSubmatch(folded); m != nil && !(reJobNoun.MatchString(m[1]) && match(m[1]) != "") && !reByRecruiter.MatchString(folded) {
 				return r.cat
 			}
 			continue

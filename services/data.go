@@ -47,7 +47,9 @@ func AutoBackupDue(last string, hours int, now time.Time) bool {
 	if t.IsZero() || t.After(now) { // in the future: saved while the clock was wrong
 		return true
 	}
-	return !now.Before(t.Add(time.Duration(hours) * time.Hour))
+	// Some slack: an app that is opened for a few minutes, a little earlier than
+	// the day before, would skip every second day.
+	return !now.Before(t.Add(time.Duration(hours)*time.Hour - 30*time.Minute))
 }
 
 func validAutoBackupHours(hours int) bool {

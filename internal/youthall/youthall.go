@@ -107,6 +107,9 @@ func (c *Crawler) now() time.Time {
 // Run discovers URLs from the sitemaps and fetches the new or changed ones.
 func (c *Crawler) Run(ctx context.Context) (res Result, err error) {
 	defer func() {
+		if ctx.Err() != nil {
+			return // stopped: not the source's fault
+		}
 		msg := ""
 		if err != nil {
 			msg = err.Error()
@@ -290,13 +293,16 @@ func (c *Crawler) fetchOne(ctx context.Context, t target, was store.URLState) (n
 			return false, cerr
 		}
 		st.Status = "gone"
-		if was.Status != "error" || was.Lastmod != t.lastmod {
+		if was.Status != "error" || was.Error != "" || was.Lastmod != t.lastmod { // no text: a 404
 			st.Status = "error" // asked once more: it may be a short outage
 		}
 		_ = c.Store.SaveURLState(ctx, st, "")
 		return false, err
 	}
 	if err != nil {
+		if ctx.Err() != nil {
+			return false, err
+		}
 		st.Status = "error"
 		_ = c.Store.SaveURLState(ctx, st, err.Error())
 		return false, err

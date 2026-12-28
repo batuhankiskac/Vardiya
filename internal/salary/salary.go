@@ -281,7 +281,7 @@ func Parse(text string) (Result, bool) {
 		cur = TRY
 	}
 
-	if rePartMonth.MatchString(f[end:]) {
+	if (cur == TRY || (lo+hi)/2 < 15000) && (rePartMonth.MatchString(f[end:]) || rePartMonthBefore.MatchString(f[:first.start])) {
 		return Result{}, false
 	}
 	period := periodOf(f, first.start, end, cur, (lo+hi)/2)
@@ -311,7 +311,11 @@ var (
 )
 
 // rePartMonth: "2500 USD semi-monthly" is a period we do not know.
-var rePartMonth = regexp.MustCompile(`^\s*([a-z]{2,4}|[$€£₺])?\s*(semi|bi)-?\s?monthly\b`)
+// A larger amount is a year's, paid in that rhythm.
+var (
+	rePartMonth       = regexp.MustCompile(`^\s*([a-z]{2,4}|[$€£₺])?\s*[/,(]?\s*(per\s+)?(semi|bi)-?\s?month(ly)?\b`)
+	rePartMonthBefore = regexp.MustCompile(`\b(semi|bi)-?\s?month(ly)?\s*(pay|salary|wages?|rate)?\s*[:=]?\s*[$€£₺]?\s*$`)
+)
 
 var reNamedLevel = regexp.MustCompile(`\b(entry|junior|mid|senior|experience|this)[ -]level\s*$`)
 
@@ -400,7 +404,7 @@ func isRange(f string, a, b numTok) bool {
 	lo := lowEnd(a, b)
 	// "Salary band: 45-55k" is a range; a sign at the second number only is not.
 	// "Entry level 2 - 12.08 GBP": too little for a wage.
-	levelNo := a.value < 8 && a.value == math.Trunc(a.value) && b.value > 1.9*a.value && reNamedLevel.MatchString(f[:a.start])
+	levelNo := a.value < 8 && a.value == math.Trunc(a.value) && (b.value > 5*a.value || b.value > 1.9*a.value && b.value != math.Trunc(b.value)) && reNamedLevel.MatchString(f[:a.start])
 	if grade := a.raw < 100 && b.mult == 1 && (a.value*20 < b.value || (b.value > 1.9*a.value || a.value <= 13 && a.value == math.Trunc(a.value) && b.value != math.Trunc(b.value)) && reGradeBefore.MatchString(f[:a.start]) && (!rePayBand.MatchString(f[:a.start]) || levelNo)) || a.raw < 1000 && reSignEnd.MatchString(between); a.mult == 1 && grade && reRankBefore.MatchString(f[:a.start]) {
 		return false // "Grade 12 - $45,000", "Band 5 - £15.50 per hour"
 	}

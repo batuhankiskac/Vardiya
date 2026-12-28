@@ -61,7 +61,7 @@ func Reminders(items []Tracked, now time.Time) []tracker.Notice {
 		if !open.IsZero() && today.Before(open) && !today.Before(open.AddDate(0, 0, -lead)) {
 			days := int(open.Sub(today).Round(24*time.Hour) / (24 * time.Hour))
 			out = append(out, tracker.Notice{
-				Key:   fmt.Sprintf("program:lead:%d:%s", it.Program.ID, w.Open),
+				Key:   fmt.Sprintf(model.NoticeProgramLeadPrefix+"%d:%s", it.Program.ID, w.Open),
 				Title: i18n.L("programs.leadTitle"),
 				Body:  i18n.LN("programs.expectedToOpenInDays", days, label, days, est),
 			})

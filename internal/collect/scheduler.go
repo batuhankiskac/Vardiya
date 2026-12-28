@@ -28,6 +28,10 @@ type Scheduler struct {
 	// did not move LastRun it is tried again after retryAfter.
 	Run func(ctx context.Context) error
 
+	// Retry: the last refresh reached no source, so the next one is due after
+	// retryAfter. Set at the start when the app makes a first refresh by itself.
+	Retry bool
+
 	last time.Time
 }
 
@@ -39,8 +43,11 @@ const retryAfter = time.Hour
 // one interval after the previous run, even if the app was closed meanwhile.
 func NewScheduler(s Scheduler) *Scheduler {
 	s.last = s.now()
-	if at, ok := s.LastRun(context.Background()); ok && at.Before(s.last) {
+	if at, ok := s.LastRun(context.Background()); ok {
 		s.last = at
+		if at.After(s.now()) {
+			s.last = time.Time{} // saved while the clock was wrong: due now
+		}
 	}
 	return &s
 }
@@ -52,25 +59,37 @@ func (s *Scheduler) now() time.Time { return s.Now().Round(0) }
 // Step handles one tick and reports whether it started a run.
 func (s *Scheduler) Step(ctx context.Context) bool {
 	now := s.now()
-	if s.Busy() || s.last.After(now) { // or the clock was set back
+	if s.Busy() {
+		if !s.Retry { // the Youthall pass follows a refresh that failed, too
+			s.last = now
+		}
+		return false
+	}
+	if s.last.After(now) { // the clock was set back
 		s.last = now
 		return false
 	}
 	// A time in the future was saved while the clock was wrong.
 	if at, ok := s.LastRun(ctx); ok && at.After(s.last) && !at.After(now) {
-		s.last = at
+		s.last, s.Retry = at, false
 	}
 	h, err := s.Hours(ctx)
-	if err != nil || h <= 0 || now.Sub(s.last) < time.Duration(h)*time.Hour {
+	if err != nil || h <= 0 {
+		return false
+	}
+	wait := time.Duration(h) * time.Hour
+	if s.Retry {
+		wait = min(wait, retryAfter)
+	}
+	if now.Sub(s.last) < wait {
 		return false
 	}
 	_ = s.Run(ctx)
 	s.last = s.now()
-	if at, ok := s.LastRun(ctx); !ok || at.Before(now.Truncate(time.Second)) {
-		// Not a full run: no source could be reached. A laptop that is offline
-		// every morning would otherwise never refresh.
-		s.last = s.last.Add(min(retryAfter-time.Duration(h)*time.Hour, 0))
-	}
+	// Not a full run: no source could be reached. A laptop that is offline every
+	// morning would otherwise never refresh.
+	at, ok := s.LastRun(ctx)
+	s.Retry = !ok || at.Before(now.Truncate(time.Second)) || at.After(s.last)
 	return true
 }
 

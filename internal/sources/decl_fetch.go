@@ -208,15 +208,29 @@ func (a *Declarative) mapItem(it declItem, requestURL string) (RawJob, bool) {
 	}, true
 }
 
-var rePlainAmount = regexp.MustCompile(`^\d+([.,]\d+)?$`)
+var (
+	rePlainAmount = regexp.MustCompile(`(?i)^[$€£₺]?\s*(\d{1,3}([.,]\d{3})+|\d+)([.,]\d+)?\s*([$€£₺]|TL|TRY|USD|EUR|GBP)?$`)
+	reZeroAmount  = regexp.MustCompile(`(?i)^[$€£₺]?\s*0+([.,]0+)?\s*([$€£₺]|[a-z]{2,3})?$`)
+)
 
 // payText joins "salary: [min, max]" as a range: a comma would leave two amounts.
+// Many boards write 0 for an end they do not know.
 func payText(it declItem, p Paths) string {
-	if len(p) >= 2 {
-		lo, hi := strings.TrimSpace(it.text(p[:1])), strings.TrimSpace(it.text(p[1:2]))
-		if rePlainAmount.MatchString(lo) && rePlainAmount.MatchString(hi) {
-			return strings.TrimSpace(lo + " - " + hi + " " + it.text(p[2:]))
+	for i := 0; i+1 < len(p); i++ {
+		lo, hi := strings.TrimSpace(it.text(p[i:i+1])), strings.TrimSpace(it.text(p[i+1:i+2]))
+		if !rePlainAmount.MatchString(lo) || !rePlainAmount.MatchString(hi) {
+			continue
 		}
+		pay := lo + " - " + hi
+		switch noLo, noHi := reZeroAmount.MatchString(lo), reZeroAmount.MatchString(hi); {
+		case noLo && noHi:
+			return ""
+		case noLo:
+			pay = hi
+		case noHi:
+			pay = lo
+		}
+		return strings.Join(strings.Fields(pay+" "+it.text(p[:i])+" "+it.text(p[i+2:])), " ")
 	}
 	return strings.TrimSpace(it.text(p))
 }

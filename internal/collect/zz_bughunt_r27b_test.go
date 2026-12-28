@@ -53,13 +53,15 @@ func TestBughuntR27BSchedulerLastRunInFuture(t *testing.T) {
 	e := newEnv(2)
 	e.last, e.hasLast = e.clock.Now().AddDate(1, 0, 0), true
 	s := e.build()
-	e.clock.Advance(time.Hour)
-	if s.Step(context.Background()) {
-		t.Fatal("ran before the interval")
-	}
-	e.clock.Advance(time.Hour)
+	e.clock.Advance(time.Minute)
+	// At once: with a whole interval to wait, an app started every day would
+	// never refresh (round 56).
 	if !s.Step(context.Background()) {
 		t.Fatal("no refresh until the wrong date is reached")
+	}
+	e.clock.Advance(time.Hour)
+	if s.Step(context.Background()) {
+		t.Fatal("ran again before the interval")
 	}
 
 	// The clock is corrected while the app runs.

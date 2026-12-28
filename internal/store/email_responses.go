@@ -85,7 +85,8 @@ func (s *Store) ListEmailResponses(ctx context.Context, limit int) ([]model.Emai
 func (s *Store) ListResponseTargets(ctx context.Context) ([]model.ResponseTarget, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.title, j.company, j.company_slug, j.url, j.source,
 		j.user_state, COALESCE(c.website, ''),
-		COALESCE((SELECT MAX(h.at) FROM job_state_history h WHERE h.job_id = j.id AND `+realApplication+`), '')
+		COALESCE((SELECT MAX(h.at) FROM job_state_history h WHERE h.job_id = j.id AND `+realApplication+`), ''),
+		COALESCE((SELECT MAX(h.at) FROM job_state_history h WHERE h.job_id = j.id), '')
 		FROM jobs j LEFT JOIN companies c ON c.slug = j.company_slug
 		WHERE (j.user_state IN (`+sqlStates(model.AppliedStates)+`)
 			OR EXISTS (SELECT 1 FROM job_state_history h WHERE h.job_id = j.id AND h.to_state = 'applied'))
@@ -99,7 +100,7 @@ func (s *Store) ListResponseTargets(ctx context.Context) ([]model.ResponseTarget
 	for rows.Next() {
 		var t model.ResponseTarget
 		var src model.ATS
-		if err := rows.Scan(&t.JobID, &t.Title, &t.Company, &t.CompanySlug, &t.URL, &src, &t.State, &t.Website, &t.AppliedAt); err != nil {
+		if err := rows.Scan(&t.JobID, &t.Title, &t.Company, &t.CompanySlug, &t.URL, &src, &t.State, &t.Website, &t.AppliedAt, &t.ChangedAt); err != nil {
 			return nil, err
 		}
 		if manyEmployers(src) { // slug, link and website are those of the platform

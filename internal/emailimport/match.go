@@ -96,10 +96,15 @@ func MatchResponseTarget(resp Response, m Message, targets []model.ResponseTarge
 	return matched[0], true, false
 }
 
-// EmployerTargets returns the jobs of the employer a response comes from.
+// EmployerTargets returns the jobs of the employer that m can be about: open ones,
+// and those closed since it was sent. An application closed last year has nothing
+// to do with it.
 func EmployerTargets(resp Response, m Message, targets []model.ResponseTarget) []model.ResponseTarget {
 	_, matched := employerTargets(resp, m, targets)
-	return matched
+	return slices.DeleteFunc(slices.Clone(matched), func(t model.ResponseTarget) bool {
+		at := model.ParseTime(t.ChangedAt)
+		return !OpenTarget(t) && !m.Date.IsZero() && !at.IsZero() && at.Before(m.Date.Add(-24*time.Hour))
+	})
 }
 
 func employerTargets(resp Response, m Message, targets []model.ResponseTarget) (hints []string, matched []model.ResponseTarget) {

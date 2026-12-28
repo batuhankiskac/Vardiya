@@ -671,10 +671,13 @@ var (
 	// Behind the job only the trial itself tells: "for our events team", "on call".
 	reForATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (?:\S+ ){0,3}?(?:interviews?|(?:trial|taster|assessment) (?:shift|day|session)s?) `)
 	// In group 1 stands the article, in 2 the kind of the trial, in 4 the word behind it: see onTrial.
-	reATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (an?|our|your) ((?:\S+ ){0,3}?)(trial|assessment) (\S*)`)
+	reATrial = regexp.MustCompile(` as (?:\S+ )+?(?:for|at|on|during) (an?|our|your) ((?:\S+ ){0,3}?)(trial|assessment) (\S*)((?: \S+){0,2})`)
 	// reWorkTrial: a trial or an assessment that is the work, or a job on trial.
-	reWorkTrial = regexp.MustCompile(`\b(?:clinical|medical|drug|research|field|vaccine|cancer|phase \S+|impact|risk|environmental|(?:weeks?|months?)) (?:trial|assessment)|(?:trial|assessment) (?:basis|period|unit|ward|team|clinic|service)|assessment (?:and|centre and)`)
+	reWorkTrial = regexp.MustCompile(`\b(?:clinical|medical|drug|research|field|vaccine|cancer|phase \S+|impact|environmental|months?) (?:trial|assessment)|(?:trial|assessment) (?:basis|period|unit|ward|team|clinic|service)|assessment (?:and|centre and)`)
 )
+
+// reTrialGroup: "our trial preparation team", "our assessment programme".
+var reTrialGroup = regexp.MustCompile(`^(?:\S+ ){0,2}(?:teams?|groups?|programmes?|programs?|projects?|units?|departments?|divisions?|clinics?|services?|office|wards?|labs?|laborator(?:y|ies)|studies|contracts?)(?: |$)`)
 
 var reTrialEnds = regexp.MustCompile(`^(?:|with|at|in|on|from|for|next|this|tomorrow|today|before|after|to|and|day|shift|session|cent(?:re|er)|starting|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$`)
 
@@ -694,7 +697,7 @@ func onTrial(n string) bool {
 		return reForATrial.MatchString(n)
 	}
 	// "Our trial preparation team" is where the job is; "our trial on Monday" is a try-out.
-	return !reWorkTrial.MatchString(m[2]+m[3]+" "+m[4]) && (m[1] != "our" || reTrialEnds.MatchString(m[4]))
+	return !reWorkTrial.MatchString(m[2]+m[3]+" "+m[4]) && (m[1] != "our" || reTrialEnds.MatchString(m[4]) || !reTrialGroup.MatchString(m[4]+m[5]))
 }
 
 func madeOffer(s string) bool {

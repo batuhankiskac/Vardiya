@@ -205,6 +205,7 @@ func scheduleRefresh(ctx context.Context, h refreshHooks) error {
 // (unit tested with a fake clock).
 func (s *SourceService) newScheduler() *collect.Scheduler {
 	return collect.NewScheduler(collect.Scheduler{
+		Retry:   s.neverRefreshed(context.Background()), // see ServiceStartup
 		Now:     time.Now,
 		Hours:   s.AutoRefreshHours,
 		LastRun: s.LastFullFetch,
