@@ -37,11 +37,13 @@ func CompanyName(name string) string {
 		// Letters can be the name: "M&S" and "M&Co" are two employers, "Plan A" is not "Plan".
 		cut := 1
 		if last := w[len(w)-1]; last == "a" || last == "s" { // "A.Ş.", "S.A."
-			if cut = 2; len(w) == 2 || len(w[len(w)-2]) != 1 || w[len(w)-2] == last || !companyNoise[w[len(w)-2]] {
+			if cut = 2; len(w) > 3 && last == "s" && w[len(w)-2] == "a" && w[len(w)-3] == "s" { // "S.A.S."
+				cut = 3
+			} else if len(w) == 2 || len(w[len(w)-2]) != 1 || w[len(w)-2] == last || !companyNoise[w[len(w)-2]] {
 				break
 			}
 		}
-		if len(w)-cut == 1 && len(w[0]) == 1 {
+		if len(w) == 2 && len(w[0]) == 1 && w[1] == "co" {
 			break
 		}
 		w = w[:len(w)-cut]

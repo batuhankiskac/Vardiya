@@ -86,8 +86,9 @@ func ToMonthly(v float64, period string) float64 {
 }
 
 var (
-	// reThousandDE: "45-55 T€", "50 Tsd. Euro".
-	reThousandDE = regexp.MustCompile(`(\d)\s*(?:t\s?€|(?:tsd\b\.?|tausend\b)\s*(?:€|euro\b|eur\b))`)
+	// Thousands in German: "45-55 T€", "50 Tsd. bis 60 Tsd. Euro".
+	reTEuro      = regexp.MustCompile(`(\d)\s*t\s?€`)
+	reThousandDE = regexp.MustCompile(`(\d)\s*(?:tsd\b\.?|tausend\b)`)
 
 	reNum = regexp.MustCompile(`(\d[\d.,]*\d|\d)(?:\s*(k|bin|milyon|million|mn|m)\b)?`)
 
@@ -252,7 +253,9 @@ func Parse(text string) (Result, bool) {
 		return Result{}, false
 	}
 	f = strings.NewReplacer("us$", "$", "brutto", "brut", "netto", "net").Replace(f)
-	f = reThousandDE.ReplaceAllString(f, "$1 k €")
+	if reEUR.MatchString(f) {
+		f = reThousandDE.ReplaceAllString(reTEuro.ReplaceAllString(f, "$1 k €"), "$1 k ")
+	}
 	f = reGluedBefore.ReplaceAllString(reGlued.ReplaceAllString(f, "$1 $2"), "$1 $2")
 	if reOther.MatchString(f) {
 		return Result{}, false

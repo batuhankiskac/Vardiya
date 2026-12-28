@@ -323,6 +323,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
   const t = useT();
   const [cfg, setCfg] = useState<emailimport.IMAPConfig | null>(null);
   const [hasPw, setHasPw] = useState(false);
+  const [configured, setConfigured] = useState(false);
   const [lastCheck, setLastCheck] = useState("");
   const [password, setPassword] = useState("");
   const [senders, setSenders] = useState("");
@@ -335,6 +336,7 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
         setCfg(s.config);
         setSenders((s.config.senders ?? []).join(", "));
         setHasPw(s.hasPassword);
+        setConfigured(s.configured);
         setLastCheck(s.lastCheck);
       })
       .catch((e) => onError(errText(e)));
@@ -352,12 +354,30 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
       setPassword("");
       // The password belongs to its server: after a change of the host it is gone.
       setHasPw((await EmailService.GetIMAP()).hasPassword);
+      setConfigured(true);
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
       return true;
     } catch (e) {
       onError(errText(e));
       return false;
+    }
+  };
+
+  const remove = async () => {
+    try {
+      await EmailService.RemoveIMAP();
+      const s = await EmailService.GetIMAP();
+      onError("");
+      setCfg(s.config);
+      setSenders("");
+      setPassword("");
+      setHasPw(s.hasPassword);
+      setLastCheck(s.lastCheck);
+      setConfigured(s.configured);
+      setSaved(false);
+    } catch (e) {
+      onError(errText(e));
     }
   };
 
@@ -414,6 +434,11 @@ function ImapTab({ busy, onRead, onError }: { busy: boolean; onRead: (p: Promise
           {hasPw && !saved && <span className="ml-3">{t("inbox.email.passwordSavedNote")}</span>}
         </span>
         <div className="flex gap-2">
+          {configured && (
+            <Button variant="ghost" disabled={busy} onClick={() => void remove()}>
+              {t("inbox.email.removeMailbox")}
+            </Button>
+          )}
           <Button variant="ghost" disabled={busy} onClick={() => void save()}>
             {t("common.save")}
           </Button>

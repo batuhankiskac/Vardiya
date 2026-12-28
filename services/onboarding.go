@@ -9,6 +9,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/match"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 )
 
 // DefaultFirstJobsTopN is how many jobs the onboarding sends to the provider
@@ -53,6 +54,11 @@ type firstJobsDeps struct {
 	scoringActive       func() bool
 	cancelScoring       func()
 	scoringSummary      func() string
+	// scoringError is why jobs of the last scoring run failed ("" when none did), and
+	// whether every one of them failed.
+	scoringError func() (reason string, all bool)
+	// profileVersion changes with everything the user saves that decides about jobs.
+	profileVersion func() string
 	// fetchError is the error of a last run in which every source failed.
 	fetchError func() string
 }
@@ -68,6 +74,12 @@ type OnboardingService struct {
 	st     FirstJobsStatus
 	cancel context.CancelFunc
 	scored bool // this run started the current scoring run (Cancel stops it)
+	// version is the profile this run works with; again: another one was saved while it
+	// scored, so it starts over.
+	version string
+	again   bool
+	// askedAgain: the step was entered again while the run collected ("Back", another role).
+	askedAgain bool
 }
 
 // NewOnboardingService wires the orchestrator to the real services, through
@@ -91,12 +103,27 @@ func NewOnboardingService(src *SourceService, m *MatchService) *OnboardingServic
 		scoringActive:  func() bool { return m.Progress().Active },
 		cancelScoring:  m.Cancel,
 		scoringSummary: func() string { return m.Progress().Summary },
+		scoringError: func() (string, bool) {
+			p := m.Progress()
+			if p.Failed == 0 {
+				return "", false // LastError may be a note only, e.g. a run without embeddings
+			}
+			return p.LastError, p.Failed >= p.Reranked
+		},
+		profileVersion: func() string {
+			p, err := m.file.Load()
+			if err != nil {
+				return ""
+			}
+			return profile.MatchVersion(p)
+		},
 	}}
 }
 
 // StartFirstJobs fetches (or waits for / reuses a recent fetch) and then
 // scores the best topN eligible unscored jobs. topN <= 0 only fetches (no
-// provider configured yet). A run that still collects takes over a higher topN.
+// provider configured yet). A run that still collects takes over a higher topN; one that
+// scores for a profile saved anew since then starts over.
 func (s *OnboardingService) StartFirstJobs(topN int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -104,12 +131,18 @@ func (s *OnboardingService) StartFirstJobs(topN int) error {
 	if s.st.Active {
 		if s.st.Phase == "fetch" { // the provider was connected while it collects
 			s.st.TopN = max(s.st.TopN, topN)
+			s.askedAgain = true
+		} else if topN > 0 && s.version != s.profileVersion() {
+			s.again = true
+			if s.scored { // the rest would be paid for and judged by the old wishes
+				s.deps.cancelScoring()
+			}
 		}
 		return nil
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
-	s.scored = false
+	s.scored, s.again, s.askedAgain = false, false, false
 	s.st = FirstJobsStatus{Active: true, Phase: "fetch", TopN: max(topN, 0)}
 	go func() {
 		defer cancel() // release this run's context only (a later run has its own)
@@ -192,11 +225,34 @@ func (s *OnboardingService) finishFetched(msg string) {
 	s.finish("done", msg, "")
 }
 
+func (s *OnboardingService) profileVersion() string {
+	if s.deps.profileVersion == nil {
+		return ""
+	}
+	return s.deps.profileVersion()
+}
+
 func (s *OnboardingService) run(ctx context.Context) {
+	for s.runOnce(ctx) {
+		s.set(func(st *FirstJobsStatus) { st.Phase, st.Scoring = "fetch", 0 })
+	}
+}
+
+// startOver reports, once, that the profile was changed while the run scored.
+func (s *OnboardingService) startOver() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	again := s.again
+	s.again, s.scored = false, s.scored && !again
+	return again
+}
+
+// runOnce collects and scores; true asks for another round.
+func (s *OnboardingService) runOnce(ctx context.Context) bool {
 	if err := s.fetchPhase(ctx); err != nil {
 		if errors.Is(err, context.Canceled) {
 			s.finish("cancelled", i18n.L("svc.stopped"), "")
-			return
+			return false
 		}
 		// A failed fetch still leaves whatever was fetched before: go on.
 		slog.Warn("onboarding fetch", "err", err)
@@ -204,27 +260,51 @@ func (s *OnboardingService) run(ctx context.Context) {
 	topN := s.FirstJobs().TopN
 	if topN <= 0 {
 		s.finishFetched(i18n.L("svc.jobsFetched"))
-		return
+		return false
 	}
-	s.set(func(st *FirstJobsStatus) { st.Phase, st.WaitingFetch = "score", false })
+	s.set(func(st *FirstJobsStatus) {
+		st.Phase, st.WaitingFetch = "score", false
+		s.version = s.profileVersion()
+	})
 	n, err := s.startScoring(ctx, topN)
 	switch {
+	case ctx.Err() == nil && s.startOver():
+		if err == nil { // begun a moment ago, for the old wishes
+			s.deps.cancelScoring()
+			_ = s.wait(ctx, s.deps.scoringActive)
+		}
+		return true
 	case errors.Is(err, context.Canceled):
 		s.finish("cancelled", i18n.L("svc.stopped"), "")
-		return
+		return false
 	case errors.Is(err, ErrNoUnscored):
 		s.finishFetched(i18n.L("svc.noUnscoredFound"))
-		return
+		return false
 	case err != nil:
 		s.finish("error", "", err.Error())
-		return
+		return false
 	}
 	s.set(func(st *FirstJobsStatus) { st.Scoring = n })
 	if err := s.wait(ctx, s.deps.scoringActive); err != nil {
 		s.finish("cancelled", i18n.L("svc.stopped"), "")
-		return
+		return false
 	}
-	s.finish("done", s.deps.scoringSummary(), "")
+	// In one step with the end of the run: a call after it starts a new one.
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.again {
+		s.again, s.scored = false, false
+		return true
+	}
+	phase, reason := "done", ""
+	if s.deps.scoringError != nil {
+		var all bool
+		if reason, all = s.deps.scoringError(); reason != "" && all {
+			phase = "error"
+		}
+	}
+	s.st.Active, s.st.Phase, s.st.Message, s.st.Error = false, phase, s.deps.scoringSummary(), reason
+	return false
 }
 
 // fetchPhase makes sure a fetch has run for the saved profile, without ever
@@ -240,7 +320,16 @@ func (s *OnboardingService) fetchPhase(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			return waitDone(ctx, done)
+			if err := waitDone(ctx, done); err != nil {
+				return err
+			}
+			s.mu.Lock()
+			again := s.askedAgain
+			s.mu.Unlock()
+			if again {
+				return s.fetchPackDelta(ctx) // search for roles added meanwhile too
+			}
+			return nil
 		}
 		active = s.deps.activeFetch() // lost a race with the scheduler: wait for its run instead
 	}

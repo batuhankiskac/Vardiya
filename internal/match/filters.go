@@ -169,17 +169,10 @@ var reOrRemote = regexp.MustCompile(`(?:[/;|]|\b(?:or|veya|ya da|oder))\s*(?:ful
 
 const remoteWord = `\b(?:remote|uzaktan|evden|home ?office|wfh)\b`
 
-// cityBesideRemote: "İstanbul / Remote" can be done in the wanted city. A user who set the
-// job to remote knows better.
-func cityBesideRemote(p *profile.Profile, j model.Job) bool {
-	where := " " + textnorm.Key(j.LocationText) + " "
-	if j.FieldSrc["remote"] == store.SrcUser || j.FieldSrc["city"] == store.SrcUser || !reOrRemote.MatchString(textnorm.Fold(j.LocationText)) {
-		return false
-	}
-	return slices.ContainsFunc(p.Preferences.Cities, func(c string) bool {
-		return contract.WholeCountry(c, p.Basics.Country) == "" &&
-			slices.ContainsFunc(contract.PlaceKeys(c, p.Basics.Country), func(k string) bool { return strings.Contains(where, " "+k+" ") })
-	})
+// remoteOrThere: "İstanbul / Remote" can be done in that city. A user who set the job to
+// remote knows better.
+func remoteOrThere(j model.Job) bool {
+	return j.City != "" && j.FieldSrc["remote"] != store.SrcUser && j.FieldSrc["city"] != store.SrcUser && reOrRemote.MatchString(textnorm.Fold(j.LocationText))
 }
 
 func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
@@ -187,11 +180,9 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	if len(cities) == 0 {
 		return pass, ""
 	}
-	if j.Remote == model.RemoteRemote {
+	remote := j.Remote == model.RemoteRemote && (p.Preferences.RemoteOK || !remoteOrThere(j))
+	if remote {
 		if !p.Preferences.RemoteOK {
-			if cityBesideRemote(p, j) {
-				return pass, ""
-			}
 			return fail, i18n.L("match.filter.remoteOff")
 		}
 		if !remoteRestrictedAbroad(j, p.Basics.Country) {
@@ -201,7 +192,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	hay := textnorm.Key(j.City + " " + j.LocationText)
 	if j.FieldSrc["city"] == store.SrcUser {
 		hay = textnorm.Key(j.City) // corrected
-	} else if j.Remote == model.RemoteRemote {
+	} else if remote {
 		hay = textnorm.Key(j.LocationText) // restricted abroad: only what the posting says
 	}
 	whole := false
@@ -222,7 +213,7 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 			}
 		}
 	}
-	if j.Remote == model.RemoteRemote {
+	if remote {
 		return fail, i18n.L("match.filter.remoteAbroad", j.Country)
 	}
 	if j.City == "" && otherCountry(cities, p.Basics.Country, j) {

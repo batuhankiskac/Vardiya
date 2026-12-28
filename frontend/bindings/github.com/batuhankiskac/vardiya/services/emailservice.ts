@@ -80,6 +80,14 @@ export function PickFiles(): $CancellablePromise<$models.EmailPreview> {
 }
 
 /**
+ * RemoveIMAP forgets the mailbox: its settings, password, position and waiting mails. The
+ * hourly reply check ends with it.
+ */
+export function RemoveIMAP(): $CancellablePromise<void> {
+    return $Call.ByID(679428853);
+}
+
+/**
  * ResponseLog returns recent detected response e-mails for the tracker panel.
  */
 export function ResponseLog(limit: number): $CancellablePromise<model$0.EmailResponse[] | null> {

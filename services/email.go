@@ -388,6 +388,25 @@ func (s *EmailService) SaveIMAP(ctx context.Context, cfg emailimport.IMAPConfig,
 	return nil
 }
 
+// RemoveIMAP forgets the mailbox: its settings, password, position and waiting mails. The
+// hourly reply check ends with it.
+func (s *EmailService) RemoveIMAP(ctx context.Context) error {
+	// The password first: when the keychain refuses, nothing has changed.
+	for _, k := range []string{keyIMAPPassword, keyIMAPHost} {
+		if err := s.keys.Delete(k); err != nil {
+			return err
+		}
+	}
+	s.imapSaves.Add(1)
+	s.responseErr.Store("")
+	for _, kv := range [][2]string{{settingIMAPConfig, "{}"}, {settingIMAPState, "{}"}, {settingIMAPResponseState, "{}"}, {settingIMAPWaiting, "[]"}, {settingIMAPLast, ""}, {settingIMAPResponseLast, ""}} {
+		if err := s.store.SetSetting(ctx, kv[0], kv[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 var reAppPassword = regexp.MustCompile(`^[\s\p{Z}]*([a-z]{4})[\s\p{Z}]+([a-z]{4})[\s\p{Z}]+([a-z]{4})[\s\p{Z}]+([a-z]{4})[\s\p{Z}]*$`)
 
 // appPassword joins an app password that Google and Yahoo show in four groups:

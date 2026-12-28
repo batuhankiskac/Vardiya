@@ -244,6 +244,7 @@ export default {
     lastCheck: "Last check: {date}",
     neverChecked: "Not checked yet",
     passwordSavedNote: "Password saved",
+    removeMailbox: "Remove mailbox",
     checkNow: "Check now",
     resultCreated: { one: "{count} job added to the pool", other: "{count} jobs added to the pool" },
     resultExisting: { one: "{count} job was already in the pool", other: "{count} jobs were already in the pool" },

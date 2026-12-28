@@ -242,6 +242,7 @@ export default {
     lastCheck: "Son kontrol: {date}",
     neverChecked: "Henüz kontrol edilmedi",
     passwordSavedNote: "Şifre kayıtlı",
+    removeMailbox: "Posta kutusunu kaldır",
     checkNow: "Şimdi kontrol et",
     resultCreated: { one: "{count} ilan havuza eklendi", other: "{count} ilan havuza eklendi" },
     resultExisting: { one: "{count} ilan zaten havuzdaydı", other: "{count} ilan zaten havuzdaydı" },

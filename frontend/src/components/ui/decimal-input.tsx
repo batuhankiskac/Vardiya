@@ -11,24 +11,34 @@ export function DecimalInput({ value, onChange, onBlur, ...props }: Omit<InputHT
   const [shown, setShown] = useState("");
   // Behind a refused "/" or "-" the digits are of another number: "3,42/4" is not 3,424.
   const closed = useRef(false);
+  const text = shown.replace(",", ".") === String(value) ? shown : String(value);
   return (
     <Input
       {...props}
       type="text"
       inputMode="decimal"
-      value={shown.replace(",", ".") === String(value) ? shown : value}
+      value={text}
       onBlur={(e) => {
         closed.current = false;
         onBlur?.(e);
       }}
+      onKeyDown={(e) => {
+        const { selectionStart, selectionEnd, value } = e.currentTarget;
+        if (selectionStart !== value.length || selectionEnd !== value.length) closed.current = false; // edits, or types anew
+      }}
       onChange={(e) => {
         const raw = e.target.value;
-        if (closed.current && raw.startsWith(e.target.defaultValue) && raw.length > e.target.defaultValue.length) return;
-        closed.current = /\d\s*[/-]/.test(raw);
-        const text = raw.replace(/[/-].*$/, "").trim(); // "3,42 / 4" from a transcript
-        if (!/^\d*[.,]?\d*$/.test(text)) return;
-        setShown(text);
-        onChange(text.replace(",", "."));
+        const atEnd = raw.startsWith(text) && raw.length > text.length;
+        if (closed.current && atEnd) return;
+        closed.current = false;
+        if (/[/-]/.test(raw) && raw.length === text.length + 1) {
+          closed.current = atEnd && /\d/.test(text);
+          return;
+        }
+        const typed = raw.replace(/[/-].*$/, "").trim(); // pasted: "3,42 / 4" from a transcript
+        if (!/^\d*[.,]?\d*$/.test(typed)) return;
+        setShown(typed);
+        onChange(typed.replace(",", "."));
       }}
     />
   );

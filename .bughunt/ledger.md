@@ -1166,6 +1166,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 89 | review of the round-88 diff; feeds after a gap, number fields, merges in the statistics, backup, packages | 12 | 12 | 0 | 3 high (all from round 88), 5 medium, 4 low | 2 reviewers |
 | 90 | review of the round-89 diff; restore, CV files, packages, settings, programs, watched companies, keyboard | 10 | 10 | 0 | 2 high, 2 medium (all four from round 89), 6 low | 2 reviewers |
 | 91 | review of the round-90 diff; CV import and packages in the UI, first run, tracker, mailbox, pages added by hand, filters, pay, 20,000 jobs | 12 | 12 | 0 | 2 high and 3 medium from round 90, 4 medium, 3 low | 2 reviewers |
+| 92 | review of the round-91 diff; first-jobs step with a provider, IMAP servers, extension in Chromium | 13 | 13 | 0 | 2 high, 4 medium and 2 low from A (5 regressions), 2 medium, 1 medium-low, 2 low from B | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1247,6 +1248,19 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 92, fixed (tests: `zz_bughunt_r92a/b/c_test.go`, `round92a.spec.ts`, `round92b.spec.ts`):
+- R92A-1, R92A-2 (from R91A-1) "unsuccessful" is judged at every place it stands, by its subject (`unsuccessful()`): the reader, the application, or a call or an upload in vain. Conditions count only in the same clause; "in the last round" is a stage of this process. Common wordings are in `TestR92UnsuccessfulInCommonWords`: extend that table before touching the rule.
+- R92A-3 (from round 91) decimal field: a refused "-" or "/" leaves the number as it stands; typing anew after one works.
+- R92A-4 (from R91A-3) a user's note above a forwarded mail is not its news (`reLetter`).
+- R92A-5 Turkish CV headings are read in parts with their endings (`reTurkishSection`, `reHeadEnd`).
+- R92A-6 "Istanbul / Remote" counts as that city for a wanted country or region too (`remoteOrThere`).
+- R92A-7 "50 Tsd. - 60 Tsd. €" is read when euros are named. R92A-8 "Acme S.A.S.", "X Corp." and "N A.Ş." lose their legal form.
+- R92B-1 a profile changed while the first jobs are scored starts the run over; coming back without a change does not pay again (profile version).
+- R92B-2 a key refused during that run is told, with "Try again"; no "ready" when nothing was scored.
+- R92B-3 a saved mailbox can be removed (`RemoveIMAP`): settings, password, position, waiting mails.
+- R92B-4 roles changed during the wizard's own fetch are searched for. R92B-5 a mail server that is down is no wrong password.
+- OPEN, low: "Deutsch von Vorteil", "German not a must", "interest in learning German" still exclude; "Geçen yılki başvurunuz olumsuz sonuçlanmıştı ancak ... davet ediyoruz" reads as a refusal; "17.500-20k net maaş" is not read as lira; after "Stop" while collecting the row still says "Done.".
 
 Round 91, fixed (tests: `zz_bughunt_r91a_test.go`, `zz_bughunt_r91b_test.go`, `round91a.spec.ts`):
 - R91A-1 (from R90A-1, R90A-2) "unsuccessful": an earlier refusal ("last time", "in 2024"), general terms ("if you hear nothing") and a failed call or upload named before "your application" are no news; job titles with "as a" no longer hide a refusal. One place decides now (`reUnsuccessful` in `verdict`).

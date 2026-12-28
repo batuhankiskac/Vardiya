@@ -245,11 +245,14 @@ var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native
 // out of 4 or out of 100. A German "Note: 1,7" is very good, a French "14,5" out of 20.
 var gradeOf4Or100 = regexp.MustCompile(` (?:c?gpa|a?gno|ortalama\S*|not(?:u|um)|not ort\S*|lisans\S*|average|grades?) | gano \d`)
 
-// turkishHeads (folded) are headings of a CV in Turkish.
-var turkishHeads = map[string]bool{"egitim": true, "egitimim": true, "egitim bilgileri": true, "egitim bilgilerim": true, "egitim durumu": true, "egitim gecmisi": true, "egitim bilgisi": true, "egitim hayati": true, "egitim ve sertifikalar": true, "calisma deneyimi": true,
-	"ogrenim": true, "ogrenim bilgileri": true, "ogrenim durumu": true, "deneyim": true, "deneyimler": true, "deneyimlerim": true, "is deneyimi": true, "is deneyimleri": true,
-	"is deneyimim": true, "mesleki deneyim": true, "is tecrubesi": true, "tecrube": true, "tecrubeler": true, "beceriler": true, "yetenekler": true, "yetkinlikler": true,
-	"diller": true, "yabanci dil": true, "yabanci diller": true, "referanslar": true, "hakkimda": true, "kisisel bilgiler": true}
+// reTurkishSection (folded) is a heading of a CV in Turkish, reHeadEnd what may follow one on
+// its line: "Eğitim / Education", "Eğitim - Ege Üniversitesi".
+var (
+	reTurkishSection = regexp.MustCompile(`^(?:(?:\d+|[ivx]+) )?(?:(?:egitim|ogrenim)(?:im|ler|lerim)?(?: (?:bilgi|durum|gecmis|hayat|ozet)\w*)?|akademik (?:gecmis|bilgi)\w*` +
+		`|(?:(?:is|staj|calisma|mesleki|gonullu) )?(?:deneyim|tecrube)(?:i|ler|leri|im|lerim|m|si)?|(?:calisma|is) (?:hayat|gecmis)\w*|staj(?:lar\w*)?|sertifika(?:lar\w*)?|kurslar\w*` +
+		`|(?:kisisel )?(?:beceri|yetenek|yetkinlik)(?:ler\w*)?|(?:yabanci |bildigim? )?dil(?:ler\w*)?|referanslar\w*|hakkimda|kisisel bilgi\w*)$`)
+	reHeadEnd = regexp.MustCompile(`[:&/(|\t–—]| - |\s{2,}`)
+)
 
 // reTurkishHead is a line that can be a heading with more on it: "1. Eğitim", "Eğitim -
 // Ege Üniversitesi". It can also be an employer or a course ("Eğitim Koleji").
@@ -260,8 +263,12 @@ var reTurkishHead = regexp.MustCompile(`^(?:(?:\d+|[ivx]+) )?(?:(egitim|ogrenim)
 func turkishCV(cvText string) bool {
 	kinds := map[int]bool{}
 	for line := range strings.Lines(cvText) {
-		head, _, _ := strings.Cut(line, ":")
-		if turkishHeads[textnorm.Key(head)] {
+		head := strings.TrimSpace(line)
+		if loc := reHeadEnd.FindStringIndex(head); loc != nil && loc[0] > 0 {
+			head = head[:loc[0]]
+		}
+		one, more, _ := strings.Cut(textnorm.Key(head), " ve ")
+		if reTurkishSection.MatchString(one) && (more == "" || reTurkishSection.MatchString(more)) {
 			return true
 		}
 		if m := reTurkishHead.FindStringSubmatchIndex(textnorm.Key(line)); m != nil {

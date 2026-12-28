@@ -96,7 +96,8 @@ export function FirstJobsStep({
         setReady(r);
         // Back from connecting a provider while the run still only collects.
         const scoreToo = !!s?.active && s.phase === "fetch" && s.topN === 0 && r.profile && r.provider;
-        if (!started.current && (scoreToo || (autoStart && !s?.active))) {
+        // A running one is told as well: the backend starts over when the profile changed.
+        if (!started.current && (scoreToo || autoStart)) {
           started.current = true;
           start(r);
         }
@@ -188,7 +189,7 @@ export function FirstJobsStep({
             {t("onboarding.first.stop")}
           </Button>
         )}
-        {!active && (phase === "cancelled" || phase === "error") && ready && (
+        {!active && (phase === "cancelled" || phase === "error" || !!st?.error) && ready && (
           <Button variant="ghost" onClick={() => ready && start(ready)}>
             {t("onboarding.first.retry")}
           </Button>
@@ -202,7 +203,7 @@ export function FirstJobsStep({
       {phase === "cancelled" && (
         <div className="mt-3 text-[13px] text-muted">{t("onboarding.first.cancelled")}</div>
       )}
-      {(phase === "error" || err) && <div className="selectable mt-3 text-[13px] text-risk">{st?.error || err}</div>}
+      {(st?.error || err) && <div className="selectable mt-3 text-[13px] text-risk">{st?.error || err}</div>}
     </div>
   );
 }

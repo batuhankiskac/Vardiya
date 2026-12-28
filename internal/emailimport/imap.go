@@ -173,6 +173,11 @@ func fetch(ctx context.Context, cfg IMAPConfig, password string, st IMAPState, f
 	defer c.Close()
 
 	if err := c.Login(cfg.Username, password).Wait(); err != nil {
+		// Only a refusal is about the password: a new one does not help a server that is down.
+		var no *imap.Error
+		if !errors.As(err, &no) || no.Type != imap.StatusResponseTypeNo || slices.Contains([]imap.ResponseCode{imap.ResponseCodeUnavailable, imap.ResponseCodeInUse, imap.ResponseCodeLimit, imap.ResponseCodeServerBug}, no.Code) {
+			return res, fmt.Errorf(i18n.L("emailimport.couldNotConnectToThe"), err)
+		}
 		return res, fmt.Errorf(i18n.L("emailimport.loginFailedCheckTheApp"), err)
 	}
 	defer func() { c.Logout().Wait() }() // the call must run at return, not at defer time
