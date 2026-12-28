@@ -5,6 +5,7 @@
 package salary
 
 import (
+	"cmp"
 	"math"
 	"regexp"
 	"slices"
@@ -85,6 +86,9 @@ func ToMonthly(v float64, period string) float64 {
 }
 
 var (
+	// reThousandDE: "45-55 T€", "50 Tsd. Euro".
+	reThousandDE = regexp.MustCompile(`(\d)\s*(?:t\s?€|(?:tsd\b\.?|tausend\b)\s*(?:€|euro\b|eur\b))`)
+
 	reNum = regexp.MustCompile(`(\d[\d.,]*\d|\d)(?:\s*(k|bin|milyon|million|mn|m)\b)?`)
 
 	reSpaceNum = regexp.MustCompile(`\b\d{1,3}([ \x{00a0}\x{202f}]\d{3})+\b`)
@@ -248,6 +252,7 @@ func Parse(text string) (Result, bool) {
 		return Result{}, false
 	}
 	f = strings.NewReplacer("us$", "$", "brutto", "brut", "netto", "net").Replace(f)
+	f = reThousandDE.ReplaceAllString(f, "$1 k €")
 	f = reGluedBefore.ReplaceAllString(reGlued.ReplaceAllString(f, "$1 $2"), "$1 $2")
 	if reOther.MatchString(f) {
 		return Result{}, false
@@ -306,10 +311,10 @@ func Parse(text string) (Result, bool) {
 	}
 
 	lo, hi := first.value, first.value
-	end := first.end
+	end, suffix := first.end, first.suffix
 	if at+1 < len(toks) && isRange(f, first, toks[at+1]) {
 		second := toks[at+1]
-		end = second.end
+		end, suffix = second.end, cmp.Or(second.suffix, suffix)
 		lo = lowEnd(first, second)
 		hi = second.value
 		if lo > hi {
@@ -327,7 +332,7 @@ func Parse(text string) (Result, bool) {
 	// Without a currency the amount must look like Turkish pay: "bin"
 	// ("45 bin") or a plain number of at least 3000.
 	if !hasCur {
-		if !(first.suffix == "bin" || hi >= 3000) || first.suffix == "k" || first.suffix == "m" {
+		if !(first.suffix == "bin" || hi >= 3000) || suffix == "k" || suffix == "m" {
 			return Result{}, false
 		}
 		cur = TRY

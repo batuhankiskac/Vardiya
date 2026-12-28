@@ -11,6 +11,8 @@ import (
 
 // A CV says "LinkedIn" and has the address behind the word: the profile needs the address.
 
+var reLineBreak = regexp.MustCompile(`\s*\n\s*`)
+
 var reFieldLink = regexp.MustCompile(`^\s*HYPERLINK\s+"([^"]+)"`)
 
 // linkTargets are the addresses of the links of one part of a .docx file by their id.
@@ -56,6 +58,17 @@ func bareAddress(s string) string {
 	return strings.TrimRight(s, "/")
 }
 
+// shows tells whether the text has this very address, not a longer one ("github.com/ada/shop"
+// or "ada@ada.dev" for "ada.dev"); it may be broken over two lines.
+func shows(text, bare string) bool {
+	re, err := regexp.Compile(`(?:^|[^a-z0-9@._-]|www\.)` + regexp.QuoteMeta(bare) + `/?(?:$|[^a-z0-9/_~%.-]|\.(?:\s|$))`)
+	if err != nil {
+		return true
+	}
+	text = strings.ToLower(text)
+	return re.MatchString(text) || re.MatchString(reLineBreak.ReplaceAllString(text, ""))
+}
+
 // hiddenAddress is the address of a link that its text does not show, "" for none.
 func hiddenAddress(target, text string) string {
 	target = strings.TrimSpace(target)
@@ -64,7 +77,7 @@ func hiddenAddress(target, text string) string {
 		return ""
 	}
 	bare := bareAddress(target)
-	if bare == "" || strings.Contains(strings.ToLower(strings.Join(strings.Fields(text), "")), bare) {
+	if bare == "" || shows(text, bare) {
 		return ""
 	}
 	if strings.HasPrefix(low, "mailto:") {

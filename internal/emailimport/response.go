@@ -119,7 +119,7 @@ var (
 		"not moving forward", "not be moving forward", "not going to move forward",
 		"decided not to move forward", "move forward with other candidates",
 		"move forward with other applicants", "not selected", "not chosen",
-		"not shortlisted", "not been selected", "not been shortlisted", "application unsuccessful", "application was unsuccessful",
+		"not shortlisted", "not been selected", "not been shortlisted", "application unsuccessful",
 		"unsuccessful application", "unable to offer you an interview", "cannot offer you an interview", "not able to offer you an interview",
 		"secilmediniz", "basvurunuz uygun bulunmamis", "basvurunuz uygun gorulmemis", "basvurunuz olumsuz", "basvurunuzun olumsuz", "olumsuz sonucland", "olumsuz sonuclanmis",
 		"basvurunuzu degerlendiremedik", "basvurunuz degerlendirilemedi",
@@ -301,6 +301,20 @@ func outerQuotes(html string) string {
 	return b.String()
 }
 
+// tells: the text has news of its own, so what it quotes is older.
+func tells(s string) bool {
+	sig := signalText(s)
+	if sig.positive || sig.jobGone || sig.meets || interviewSignal(sig.norm) {
+		return true
+	}
+	for _, sent := range reSentenceEnd.Split(s, -1) {
+		if decided, passed, _ := verdict(formal(normWords(sent))); decided || passed {
+			return true
+		}
+	}
+	return false
+}
+
 func messageBody(m Message) string {
 	if h := reBlockquote.ReplaceAllString(m.HTML, " "); h != m.HTML {
 		cut := m
@@ -311,7 +325,7 @@ func messageBody(m Message) string {
 			// an older message. A head in another language is not known: then a short note
 			// outside tells that the quote is the news.
 			cut.HTML = outerQuotes(m.HTML)
-			if f := rawBody(cut); reQuoteHead.MatchString(f) || len(strings.Fields(t)) <= maxNote {
+			if f := rawBody(cut); reQuoteHead.MatchString(f) || len(strings.Fields(t)) <= maxNote && !tells(t) {
 				t = f
 			}
 		}
@@ -684,11 +698,18 @@ var (
 	// reReplyAll: "unfortunately we cannot reply to everybody" decides nothing.
 	reReplyAll = regexp.MustCompile(` (?:geri donus|donus yap|respond|response|reply|replies|answer|feedback|individual)`)
 	// reUnsuccessful: "you were unsuccessful", "your application for the role of Staff Nurse
-	// at our hospital was unsuccessful". reNotTheirs is another subject of the verb: "your
-	// application upload was", "about your application, but our attempt to call you was".
-	reUnsuccessful = regexp.MustCompile(` (?:(you) |your application ((?:\S+ ){0,20}?))(?:was|were|is|are|have been) unsuccessful (?:in (?:confirm|reach|upload|log|submit|contact|book|call|complet)ing )?`)
-	reNotTheirs    = regexp.MustCompile(` (?:we|calls?|attempts?|upload\S*|submission|payment|link|request|transfer|login) (?:to (?:\S+ ){1,5})?$| (?:but|because|as|and) (?:the|our|we|i|my|a|an|this) (?:\S+ )*$`)
-	reWhenSo       = regexp.MustCompile(` (?:in the event|unless|means?|why|assume|(?:not|t) (?:\S+ )?(?:contacted|heard|hear)) | where $`)
+	// at our hospital was unsuccessful".
+	reUnsuccessful = regexp.MustCompile(` (?:(you) |(?:your|the|this) application ((?:\S+ ){0,20}?))(?:was|were|is|are|have been|has been) unsuccessful (?:in (?:confirm|reach|upload|logg?|submitt?|contact|book|call|complet)ing )?`)
+	// reNotTheirs is another subject of the verb, behind "your application" or before it:
+	// "your application upload was", "our attempts to reach you about your application were".
+	reNotTheirs   = regexp.MustCompile(` (?:we|i|calls?|attempts?|upload\S*|submission|payment|link|request|transfer|login) (?:to (?:\S+ ){1,5})?$| (?:but|because) (?:the|our|we|i|my|a|an|this) (?:\S+ )*$| (?:as|and) (?:our|we|i|my) (?:\S+ )*$`)
+	reTriedBefore = regexp.MustCompile(` (?:attempts?|upload|submission|transfer|payment|calls?) (?:\S+ ){0,5}?(?:of|about|regarding|for|with|to) $`)
+	// reWhenSo: general terms, not the news.
+	reWhenSo = regexp.MustCompile(` (?:in the event|unless|means?|why|assume|(?:not|t) (?:\S+ )?(?:contacted|heard|hear)|(?:hear|heard|receive|received) nothing|no (?:reply|response|answer)) | where $`)
+	// An earlier refusal, named in a mail about something new.
+	reLastTime = regexp.MustCompile(` (?:last (?:time|year)|previously) (?:\S+ ){0,4}$`)
+	reBackThen = regexp.MustCompile(`^(?:last (?:time|year)|previously|in (?:(?:january|february|march|april|may|june|july|august|september|october|november|december) )?20\d\d|(?:in|with|for) (?:a|an|your|the) (?:previous|earlier|last|past)) `)
+	reSurvey   = regexp.MustCompile(` (?:tell us|survey|feedback|rate|how did) (?:\S+ )*even (?:though|if) $`)
 	// reGeneral: how the process goes, not what was decided.
 	reGeneral = regexp.MustCompile(` (?:candidates|applicants|those) (?:who|that) (?:are|were|have) not (?:been )?(?:selected|shortlisted|chosen|successful) ` +
 		`| (?:selected|shortlisted|successful|suitable) (?:candidates|applicants) will be (?:invited|contacted) ` +
@@ -1037,9 +1058,18 @@ func verdict(n string) (decided, passed, open bool) {
 			check(i, i+len(a), &decided)
 		}
 	}
-	if m := reUnsuccessful.FindStringSubmatchIndex(n); m != nil && !strings.HasSuffix(n[:m[1]], "ing ") && (m[2] >= 0 || !reNotTheirs.MatchString(" "+n[m[4]:m[5]])) {
-		if reWhenSo.MatchString(n[:m[0]+1]) {
-			open = true
+	if m := reUnsuccessful.FindStringSubmatchIndex(n); m != nil {
+		before, you := n[:m[0]+1], m[2] >= 0 || strings.HasSuffix(n[:m[5]], " you ") && !strings.HasPrefix(n[m[5]:], "was ")
+		switch {
+		case strings.HasSuffix(n[:m[1]], "ing "), !you && (reNotTheirs.MatchString(" "+n[m[4]:m[5]]) || reTriedBefore.MatchString(before)):
+			return decided, false, open && !decided // a call or an upload failed
+		case reLastTime.MatchString(before), reBackThen.MatchString(n[m[1]:]), reSurvey.MatchString(before):
+			return decided, false, open && !decided
+		case reWhenSo.MatchString(before):
+			return decided, false, !decided
+		}
+		if m[4] >= 0 && m[4] == m[5] {
+			check(m[0]+1+strings.Index(n[m[0]+1:], " "), m[1]-1, &decided) // "your" tells the reader from other candidates
 		} else {
 			check(m[0], m[1]-1, &passed)
 		}

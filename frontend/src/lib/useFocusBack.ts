@@ -25,6 +25,6 @@ export function useFocusBack(busy: boolean) {
     pressed.current = null;
     if (!last || (document.activeElement && document.activeElement !== document.body)) return;
     const again = last.button.isConnected ? last.button : [...document.querySelectorAll<HTMLButtonElement>("button:enabled")].find((b) => b.textContent === last.button.textContent);
-    (again ?? last.row?.querySelector<HTMLButtonElement>("button:enabled"))?.focus();
+    (again ?? last.row?.querySelector<HTMLButtonElement>("button:enabled"))?.focus({ preventScroll: true });
   }, [busy]);
 }

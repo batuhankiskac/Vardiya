@@ -1165,6 +1165,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 88 | review of the round-87 diff; autopilot with the real pipeline, PDF forms, forwarded and English mails, saved views, extension, backup | 11 | 11 | 0 | 5 medium, 4 medium-low, 1 low-medium, 1 low | 2 reviewers |
 | 89 | review of the round-88 diff; feeds after a gap, number fields, merges in the statistics, backup, packages | 12 | 12 | 0 | 3 high (all from round 88), 5 medium, 4 low | 2 reviewers |
 | 90 | review of the round-89 diff; restore, CV files, packages, settings, programs, watched companies, keyboard | 10 | 10 | 0 | 2 high, 2 medium (all four from round 89), 6 low | 2 reviewers |
+| 91 | review of the round-90 diff; CV import and packages in the UI, first run, tracker, mailbox, pages added by hand, filters, pay, 20,000 jobs | 12 | 12 | 0 | 2 high and 3 medium from round 90, 4 medium, 3 low | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1246,6 +1247,22 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 91, fixed (tests: `zz_bughunt_r91a_test.go`, `zz_bughunt_r91b_test.go`, `round91a.spec.ts`):
+- R91A-1 (from R90A-1, R90A-2) "unsuccessful": an earlier refusal ("last time", "in 2024"), general terms ("if you hear nothing") and a failed call or upload named before "your application" are no news; job titles with "as a" no longer hide a refusal. One place decides now (`reUnsuccessful` in `verdict`).
+- R91A-2 (from R90B-1) letters can be the name: "M&S", "M&Co" and "Plan A" keep their keys (`CompanyName`). LIMIT: a database already moved by migration 1360 of round 90 keeps notes joined for two such names.
+- R91A-3 (from R90A-3) a short answer under "FW:" with news of its own is not replaced by the mail it quotes (`tells`).
+- R91A-4 (from R90A-4) a CV is Turkish by one plain heading or by two kinds of section, not by "Eğitim Koleji" alone.
+- R91A-5 (from R90B-2) an address inside a longer one is not "shown already" (`shows`); one DOCX link stored as two gets its address once; a deleted link gets none.
+- R91A-6 (from R90A-6) digits typed behind a refused "/" or "-" do not join the number.
+- R91A-7 (from R90B-4) giving the focus back does not scroll the page.
+- R91B-1 with remote work off, "İstanbul / Remote" fits who wants İstanbul (`cityBesideRemote`); "İstanbul (Uzaktan)" is a remote job and does not, nor a job the user set to remote.
+- R91B-2 a collected posting is known under the other addresses of its board: form, frame, old host (`boardPosting`).
+- R91B-3 "120-150k" without a currency is no lira.
+- R91B-4 "45-55 T€", "50 Tsd. Euro" are thousands, not an hourly wage.
+- R91B-5 "willingness to learn German", "not essential" exclude nobody (`langNice`).
+- Run without a finding: CV import with cut-off answers and unticked entries, two packages with unsaved text, the first run in both languages without a provider, one job through all stages, the same mail twice and a mailbox lost halfway, 16 page shapes, 115 pay texts, 20,000 jobs over a year.
+- Not tested: a job closed or merged by a fetch while its package is made, the wizard with a provider through to scored jobs, several interviews and dates in the UI, the extension in a real browser, a real IMAP exchange, restore during a fetch, macOS and Windows.
 
 Round 90, fixed (tests: `zz_bughunt_r90a_test.go`, `zz_bughunt_r90b_test.go`, `round90a.spec.ts`, `round90b.spec.ts`):
 - R90A-1 (from R89A-1) "you were unsuccessful" is a refusal wherever it stands, except after "unless", "why", "in the event" and "unsuccessful in confirming/reaching ...".

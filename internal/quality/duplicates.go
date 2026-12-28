@@ -34,7 +34,17 @@ func companyTokens(name string) []string {
 func CompanyName(name string) string {
 	w := strings.Fields(textnorm.Key(name))
 	for len(w) > 1 && companyNoise[w[len(w)-1]] {
-		w = w[:len(w)-1]
+		// Letters can be the name: "M&S" and "M&Co" are two employers, "Plan A" is not "Plan".
+		cut := 1
+		if last := w[len(w)-1]; last == "a" || last == "s" { // "A.Ş.", "S.A."
+			if cut = 2; len(w) == 2 || len(w[len(w)-2]) != 1 || w[len(w)-2] == last || !companyNoise[w[len(w)-2]] {
+				break
+			}
+		}
+		if len(w)-cut == 1 && len(w[0]) == 1 {
+			break
+		}
+		w = w[:len(w)-cut]
 	}
 	return strings.Join(w, " ")
 }

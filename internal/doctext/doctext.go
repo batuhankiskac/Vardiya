@@ -145,22 +145,29 @@ func docxBody(r io.Reader, targets map[string]string) (string, error) {
 	const transitional = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 	const strict = "http://purl.oclc.org/ooxml/wordprocessingml/main" // "Strict Open XML Document"
 	dec := xml.NewDecoder(r)
-	var b strings.Builder
+	var b bytes.Buffer
 	inText := false
 	type link struct {
 		target string
 		from   int // where its text starts
+		pics   int
 	}
 	var links, fields []link
 	code, inCode := "", false
-	open := func(target string) link { return link{target, b.Len()} }
+	pics := 0
+	var last link // the one that ended last, and where its text and its address end
+	var textEnd, end int
+	open := func(target string) link { return link{target, b.Len(), pics} }
 	closeLast := func(open *[]link) {
 		if n := len(*open); n > 0 {
 			l := (*open)[n-1]
 			*open = (*open)[:n-1]
-			if a := hiddenAddress(l.target, b.String()[l.from:]); a != "" {
+			last, textEnd = l, b.Len()
+			// Without a text or a picture it was deleted, with the changes tracked.
+			if a := hiddenAddress(l.target, string(b.Bytes()[l.from:])); a != "" && (textEnd > l.from || pics > l.pics) {
 				b.WriteString(" (" + a + ")")
 			}
+			end = b.Len()
 		}
 	}
 	attr := func(t xml.StartElement, name string) string {
@@ -201,7 +208,14 @@ func docxBody(r io.Reader, targets map[string]string) (string, error) {
 			case "t":
 				inText = true
 			case "hyperlink":
-				links = append(links, open(targets[attr(t, "id")]))
+				l := open(targets[attr(t, "id")])
+				if l.target != "" && l.target == last.target && b.Len() == end { // one link stored as two
+					b.Truncate(textEnd)
+					l = last
+				}
+				links = append(links, l)
+			case "drawing", "pict", "object":
+				pics++
 			case "instrText":
 				inCode = true
 			case "fldChar":

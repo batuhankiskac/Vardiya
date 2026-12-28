@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -357,6 +358,41 @@ func samePage(a, b string) bool {
 	return !twoPostings(ra, rb) && strings.ContainsAny(pa[strings.IndexAny(pa+"/", "/"):]+strings.Join(qa, ""), "0123456789")
 }
 
+var (
+	reGreenhouseJob = regexp.MustCompile(`/jobs/(\d+)(?:/|$)`)
+	reBoardUUID     = regexp.MustCompile(`^/[^/]+/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:/|$)`)
+)
+
+// boardPosting reads the board's own id of a posting from an address: one posting has
+// several, for the page, the form and the frame in the site of the employer.
+func boardPosting(u *url.URL) (model.ATS, string) {
+	host, q := strings.ToLower(u.Hostname()), u.Query()
+	on := func(domain string) bool { return host == domain || strings.HasSuffix(host, "."+domain) }
+	digits := func(s string) string {
+		if strings.Trim(s, "0123456789") != "" {
+			return ""
+		}
+		return s
+	}
+	switch {
+	case on("greenhouse.io"):
+		if m := reGreenhouseJob.FindStringSubmatch(u.Path); m != nil {
+			return model.ATSGreenhouse, m[1]
+		}
+		return model.ATSGreenhouse, digits(cmp.Or(q.Get("token"), q.Get("gh_jid")))
+	case q.Get("gh_jid") != "":
+		return model.ATSGreenhouse, digits(q.Get("gh_jid"))
+	case on("lever.co"), on("ashbyhq.com"):
+		if m := reBoardUUID.FindStringSubmatch(strings.ToLower(u.Path)); m != nil {
+			if on("lever.co") {
+				return model.ATSLever, m[1]
+			}
+			return model.ATSAshby, m[1]
+		}
+	}
+	return "", ""
+}
+
 // collectedJob finds the open job a source has already brought from this page
 // (0 = none). The title must agree too, as some boards give all their jobs one
 // address, unless the site's own number of the posting says it. A page the user
@@ -372,6 +408,17 @@ func (p *Pipeline) collectedJob(ctx context.Context, pageURL string, job model.J
 	}
 	if link, ok := emailimport.ClassifyDirect(pageURL); ok {
 		id, found, err := p.Store.JobIDBySource(ctx, emailimport.SourceFor(link.Site), link.URL)
+		if err != nil {
+			return 0, err
+		}
+		if found {
+			if id, err = p.fillFromPage(ctx, id, job, fromLD, ownOrg); err != nil || id != 0 {
+				return id, err
+			}
+		}
+	}
+	if ats, ref := boardPosting(u); ref != "" {
+		id, found, err := p.Store.JobIDBySource(ctx, string(ats), ref)
 		if err != nil {
 			return 0, err
 		}

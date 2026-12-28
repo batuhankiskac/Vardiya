@@ -163,6 +163,25 @@ func checkRole(p *profile.Profile, j model.Job) (verdict, string) {
 	return fail, i18n.L("match.filter.roleFail", name)
 }
 
+// reOrRemote (folded): remote work is a choice, as in "İstanbul / Remote". "İstanbul
+// (Uzaktan)" is a remote job of an employer there.
+var reOrRemote = regexp.MustCompile(`(?:[/;|]|\b(?:or|veya|ya da|oder))\s*(?:fully )?` + remoteWord + `|` + remoteWord + `\s*(?:[/;|]|(?:or|veya|ya da|oder|is possible|possible|optional|moglich|mumkun|opsiyonel|imkan\w*)\b)`)
+
+const remoteWord = `\b(?:remote|uzaktan|evden|home ?office|wfh)\b`
+
+// cityBesideRemote: "İstanbul / Remote" can be done in the wanted city. A user who set the
+// job to remote knows better.
+func cityBesideRemote(p *profile.Profile, j model.Job) bool {
+	where := " " + textnorm.Key(j.LocationText) + " "
+	if j.FieldSrc["remote"] == store.SrcUser || j.FieldSrc["city"] == store.SrcUser || !reOrRemote.MatchString(textnorm.Fold(j.LocationText)) {
+		return false
+	}
+	return slices.ContainsFunc(p.Preferences.Cities, func(c string) bool {
+		return contract.WholeCountry(c, p.Basics.Country) == "" &&
+			slices.ContainsFunc(contract.PlaceKeys(c, p.Basics.Country), func(k string) bool { return strings.Contains(where, " "+k+" ") })
+	})
+}
+
 func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	cities := p.Preferences.Cities
 	if len(cities) == 0 {
@@ -170,6 +189,9 @@ func checkLocation(p *profile.Profile, j model.Job) (verdict, string) {
 	}
 	if j.Remote == model.RemoteRemote {
 		if !p.Preferences.RemoteOK {
+			if cityBesideRemote(p, j) {
+				return pass, ""
+			}
 			return fail, i18n.L("match.filter.remoteOff")
 		}
 		if !remoteRestrictedAbroad(j, p.Basics.Country) {
@@ -678,7 +700,7 @@ var (
 	// "İngilizce, Almanca, Rusça dillerinden en az biri", "ikinci yabancı dil (Almanca, Rusça)"
 	langAny = regexp.MustCompile(`\b(?:ikinci|baska|diger|second|another|other|additional) (?:\S+ ){0,2}(?:dil|language)|\bbir yabanci dil|\ba foreign language|\b(?:gibi|vb|such as|etc)\b|\ben az bir|\bherhangi bir|\bbiri(?:ni|ne|si|sini)?\b|\bat least one\b|\b(?:one|any) of\b`)
 	// what is only an advantage excludes nobody
-	langNice  = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu|gerekli) degil|\bgerek(?:mez|miyor|memekte\w*)|\baranm(?:az|iyor|amakta\w*)|not (?:required|needed|necessary|mandatory)|\bno (?:knowledge of )?(?:\w+ ){1,2}(?:required|needed|necessary)|\bdesired\b|optional|opsiyonel`)
+	langNice  = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu|gerekli) degil|\bgerek(?:mez|miyor|memekte\w*)|\baranm(?:az|iyor|amakta\w*)|not (?:required|needed|necessary|mandatory)|\bno (?:knowledge of )?(?:\w+ ){1,2}(?:required|needed|necessary)|\bdesired\b|optional|opsiyonel|not essential|\bogrenmeye (?:istekli|acik|hevesli|hazir)|\bogrenme (?:istegi|hevesi)|(?:willing\w*|eager\w*|ready|readiness|motivat\w+|open) to learn`)
 	rePaper   = regexp.MustCompile(`\b(?:sertifika|belge|certificat)`)
 	langPaper = regexp.MustCompile(`\([^()]*` + rePaper.String() + `[^()]*\)`)
 	// "B2/C1": the lower level is enough

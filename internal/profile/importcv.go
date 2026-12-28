@@ -246,27 +246,37 @@ var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native
 var gradeOf4Or100 = regexp.MustCompile(` (?:c?gpa|a?gno|ortalama\S*|not(?:u|um)|not ort\S*|lisans\S*|average|grades?) | gano \d`)
 
 // turkishHeads (folded) are headings of a CV in Turkish.
-var turkishHeads = map[string]bool{"egitim": true, "egitimim": true, "egitim bilgileri": true, "egitim bilgilerim": true, "egitim durumu": true, "egitim gecmisi": true,
+var turkishHeads = map[string]bool{"egitim": true, "egitimim": true, "egitim bilgileri": true, "egitim bilgilerim": true, "egitim durumu": true, "egitim gecmisi": true, "egitim bilgisi": true, "egitim hayati": true, "egitim ve sertifikalar": true, "calisma deneyimi": true,
 	"ogrenim": true, "ogrenim bilgileri": true, "ogrenim durumu": true, "deneyim": true, "deneyimler": true, "deneyimlerim": true, "is deneyimi": true, "is deneyimleri": true,
 	"is deneyimim": true, "mesleki deneyim": true, "is tecrubesi": true, "tecrube": true, "tecrubeler": true, "beceriler": true, "yetenekler": true, "yetkinlikler": true,
 	"diller": true, "yabanci dil": true, "yabanci diller": true, "referanslar": true, "hakkimda": true, "kisisel bilgiler": true}
 
-// reTurkishHead is a heading with more on its line: "1. Eğitim", "Eğitim ve Sertifikalar",
-// "Eğitim - Ege Üniversitesi". reTurkishPlace is a line of a CV in any language.
-var (
-	reTurkishHead  = regexp.MustCompile(`^(?:(?:\d+|[ivx]+) )?(?:egitim|ogrenim|deneyim|(?:is|staj|calisma|mesleki) (?:deneyim|tecrube)|kisisel (?:beceri|bilgi)|beceriler|yabanci dil|bildigi(?:m)? dil)`)
-	reTurkishPlace = regexp.MustCompile(`^(?:(?:\d+|[ivx]+) )?egitim\S* (?:(?:ve|ile) (?:arastirma|uygulama|kultur|ogretim)|arastirma|fakulte|enstitu|hastane|bilimleri|merkezi|vakfi|dernegi|kurumlari|gonulluleri|kurumu)`)
-)
+// reTurkishHead is a line that can be a heading with more on it: "1. Eğitim", "Eğitim -
+// Ege Üniversitesi". It can also be an employer or a course ("Eğitim Koleji").
+var reTurkishHead = regexp.MustCompile(`^(?:(?:\d+|[ivx]+) )?(?:(egitim|ogrenim)|(deneyim|(?:is|staj|calisma|mesleki) (?:deneyim|tecrube))|(kisisel (?:beceri|bilgi)|beceriler|yetenekler|yabanci dil|bildigi(?:m)? dil))`)
 
-// turkishCV goes by the headings: a CV in German can name an "Eğitim ve Araştırma Hastanesi".
+// turkishCV goes by the headings, because a CV in German can name an "Eğitim ve Araştırma
+// Hastanesi": one that says nothing else, or two sections.
 func turkishCV(cvText string) bool {
+	kinds := map[int]bool{}
 	for line := range strings.Lines(cvText) {
 		head, _, _ := strings.Cut(line, ":")
-		if key := textnorm.Key(line); turkishHeads[textnorm.Key(head)] || reTurkishHead.MatchString(key) && !reTurkishPlace.MatchString(key) {
+		if turkishHeads[textnorm.Key(head)] {
 			return true
 		}
+		if m := reTurkishHead.FindStringSubmatchIndex(textnorm.Key(line)); m != nil {
+			for k := 2; k < len(m); k += 2 {
+				kinds[k] = kinds[k] || m[k] >= 0
+			}
+		}
 	}
-	return false
+	n := 0
+	for _, ok := range kinds {
+		if ok {
+			n++
+		}
+	}
+	return n > 1
 }
 
 // buildProposal verifies every entry against the CV text and diffs it with
