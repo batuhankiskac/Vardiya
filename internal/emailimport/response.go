@@ -238,6 +238,10 @@ var (
 	reBlockquote = regexp.MustCompile(`(?is)<blockquote\b.*</blockquote>`)
 )
 
+// maxNote is how many words of the user may stand above a forwarded message. More is an
+// answer: some employers write theirs under "FW:", above their own earlier message.
+const maxNote = 15
+
 // ownText drops the quoted earlier message from a reply: what the candidate
 // wrote is not the employer's answer. A message that is nothing but a quote is
 // kept as it is.
@@ -247,7 +251,8 @@ func ownText(subject, s string) string {
 		out = reQuoteMark.ReplaceAllString(out, "")
 	}
 	from := 0
-	if loc := reQuoteStart.FindStringIndex(out); forward && loc != nil && strings.HasSuffix(strings.TrimSpace(out[:loc[1]]), "-") {
+	if loc := reQuoteStart.FindStringIndex(out); forward && loc != nil && strings.HasSuffix(strings.TrimSpace(out[:loc[1]]), "-") &&
+		!reQuoteHead.MatchString(out[:loc[0]]) && len(strings.Fields(out[:loc[0]])) <= maxNote {
 		from = loc[1] // "-----Original Message-----" stands above what is passed on
 	}
 	if loc := reQuoteStart.FindStringIndex(out[from:]); loc != nil {
@@ -277,7 +282,18 @@ func messageBody(m Message) string {
 	if h := reBlockquote.ReplaceAllString(m.HTML, " "); h != m.HTML {
 		cut := m
 		cut.HTML = h
-		if t := rawBody(cut); strings.TrimSpace(t) != "" && (!reForwarded.MatchString(m.Subject) || reQuoteHead.MatchString(t)) {
+		t := rawBody(cut)
+		if reForwarded.MatchString(m.Subject) && !reQuoteHead.MatchString(t) {
+			// Apple Mail quotes all of what it forwards; a quote inside that is an older message.
+			q := reBlockquote.FindStringIndex(m.HTML)
+			open := q[0] + strings.IndexByte(m.HTML[q[0]:], '>') + 1
+			end := max(open, q[1]-len("</blockquote>"))
+			cut.HTML = m.HTML[:q[0]] + "<br>" + reBlockquote.ReplaceAllString(m.HTML[open:end], " ") + m.HTML[q[1]:]
+			if f := rawBody(cut); reQuoteHead.MatchString(f) || strings.TrimSpace(t) == "" {
+				t = f
+			}
+		}
+		if strings.TrimSpace(t) != "" {
 			return ownText(m.Subject, t)
 		}
 	}
@@ -493,11 +509,17 @@ func thanksOrTask(n string) string {
 
 // appointmentAhead reports an interview that is still to be held.
 func appointmentAhead(n string) bool {
-	m := reAppointment.FindStringSubmatch(n)
-	if m == nil || reAboutIt.MatchString(m[1]) || reThanks.MatchString(m[1]) {
-		return false
+	for from := 0; ; { // the first may be over and the second ahead
+		m := reAppointment.FindStringSubmatchIndex(n[from:])
+		if m == nil {
+			return false
+		}
+		between := n[from+m[2] : from+m[3]]
+		if !reAboutIt.MatchString(between) && !reThanks.MatchString(between) && (reWhen.MatchString(between) || !strings.Contains(" "+between, " icin ")) {
+			return true
+		}
+		from += m[0] + 1
 	}
-	return reWhen.MatchString(m[1]) || !strings.Contains(" "+m[1], " icin ")
 }
 
 // invitesToday tells an invitation of this mail from one it looks back at, for a sentence
@@ -631,7 +653,7 @@ var (
 	reGaveBefore = regexp.MustCompile(` (?:was|were)(?: \S+)? (?:pleased|delighted|happy|excited|thrilled|glad) to (?:offer|invite|extend|make)| (?:we|had) invited you | davet et(?:mis|ti)`)
 
 	// rePassedOver: the job went another way, said without a negated offer.
-	rePassedOver = regexp.MustCompile(` not (?:been )?successful | been unsuccessful | (?:you |your application (?:\S+ ){0,14}?)(?:was|were|is) unsuccessful | (?:positions?|role|vacancy|job|opening) (?:has|have|is) (?:(?:now|already|since|been) )*filled | filled (?:the|this) (?:position|role|vacancy) ` +
+	rePassedOver = regexp.MustCompile(` not (?:been )?successful | been unsuccessful | (?:positions?|role|vacancy|job|opening) (?:has|have|is) (?:(?:now|already|since|been) )*filled | filled (?:the|this) (?:position|role|vacancy) ` +
 		`| (?:pursu(?:e|ing)|(?:proceed(?:ing)?|continu(?:e|ing)|mov(?:e|ing) (?:ahead|forward)|go(?:ing)?) with|(?:hire|hired|chosen|selected)) (?:an)?other (?:candidates?|applicants?|profiles?) ` +
 		`| not (?:to )?(?:pursue|pursuing|be taking|taking) your application | no longer (?:under consideration|being considered) ` +
 		`| (?:not|unable|cannot|t) (?:(?:to|be|been|able|going) )*(?:mov(?:e|ing) forward|proceed(?:ing)?|continu(?:e|ing)|progress(?:ing)?) (?:with )?(?:your (?:application|candidacy)|you) ` +
@@ -639,6 +661,11 @@ var (
 		`| (?:farkli|baska|diger) (?:bir )?aday\S* (?:ile )?(?:ilerleme|ilerlemeye|ilerlemeyi|ilerleyecegiz|ilerleyecegimiz\S*|devam etme\S*|devam edecegi\S*|tamamladik) `)
 	// reReplyAll: "unfortunately we cannot reply to everybody" decides nothing.
 	reReplyAll = regexp.MustCompile(` (?:geri donus|donus yap|respond|response|reply|replies|answer|feedback|individual)`)
+	// reUnsuccessful: "your application for the role of Staff Nurse was unsuccessful", but not
+	// "your application upload was", nor "about your application ..., but the call was".
+	reUnsuccessful = regexp.MustCompile(` your application ((?:(?:for|to|as|with) (?:\S+ ){1,13}?)?)(?:was|were|is) unsuccessful | (?:on this occasion|this time) (?:that )?you were ()unsuccessful `)
+	reNotTheirs    = regexp.MustCompile(` (?:about|regarding|concerning) your application (?:\S+ )*$| your application (?:\S+ )*(?:but|because|call|upload\S*|attempt\S*|submission|payment|link|we|our) (?:\S+ )*$`)
+	reWhenSo       = regexp.MustCompile(` (?:event|where|unless|means|mean|why|assume|contacted|heard|hear) `)
 	// reGeneral: how the process goes, not what was decided.
 	reGeneral = regexp.MustCompile(` (?:candidates|applicants|those) (?:who|that) (?:are|were|have) not (?:been )?(?:selected|shortlisted|chosen|successful) ` +
 		`| (?:selected|shortlisted|successful|suitable) (?:candidates|applicants) will be (?:invited|contacted) ` +
@@ -985,6 +1012,13 @@ func verdict(n string) (decided, passed, open bool) {
 	for _, a := range rejectStrong {
 		if i := strings.Index(n, a); i >= 0 && !reNotRejectedTR.MatchString(n[i:]) {
 			check(i, i+len(a), &decided)
+		}
+	}
+	if m := reUnsuccessful.FindStringSubmatchIndex(n); m != nil && !reNotTheirs.MatchString(n[:max(m[0]+1, m[3])]) {
+		if reWhenSo.MatchString(n[:m[0]+1]) {
+			open = true
+		} else {
+			check(m[0], m[1]-1, &passed)
 		}
 	}
 	if loc := rePassedOver.FindStringIndex(n); loc != nil {

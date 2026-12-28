@@ -334,7 +334,10 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 	if _, err := p.LLM.Route(ctx, llm.ClassBulk); err != nil {
 		return 0, err // no provider chosen: tell the user instead of queueing doomed work
 	}
+	// One posting that joins the last calls of a batch that was cut short does not undo that.
+	anew := priority != store.PriorityUserSingle && priority != store.PriorityAutopilot
 	if pend, run, _, _, err := p.Store.QueueCounts(ctx, store.KindExtract); err == nil && pend+run == 0 {
+		anew = true
 		// New batch: counters start from zero.
 		_ = p.Store.PurgeFinished(ctx, store.KindExtract)
 		_ = p.Store.PurgeFailed(ctx, store.KindExtract)
@@ -361,7 +364,7 @@ func (p *Pipeline) EnqueueExtraction(ctx context.Context, ids []int64, _ bool, p
 		if err == nil && ok {
 			n++
 			p.mu.Lock()
-			p.stopped = false
+			p.stopped = p.stopped && !anew
 			p.mu.Unlock()
 			_ = p.Store.MarkExtractionQueued(ctx, id, store.QueueKey(store.KindExtract, id))
 		}

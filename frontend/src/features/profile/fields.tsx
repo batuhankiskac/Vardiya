@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
+import { DecimalInput } from "../../components/ui/decimal-input";
 import { Input } from "../../components/ui/input";
 import { fmtRegion, useT } from "../../i18n";
 import { cn } from "../../lib/cn";
@@ -82,17 +83,28 @@ export function NumberInput({ value, onChange, step, min, max, placeholder }: { 
   // writing that back would eat the decimals.
   const [text, setText] = useState(value ? String(value) : "");
   useEffect(() => setText((cur) => (Number(cur) === value ? cur : value ? String(value) : "")), [value]);
+  if (step !== undefined) {
+    return (
+      <DecimalInput
+        value={text}
+        placeholder={placeholder}
+        onChange={(v) => {
+          setText(v);
+          onChange(Number(v) || 0);
+        }}
+      />
+    );
+  }
   return (
     <Input
       type="number"
       value={text}
-      step={step}
       min={min}
       max={max}
       placeholder={placeholder}
       onChange={(e) => {
         const typed = e.target.value === "" ? 0 : Number(e.target.value);
-        const n = step === undefined ? Math.round(typed) : typed;
+        const n = Math.round(typed);
         setText(n === typed ? e.target.value : String(n));
         onChange(n);
       }}

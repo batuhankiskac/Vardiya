@@ -20,6 +20,10 @@ type FunnelJob struct {
 	HistoryStates []string
 }
 
+// triedStates are the states of an application. One made for a copy that was merged since
+// counts for the kept job; that the copy was hidden or saved does not.
+const triedStates = `('applied', 'interview', 'offer', 'rejected')`
+
 // FunnelJobs loads every job with the states it ever reached, its ranked
 // score and grouping dimensions. Only match_status = 'ranked' rows carry a
 // real score; other statuses return NULL so placeholder zeros never enter the
@@ -30,7 +34,8 @@ type FunnelJob struct {
 func (s *Store) FunnelJobs(ctx context.Context) ([]FunnelJob, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.source, j.role_category, j.user_state,
 		CASE WHEN j.match_status = 'ranked' THEN j.match_score ELSE NULL END,
-		COALESCE((SELECT GROUP_CONCAT(DISTINCT h.to_state) FROM job_state_history h WHERE h.job_id = j.id), '')
+		COALESCE((SELECT GROUP_CONCAT(DISTINCT h.to_state) FROM job_state_history h WHERE h.job_id = j.id
+			OR h.to_state IN `+triedStates+` AND h.job_id IN (SELECT m.job_id FROM job_merges m WHERE m.into_id = j.id)), '')
 		FROM jobs j WHERE j.id NOT IN (SELECT job_id FROM job_merges) ORDER BY j.id`)
 	if err != nil {
 		return nil, err

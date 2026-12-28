@@ -381,17 +381,22 @@ func (s *Store) ThinSourceIDs(ctx context.Context, source model.ATS, slug string
 }
 
 // ExpireStale deactivates the postings of a feed source that have not been
-// seen since cutoff and closes jobs left without an active posting. Feed
+// seen since cutoff, though the source has answered without them since missedBy at least
+// (this answer came at seenAt), and closes jobs left without an active posting. Feed
 // sources never see a "complete" listing, so absence alone proves nothing;
 // a long absence is the only closing signal.
-func (s *Store) ExpireStale(ctx context.Context, source model.ATS, slug, cutoff string) (int, error) {
+func (s *Store) ExpireStale(ctx context.Context, source model.ATS, slug, seenAt, cutoff, missedBy string) (int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE source = ? AND company_slug = ? AND active = 1 AND last_seen_at < ?`,
-		string(source), slug, cutoff); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET missed_at = CASE WHEN last_seen_at < ?3 THEN ?3 ELSE '' END
+		WHERE source = ?1 AND company_slug = ?2 AND active = 1 AND (last_seen_at < ?3) = (missed_at = '')`, string(source), slug, seenAt); err != nil {
+		return 0, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE job_sources SET active = 0 WHERE source = ? AND company_slug = ? AND active = 1 AND last_seen_at < ? AND missed_at <= ?`,
+		string(source), slug, cutoff, missedBy); err != nil {
 		return 0, err
 	}
 	r, err := tx.ExecContext(ctx, `UPDATE jobs SET `+closeJob+` WHERE closed = 0

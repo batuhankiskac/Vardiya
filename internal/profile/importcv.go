@@ -243,7 +243,24 @@ var nativeWords = []string{"ana dil", "anadil", "ana lisan", "dogustan", "native
 
 // gradeOf4Or100 (folded) names a grade in Turkish and English, where one without a scale is
 // out of 4 or out of 100. A German "Note: 1,7" is very good, a French "14,5" out of 20.
-var gradeOf4Or100 = []string{"gpa", "cgpa", "gno", "agno", "gano", "ortalama", "notu", "not ort", "lisans", "egitim", "deneyim", "average", "grade"}
+var gradeOf4Or100 = regexp.MustCompile(` (?:c?gpa|a?gno|ortalama\S*|not(?:u|um)|not ort\S*|lisans\S*|average|grades?) | gano \d`)
+
+// turkishHeads (folded) are headings of a CV in Turkish.
+var turkishHeads = map[string]bool{"egitim": true, "egitimim": true, "egitim bilgileri": true, "egitim bilgilerim": true, "egitim durumu": true, "egitim gecmisi": true,
+	"ogrenim": true, "ogrenim bilgileri": true, "ogrenim durumu": true, "deneyim": true, "deneyimler": true, "deneyimlerim": true, "is deneyimi": true, "is deneyimleri": true,
+	"is deneyimim": true, "mesleki deneyim": true, "is tecrubesi": true, "tecrube": true, "tecrubeler": true, "beceriler": true, "yetenekler": true, "yetkinlikler": true,
+	"diller": true, "yabanci dil": true, "yabanci diller": true, "referanslar": true, "hakkimda": true, "kisisel bilgiler": true}
+
+// turkishCV goes by the headings: a CV in German can name an "Eğitim ve Araştırma Hastanesi".
+func turkishCV(cvText string) bool {
+	for line := range strings.Lines(cvText) {
+		head, _, _ := strings.Cut(line, ":")
+		if turkishHeads[textnorm.Key(head)] {
+			return true
+		}
+	}
+	return false
+}
 
 // buildProposal verifies every entry against the CV text and diffs it with
 // the current profile. Entries whose quote is not found verbatim are dropped.
@@ -407,7 +424,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			case ed.GPAScale > 0 && ed.GPA > ed.GPAScale:
 				ed.GPA, ed.GPAScale = 0, 0 // contradicts itself, and Save would reject it
 			case ed.GPAScale == 0 && (ed.GPA < 2 || ed.GPA > 10 && ed.GPA < 40 ||
-				!slices.ContainsFunc(gradeOf4Or100, func(w string) bool { return strings.Contains(hay, " "+w) })):
+				!gradeOf4Or100.MatchString(hay) && !turkishCV(cvText)):
 				ed.GPA = 0 // the scale is not known, and is not made up
 			case ed.GPAScale == 0 && ed.GPA > 10 && ed.GPA <= 100:
 				ed.GPAScale = 100 // no scale stated: "85" is out of 100

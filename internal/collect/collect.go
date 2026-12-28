@@ -37,6 +37,10 @@ const AppVersion = "0.9.4"
 // may go unseen before it is closed.
 const FeedExpiry = 30 * 24 * time.Hour
 
+// feedMissed is how long its answers must have come without the posting by then: the first
+// one after a month of errors, or without the app, proves nothing.
+const feedMissed = 7 * 24 * time.Hour
+
 // ErrBusy is returned when a fetch run is already in progress.
 var ErrBusy = errors.New("a fetch is already running")
 
@@ -355,7 +359,7 @@ func (c *Collector) fetchOne(ctx context.Context, co model.Company) (seen, inser
 			return len(res.Jobs), 0, err
 		}
 		cutoff := model.FormatTime(started.Add(-FeedExpiry))
-		if _, err := c.store.ExpireStale(ctx, co.ATS, co.Slug, cutoff); err != nil {
+		if _, err := c.store.ExpireStale(ctx, co.ATS, co.Slug, startedAt, cutoff, model.FormatTime(started.Add(-feedMissed))); err != nil {
 			return len(res.Jobs), inserted, err
 		}
 		return len(res.Jobs), inserted, nil

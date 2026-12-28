@@ -268,6 +268,9 @@ func (s *Store) CompanyReachedStates(ctx context.Context, slug string) (map[int6
 	rows, err := s.db.QueryContext(ctx, `SELECT j.id, j.user_state FROM jobs j WHERE `+ofEmployer+` AND j.id NOT IN (SELECT job_id FROM job_merges)
 		UNION ALL
 		SELECT h.job_id, h.to_state FROM job_state_history h JOIN jobs j ON j.id = h.job_id WHERE `+ofEmployer+` AND j.id NOT IN (SELECT job_id FROM job_merges)
+		UNION ALL
+		SELECT m.into_id, h.to_state FROM job_state_history h JOIN job_merges m ON m.job_id = h.job_id JOIN jobs j ON j.id = m.into_id
+			WHERE `+ofEmployer+` AND h.to_state IN `+triedStates+`
 		ORDER BY 1, 2`, slug)
 	if err != nil {
 		return nil, err

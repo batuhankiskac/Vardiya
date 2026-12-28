@@ -78,6 +78,8 @@ func (r *Runner) Status(ctx context.Context) Status {
 		COALESCE(SUM(stage = 'candidate'), 0), COALESCE(SUM(stage = 'extracting'), 0), COALESCE(SUM(stage = 'ready'), 0),
 		COALESCE(SUM(stage = 'ranked' AND updated_at >= ?), 0), COALESCE(SUM(stage = 'skipped' AND updated_at >= ?), 0)
 		FROM autopilot_jobs`, dayStart, dayStart).Scan(&st.Funnel.Candidate, &st.Funnel.Extracting, &st.Funnel.Ready, &st.Funnel.RankedDay, &st.Funnel.SkippedDay)
+	var readable int // titles of alert mails wait for their text, not for the provider or a limit
+	_ = r.Store.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id WHERE a.stage = 'candidate' AND `+hasText).Scan(&readable)
 	st.LastRun = r.lastRun(ctx)
 	_, reading := r.providerPause(ClassExtract)
 	_, scoring := r.providerPause(ClassRerank)
@@ -89,18 +91,18 @@ func (r *Runner) Status(ctx context.Context) Status {
 	}
 	failures := max(reading, scoring)
 	var noReader error
-	if x, ok := r.Extract.(interface{ CanExtract(context.Context) error }); ok && st.Funnel.Candidate > 0 {
+	if x, ok := r.Extract.(interface{ CanExtract(context.Context) error }); ok && readable > 0 {
 		noReader = x.CanExtract(ctx)
 	}
 	switch {
 	case !cfg.Enabled:
 	case noReader != nil:
 		st.Waiting = i18n.L("autopilot.waiting.noReader", noReader.Error())
-	case st.Funnel.Candidate+st.Funnel.Ready > 0 && failures > 0:
+	case readable+st.Funnel.Ready > 0 && failures > 0:
 		st.Waiting = i18n.L("autopilot.waiting.provider")
 	case st.Funnel.Ready > 0 && held:
 		st.Waiting = i18n.L("autopilot.waiting.posting")
-	case st.Funnel.Candidate > 0 && st.Extract.Left == 0:
+	case readable > 0 && st.Extract.Left == 0:
 		st.Waiting = i18n.L("autopilot.waiting.extractLimit")
 	case st.Funnel.Ready > 0 && st.Rerank.Left == 0:
 		st.Waiting = i18n.L("autopilot.waiting.rerankLimit")

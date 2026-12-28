@@ -104,6 +104,7 @@ type readFailure struct{ first, count, total int }
 
 type scoreFailure struct {
 	ranked, total int
+	others        bool // others were scored in its batch, or since
 	at            time.Time
 }
 
@@ -632,7 +633,7 @@ func (r *Runner) preOf(ctx context.Context, id int64) float64 {
 func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) error {
 	// Only the states are read: more postings can wait for the daily budget than
 	// it ever covers, and this runs every tick.
-	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.pre, j.closed, j.user_state, j.extraction_status, j.extraction_provider_failed, a.discovered_at
+	rows, err := r.Store.DB().QueryContext(ctx, `SELECT a.job_id, a.pre, j.closed, j.user_state, j.extraction_status, j.extraction_provider_failed, a.discovered_at, `+hasText+`
 		FROM autopilot_jobs a JOIN jobs j ON j.id = a.job_id WHERE a.stage = ? ORDER BY a.pre DESC, a.job_id`, StageCandidate)
 	if err != nil {
 		return err
@@ -643,11 +644,12 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 		closed, fault int
 		state, status string
 		found         string
+		text          bool
 	}
 	var items []item
 	for rows.Next() {
 		var it item
-		if err := rows.Scan(&it.id, &it.pre, &it.closed, &it.state, &it.status, &it.fault, &it.found); err != nil {
+		if err := rows.Scan(&it.id, &it.pre, &it.closed, &it.state, &it.status, &it.fault, &it.found, &it.text); err != nil {
 			rows.Close()
 			return err
 		}
@@ -670,7 +672,7 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.extractFailed"), it.pre)
 		case r.tooOld(it.found): // rerank would drop it, after the call was paid
 			err = r.setStage(ctx, it.id, StageSkipped, i18n.L("autopilot.skip.waitedTooLong"), it.pre)
-		default:
+		case it.text:
 			need = append(need, it.id) // ordered by pre desc
 		}
 		if err != nil {
@@ -718,6 +720,10 @@ func (r *Runner) extract(ctx context.Context, cfg Settings, rep *RunReport) erro
 	}
 	return nil
 }
+
+// hasText tells the postings that can be read, by the size alone: reading the texts of all
+// that wait would be too much for every tick. withText looks at those that are taken.
+const hasText = `octet_length(j.description_text) >= 20`
 
 // withText returns the first n of the jobs that have a text to read. The others, of an alert
 // mail or a detail page that failed, wait for a fetch that brings one: the pipeline would
@@ -778,7 +784,7 @@ func (r *Runner) rerank(ctx context.Context, cfg Settings, prof *profile.Profile
 				stage, reason, byProfile = StageSkipped, i18n.L("autopilot.skip.noKeyword"), true
 			} else {
 				f := r.unscored[j.ID]
-				held = held && f.total >= maxFreeFailures && f.ranked > 0
+				held = held && f.total >= maxFreeFailures && f.others
 				if f.total < maxFreeFailures || r.Now().Sub(f.at) >= scoreRetry {
 					elig = append(elig, scored{j.ID, score})
 				}
@@ -910,7 +916,7 @@ func (r *Runner) afterRerank(ctx context.Context, id int64, pv string, res match
 		if r.unscored == nil {
 			r.unscored = map[int64]scoreFailure{}
 		}
-		r.unscored[id] = scoreFailure{r.ranked, last.total + 1, r.Now()}
+		r.unscored[id] = scoreFailure{r.ranked, last.total + 1, last.others || res.Ranked > 0 || tried && r.ranked > last.ranked, r.Now()}
 		if !tried || r.ranked == last.ranked {
 			return nil
 		}

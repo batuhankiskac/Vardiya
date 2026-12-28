@@ -84,8 +84,12 @@ func pageText(ctx context.Context, sb *strings.Builder, page pdf.Value, forms *i
 // fields appends what was typed into the fields of a form, and notes written on the page:
 // the page content has only the empty form.
 func (w *walker) fields(page pdf.Value) {
+	defer func() { _ = recover() }() // nor does a damaged list of them
 	annots := page.Key("Annots")
 	for i := range annots.Len() {
+		if w.ctx.Err() != nil || *w.forms <= 0 {
+			return
+		}
 		func() {
 			defer func() { _ = recover() }() // a damaged field does not cost the page
 			w.field(annots.Index(i), "/annot"+strconv.Itoa(i))
@@ -108,14 +112,14 @@ func (w *walker) field(a pdf.Value, path string) {
 	if a.Key("F").Int64()&(invisible|hidden|noView) != 0 {
 		return
 	}
-	value := a.Key("Contents")
+	value, choice := a.Key("Contents"), false
 	switch a.Key("Subtype").Name() {
 	case "FreeText":
 	case "Widget":
 		if ft := inherited("FT").Name(); ft != "Tx" && ft != "Ch" || ft == "Tx" && inherited("Ff").Int64()&password != 0 {
 			return
 		}
-		value = inherited("V")
+		value, choice = inherited("V"), inherited("FT").Name() == "Ch"
 	default:
 		return
 	}
@@ -125,6 +129,22 @@ func (w *walker) field(a pdf.Value, path string) {
 	if rect := a.Key("Rect"); rect.Len() == 4 {
 		w.g.ctm[4], w.g.ctm[5] = min(rect.Index(0).Float64(), rect.Index(2).Float64()), min(rect.Index(1).Float64(), rect.Index(3).Float64())
 	}
+	// The value is exact, the drawing may have a font that cannot be read back. Of a choice
+	// the value may be a code, and what it says stands in the drawing only.
+	typed := func() bool {
+		s := strings.TrimSpace(value.Text())
+		if s == "" || int64(len(s)) > *w.forms {
+			return false
+		}
+		*w.forms -= int64(len(s))
+		w.closeRun()
+		w.out = append(append(append(w.out, '\n'), strings.ReplaceAll(s, "\r", "\n")...), '\n')
+		w.started, w.last = false, '\n'
+		return true
+	}
+	if !choice && typed() {
+		return
+	}
 	before := len(w.out)
 	if look := a.Key("AP").Key("N"); look.Kind() == pdf.Stream && contentFits(look, w.forms) {
 		func() {
@@ -132,11 +152,8 @@ func (w *walker) field(a pdf.Value, path string) {
 			w.run(look, look.Key("Resources"), path, 1)
 		}()
 	}
-	// Some programs leave the drawing to the reader.
-	if s := strings.TrimSpace(value.Text()); s != "" && strings.TrimSpace(string(w.out[before:])) == "" {
-		w.closeRun()
-		w.out = append(append(append(w.out, '\n'), strings.ReplaceAll(s, "\r", "\n")...), '\n')
-		w.started, w.last = false, '\n'
+	if choice && strings.TrimSpace(string(w.out[before:])) == "" {
+		typed()
 	}
 }
 

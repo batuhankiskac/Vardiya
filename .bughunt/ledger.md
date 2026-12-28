@@ -1163,6 +1163,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 86 | review of the round-85 diff; CV import, setup wizard, extension link, text exports | 12 | 12 | 0 | 0 (6 medium, 4 low-medium, 2 low) | 2 reviewers |
 | 87 | review of the round-86 diff; autopilot with failing providers, CV import in other languages, adding boards, tracker | 14 | 14 | 0 | 1 high, 4 medium, 6 low-medium, 3 low | 2 reviewers |
 | 88 | review of the round-87 diff; autopilot with the real pipeline, PDF forms, forwarded and English mails, saved views, extension, backup | 11 | 11 | 0 | 5 medium, 4 medium-low, 1 low-medium, 1 low | 2 reviewers |
+| 89 | review of the round-88 diff; feeds after a gap, number fields, merges in the statistics, backup, packages | 12 | 12 | 0 | 3 high (all from round 88), 5 medium, 4 low | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1244,6 +1245,22 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 89, fixed (tests: `zz_bughunt_r89a_test.go`, `zz_bughunt_r89b_test.go`, `round89b.spec.ts`):
+- R89A-1 (from R88B-4) "unsuccessful" said of an upload, a call or in general terms is no refusal (`reUnsuccessful`, `reNotTheirs`, `reWhenSo`).
+- R89A-2 (from R88B-3) forwarded threads: "-----Original Message-----" is skipped only below a note of up to 15 words without a head; in HTML only the outermost quote is opened. LIMIT: a longer note of the user above that marker hides the mail below it.
+- R89A-3 (from R88A-1) a CV is Turkish by its headings, not by an "Eğitim ve Araştırma Hastanesi" in it.
+- R89A-4 (from R88B-1) postings without a text are left out of the rotation and of the messages on the card (`hasText`).
+- R89A-5 (from R88A-2) an outage is not blamed on the postings because one was scored before it (`scoreFailure.others`).
+- R89A-6 (from R88B-2) of a PDF field the value is read, the drawing only of a choice or without a value.
+- R89A-7 (from R88B-2) a damaged list of annotations does not cost the CV; values count towards the limit of the forms.
+- R89A-8 (from R88A-3) a second "görüşmeniz" in the sentence can be the one ahead.
+- R89-12 (found by the test of round 79, now and then under load) a posting read by hand while the last calls of a stopped batch were running took away the note that the batch had stopped.
+- R89B-1 a feed posting closes only when answers came without it for 7 days (`job_sources.missed_at`, migration 1350) and it was not seen for 30.
+- R89B-2 numbers with decimals take a comma (`DecimalInput`): "2,5" became 25.
+- R89B-3 an application to a copy that was merged since counts in the funnel and on the company card (`triedStates`).
+- Run without a finding: a backup there and back with a merged job, interview, letter and file; views; eight screens at 900x600; the language switched with an unsaved edit; five packages in a row; a CV with a Cyrillic and Arabic name.
+- Not tested: restore in the running app and of an older schema, packages with a provider while their job closes, a CV import with the profile being edited, the reset in the settings, real files of Word, LibreOffice and Canva, signed files, the real webviews, macOS and Windows.
 
 Round 88, fixed (tests: `zz_bughunt_r88a_test.go`, `zz_bughunt_r88a2_test.go`, `zz_bughunt_r88b_test.go`, `zz_bughunt_r88c_test.go`, `round88a.spec.ts`):
 - R88A-1 (from R87B-2) grades of Turkish CVs under "GANO", "Not Ort.", "mezuniyet notum": a CV with "eğitim" or "deneyim" in it is a Turkish one.

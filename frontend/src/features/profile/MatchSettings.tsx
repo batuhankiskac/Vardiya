@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { InsightsService, MatchService, SettingsService, insights, matchModels, type ProviderView } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import { DecimalInput } from "../../components/ui/decimal-input";
 import { Input } from "../../components/ui/input";
 import { Select } from "../../components/ui/select";
 import { useT, type MessageKey } from "../../i18n";
@@ -218,27 +219,27 @@ export function MatchSettings({ active }: { active: boolean }) {
         </div>
         <div className="grid grid-cols-3 gap-3">
           <Field label={t("profile.match.wMust")}>
-            <Input type="number" min={0.1} step={0.1} value={scoringText.must} onChange={(e) => setScoring("must", e.target.value)} />
+            <DecimalInput value={scoringText.must} onChange={(v) => setScoring("must", v)} />
           </Field>
           <Field label={t("profile.match.wShould")}>
-            <Input type="number" min={0.1} step={0.1} value={scoringText.should} onChange={(e) => setScoring("should", e.target.value)} />
+            <DecimalInput value={scoringText.should} onChange={(v) => setScoring("should", v)} />
           </Field>
           <Field label={t("profile.match.wNice")}>
-            <Input type="number" min={0.1} step={0.1} value={scoringText.nice} onChange={(e) => setScoring("nice", e.target.value)} />
+            <DecimalInput value={scoringText.nice} onChange={(v) => setScoring("nice", v)} />
           </Field>
         </div>
         <div className="grid grid-cols-4 gap-3">
           <Field label={t("profile.match.sMet")}>
-            <Input type="number" min={0} max={1} step={0.05} value={scoringText.met} onChange={(e) => setScoring("met", e.target.value)} />
+            <DecimalInput value={scoringText.met} onChange={(v) => setScoring("met", v)} />
           </Field>
           <Field label={t("profile.match.sPartial")}>
-            <Input type="number" min={0} max={1} step={0.05} value={scoringText.partial} onChange={(e) => setScoring("partial", e.target.value)} />
+            <DecimalInput value={scoringText.partial} onChange={(v) => setScoring("partial", v)} />
           </Field>
           <Field label={t("profile.match.sUnknown")}>
-            <Input type="number" min={0} max={1} step={0.05} value={scoringText.unknown} onChange={(e) => setScoring("unknown", e.target.value)} />
+            <DecimalInput value={scoringText.unknown} onChange={(v) => setScoring("unknown", v)} />
           </Field>
           <Field label={t("profile.match.sNotMet")}>
-            <Input type="number" min={0} max={1} step={0.05} value={scoringText.notMet} onChange={(e) => setScoring("notMet", e.target.value)} />
+            <DecimalInput value={scoringText.notMet} onChange={(v) => setScoring("notMet", v)} />
           </Field>
         </div>
         <div className="grid grid-cols-2 items-end gap-3">

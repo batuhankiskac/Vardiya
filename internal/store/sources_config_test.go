@@ -77,7 +77,7 @@ func TestExpireStaleClosesOnlyLongUnseenFeedJobs(t *testing.T) {
 	if _, _, err := s.UpsertJobs(ctx, "2026-12-15T00:00:00Z", []model.Job{mk("Fresh", "2")}); err != nil {
 		t.Fatal(err)
 	}
-	n, err := s.ExpireStale(ctx, model.ATSRemoteOK, "remoteok", "2026-11-16T00:00:00Z")
+	n, err := s.ExpireStale(ctx, model.ATSRemoteOK, "remoteok", "2026-11-16T00:00:00Z", "2026-11-16T00:00:00Z", "2026-11-16T00:00:00Z")
 	if err != nil || n != 1 {
 		t.Fatalf("expired = %d, %v", n, err)
 	}

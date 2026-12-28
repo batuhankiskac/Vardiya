@@ -25,7 +25,7 @@ func TestBughuntR11DRenamedFeedPostingClosesOldJob(t *testing.T) {
 	if _, _, err := st.UpsertJobs(ctx, "2026-12-11T00:00:00Z", []model.Job{renamed, waiter}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.ExpireStale(ctx, model.ATSKariyer, "kariyer", "2026-12-10T12:00:00Z"); err != nil {
+	if _, err := st.ExpireStale(ctx, model.ATSKariyer, "kariyer", "2026-12-10T12:00:00Z", "2026-12-10T12:00:00Z", "2026-12-10T12:00:00Z"); err != nil {
 		t.Fatal(err)
 	}
 	if j, _ := st.GetJob(ctx, ids[0]); !j.Closed {
