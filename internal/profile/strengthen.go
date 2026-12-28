@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 	"unicode"
 
@@ -135,25 +136,10 @@ func ProposeQuestions(ctx context.Context, r Runner, p *Profile, ids []string) [
 		if i18n.Current() == i18n.EN {
 			language = "English"
 		}
-		resp, err := r.Run(ctx, llm.Task{Class: llm.ClassQuality, Name: "strengthen_questions", PromptVersion: QuestionsVersion},
+		resp, err := r.Run(ctx, llm.Task{Class: llm.ClassQuality, Name: "strengthen_questions", PromptVersion: QuestionsVersion, Keep: func(raw json.RawMessage) bool { return len(tailoredQuestions(raw)) > 0 }},
 			llm.Request{System: fmt.Sprintf(questionsSystem, language), User: "BULLETS\n" + string(in), Schema: questionsSchema, SchemaName: "bullet_questions", MaxTokens: 2000, Temperature: &temp})
 		if err == nil {
-			var res struct {
-				Items []BulletQuestions `json:"items"`
-			}
-			if json.Unmarshal(resp.JSON, &res) == nil {
-				for _, it := range res.Items {
-					var qs []string
-					for _, q := range it.Questions {
-						if q = strings.TrimSpace(q); q != "" && len(qs) < 4 {
-							qs = append(qs, q)
-						}
-					}
-					if len(qs) >= 2 {
-						tailored[it.ID] = qs
-					}
-				}
-			}
+			maps.Copy(tailored, tailoredQuestions(resp.JSON))
 		}
 	}
 	for _, it := range items {
@@ -162,6 +148,29 @@ func ProposeQuestions(ctx context.Context, r Runner, p *Profile, ids []string) [
 			qs = DefaultQuestions()
 		}
 		out = append(out, BulletQuestions{ID: it.ID, Questions: qs})
+	}
+	return out
+}
+
+// tailoredQuestions reads the questions by bullet; fewer than two are too few.
+func tailoredQuestions(raw json.RawMessage) map[string][]string {
+	out := map[string][]string{}
+	var res struct {
+		Items []BulletQuestions `json:"items"`
+	}
+	if json.Unmarshal(raw, &res) != nil {
+		return out
+	}
+	for _, it := range res.Items {
+		var qs []string
+		for _, q := range it.Questions {
+			if q = strings.TrimSpace(q); q != "" && len(qs) < 4 {
+				qs = append(qs, q)
+			}
+		}
+		if len(qs) >= 2 {
+			out[it.ID] = qs
+		}
 	}
 	return out
 }

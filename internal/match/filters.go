@@ -268,6 +268,7 @@ var (
 	// "en az 3. sınıf", "3. sınıf öğrencisi ve üzeri", "3. sınıftan itibaren", "3. sınıfı tamamlamış"
 	classOpenEnd = regexp.MustCompile(`(?:en az|minimum|min\.?)\s+\d\s*\.?\s*sinif|sinif\S*(?:\s+ogrenci\S*)?\s+(?:(?:ve|veya|ya da)\s+)?(?:uzeri|ustu|sonrasi|itibaren)|sinif\S*\s+(?:tamamla|bitir)`)
 	classExcept  = regexp.MustCompile(`\b(?:haric|disinda|olmayan|except|excluding|not open to)\b`)
+	classRemark  = regexp.MustCompile(`\([^()\d]*\)|\byurt (?:icinde (?:veya|ya da|ve) yurt )?disinda\b`)
 	classUpTo    = regexp.MustCompile(`(?:en fazla|en cok|maksimum|max\.?)\s+\d\s*\.?\s*sinif|\d\s*\.?\s*sinifa kadar`)
 	postgradMay  = regexp.MustCompile(`(?:yuksek lisans|master|doktora)\S*(?:\s+ogrenci\S*)?\s+d[ae]\b|\bmay also apply|\b(?:can|could) also apply|also (?:open|welcome)`)
 	digitRe      = regexp.MustCompile(`\d+`)
@@ -289,6 +290,12 @@ func ParseClassYears(s string) (years map[int]bool, final, postgrad, ok bool) {
 	f = classRange.ReplaceAllString(f, "$1-$2")
 	f = lastYears.ReplaceAllString(f, " ") // depends on the programme, see checkClassYear
 	years = map[int]bool{}
+	if classExcept.MatchString(f) { // "(hazırlık hariç)", ", askerlikle ilişiği olmayan" say nothing of a year
+		f = classRemark.ReplaceAllString(f, " ")
+		f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), func(s string) bool {
+			return classExcept.MatchString(s) && !digitRe.MatchString(s)
+		}), ",")
+	}
 	if classExcept.MatchString(f) {
 		return nil, false, false, false // "1. sınıf öğrencileri hariç" names who may not
 	}
@@ -517,7 +524,8 @@ var (
 	// "İngilizce, Almanca, Rusça dillerinden en az biri", "ikinci yabancı dil (Almanca, Rusça)"
 	langAny = regexp.MustCompile(`\b(?:ikinci|baska|diger|second|another|other|additional) (?:\S+ ){0,2}(?:dil|language)|\bbir yabanci dil|\ba foreign language|\b(?:gibi|vb|such as|etc)\b|\ben az bir|\bherhangi bir|\bbiri(?:ni|ne|si|sini)?\b|\bat least one\b|\b(?:one|any) of\b`)
 	// what is only an advantage excludes nobody
-	langNice = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu|gerekli) degil|\bgerek(?:mez|miyor|memekte\w*)|\baranm(?:az|iyor|amakta\w*)|not (?:required|needed|necessary|mandatory)|\bno (?:knowledge of )?(?:\w+ ){1,2}(?:required|needed|necessary)|\bdesired\b|optional|opsiyonel`)
+	langNice  = regexp.MustCompile(`tercih|avantaj|\barti(?:dir)?\b|\b(?:a|big) plus\b|\bplus\)?$|\bprefer|nice.to.have|advantage|beneficial|\bideally\b|\boncelik(?:li\S*)?\b|desirable|\basset\b|\bbonus\b|(?:sart|zorunlu|gerekli) degil|\bgerek(?:mez|miyor|memekte\w*)|\baranm(?:az|iyor|amakta\w*)|not (?:required|needed|necessary|mandatory)|\bno (?:knowledge of )?(?:\w+ ){1,2}(?:required|needed|necessary)|\bdesired\b|optional|opsiyonel`)
+	langPaper = regexp.MustCompile(`\([^()]*\b(?:sertifika|belge|certificat)[^()]*\)`)
 	// "B2/C1": the lower level is enough
 	levelSpan = regexp.MustCompile(`\b([abc][12])\s*(?:/|-|–|veya|or)\s*[abc][12]\b`)
 )
@@ -544,6 +552,12 @@ func checkLanguages(p *profile.Profile, j model.Job) (verdict, string) {
 	decided := false
 	for _, req := range j.Requirements.Languages {
 		f := levelSpan.ReplaceAllString(textnorm.Fold(req), "$1")
+		f = langPaper.ReplaceAllStringFunc(f, func(s string) string { // "Almanca C1 (sertifika gerekmez)"
+			if len(langsIn(s)) > 0 {
+				return s
+			}
+			return " "
+		})
 		if langNice.MatchString(f) {
 			f = strings.Join(slices.DeleteFunc(langList.Split(f, -1), langNice.MatchString), ",")
 		}

@@ -19,8 +19,9 @@ import (
 const SettingProfileVersion = model.SettingProfileVersion
 
 // staleExpr is a SQL expression (over jobs aliased j) that is 1 when the
-// row has a match result computed against an older profile version.
-const staleExpr = `(j.match_status <> '' AND j.match_profile <> COALESCE((SELECT value FROM settings WHERE key = '` + model.SettingProfileVersion + `'), ''))`
+// row has a match result computed against an older profile version. An exclusion
+// in doubt (see rejudge) is settled without the user.
+const staleExpr = `(j.match_status <> '' AND NOT (j.match_status = 'filtered_out' AND j.match_profile = '') AND j.match_profile <> COALESCE((SELECT value FROM settings WHERE key = '` + model.SettingProfileVersion + `'), ''))`
 
 // MatchRow is a job as the matcher needs it, with the bookkeeping of its
 // previous match result.
@@ -237,10 +238,22 @@ func decodeVec(b []byte) []float32 {
 	return v
 }
 
-// rejudge takes back the exclusion of a job after a field the hard filters read has
-// changed: it is matched again like a new one. A score stays.
+// rejudge puts the exclusion of a job in doubt after a field the hard filters read
+// has changed: match.Recheck decides. The mark stays until then, as most of these
+// jobs are excluded still. A score stays.
 func rejudge(ctx context.Context, tx *sql.Tx, id int64) error {
-	_, err := tx.ExecContext(ctx, `UPDATE jobs SET match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0,
+	_, err := tx.ExecContext(ctx, `UPDATE jobs SET match_profile = '' WHERE id = ? AND match_status = 'filtered_out'`, id)
+	return err
+}
+
+// DoubtedMatchIDs returns the excluded jobs that rejudge put in doubt.
+func (s *Store) DoubtedMatchIDs(ctx context.Context) ([]int64, error) {
+	return s.jobIDs(ctx, `SELECT id FROM jobs WHERE match_status = 'filtered_out' AND match_profile = '' ORDER BY id`)
+}
+
+// ClearExclusion takes back the exclusion of a job: it is matched again like a new one.
+func (s *Store) ClearExclusion(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE jobs SET match_status = '', match_score = NULL, match_reasons = NULL, match_pre = 0,
 		match_profile = '', match_hash = '', matched_at = '' WHERE id = ? AND match_status = 'filtered_out'`, id)
 	return err
 }

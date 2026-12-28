@@ -31,6 +31,7 @@ export default {
   },
   toast: {
     clipped: "Tarayıcıdan eklendi: {title}",
+    clippedAgain: "Zaten havuzdaydı, güncellendi: {title}",
     fetchDone: { one: "Çekme bitti: {count} yeni ilan", other: "Çekme bitti: {count} yeni ilan" },
     fetchFailedSources: { one: ", {count} kaynakta hata", other: ", {count} kaynakta hata" },
     errorsSuffix: { one: ", {count} hata", other: ", {count} hata" },

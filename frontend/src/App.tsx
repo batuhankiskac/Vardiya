@@ -93,7 +93,7 @@ export default function App() {
   useEffect(
     () =>
       Events.On(JobsClipped, (ev) => {
-        toast(t("common.toast.clipped", { title: ev.data.title }), "success");
+        toast(t(ev.data.created ? "common.toast.clipped" : "common.toast.clippedAgain", { title: ev.data.title }), "success");
         setInboxRefresh((v) => v + 1);
       }),
     [],

@@ -109,6 +109,23 @@ func balancedBlocks(s string) []string {
 	return out
 }
 
+// reWhole matches a whole number written as "4.0", or a string to step over.
+var reWhole = regexp.MustCompile(`"(?:\\.|[^"\\])*"|(-?\d+)\.0+\b`)
+
+// plainIntegers writes "4.0" as "4": the same number, also an integer for JSON
+// Schema, which Go does not read into an int.
+func plainIntegers(raw json.RawMessage) json.RawMessage {
+	if !bytes.Contains(raw, []byte(".0")) {
+		return raw
+	}
+	return reWhole.ReplaceAllFunc(raw, func(m []byte) []byte {
+		if m[0] == '"' {
+			return m
+		}
+		return m[:bytes.IndexByte(m, '.')]
+	})
+}
+
 // ValidateSchema checks doc against the small JSON Schema subset the app
 // uses (type, properties, required, enum, items, nullable type arrays).
 // Providers do not all enforce schemas (and enforcing ones still allow

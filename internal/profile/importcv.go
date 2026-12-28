@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -181,6 +182,24 @@ type cvResult struct {
 	} `json:"licences"`
 }
 
+// saysSomething reports an answer that names at least one fact of the CV.
+func saysSomething(raw json.RawMessage) bool {
+	var res any
+	return json.Unmarshal(raw, &res) == nil && namesFact(res)
+}
+
+func namesFact(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return strings.TrimSpace(x) != ""
+	case []any:
+		return slices.ContainsFunc(x, namesFact)
+	case map[string]any:
+		return slices.ContainsFunc(slices.Collect(maps.Values(x)), namesFact)
+	}
+	return false
+}
+
 // ProposeFromCV asks the quality-routed model for structured facts and turns
 // them into reviewable changes against the current profile.
 func ProposeFromCV(ctx context.Context, r Runner, cur *Profile, cvText string) (ImportProposal, error) {
@@ -189,7 +208,7 @@ func ProposeFromCV(ctx context.Context, r Runner, cur *Profile, cvText string) (
 		return ImportProposal{}, i18n.NewError("profile.theCvTextIsToo")
 	}
 	temp := 0.0
-	resp, err := r.Run(ctx, llm.Task{Class: llm.ClassQuality, Name: "cv_import", PromptVersion: ImportVersion},
+	resp, err := r.Run(ctx, llm.Task{Class: llm.ClassQuality, Name: "cv_import", PromptVersion: ImportVersion, Keep: saysSomething},
 		llm.Request{System: importSystem, User: "--- CV TEXT ---\n" + clipRunes(cvText, maxCVChars) + "\n--- END ---",
 			Schema: cvSchema, SchemaName: "cv_import", MaxTokens: 8000, Temperature: &temp})
 	if err != nil {

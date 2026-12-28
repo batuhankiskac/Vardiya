@@ -6,7 +6,7 @@ import (
 	"github.com/batuhankiskac/vardiya/internal/model"
 )
 
-// CorrectTitles applies read to the level and type of every job for which no
+// CorrectTitles applies read to the level and type of every job, each where no
 // better source than the title is recorded. A changed job is matched again when it
 // had been filtered out. Returns the number of changed jobs.
 func (s *Store) CorrectTitles(ctx context.Context, read func(title, level string, et model.EmploymentType) (string, model.EmploymentType)) (int, error) {
@@ -16,8 +16,8 @@ func (s *Store) CorrectTitles(ctx context.Context, read func(title, level string
 		return 0, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.QueryContext(ctx, `SELECT id, title, seniority, employment_type FROM jobs
-		WHERE `+src+`seniority'), '') = '' AND `+src+`employment_type'), '') = ''`)
+	rows, err := tx.QueryContext(ctx, `SELECT id, title, seniority, employment_type, `+src+`employment_type'), '') <> '' FROM jobs
+		WHERE `+src+`seniority'), '') = ''`)
 	if err != nil {
 		return 0, err
 	}
@@ -30,11 +30,16 @@ func (s *Store) CorrectTitles(ctx context.Context, read func(title, level string
 	for rows.Next() {
 		var c change
 		var title string
-		if err := rows.Scan(&c.id, &title, &c.level, &c.et); err != nil {
+		var known bool // the type comes from the page, the AI or the user
+		if err := rows.Scan(&c.id, &title, &c.level, &c.et, &known); err != nil {
 			rows.Close()
 			return 0, err
 		}
-		if level, et := read(title, c.level, c.et); level != c.level || et != c.et {
+		level, et := read(title, c.level, c.et)
+		if known {
+			et = c.et
+		}
+		if level != c.level || et != c.et {
 			changes = append(changes, change{c.id, level, et})
 		}
 	}

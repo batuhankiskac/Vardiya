@@ -34,6 +34,9 @@ type Task struct {
 	// beyond the schema). A failure triggers the single repair retry.
 	Validate func(json.RawMessage) error
 	NoCache  bool
+	// Keep reports an answer worth caching. One that is well formed but says
+	// nothing is used once; asking again asks the model.
+	Keep func(json.RawMessage) bool
 	// Fresh skips a cached answer but still stores the new one: the user asked
 	// for a new result ("regenerate"), not for the same reply again.
 	Fresh bool
@@ -298,7 +301,7 @@ func (m *Manager) RunOn(ctx context.Context, providerID string, t Task, req Requ
 		defer done()
 		if body, ok, err := m.cache.CacheGet(ctx, key); err == nil && ok {
 			var cached Response
-			if json.Unmarshal([]byte(body), &cached) == nil {
+			if json.Unmarshal([]byte(body), &cached) == nil && (t.Keep == nil || t.Keep(cached.JSON)) {
 				cached.Cached = true
 				_ = m.usage.LogUsage(ctx, model.UsageRecord{ProviderID: providerID, Model: contract.FirstNonBlank(cached.Model, req.Model), Task: t.Name, OK: true, CacheHit: true})
 				return cached, nil
@@ -404,6 +407,7 @@ func (m *Manager) check(text string, schema json.RawMessage, t Task) (json.RawMe
 	if err != nil {
 		return nil, err
 	}
+	raw = plainIntegers(raw)
 	if err := ValidateSchema(schema, raw); err != nil {
 		return nil, err
 	}

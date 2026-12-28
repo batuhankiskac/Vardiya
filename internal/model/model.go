@@ -280,12 +280,14 @@ type Job struct {
 	FieldSrc map[string]string `json:"fieldSrc"`
 
 	// Matching (see internal/match). MatchStatus "" means never matched.
-	MatchStatus  string        `json:"matchStatus"` // "" | filtered_out | prefiltered | ranked
-	MatchScore   float64       `json:"matchScore"`  // 0-100, meaningful when ranked
-	MatchPre     float64       `json:"matchPre"`    // local prefilter score 0-1
-	MatchStale   bool          `json:"matchStale"`  // profile changed since this result
-	MatchedAt    string        `json:"matchedAt"`
-	MatchReasons *MatchReasons `json:"matchReasons"`
+	MatchStatus string  `json:"matchStatus"` // "" | filtered_out | prefiltered | ranked
+	MatchScore  float64 `json:"matchScore"`  // 0-100, meaningful when ranked
+	MatchPre    float64 `json:"matchPre"`    // local prefilter score 0-1
+	MatchStale  bool    `json:"matchStale"`  // profile or posting changed since this result
+	// MatchRewritten: it is stale because the employer rewrote the posting.
+	MatchRewritten bool          `json:"matchRewritten"`
+	MatchedAt      string        `json:"matchedAt"`
+	MatchReasons   *MatchReasons `json:"matchReasons"`
 
 	// Postings lists every board posting merged into this job (dedup keeps
 	// all of them). The collector fills it with at least the primary posting.

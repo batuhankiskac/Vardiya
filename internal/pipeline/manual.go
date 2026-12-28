@@ -111,6 +111,11 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 	}
 	pageURL = address
 	raw.SourceID = pageURL // one manual job per URL
+	if other, err := p.showsAnother(ctx, pageURL, raw); err != nil {
+		return res, err
+	} else if other {
+		raw.SourceID += "#:" + strings.ReplaceAll(textnorm.Key(raw.Title), " ", "-")
+	}
 	ownOrg := org != ""
 	if !ownOrg {
 		if u, err := url.Parse(pageURL); err == nil {
@@ -150,6 +155,47 @@ func (p *Pipeline) addManual(ctx context.Context, pageURL string, raw sources.Ra
 		res.Queued = n > 0
 	}
 	return res, nil
+}
+
+// showsAnother reports that the address of a job the user added before shows
+// something else now: the next posting, a login wall, "this job is closed". An
+// edited title goes with much the same text. On a big job site the address names
+// the posting, so there only the page is wrong, and nothing is added.
+func (p *Pipeline) showsAnother(ctx context.Context, pageURL string, raw sources.RawJob) (bool, error) {
+	id, found, err := p.Store.JobIDBySource(ctx, string(model.ATSManual), pageURL)
+	if err != nil || !found {
+		return false, err
+	}
+	old, err := p.Store.GetJob(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	now := collect.Normalize(model.Company{Slug: "x", Name: "x", ATS: model.ATSManual}, raw)
+	if sameJob(now.Title, old.Title) || old.DescriptionText == "" || sameText(now.DescriptionText, old.DescriptionText) {
+		return false, nil
+	}
+	if _, ok := emailimport.ClassifyDirect(pageURL); ok {
+		return false, i18n.NewError("pipeline.pageShowsAnother", old.Title)
+	}
+	return true, nil
+}
+
+// sameText reports two texts with nearly the same words.
+func sameText(a, b string) bool {
+	words := func(s string) map[string]bool {
+		m := map[string]bool{}
+		for _, w := range strings.Fields(textnorm.Key(s)) {
+			m[w] = true
+		}
+		return m
+	}
+	x, y, both := words(a), words(b), 0
+	for w := range x {
+		if y[w] {
+			both++
+		}
+	}
+	return both*5 >= (len(x)+len(y)-both)*4
 }
 
 // postingAddress is the address a posting is stored under. A big job site shows

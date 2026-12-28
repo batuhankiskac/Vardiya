@@ -32,6 +32,7 @@ export default {
   },
   toast: {
     clipped: "Added from the browser: {title}",
+    clippedAgain: "Already in the pool, updated: {title}",
     fetchDone: { one: "Fetch finished: {count} new job", other: "Fetch finished: {count} new jobs" },
     fetchFailedSources: { one: ", {count} source failed", other: ", {count} sources failed" },
     errorsSuffix: { one: ", {count} error", other: ", {count} errors" },

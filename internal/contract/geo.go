@@ -372,11 +372,16 @@ func PlaceCountry(c, home string) string {
 	return country
 }
 
+// countryParts are the names in countryNames that are only a part of the country.
+// "England" and "İngiltere" are not among them: they mostly stand for all of it.
+var countryParts = []string{"scotland", "wales", "northern ireland", "kktc"}
+
 // WholeCountry returns the country of a preferred place that names nothing else
 // ("Almanya", "Tüm Türkiye"), or "".
 func WholeCountry(c, home string) string {
 	k := textnorm.Key(c)
-	if cc := countryNames[strings.TrimPrefix(strings.TrimSuffix(k, " geneli"), "tum ")]; cc != "" {
+	k0 := strings.TrimPrefix(strings.TrimSuffix(k, " geneli"), "tum ")
+	if cc := countryNames[k0]; cc != "" && !slices.Contains(countryParts, k0) {
 		return cc
 	}
 	if slices.Contains(model.Nationwide, k) {

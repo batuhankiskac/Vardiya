@@ -13,6 +13,7 @@ import (
 
 	"github.com/batuhankiskac/vardiya/internal/i18n"
 	"github.com/batuhankiskac/vardiya/internal/model"
+	"github.com/batuhankiskac/vardiya/internal/profile"
 	"github.com/batuhankiskac/vardiya/internal/programs"
 	"github.com/batuhankiskac/vardiya/internal/store"
 	"github.com/batuhankiskac/vardiya/internal/tracker"
@@ -33,6 +34,8 @@ type TrackerService struct {
 	// Send shows a native notification; set from main once the notification
 	// service exists. Nil disables notifications.
 	Send func(tracker.Notice) error
+	// Profile loads the user profile (set by main; nil in tests).
+	Profile func() (*profile.Profile, error)
 }
 
 // NewTrackerService binds the service.
@@ -83,7 +86,11 @@ func (s *TrackerService) GetTracking(ctx context.Context, id int64) (model.Track
 
 // SaveTracking stores the editable tracking fields of a job.
 func (s *TrackerService) SaveTracking(ctx context.Context, id int64, u model.TrackingUpdate) error {
-	return s.store.SaveTracking(ctx, id, u)
+	if err := s.store.SaveTracking(ctx, id, u); err != nil {
+		return err
+	}
+	recheck(ctx, s.store, s.Profile) // the deadline is one of the hard filters
+	return nil
 }
 
 // Deadlines returns upcoming deadlines and next actions grouped by urgency.

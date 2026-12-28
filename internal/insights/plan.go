@@ -210,25 +210,37 @@ func cleanList(in []string) []string {
 // SkillKey normalizes a skill name to its key ("k8s" -> "kubernetes"), using
 // the profile's own aliases when a profile exists.
 func (e *Engine) SkillKey(skill string) string {
-	norm := NewNormalizer()
+	return e.normalizer().Key(skill)
+}
+
+// normalizer knows the profile's own aliases when a profile exists.
+func (e *Engine) normalizer() *Normalizer {
 	if e.Profile != nil {
 		if p, err := e.Profile(); err == nil && p != nil {
-			norm = NewNormalizer(ProfileGroups(p)...)
+			return NewNormalizer(ProfileGroups(p)...)
 		}
 	}
-	return norm.Key(skill)
+	return NewNormalizer()
+}
+
+// planRow finds the plan of a skill. It may be older than the alias group that
+// gives the skill its key now.
+func (e *Engine) planRow(ctx context.Context, key string) (store.PlanRow, error) {
+	row, err := e.Store.GetPlan(ctx, key)
+	if errors.Is(err, store.ErrNotFound) {
+		for _, k := range e.normalizer().spellings(key) {
+			if row, err := e.Store.GetPlan(ctx, k); err == nil {
+				return row, nil
+			}
+		}
+	}
+	return row, err
 }
 
 // GetPlan returns the stored plan of a skill, or nil.
 func (e *Engine) GetPlan(ctx context.Context, key string) (*Plan, error) {
-	row, err := e.Store.GetPlan(ctx, key)
+	row, err := e.planRow(ctx, key)
 	if errors.Is(err, store.ErrNotFound) {
-		// The plan may be older than the alias group of its skill.
-		for _, k := range NewNormalizer().spellings(key) {
-			if row, err := e.Store.GetPlan(ctx, k); err == nil {
-				return e.fromRow(ctx, row), nil
-			}
-		}
 		return nil, nil
 	}
 	if err != nil {
@@ -337,9 +349,14 @@ func (e *Engine) GeneratePlan(ctx context.Context, skill string, demand int, exa
 	if prof != nil {
 		ver = profile.MatchVersion(prof)
 	}
-	prev, _ := e.Store.GetPlan(ctx, key)
+	prev, prevErr := e.planRow(ctx, key)
 	if err := e.Store.PutPlan(ctx, store.PlanRow{SkillKey: key, Skill: display, Plan: string(body), Saved: prev.Saved, ProfileVersion: ver}); err != nil {
 		return nil, err
+	}
+	if prevErr == nil && prev.SkillKey != key { // the new one replaces it
+		if err := e.Store.DeletePlan(ctx, prev.SkillKey); err != nil {
+			return nil, err
+		}
 	}
 	return e.GetPlan(ctx, key)
 }

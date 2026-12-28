@@ -40,7 +40,7 @@ export function MatchPanel({ job, onChanged }: { job: model.Job; onChanged: () =
         <h3 className="text-[15px] font-bold">{t("inbox.matchPanel.title")}</h3>
         {job.matchStatus === "filtered_out" && <Badge tone="danger">{t("inbox.matchPanel.hardFiltered")}</Badge>}
         {job.matchStatus === "prefiltered" && <Badge tone="outline">{r && r.local > 0 ? t("inbox.matchPanel.approx") : t("inbox.matchPanel.prefilterOnly")}</Badge>}
-        {job.matchStale && <Badge tone="warning">{t("inbox.matchPanel.stale")}</Badge>}
+        {job.matchStale && <Badge tone="warning">{t(job.matchRewritten ? "inbox.matchPanel.rewritten" : "inbox.matchPanel.stale")}</Badge>}
         {job.matchedAt && <span className="text-[12px] text-subtle">{formatDateTime(job.matchedAt)}</span>}
         <Button size="sm" variant="outline" className="ml-auto" disabled={busy} onClick={run} title={t("inbox.matchPanel.runTitle")}>
           <Target size={12} />

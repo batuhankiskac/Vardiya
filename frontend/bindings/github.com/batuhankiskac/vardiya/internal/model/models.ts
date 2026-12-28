@@ -501,9 +501,14 @@ export interface Job {
     "matchPre": number;
 
     /**
-     * profile changed since this result
+     * profile or posting changed since this result
      */
     "matchStale": boolean;
+
+    /**
+     * MatchRewritten: it is stale because the employer rewrote the posting.
+     */
+    "matchRewritten": boolean;
     "matchedAt": string;
     "matchReasons": MatchReasons | null;
 

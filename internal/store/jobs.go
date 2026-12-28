@@ -704,7 +704,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		salary_min, salary_max, salary_currency, salary_period, salary_net,
 		role_category, summary, COALESCE(skills_required,''), COALESCE(skills_nice,''), COALESCE(requirements,''),
 		evidence, COALESCE(extracted_at,''), extraction_status, extraction_error, field_src,
-		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`, `+employerExpr+`
+		match_status, COALESCE(match_score, 0), match_pre, matched_at, COALESCE(match_reasons, ''), `+staleExpr+`, match_status = 'ranked' AND match_profile = '', `+employerExpr+`
 		FROM jobs j WHERE id = ?`, id).Scan(
 		&j.ID, &j.CanonicalKey, &src, &j.SourceID, &j.URL, &j.ApplyURL, &j.Title, &j.Company,
 		&j.CompanySlug, &j.Department, &j.LocationText, &j.City, &j.Country, &remote, &et, &j.Seniority,
@@ -713,7 +713,7 @@ func (s *Store) GetJob(ctx context.Context, id int64) (model.Job, error) {
 		&sMin, &sMax, &j.SalaryCurrency, &j.SalaryPeriod, &sNet,
 		&j.RoleCategory, &j.Summary, &skillsReq, &skillsNice, &reqs,
 		&evidence, &j.ExtractedAt, &j.ExtractionStatus, &j.ExtractionError, &fieldSrc,
-		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale, &j.EmployerSlug)
+		&j.MatchStatus, &j.MatchScore, &j.MatchPre, &j.MatchedAt, &reasons, &stale, &j.MatchRewritten, &j.EmployerSlug)
 	if errors.Is(err, sql.ErrNoRows) {
 		return j, ErrNotFound
 	}

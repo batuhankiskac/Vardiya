@@ -417,6 +417,10 @@ var reBelowZero = regexp.MustCompile(`^-\d+(?:[.,]\d+)?(?: ?(?:/|to|ile|-|–) ?
 
 // ---- step 3: faithfulness check (optional, bulk model) ----------------
 
+type entailResult struct {
+	Results []struct{ ID, Verdict, Reason string } `json:"results"`
+}
+
 var entailSchema = json.RawMessage(`{
  "type":"object","additionalProperties":false,
  "required":["results"],
@@ -464,14 +468,21 @@ func (g *Generator) Entail(ctx context.Context, p *profile.Profile, bullets []Bu
 		return nil
 	}
 	in, _ := json.Marshal(items)
-	task := llm.Task{Class: llm.ClassBulk, Name: "apply_entail", PromptVersion: EntailVersion}
+	task := llm.Task{Class: llm.ClassBulk, Name: "apply_entail", PromptVersion: EntailVersion, Keep: func(raw json.RawMessage) bool {
+		got := map[string]bool{}
+		var r entailResult
+		if json.Unmarshal(raw, &r) == nil {
+			for _, v := range r.Results {
+				got[profile.CopiedFactID(v.ID)] = true
+			}
+		}
+		return !slices.ContainsFunc(items, func(it item) bool { return !got[it.ID] })
+	}}
 	resp, err := g.LLM.Run(ctx, task, llm.Request{System: entailSystem, User: "ITEMS\n" + string(in), Schema: entailSchema, SchemaName: "entailment", MaxTokens: 1500, Temperature: temp(0)})
 	if err != nil {
 		return err
 	}
-	var r struct {
-		Results []struct{ ID, Verdict, Reason string } `json:"results"`
-	}
+	var r entailResult
 	if err := json.Unmarshal(resp.JSON, &r); err != nil {
 		return err
 	}

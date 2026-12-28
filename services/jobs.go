@@ -6,8 +6,10 @@ package services
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/batuhankiskac/vardiya/internal/collect"
 	"github.com/batuhankiskac/vardiya/internal/contract"
@@ -122,5 +124,24 @@ func (s *JobService) SetUserField(ctx context.Context, id int64, field, value st
 			return i18n.NewError("svc.invalidDate", value)
 		}
 	}
-	return s.store.SetUserField(ctx, id, field, value)
+	if err := s.store.SetUserField(ctx, id, field, value); err != nil {
+		return err
+	}
+	recheck(ctx, s.store, s.Profile)
+	return nil
+}
+
+// recheck settles at once whether a job the user has corrected is still excluded.
+// The correction itself is stored: a failure here is settled on the next look.
+func recheck(ctx context.Context, st *store.Store, prof func() (*profile.Profile, error)) {
+	if prof == nil {
+		return
+	}
+	p, err := prof()
+	if err == nil {
+		err = match.Recheck(ctx, st, p, time.Now())
+	}
+	if err != nil {
+		slog.Warn("recheck excluded jobs", "err", err)
+	}
 }

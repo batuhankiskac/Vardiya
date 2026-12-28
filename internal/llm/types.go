@@ -197,6 +197,9 @@ var reAccount = regexp.MustCompile(`(?i)credit balance|billing|api[ _-]?key|insu
 var reNoModel = regexp.MustCompile(`(?i)\b(invalid|unknown|unsupported) model( name| id)?["'\s]*([:,.]|$)|\bnot a valid model\b|\bmodel (is required|parameter\b)|` +
 	`\bmodel:? (\S{1,120} )?((does )?not exist|(was |is |could )?not (be )?found|(has been |was |is )?(decommissioned|deprecated|retired)|is no longer (supported|available)|is not supported by any)`)
 
+// reFlagged: the moderation of OpenRouter refuses one text with 403.
+var reFlagged = regexp.MustCompile(`(?i)\b(input was flagged|requires moderation)\b`)
+
 // FaultOf classifies an error returned by Manager.Run.
 func FaultOf(err error) Fault {
 	if err == nil || IsItemError(err) {
@@ -215,7 +218,12 @@ func FaultOf(err error) Fault {
 				return FaultRejected
 			}
 			return FaultItem
-		case 401, 402, 403, 404: // 404: a retired model or a wrong address
+		case 403:
+			if reFlagged.MatchString(api.Message) {
+				return FaultItem
+			}
+			return FaultRejected
+		case 401, 402, 404: // 404: a retired model or a wrong address
 			return FaultRejected
 		}
 	}

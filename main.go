@@ -313,6 +313,7 @@ func main() {
 	}
 
 	trackerSvc := services.NewTrackerService(st)
+	trackerSvc.Profile = jobSvc.Profile
 	remindSvc := services.NewRemindService(st)
 	ap.Quiet, sourceSvc.Quiet = remindSvc.Quiet, remindSvc.Quiet
 	programsSvc := services.NewProgramsService(st, profFile.Load, fetcher)

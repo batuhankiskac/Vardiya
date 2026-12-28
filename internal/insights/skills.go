@@ -246,12 +246,13 @@ func spellKey(s string) string {
 	return b.String()
 }
 
-var noisePrefixes = []string{"experience with ", "knowledge of ", "proficiency in ", "familiarity with ", "strong ", "good ", "basic ", "advanced ", "solid ", "understanding of "}
+var noisePrefixes = []string{"experience with ", "knowledge of ", "proficiency in ", "familiarity with ", "strong ", "good ", "basic ", "advanced ", "solid ", "understanding of ",
+	"ileri duzey ", "ileri duzeyde ", "ileri seviye ", "ileri seviyede ", "orta duzey ", "orta duzeyde ", "orta seviye ", "orta seviyede ", "iyi derecede ", "iyi duzeyde ", "iyi seviyede "}
 
 // reNamed: here "basic", "advanced" and "good" are part of the name.
 var reNamed = regexp.MustCompile(`^(basic|advanced|good) (([a-z]+ ){0,2}life support|(manufacturing|clinical|laboratory|distribution|hygiene|agricultural|documentation|pharmacy) practices?|food hygiene)\b`)
 
-var noiseSuffixes = []string{" experience", " knowledge", " skills", " bilgisi", " tecrübesi", " deneyimi", " becerisi", " becerileri", " hakimiyeti"}
+var noiseSuffixes = []string{" experience", " knowledge", " skills", " bilgisi", " tecrubesi", " deneyimi", " becerisi", " becerileri", " hakimiyeti", " kullanimi"}
 
 // clean strips parenthesised remarks and filler words around a skill.
 func clean(raw string) string {
@@ -268,9 +269,17 @@ func clean(raw string) string {
 		}
 	}
 	s := strings.Join(strings.Fields(b.String()), " ")
-	// By runes: lower-casing "İ" changes its byte length.
-	rs, low := []rune(s), []rune(strings.ToLower(s))
-	for changed := true; changed && len(rs) == len(low); {
+	// Folded rune by rune: lower-casing "İ" as a string changes its length.
+	rs := []rune(s)
+	low := make([]rune, len(rs))
+	for i, r := range rs {
+		if low[i] = unicode.ToLower(r); unicode.IsLetter(r) {
+			if f := []rune(textnorm.Fold(string(r))); len(f) == 1 {
+				low[i] = f[0]
+			}
+		}
+	}
+	for changed := true; changed; {
 		changed = false
 		for _, p := range noisePrefixes {
 			if n := len([]rune(p)); len(low) > n && string(low[:n]) == p && !reNamed.MatchString(string(low)) {
@@ -521,6 +530,8 @@ func ProfileGroups(p *profile.Profile) [][]string {
 		for _, s := range g.Items {
 			if len(s.Aliases) > 0 || s.NameEN != "" || s.NameTR != "" {
 				out = append(out, append([]string{s.Name, s.NameEN, s.NameTR}, s.Aliases...))
+			} else if !strings.ContainsAny(s.Name, "/&,;") && !strings.Contains(s.Name, " ve ") && !strings.Contains(s.Name, " and ") {
+				out = append(out, []string{s.Name}) // known: "C/C++" names two skills
 			}
 		}
 	}
