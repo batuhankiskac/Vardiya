@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -37,7 +38,12 @@ type ClipService struct {
 	mu  sync.Mutex
 	srv *clip.Server
 	err error // why it does not listen although it is on
+	// retry is set while another program has the port: it may end.
+	retry *time.Timer
 }
+
+// clipRetry is how long to wait for a port another program has.
+const clipRetry = time.Minute
 
 // NewClipService binds the service.
 func NewClipService(st *store.Store, p *pipeline.Pipeline, keys llm.KeyStore) *ClipService {
@@ -77,6 +83,9 @@ func (s *ClipService) Status(ctx context.Context) (ClipStatus, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.retry != nil {
+		s.start()
+	}
 	st := ClipStatus{Enabled: on == "1", Running: s.srv != nil}
 	if st.Enabled && s.err != nil {
 		st.Error = s.err.Error()
@@ -138,6 +147,7 @@ func (s *ClipService) token() (string, error) {
 
 // start and stop run with mu held.
 func (s *ClipService) start() {
+	s.stop()
 	tok, err := s.token()
 	if err != nil {
 		s.err = err
@@ -146,6 +156,15 @@ func (s *ClipService) start() {
 	srv, _, err := clip.Start(s.port, tok, s.add)
 	if err != nil {
 		s.err = i18n.NewError("svc.clipPort", s.port, err)
+		var t *time.Timer
+		t = time.AfterFunc(clipRetry, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.retry == t { // not switched off or started meanwhile
+				s.start()
+			}
+		})
+		s.retry = t
 		return
 	}
 	s.srv, s.err = srv, nil
@@ -155,7 +174,10 @@ func (s *ClipService) stop() {
 	if s.srv != nil {
 		s.srv.Stop()
 	}
-	s.srv, s.err = nil, nil
+	if s.retry != nil {
+		s.retry.Stop()
+	}
+	s.srv, s.err, s.retry = nil, nil, nil
 }
 
 func (s *ClipService) add(ctx context.Context, p clip.Page) (clip.Added, error) {

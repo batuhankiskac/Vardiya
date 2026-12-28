@@ -42,6 +42,7 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
   }, [value]);
   const follow = (v: string) => setParts((p) => ([p.y, p.m, p.d].filter(Boolean).length % 3 ? p : parse(v)));
   const missed = useRef(false);
+  const lastOk = useRef(true);
   const waiting = useRef<string | null>(null);
   const sending = useRef(0);
   const timer = useRef(0);
@@ -54,9 +55,10 @@ function DateSelect({ value, onChange }: { value: string; onChange: (v: string) 
     if (v === null) return;
     sending.current++;
     void queue(() => onChange(v)).then((ok) => {
+      lastOk.current = ok; // of several saves the last one decides, though the wait of one before ends later
       const over = () => {
         if (--sending.current > 0 || waiting.current !== null) return;
-        if (!ok) setParts(parse(stored.current));
+        if (!lastOk.current) setParts(parse(stored.current));
         else if (missed.current) follow(stored.current);
         missed.current = false;
       };

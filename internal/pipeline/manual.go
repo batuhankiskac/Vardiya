@@ -299,14 +299,20 @@ func (p *Pipeline) usedAddress(ctx context.Context, pageURL string) (string, err
 	return pageURL, nil
 }
 
-// rePostingRef is the number of a posting as sites write it: "77", "R77", "2026-0077", "77/2026".
-var rePostingRef = regexp.MustCompile(`^[A-Za-z]{0,3}[-_/. ]?\d+(?:[-_/.]\d+)*[A-Za-z]?$`)
+// rePostingRef is the number of a posting as sites write it, in groups of digits and letters:
+// "77", "R77", "2026-0077", "PFLE-077", "77 (2026)".
+var rePostingRef = regexp.MustCompile(`^(?:[A-Za-z]{0,3}\d+[A-Za-z]?|[A-Za-z]+)(?:[-_/. ()]+(?:[A-Za-z]{0,3}\d+[A-Za-z]?|[A-Za-z]+))*\)?$`)
 
+// isPostingRef tells it from the token of a visit. In doubt it is a number: taken for a
+// token, a second posting would overwrite the first; the other way round there are two jobs.
 func isPostingRef(s string) bool {
 	if d, err := url.QueryUnescape(s); err == nil {
 		s = d
 	}
-	return rePostingRef.MatchString(s)
+	if strings.Trim(s, "0123456789") == "" {
+		return true
+	}
+	return len(s) <= 20 && strings.ContainsAny(s, "0123456789") && rePostingRef.MatchString(s)
 }
 
 // samePage reports two addresses of one page. Unlike pageKey, which goes with the title, it

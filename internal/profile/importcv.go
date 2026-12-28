@@ -364,7 +364,7 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 	}
 	haveLink := map[string]bool{}
 	for _, l := range cur.Basics.Links {
-		haveLink[strings.ToLower(l.URL)] = true
+		haveLink[linkKey(l.URL)] = true
 	}
 	for _, l := range res.Basics.Links {
 		if strings.TrimSpace(l.URL) == "" {
@@ -374,9 +374,10 @@ func buildProposal(cur *Profile, res cvResult, cvText string) ImportProposal {
 			prop.Dropped++
 			continue
 		}
-		if haveLink[strings.ToLower(l.URL)] {
+		if haveLink[linkKey(l.URL)] {
 			continue
 		}
+		haveLink[linkKey(l.URL)] = true
 		add(ImportChange{Section: "basics", Op: OpAdd, Title: i18n.L("profile.linkTitle", l.Label), Lines: []string{l.URL}, Quote: l.URL, Payload: payload(map[string]any{"link": l})})
 	}
 

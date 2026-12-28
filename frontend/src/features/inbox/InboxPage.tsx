@@ -94,6 +94,7 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
   const setState = useCallback(
     (id: number, asked: model.UserState | null) => {
       const before = pending.current.get(id);
+      const pressed = shownFilter.current;
       const { StateNew: fresh, StateSaved: saved } = model.UserState;
       const set = async () => {
         let want = asked;
@@ -125,6 +126,8 @@ export function InboxPage({ progress, pipeline, matching, active, onOpenProfile,
           const visibleStates = states?.length ? states : null;
           const stays = visibleStates ? visibleStates.includes(state) : state !== "hidden";
           jobs.patch(id, stays ? { userState: state } : null);
+          // The list of another filter was read before the state was stored: the job may belong in it.
+          if (stays && shownFilter.current !== pressed) jobs.reload();
           // The counts of the filters and of the saved views follow the list.
           jobs.recount();
           emitCommand("saved-searches-changed");

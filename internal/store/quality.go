@@ -445,6 +445,27 @@ func moveReminded(ctx context.Context, tx *sql.Tx, dupID, intoID int64) (string,
 	return string(b), err
 }
 
+// takeRemindedBack removes the marks a merge had brought the kept job: nobody was reminded of
+// that posting. One that another merged copy has as well becomes that one's.
+func takeRemindedBack(ctx context.Context, tx *sql.Tx, kept int64, reminded string) error {
+	var keys []string
+	_ = json.Unmarshal([]byte(reminded), &keys)
+	for _, k := range keys {
+		r, err := tx.ExecContext(ctx, `UPDATE job_merges SET reminded = json_insert(reminded, '$[#]', ?1) WHERE job_id = (SELECT m.job_id FROM job_merges m
+			WHERE m.into_id = ?2 AND EXISTS (SELECT 1 FROM notified WHERE key = 'remind:deadline:' || m.job_id || ':' || ?1) ORDER BY m.job_id LIMIT 1)`, k, kept)
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n > 0 {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM notified WHERE key = 'remind:deadline:' || ? || ':' || ?`, kept, k); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // moveStar gives the star of a merged copy to the job that stays visible. A
 // hidden one comes back: with the application it had, or else as saved.
 func moveStar(ctx context.Context, tx *sql.Tx, dupID, intoID int64, now string) error {
@@ -671,8 +692,7 @@ func (s *Store) UnmergeJob(ctx context.Context, id int64) error {
 	if err := fillSalary(ctx, tx, kept); err != nil {
 		return err
 	}
-	// The marks MergeJobs gave the other job: nobody was reminded of that posting.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM notified WHERE key IN (SELECT 'remind:deadline:' || ? || ':' || value FROM json_each(?))`, kept, reminded); err != nil {
+	if err := takeRemindedBack(ctx, tx, kept, reminded); err != nil {
 		return err
 	}
 	// The copy may have been the only posting that kept the other job open, and

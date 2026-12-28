@@ -74,8 +74,9 @@ export function Onboarding({ open, fetch, onClose }: Props) {
   );
 
   const close = async () => {
-    // The model's reading was paid for.
-    if (cvFound.current && !(await confirmAction(t("onboarding.closeUnsaved"), t("onboarding.closeWizard")))) return;
+    // The model's reading was paid for, and preferences left with "Skip" were given up.
+    const lost = readingCv ? "onboarding.closeReading" : cvFound.current ? "onboarding.closeUnsaved" : step <= 2 && Object.keys(prefsDraft.current).length > 0 ? "onboarding.closePrefs" : null;
+    if (lost && !(await confirmAction(t(lost), t("onboarding.closeWizard")))) return;
     finish(step === steps.length - 1);
   };
 

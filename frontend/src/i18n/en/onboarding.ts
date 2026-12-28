@@ -5,6 +5,8 @@ export default {
   title: "Vardiya setup",
   closeWizard: "Close the wizard",
   closeUnsaved: "What was read from your CV has not been accepted yet. Close the wizard and lose it?",
+  closeReading: "Your CV is still being read. Close the wizard and lose the result?",
+  closePrefs: "Your preferences have not been saved yet. Close the wizard and lose them?",
   back: "Back",
   skipStep: "Skip this step",
   start: "Start",

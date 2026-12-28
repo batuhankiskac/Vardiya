@@ -434,7 +434,7 @@ var (
 	reInvitesNow = regexp.MustCompile(` (?:(?:would|d)(?: \S+){0,2} (?:like|love)|want|wish|pleased|delighted|happy|excited|thrilled|glad)(?: \S+)? to (?:invite|extend` +
 		`|(?:meet|schedule|arrange|set up|organi[sz]e|book|hold|conduct|move|proceed|confirm)(?: \S+){0,5} (?:interview|call|meeting|conversation)|offer you (?:an?|the) (?:\S+ ){0,4}(?:interview|position|job|role|place)) ` +
 		`| (?:are|am|re|m) (?:\S+ )?inviting | are (?:\S+ )?invited | (?:we|i)(?: \S+)? invite you ` +
-		`| davet (?:ediyor|etmekte|ed(?:er|ece[gk])iz )| davetlisiniz | (?:gorusme|mulakat)(?:niz|iniz|miz|imiz) (?:\S+ ){0,8}(?:yapilacak|gerceklesecek|gerceklestirilecek|olacak)\S* | davet etmekten \S+ duy(?:ar|uyor)| (?:sizi|mulakat\S*|gorusme\S*) (?:\S+ )?(?:bekliyoruz|bekleriz|beklemekteyiz)` +
+		`| davet (?:ediyor|etmekte|ed(?:er|ece[gk])iz )| davetlisiniz | davet etmekten \S+ duy(?:ar|uyor)| (?:sizi|mulakat\S*|gorusme\S*) (?:\S+ )?(?:bekliyoruz|bekleriz|beklemekteyiz)` +
 		`| (?:davet etmek|yapmak|planlamak|gerceklestirmek|gorusmek|tanismak|duzenlemek|ayarlamak|sunmak|teklif etmek) (?:istiyoruz|isteriz|arzu ed)` +
 		`| (?:mulakat|gorusme)\S* (?:\S+ )?(?:planliyoruz|duzenliyoruz)| teklif(?:\S* \S+)? (?:ediyoruz|sunuyoruz|ederiz|sunariz)`)
 )
@@ -447,11 +447,12 @@ var (
 	// reAcceptedAnd is "davetimizi kabul ettiğiniz (ve) ... için ...", which goes on with
 	// thanks or with what to do next: the words before "için" and those after it.
 	reAcceptedAnd = regexp.MustCompile(` (davet\S* (?:kabul ettiginiz|olumlu \S+ (?:verdiginiz|yaptiginiz))) (?:ve )?((?:\S+ ){1,8}?)icin (.*)$`)
-	reToDo        = regexp.MustCompile(`m[ae]k $|\b(?:takdirde|halinde|durumda|durumunda) `)
-	reThanks      = regexp.MustCompile(`\b(?:tesekkur|mutesekkir|minnettar|memnun|mutlu|sukran|sag ?ol)`)
-	// "görüşmek için zaman ayırdığınız için teşekkür ederiz"
-	reThanksForIt = regexp.MustCompile(`[dt][iu]g[iu]n[iu]z (?:\S+ ){0,3}icin (?:\S+ )*(?:tesekkur|mutesekkir|minnettar|memnun|mutlu|sukran|sag ?ol)`)
-	reInAdvance   = regexp.MustCompile(` simdiden (?:\S+ ){0,3}tesekkur`)
+	reThanks      = regexp.MustCompile(`\b(?:tesekkur|mutesekkir|minnettar|memnun(?:uz| ol)|mutlu(?:yuz| ol)|sukran|sag ?ol)`)
+	// Thanks in advance, or for what is still to come: "bağlantıya tıklarsanız memnun oluruz".
+	reInAdvance = regexp.MustCompile(` simdiden (?:\S+ ){0,3}tesekkur| \S+s[ae]niz (?:\S+ ){0,3}(?:tesekkur|minnettar|memnun|mutlu)`)
+	// "görüşmeniz 5 Ocak'ta yapılacaktır", and what is about an interview of before.
+	reAppointment = regexp.MustCompile(` (?:gorusme|mulakat)(?:niz|iniz|miz|imiz) ((?:\S+ ){0,8}?)(?:yapilacak|gerceklesecek|gerceklestirilecek|olacak)(?:tir)? `)
+	reAboutIt     = regexp.MustCompile(`\b(?:hakkinda|ilgili|sonra|sonuc|degerlendir|bilgi|karar|belli)`)
 )
 
 // thanksOrTask cuts reAcceptedAnd out of a sentence, but for the thanks.
@@ -460,15 +461,17 @@ func thanksOrTask(n string) string {
 	if m == nil || strings.HasPrefix(n[m[4]:], "icin ") {
 		return n
 	}
-	what, rest := n[m[4]:m[5]], n[m[6]:m[7]]
-	thanks := reThanks
-	if reToDo.MatchString(what) {
-		thanks = reThanksForIt
-	}
-	if thanks.MatchString(rest) && !reInAdvance.MatchString(" "+rest) {
+	rest := n[m[6]:m[7]]
+	if reThanks.MatchString(rest) && !reInAdvance.MatchString(" "+rest) {
 		return n[:m[3]] + " icin " + rest
 	}
 	return n[:m[2]] + "| " + rest
+}
+
+// appointmentAhead reports an interview that is still to be held.
+func appointmentAhead(n string) bool {
+	m := reAppointment.FindStringSubmatch(n)
+	return m != nil && !reAboutIt.MatchString(m[1])
 }
 
 // invitesToday tells an invitation of this mail from one it looks back at, for a sentence
@@ -477,7 +480,7 @@ func thanksOrTask(n string) string {
 // "after our call last week we would like to invite you".
 func invitesToday(sentence string) bool {
 	n := reAsks.ReplaceAllString(thanksOrTask(normWords(sentence)), " | ")
-	return !reLooksBack.MatchString(n) || reInvitesNow.MatchString(reLooksBack.ReplaceAllString(n, " | "))
+	return !reLooksBack.MatchString(n) || appointmentAhead(n) || reInvitesNow.MatchString(reLooksBack.ReplaceAllString(n, " | "))
 }
 
 // reTurns begins the second half of a sentence that reBut parted.

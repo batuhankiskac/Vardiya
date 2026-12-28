@@ -2,11 +2,23 @@ package profile
 
 import (
 	"encoding/json"
+	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/batuhankiskac/vardiya/internal/textnorm"
 )
+
+// linkKey is what two spellings of one address share: a CV prints it without "https://www."
+// and the last slash, and with its letters readable (see apply.contactLine).
+func linkKey(u string) string {
+	if d, err := url.PathUnescape(u); err == nil {
+		u = d
+	}
+	u = strings.ToLower(strings.TrimSpace(u))
+	u = strings.TrimPrefix(strings.TrimPrefix(u, "https://"), "http://")
+	return strings.TrimSuffix(strings.TrimPrefix(u, "www."), "/")
+}
 
 // StillFits leaves out the accepted changes the profile has outgrown since they were
 // proposed: a review may stay open while the user types. What the user wrote
@@ -44,7 +56,7 @@ func outgrown(p *Profile, c ImportChange) bool {
 			return false
 		}
 		if v.Link != nil {
-			return slices.ContainsFunc(p.Basics.Links, func(l Link) bool { return strings.EqualFold(l.URL, v.Link.URL) })
+			return slices.ContainsFunc(p.Basics.Links, func(l Link) bool { return linkKey(l.URL) == linkKey(v.Link.URL) })
 		}
 		b := p.Basics
 		now, known := map[string]string{"name": b.Name, "email": b.Email, "phone": b.Phone, "city": b.City, "summary": b.Summary, "military_status": b.MilitaryStatus}[v.Field]

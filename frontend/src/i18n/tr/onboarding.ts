@@ -3,6 +3,8 @@ export default {
   title: "Vardiya kurulumu",
   closeWizard: "Sihirbazı kapat",
   closeUnsaved: "CV'nden okunan bilgileri henüz kabul etmedin. Sihirbaz kapatılsın ve bu bilgiler silinsin mi?",
+  closeReading: "CV'n hâlâ okunuyor. Sihirbaz kapatılsın ve sonuç silinsin mi?",
+  closePrefs: "Tercihlerini henüz kaydetmedin. Sihirbaz kapatılsın ve seçimlerin silinsin mi?",
   back: "Geri",
   skipStep: "Bu adımı atla",
   start: "Başla",

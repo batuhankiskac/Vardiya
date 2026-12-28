@@ -1160,6 +1160,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 83 | review of the round-82 diff; backup under load, inbox fields, package of a merged job, CV import and variants, reminders | 11 | 11 | 0 | 0 (4 medium, 2 low-medium, 5 low) | 2 reviewers |
 | 84 | review of the round-83 diff; restore, inbox extraction, switches, salary texts, profile dialogs | 13 | 13 | 0 | 0 (2 high, 4 medium, 7 low) | 2 reviewers |
 | 85 | review of the round-84 diff; restore during a fetch, merges, YAML files, CV contact line | 9 | 9 | 0 | 0 (3 high, 4 medium, 1 medium-low, 1 low) | 2 reviewers |
+| 86 | review of the round-85 diff; CV import, setup wizard, extension link, text exports | 12 | 12 | 0 | 0 (6 medium, 4 low-medium, 2 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1241,6 +1242,21 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 86, fixed (tests: `zz_bughunt_r86a_test.go`, `zz_bughunt_r86b_test.go`, `zz_bughunt_r86c_test.go`, `round86a.spec.ts`, `round86b.spec.ts`):
+- R86A-1 a feed fetched after the employer's board no longer writes its amounts beside the employer's pay text (`takeSalary`).
+- R86A-2 (from R85B-1) a pay taken from a merged copy stays marked so when a feed is fetched.
+- R86A-3 (from R85A-2) "görüşmeniz ... yapılacaktı" and what is said about an interview are no invitation of now (`appointmentAhead`). The rule for "kabul ettiğiniz ve ... için" is simpler: a word of thanks after it is thanks, unless in advance or under a condition ("tıklarsanız memnun oluruz").
+- R86A-4 (from R85A-3) "PFLE-077", "KH-PFL-077" and "77 (2026)" in "refid" are numbers of postings: up to 20 characters in groups of digits and letters. DECISION: in doubt two jobs, never one that overwrites the other.
+- R86A-5 (from R85B-1) a kept job whose own pay is gone takes that of its merged copy.
+- R86A-6 (from R85A-4) a job starred just before the list of the saved ones is opened appears in it.
+- R86A-7 a reminder mark two merged copies have stays when one of them leaves.
+- R86B-1 the CV import knows a link of the profile in any spelling (`linkKey`).
+- R86B-2, -3 closing the wizard asks while the CV is read, and when preferences are not saved.
+- R86B-4 the extension link tries a busy port again: each minute, and when the settings are opened.
+- R86-8 (from R84-8, found by an older test that failed now and then) of several quick deadline choices the refused last one stayed on the screen.
+- Run without a finding: plain-text CV against the PDF, the extension with pages of 1 to 20 MB, table sorting with two rows, interview dialog, endings and comments of YAML files, contact line with right-to-left names.
+- Not tested: autopilot during sleep or with a failing provider, a provider changed during calls, a key missing in a real keychain, one section rewritten while its job is merged or hidden, the same page sent twice by the extension, tracker with many rows, contacts, damaged DOCX files, merges made before migration 1340, macOS and Windows.
 
 Round 85, fixed (tests: `zz_bughunt_r85a_test.go`, `zz_bughunt_r85b_test.go`, `zz_bughunt_r85c_test.go`, `round85a.spec.ts`, `round85b.spec.ts`):
 - R85A-1 (from R84A-2) "kabul ettiğiniz ve görüşmek için zaman ayırdığınız için teşekkür" is thanks; so is a list with commas.

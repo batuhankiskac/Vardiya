@@ -274,6 +274,9 @@ func followRetitle(ctx context.Context, tx *sql.Tx, j *model.Job, listed map[str
 		if err := clearSalary(ctx, tx, id); err != nil {
 			return err
 		}
+		if err := fillSalary(ctx, tx, id); err != nil {
+			return err
+		}
 	}
 	// What the user corrected by hand stays.
 	var reqs string
@@ -456,12 +459,15 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	}
 	src := parseFieldSrc(cur.src)
 	if j.Source.IsFeed() {
-		named := j.DeadlineAt
+		named := *j
 		if err := keepEmployerPosting(ctx, tx, id, j); err != nil {
 			return 0, false, err
 		}
 		if src["deadline"] == SrcCopy {
-			j.DeadlineAt = named // that of the copy is not the employer's
+			j.DeadlineAt = named.DeadlineAt // that of the copy is not the employer's
+		}
+		if src["salary_text"] == SrcCopy {
+			takeSalary(j, &named)
 		}
 	}
 	gone, err := dropUnquoted(ctx, tx, id, j, src, seenAt)
@@ -550,6 +556,9 @@ func upsertJob(ctx context.Context, tx *sql.Tx, j *model.Job, seenAt string) (id
 	if err == nil && j.SalaryText != "" {
 		// A board that drops its pay text keeps what we knew (see the CASE above).
 		err = writeSalaryFields(ctx, tx, id, j.SalaryMin, j.SalaryMax, j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet)
+	}
+	if err == nil && gone["salary_text"] {
+		err = fillSalary(ctx, tx, id) // a merged copy may still name one
 	}
 	if err != nil {
 		return id, false, err
@@ -752,9 +761,11 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 	var c model.Job
 	var source string
 	if err := tx.QueryRowContext(ctx, `SELECT source, source_id, url, apply_url, title, company, department, location_text, city, country,
-		remote, employment_type, description_html, description_text, salary_text, deadline_at, posted_at FROM jobs WHERE id = ?`, id).Scan(
+		remote, employment_type, description_html, description_text, salary_text, deadline_at, posted_at,
+		salary_min, salary_max, salary_currency, salary_period, salary_net FROM jobs WHERE id = ?`, id).Scan(
 		&source, &c.SourceID, &c.URL, &c.ApplyURL, &c.Title, &c.Company, &c.Department, &c.LocationText, &c.City, &c.Country,
-		&c.Remote, &c.EmploymentType, &c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt); err != nil {
+		&c.Remote, &c.EmploymentType, &c.DescriptionHTML, &c.DescriptionText, &c.SalaryText, &c.DeadlineAt, &c.PostedAt,
+		&c.SalaryMin, &c.SalaryMax, &c.SalaryCurrency, &c.SalaryPeriod, &c.SalaryNet); err != nil {
 		return err
 	}
 	if model.ATS(source).IsFeed() {
@@ -768,11 +779,14 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 		to   *string
 		from string
 	}{{&j.Department, c.Department}, {&j.LocationText, c.LocationText}, {&j.City, c.City}, {&j.Country, c.Country},
-		{&j.DescriptionHTML, c.DescriptionHTML}, {&j.DescriptionText, c.DescriptionText}, {&j.SalaryText, c.SalaryText},
+		{&j.DescriptionHTML, c.DescriptionHTML}, {&j.DescriptionText, c.DescriptionText},
 		{&j.DeadlineAt, c.DeadlineAt}, {&j.PostedAt, c.PostedAt}} {
 		if f.from != "" {
 			*f.to = f.from
 		}
+	}
+	if c.SalaryText != "" {
+		takeSalary(j, &c)
 	}
 	// The value is not the feed's any more, and neither is its rank.
 	if c.Remote != "" && c.Remote != model.RemoteUnknown {
@@ -784,6 +798,12 @@ func keepEmployerPosting(ctx context.Context, tx *sql.Tx, id int64, j *model.Job
 		delete(j.FieldSrc, "employment_type")
 	}
 	return nil
+}
+
+// takeSalary gives j the pay of from: the text and the amounts read from it.
+func takeSalary(j, from *model.Job) {
+	j.SalaryText, j.SalaryMin, j.SalaryMax = from.SalaryText, from.SalaryMin, from.SalaryMax
+	j.SalaryCurrency, j.SalaryPeriod, j.SalaryNet = from.SalaryCurrency, from.SalaryPeriod, from.SalaryNet
 }
 
 func indexJob(ctx context.Context, tx *sql.Tx, id int64, j *model.Job) error {
