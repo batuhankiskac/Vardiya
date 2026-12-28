@@ -118,7 +118,7 @@ func TestR52TranslatedNamesInTheOtherCV(t *testing.T) {
 	if err := e.Delete(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.GenerateLocal(ctx, id, "tr"); err != nil {
+	if _, err := e.GenerateLocal(ctx, id, "tr", ""); err != nil {
 		t.Fatal(err)
 	}
 	r.answers["apply_rephrase"] = `{"bullets":[{"fact_id":"exp.atolye.b1","text":"` + en + `"},{"fact_id":"exp.atolye.b2","text":"Ran the tests in CI."},{"fact_id":"proj.webserv.b1","text":"Wrote an HTTP/1.1 server in C++98."}]}`

@@ -85,7 +85,7 @@ func TestR69AReadabilityOfAKnownSkill(t *testing.T) {
 			if err := e.Store.ApplyExtraction(ctx, jobID, store.Patch{Summary: "s", SkillsRequired: []string{c.skill}}, "2026-12-16T11:00:00Z"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := e.GenerateLocal(ctx, jobID, c.lang); err != nil {
+			if _, err := e.GenerateLocal(ctx, jobID, c.lang, ""); err != nil {
 				t.Fatal(err)
 			}
 			rep, err := e.CheckATS(ctx, jobID)

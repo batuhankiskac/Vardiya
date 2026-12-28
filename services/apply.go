@@ -162,8 +162,8 @@ func (s *ApplyService) Generate(ctx context.Context, jobID int64, lang, note str
 
 // GenerateLocal builds (or rebuilds) the package without a provider: nothing
 // leaves this computer and nothing is rewritten.
-func (s *ApplyService) GenerateLocal(ctx context.Context, jobID int64, lang string) (*apply.View, error) {
-	return s.eng.GenerateLocal(ctx, jobID, lang)
+func (s *ApplyService) GenerateLocal(ctx context.Context, jobID int64, lang, note string) (*apply.View, error) {
+	return s.eng.GenerateLocal(ctx, jobID, lang, note)
 }
 
 // Regenerate rebuilds one section: "cv", "letter" or "answers".
@@ -184,6 +184,11 @@ func (s *ApplyService) SetItem(ctx context.Context, jobID int64, id string, on b
 // SaveLetter stores the cover letter text.
 func (s *ApplyService) SaveLetter(ctx context.Context, jobID int64, text string) (*apply.View, error) {
 	return s.eng.SaveLetter(ctx, jobID, text)
+}
+
+// SaveNote stores the motivation note for the next letter.
+func (s *ApplyService) SaveNote(ctx context.Context, jobID int64, note string) (*apply.View, error) {
+	return s.eng.SaveNote(ctx, jobID, note)
 }
 
 // SaveAnswers stores edited form answers.

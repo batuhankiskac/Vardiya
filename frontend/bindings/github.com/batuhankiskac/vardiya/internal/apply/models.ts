@@ -226,9 +226,14 @@ export interface Letter {
     "edited": boolean;
 
     /**
-     * the user's motivation note it was written from
+     * the user's motivation note
      */
     "note": string;
+
+    /**
+     * WrittenFrom is the note the text was written from, when the user changed it since.
+     */
+    "writtenFrom"?: string;
 
     /**
      * ProfileVersion is the profile it was written from; "" = that of the package.

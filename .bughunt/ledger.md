@@ -1151,6 +1151,7 @@ The fifth hunt ended after round 40 at the request of the owner, NOT by the stop
 | 74 | review of the round-73 diff; autopilot in the UI, upgrades, hand-edited files, parsing | 15 | 15 | 0 | 0 (4 high, 7 medium, 4 low) | 2 reviewers |
 | 75 | review of the round-74 diff; autopilot over changes, plans, interviews, board, extension | 12 | 12 | 0 | 0 (9 medium, 3 low) | 2 reviewers |
 | 76 | review of the round-75 diff; app killed, second start, first run, provider changes, extension | 11 | 11 | 0 | 0 (3 high, 6 medium, 2 low) | 2 reviewers |
+| 77 | review of the round-76 diff; kills, refused providers, merge and undo, long lists, packages | 10 | 10 | 0 | 0 (2 high, 3 medium, 5 low) | 2 reviewers |
 
 Round 41, fixed (tests: `zz_bughunt_r41_test.go` in match, apply, typst, pipeline, webfetch, clip; `match/skills_test.go`; `e2e/regressions.spec.ts`, `e2e/extension.spec.ts`):
 - MF-1 everyday words counted as skills ("excellent" = Excel, "sales" = Salesforce). Class: `stem` is a prefilter tool, never proof that a text names something. `match/skills.go` compares words up to their endings; names that are also words use the shared rules, now in `grounding/names.go`.
@@ -1232,6 +1233,16 @@ Round 50, fixed (tests: `zz_bughunt_r50*_test.go`, `frontend/e2e/round50.spec.ts
 - Sources: typed keywords lost on Escape; a late answer closed the reopened "add company" dialog and a test counted for another board; an older list undid a switch.
 - Pattern: `useEffect(() => el.scrollTo())` returns a promise in new browsers, which React calls as a cleanup: write `void`.
 - Open, low: text typed in the profile while a save is running is replaced by the answer (needs 0.5 s or more of delay).
+
+Round 77, fixed (tests: `zz_bughunt_r77a_test.go`, `zz_bughunt_r77b_test.go`, `round77b.spec.ts`):
+- R77A-1/2/3 (from R75A-2/3, R76A-1) `invitesToday` turned round. DECISION, replaces that of R75A-2/3: a sentence read as an invitation is one of today unless `reLooksBack` finds a word of the past; then only a present form that really invites wins. An unusual way to speak of the past beside the refusal of a similar title may show an interview.
+- R77A-4 (from R76A-5) `FollowingWindow`: the stated window after one without a last day has its notice and stands in the calendar.
+- R77A-5 (from R75A-1) "%30'u yemek + yol" is a share; meals and travel are the amount only after "kadar/tutarında".
+- R77B-1 a refused key or an empty balance ends the batch of readings (`dropWaiting`); the rest goes back to its status. The autopilot's items stay, it has its own budget.
+- R77B-2 "Match" takes the jobs never looked at first (`MatchTargets`). Not done: the question does not name the rest of a list over 2,000.
+- R77B-3/4 the motivation note is kept by "Prepare without AI" and saves itself in the letter tab (`SaveNote`); `WrittenFrom` keeps the ground of the letter's text.
+- R77B-5 interview questions made after a merge keep the star when it is undone.
+- Not tested: anything behind a native dialog, a provider replaced in Settings during a run, SIGKILL during a backup, a next step deleted or done, IMAP, macOS and Windows.
 
 Round 76, fixed (tests: `zz_bughunt_r76a_test.go`, `internal/instance`, `round76a.spec.ts`, `round76b.spec.ts`):
 - R76A-1/2/3 (from R75A-2/3) `invitesToday` has three steps: a present form ("would like to arrange", "davetlisiniz", "bekliyoruz") counts now whatever else the sentence names; "have been invited"/"davet edildiniz" only without a word of the past; the rest looks back. Past forms are taken out first ("were happy to invite", "istemiştik").

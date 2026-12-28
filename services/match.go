@@ -85,11 +85,12 @@ func (s *MatchService) Start(_ context.Context, ids []int64, selected, force boo
 	return s.engine.Start(context.Background(), match.RunRequest{IDs: ids, Selected: selected, Force: force})
 }
 
-// StartFiltered matches every job of the inbox filter (max contract.MaxJobBatch)
+// StartFiltered matches every job of the inbox filter (max contract.MaxJobBatch,
+// those never looked at first)
 // and returns how many jobs it will look at.
 func (s *MatchService) StartFiltered(ctx context.Context, filter model.JobFilter, force bool) (int, error) {
 	filter = expandLegacyRoles(filter)
-	ids, err := s.store.JobIDs(ctx, filter, contract.MaxJobBatch)
+	ids, err := s.store.MatchTargets(ctx, filter, contract.MaxJobBatch)
 	if err != nil {
 		return 0, err
 	}

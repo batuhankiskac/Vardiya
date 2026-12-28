@@ -47,7 +47,7 @@ func TestPackageWithoutProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Building the CV again keeps the letter the user wrote.
-	if v, err = e.GenerateLocal(ctx, jobID, v.Lang); err != nil || v.Letter.Text != "Kendi ön yazım." {
+	if v, err = e.GenerateLocal(ctx, jobID, v.Lang, ""); err != nil || v.Letter.Text != "Kendi ön yazım." {
 		t.Fatalf("letter = %q, %v", v.Letter.Text, err)
 	}
 	if v, err = e.Regenerate(ctx, jobID, "cv", "", nil); err != nil || len(v.BulletViews) == 0 {
@@ -59,7 +59,7 @@ func TestPackageWithoutProvider(t *testing.T) {
 func TestGenerateLocalIgnoresProvider(t *testing.T) {
 	r := okRunner()
 	e, jobID := newEngine(t, r)
-	if _, err := e.GenerateLocal(context.Background(), jobID, "tr"); err != nil {
+	if _, err := e.GenerateLocal(context.Background(), jobID, "tr", ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(r.calls) != 0 {

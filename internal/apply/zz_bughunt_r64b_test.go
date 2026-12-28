@@ -131,7 +131,7 @@ func TestR64BKeptLetterIsTold(t *testing.T) {
 			var v *View
 			var err error
 			if c.local {
-				v, err = e.GenerateLocal(ctx, id, "en")
+				v, err = e.GenerateLocal(ctx, id, "en", "")
 			} else {
 				v, err = e.Generate(ctx, id, "en", "", nil)
 			}

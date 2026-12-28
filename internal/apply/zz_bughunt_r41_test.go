@@ -50,7 +50,7 @@ func TestBughuntR41AnswersWithoutProvider(t *testing.T) {
 	p, _ := e.Profile()
 	p.Preferences.EarliestStart, p.Preferences.NoticePeriod = "", ""
 	p.Answers = nil
-	v, err := e.GenerateLocal(ctx, jobID, "en")
+	v, err := e.GenerateLocal(ctx, jobID, "en", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestBughuntR41AnswersWithoutProvider(t *testing.T) {
 	} else if get(v2) == "" {
 		t.Error("still empty after regenerate")
 	}
-	v3, err := e.GenerateLocal(ctx, jobID, "en")
+	v3, err := e.GenerateLocal(ctx, jobID, "en", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestBughuntR41AnswersWithoutProvider(t *testing.T) {
 func TestBughuntR41OwnLetterFlagged(t *testing.T) {
 	ctx := context.Background()
 	e, jobID := newEngine(t, noRoute{t})
-	if _, err := e.GenerateLocal(ctx, jobID, "en"); err != nil {
+	if _, err := e.GenerateLocal(ctx, jobID, "en", ""); err != nil {
 		t.Fatal(err)
 	}
 	v, err := e.SaveLetter(ctx, jobID, "Dear Hiring Team,\n\nI would like to apply for this role and look forward to hearing from you.\n\nKind regards,\nAyşe Örnek")

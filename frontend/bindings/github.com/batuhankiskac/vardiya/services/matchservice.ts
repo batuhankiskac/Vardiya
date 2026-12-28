@@ -73,7 +73,8 @@ export function Start(ids: number[] | null, selected: boolean, force: boolean): 
 }
 
 /**
- * StartFiltered matches every job of the inbox filter (max contract.MaxJobBatch)
+ * StartFiltered matches every job of the inbox filter (max contract.MaxJobBatch,
+ * those never looked at first)
  * and returns how many jobs it will look at.
  */
 export function StartFiltered(filter: model$0.JobFilter, force: boolean): $CancellablePromise<number> {

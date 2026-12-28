@@ -101,7 +101,7 @@ func TestR65APayAfterAKeptPackage(t *testing.T) {
 			var v *View
 			var err error
 			if c.local {
-				v, err = e.GenerateLocal(ctx, id, "en")
+				v, err = e.GenerateLocal(ctx, id, "en", "")
 			} else {
 				r.fail["apply_answers"] = true
 				v = gen()

@@ -40,7 +40,7 @@ func TestR58CStaleAnswersAfterCV(t *testing.T) {
 			p, _ := e.Profile()
 			p.Preferences.CareerStage = profile.StageExperienced
 			p.Preferences.SalaryExpectation, p.Preferences.NoticePeriod = "50.000 TL", "2 hafta"
-			v, err := e.GenerateLocal(ctx, id, "tr")
+			v, err := e.GenerateLocal(ctx, id, "tr", "")
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -190,7 +190,7 @@ export function PackageScreen({ jobId, active, onBack, onOpenProfile, onOpenSett
   };
 
   const generateLocal = () => {
-    if (!generating.has(jobId)) track(ApplyService.GenerateLocal(jobId, lang), "all");
+    if (!generating.has(jobId)) track(ApplyService.GenerateLocal(jobId, lang, note), "all");
   };
 
   /** One model call per job at a time: a second would unlock the section the first still writes. */

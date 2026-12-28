@@ -59,8 +59,8 @@ export function Generate(jobID: number, lang: string, note: string): $Cancellabl
  * GenerateLocal builds (or rebuilds) the package without a provider: nothing
  * leaves this computer and nothing is rewritten.
  */
-export function GenerateLocal(jobID: number, lang: string): $CancellablePromise<apply$0.View | null> {
-    return $Call.ByID(2639103016, jobID, lang);
+export function GenerateLocal(jobID: number, lang: string, note: string): $CancellablePromise<apply$0.View | null> {
+    return $Call.ByID(2639103016, jobID, lang, note);
 }
 
 /**
@@ -142,6 +142,13 @@ export function SaveCV(jobID: number, edits: apply$0.BulletEdit[] | null): $Canc
  */
 export function SaveLetter(jobID: number, text: string): $CancellablePromise<apply$0.View | null> {
     return $Call.ByID(1320388235, jobID, text);
+}
+
+/**
+ * SaveNote stores the motivation note for the next letter.
+ */
+export function SaveNote(jobID: number, note: string): $CancellablePromise<apply$0.View | null> {
+    return $Call.ByID(1146890559, jobID, note);
 }
 
 /**

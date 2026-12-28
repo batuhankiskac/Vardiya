@@ -411,17 +411,22 @@ func moveStar(ctx context.Context, tx *sql.Tx, dupID, intoID int64, now string) 
 
 // workMark is a mark of what the user wrote at a job, "" when that is nothing.
 func workMark(ctx context.Context, tx *sql.Tx, id int64) (string, error) {
-	var notes, tracking string
+	var notes, tracking, prep string
 	var apps int
 	if err := tx.QueryRowContext(ctx, `SELECT TRIM(COALESCE(notes, '')), COALESCE((SELECT CASE WHEN t.next_action || t.next_action_at || t.contact || t.deadline_at <> ''
 		THEN json_array(t.next_action, t.next_action_at, t.contact, t.deadline_at) END FROM job_tracking t WHERE t.job_id = jobs.id), ''),
-		(SELECT COUNT(*) FROM applications a WHERE a.job_id = jobs.id) FROM jobs WHERE id = ?`, id).Scan(&notes, &tracking, &apps); err != nil {
+		(SELECT COUNT(*) FROM applications a WHERE a.job_id = jobs.id),
+		COALESCE((SELECT updated_at FROM interview_prep p WHERE p.job_id = jobs.id), '') FROM jobs WHERE id = ?`, id).Scan(&notes, &tracking, &apps, &prep); err != nil {
 		return "", err
 	}
-	if notes == "" && tracking == "" && apps == 0 {
+	if notes == "" && tracking == "" && apps == 0 && prep == "" {
 		return "", nil
 	}
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%q %s %d", notes, tracking, apps)))), nil
+	mark := fmt.Sprintf("%q %s %d", notes, tracking, apps)
+	if prep != "" { // else as before: marks are stored
+		mark += " " + prep
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(mark))), nil
 }
 
 // takeStarBack undoes moveStar, unless the user has done something with the job

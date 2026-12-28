@@ -176,6 +176,9 @@ func (p *Pipeline) process(ctx context.Context, it store.QueueItem) {
 			if json.Unmarshal([]byte(it.Payload), &pl) == nil {
 				if code := providerFault(err); code != 0 {
 					p.settle(ctx, func() error { return p.Store.SetExtractionProviderFailed(bg, pl.JobID, err.Error(), code) })
+					if code == store.ProviderRejected {
+						p.dropWaiting(bg)
+					}
 				} else {
 					p.settle(ctx, func() error { return p.Store.SetExtractionStatus(bg, pl.JobID, model.ExtractionFailed, err.Error()) })
 				}
@@ -389,6 +392,24 @@ func (p *Pipeline) Cancel(ctx context.Context) error {
 	_, err = p.Store.ReleaseQueuedJobs(ctx)
 	p.publish(ctx)
 	return err
+}
+
+// dropWaiting ends the batch after the provider refused a call: a refused key or an empty
+// balance is the same for the rest, which goes back to the status it had. The autopilot
+// has a budget and pauses of its own.
+func (p *Pipeline) dropWaiting(ctx context.Context) {
+	p.queueing.Lock()
+	defer p.queueing.Unlock()
+	p.mu.Lock()
+	p.stops++ // the list may still be on its way into the queue
+	p.mu.Unlock()
+	err := p.Store.DropWaiting(ctx, store.KindExtract, store.PriorityAutopilot)
+	if err == nil {
+		_, err = p.Store.ReleaseQueuedJobs(ctx)
+	}
+	if err != nil {
+		slog.Error("pipeline stop after a refusal", "err", err)
+	}
 }
 
 // EnqueueFiltered queues extraction for every job matching f (max limit).

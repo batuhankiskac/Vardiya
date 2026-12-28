@@ -171,6 +171,13 @@ func (s *Store) JobIDs(ctx context.Context, f model.JobFilter, limit int) ([]int
 	return s.jobIDs(ctx, q, args...)
 }
 
+// MatchTargets is JobIDs with the jobs that were never looked at first: a list longer than
+// one run is done after some.
+func (s *Store) MatchTargets(ctx context.Context, f model.JobFilter, limit int) ([]int64, error) {
+	where, args := buildWhere(s.withHome(f), dimNone)
+	return s.jobIDs(ctx, `SELECT j.id FROM jobs j WHERE `+where+` ORDER BY j.match_status <> '', `+orderBy(f.Sort)+fmt.Sprintf(` LIMIT %d`, limit), args...)
+}
+
 func (s *Store) jobIDs(ctx context.Context, q string, args ...any) ([]int64, error) {
 	rows, err := s.db.QueryContext(ctx, q, args...)
 	if err != nil {

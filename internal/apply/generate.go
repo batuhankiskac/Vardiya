@@ -672,7 +672,7 @@ func (g *Generator) Letter(ctx context.Context, p *profile.Profile, j model.Job,
 func LetterFlags(p *profile.Profile, j model.Job, l Letter) []Flag {
 	lx := NewLexicon(p)
 	c := letterCorpus(p, l.FactIDs, j)
-	c.Source = append(c.Source, l.Note) // the user's own words
+	c.Source = append(c.Source, l.Note, l.WrittenFrom) // the user's own words
 	fl := Check(lx, l.Text, c)
 	if n := WordCount(l.Text); n > MaxLetterWords {
 		fl = append(fl, Flag{FlagLength, SevError, fmt.Sprint(n), i18n.L("apply.wordsTheLimitIs", n, MaxLetterWords)})

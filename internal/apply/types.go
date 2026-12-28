@@ -63,9 +63,19 @@ type Letter struct {
 	Text    string   `json:"text"`
 	FactIDs []string `json:"factIds"`
 	Edited  bool     `json:"edited"`
-	Note    string   `json:"note"` // the user's motivation note it was written from
+	Note    string   `json:"note"` // the user's motivation note
+	// WrittenFrom is the note the text was written from, when the user changed it since.
+	WrittenFrom string `json:"writtenFrom,omitempty"`
 	// ProfileVersion is the profile it was written from; "" = that of the package.
 	ProfileVersion string `json:"profileVersion"`
+}
+
+// setNote changes the note. The text still rests on the one before.
+func (l *Letter) setNote(note string) {
+	if l.WrittenFrom == "" && note != l.Note {
+		l.WrittenFrom = l.Note
+	}
+	l.Note = note
 }
 
 // Answer sources.

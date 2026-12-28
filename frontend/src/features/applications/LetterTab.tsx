@@ -29,7 +29,7 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy, noProvider,
   const [text, setText] = useState(view.letter?.text ?? "");
   const [note, setNote] = useState(view.letter?.note ?? "");
   // Regeneration remounts this tab (key), so the initial state is enough; saves keep the draft.
-  const { saving, error } = useDebouncedSave<apply.View, string>({
+  const letter = useDebouncedSave<apply.View, string>({
     value: text,
     snapshot: text,
     save: (t2) => ApplyService.SaveLetter(jobId, t2),
@@ -39,6 +39,19 @@ export function LetterTab({ jobId, view, onView, onRegenerate, busy, noProvider,
     onSaved: onView,
     deps: [jobId],
   });
+
+  const noted = useDebouncedSave<apply.View, string>({
+    value: note,
+    snapshot: note,
+    save: (n) => ApplyService.SaveNote(jobId, n),
+    delay: 800,
+    slot: "note",
+    pending,
+    onSaved: onView,
+    deps: [jobId],
+  });
+  const saving = letter.saving || noted.saving;
+  const error = letter.error || noted.error;
 
   const words = wordCount(text);
   return (

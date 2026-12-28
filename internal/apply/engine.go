@@ -534,9 +534,9 @@ func (e *Engine) Generate(ctx context.Context, jobID int64, lang, note string, p
 
 // GenerateLocal builds a package without any provider: the profile's own
 // bullets, chosen by the words they share with the posting, and the answers
-// the profile already holds. The letter is left to the user.
-func (e *Engine) GenerateLocal(ctx context.Context, jobID int64, lang string) (*View, error) {
-	return e.generate(ctx, jobID, lang, "", true, nil)
+// the profile already holds. The letter is left to the user; note is kept for it.
+func (e *Engine) GenerateLocal(ctx context.Context, jobID int64, lang, note string) (*View, error) {
+	return e.generate(ctx, jobID, lang, note, true, nil)
 }
 
 // hasProvider reports whether a provider is chosen for writing applications.
@@ -638,7 +638,7 @@ func (e *Engine) generate(ctx context.Context, jobID int64, lang, note string, l
 		}
 	}
 	if letterErr != nil && note != "" {
-		a.Letter.Note = note // typed by the user, for the next try
+		a.Letter.setNote(note) // typed by the user, for the next try
 	}
 	if cur, err := e.Store.GetJob(ctx, jobID); err == nil {
 		j.UserState = cur.UserState
@@ -902,6 +902,23 @@ func (e *Engine) SaveLetter(ctx context.Context, jobID int64, text string) (*Vie
 			a.Letter.ProfileVersion = v
 		}
 	}
+	saved, err := e.save(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	v := e.BuildView(ctx, p, j, saved, nil)
+	return &v, nil
+}
+
+// SaveNote stores the motivation note for the next letter; the letter stays as it is.
+func (e *Engine) SaveNote(ctx context.Context, jobID int64, note string) (*View, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	p, j, a, err := e.load(ctx, jobID)
+	if err != nil {
+		return nil, err
+	}
+	a.Letter.setNote(note)
 	saved, err := e.save(ctx, a)
 	if err != nil {
 		return nil, err
